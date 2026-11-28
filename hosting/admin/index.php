@@ -220,6 +220,7 @@ if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh
 $signedIn = null;
 $error = null;
 $fiqhImportPreview = null;
+$articleImportPreview = null;
 $confirming = null;
 $publishedNewsId = null;
 const CONFIRMATIONS = [
@@ -291,6 +292,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'logout') {
             $_SESSION = [];
             session_destroy();
+        } elseif (in_array($action,['article_preview','article_commit'],true)) {
+            if ($section!=='articles') throw new InvalidArgumentException('Invalid article action');
+            $ops=json_decode(field('article_operations'),true,64,JSON_THROW_ON_ERROR);
+            if (!is_array($ops)) throw new InvalidArgumentException('Invalid article JSON');
+            $token=$action==='article_commit'?field('article_token'):null;
+            if ($action==='article_commit'&&($token===''||field('article_confirm')!=='yes')) throw new InvalidArgumentException('Confirm preview');
+            $articleImportPreview=articleBatch($db,$ops,integer(field('revision'),1,PHP_INT_MAX),$token,'user:'.$user['id']);
+            if ($token!==null) $_SESSION['notice']='حُفظت المقالات والتصنيفات في المسودة فقط.';
         } elseif ($action === 'fiqh_autosave') {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             $result=fiqhAdminAutosave($db,$user,$_POST);
@@ -410,7 +419,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
             audit($db, $who, $action, $section, auditDetail($action));
         }
-        if ($confirming === null && wantsJson() && $fiqhImportPreview === null) {
+        if ($confirming === null && wantsJson() && $fiqhImportPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -420,7 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $fiqhImportPreview === null) {
+        if ($confirming === null && $fiqhImportPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -739,6 +748,8 @@ if ($active) {
       </section>
     <?php elseif ($section === 'fiqh_editor'): ?>
       <?php require __DIR__ . '/fiqh-admin-view.php'; ?>
+    <?php elseif ($section === 'articles'): ?>
+      <?php require __DIR__.'/articles-view.php'; ?>
     <?php elseif (in_array($section, BOOK_SECTIONS, true) || $section === 'reciters'): ?>
       <?php require __DIR__ . '/advanced-view.php'; ?>
     <?php elseif (in_array($section, ['account', 'app_settings', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>

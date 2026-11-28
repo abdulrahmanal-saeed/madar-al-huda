@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/fiqh-agent.php';
+require_once __DIR__.'/articles-agent.php';
 
 /*
  * The ChatGPT connector: an MCP server (Streamable HTTP, plain JSON-RPC over
@@ -80,8 +81,7 @@ const AGENT_FIELDS = [
         'source' => 'Optional https source link.',
     ],
     'articles' => [
-        'ar' => 'Arabic title.', 'en' => 'English title.',
-        'body_ar' => 'Arabic text.', 'body_en' => 'English text.', 'source' => 'https source link (required).',
+        'record' => 'Use article_preview_import and article_commit_import for all article draft writes. Bilingual title/body/references and category required for publication; optional external HTTPS source, description, tags, relatedIds, coverImage, order, featured.',
     ],
     'lessons' => [
         'ar' => 'Arabic title.', 'en' => 'English title.',
@@ -357,6 +357,7 @@ function agentTools(string $mode = 'chat'): array
     return [
         ...agentLibraryTools(),
         ...fiqhAgentTools(),
+        ...articleAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -429,6 +430,7 @@ function agentTools(string $mode = 'chat'): array
 function agentCall(PDO $db, array $key, string $tool, array $args): array
 {
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
+    if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     $state = library($db);
     $draft = json_decode($state['draft'], true, 64, JSON_THROW_ON_ERROR);
     $published = json_decode($state['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR);
@@ -439,7 +441,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 static fn (string $about, string $section) => ['section' => $section, 'about' => $about, 'fields' => AGENT_FIELDS[$section]],
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
-                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name')];
+                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name')];
         case 'list_library_sections':
             $sections = [];
             foreach ($draft['appearance']['sections'] ?? [] as $section) {
@@ -495,6 +497,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
         case 'save_item':
             $section = agentSection($args);
             if ($section === 'fiqh') throw new AgentError('Legacy fiqh is read-only pending migration.');
+            if ($section === 'articles') throw new AgentError('Use article_preview_import and article_commit_import to protect article fields and revision.');
             $topic = $section === 'duas' ? agentTopic($args) : '';
             $fields = is_array($args['fields'] ?? null) ? $args['fields'] : [];
             $id = (string) ($args['id'] ?? '');
@@ -553,6 +556,10 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             $changes = libraryDiff($published,$publishable);
             return ['changes' => count($changes), 'lines' => array_slice($changes, 0, 80)];
         case 'publish':
+            // Article changes require the existing dashboard approval, not a chat-side publish.
+            if (($draft['library']['articles']??[])!==($published['library']['articles']??[])
+                ||($draft['library']['articleCategories']??null)!==($published['library']['articleCategories']??null))
+                throw new AgentError('Article changes require request_publish and dashboard approval.');
             if (agentPublishMode($db) !== 'chat') {
                 throw new AgentError('Publishing from ChatGPT is turned off. Use request_publish; the owner approves it in the dashboard.');
             }
