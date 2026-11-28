@@ -265,7 +265,15 @@ function fiqhDraftValidationErrors(array $row):array
     $snapshot=json_decode($row['source_snapshot'],true,64,JSON_THROW_ON_ERROR);
     $shape=fiqhShapeErrors($body);
     if ($shape!==[]) return $shape;
-    return array_values(array_unique(array_merge(fiqhCompletenessErrors($body),fiqhSourceIssueErrors($body,$snapshot))));
+    return fiqhCompletenessErrors($body);
+}
+
+/** Optional source diagnostics never block publication. */
+function fiqhDraftSourceWarnings(array $row):array
+{
+    $body=json_decode($row['body'],true,64,JSON_THROW_ON_ERROR);
+    $snapshot=json_decode($row['source_snapshot'],true,64,JSON_THROW_ON_ERROR);
+    return fiqhSourceIssueErrors($body,$snapshot);
 }
 
 function fiqhGetSource(PDO $db,string $id):array

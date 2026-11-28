@@ -129,18 +129,19 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
   <form method="post" data-fiqh-editor action="<?= e($fiqhLink($selected === null ? [] : ['issue'=>$issue['id']])) ?>">
     <?php controls('fiqh_draft_save'); ?><input type="hidden" name="fiqh_revision" value="<?= e($fv('fiqh_revision', $selected['revision'] ?? 0)) ?>">
     <details open><summary>1. المعلومات العامة / General</summary>
+      <p>الحقول التالية المعلّمة بأنها مطلوبة هي وحدها شروط النشر. يمكنك حفظ مسودة غير مكتملة. جميع الأقسام الأخرى اختيارية.</p>
       <?php foreach (['id','number','slug'] as $key): ?>
-        <label><?= e($key) ?><input name="<?= e($key) ?>" dir="ltr" value="<?= e($fv($key, $issue[$key] ?? '')) ?>" required <?= $selected !== null ? 'readonly' : '' ?>></label>
+        <label><?= e($key) ?> (مطلوب للنشر)<input name="<?= e($key) ?>" dir="ltr" value="<?= e($fv($key, $issue[$key] ?? '')) ?>" required <?= $selected !== null ? 'readonly' : '' ?>></label>
       <?php endforeach; ?>
       <?php foreach (['categoryId'=>'القسم الرئيسي','subcategoryId'=>'القسم الفرعي'] as $key=>$label): ?>
-        <label><?= e($label) ?><select name="<?= e($key) ?>" <?= $key === 'categoryId' ? 'required' : '' ?>><option value="">اختر</option>
+        <label><?= e($label) ?> (مطلوب للنشر)<select name="<?= e($key) ?>" <?= $key === 'categoryId' ? 'required' : '' ?>><option value="">اختر</option>
         <?php foreach ($categories as $entry): $cat=$entry['record']; ?>
           <option value="<?= e($cat['id']) ?>" <?= $fv($key, $issue[$key] ?? '') === $cat['id'] ? 'selected' : '' ?>><?= e($cat['title']['ar']) ?></option>
         <?php endforeach; ?></select></label>
       <?php endforeach; ?>
       <?php foreach (['title'=>'العنوان','summary'=>'الملخص','introduction'=>'المقدمة','scope'=>'نطاق المسألة','scholarlySummary'=>'الخلاصة العلمية'] as $key=>$label): ?>
         <?php foreach (['ar'=>'rtl','en'=>'ltr'] as $lang=>$dir): ?>
-          <label><?= e($label . ' (' . $lang . ')') ?><textarea name="<?= e($key . '_' . $lang) ?>" dir="<?= e($dir) ?>" rows="3" <?= $key==='title' ? 'required' : '' ?>><?= e($fv($key . '_' . $lang, $issue[$key][$lang] ?? '')) ?></textarea></label>
+          <label><?= e($label . ' (' . $lang . ')') ?> (مطلوب للنشر)<textarea name="<?= e($key . '_' . $lang) ?>" dir="<?= e($dir) ?>" rows="3" <?= $key==='title' ? 'required' : '' ?>><?= e($fv($key . '_' . $lang, $issue[$key][$lang] ?? '')) ?></textarea></label>
         <?php endforeach; ?>
       <?php endforeach; ?>
       <?php foreach (['relatedCategoryIds','relatedIssueIds','keywords'] as $key): ?>
@@ -208,7 +209,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
       </div>
       <?php foreach ($sources as $entry): ?><p><bdi><?= e($entry['record']['id']) ?></bdi> · <?= e($entry['record']['title']['ar']) ?></p><?php endforeach; ?>
     </details>
-    <details><summary>التحقق من اكتمال المسودة / Validation</summary><p>ربط مكتبة المصادر اختياري؛ تُفحص بيانات المراجع عند إضافتها، وتظل بيانات الأدلة والأحكام مطلوبة قبل النشر.</p>
+    <details><summary>التحقق من اكتمال المسودة / Validation (اختياري للعرض)</summary><p>المعلومات العامة فقط مطلوبة للنشر. المذاهب والأدلة والمصادر ومواضع الاتفاق والاختلاف وبقية التفاصيل اختيارية. لا حاجة لملء بيانات غير متاحة.</p>
       <?php if ($selected !== null): foreach (fiqhDraftValidationErrors($selected) as $missing): ?>
       <?php if (preg_match('/^sources\.([a-z0-9_-]+)\.(.+)$/D',$missing,$m)): ?>
         <p><a href="<?= e($fiqhLink(['issue'=>$issue['id'],'source'=>$m[1]])) ?>#source-<?= e($m[1]) ?>"><?= e($m[1].' — '.$m[2]) ?></a></p>
@@ -262,7 +263,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
   <?php if ($published!==null): ?><p>الإصدار الظاهر للمستخدمين: v<?= e($published['revision']) ?></p><?php endif; ?>
   <?php if (!$currentPublished): ?>
     <?php if ($errors): ?>
-      <details open><summary>البيانات الناقصة قبل النشر (<?= count($errors) ?>)</summary>
+      <details open><summary>المعلومات العامة الناقصة قبل النشر (<?= count($errors) ?>)</summary>
         <?php foreach ($errors as $missing): ?>
           <?php if (preg_match('/^sources\.([a-z0-9_-]+)\.(.+)$/D',$missing,$m)): ?>
             <p><a href="<?= e($fiqhLink(['issue'=>$issue['id'],'source'=>$m[1]])) ?>#source-<?= e($m[1]) ?>"><?= e($m[1].' — '.$m[2]) ?></a></p>

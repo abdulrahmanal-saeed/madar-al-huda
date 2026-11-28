@@ -9,6 +9,7 @@ import '../../../core/localization/search_text.dart';
 const fiqhSchools = ['hanafi', 'maliki', 'shafii', 'hanbali'];
 final fiqhFeedUrl = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
   'feed': 'fiqh',
+  'optional': '1',
 });
 
 typedef FiqhRecord = Map<String, Object?>;
@@ -93,10 +94,7 @@ class FiqhCatalog {
           issue['status'] != 'published' ||
           revision is! int ||
           revision < 1 ||
-          positions.length != fiqhSchools.length ||
-          fiqhSchools.any(
-            (school) => !_bilingual(fiqhRecord(positions[school])['ruling']),
-          )) {
+          positions.keys.any((school) => !fiqhSchools.contains(school))) {
         throw const FormatException('Invalid published fiqh issue');
       }
     }
@@ -163,7 +161,7 @@ final fiqhCatalogProvider = FutureProvider.autoDispose<FiqhCatalog?>((ref) {
       .watch(hostedFeedProvider)
       .load<FiqhCatalog?>(
         url: fiqhFeedUrl,
-        cacheName: 'madar-fiqh-published-v1',
+        cacheName: 'madar-fiqh-published-v2',
         decode: FiqhCatalog.decode,
         fallback: () async => null,
       );

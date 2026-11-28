@@ -249,6 +249,9 @@ class FiqhIssueScreen extends ConsumerWidget {
     final title = fiqhText(issue['title'], ar);
     final shareText = fiqhShareText(issue, ar);
     final positions = fiqhRecord(issue['positions']);
+    final availableSchools = fiqhSchools.where(
+      (school) => _hasFiqhContent(positions[school]),
+    );
     final sources = fiqhRecord(issue['sources']);
     return Scaffold(
       appBar: AppBar(
@@ -336,19 +339,21 @@ class FiqhIssueScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => _ComparisonScreen(issue: issue),
+                  if (availableSchools.isNotEmpty)
+                    FilledButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => _ComparisonScreen(issue: issue),
+                        ),
                       ),
+                      child: Text(ar ? 'مقارنة المذاهب' : 'Compare schools'),
                     ),
-                    child: Text(ar ? 'مقارنة المذاهب' : 'Compare schools'),
-                  ),
-                  Text(
-                    ar ? 'المذاهب الأربعة' : 'The four schools',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  for (final school in fiqhSchools)
+                  if (availableSchools.isNotEmpty)
+                    Text(
+                      ar ? 'المذاهب الأربعة' : 'The four schools',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  for (final school in availableSchools)
                     _SchoolCard(
                       name: ar
                           ? _schoolNames[school]!.$1
@@ -357,10 +362,11 @@ class FiqhIssueScreen extends ConsumerWidget {
                       sources: sources,
                       ar: ar,
                     ),
-                  Text(
-                    ar ? 'الأدلة' : 'Evidence',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  if (fiqhRecords(issue['evidence']).isNotEmpty)
+                    Text(
+                      ar ? 'الأدلة' : 'Evidence',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   for (final evidence in fiqhRecords(issue['evidence']))
                     Card(
                       child: Padding(
@@ -406,6 +412,13 @@ class FiqhIssueScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+bool _hasFiqhContent(Object? value) {
+  if (value is String) return value.trim().isNotEmpty;
+  if (value is Map) return value.values.any(_hasFiqhContent);
+  if (value is List) return value.any(_hasFiqhContent);
+  return false;
 }
 
 String _analysisText(Object? value, bool ar) {

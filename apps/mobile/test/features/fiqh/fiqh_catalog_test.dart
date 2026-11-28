@@ -39,14 +39,16 @@ void main() {
     },
   );
 
-  test('rejects draft rows and incomplete school sets', () {
+  test('rejects draft rows but accepts optional schools', () {
     final feed = fixture();
     final issue = (feed['issues'] as List).first as Map<String, Object?>;
     issue['status'] = 'draft';
     expect(() => FiqhCatalog.decode(feed), throwsFormatException);
     issue['status'] = 'published';
     issue['positions'] = <String, Object?>{};
-    expect(() => FiqhCatalog.decode(feed), throwsFormatException);
+    expect(FiqhCatalog.decode(feed).issues, hasLength(1));
+    issue.remove('positions');
+    expect(FiqhCatalog.decode(feed).issues, hasLength(1));
   });
 
   test('share links use only stable published slugs and locale', () {

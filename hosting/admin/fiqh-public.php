@@ -73,20 +73,20 @@ function fiqhPublicIssue(array $row): array
     }
     $out['positions']=[];
     foreach (FIQH_SCHOOLS as $school) {
-        $p=$body['positions'][$school];
+        $p=$body['positions'][$school] ?? [];
         $position=[];
         foreach (['ruling','explanation','reasoning','classification'] as $key) $position[$key]=fiqhPublicBi($p[$key] ?? null);
         foreach (['conditions','exceptions','alternativeOpinions'] as $key) $position[$key]=fiqhPublicBiList($p[$key] ?? []);
         $position['evidenceIds']=fiqhPublicIds($p['evidenceIds'] ?? []);
         $position['sourceReferences']=[];
         foreach ($p['sourceReferences'] ?? [] as $ref) {
-            $position['sourceReferences'][]=['sourceId'=>$ref['sourceId'],'locator'=>fiqhPublicBi($ref['locator'])];
+            $position['sourceReferences'][]=['sourceId'=>$ref['sourceId'],'locator'=>fiqhPublicBi($ref['locator'] ?? null)];
         }
         $out['positions'][$school]=$position;
     }
     $out['evidence']=[];
-    foreach ($body['evidence'] as $evidence) {
-        $entry=['id'=>$evidence['id'],'type'=>$evidence['type'],'sourceIds'=>fiqhPublicIds($evidence['sourceIds'] ?? [])];
+    foreach ($body['evidence'] ?? [] as $evidence) {
+        $entry=['id'=>$evidence['id'],'type'=>$evidence['type'] ?? '','sourceIds'=>fiqhPublicIds($evidence['sourceIds'] ?? [])];
         foreach (['text','reference','explanation','grading','gradingAttribution'] as $key) $entry[$key]=fiqhPublicBi($evidence[$key] ?? null);
         $entry['madhhabs']=array_values(array_intersect(FIQH_SCHOOLS,fiqhPublicIds($evidence['madhhabs'] ?? [])));
         if (fiqhQuranLocatorValid($evidence['quranLocator'] ?? null)) {
@@ -103,7 +103,7 @@ function fiqhPublicIssue(array $row): array
         if (fiqhEvidenceUrlValid($evidence['url'] ?? null)) $entry['url']=$evidence['url'];
         $out['evidence'][]=$entry;
     }
-    foreach (['agreements','disagreements','reasonsForDifferences'] as $key) $out[$key]=fiqhPublicBlock($body[$key]);
+    foreach (['agreements','disagreements','reasonsForDifferences'] as $key) $out[$key]=fiqhPublicBlock($body[$key] ?? null);
     foreach (['practicalExamples','importantNotes','terminology'] as $key) $out[$key]=fiqhPublicBiList($body[$key] ?? []);
     $sources=[];
     foreach (fiqhCollectSources($body) as $id) {
@@ -171,6 +171,20 @@ function fiqhPublicCatalog(PDO $db): array
     }
 }
 
+/** Installed legacy readers reject the entire feed if any school ruling is blank.
+ * Keep that endpoint compatible; updated readers opt into sparse issues. */
+function fiqhCatalogForReader(array $catalog,bool $optional):array
+{
+    if (!$optional) {
+        $catalog['issues']=array_values(array_filter($catalog['issues'],static function(array $issue):bool {
+            foreach (FIQH_SCHOOLS as $school)
+                if (!fiqhBilingual($issue['positions'][$school]['ruling']??null)) return false;
+            return true;
+        }));
+    }
+    return $catalog;
+}
+
 function serveFiqhFeed(PDO $db): never
 {
     header('Content-Type: application/json; charset=utf-8');
@@ -183,7 +197,7 @@ function serveFiqhFeed(PDO $db): never
     if (!fiqhPublicEnabled($db)) {
         http_response_code(404); if ($method==='GET') echo '{"error":"fiqh_unavailable"}'; exit;
     }
-    $body=fiqhJson(fiqhPublicCatalog($db));
+    $body=fiqhJson(fiqhCatalogForReader(fiqhPublicCatalog($db),($_GET['optional']??null)==='1'));
     if (strlen($body)>4*1024*1024) {
         http_response_code(503); if ($method==='GET') echo '{"error":"fiqh_feed_too_large"}'; exit;
     }

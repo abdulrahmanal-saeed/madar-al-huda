@@ -27,7 +27,7 @@ $issue=['id'=>'synthetic','number'=>'FIQH-999','slug'=>'synthetic','categoryId'=
     ['id'=>'h','type'=>'hadith','text'=>$bi,'reference'=>$bi,'explanation'=>$bi,'sourceIds'=>['test-hadith'],'hadithLocator'=>['collectionSourceId'=>'test-hadith','number'=>$bi,'book'=>$bi,'chapter'=>$bi,'editionLocator'=>$bi],'grading'=>$bi,'gradingAttribution'=>$bi]]];
 fiqhSaveDraft($db,$issue,0,'test');
 $before=fiqhLatestRevision($db,'synthetic');
-fsCheck(in_array('sources.test-hadith.edition',fiqhDraftValidationErrors($before),true),'source error');
+fsCheck(in_array('sources.test-hadith.edition',fiqhDraftSourceWarnings($before),true),'source error');
 $h=array_replace($h,['publisher'=>'Synthetic','edition'=>'Synthetic','license'=>'Synthetic','documentationStatus'=>'documented']);
 $token=fiqhGetSource($db,'test-hadith')['editToken'];
 $rows=[['record'=>$h,'expectedToken'=>$token],['record'=>array_replace($q,['editorialNotes'=>'Synthetic']),'expectedToken'=>fiqhGetSource($db,'test-quran')['editToken']]];
@@ -35,7 +35,7 @@ $r=fiqhBulkSources($db,$rows,'test');
 $after=fiqhLatestRevision($db,'synthetic');
 fsCheck(count($r['affectedIssues'])===1&&(int)$after['revision']===2,'one refreshed draft');
 fsCheck($after['body']===$before['body'],'identity and body preserved');
-fsCheck(!in_array('sources.test-hadith.edition',fiqhDraftValidationErrors($after),true),'source fixed');
+fsCheck(!in_array('sources.test-hadith.edition',fiqhDraftSourceWarnings($after),true),'source fixed');
 fsReject(fn()=>fiqhBulkSources($db,$rows,'test'));
 fsCheck((int)fiqhLatestRevision($db,'synthetic')['revision']===2,'stale batch no changes');
 fsReject(fn()=>fiqhBulkSources($db,[['record'=>array_replace($q,['id'=>'rollback-source']),'expectedToken'=>null],['record'=>$h,'expectedToken'=>null]],'test'));

@@ -54,7 +54,7 @@ function fiqhAdminIssueFromPost(array $post): array
     foreach (['relatedCategoryIds', 'relatedIssueIds', 'keywords'] as $key) {
         $body[$key] = fiqhAdminJson($read($key) ?: '[]');
     }
-    $order = filter_var($read('displayOrder'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    $order = filter_var($read('displayOrder') ?: '0', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
     if ($order === false) throw new InvalidArgumentException('Invalid display order');
     $body['displayOrder'] = $order;
     $body['difficulty'] = $read('difficulty');

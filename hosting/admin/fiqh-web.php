@@ -64,22 +64,29 @@ function fiqhWebPage(array $catalog,string $lang,string $slug=''):?string
         $out.='<p><bdi>'.$e($issue['number']).' · v'.$issue['revision'].'</bdi></p>';
         foreach (['summary'=>$tr('الملخص','Summary'),'introduction'=>$tr('المقدمة','Introduction'),'scope'=>$tr('نطاق المسألة','Scope')] as $key=>$label)
             $out.=fiqhWebParagraph($label,$issue[$key],$lang);
-        $out.='<h2>'.$tr('المذاهب الأربعة','The four schools').'</h2><div class="schools">';
+        $schoolHtml='';
         foreach (['hanafi'=>$tr('الحنفي','Hanafi'),'maliki'=>$tr('المالكي','Maliki'),'shafii'=>$tr('الشافعي','Shafi‘i'),'hanbali'=>$tr('الحنبلي','Hanbali')] as $key=>$name) {
-            $p=$issue['positions'][$key];
-            $out.='<article><h2>'.$name.'</h2>';
+            $p=$issue['positions'][$key] ?? [];
+            $section='';
+            foreach (['ruling','explanation','reasoning','classification'] as $field)
+                $section.=fiqhWebText($p[$field]??null,$lang);
+            foreach (['conditions','exceptions','alternativeOpinions','sourceReferences'] as $field)
+                if (!empty($p[$field])) $section.='1';
+            if (trim($section)==='') continue;
+            $schoolHtml.='<article><h2>'.$name.'</h2>';
             foreach (['ruling'=>$tr('القول','Position'),'explanation'=>$tr('الشرح','Explanation'),'reasoning'=>$tr('التعليل','Reasoning'),'classification'=>$tr('التصنيف','Classification')] as $field=>$label)
-                $out.=fiqhWebParagraph($label,$p[$field],$lang);
+                $schoolHtml.=fiqhWebParagraph($label,$p[$field],$lang);
             foreach (['conditions'=>$tr('الشروط','Conditions'),'exceptions'=>$tr('الاستثناءات','Exceptions'),'alternativeOpinions'=>$tr('أقوال أخرى','Other opinions')] as $field=>$label)
-                $out.=fiqhWebList($label,$p[$field],$lang);
+                $schoolHtml.=fiqhWebList($label,$p[$field],$lang);
             foreach ($p['sourceReferences'] as $ref) {
                 $source=(array)$issue['sources'];
                 $name=fiqhWebText($source[$ref['sourceId']]['title'] ?? null,$lang);
-                $out.='<p>'.$name.' — '.fiqhWebText($ref['locator'],$lang).'</p>';
+                $schoolHtml.='<p>'.$name.' — '.fiqhWebText($ref['locator'],$lang).'</p>';
             }
-            $out.='</article>';
+            $schoolHtml.='</article>';
         }
-        $out.='</div><h2>'.$tr('الأدلة','Evidence').'</h2>';
+        if ($schoolHtml!=='') $out.='<h2>'.$tr('المذاهب الأربعة','The four schools').'</h2><div class="schools">'.$schoolHtml.'</div>';
+        if ($issue['evidence']!==[]) $out.='<h2>'.$tr('الأدلة','Evidence').'</h2>';
         foreach ($issue['evidence'] as $entry) {
             $out.='<article>';
             foreach (['text'=>$tr('نص الدليل','Evidence text'),'reference'=>$tr('المرجع','Reference'),'explanation'=>$tr('الشرح','Explanation'),'grading'=>$tr('درجة الحديث','Hadith grading'),'gradingAttribution'=>$tr('نسبة الحكم','Grading attribution')] as $key=>$label)
@@ -104,14 +111,14 @@ function fiqhWebPage(array $catalog,string $lang,string $slug=''):?string
         $out.=fiqhWebParagraph($tr('الخلاصة العلمية','Scholarly summary'),$issue['scholarlySummary'],$lang);
         foreach (['practicalExamples'=>$tr('أمثلة','Examples'),'importantNotes'=>$tr('تنبيهات','Notes'),'terminology'=>$tr('مصطلحات','Terminology')] as $key=>$label)
             $out.=fiqhWebList($label,$issue[$key],$lang);
-        $out.='<h2>'.$tr('المراجع','Sources').'</h2><ul>';
+        if ((array)$issue['sources']!==[]) $out.='<h2>'.$tr('المراجع','Sources').'</h2><ul>';
         foreach ((array)$issue['sources'] as $source) {
             $out.='<li>'.fiqhWebText($source['title'],$lang).' — '.fiqhWebText($source['author'],$lang);
             foreach (['publisher','edition','publicationYear','volume','pages'] as $key)
                 if (isset($source[$key])) $out.=' · '.$e((string)$source[$key]);
             $out.='</li>';
         }
-        $out.='</ul>';
+        if ((array)$issue['sources']!==[]) $out.='</ul>';
     }
     return $out.'</main></body></html>';
 }
