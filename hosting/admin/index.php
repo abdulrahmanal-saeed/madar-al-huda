@@ -27,6 +27,7 @@ require __DIR__ . '/reports.php';
 require __DIR__ . '/agent.php';
 require __DIR__ . '/fiqh-admin.php';
 require __DIR__ . '/fiqh-public.php';
+require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 
 try {
@@ -37,6 +38,8 @@ try {
     }
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
+    if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
+    if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
     if (($_GET['feed'] ?? '') === 'library') {
         serveFeed($db);
     }
