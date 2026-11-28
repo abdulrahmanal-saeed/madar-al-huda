@@ -65,6 +65,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   AudioPlayer? audioPlayer,
   AdhkarCatalog? adhkarCatalog,
   FiqhCatalog? fiqhCatalog,
+  Map<String, Object?>? managedLibrary,
   Uri? cairoRadioStream,
   List<Override> additionalOverrides = const [],
 }) async {
@@ -92,7 +93,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
           (_) => adhkarCatalog ?? _testAdhkar!,
         ),
         quranDuaIndexProvider.overrideWith((_) => quranDuaIndex),
-        managedLibraryProvider.overrideWith((_) => null),
+        managedLibraryProvider.overrideWith((_) => managedLibrary),
         // Widget tests must not wait on the hosted fiqh feed or disk cache.
         fiqhCatalogProvider.overrideWith((_) => fiqhCatalog),
         worldCitiesProvider.overrideWith((_) => testCities()),

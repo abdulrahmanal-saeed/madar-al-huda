@@ -139,7 +139,7 @@ class _ContentDetail extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpacing.lg),
-                if (section == AppSection.fiqh)
+                if (section == AppSection.fiqh) ...[
                   for (final entry in _rows(row['positions']))
                     if (_schools[entry['school']] case final school?)
                       Card(
@@ -158,10 +158,10 @@ class _ContentDetail extends StatelessWidget {
                           ),
                         ),
                       )
-                    else ...[
-                      SelectableText(_text(row['body'], ar)),
-                      _SourceLink(row['source']),
-                    ],
+                ] else ...[
+                  SelectableText(_text(row['body'], ar)),
+                  _SourceLink(row['source']),
+                ],
                 if (questions.isNotEmpty)
                   FilledButton.icon(
                     icon: const Icon(Icons.quiz_outlined),

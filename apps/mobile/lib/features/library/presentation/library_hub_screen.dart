@@ -27,14 +27,10 @@ class LibraryHubScreen extends ConsumerWidget {
   ];
 
   /// Sections whose content comes only from the published library feed.
-  static const _managed = {
-    AppSection.fiqh,
-    AppSection.articles,
-    AppSection.lessons,
-  };
+  static const _managed = {AppSection.lessons};
 
-  /// Hides a managed section once the feed is known and has nothing
-  /// published for it, so the library never opens onto an empty screen.
+  /// Lessons still use the legacy content-availability gate. Fiqh and
+  /// articles follow the published dashboard visibility even when empty.
   /// Without a feed (offline, first launch) the entry stays and its screen
   /// explains that the content could not be loaded.
   static bool _published(AppSection section, Map<String, Object?>? feed) {
@@ -178,12 +174,8 @@ Widget? _tile(
         tone: 2,
       ),
     BuiltinEntry(id: 'hadith') => section(AppSection.hadith, 1),
-    BuiltinEntry(id: 'fiqh')
-        when LibraryHubScreen._published(AppSection.fiqh, feed) =>
-      section(AppSection.fiqh, 2),
-    BuiltinEntry(id: 'articles')
-        when LibraryHubScreen._published(AppSection.articles, feed) =>
-      section(AppSection.articles, 0),
+    BuiltinEntry(id: 'fiqh') => section(AppSection.fiqh, 2),
+    BuiltinEntry(id: 'articles') => section(AppSection.articles, 0),
     BuiltinEntry(id: 'stories') => section(AppSection.stories, 1),
     BuiltinEntry(id: 'lessons')
         when LibraryHubScreen._published(AppSection.lessons, feed) =>
