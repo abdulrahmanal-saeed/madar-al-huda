@@ -56,12 +56,11 @@ function fiqhCategoryErrors(array $categories): array
 
 /** Completeness only. Never equate this with approval or permission to publish. */
 /** Only general information is mandatory for editorial publication. */
-function fiqhCompletenessErrors(array $issue,bool $requireSubcategory=true):array
+function fiqhCompletenessErrors(array $issue):array
 {
     $errors=[];
     foreach (['id','slug','categoryId'] as $field)
         if (!fiqhStableId($issue[$field]??null)) $errors[]=$field;
-    if ($requireSubcategory&&!fiqhStableId($issue['subcategoryId']??null)) $errors[]='subcategoryId';
     if (!is_string($issue['number']??null)||!preg_match('/^FIQH-[0-9]{3,}$/D',$issue['number'])) $errors[]='number';
     foreach (['title','summary','introduction','scope','scholarlySummary'] as $field)
         foreach (['ar','en'] as $lang)

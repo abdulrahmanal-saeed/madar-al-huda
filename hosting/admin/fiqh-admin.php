@@ -47,7 +47,8 @@ function fiqhAdminIssueFromPost(array $post): array
     };
     $body = [];
     foreach (['id', 'number', 'slug', 'categoryId'] as $key) $body[$key] = $read($key);
-    $body['subcategoryId'] = $read('subcategoryId') ?: null;
+    // The editor now uses one category. Historical revisions remain intact.
+    $body['subcategoryId'] = null;
     foreach (['title', 'summary', 'introduction', 'scope', 'scholarlySummary'] as $key) {
         $body[$key] = ['ar' => $read($key . '_ar'), 'en' => $read($key . '_en')];
     }

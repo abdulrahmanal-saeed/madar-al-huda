@@ -185,6 +185,53 @@ function fiqhCatalogForReader(array $catalog,bool $optional):array
     return $catalog;
 }
 
+/** Adapt only actually published structured issues to the legacy library feed.
+ * This is a read-only projection, not a second content store or publication.
+ * Older app navigation tests library.fiqh for a nonempty list.
+ * Keep actual school statements only; never invent rulings for empty schools.
+ */
+function fiqhLegacyPublishedRows(array $catalog):array
+{
+    $rows=[];
+    foreach ($catalog['issues'] as $issue) {
+        $positions=[];
+        foreach (FIQH_SCHOOLS as $school) {
+            $p=$issue['positions'][$school]??[];
+            $body=['ar'=>'','en'=>''];
+            foreach (['ar','en'] as $lang) {
+                $parts=[];
+                foreach (['ruling','explanation','reasoning'] as $field) {
+                    $value=fiqhPublicBi($p[$field]??null)[$lang];
+                    if (trim($value)!=='') $parts[]=$value;
+                }
+                $body[$lang]=implode("\n\n",$parts);
+            }
+            if ($body['ar']!==''||$body['en']!=='')
+                $positions[]=['school'=>$school,'body'=>$body];
+        }
+        $body=['ar'=>'','en'=>''];
+        foreach (['ar','en'] as $lang) {
+            $parts=[];
+            foreach (['summary','introduction','scope','scholarlySummary'] as $field) {
+                $value=fiqhPublicBi($issue[$field]??null)[$lang];
+                if (trim($value)!=='') $parts[]=$value;
+            }
+            $body[$lang]=implode("\n\n",$parts);
+        }
+        $rows[]=['id'=>$issue['id'],'title'=>$issue['title'],'body'=>$body,
+            'positions'=>$positions,'source'=>'https://quran.abdulrahmanalsaeed.com/admin/fiqh/ar/'.rawurlencode($issue['slug']).'/'];
+    }
+    return $rows;
+}
+
+function fiqhLibraryFeedProjection(PDO $db,array $payload):array
+{
+    if (!fiqhPublicEnabled($db)) return $payload;
+    if (!is_array($payload['library']??null)) return $payload;
+    $payload['library']['fiqh']=fiqhLegacyPublishedRows(fiqhPublicCatalog($db));
+    return $payload;
+}
+
 function serveFiqhFeed(PDO $db): never
 {
     header('Content-Type: application/json; charset=utf-8');

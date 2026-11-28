@@ -724,12 +724,16 @@ if ($active) {
         <?php endforeach; ?>
       </section>
     <?php elseif ($section === 'fiqh'): ?>
-      <section class="panel"><h2>الفقه القديم — قراءة فقط</h2>
-        <p>تم تجميد التعديل والاعتماد والنشر القديم لحين ترحيل المسائل. نشر الأقسام الأخرى لا يغير الفقه المنشور سابقًا.</p>
-        <p><a href="<?= e(route('fiqh_editor')) ?>">فتح محرر الفقه المقارن</a></p>
-        <?php foreach ($rows as $legacyIssue): ?>
-          <details><summary><?= e($legacyIssue['title']['ar'] ?? $legacyIssue['id'] ?? '') ?></summary>
-            <pre dir="auto"><?= e(json_encode($legacyIssue,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) ?></pre>
+      <section class="panel"><h2>الفقه المقارن — المسائل المنشورة</h2>
+        <p>هذه القائمة تعرض المسائل المنشورة فقط من إدارة الفقه المقارن. تظهر في تغذية المكتبة تلقائيًا عند النشر وتختفي عند السحب، دون نسخ المسودات أو إعادة نشر المكتبة.</p>
+        <p><a href="<?= e(route('fiqh_editor')) ?>">إدارة المسودات والنشر</a></p>
+        <?php $publishedIssues=fiqhPublicEnabled($db)?fiqhPublicCatalog($db)['issues']:[]; ?>
+        <p>عدد المسائل المنشورة الظاهرة: <?= e(count($publishedIssues)) ?></p>
+        <?php if (!$publishedIssues): ?><p>لا توجد مسائل منشورة ظاهرة حاليًا.</p><?php endif; ?>
+        <?php foreach ($publishedIssues as $publishedIssue): ?>
+          <details><summary><?= e($publishedIssue['title']['ar']) ?> · <bdi><?= e($publishedIssue['number']) ?> · v<?= e($publishedIssue['revision']) ?></bdi></summary>
+            <p><?= e($publishedIssue['summary']['ar']) ?></p>
+            <p><a href="<?= e(fiqhWebPath('ar',$publishedIssue['slug'])) ?>">عرض المنشور</a> · <a href="<?= e(route('fiqh_editor').'&issue='.rawurlencode($publishedIssue['id'])) ?>">فتح الإدارة</a></p>
           </details>
         <?php endforeach; ?>
       </section>

@@ -255,7 +255,20 @@ function serveFeed(PDO $db): never
     $payload = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
     $schema = hasOwnAdhkar($payload['library'] ?? $payload) ? FEED_SCHEMA_OWN_ADHKAR : FEED_SCHEMA_VERSION;
     $payload = ['schemaVersion' => $schema] + $payload;
+    require_once __DIR__ . '/fiqh-public.php';
+    $payload = fiqhLibraryFeedProjection($db,$payload);
     $body = encode($payload);
+    // Keep the shared library within the existing client limit. If full
+    // compatibility bodies are too large, retain genuine published titles
+    // and links; the dedicated fiqh feed remains the complete reader.
+    if (strlen($body)>FEED_MAX_BYTES && fiqhPublicEnabled($db)) {
+        foreach ($payload['library']['fiqh']??[] as &$row) {
+            unset($row['body']);
+            $row['positions']=[];
+        }
+        unset($row);
+        $body=encode($payload);
+    }
     $etag = '"' . hash('sha256', $body) . '"';
     header('ETag: ' . $etag);
     if (trim($_SERVER['HTTP_IF_NONE_MATCH'] ?? '') === $etag) {

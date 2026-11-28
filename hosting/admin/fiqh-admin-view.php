@@ -133,9 +133,9 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
       <?php foreach (['id','number','slug'] as $key): ?>
         <label><?= e($key) ?> (مطلوب للنشر)<input name="<?= e($key) ?>" dir="ltr" value="<?= e($fv($key, $issue[$key] ?? '')) ?>" required <?= $selected !== null ? 'readonly' : '' ?>></label>
       <?php endforeach; ?>
-      <?php foreach (['categoryId'=>'القسم الرئيسي','subcategoryId'=>'القسم الفرعي'] as $key=>$label): ?>
+      <?php foreach (['categoryId'=>'القسم الرئيسي'] as $key=>$label): ?>
         <label><?= e($label) ?> (مطلوب للنشر)<select name="<?= e($key) ?>" <?= $key === 'categoryId' ? 'required' : '' ?>><option value="">اختر</option>
-        <?php foreach ($categories as $entry): $cat=$entry['record']; ?>
+        <?php foreach ($categories as $entry): $cat=$entry['record']; if (($cat['parentId']??null)!==null && $cat['id']!==($issue['categoryId']??null)) continue; ?>
           <option value="<?= e($cat['id']) ?>" <?= $fv($key, $issue[$key] ?? '') === $cat['id'] ? 'selected' : '' ?>><?= e($cat['title']['ar']) ?></option>
         <?php endforeach; ?></select></label>
       <?php endforeach; ?>

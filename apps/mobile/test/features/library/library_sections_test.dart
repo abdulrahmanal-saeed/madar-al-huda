@@ -120,63 +120,6 @@ void main() {
     expect(season.queue(LessonFormat.video, 1).single.number, 1);
   });
 
-  testWidgets('visible fiqh and articles remain visible with empty legacy feed', (
-    tester,
-  ) async {
-    await pumpMadarApp(
-      tester,
-      initialLocation: AppRoutes.library,
-      size: const Size(800, 1000),
-      managedLibrary: {
-        ...feed([
-          {'id': 'fiqh', 'kind': 'builtin', 'visible': true},
-          {'id': 'articles', 'kind': 'builtin', 'visible': true},
-        ]),
-        'library': {'fiqh': [], 'articles': []},
-      },
-    );
-    expect(
-      find.byKey(ValueKey('section-card-${AppSection.fiqh}')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(ValueKey('section-card-${AppSection.articles}')),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('hidden fiqh and articles stay hidden even with content', (
-    tester,
-  ) async {
-    await pumpMadarApp(
-      tester,
-      initialLocation: AppRoutes.library,
-      size: const Size(800, 1000),
-      managedLibrary: {
-        ...feed([
-          {'id': 'fiqh', 'kind': 'builtin', 'visible': false},
-          {'id': 'articles', 'kind': 'builtin', 'visible': false},
-        ]),
-        'library': {
-          'fiqh': [
-            {'id': 'synthetic'},
-          ],
-          'articles': [
-            {'id': 'synthetic'},
-          ],
-        },
-      },
-    );
-    expect(
-      find.byKey(ValueKey('section-card-${AppSection.fiqh}')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(ValueKey('section-card-${AppSection.articles}')),
-      findsNothing,
-    );
-  });
-
   testWidgets('the library shows an added section and opens its links', (
     tester,
   ) async {

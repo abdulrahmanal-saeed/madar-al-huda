@@ -25,7 +25,7 @@ fiqhExpect(!fiqhBilingual(['ar' => 'x', 'en' => ' ']), 'blank translation reject
 fiqhExpect(!in_array('positions.hanafi', fiqhCompletenessErrors([]), true), 'madhhab optional');
 fiqhExpect(!in_array('evidence', fiqhCompletenessErrors([]), true), 'evidence optional');
 fiqhExpect(!in_array('agreements.justification', fiqhCompletenessErrors(['agreements' => ['applicable' => false]]), true), 'agreement optional');
-fiqhExpect(in_array('subcategoryId',fiqhCompletenessErrors([]),true),'subcategory mandatory');
+fiqhExpect(!in_array('subcategoryId',fiqhCompletenessErrors([]),true),'subcategory optional');
 fiqhExpect(in_array('title.en',fiqhCompletenessErrors(['title'=>['ar'=>'x','en'=>'']]),true),'English title mandatory');
 fiqhExpect(fiqhShapeErrors(['title'=>['ar'=>'','en'=>''],'agreements'=>[]])===[],'partial draft allowed');
 fiqhExpect(fiqhShapeErrors(['positions'=>['hanafi'=>['review'=>['approved'=>true]]]])!==[],'nested review rejected');

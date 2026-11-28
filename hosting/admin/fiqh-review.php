@@ -184,9 +184,7 @@ function fiqhReviewErrors(array $revision,bool $strict=true):array
     $sources=json_decode($revision['source_snapshot'],true,64,JSON_THROW_ON_ERROR);
     $shape=fiqhShapeErrors($body);
     if ($shape!==[]) return $shape;
-    // Previously published records may predate the subcategory requirement.
-    // The public projection must not withdraw those existing publications.
-    return fiqhCompletenessErrors($body,$strict);
+    return fiqhCompletenessErrors($body);
 }
 
 function fiqhAppendReview(PDO $db, array $revision, string $state, array $user, ?array $profile, string $notes, string $corrections): int

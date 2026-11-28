@@ -140,7 +140,7 @@ frCheck($noLinkPublic['issues'][0]['positions']['hanafi']['sourceReferences']===
 frCheck($noLinkPublic['issues'][0]['evidence'][0]['sourceIds']===[],'empty evidence links projection');
 frCheck(!isset($noLinkPublic['issues'][0]['evidence'][1]['hadithLocator']['collectionSourceId']),'hadith without library link');
 frCheck(is_string(fiqhWebPage($noLinkPublic,'ar','synthetic')),'source-free web page');
-$minimal=array_intersect_key($noLinks,array_flip(['id','number','slug','categoryId','subcategoryId','title','summary','introduction','scope','scholarlySummary']));
+$minimal=array_intersect_key($noLinks,array_flip(['id','number','slug','categoryId','title','summary','introduction','scope','scholarlySummary']));
 fiqhSaveDraft($db,$minimal,6,'user:2');
 frCheck(fiqhDraftValidationErrors(fiqhLatestRevision($db,'synthetic'))===[],'general-only issue complete');
 fiqhPublishDraft($db,1,'synthetic',7,0);
@@ -151,8 +151,18 @@ frCheck($sparse['issues'][0]['positions']['hanafi']['ruling']===['ar'=>'','en'=>
 frCheck(fiqhCatalogForReader($sparse,false)['issues']===[],'old reader protected');
 frCheck(count(fiqhCatalogForReader($sparse,true)['issues'])===1,'updated reader receives sparse issue');
 frCheck(is_string(fiqhWebPage($sparse,'ar','synthetic')),'sparse web page works');
-$invalid=$minimal; unset($invalid['summary'],$invalid['subcategoryId']);
+$legacyPayload=['library'=>['fiqh'=>[['id'=>'old-legacy']],'articles'=>[['id'=>'article-test']]],'appearance'=>['sections'=>[['id'=>'fiqh','visible'=>false]]]];
+$projected=fiqhLibraryFeedProjection($db,$legacyPayload);
+frCheck(count($projected['library']['fiqh'])===1&&$projected['library']['fiqh'][0]['id']==='synthetic','structured publication drives legacy navigation');
+frCheck($projected['library']['fiqh'][0]['positions']===[],'no fake school positions');
+frCheck($projected['library']['articles']===$legacyPayload['library']['articles']&&$projected['appearance']===$legacyPayload['appearance'],'other sections and dashboard visibility unchanged');
+$invalid=$minimal; unset($invalid['summary']);
 fiqhSaveDraft($db,$invalid,7,'user:2');
 frReject(fn()=>fiqhPublishDraft($db,1,'synthetic',8,0));
 frCheck(fiqhPublicCatalog($db)['issues'][0]['revision']===7,'missing general fields still block publication');
+frCheck(fiqhLibraryFeedProjection($db,$legacyPayload)===$projected,'unpublished draft excluded from library');
+fiqhArchivePublication($db,1,'synthetic',7,'synthetic withdrawal');
+frCheck(fiqhLibraryFeedProjection($db,$legacyPayload)['library']['fiqh']===[],'withdrawal removes library entry');
+$db->exec("UPDATE fiqh_settings SET body='false' WHERE key='public_enabled'");
+frCheck(fiqhLibraryFeedProjection($db,$legacyPayload)===$legacyPayload,'disabled structured feed preserves legacy');
 echo "Fiqh review and direct editorial publishing checks passed\n";
