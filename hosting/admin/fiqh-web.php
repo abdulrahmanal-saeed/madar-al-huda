@@ -90,7 +90,7 @@ function fiqhWebPage(array $catalog,string $lang,string $slug=''):?string
             }
             if (isset($entry['hadithLocator'])) {
                 $h=$entry['hadithLocator']; $source=(array)$issue['sources'];
-                $out.='<p>'.fiqhWebText($source[$h['collectionSourceId']]['title'] ?? null,$lang).'</p>';
+                $out.='<p>'.fiqhWebText($source[$h['collectionSourceId'] ?? '']['title'] ?? null,$lang).'</p>';
                 foreach (['number'=>$tr('الرقم','Number'),'book'=>$tr('الكتاب','Book'),'chapter'=>$tr('الباب','Chapter'),'editionLocator'=>$tr('الطبعة والموضع','Edition and locator')] as $key=>$label)
                     $out.=fiqhWebParagraph($label,$h[$key],$lang);
             }

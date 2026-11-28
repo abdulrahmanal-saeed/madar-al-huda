@@ -556,14 +556,14 @@ for (const fields of document.querySelectorAll('.content-news-fields')) {
   get('add').addEventListener('click', () => {
     const id = get('id').value.trim(), source = get('source').value;
     const status = get('status');
-    if (!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id) || !source) {
-      status.textContent = 'أدخل معرّفًا صحيحًا واختر مصدرًا.'; return;
+    if (!/^[a-z0-9][a-z0-9_-]{0,95}$/.test(id)) {
+      status.textContent = 'أدخل معرّفًا صحيحًا للدليل.'; return;
     }
     try {
       const target = form.elements.namedItem('evidence');
       const list = JSON.parse(target.value || '[]');
       if (!Array.isArray(list) || list.some(item => item?.id === id)) throw new Error('duplicate or shape');
-      const entry = {id, type:type.value, text:text('text'), reference:text('reference'), explanation:text('explanation'), sourceIds:[source]};
+      const entry = {id, type:type.value, text:text('text'), reference:text('reference'), explanation:text('explanation'), sourceIds:source?[source]:[]};
       if (type.value === 'quran') {
         const [surah,firstAyah,lastAyah] = ['surah','first','last'].map(key => Number(get(key).value));
         if (![surah,firstAyah,lastAyah].every(Number.isSafeInteger) || surah<1 || surah>114 || firstAyah<1 || lastAyah<firstAyah) throw new Error('range');
@@ -572,7 +572,8 @@ for (const fields of document.querySelectorAll('.content-news-fields')) {
       if (type.value === 'hadith') {
         entry.grading = text('grading');
         entry.gradingAttribution = text('gradingAttribution');
-        entry.hadithLocator = {collectionSourceId:source, number:text('number'), book:text('book'), chapter:text('chapter'), editionLocator:text('editionLocator')};
+        entry.hadithLocator = {number:text('number'), book:text('book'), chapter:text('chapter'), editionLocator:text('editionLocator')};
+        if (source) entry.hadithLocator.collectionSourceId=source;
       }
       target.value = JSON.stringify([...list,entry],null,2);
       target.dispatchEvent(new Event('input',{bubbles:true}));

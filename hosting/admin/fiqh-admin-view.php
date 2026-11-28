@@ -172,7 +172,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
               foreach (['ar'=>'rtl','en'=>'ltr'] as $lang=>$dir): ?>
                 <label><?= e($heading.' '.$lang) ?><textarea data-evidence-field="<?= e($field.'_'.$lang) ?>" dir="<?= e($dir) ?>" rows="2"></textarea></label>
             <?php endforeach; endforeach; ?>
-            <label>المصدر<select data-evidence-source><option value="">اختر</option>
+            <label>المصدر من المكتبة (اختياري)<select data-evidence-source><option value="">بدون ربط بمصدر</option>
               <?php foreach ($sources as $entry): $s=$entry['record']; ?><option value="<?= e($s['id']) ?>"><?= e($s['title']['ar'].' · '.$s['id']) ?></option><?php endforeach; ?>
             </select></label>
             <div data-evidence-quran hidden>
@@ -193,7 +193,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
       </details>
     <?php endforeach; ?>
     <details><summary>المصادر المتاحة / Sources</summary>
-      <p>اختر المرجع والمذهب واكتب موضع الاستشهاد الموثق باللغتين. لا تُضاف أرقام أو بيانات طبعات تلقائيًا.</p>
+      <p>ربط المصادر من المكتبة اختياري. عند إضافة مرجع، اختر المذهب واكتب موضع الاستشهاد الموثق باللغتين. لا تُضاف أرقام أو بيانات طبعات تلقائيًا.</p>
       <div data-fiqh-source-picker hidden>
         <label>البحث عن مصدر<input type="search" data-fiqh-source-search></label>
         <label>المصدر<select data-fiqh-source><option value="">اختر</option>
@@ -208,7 +208,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
       </div>
       <?php foreach ($sources as $entry): ?><p><bdi><?= e($entry['record']['id']) ?></bdi> · <?= e($entry['record']['title']['ar']) ?></p><?php endforeach; ?>
     </details>
-    <details><summary>التحقق من اكتمال المسودة / Validation</summary><p>يُستخدم التحقق لتحديد الحقول والمصادر الناقصة قبل النشر.</p>
+    <details><summary>التحقق من اكتمال المسودة / Validation</summary><p>ربط مكتبة المصادر اختياري؛ تُفحص بيانات المراجع عند إضافتها، وتظل بيانات الأدلة والأحكام مطلوبة قبل النشر.</p>
       <?php if ($selected !== null): foreach (fiqhDraftValidationErrors($selected) as $missing): ?>
       <?php if (preg_match('/^sources\.([a-z0-9_-]+)\.(.+)$/D',$missing,$m)): ?>
         <p><a href="<?= e($fiqhLink(['issue'=>$issue['id'],'source'=>$m[1]])) ?>#source-<?= e($m[1]) ?>"><?= e($m[1].' — '.$m[2]) ?></a></p>

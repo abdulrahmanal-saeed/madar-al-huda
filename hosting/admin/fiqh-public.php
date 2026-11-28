@@ -79,14 +79,14 @@ function fiqhPublicIssue(array $row): array
         foreach (['conditions','exceptions','alternativeOpinions'] as $key) $position[$key]=fiqhPublicBiList($p[$key] ?? []);
         $position['evidenceIds']=fiqhPublicIds($p['evidenceIds'] ?? []);
         $position['sourceReferences']=[];
-        foreach ($p['sourceReferences'] as $ref) {
+        foreach ($p['sourceReferences'] ?? [] as $ref) {
             $position['sourceReferences'][]=['sourceId'=>$ref['sourceId'],'locator'=>fiqhPublicBi($ref['locator'])];
         }
         $out['positions'][$school]=$position;
     }
     $out['evidence']=[];
     foreach ($body['evidence'] as $evidence) {
-        $entry=['id'=>$evidence['id'],'type'=>$evidence['type'],'sourceIds'=>fiqhPublicIds($evidence['sourceIds'])];
+        $entry=['id'=>$evidence['id'],'type'=>$evidence['type'],'sourceIds'=>fiqhPublicIds($evidence['sourceIds'] ?? [])];
         foreach (['text','reference','explanation','grading','gradingAttribution'] as $key) $entry[$key]=fiqhPublicBi($evidence[$key] ?? null);
         $entry['madhhabs']=array_values(array_intersect(FIQH_SCHOOLS,fiqhPublicIds($evidence['madhhabs'] ?? [])));
         if (fiqhQuranLocatorValid($evidence['quranLocator'] ?? null)) {
@@ -95,7 +95,8 @@ function fiqhPublicIssue(array $row): array
         }
         if (fiqhHadithLocatorValid($evidence['hadithLocator'] ?? null)) {
             $h=$evidence['hadithLocator'];
-            $entry['hadithLocator']=['collectionSourceId'=>$h['collectionSourceId']];
+            $entry['hadithLocator']=[];
+            if (isset($h['collectionSourceId'])) $entry['hadithLocator']['collectionSourceId']=$h['collectionSourceId'];
             foreach (['number','book','chapter','editionLocator'] as $key)
                 $entry['hadithLocator'][$key]=fiqhPublicBi($h[$key] ?? null);
         }

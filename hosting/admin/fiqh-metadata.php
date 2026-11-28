@@ -239,7 +239,7 @@ function fiqhSourceIssueErrors(array $issue,array $sources,bool $strict=true):ar
     }
     if ($strict) foreach ($issue['evidence']??[] as $i=>$entry) {
         if (!is_array($entry)) continue;
-        if (($entry['type']??null)==='quran') {
+        if (($entry['type']??null)==='quran' && !empty($entry['sourceIds'])) {
             $hasQuran=false;
             foreach ($entry['sourceIds']??[] as $id)
                 if (($sources[$id]['sourceType']??null)==='quran') $hasQuran=true;
@@ -248,7 +248,7 @@ function fiqhSourceIssueErrors(array $issue,array $sources,bool $strict=true):ar
         if (($entry['type']??null)==='hadith') {
             $locator=$entry['hadithLocator']??[];
             $id=$locator['collectionSourceId']??'';
-            if (($sources[$id]['sourceType']??null)!=='hadith_collection')
+            if (isset($locator['collectionSourceId'])&&($sources[$id]['sourceType']??null)!=='hadith_collection')
                 $errors[]="evidence.$i.hadithSource";
             // The existing number-or-chapter rule accommodates unnumbered editions.
             // Require the book locator; never invent a chapter or number.

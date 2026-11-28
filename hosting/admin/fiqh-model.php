@@ -91,9 +91,6 @@ function fiqhCompletenessErrors(array $issue): array
                 || !fiqhBilingual($entry['reference'] ?? null)) {
                 $errors[] = "evidence.$i.content";
             }
-            if (!is_array($entry['sourceIds'] ?? null) || $entry['sourceIds'] === []) {
-                $errors[] = "evidence.$i.sourceIds";
-            }
             if (($entry['type'] ?? null) === 'quran' && !fiqhQuranLocatorValid($entry['quranLocator'] ?? null)) {
                 $errors[] = "evidence.$i.quranLocator";
             }
@@ -105,7 +102,7 @@ function fiqhCompletenessErrors(array $issue): array
                 if (!fiqhHadithLocatorValid($locator)
                     || !fiqhBilingual($locator['editionLocator'] ?? null)
                     || (!fiqhBilingual($locator['number'] ?? null)&&!fiqhBilingual($locator['chapter'] ?? null))
-                    || !in_array($locator['collectionSourceId'] ?? null,is_array($entry['sourceIds'] ?? null)?$entry['sourceIds']:[],true)) {
+                    || (isset($locator['collectionSourceId']) && !in_array($locator['collectionSourceId'],is_array($entry['sourceIds'] ?? null)?$entry['sourceIds']:[],true))) {
                     $errors[] = "evidence.$i.hadithLocator";
                 }
             }
@@ -129,10 +126,8 @@ function fiqhCompletenessErrors(array $issue): array
                 $errors[] = "positions.$school.$field";
             }
         }
-        $refs = $position['sourceReferences'] ?? null;
-        if (!is_array($refs) || $refs === []) {
-            $errors[] = "positions.$school.sourceReferences";
-        } else {
+        $refs = $position['sourceReferences'] ?? [];
+        if (is_array($refs)) {
             foreach ($refs as $i => $ref) {
                 if (!is_array($ref) || !fiqhStableId($ref['sourceId'] ?? null)
                     || !fiqhBilingual($ref['locator'] ?? null)) {
@@ -304,7 +299,7 @@ function fiqhQuranLocatorValid(mixed $value):bool
 function fiqhHadithLocatorValid(mixed $value):bool
 {
     if (!is_array($value)||array_diff(array_keys($value),['collectionSourceId','number','book','chapter','editionLocator'])!==[]
-        ||!fiqhStableId($value['collectionSourceId'] ?? null)) return false;
+        ||(array_key_exists('collectionSourceId',$value)&&!fiqhStableId($value['collectionSourceId']))) return false;
     foreach (['number','book','chapter','editionLocator'] as $key) {
         if (!array_key_exists($key,$value)) continue;
         if (!is_array($value[$key])||count($value[$key])!==2

@@ -121,4 +121,25 @@ frCheck(fiqhJson(fiqhPublicCatalog($db))===$oldPublic,'public snapshot unchanged
 frCheck(fiqhDraftValidationErrors($latest)===[],'new source validated');
 fiqhPublishDraft($db,1,'synthetic',5,0);
 frCheck(fiqhPublicCatalog($db)['issues'][0]['revision']===5,'updated source visible only after explicit publish');
+// A complete issue may publish without library source links. Textual
+// citations, evidence, verse bounds, and hadith grading remain mandatory.
+$noLinks=$issue;
+$noLinks['evidence'][0]=['id'=>'e1','type'=>'quran','text'=>$bi,'explanation'=>$bi,'reference'=>$bi,
+    'quranLocator'=>['surah'=>1,'firstAyah'=>1,'lastAyah'=>1]];
+$noLinks['evidence'][]=['id'=>'e2','type'=>'hadith','text'=>$bi,'explanation'=>$bi,'reference'=>$bi,
+    'grading'=>$bi,'gradingAttribution'=>$bi,'hadithLocator'=>['book'=>$bi,'number'=>$bi,'editionLocator'=>$bi]];
+foreach (FIQH_SCHOOLS as $school) unset($noLinks['positions'][$school]['sourceReferences']);
+fiqhSaveDraft($db,$noLinks,5,'user:2');
+frCheck(fiqhDraftValidationErrors(fiqhLatestRevision($db,'synthetic'))===[],'source links optional');
+fiqhPublishDraft($db,1,'synthetic',6,0);
+$noLinkPublic=fiqhPublicCatalog($db);
+frCheck($noLinkPublic['issues'][0]['revision']===6,'source-free publication visible');
+frCheck($noLinkPublic['issues'][0]['positions']['hanafi']['sourceReferences']===[],'empty references projection');
+frCheck($noLinkPublic['issues'][0]['evidence'][0]['sourceIds']===[],'empty evidence links projection');
+frCheck(!isset($noLinkPublic['issues'][0]['evidence'][1]['hadithLocator']['collectionSourceId']),'hadith without library link');
+frCheck(is_string(fiqhWebPage($noLinkPublic,'ar','synthetic')),'source-free web page');
+$invalid=$noLinks; unset($invalid['evidence'][1]['grading']);
+fiqhSaveDraft($db,$invalid,6,'user:2');
+frReject(fn()=>fiqhPublishDraft($db,1,'synthetic',7,0));
+frCheck(fiqhPublicCatalog($db)['issues'][0]['revision']===6,'incomplete evidence still blocked');
 echo "Fiqh review and direct editorial publishing checks passed\n";
