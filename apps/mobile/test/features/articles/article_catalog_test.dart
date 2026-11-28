@@ -1,5 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:madar_al_huda/core/content/hosted_feed.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
@@ -14,6 +20,7 @@ Map<String, Object?> row(String id, String category, int order) => {
   'body': pair('نص اختبار', 'Synthetic content'),
   'references': pair('مرجع اختبار', 'Test reference'),
   'status': 'published',
+  'sharePage': true,
   'order': order,
 };
 
@@ -83,6 +90,42 @@ void main() {
     expect(articleShareText(row, false), contains('article=first'));
     expect(articleShareText(row, true), contains('مرجع اختبار'));
     expect(articleUrl(row['source']), isNull);
+  });
+
+  test('offline restart retains last valid article catalog', () async {
+    final dir = await Directory.systemTemp.createTemp('madar-article-test');
+    addTearDown(() => dir.delete(recursive: true));
+    final url = Uri.https('example.test', '/articles');
+    final initial = MockClient(
+      (_) async => http.Response(
+        jsonEncode(fixture()),
+        200,
+        headers: {'content-type': 'application/json', 'etag': '"v1"'},
+      ),
+    );
+    addTearDown(initial.close);
+    Future<ArticleCatalog> load(http.Client client) =>
+        HostedFeed(client, () async => dir).load(
+          url: url,
+          cacheName: 'article-test',
+          decode: ArticleCatalog.decode,
+          fallback: () async => throw StateError('Unexpected fallback'),
+        );
+    expect((await load(initial)).articles, hasLength(3));
+    final bad = MockClient(
+      (_) async => http.Response(
+        '{"schemaVersion":999}',
+        200,
+        headers: {'content-type': 'application/json'},
+      ),
+    );
+    addTearDown(bad.close);
+    expect((await load(bad)).articles, hasLength(3));
+    final offline = MockClient(
+      (_) async => throw http.ClientException('offline'),
+    );
+    addTearDown(offline.close);
+    expect((await load(offline)).search('اختبار'), hasLength(3));
   });
 
   test('favorites persist independently of content versions', () async {

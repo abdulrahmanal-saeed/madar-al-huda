@@ -242,7 +242,7 @@ String articleShareText(ArticleRecord row, bool ar, {bool full = true}) {
       (ar ? 'المراجع:\n' : 'References:\n') +
           articleText(row['references'], ar),
     'مدار الهدى | Madar Al-Huda',
-    if (_id(row['id']) && row['status'] == 'published')
+    if (_id(row['id']) && row['status'] == 'published' && row['sharePage'] == true)
       Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
         'article': row['id'] as String,
         'lang': ar ? 'ar' : 'en',

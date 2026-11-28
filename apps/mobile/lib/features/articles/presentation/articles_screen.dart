@@ -244,10 +244,10 @@ List<InlineSpan> articleSpans(String text, TextStyle base) {
             (base.fontSize ?? 16) + (heading.group(1)!.length < 3 ? 5 : 2),
       );
     } else if (line.startsWith('> ')) {
-      line = '❝ ' + line.substring(2);
+      line = '❝ ${line.substring(2)}';
       style = base.copyWith(fontStyle: FontStyle.italic);
     } else if (line.startsWith('- ') || line.startsWith('* ')) {
-      line = '• ' + line.substring(2);
+      line = '• ${line.substring(2)}';
     }
     var start = 0;
     for (final match in emphasis.allMatches(line)) {

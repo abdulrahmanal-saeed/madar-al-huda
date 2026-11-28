@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/../admin/storage.php';
 require __DIR__.'/../admin/agent.php';
 require __DIR__.'/../admin/articles-public.php';
-function encode(mixed $value):string { return json_encode($value,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR); }
+require __DIR__.'/../admin/governance.php';
 function aa(bool $ok,string $msg):void { if (!$ok) throw new RuntimeException($msg); }
 function arReject(callable $f):void { try {$f();} catch (InvalidArgumentException|AgentError) {return;} throw new RuntimeException('Expected rejection'); }
 $db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
@@ -22,6 +22,7 @@ aa(articleAgentCall($db,$key,'article_commit_import',$args)['saved'],'commit dra
 aa(articlePublicCatalog($db)['articles']===[],'draft private');
 arReject(fn()=>articleAgentCall($db,$key,'article_commit_import',$args));
 arReject(fn()=>articleAgentCall($db,$key,'article_publish',[]));
+arReject(fn()=>agentCall($db,$key,'publish',['summary'=>'synthetic']));
 $row=articleAgentCall($db,$key,'article_get',['id'=>'synthetic'])['article'];
 aa($row['title']['en']==='Synthetic','get draft');
 arReject(fn()=>articleValidatePublication(json_decode(library($db)['draft'],true),json_decode($initial,true)));
