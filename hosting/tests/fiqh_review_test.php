@@ -111,14 +111,14 @@ frCheck(fiqhPublicCatalog($db)['issues'][0]['revision']===4,'new draft published
 $oldPublished=fiqhPublishedRevision($db,'synthetic');
 $oldPublic=fiqhJson(fiqhPublicCatalog($db));
 $sourceEntry=fiqhGetSource($db,'test-source');
-$changedSource=array_replace($sourceEntry['record'],['edition'=>'Synthetic corrected edition']);
+$changedSource=array_replace($sourceEntry['record'],['edition'=>'Synthetic corrected edition','documentationStatus'=>'pending','license'=>'']);
 $result=fiqhSaveMetadata($db,'source',$changedSource,$sourceEntry['editToken'],'mcp-key:5');
 frCheck(count($result['affectedIssues'])===1,'linked published issue gets draft');
 $latest=fiqhLatestRevision($db,'synthetic');
 frCheck((int)$latest['revision']===5 && $latest['body']===$oldPublished['body'],'source change creates same-body draft');
 frCheck(fiqhPublishedRevision($db,'synthetic')['content_hash']===$oldPublished['content_hash'],'published pointer unchanged');
 frCheck(fiqhJson(fiqhPublicCatalog($db))===$oldPublic,'public snapshot unchanged');
-frCheck(fiqhDraftValidationErrors($latest)===[],'new source validated');
+frCheck(fiqhDraftValidationErrors($latest)===[],'new source validated without mandatory license or documented status');
 fiqhPublishDraft($db,1,'synthetic',5,0);
 frCheck(fiqhPublicCatalog($db)['issues'][0]['revision']===5,'updated source visible only after explicit publish');
 // A complete issue may publish without library source links. Textual

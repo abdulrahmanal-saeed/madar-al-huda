@@ -217,8 +217,8 @@ function fiqhSourceMissing(array $source):array
     $errors=[];
     $type=$source['sourceType'];
     if ($source['status']!=='draft') $errors[]='status';
-    if (($source['documentationStatus']??null)==='pending') $errors[]='documentationStatus';
-    if ($type!=='quran'&&trim((string)($source['license']??''))==='') $errors[]='license';
+    // Bibliographic documentation status and license are optional metadata.
+    // Preserve supplied values without inferring verification or usage rights.
     if (in_array($type,['book','hadith_collection'],true)) {
         if (!fiqhBilingual($source['author']??null)) $errors[]='author';
         foreach (['publisher','edition'] as $field)

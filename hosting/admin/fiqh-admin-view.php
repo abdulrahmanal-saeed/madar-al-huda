@@ -69,7 +69,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
   <?php foreach (['category' => $categories, 'source' => $sources] as $kind => $records): ?>
     <details <?= $kind==='source'&&isset($_GET['source'])?'open':'' ?>><summary><?= $kind === 'category' ? 'إدارة الأقسام' : 'إدارة المراجع' ?> (<?= count($records) ?>)</summary>
     <?php if ($kind==='source'): ?>
-      <p>أنواع المصادر: book، hadith_collection، quran، institution، article، collection، other. لا تخمّن الطبعات أو المؤلفين. حالة التوثيق pending أو documented (توثيق البيانات فقط).</p>
+      <p>أنواع المصادر: book، hadith_collection، quran، institution، article، collection، other. لا تخمّن الطبعات أو المؤلفين. حالة التوثيق والترخيص اختياريان ولا يمنعان النشر. حالة التوثيق pending أو documented (توثيق البيانات فقط).</p>
       <details><summary>إضافة أو تحديث المصادر دفعة واحدة (JSON)</summary>
         <form method="post" action="<?= e($fiqhLink([])) ?>">
           <?php controls('fiqh_sources_bulk'); ?>

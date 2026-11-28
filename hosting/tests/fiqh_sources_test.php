@@ -11,6 +11,12 @@ $q=['id'=>'test-quran','title'=>$bi,'sourceType'=>'quran','status'=>'draft','doc
 fsCheck(fiqhSourceMissing($q)===[],'Quran has no human author or edition requirements');
 $h=['id'=>'test-hadith','title'=>$bi,'author'=>$bi,'sourceType'=>'hadith_collection','status'=>'draft','documentationStatus'=>'pending'];
 fsCheck(in_array('edition',fiqhSourceMissing($h),true),'hadith edition required');
+fsCheck(!in_array('documentationStatus',fiqhSourceMissing($h),true)&&!in_array('license',fiqhSourceMissing($h),true),'optional metadata not blocking');
+$completeWithoutOptional=array_replace($h,['publisher'=>'Synthetic','edition'=>'Synthetic']);
+fsCheck(fiqhSourceMissing($completeWithoutOptional)===[],'pending documentation and absent license accepted');
+unset($completeWithoutOptional['documentationStatus']);
+fsCheck(fiqhSourceMissing($completeWithoutOptional)===[],'both optional fields absent');
+fsCheck(fiqhSourceMissing($completeWithoutOptional+['documentationStatus'=>'invented'])===['shape'],'invalid status still rejected');
 fsReject(fn()=>fiqhSaveMetadata($db,'source',$q+['author'=>$bi],null,'test'));
 $batch=[['record'=>$q,'expectedToken'=>null],['record'=>$h,'expectedToken'=>null]];
 fsCheck(!fiqhBulkSources($db,$batch,'test',true)['saved'],'preview');
