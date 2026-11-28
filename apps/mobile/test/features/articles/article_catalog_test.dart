@@ -61,10 +61,10 @@ void main() {
     expect(catalog.search('اختبار'), hasLength(3));
     expect(catalog.search('SYNTHETIC'), hasLength(3));
     expect(catalog.search('tag'), hasLength(2));
-    expect(
-      catalog.related(catalog.articles.first).map((row) => row['id']),
-      ['third', 'second'],
-    );
+    expect(catalog.related(catalog.articles.first).map((row) => row['id']), [
+      'third',
+      'second',
+    ]);
   });
 
   test('duplicate and unpublished data cannot replace a valid catalog', () {

@@ -72,9 +72,7 @@ class _ArticleListState extends ConsumerState<_ArticleList> {
     final main = !widget.favoritesOnly && widget.categoryId == null;
     final rows = catalog
         .search(_query, categoryId: widget.categoryId)
-        .where(
-          (row) => !widget.favoritesOnly || favorites.contains(row['id']),
-        )
+        .where((row) => !widget.favoritesOnly || favorites.contains(row['id']))
         .toList();
     final title = widget.favoritesOnly
         ? (ar ? 'المفضلة' : 'Favorites')
@@ -144,9 +142,8 @@ class _ArticleListState extends ConsumerState<_ArticleList> {
                         for (final category in catalog.categories)
                           ActionChip(
                             label: Text(articleText(category['title'], ar)),
-                            onPressed: () => openList(
-                              categoryId: category['id'] as String,
-                            ),
+                            onPressed: () =>
+                                openList(categoryId: category['id'] as String),
                           ),
                       ],
                     ),
@@ -202,10 +199,8 @@ class _ArticleTile extends ConsumerWidget {
         ),
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(
-            builder: (_) => ArticleDetailScreen(
-              catalog: catalog,
-              article: article,
-            ),
+            builder: (_) =>
+                ArticleDetailScreen(catalog: catalog, article: article),
           ),
         ),
       ),
@@ -215,10 +210,8 @@ class _ArticleTile extends ConsumerWidget {
 
 Future<void> _share(BuildContext context, String text) async {
   try {
-    await const MethodChannel('madar/share').invokeMethod<void>(
-      'shareText',
-      text,
-    );
+    await const MethodChannel('madar/share')
+        .invokeMethod<void>('shareText', text);
     return;
   } on MissingPluginException {
     // Platforms without the native channel still support clipboard sharing.
@@ -247,7 +240,8 @@ List<InlineSpan> articleSpans(String text, TextStyle base) {
       line = line.substring(heading.end);
       style = base.copyWith(
         fontWeight: FontWeight.bold,
-        fontSize: (base.fontSize ?? 16) + (heading.group(1)!.length < 3 ? 5 : 2),
+        fontSize:
+            (base.fontSize ?? 16) + (heading.group(1)!.length < 3 ? 5 : 2),
       );
     } else if (line.startsWith('> ')) {
       line = '❝ ' + line.substring(2);
@@ -257,7 +251,9 @@ List<InlineSpan> articleSpans(String text, TextStyle base) {
     }
     var start = 0;
     for (final match in emphasis.allMatches(line)) {
-      spans.add(TextSpan(text: line.substring(start, match.start), style: style));
+      spans.add(
+        TextSpan(text: line.substring(start, match.start), style: style),
+      );
       final value = match.group(0)!;
       final bold = value.startsWith('**');
       final count = bold ? 2 : 1;
@@ -319,16 +315,16 @@ class ArticleDetailScreen extends ConsumerWidget {
                   : Icons.bookmark_border,
             ),
             onPressed: () async {
-              await ref.read(articleReadingProvider.notifier).toggleFavorite(id);
+              await ref
+                  .read(articleReadingProvider.notifier)
+                  .toggleFavorite(id);
             },
           ),
           PopupMenuButton<bool>(
             tooltip: ar ? 'مشاركة' : 'Share',
             icon: const Icon(Icons.share),
-            onSelected: (full) => _share(
-              context,
-              articleShareText(article, ar, full: full),
-            ),
+            onSelected: (full) =>
+                _share(context, articleShareText(article, ar, full: full)),
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: false,
@@ -419,10 +415,8 @@ class ArticleDetailScreen extends ConsumerWidget {
                 ],
                 if (source != null)
                   TextButton.icon(
-                    onPressed: () => launchUrl(
-                      source,
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () =>
+                        launchUrl(source, mode: LaunchMode.externalApplication),
                     icon: const Icon(Icons.open_in_new),
                     label: Text(ar ? 'المصدر الخارجي' : 'External source'),
                   ),

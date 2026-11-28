@@ -127,19 +127,19 @@ class ArticleCatalog {
         }
       }
     }
-    final visible = categories
-        .where((category) => category['visible'] == true)
-        .toList()
-      ..sort(_ordered);
+    final visible =
+        categories.where((category) => category['visible'] == true).toList()
+          ..sort(_ordered);
     final visibleIds = visible.map((row) => row['id']).toSet();
-    final rows = articles
-        .where(
-          (row) =>
-              row['categoryId'] == null ||
-              visibleIds.contains(row['categoryId']),
-        )
-        .toList()
-      ..sort(_ordered);
+    final rows =
+        articles
+            .where(
+              (row) =>
+                  row['categoryId'] == null ||
+                  visibleIds.contains(row['categoryId']),
+            )
+            .toList()
+          ..sort(_ordered);
     return ArticleCatalog._(
       List.unmodifiable(visible),
       List.unmodifiable(rows),
@@ -151,7 +151,9 @@ class ArticleCatalog {
     final order = ((a['order'] as int?) ?? 0).compareTo(
       (b['order'] as int?) ?? 0,
     );
-    return order != 0 ? order : (a['id'] as String).compareTo(b['id'] as String);
+    return order != 0
+        ? order
+        : (a['id'] as String).compareTo(b['id'] as String);
   }
 
   ArticleRecord category(Object? id) {
@@ -200,15 +202,17 @@ class ArticleCatalog {
       }
     }
     final tags = _tags(current);
-    final matching = articles
-        .where((row) => _tags(row).intersection(tags).isNotEmpty)
-        .toList()
-      ..sort((a, b) {
-        final score = _tags(b).intersection(tags).length.compareTo(
-          _tags(a).intersection(tags).length,
-        );
-        return score != 0 ? score : _ordered(a, b);
-      });
+    final matching =
+        articles
+            .where((row) => _tags(row).intersection(tags).isNotEmpty)
+            .toList()
+          ..sort((a, b) {
+            final score = _tags(b)
+                .intersection(tags)
+                .length
+                .compareTo(_tags(a).intersection(tags).length);
+            return score != 0 ? score : _ordered(a, b);
+          });
     for (final row in matching) {
       add(row);
     }
@@ -220,12 +224,13 @@ class ArticleCatalog {
     return result.take(5).toList(growable: false);
   }
 
-  List<ArticleRecord> latest() => [...articles]..sort((a, b) {
-    final date = ((b['createdAt'] as int?) ?? 0).compareTo(
-      (a['createdAt'] as int?) ?? 0,
-    );
-    return date != 0 ? date : _ordered(a, b);
-  });
+  List<ArticleRecord> latest() => [...articles]
+    ..sort((a, b) {
+      final date = ((b['createdAt'] as int?) ?? 0).compareTo(
+        (a['createdAt'] as int?) ?? 0,
+      );
+      return date != 0 ? date : _ordered(a, b);
+    });
 }
 
 String articleShareText(ArticleRecord row, bool ar, {bool full = true}) {
@@ -246,41 +251,43 @@ String articleShareText(ArticleRecord row, bool ar, {bool full = true}) {
   return parts.where((part) => part.trim().isNotEmpty).join('\n\n');
 }
 
-final articleCatalogProvider = FutureProvider.autoDispose<ArticleCatalog?>(
-  (ref) {
-    final timer = Timer(const Duration(minutes: 15), ref.invalidateSelf);
-    ref.onDispose(timer.cancel);
-    final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
-    ref.onDispose(lifecycle.dispose);
-    final legacy = ref.watch(managedLibraryProvider.future);
-    return ref.watch(hostedFeedProvider).load<ArticleCatalog?>(
-      url: Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
-        'feed': 'articles',
-      }),
-      cacheName: 'madar-articles-v1',
-      decode: ArticleCatalog.decode,
-      fallback: () async {
-        final bundle = jsonDecode(
-          await rootBundle.loadString('assets/articles/catalog.json'),
-        ) as ArticleRecord;
-        final feed = await legacy;
-        final lib = articleRecord(feed?['library']);
-        if (lib['articles'] is List) {
-          final rows = (lib['articles'] as List).whereType<ArticleRecord>();
-          try {
-            return ArticleCatalog.decode({
-              ...bundle,
-              'categories': lib['articleCategories'] ?? bundle['categories'],
-              'articles': [
-                for (final row in rows) {...row, 'status': 'published'},
-              ],
-            });
-          } on FormatException {
-            // Keep the bundled edition.
+final articleCatalogProvider = FutureProvider.autoDispose<ArticleCatalog?>((
+  ref,
+) {
+  final timer = Timer(const Duration(minutes: 15), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+  ref.onDispose(lifecycle.dispose);
+  final legacy = ref.watch(managedLibraryProvider.future);
+  return ref
+      .watch(hostedFeedProvider)
+      .load<ArticleCatalog?>(
+        url: Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
+          'feed': 'articles',
+        }),
+        cacheName: 'madar-articles-v1',
+        decode: ArticleCatalog.decode,
+        fallback: () async {
+          final bundle = jsonDecode(
+            await rootBundle.loadString('assets/articles/catalog.json'),
+          ) as ArticleRecord;
+          final feed = await legacy;
+          final lib = articleRecord(feed?['library']);
+          if (lib['articles'] is List) {
+            final rows = (lib['articles'] as List).whereType<ArticleRecord>();
+            try {
+              return ArticleCatalog.decode({
+                ...bundle,
+                'categories': lib['articleCategories'] ?? bundle['categories'],
+                'articles': [
+                  for (final row in rows) {...row, 'status': 'published'},
+                ],
+              });
+            } on FormatException {
+              // Keep the bundled edition.
+            }
           }
-        }
-        return ArticleCatalog.decode(bundle);
-      },
-    );
-  },
-);
+          return ArticleCatalog.decode(bundle);
+        },
+      );
+});
