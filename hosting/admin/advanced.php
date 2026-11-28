@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/articles-model.php';
+
 const BOOK_SECTIONS = ['fiqh', 'articles', 'lessons', 'names'];
 const SCHOOLS = [
     'hanafi' => 'الحنفي', 'maliki' => 'المالكي',
@@ -83,8 +85,27 @@ function changeBook(array $payload, string $section, bool $delete): array
             throw new InvalidArgumentException('اختر عنصرًا لحذفه.');
         }
         array_splice($rows, $position, 1);
+        if ($section==='articles') {
+            // Preserve other records; remove only references to the deleted ID.
+            foreach ($rows as &$article) if (in_array($original,$article['relatedIds']??[],true))
+                $article['relatedIds']=array_values(array_diff($article['relatedIds'],[$original]));
+            unset($article);
+        }
     } else {
         $id = $original === '' ? bin2hex(random_bytes(12)) : $original;
+        if ($section==='articles') {
+            $record=['id'=>$id,'categoryId'=>field('categoryId')?:null,
+                'title'=>['ar'=>field('ar'),'en'=>field('en')],
+                'body'=>['ar'=>field('body_ar'),'en'=>field('body_en')],
+                'description'=>['ar'=>field('description_ar'),'en'=>field('description_en')],
+                'references'=>['ar'=>field('references_ar'),'en'=>field('references_en')],
+                'source'=>field('source'),'coverImage'=>field('coverImage'),
+                'tags'=>['ar'=>array_values(array_filter(array_map('trim',explode("\n",field('tags_ar'))))),
+                         'en'=>array_values(array_filter(array_map('trim',explode("\n",field('tags_en')))))],
+                'relatedIds'=>array_values(is_array($_POST['relatedIds']??null)?$_POST['relatedIds']:array_filter(array_map('trim',explode(',',field('relatedIds'))))),
+                'order'=>integer(field('order')?:'0',0,PHP_INT_MAX),'featured'=>field('featured')==='1'];
+            return articleApply($payload,[['kind'=>'article','operation'=>$position===null?'create':'update','record'=>$record]],time());
+        }
         $row = ['id' => $id, 'title' => label()];
         if ($section === 'names') {
             $row = ['id' => $id, 'number' => integer(field('number'), 1, 999)] + $row;

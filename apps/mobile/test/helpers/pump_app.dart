@@ -16,6 +16,7 @@ import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/features/adhkar/data/adhkar_catalog.dart';
 import 'package:madar_al_huda/features/adhkar/data/quran_dua_index.dart';
+import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/hadith/data/hadeeth_enc.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
@@ -65,6 +66,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   AudioPlayer? audioPlayer,
   AdhkarCatalog? adhkarCatalog,
   FiqhCatalog? fiqhCatalog,
+  ArticleCatalog? articleCatalog,
   Uri? cairoRadioStream,
   List<Override> additionalOverrides = const [],
 }) async {
@@ -93,6 +95,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         ),
         quranDuaIndexProvider.overrideWith((_) => quranDuaIndex),
         managedLibraryProvider.overrideWith((_) => null),
+        articleCatalogProvider.overrideWith((_) => articleCatalog),
         // Widget tests must not wait on the hosted fiqh feed or disk cache.
         fiqhCatalogProvider.overrideWith((_) => fiqhCatalog),
         worldCitiesProvider.overrideWith((_) => testCities()),

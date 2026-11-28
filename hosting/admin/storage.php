@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/fiqh-legacy.php';
+require_once __DIR__ . '/articles-model.php';
 
 const ROOT = __DIR__ . '/..';
 // The app refuses a library feed above this size (HostedFeed.maxBytes).
@@ -185,6 +186,7 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
         if ($action === 'publish') {
             $payload = json_decode($draft, true, 64, JSON_THROW_ON_ERROR);
             assertReadableTheme($payload);
+            articleValidatePublication($payload,json_decode($row['published']??'null',true,64,JSON_THROW_ON_ERROR));
             // Freeze legacy fiqh at its already-published value; new structured fiqh is separate.
             $payload = fiqhGeneralPublication($payload,json_decode($row['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR));
             $draft = encode($payload);
@@ -257,6 +259,7 @@ function serveFeed(PDO $db): never
     $payload = ['schemaVersion' => $schema] + $payload;
     require_once __DIR__ . '/fiqh-public.php';
     $payload = fiqhLibraryFeedProjection($db,$payload);
+    $payload = articleVisiblePayload($payload);
     $body = encode($payload);
     // Keep the shared library within the existing client limit. If full
     // compatibility bodies are too large, retain genuine published titles

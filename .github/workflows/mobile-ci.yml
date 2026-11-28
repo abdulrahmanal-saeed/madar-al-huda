@@ -66,6 +66,8 @@ jobs:
           php hosting/tests/library_media_test.php
           php hosting/tests/appearance_test.php
           php hosting/tests/content_news_test.php
+          php hosting/tests/articles_model_test.php
+          php hosting/tests/articles_agent_test.php
           php hosting/tests/fiqh_model_test.php
           php hosting/tests/fiqh_storage_test.php
           php hosting/tests/fiqh_metadata_test.php
@@ -192,4 +194,18 @@ jobs:
         with:
           name: madar-al-huda-debug-apk
           path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+
+      - name: Build isolated release-mode preview APK (PR only)
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/islamic-articles-upgrade'
+        env:
+          MADAR_CHANNEL: preview
+        run: flutter build apk --release --dart-define=MADAR_MANAGED_RELEASE=true
+
+      - name: Upload release-mode preview APK (not published)
+        if: github.event_name == 'pull_request' && github.head_ref == 'feature/islamic-articles-upgrade'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: madar-articles-release-preview-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14

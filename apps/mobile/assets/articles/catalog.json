@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "kind": "published_articles",
+  "contentVersion": "bundled-1",
+  "categories": [
+    {
+      "id": "repentance",
+      "title": {
+        "ar": "التوبة والاستغفار",
+        "en": "Repentance & Forgiveness"
+      },
+      "order": 0,
+      "visible": true
+    },
+    {
+      "id": "patience",
+      "title": {
+        "ar": "الصبر والابتلاء",
+        "en": "Patience & Trials"
+      },
+      "order": 1,
+      "visible": true
+    },
+    {
+      "id": "provision",
+      "title": {
+        "ar": "الرزق والتوكل",
+        "en": "Provision & Reliance on Allah"
+      },
+      "order": 2,
+      "visible": true
+    },
+    {
+      "id": "heart",
+      "title": {
+        "ar": "إصلاح القلب",
+        "en": "Purification of the Heart"
+      },
+      "order": 3,
+      "visible": true
+    },
+    {
+      "id": "family",
+      "title": {
+        "ar": "الأسرة وتربية الأبناء",
+        "en": "Family & Parenting"
+      },
+      "order": 4,
+      "visible": true
+    },
+    {
+      "id": "finance",
+      "title": {
+        "ar": "المعاملات المالية",
+        "en": "Islamic Financial Transactions"
+      },
+      "order": 5,
+      "visible": true
+    },
+    {
+      "id": "occasions",
+      "title": {
+        "ar": "المناسبات الدينية",
+        "en": "Islamic Occasions"
+      },
+      "order": 6,
+      "visible": true
+    }
+  ],
+  "articles": []
+}

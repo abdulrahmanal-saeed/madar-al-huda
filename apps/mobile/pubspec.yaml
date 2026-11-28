@@ -89,6 +89,7 @@ flutter:
     - assets/fonts/notokufiarabic/OFL.txt
     - assets/fonts/notonaskharabic/OFL.txt
     - assets/adhkar/catalog.json
+    - assets/articles/catalog.json
     - assets/learning/prophet_stories.json
     - assets/fonts/amiri/OFL.txt
     - assets/fonts/amiri_quran/OFL.txt
