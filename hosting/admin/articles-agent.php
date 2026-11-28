@@ -9,7 +9,8 @@ function articleAgentTools():array {
     $rev=['type'=>'integer','minimum'=>1];
     return [
         $make('article_list_categories','List categories in draft and library revision.',[],[],true),
-        $make('article_export','Export full article and category drafts with revision.',[],[],true),
+        $make('article_export','Export article and category draft update operations with revision.',[],[],true),
+        $make('article_list','List article draft IDs, titles, categories and revision.',[],[],true),
         $make('article_get','Get full article draft by stable ID.',['id'=>['type'=>'string']],['id'],true),
         $make('article_preview_import','Preview create/update operations for articles or categories; show actual content to owner.', ['operations'=>$ops,'revision'=>$rev],['operations','revision'],true),
         $make('article_commit_import','Commit exact preview to draft only, after explicit owner confirmation. No publish.', ['operations'=>$ops,'revision'=>$rev,'confirmation'=>['type'=>'string'],'ownerConfirmed'=>['type'=>'boolean','enum'=>[true]]],['operations','revision','confirmation','ownerConfirmed'],false),
@@ -23,8 +24,10 @@ function articleAgentCall(PDO $db,array $key,string $tool,array $args):array {
     if (!isset($schemas[$tool])||array_diff(array_keys($args),array_keys((array)$schemas[$tool]['properties']))!==[]||array_diff($schemas[$tool]['required'],array_keys($args))!==[]) throw new AgentError('Invalid article tool arguments');
     try {
         if ($tool==='article_list_categories') return ['categories'=>articleCategories($draft),'revision'=>$revision];
-        if ($tool==='article_export') return ['articles'=>$rows,'categories'=>articleCategories($draft),'revision'=>$revision];
+        if ($tool==='article_export') return articleExport($draft,$revision);
+        if ($tool==='article_list') return ['revision'=>$revision,'articles'=>array_map(fn($r)=>array_intersect_key($r,array_flip(['id','title','categoryId','featured','order'])),$rows)];
         if ($tool==='article_get') {
+            if (!articleId($args['id'])) throw new InvalidArgumentException('Invalid ID');
             $row=array_column($rows,null,'id')[$args['id']]??null;
             if ($row===null) throw new InvalidArgumentException('Article not found');
             return ['article'=>$row,'revision'=>$revision];
@@ -35,7 +38,7 @@ function articleAgentCall(PDO $db,array $key,string $tool,array $args):array {
             if ($args['ownerConfirmed']!==true||!is_string($args['confirmation'])||$args['confirmation']==='') throw new InvalidArgumentException('Owner confirmation required');
             $token=$args['confirmation'];
         }
-        $result=articleBatch($db,$args['operations'],$args['revision'],$token,agentActor($key));
+        $result=articleBatch($db,$args['operations'],$args['revision'],$token,'mcp-key:'.(int)$key['id']);
         if ($token!==null) audit($db,agentActor($key),'save','articles','Batch draft import');
         return $result;
     } catch (InvalidArgumentException $e) { throw new AgentError($e->getMessage()); }

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/fiqh-legacy.php';
+require_once __DIR__ . '/articles-model.php';
 
 const ROOT = __DIR__ . '/..';
 // The app refuses a library feed above this size (HostedFeed.maxBytes).

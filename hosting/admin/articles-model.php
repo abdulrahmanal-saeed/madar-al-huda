@@ -62,7 +62,9 @@ function articleValidate(array $row,array $categories,bool $publish=false):void 
 /** Explicit create/update patch, preserving omitted fields and historical ID. */
 function articleApply(array $payload,array $operations,int $now):array {
     if (!array_is_list($operations)||count($operations)<1||count($operations)>50) throw new InvalidArgumentException('Expected 1–50 operations');
-    $rows=array_column($payload['library']['articles']??[],null,'id');
+    $existing=$payload['library']['articles']??[];
+    $rows=array_column($existing,null,'id');
+    if (count($rows)!==count($existing)) throw new InvalidArgumentException('Existing article IDs need repair; no rows overwritten');
     $categories=articleCategories($payload);
     $cats=array_column($categories,null,'id');
     $seen=[];
@@ -80,8 +82,13 @@ function articleApply(array $payload,array $operations,int $now):array {
         } else {
             if (($action==='create')===isset($rows[$id])) throw new InvalidArgumentException('Article exists or is missing: '.$id);
             if (isset($record['createdAt'])||isset($record['updatedAt'])) throw new InvalidArgumentException('Dates are server managed');
-            $next=array_replace($rows[$id]??['createdAt'=>$now],$record);
-            $next['updatedAt']=$now;
+            $previous=$rows[$id]??['createdAt'=>$now];
+            $next=array_replace($previous,$record);
+            foreach (['title','body','description','references','tags'] as $field) {
+                if (isset($record[$field])&&is_array($record[$field])&&is_array($previous[$field]??null))
+                    $next[$field]=array_replace($previous[$field],$record[$field]);
+            }
+            if ($next!==$previous) $next['updatedAt']=$now;
             $rows[$id]=$next;
         }
     }
@@ -112,25 +119,39 @@ function articleValidatePublication(array $draft,?array $published):void {
         $id=$row['id']??'';
         if (!articleId($id)||isset($seen[$id])) throw new InvalidArgumentException('Duplicate or invalid article ID');
         $seen[$id]=true;
-        if (isset($old[$id])&&$old[$id]===$row) continue;
+        // Only pre-upgrade, unchanged legacy rows are grandfathered.
+        if (isset($old[$id])&&$old[$id]===$row&&!isset($row['updatedAt'])) continue;
         articleValidate($row,$cats,true);
     }
 }
 /** Existing general publish path, optimistic revision check and preview token. */
 function articleBatch(PDO $db,array $ops,int $revision,?string $token,string $actor):array {
+    if (strlen(encode($ops))>1024*1024) throw new InvalidArgumentException('Article batch exceeds 1 MiB');
     return locked($db,function()use($db,$ops,$revision,$token,$actor):array {
         $state=library($db);
         if ((int)$state['revision']!==$revision) throw new InvalidArgumentException('Stale library revision');
         $draft=json_decode($state['draft'],true,64,JSON_THROW_ON_ERROR);
         $next=articleApply($draft,$ops,time());
+        $body=encode($next);
+        if (strlen($body)>FEED_MAX_BYTES) throw new InvalidArgumentException('Library exceeds content limit');
         $hash=hash('sha256',encode([$revision,$actor,$ops]));
+        $after=array_column($next['library']['articles']??[],null,'id');
+        $preview=[];
+        foreach ($ops as $op) {
+            $id=$op['record']['id'];
+            $row=$op['kind']==='article'?$after[$id]:array_column(articleCategories($next),null,'id')[$id];
+            $missing=[];
+            if ($op['kind']==='article') {
+                try { articleValidate($row,articleCategories($next),true); }
+                catch (InvalidArgumentException $e) { $missing[]=$e->getMessage(); }
+            }
+            $preview[]=['kind'=>$op['kind'],'operation'=>$op['operation'],'record'=>$row,'publicationWarnings'=>$missing];
+        }
         if ($token!==null) {
             if (!hash_equals($hash,$token)) throw new InvalidArgumentException('Preview confirmation mismatch');
-            $body=encode($next);
-            if (strlen($body)>FEED_MAX_BYTES) throw new InvalidArgumentException('Library exceeds content limit');
             $db->prepare('UPDATE library SET draft=?, revision=revision+1 WHERE id=1')->execute([$body]);
         }
-        return ['saved'=>$token!==null,'published'=>false,'revision'=>$revision+($token!==null?1:0),'confirmation'=>$hash,'operations'=>$ops];
+        return ['saved'=>$token!==null,'published'=>false,'revision'=>$revision+($token!==null?1:0),'confirmation'=>$hash,'operations'=>$ops,'preview'=>$preview];
     });
 }
 function articleVisiblePayload(array $payload):array {
@@ -141,4 +162,20 @@ function articleVisiblePayload(array $payload):array {
     $payload['library']['articleCategories']=$visible;
     $payload['library']['articleSchemaVersion']=1;
     return $payload;
+}
+
+function articleExport(array $draft,int $revision):array {
+    $ops=[];
+    foreach (articleCategories($draft) as $category)
+        $ops[]=['kind'=>'category','operation'=>'update','record'=>$category];
+    foreach ($draft['library']['articles']??[] as $row) {
+        unset($row['createdAt'],$row['updatedAt']);
+        $ops[]=['kind'=>'article','operation'=>'update','record'=>$row];
+    }
+    return ['schemaVersion'=>1,'revision'=>$revision,'operations'=>$ops];
+}
+function articleChangesPending(array $draft,?array $published):bool {
+    foreach (['articles','articleCategories','articleSchemaVersion'] as $field)
+        if (($draft['library'][$field]??null)!==($published['library'][$field]??null)) return true;
+    return false;
 }

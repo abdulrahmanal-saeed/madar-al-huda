@@ -544,6 +544,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 'note' => 'Recording saved in the draft. It reaches the app after publication.'];
         case 'delete_item':
             $section = agentSection($args);
+            if ($section==='articles') throw new AgentError('Article deletion is available from the dashboard only.');
             if ($section === 'fiqh') throw new AgentError('Legacy fiqh is read-only pending migration.');
             $topic = $section === 'duas' ? agentTopic($args) : '';
             $id = (string) ($args['id'] ?? '');
@@ -557,8 +558,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             return ['changes' => count($changes), 'lines' => array_slice($changes, 0, 80)];
         case 'publish':
             // Article changes require the existing dashboard approval, not a chat-side publish.
-            if (($draft['library']['articles']??[])!==($published['library']['articles']??[])
-                ||($draft['library']['articleCategories']??null)!==($published['library']['articleCategories']??null))
+            if (articleChangesPending($draft,$published))
                 throw new AgentError('Article changes require request_publish and dashboard approval.');
             if (agentPublishMode($db) !== 'chat') {
                 throw new AgentError('Publishing from ChatGPT is turned off. Use request_publish; the owner approves it in the dashboard.');
@@ -642,7 +642,7 @@ function serveMcp(PDO $db, string $secret): never
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '1.2.0'],
                 'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, lessons, fiqh, and custom library episode titles). '
-                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles or fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. '
+                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. '
                     . (agentPublishMode($db) === 'chat'
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')
@@ -716,12 +716,18 @@ function changeAgent(PDO $db, array $user, string $action): string
     $request = (int) field('request');
     $row = $db->prepare('SELECT * FROM publish_requests WHERE id = ? AND status = ?');
     $row->execute([$request, 'pending']);
-    if ($row->fetch() === false) {
+    $pending=$row->fetch();
+    if ($pending === false) {
         throw new InvalidArgumentException('الطلب غير موجود أو انتهى.');
     }
     if ($action === 'agent_publish_approve') {
-        // Publishes the draft as it is now, which the page showed in full.
-        $_POST['revision'] = (string) library($db)['revision'];
+        // Article approvals must not silently include a later revision.
+        $current=library($db);
+        $draft=json_decode($current['draft'],true,64,JSON_THROW_ON_ERROR);
+        $published=json_decode($current['published']??'null',true,64,JSON_THROW_ON_ERROR);
+        if (articleChangesPending($draft,$published)&&(int)$pending['revision']!==(int)$current['revision'])
+            throw new InvalidArgumentException('تغيرت مسودة المقالات بعد الطلب. اطلب موافقة جديدة.');
+        $_POST['revision'] = (string)$current['revision'];
         updateLibrary($db, 'publish', require __DIR__ . '/seed.php', 'daily', 'forgiveness', $user);
         $status = 'approved';
         $notice = 'نُشرت المسودة للتطبيق.';

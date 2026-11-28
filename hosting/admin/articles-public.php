@@ -6,7 +6,7 @@ function articlePublicCatalog(PDO $db):array {
     $published=is_string($state['published'])?json_decode($state['published'],true,64,JSON_THROW_ON_ERROR):null;
     $lib=articleVisiblePayload($published??['library'=>[]])['library'];
     return ['schemaVersion'=>1,'kind'=>'published_articles','contentVersion'=>hash('sha256',$state['published']??''),
-        'categories'=>$lib['articleCategories'],'articles'=>array_map(fn($r)=>$r+['status'=>'published'],$lib['articles'])];
+        'categories'=>$lib['articleCategories'],'articles'=>array_map(fn($r)=>array_replace($r,['status'=>'published']),$lib['articles'])];
 }
 function serveArticleFeed(PDO $db):never {
     header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-cache');

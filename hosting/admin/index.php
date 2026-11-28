@@ -220,6 +220,14 @@ if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh
     }
     exit;
 }
+if ($active && $user!==null && $section==='articles' && isset($_GET['article_export'])) {
+    if (($_SERVER['REQUEST_METHOD']??'')!=='GET') { http_response_code(405);exit; }
+    $state=library($db);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="articles-drafts.json"');
+    echo json_encode(articleExport(json_decode($state['draft'],true,64,JSON_THROW_ON_ERROR),(int)$state['revision']),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+    exit;
+}
 $signedIn = null;
 $error = null;
 $fiqhImportPreview = null;
@@ -297,12 +305,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_destroy();
         } elseif (in_array($action,['article_preview','article_commit'],true)) {
             if ($section!=='articles') throw new InvalidArgumentException('Invalid article action');
-            $ops=json_decode(field('article_operations'),true,64,JSON_THROW_ON_ERROR);
+            if (field('article_category_form')==='1') {
+                $ops=[['kind'=>'category','operation'=>field('category_operation'),'record'=>[
+                    'id'=>field('category_id'),'title'=>['ar'=>field('category_ar'),'en'=>field('category_en')],
+                    'order'=>integer(field('category_order'),0,PHP_INT_MAX),'visible'=>field('category_visible')==='1']]];
+                $auto=articleBatch($db,$ops,integer(field('revision'),1,PHP_INT_MAX),null,'user:'.$user['id']);
+                $articleImportPreview=articleBatch($db,$ops,$auto['revision'],$auto['confirmation'],'user:'.$user['id']);
+                $_SESSION['notice']='حُفظ التصنيف في المسودة فقط.';
+            } else {
+            $raw=field('article_operations');
+            if (strlen($raw)>1024*1024) throw new InvalidArgumentException('Article JSON exceeds 1 MiB');
+            $ops=json_decode($raw,true,64,JSON_THROW_ON_ERROR);
+            if (isset($ops['operations'])&&is_array($ops['operations'])) $ops=$ops['operations'];
             if (!is_array($ops)) throw new InvalidArgumentException('Invalid article JSON');
             $token=$action==='article_commit'?field('article_token'):null;
             if ($action==='article_commit'&&($token===''||field('article_confirm')!=='yes')) throw new InvalidArgumentException('Confirm preview');
             $articleImportPreview=articleBatch($db,$ops,integer(field('revision'),1,PHP_INT_MAX),$token,'user:'.$user['id']);
             if ($token!==null) $_SESSION['notice']='حُفظت المقالات والتصنيفات في المسودة فقط.';
+            }
         } elseif ($action === 'fiqh_autosave') {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             $result=fiqhAdminAutosave($db,$user,$_POST);

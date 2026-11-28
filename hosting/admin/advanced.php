@@ -85,6 +85,12 @@ function changeBook(array $payload, string $section, bool $delete): array
             throw new InvalidArgumentException('اختر عنصرًا لحذفه.');
         }
         array_splice($rows, $position, 1);
+        if ($section==='articles') {
+            // Preserve other records; remove only references to the deleted ID.
+            foreach ($rows as &$article) if (in_array($original,$article['relatedIds']??[],true))
+                $article['relatedIds']=array_values(array_diff($article['relatedIds'],[$original]));
+            unset($article);
+        }
     } else {
         $id = $original === '' ? bin2hex(random_bytes(12)) : $original;
         if ($section==='articles') {
@@ -96,7 +102,7 @@ function changeBook(array $payload, string $section, bool $delete): array
                 'source'=>field('source'),'coverImage'=>field('coverImage'),
                 'tags'=>['ar'=>array_values(array_filter(array_map('trim',explode("\n",field('tags_ar'))))),
                          'en'=>array_values(array_filter(array_map('trim',explode("\n",field('tags_en')))))],
-                'relatedIds'=>array_values(array_filter(array_map('trim',explode(',',field('relatedIds'))))),
+                'relatedIds'=>array_values(is_array($_POST['relatedIds']??null)?$_POST['relatedIds']:array_filter(array_map('trim',explode(',',field('relatedIds'))))),
                 'order'=>integer(field('order')?:'0',0,PHP_INT_MAX),'featured'=>field('featured')==='1'];
             return articleApply($payload,[['kind'=>'article','operation'=>$position===null?'create':'update','record'=>$record]],time());
         }
