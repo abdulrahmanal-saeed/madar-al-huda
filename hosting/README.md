@@ -33,7 +33,9 @@ file and the view partials return 404 when opened directly.
 | `admin/?feed=updates&channel=dev` | The latest published APK for in-app update notices. |
 | `Prophet Stories/catalog.php` | The story series and their episode files. |
 
-The app caps the library feed at 4 MB. The dashboard shows the draft size, warns above 1 MB (older builds stop there) and refuses to publish above 4 MB. A theme that fails the 4.5:1 readability checks cannot be published, and the app ignores one anyway.
+The legacy library feed remains capped at 4 MB (older builds stop at 1 MB). New builds first request `admin/?feed=library-manifest` and fetch only missing SHA-256-addressed parts through `feed=library-part`. Each part is at most 256 KiB before base64 wrapping. Parts are grouped by section and checked individually and as a complete section before the app atomically replaces its last complete cached library. A manifest race or offline/corrupt response preserves the last validated snapshot; old servers fall back to the legacy feed. The modular protocol is bounded to 16 MiB of section JSON. The original content format and publishing permissions are unchanged.
+
+**Rollout:** deploy the PHP endpoints first, release the new app, verify CI and refresh on real devices, then explicitly enable `MADAR_LIBRARY_V2_LARGE=1` in the PHP environment to allow general library publications above 4 MiB (up to 16 MiB). Until then the 4 MiB publishing gate is retained. Legacy apps cannot read publications above their own limits and need an APK update. Monitor the projected feed size, especially the independently published fiqh and articles feeds, whose limits are unchanged. Rollback: disable the environment flag, restore and republish a compatible library via the existing history workflow if needed, and retain the old endpoint. The v2 transport is not yet per-screen lazy loading: existing consumers still receive the reconstructed complete map. A theme that fails the 4.5:1 readability checks cannot be published, and the app ignores one anyway.
 
 ## Publishing flow
 

@@ -1,0 +1,154 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+
+import 'hosted_feed.dart';
+
+/// Transport v2: immutable hashed pieces, committed only after the entire
+/// manifest has been validated and reconstructed. Consumers keep the v1 shape.
+class PartitionedLibrary {
+  PartitionedLibrary(this._feed, this._legacyUrl);
+
+  final HostedFeed _feed;
+  final Uri _legacyUrl;
+  static const maxBytes = 16 * 1024 * 1024;
+  static const partBytes = 256 * 1024;
+  static const _maxParts = 512;
+  static const _maxSections = 256;
+
+  Uri _url(String kind, [Map<String, String> params = const {}]) =>
+      _legacyUrl.replace(queryParameters: {'feed': kind, ...params});
+
+  Future<T> load<T>({
+    required T Function(Object?) decode,
+    required Future<T> Function() fallback,
+  }) {
+    final manifestUrl = _url('library-manifest');
+    return _feed.load<T>(
+      url: manifestUrl,
+      cacheName: 'madar-library-v2',
+      cacheMaxBytes: maxBytes + 65536,
+      decode: decode,
+      fallback: fallback,
+      fetch: (etag) async {
+        final response = await _feed.fetchJson(manifestUrl, etag);
+        if (response == null) return null;
+        final manifest = jsonDecode(response.body);
+        final catalog = await _assemble(manifest);
+        return (body: jsonEncode(catalog), etag: response.etag);
+      },
+    );
+  }
+
+  bool _isHash(Object? value) =>
+      value is String && RegExp(r'^[0-9a-f]{64}$').hasMatch(value);
+
+  Future<Map<String, Object?>> _assemble(Object? raw) async {
+    if (raw is! Map<String, Object?> ||
+        raw['protocol'] != 2 ||
+        raw['partBytes'] != partBytes ||
+        raw['bytes'] is! int ||
+        (raw['bytes'] as int) > maxBytes ||
+        (raw['bytes'] as int) <= 0 ||
+        raw['sections'] is! List) {
+      throw const FormatException('Invalid library manifest');
+    }
+    final sections = raw['sections'] as List;
+    if (sections.isEmpty || sections.length > _maxSections) {
+      throw const FormatException('Invalid section count');
+    }
+    final catalog = <String, Object?>{};
+    final ids = <String>{};
+    final paths = <String>{};
+    final parents = <String>{};
+    var bytes = 0;
+    var count = 0;
+    for (final entry in sections) {
+      if (entry is! Map<String, Object?> ||
+          !_isHash(entry['id']) ||
+          !_isHash(entry['hash']) ||
+          entry['bytes'] is! int ||
+          entry['parts'] is! List ||
+          entry['path'] is! List) {
+        throw const FormatException('Invalid library section');
+      }
+      final id = entry['id'] as String;
+      final size = entry['bytes'] as int;
+      final hashes = entry['parts'] as List;
+      final path = entry['path'] as List;
+      if (path.isEmpty ||
+          path.length > 2 ||
+          path.any(
+            (key) => key is! String || key.isEmpty || key.length > 128,
+          ) ||
+          !ids.add(id) ||
+          !paths.add(jsonEncode(path)) ||
+          size <= 0 ||
+          size > maxBytes ||
+          hashes.length != (size + partBytes - 1) ~/ partBytes ||
+          hashes.any((hash) => !_isHash(hash))) {
+        throw const FormatException('Invalid section descriptor');
+      }
+      bytes += size;
+      count += hashes.length;
+      if (bytes > maxBytes || count > _maxParts) {
+        throw const FormatException('Library limits exceeded');
+      }
+      final first = path.first as String;
+      if (path.length == 1 && catalog.containsKey(first) ||
+          path.length == 2 &&
+              catalog.containsKey(first) &&
+              !parents.contains(first)) {
+        throw const FormatException('Conflicting library section');
+      }
+      final buffer = BytesBuilder(copy: false);
+      for (var i = 0; i < hashes.length; i++) {
+        final hash = hashes[i] as String;
+        final expected = i == hashes.length - 1
+            ? size - i * partBytes
+            : partBytes;
+        final part = await _feed.load<List<int>?>(
+          url: _url('library-part', {'id': id, 'part': '$i', 'hash': hash}),
+          cacheName: 'madar-library-part-$id-$i',
+          preferCache: true,
+          decode: (value) {
+            if (value is! Map<String, Object?> || value['data'] is! String) {
+              throw const FormatException('Invalid library part');
+            }
+            final data = base64Decode(value['data'] as String);
+            if (data.length != expected ||
+                sha256.convert(data).toString() != hash) {
+              throw const FormatException('Library part checksum mismatch');
+            }
+            return data;
+          },
+          fallback: () async => null,
+        );
+        if (part == null) {
+          throw const FormatException('Incomplete library update');
+        }
+        buffer.add(part);
+      }
+      final data = buffer.takeBytes();
+      if (sha256.convert(data).toString() != entry['hash']) {
+        throw const FormatException('Library section checksum mismatch');
+      }
+      final value = jsonDecode(utf8.decode(data));
+      if (path.length == 1) {
+        catalog[first] = value;
+      } else {
+        parents.add(first);
+        final parent = catalog.putIfAbsent(
+          first,
+          () => <String, Object?>{},
+        ) as Map<String, Object?>;
+        parent[path.last as String] = value;
+      }
+    }
+    if (bytes != raw['bytes']) {
+      throw const FormatException('Library size mismatch');
+    }
+    return catalog;
+  }
+}

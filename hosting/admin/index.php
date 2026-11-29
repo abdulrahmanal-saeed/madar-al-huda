@@ -40,6 +40,7 @@ try {
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
+    if (in_array($_GET['feed'] ?? '', ['library-manifest', 'library-part'], true)) serveLibraryV2($db);
     if (($_GET['feed'] ?? '') === 'library') {
         serveFeed($db);
     }
@@ -616,9 +617,11 @@ if ($active) {
     </header>
     <?php if ($notice): ?><p class="alert" role="status"><?= e($notice) ?></p><?php endif; ?>
     <?php if (!in_array($section, ['stories', 'releases'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
-      <p class="alert warn" role="status"><?= strlen($state['draft']) > FEED_MAX_BYTES
-          ? 'حجم المسودة تجاوز الحد الذي يقبله التطبيق، فلن يمكن نشرها قبل تقليل المحتوى.'
-          : 'حجم المكتبة تجاوز ١ ميغابايت: نسخ التطبيق القديمة لن تستقبل هذا التحديث حتى يحدّثها المستخدم.' ?></p>
+      <p class="alert warn" role="status"><?= strlen($state['draft']) > libraryPublishLimit()
+          ? 'حجم المسودة تجاوز حد النشر الحالي؛ راجع إعداد المزامنة وحجم المحتوى.'
+          : (strlen($state['draft']) > FEED_MAX_BYTES
+            ? 'حجم المكتبة تجاوز ٤ ميغابايت: يلزم إصدار يدعم المزامنة المجزأة لاستقبال هذا التحديث.'
+            : 'حجم المكتبة تجاوز ١ ميغابايت: نسخ التطبيق القديمة لن تستقبل هذا التحديث حتى يحدّثها المستخدم.') ?></p>
     <?php endif; ?>
     <?php if ($error): ?><p class="alert error" role="alert"><?= e($error) ?></p><?php endif; ?>
 
