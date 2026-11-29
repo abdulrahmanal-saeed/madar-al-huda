@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'hosted_feed.dart';
+import 'partitioned_library.dart';
 
 final libraryFeedUrl = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
   'feed': 'library',
@@ -28,23 +29,26 @@ final managedLibraryProvider =
         },
       );
       ref.onDispose(lifecycle.dispose);
-      return ref
-          .watch(hostedFeedProvider)
-          .load(
-            url: libraryFeedUrl,
-            cacheName: 'madar-library-v1',
-            decode: (value) {
-              if (value is! Map<String, Object?> || value['version'] != 1) {
-                throw const FormatException('Invalid managed library payload');
-              }
-              if (!ManagedFeedVersion.accepts(value)) {
-                // Keep the last library this build can read.
-                throw const FormatException('Library needs a newer app');
-              }
-              return value;
-            },
-            fallback: () async => null,
-          );
+      final feed = ref.watch(hostedFeedProvider);
+      Map<String, Object?> decode(Object? value) {
+        if (value is! Map<String, Object?> || value['version'] != 1) {
+          throw const FormatException('Invalid managed library payload');
+        }
+        if (!ManagedFeedVersion.accepts(value)) {
+          throw const FormatException('Library needs a newer app');
+        }
+        return value;
+      }
+
+      return PartitionedLibrary(feed, libraryFeedUrl).load<Map<String, Object?>?>(
+        decode: decode,
+        fallback: () => feed.load<Map<String, Object?>?>(
+          url: libraryFeedUrl,
+          cacheName: 'madar-library-v1',
+          decode: decode,
+          fallback: () async => null,
+        ),
+      );
     });
 
 /// Which library feeds this build can read.

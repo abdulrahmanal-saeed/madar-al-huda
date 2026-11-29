@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/fiqh-legacy.php';
 require_once __DIR__ . '/articles-model.php';
+require_once __DIR__ . '/library-sync.php';
 
 const ROOT = __DIR__ . '/..';
 // The app refuses a library feed above this size (HostedFeed.maxBytes).
@@ -190,9 +191,9 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             // Freeze legacy fiqh at its already-published value; new structured fiqh is separate.
             $payload = fiqhGeneralPublication($payload,json_decode($row['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR));
             $draft = encode($payload);
-            if (strlen($draft) > FEED_MAX_BYTES) {
+            if (strlen($draft) > libraryPublishLimit()) {
                 throw new InvalidArgumentException('حجم المكتبة ' . feedSizeLabel(strlen($draft)) .
-                    ' ويتجاوز الحد الذي يقبله التطبيق (' . feedSizeLabel(FEED_MAX_BYTES) . '). احذف أو اختصر بعض المحتوى ثم انشر.');
+                    ' ويتجاوز الحد الذي يقبله التطبيق (' . feedSizeLabel(libraryPublishLimit()) . '). راجع إعدادات المزامنة وحجم المحتوى قبل النشر.');
             }
             $current = $db->prepare('UPDATE library SET published = ? WHERE id = 1');
             $current->execute([$draft]);
@@ -234,6 +235,15 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
     });
 }
 
+/** Apply the same visibility and compatibility projections to both protocols. */
+function libraryPublicPayload(PDO $db, array $payload): array
+{
+    $schema = hasOwnAdhkar($payload['library'] ?? $payload) ? FEED_SCHEMA_OWN_ADHKAR : FEED_SCHEMA_VERSION;
+    $payload = ['schemaVersion' => $schema] + $payload;
+    require_once __DIR__ . '/fiqh-public.php';
+    return articleVisiblePayload(fiqhLibraryFeedProjection($db, $payload));
+}
+
 function serveFeed(PDO $db): never
 {
     header('Content-Type: application/json; charset=utf-8');
@@ -255,11 +265,7 @@ function serveFeed(PDO $db): never
     // Every feed states its shape, so an app that cannot read a later shape
     // keeps the last feed it could (see FEED_SCHEMA_VERSION).
     $payload = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
-    $schema = hasOwnAdhkar($payload['library'] ?? $payload) ? FEED_SCHEMA_OWN_ADHKAR : FEED_SCHEMA_VERSION;
-    $payload = ['schemaVersion' => $schema] + $payload;
-    require_once __DIR__ . '/fiqh-public.php';
-    $payload = fiqhLibraryFeedProjection($db,$payload);
-    $payload = articleVisiblePayload($payload);
+    $payload = libraryPublicPayload($db, $payload);
     $body = encode($payload);
     // Keep the shared library within the existing client limit. If full
     // compatibility bodies are too large, retain genuine published titles
@@ -271,6 +277,11 @@ function serveFeed(PDO $db): never
         }
         unset($row);
         $body=encode($payload);
+    }
+    if (strlen($body) > FEED_MAX_BYTES) {
+        // Old builds must retain their last compatible cache, not a partial library.
+        http_response_code(413);
+        exit;
     }
     $etag = '"' . hash('sha256', $body) . '"';
     header('ETag: ' . $etag);

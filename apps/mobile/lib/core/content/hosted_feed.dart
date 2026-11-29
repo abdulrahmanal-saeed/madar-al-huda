@@ -27,6 +27,9 @@ class HostedFeed {
     required String cacheName,
     required T Function(Object?) decode,
     required Future<T> Function() fallback,
+    int cacheMaxBytes = maxBytes,
+    bool preferCache = false,
+    Future<({String body, String? etag})?> Function(String? etag)? fetch,
   }) async {
     if (url == null) return fallback();
     File? file;
@@ -34,7 +37,7 @@ class HostedFeed {
     T? saved;
     try {
       file = File('${(await _directory()).path}/$cacheName.json');
-      if (await file.exists() && await file.length() < maxBytes * 2) {
+      if (await file.exists() && await file.length() < cacheMaxBytes * 2 + 4096) {
         final cache = jsonDecode(await file.readAsString()) as Map;
         if (cache['url'] == url.toString()) {
           saved = decode(jsonDecode(cache['body'] as String));
@@ -45,8 +48,11 @@ class HostedFeed {
       // A corrupted or inaccessible cache can be replaced by the server.
     }
 
+    if (preferCache && saved != null) return saved;
     try {
-      final response = await _fetch(url, etag).timeout(_timeout);
+      final response = fetch == null
+          ? await _fetch(url, etag).timeout(_timeout)
+          : await fetch(etag);
       if (response == null && saved != null) return saved;
       if (response != null) {
         final result = decode(jsonDecode(response.body));
@@ -60,6 +66,10 @@ class HostedFeed {
     }
     return saved ?? await fallback();
   }
+
+  /// Fetch a bounded JSON response without changing any cached catalog.
+  Future<({String body, String? etag})?> fetchJson(Uri url, String? etag) =>
+      _fetch(url, etag).timeout(_timeout);
 
   Future<({String body, String? etag})?> _fetch(Uri url, String? etag) async {
     final request = http.Request('GET', url)
