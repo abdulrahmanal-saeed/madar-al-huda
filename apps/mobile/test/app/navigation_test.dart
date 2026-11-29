@@ -287,9 +287,16 @@ void main() {
 
   testWidgets('home quick access jumps into the right tab', (tester) async {
     await pumpMadarApp(tester);
-    await tester.tap(
-      find.byKey(const ValueKey('quick-access-AppSection.qibla')),
+    final shortcut = find.byKey(
+      const ValueKey('quick-access-AppSection.qibla'),
     );
+    await tester.scrollUntilVisible(
+      shortcut,
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(shortcut);
     await tester.pumpAndSettle();
 
     expect(find.byType(QiblaScreen), findsOneWidget);
