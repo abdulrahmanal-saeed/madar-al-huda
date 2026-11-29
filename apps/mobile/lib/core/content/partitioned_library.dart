@@ -79,7 +79,9 @@ class PartitionedLibrary {
       final path = entry['path'] as List;
       if (path.isEmpty ||
           path.length > 2 ||
-          path.any((key) => key is! String || key.isEmpty || key.length > 128) ||
+          path.any(
+            (key) => key is! String || key.isEmpty || key.length > 128,
+          ) ||
           !ids.add(id) ||
           !paths.add(jsonEncode(path)) ||
           size <= 0 ||
@@ -107,11 +109,7 @@ class PartitionedLibrary {
             ? size - i * partBytes
             : partBytes;
         final part = await _feed.load<List<int>?>(
-          url: _url('library-part', {
-            'id': id,
-            'part': '$i',
-            'hash': hash,
-          }),
+          url: _url('library-part', {'id': id, 'part': '$i', 'hash': hash}),
           cacheName: 'madar-library-part-$id-$i',
           preferCache: true,
           decode: (value) {
@@ -119,7 +117,8 @@ class PartitionedLibrary {
               throw const FormatException('Invalid library part');
             }
             final data = base64Decode(value['data'] as String);
-            if (data.length != expected || sha256.convert(data).toString() != hash) {
+            if (data.length != expected ||
+                sha256.convert(data).toString() != hash) {
               throw const FormatException('Library part checksum mismatch');
             }
             return data;

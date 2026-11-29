@@ -40,7 +40,10 @@ final managedLibraryProvider =
         return value;
       }
 
-      return PartitionedLibrary(feed, libraryFeedUrl).load<Map<String, Object?>?>(
+      return PartitionedLibrary(
+        feed,
+        libraryFeedUrl,
+      ).load<Map<String, Object?>?>(
         decode: decode,
         fallback: () => feed.load<Map<String, Object?>?>(
           url: libraryFeedUrl,

@@ -37,7 +37,8 @@ class HostedFeed {
     T? saved;
     try {
       file = File('${(await _directory()).path}/$cacheName.json');
-      if (await file.exists() && await file.length() < cacheMaxBytes * 2 + 4096) {
+      if (await file.exists() &&
+          await file.length() < cacheMaxBytes * 2 + 4096) {
         final cache = jsonDecode(await file.readAsString()) as Map;
         if (cache['url'] == url.toString()) {
           saved = decode(jsonDecode(cache['body'] as String));

@@ -78,7 +78,9 @@ void main() {
       final digest = query['hash']!;
       requested.add(digest);
       return http.Response(
-        jsonEncode({'data': base64Encode(broken ? [0] : chunks[digest]!)}),
+        jsonEncode({
+          'data': base64Encode(broken ? [0] : chunks[digest]!),
+        }),
         200,
         headers: {'content-type': 'application/json'},
       );
