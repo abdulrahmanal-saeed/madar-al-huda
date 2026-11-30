@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -94,6 +95,33 @@ void main() {
     expect(find.text('Teaching it to others.'), findsOneWidget);
     expect(find.text(l10n.hadithWords), findsOneWidget);
     expect(find.text(l10n.hadithPosition('1', '2')), findsOneWidget);
+    // The publisher's explanation and translation carry its credit; the
+    // source chip names the classical book only.
+    expect(find.text(l10n.hadithSourceNote), findsOneWidget);
+    expect(find.text('Al-Bukhari'), findsOneWidget);
+
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tester.tap(find.byTooltip(l10n.hadithCopy));
+    await tester.pumpAndSettle();
+    expect(copied, contains('Al-Bukhari · Authentic'));
+    expect(copied, contains(l10n.hadithTranslationCredit));
+    expect(copied, isNot(contains('hadeethenc.com/')));
+    // Let the "copied" message go so it does not cover the reader's arrows.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    );
 
     await tester.tap(find.byKey(const Key('hadith-favorite')));
     await tester.pumpAndSettle();

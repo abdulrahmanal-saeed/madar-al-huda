@@ -149,8 +149,8 @@ class DhikrContent extends ConsumerWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          // The book reference stays (part of the narration); the website
-          // it came from is credited on the licences page only.
+          // The book reference stays (part of the narration); the publisher
+          // is credited under its translation and on the licences page.
           if (hadith == 65913)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -197,6 +197,15 @@ class DhikrContent extends ConsumerWidget {
                   .whereType<String>()
                   .where((value) => value.isNotEmpty)
                   .join(' · '),
+            ),
+          // The translation is the publisher's work; its licence asks for
+          // a visible credit. The Arabic narration names its book only.
+          if (language != 'ar')
+            Text(
+              context.l10n.hadithTranslationCredit,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
         ],
       ),
