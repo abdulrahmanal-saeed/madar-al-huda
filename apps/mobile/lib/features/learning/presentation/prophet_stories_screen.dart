@@ -5,6 +5,7 @@ import '../../../core/content/collection_downloads.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -132,7 +133,7 @@ class ProphetStoriesScreen extends ConsumerWidget {
                                   ),
                                 ),
                               ),
-                              if (episodes > 0) ...[
+                              if (episodes > 0 && phoneOnlyFeatures) ...[
                                 const SizedBox(height: AppSpacing.md),
                                 FilledButton.tonalIcon(
                                   key: const Key('stories-download-all'),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/localization/l10n_extension.dart';
+import '../core/platform/web_app.dart';
 import '../core/storage/key_value_store.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_tokens.dart';
@@ -83,12 +84,19 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
   bool _busy = false;
   late ReminderSettings _choice = ref.read(reminderSettingsProvider);
 
+  /// The website cannot send notifications in the background, so it skips
+  /// the notification and reminder steps.
+  static final _steps = phoneOnlyFeatures
+      ? _Step.values
+      : const [_Step.look, _Step.location];
+
   void _next() {
-    if (_step == _Step.reminders) {
+    final at = _steps.indexOf(_step);
+    if (at == _steps.length - 1) {
       unawaited(_finish());
       return;
     }
-    setState(() => _step = _Step.values[_step.index + 1]);
+    setState(() => _step = _steps[at + 1]);
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -107,7 +115,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
     setState(() => _busy = true);
     try {
       await ref.read(reminderSettingsProvider.notifier).update(_choice);
-      if (_choice.anyEnabled) {
+      if (_choice.anyEnabled && phoneOnlyFeatures) {
         final scheduler = ref.read(reminderSchedulerProvider);
         if (!(await scheduler.permissions()).notifications) {
           await scheduler.requestNotifications();
@@ -174,14 +182,14 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
               ),
               child: Row(
                 children: [
-                  for (final step in _Step.values)
+                  for (final step in _steps)
                     Expanded(
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         height: 4,
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         decoration: BoxDecoration(
-                          color: step.index <= _step.index
+                          color: _steps.indexOf(step) <= _steps.indexOf(_step)
                               ? scheme.primary
                               : scheme.outlineVariant,
                           borderRadius: AppRadii.xlAll,

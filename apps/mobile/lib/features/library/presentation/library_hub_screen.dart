@@ -7,6 +7,7 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -76,7 +77,7 @@ class LibraryHubScreen extends ConsumerWidget {
           subtitle: l10n.zakatSubtitle,
           tone: 1,
         ),
-      if (managedReleaseEnabled)
+      if (managedReleaseEnabled && phoneOnlyFeatures)
         _LibraryTile(
           key: const ValueKey('library-downloads'),
           route: AppRoutes.downloads,

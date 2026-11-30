@@ -13,6 +13,7 @@ import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
@@ -175,6 +176,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ],
                       ],
                     ),
+                    const WebAppBanner(),
                     if (schedule != null &&
                         (!AppSection.adhkar.status.isGated ||
                             managedReleaseEnabled)) ...[
@@ -246,11 +248,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             l10n.sectionStoriesTitle,
                             AppRoutes.stories,
                           ),
-                        _HomeShortcut(
-                          Icons.notifications_none,
-                          l10n.remindersTitle,
-                          AppRoutes.reminders,
-                        ),
+                        if (phoneOnlyFeatures)
+                          _HomeShortcut(
+                            Icons.notifications_none,
+                            l10n.remindersTitle,
+                            AppRoutes.reminders,
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xl),

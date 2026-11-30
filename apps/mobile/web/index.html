@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!-- Replaced by flutter build --base-href; the site serves the app at /. -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="مدار الهدى: المصحف والتلاوات، الأذكار والأدعية، مواقيت الصلاة والقبلة، الفقه المقارن والمقالات وقصص الأنبياء. Madar Al-Huda: Quran, adhkar, prayer times and Islamic library.">
+  <meta name="theme-color" content="#2B1F6B">
+  <meta property="og:title" content="مدار الهدى · Madar Al-Huda">
+  <meta property="og:description" content="المصحف، الأذكار، ومواقيت الصلاة، ومكتبة إسلامية في مكان واحد.">
+  <meta property="og:image" content="/icons/Icon-512.png">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="مدار الهدى">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+
+  <title>مدار الهدى · Madar Al-Huda</title>
+  <style>
+    :root { --bg: #f4f1f9; --ink: #2b1f6b; --muted: #6b6488; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #161123; --ink: #ece8ff; --muted: #a9a3c4; }
+    }
+    html, body { margin: 0; height: 100%; background: var(--bg); }
+    #madar-loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      font-family: system-ui, "Segoe UI", Tahoma, sans-serif; color: var(--ink);
+      transition: opacity .3s ease;
+    }
+    #madar-loading img { width: 150px; height: auto; }
+    #madar-loading p { margin: 0; color: var(--muted); font-size: 15px; }
+    #madar-loading .bar {
+      width: 140px; height: 4px; border-radius: 4px; overflow: hidden;
+      background: color-mix(in srgb, var(--ink) 15%, transparent);
+    }
+    #madar-loading .bar::after {
+      content: ""; display: block; width: 40%; height: 100%;
+      background: #c64224; border-radius: 4px;
+      animation: madar-slide 1.1s ease-in-out infinite;
+    }
+    @keyframes madar-slide { from { transform: translateX(260%); } to { transform: translateX(-100%); } }
+    @media (prefers-reduced-motion: reduce) { #madar-loading .bar::after { animation: none; width: 100%; } }
+    noscript { display: block; padding: 24px; text-align: center; font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="madar-loading" role="status" aria-live="polite">
+    <img src="splash-logo.png" alt="مدار الهدى">
+    <div class="bar" aria-hidden="true"></div>
+    <p>جارٍ فتح مدار الهدى…</p>
+  </div>
+  <noscript>يحتاج موقع مدار الهدى إلى تفعيل JavaScript. يمكنك أيضًا <a href="/download/">تنزيل التطبيق</a>.</noscript>
+  <script>
+    // Hide the loading screen once Flutter draws its first frame.
+    window.addEventListener('flutter-first-frame', function () {
+      var loading = document.getElementById('madar-loading');
+      if (!loading) return;
+      loading.style.opacity = '0';
+      setTimeout(function () { loading.remove(); }, 350);
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

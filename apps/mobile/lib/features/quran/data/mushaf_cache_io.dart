@@ -49,7 +49,16 @@ class FileMushafCache implements MushafCache {
     await temporary.rename(file.path);
   }
 
+  /// Files under [prefix]; none when storage is unavailable.
   Future<List<File>> _files(String prefix) async {
+    try {
+      return await _list(prefix);
+    } on Object {
+      return const [];
+    }
+  }
+
+  Future<List<File>> _list(String prefix) async {
     final folder = Directory(
       '${(await _directory()).path}/${prefix.split('/').first}',
     );

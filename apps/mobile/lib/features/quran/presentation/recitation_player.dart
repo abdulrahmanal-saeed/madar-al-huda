@@ -9,6 +9,7 @@ import '../../../core/content/collection_downloads.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../data/chapter_reciters.dart';
@@ -414,7 +415,7 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                       ),
                     ),
                   )
-                else if (selected.hasOfflineAudio)
+                else if (selected.hasOfflineAudio && phoneOnlyFeatures)
                   IconButton(
                     tooltip: saved
                         ? l10n.recitationRemoveDownload
@@ -545,7 +546,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                     color: selected ? theme.colorScheme.primary : null,
                   ),
                   title: Text(reader.name(language)),
-                  trailing: reader.hasOfflineAudio
+                  trailing: reader.hasOfflineAudio && phoneOnlyFeatures
                       ? Icon(
                           Icons.download_for_offline_outlined,
                           size: 18,
@@ -558,7 +559,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
               },
             ),
           ),
-          if (widget.selected.hasOfflineAudio)
+          if (widget.selected.hasOfflineAudio && phoneOnlyFeatures)
             SafeArea(
               top: false,
               child: Padding(

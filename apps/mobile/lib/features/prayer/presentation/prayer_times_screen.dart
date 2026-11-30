@@ -10,6 +10,7 @@ import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -139,11 +140,12 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
             onPressed: () => context.push(AppRoutes.qibla),
             icon: const Icon(Icons.explore_outlined),
           ),
-          IconButton(
-            tooltip: l10n.remindersTitle,
-            onPressed: () => context.push(AppRoutes.reminders),
-            icon: const Icon(Icons.notifications_none),
-          ),
+          if (phoneOnlyFeatures)
+            IconButton(
+              tooltip: l10n.remindersTitle,
+              onPressed: () => context.push(AppRoutes.reminders),
+              icon: const Icon(Icons.notifications_none),
+            ),
         ],
       ),
       body: MadarBackdrop(

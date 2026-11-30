@@ -298,7 +298,13 @@ class MushafDownloader extends Notifier<Map<MushafSource, MushafDownload>> {
 
   /// Reads how many pages of [source] are on the device.
   Future<void> refresh(MushafSource source) async {
-    final saved = await ref.read(mushafFilesProvider).savedPages(source);
+    final int saved;
+    try {
+      saved = await ref.read(mushafFilesProvider).savedPages(source);
+    } on Object {
+      return;
+    }
+    if (!ref.mounted) return;
     final current = state[source];
     state = {
       ...state,

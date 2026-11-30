@@ -1,0 +1,25 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/../web-app/install-htaccess.php';
+function whCheck(bool $condition, string $message): void { if (!$condition) throw new RuntimeException($message); }
+
+$block = (string) file_get_contents(__DIR__ . '/../web-app/root.htaccess');
+$hostinger = "# Hostinger\nRewriteEngine On\nRewriteCond %{HTTPS} off\nRewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]\n";
+
+$first = madarMergeHtaccess($hostinger, $block);
+whCheck(str_starts_with($first, '# BEGIN Madar web app'), 'block first');
+whCheck(str_contains($first, 'RewriteCond %{HTTPS} off'), 'existing rules kept');
+whCheck(madarMergeHtaccess($first, $block) === $first, 'idempotent');
+
+$changed = str_replace('download|web-app', 'download|web-app|extra', $block);
+$second = madarMergeHtaccess($first, $changed);
+whCheck(substr_count($second, '# BEGIN Madar web app') === 1, 'one block after update');
+whCheck(str_contains($second, 'web-app|extra') && str_contains($second, 'RewriteCond %{HTTPS} off'), 'updated in place');
+whCheck(madarMergeHtaccess('', $block) === trim($block) . "\n", 'empty file');
+
+foreach (['admin', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
+    whCheck(str_contains($block, $kept), "excludes $kept");
+}
+try { madarMergeHtaccess('', 'RewriteEngine On'); throw new LogicException('accepted a block without markers'); }
+catch (InvalidArgumentException) {}
+echo "web app htaccess: ok\n";

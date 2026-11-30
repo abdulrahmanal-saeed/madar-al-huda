@@ -1,0 +1,18 @@
+# BEGIN Madar web app
+# The website is the app (Flutter web), built into /web-app/ and served at /.
+# Managed by .github/workflows/web-app-deploy.yml; edit hosting/web-app/root.htaccess.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Server-managed folders stay exactly as they are.
+RewriteRule ^(admin|Prophet\sStories|privacy|\.well-known|madar-web|download|web-app)(/|$) - [L]
+# The app's own files (main.dart.js, assets/, canvaskit/, icons/ …).
+RewriteCond %{DOCUMENT_ROOT}/web-app/$1 -f
+RewriteRule ^(.+)$ /web-app/$1 [L]
+# Other real files and folders at the root (verification files and the like).
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^.+$ - [L]
+# Every other address (/, /home, /quran, /library/fiqh …) is a page of the app.
+RewriteRule ^ /web-app/index.html [L]
+</IfModule>
+# END Madar web app

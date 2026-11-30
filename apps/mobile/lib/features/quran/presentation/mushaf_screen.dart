@@ -12,6 +12,7 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
@@ -674,14 +675,15 @@ class _ReaderState extends ConsumerState<_Reader> {
                             title: Text(l10n.memorizeTitle),
                           ),
                         ),
-                      PopupMenuItem(
-                        value: 'downloads',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.file_download_outlined),
-                          title: Text(l10n.recitationDownloads),
+                      if (phoneOnlyFeatures)
+                        PopupMenuItem(
+                          value: 'downloads',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.file_download_outlined),
+                            title: Text(l10n.recitationDownloads),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ],

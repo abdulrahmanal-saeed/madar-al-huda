@@ -6,6 +6,7 @@ import '../../../core/audio/audio_playback.dart';
 import '../../../core/content/collection_downloads.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/episode_texts.dart';
@@ -275,7 +276,7 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
                     ),
                   )
                 else ...[
-                  if (series.id.contains('-season-')) ...[
+                  if (series.id.contains('-season-') && phoneOnlyFeatures) ...[
                     SeasonDownloadButton(series: series),
                     const CollectionDownloadStatus(),
                     const SizedBox(height: AppSpacing.md),
@@ -487,7 +488,7 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
                   ),
                 ],
               )
-            : available
+            : available && phoneOnlyFeatures
             ? IconButton(
                 tooltip: l10n.learningDownload,
                 onPressed: () => _save(media, saved: false),

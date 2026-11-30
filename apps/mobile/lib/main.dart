@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -38,6 +39,8 @@ import 'features/worship/data/daily_reading_plan.dart';
 import 'features/worship/data/khatma.dart';
 
 Future<void> main() async {
+  // The website uses clean addresses (/home, /quran …); no effect on phones.
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   // Errors are kept on the phone only; Settings shows them for sharing.
   final errorLog = ErrorLog(getApplicationSupportDirectory);

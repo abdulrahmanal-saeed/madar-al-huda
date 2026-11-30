@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/platform/web_app.dart';
 import '../core/routing/app_routes.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
@@ -48,7 +49,14 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
     initialLocation: initialLocation,
     errorBuilder: (_, _) => const NotFoundScreen(),
     redirect: (_, state) => switch (state.uri.path) {
-      '/' => AppRoutes.home,
+      '/' || '/app' || '/app/' => AppRoutes.home,
+      // Shared links are https://…/app/<route>; on the website the app
+      // itself answers them.
+      final path when path.startsWith('/app/') =>
+        state.uri.replace(path: path.substring(4)).toString(),
+      // The website has no background reminders or downloads.
+      AppRoutes.reminders ||
+      AppRoutes.downloads when !phoneOnlyFeatures => AppRoutes.settings,
       // The radio plays in place now; its old page address opens the
       // library, where its banner is.
       AppRoutes.cairoRadio => AppRoutes.library,

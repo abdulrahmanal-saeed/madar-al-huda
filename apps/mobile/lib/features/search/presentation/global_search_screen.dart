@@ -8,6 +8,7 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -26,7 +27,7 @@ typedef _Place = ({
   String Function(AppLocalizations) label,
 });
 
-final List<_Place> _places = [
+final List<_Place> _allPlaces = [
   (
     id: 'prayer',
     route: AppRoutes.prayerTimes,
@@ -139,6 +140,13 @@ final List<_Place> _places = [
     icon: Icons.settings_outlined,
     label: (l) => l.settingsTitle,
   ),
+];
+
+/// The website leaves out the pages that need the phone app.
+List<_Place> get _places => [
+  for (final place in _allPlaces)
+    if (phoneOnlyFeatures || !{'reminders', 'downloads'}.contains(place.id))
+      place,
 ];
 
 /// One search for the whole app: sections, surahs, verses, adhkar and
