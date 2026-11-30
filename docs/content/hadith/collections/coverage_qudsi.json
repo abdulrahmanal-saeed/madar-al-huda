@@ -1,0 +1,113 @@
+{
+  "files": {
+    "arabic": {
+      "version": "1.8.0",
+      "updated": "2026-10-14 00:00:55",
+      "sha256": "81d58b15f67efe56a8e12dd274953019ad643e13b28500978c33bd6ecdcfed74"
+    },
+    "english": {
+      "version": "1.25.0",
+      "updated": "2026-05-10 17:43:35",
+      "sha256": "a65e73317685f69cee26e56d2376516e375557b2e48a1d109a7eff5a6f07f48a"
+    }
+  },
+  "book": "qudsi",
+  "title": {
+    "ar": "الأحاديث القدسية",
+    "en": "Qudsi (sacred) hadiths"
+  },
+  "referenceEdition": null,
+  "expectedCount": null,
+  "importable": false,
+  "counts": {
+    "expectedPerReferenceEdition": null,
+    "available": 0,
+    "matchedToEditionText": 0,
+    "needMatching": 0,
+    "missing": null,
+    "candidatesNotMatched": 35,
+    "recordsThatNameTheBook": 18
+  },
+  "coverage": {
+    "arabicText": 0,
+    "englishTranslation": 0,
+    "explanationAndBenefits": 0,
+    "wordMeanings": 0,
+    "takhrijGradeNarrator": 0
+  },
+  "candidateIds": [
+    3162,
+    3546,
+    3636,
+    3707,
+    4232,
+    4322,
+    4810,
+    4820,
+    5456,
+    5522,
+    5805,
+    6024,
+    6327,
+    6337,
+    6461,
+    8299,
+    8301,
+    8934,
+    10404,
+    10405,
+    65010,
+    65099,
+    65214,
+    65241,
+    65286,
+    65318,
+    65325,
+    65390,
+    65424,
+    65784,
+    66108,
+    66163,
+    66284,
+    66533,
+    66534
+  ],
+  "recordsThatNameTheBook": [
+    3162,
+    3546,
+    3636,
+    4322,
+    4810,
+    5456,
+    5805,
+    6327,
+    6337,
+    8299,
+    10404,
+    65010,
+    65099,
+    66108,
+    66163,
+    66284,
+    66533,
+    66534
+  ],
+  "needs": "a named published collection of Qudsi hadiths (its compiler, edition and numbering); which narrations count as Qudsi is a scholarly decision",
+  "sources": [
+    {
+      "name": "HadeethEnc",
+      "status": "approved-but-unstructured",
+      "why": "no Qudsi category; narrations with a divine-speech formula can be listed as candidates only"
+    }
+  ],
+  "review": {
+    "scholarly": "not started",
+    "language": "not started"
+  },
+  "blockers": [
+    "No reference edition has been chosen. The owner and the reviewer must name the edition (publisher, editor, numbering) first.",
+    "HadeethEnc's files have no book, chapter or number columns, so the book's order, chapters and numbering cannot be taken from them.",
+    "No authorized source with the book's structure and text is available to this project yet.",
+    "35 narrations are candidates (the publisher's own text calls them Qudsi, or they open with a divine-speech formula); whether each is a Qudsi hadith in a given collection is a scholarly decision. They are not imported."
+  ]
+}

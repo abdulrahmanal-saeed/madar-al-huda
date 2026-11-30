@@ -16,8 +16,8 @@ This register records what each source's own published terms say. It is **not** 
 |---|---|---|---|
 | HadeethEnc (موسوعة الأحاديث النبوية) | Hadith text, translations, explanation, benefits, word meanings, grade, takhrij | **Approved** (2026-11-30, owner-reported written approval) | Yes: unmodified, with the publisher and version named, as drafts that need scholarly review before publication. |
 | Riyad as-Salihin Encyclopedia (riyadh.islamenc.com) | Riyad as-Salihin text, chapters, explanation | **Blocked** | No |
-| Sunnah.com | Collections, numbering, English translations | **Not evaluated** (API needs a key and acceptance of terms; see `P03-01`) | No |
-| الدرر السنية (dorar.net) | Gradings index, takhrij | **Not evaluated** | No |
+| Sunnah.com | Collections, numbering, English translations | **Not evaluated** (API needs a key and acceptance of terms; see `P03-01`; its terms page returned HTTP 403 from the build environment on 2026-11-30, so it could not be read) | No |
+| الدرر السنية (dorar.net) | Gradings index, takhrij | **Not evaluated** (its pages returned HTTP 403 from the build environment on 2026-11-30) | No |
 | المكتبة الشاملة (shamela.ws) | Classical books | **Not evaluated** | No |
 | Printed / heritage editions (Bukhari, Muslim, Nawawi, Umdah, Bulugh) | Classical texts | **Not evaluated per edition** | No |
 
@@ -131,6 +131,9 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 | Rule | Never present a numbering without naming its edition. Never attribute a modern selection (e.g. "Selected hadiths from the two Sahihs") to a heritage book. |
 
 ---
+
+## What HadeethEnc does not cover (measured 2026-11-30, PR 7)
+HadeethEnc's official files and API are organised by topic. They have no book, chapter or number columns, no record names Riyad as-Salihin, Umdat al-Ahkam or Bulugh al-Maram, and there is no Qudsi category. The approval above therefore gives no order, chapters or numbering for these books, and none of them can be built from HadeethEnc alone. Details: [docs/content/hadith/collections](../content/hadith/collections/README.md).
 
 ## Rules for every source
 1. A source enters a package only if its `redistribution` status is `allowed`. The package installer rejects anything else (`P05H-03`).
