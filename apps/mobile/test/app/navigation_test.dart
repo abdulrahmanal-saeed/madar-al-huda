@@ -113,7 +113,7 @@ void main() {
                 : 'Quranic supplications',
           )
           .hitTestable();
-      await tester.scrollUntilVisible(tile, 140);
+      await tester.scrollUntilVisible(tile, 140, scrollable: pageScrollable);
       await tester.pumpAndSettle();
       await tester.tap(tile);
       await tester.pumpAndSettle();

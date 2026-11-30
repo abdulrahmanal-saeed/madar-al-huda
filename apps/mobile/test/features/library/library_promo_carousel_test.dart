@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/content/app_settings.dart';
 import 'package:madar_al_huda/core/content/library_promo.dart';
+import 'package:madar_al_huda/core/localization/generated/app_localizations.dart';
 import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/prophet_stories.dart';
+import 'package:madar_al_huda/features/learning/presentation/episode_series_screen.dart';
 import 'package:madar_al_huda/features/library/domain/library_sections.dart';
 import 'package:madar_al_huda/features/library/presentation/library_promo_carousel.dart';
 import 'package:madar_al_huda/features/names/names_screen.dart';
@@ -32,19 +35,20 @@ const _names = [
   ),
 ];
 
-ProviderContainer _container({
+List<Override> _overrides({
   required Map<String, Object?> promo,
   List<Map<String, Object?>>? sections,
+  List<LibraryEntry>? entries,
+  List<LearningSeries> stories = const [],
   Map<String, Object?> features = const {},
-}) {
-  final container = ProviderContainer(
-    overrides: [
-      appSettingsProvider.overrideWithValue(
-        AppSettings.fromFeed({
-          'app': {'features': features, 'promo': promo},
-        }, _today),
-      ),
-      librarySectionsProvider.overrideWithValue(
+}) => [
+  appSettingsProvider.overrideWithValue(
+    AppSettings.fromFeed({
+      'app': {'features': features, 'promo': promo},
+    }, _today),
+  ),
+  librarySectionsProvider.overrideWithValue(
+    entries ??
         librarySectionsFrom(
           sections == null
               ? null
@@ -53,18 +57,63 @@ ProviderContainer _container({
                   'appearance': {'sections': sections},
                 },
         ),
-      ),
-      divineNamesProvider.overrideWithValue(const AsyncValue.data(_names)),
-      prophetStoriesProvider.overrideWith(
-        (ref) async => const <LearningSeries>[],
-      ),
-      fiqhCatalogProvider.overrideWith((ref) async => null),
-      articleCatalogProvider.overrideWith((ref) async => null),
-    ],
+  ),
+  divineNamesProvider.overrideWithValue(const AsyncValue.data(_names)),
+  prophetStoriesProvider.overrideWith((ref) async => stories),
+  fiqhCatalogProvider.overrideWith((ref) async => null),
+  articleCatalogProvider.overrideWith((ref) async => null),
+];
+
+ProviderContainer _container({
+  required Map<String, Object?> promo,
+  List<Map<String, Object?>>? sections,
+  List<LibraryEntry>? entries,
+  Map<String, Object?> features = const {},
+}) {
+  final container = ProviderContainer(
+    overrides: _overrides(
+      promo: promo,
+      sections: sections,
+      entries: entries,
+      features: features,
+    ),
   );
   addTearDown(container.dispose);
   return container;
 }
+
+LearningSeries _season(String section, String id, String ar, int episodes) =>
+    LearningSeries('$section-$id', ar, ar, [
+      for (var n = 1; n <= episodes; n++)
+        LessonEpisode(n, const {
+          LessonFormat.audio: LessonMedia(
+            'Library-00000000000000000000000000000000.mp3',
+            2048,
+            LessonFormat.audio,
+          ),
+        }),
+    ]);
+
+final _seerah = LinksEntry(
+  'seerah',
+  title: (ar: 'السيرة النبوية', en: 'Seerah'),
+  subtitle: null,
+  links: const [],
+  seasons: [
+    _season('seerah', 'season-aaaaaaaaaaaaaaaa', 'مكة', 3),
+    _season('seerah', 'season-bbbbbbbbbbbbbbbb', 'المدينة', 2),
+  ],
+);
+final _companions = LinksEntry(
+  'companions',
+  title: (ar: 'الصحابة', en: 'Companions'),
+  subtitle: null,
+  links: const [],
+  seasons: [
+    _season('companions', 'season-cccccccccccccccc', 'أبو بكر الصديق', 4),
+    _season('companions', 'season-dddddddddddddddd', 'عمر بن الخطاب', 5),
+  ],
+);
 
 List<String> _keys(ProviderContainer container) => [
   for (final card in container.read(libraryPromoCardsProvider)) card.key,
@@ -76,7 +125,7 @@ PromoCard _card(String key, List<String> opened) => (
     color: Colors.teal,
     child: Center(child: Text('card $key')),
   ),
-  open: (context) => opened.add(key),
+  open: (context, _) => opened.add(key),
 );
 
 Future<void> _pumpCarousel(
@@ -141,9 +190,9 @@ void main() {
       }, _today);
       expect(promo.seconds, 5);
       expect(promo.slots, [
-        (kind: PromoKind.story, pin: 'nuh'),
-        (kind: PromoKind.name, pin: null),
-        (kind: PromoKind.fiqh, pin: null),
+        (kind: PromoKind.story, pin: 'nuh', section: null),
+        (kind: PromoKind.name, pin: null, section: null),
+        (kind: PromoKind.fiqh, pin: null, section: null),
       ]);
       expect(promo.custom.map((c) => c.ar), ['حملة', 'قسم', 'رابط']);
       expect(promo.custom.first.en, 'حملة');
@@ -199,6 +248,37 @@ void main() {
       expect(_keys(container), ['name', 'radio']);
     });
 
+    test('one card per series, each showing one of its seasons', () {
+      final container = _container(
+        promo: {
+          'slots': [
+            {
+              'kind': 'series',
+              'section': 'companions',
+              'pin': 'season-dddddddddddddddd',
+            },
+            {'kind': 'series', 'section': 'seerah'},
+            {'kind': 'series', 'section': 'companions'},
+          ],
+        },
+        entries: [_seerah, _companions],
+      );
+      expect(_keys(container), ['series-companions', 'series-seerah']);
+    });
+
+    test('a series slot without a section shows every series', () {
+      final container = _container(
+        promo: {
+          'slots': [
+            {'kind': 'series', 'section': 'seerah'},
+            {'kind': 'series'},
+          ],
+        },
+        entries: [_seerah, _companions],
+      );
+      expect(_keys(container), ['series-seerah', 'series-companions']);
+    });
+
     test('switched off on the dashboard, nothing shows', () {
       final container = _container(promo: {'enabled': false});
       expect(_keys(container), isEmpty);
@@ -244,6 +324,68 @@ void main() {
       await _pumpCarousel(tester, [_card('a', opened), _card('b', opened)]);
       await tester.tap(find.byKey(const ValueKey('library-promo-a')));
       expect(opened, ['a']);
+    });
+
+    Future<void> pumpReal(
+      WidgetTester tester,
+      Map<String, Object?> promo, {
+      List<LearningSeries> stories = const [],
+      List<LibraryEntry>? entries,
+    }) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: _overrides(
+            promo: promo,
+            stories: stories,
+            entries: entries,
+          ),
+          child: const MaterialApp(
+            locale: Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: LibraryPromoCarousel()),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('a name card opens that name', (tester) async {
+      await pumpReal(tester, {
+        'slots': [
+          {'kind': 'name', 'pin': '2'},
+        ],
+      });
+      await tester.tap(find.byKey(const ValueKey('library-promo-name')));
+      await tester.pumpAndSettle();
+      final detail = tester.widget<NameDetailScreen>(
+        find.byType(NameDetailScreen),
+      );
+      expect(detail.name.name, 'الرحمن');
+    });
+
+    testWidgets('a story card opens that prophet\'s episodes', (tester) async {
+      await pumpReal(
+        tester,
+        {
+          'slots': [
+            {'kind': 'story', 'pin': 'nuh'},
+          ],
+        },
+        stories: [
+          _season('stories', 'adam', 'سيدنا آدم', 2),
+          LearningSeries('nuh', 'سيدنا نوح', 'Nuh', [
+            ..._season('x', 'y', 'z', 3).episodes,
+          ]),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('library-promo-story')));
+      await tester.pumpAndSettle();
+      final screen = tester.widget<EpisodeSeriesScreen>(
+        find.byType(EpisodeSeriesScreen),
+      );
+      expect(screen.series.id, 'nuh');
     });
 
     testWidgets('shows nothing without cards', (tester) async {

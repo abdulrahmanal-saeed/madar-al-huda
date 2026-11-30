@@ -16,7 +16,10 @@ const promoRoutes = {
   'prayer',
 };
 
-typedef PromoSlot = ({PromoKind kind, String? pin});
+/// One kind of card. A series slot names its library [section] (one card
+/// per section); without one it stands for every section. [pin] is the
+/// item shown instead of the daily pick (for a series, a season id).
+typedef PromoSlot = ({PromoKind kind, String? pin, String? section});
 
 /// A card written on the dashboard.
 class CustomPromo {
@@ -60,12 +63,12 @@ class LibraryPromo {
   });
 
   static const defaultSlots = <PromoSlot>[
-    (kind: PromoKind.name, pin: null),
-    (kind: PromoKind.story, pin: null),
-    (kind: PromoKind.fiqh, pin: null),
-    (kind: PromoKind.article, pin: null),
-    (kind: PromoKind.series, pin: null),
-    (kind: PromoKind.radio, pin: null),
+    (kind: PromoKind.name, pin: null, section: null),
+    (kind: PromoKind.story, pin: null, section: null),
+    (kind: PromoKind.fiqh, pin: null, section: null),
+    (kind: PromoKind.article, pin: null, section: null),
+    (kind: PromoKind.series, pin: null, section: null),
+    (kind: PromoKind.radio, pin: null, section: null),
   ];
 
   final bool enabled;
@@ -91,20 +94,27 @@ class LibraryPromo {
     final rawSlots = raw['slots'];
     final slots = <PromoSlot>[];
     if (rawSlots is List) {
-      final seen = <PromoKind>{};
+      final seen = <String>{};
+      final id = RegExp(r'^[A-Za-z0-9_.:-]{1,120}$');
       for (final row in rawSlots) {
         if (row is! Map) continue;
         final kind = PromoKind.values
             .where((kind) => kind.name == row['kind'])
             .firstOrNull;
-        if (kind == null || !seen.add(kind)) continue;
+        if (kind == null) continue;
+        final rawSection = row['section'];
+        final section =
+            kind == PromoKind.series &&
+                rawSection is String &&
+                RegExp(r'^[a-z0-9-]{1,64}$').hasMatch(rawSection)
+            ? rawSection
+            : null;
+        if (!seen.add('${kind.name}/${section ?? ''}')) continue;
         final pin = row['pin'];
         slots.add((
           kind: kind,
-          pin:
-              pin is String && RegExp(r'^[A-Za-z0-9_.:-]{1,120}$').hasMatch(pin)
-              ? pin
-              : null,
+          pin: pin is String && id.hasMatch(pin) ? pin : null,
+          section: section,
         ));
       }
     }

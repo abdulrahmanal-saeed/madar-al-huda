@@ -126,3 +126,13 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
 /// The text direction in effect at the app's home content.
 TextDirection appDirection(WidgetTester tester) =>
     Directionality.of(tester.element(find.byType(Scaffold).first));
+
+/// The page's own vertical list. Between remembrance times the Today and
+/// Adhkar pages also show the library carousel, a sideways scrollable, so
+/// `scrollUntilVisible` needs to be told which one to scroll.
+Finder get pageScrollable => find
+    .byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    )
+    .first;
