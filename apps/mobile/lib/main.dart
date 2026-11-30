@@ -27,6 +27,7 @@ import 'features/quran/application/reading_preferences.dart';
 import 'features/quran/data/local_quran_bookmarks.dart';
 import 'features/quran/data/mushaf_source.dart';
 import 'features/quran/data/recitation_resume.dart';
+import 'features/quran/presentation/mushaf_auto_download.dart';
 import 'features/reminders/application/reminder_settings_controller.dart';
 import 'features/reminders/data/reminder_scheduler.dart';
 import 'features/settings/data/settings_repository.dart';
@@ -81,6 +82,8 @@ Future<void> main() async {
           reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
         if (defaultTargetPlatform == TargetPlatform.android)
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
+        if (defaultTargetPlatform == TargetPlatform.android)
+          mushafAutoDownloadProvider.overrideWithValue(true),
       ],
       child: const MadarApp(),
     ),
@@ -99,6 +102,7 @@ final Set<String> storageAllowList = {
   WorshipLocationController.lastDevicePointKey,
   ReminderSettingsController.key,
   HanafiAsr.key,
+  IqamaOverrides.key,
   HadithFavorites.key,
   FiqhReadingController.key,
   ArticleReadingController.key,
@@ -108,6 +112,7 @@ final Set<String> storageAllowList = {
   ReadingPreferencesController.key,
   RemoteThemeController.cacheKey,
   MushafSourceController.key,
+  TajweedColors.key,
   TasbihController.key,
   AdhkarProgressController.key,
   DailyReadingPlanController.key,

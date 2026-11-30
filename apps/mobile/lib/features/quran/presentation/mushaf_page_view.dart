@@ -166,7 +166,13 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
     final source = ref.watch(mushafSourceProvider);
     final requested = source == MushafSource.tanzil
         ? null
-        : ref.watch(qcfPageProvider((source: source, page: widget.index + 1)));
+        : ref.watch(
+            qcfPageProvider((
+              source: source,
+              page: widget.index + 1,
+              colors: ref.watch(tajweedColorsProvider),
+            )),
+          );
     final provided = requested?.asData?.value;
     final qcf =
         provided != null &&
@@ -256,8 +262,8 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
                 if (requested != null && qcf == null && !requested.isLoading)
                   Text(
                     locale == 'ar'
-                        ? 'تعذر تحميل هذا المصدر · عرض تنزيل'
-                        : 'Source unavailable · showing Tanzil',
+                        ? 'هذه الصفحة لم تُحمَّل بعد · تظهر بخط بديل حتى يتوفر الاتصال'
+                        : 'Page not downloaded yet · shown in a fallback script until online',
                     style: theme.textTheme.bodySmall,
                   ),
                 for (final entry in groups.entries) ...[

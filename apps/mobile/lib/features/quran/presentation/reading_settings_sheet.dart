@@ -134,7 +134,7 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   labelText: language == 'ar' ? 'مصدر المصحف' : 'Mushaf source',
                 ),
                 items: [
-                  for (final edition in MushafSource.values)
+                  for (final edition in MushafSource.selectable)
                     DropdownMenuItem(
                       value: edition,
                       child: Text(language == 'ar' ? edition.ar : edition.en),
@@ -146,6 +146,19 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   }
                 },
               ),
+              if (source == MushafSource.tajweed)
+                SwitchListTile(
+                  key: const Key('tajweed-colors'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    language == 'ar'
+                        ? 'إظهار ألوان التجويد'
+                        : 'Show tajweed colors',
+                  ),
+                  value: ref.watch(tajweedColorsProvider),
+                  onChanged: (on) =>
+                      ref.read(tajweedColorsProvider.notifier).select(on),
+                ),
               if (source != MushafSource.tanzil)
                 Align(
                   alignment: AlignmentDirectional.centerStart,

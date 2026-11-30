@@ -4,6 +4,8 @@ import 'package:madar_al_huda/app/first_run.dart';
 import 'package:madar_al_huda/core/content/content_news.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/features/prayer/application/prayer_preferences.dart';
+import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_source.dart';
 import 'package:madar_al_huda/main.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -49,10 +51,19 @@ void main() {
       await container.read(contentNewsProvider.notifier).set(false);
       expect(store.getBool(ContentNewsPreference.key), isFalse);
 
-      expect(container.read(mushafSourceProvider), MushafSource.values.first);
-      final edition = MushafSource.values.last;
+      expect(container.read(mushafSourceProvider), MushafSource.tajweed);
+      const edition = MushafSource.madinah;
       await container.read(mushafSourceProvider.notifier).select(edition);
       expect(store.getString(MushafSourceController.key), edition.name);
+
+      expect(container.read(tajweedColorsProvider), isFalse);
+      await container.read(tajweedColorsProvider.notifier).select(true);
+      expect(store.getBool(TajweedColors.key), isTrue);
+
+      await container
+          .read(iqamaOverridesProvider.notifier)
+          .set(PrayerSlot.isha, 30);
+      expect(store.getString(IqamaOverrides.key), isNotNull);
     },
   );
 }

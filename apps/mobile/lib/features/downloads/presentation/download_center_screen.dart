@@ -17,6 +17,7 @@ import '../../learning/data/learning_files.dart';
 import '../../learning/data/prophet_stories.dart';
 import '../../library/domain/library_sections.dart';
 import '../../quran/data/chapter_reciters.dart';
+import '../../quran/data/mushaf_source.dart';
 import '../../quran/data/offline_recitations.dart';
 
 /// One place to keep the app working without internet: what is always on
@@ -105,6 +106,8 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                   const SizedBox(height: AppSpacing.md),
                   const _DeviceSummary(),
                   const CollectionDownloadStatus(),
+                  const SizedBox(height: AppSpacing.lg),
+                  const MushafDownloads(),
                   const SizedBox(height: AppSpacing.lg),
                   SegmentedButton<_DownloadsTab>(
                     key: const Key('downloads-tabs'),
@@ -560,4 +563,114 @@ Future<bool> _confirmRemoval(BuildContext context, String name) async {
     ),
   );
   return confirmed ?? false;
+}
+
+/// The printed Mushaf editions, saved page by page for reading offline.
+class MushafDownloads extends ConsumerStatefulWidget {
+  const MushafDownloads({super.key});
+
+  @override
+  ConsumerState<MushafDownloads> createState() => _MushafDownloadsState();
+}
+
+class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
+  @override
+  void initState() {
+    super.initState();
+    final downloads = ref.read(mushafDownloadProvider.notifier);
+    for (final source in MushafSource.selectable) {
+      unawaited(downloads.refresh(source));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    final arabic = language == 'ar';
+    final number = decimalFormat(language).format;
+    final theme = Theme.of(context);
+    final state = ref.watch(mushafDownloadProvider);
+    final downloads = ref.read(mushafDownloadProvider.notifier);
+    return Card(
+      key: const Key('mushaf-downloads'),
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(arabic ? 'المصحف بدون إنترنت' : 'Mushaf offline'),
+              subtitle: Text(
+                arabic
+                    ? 'كل صفحة تفتحها تُحفظ على جهازك. حمّل المصحف كاملًا ليعمل كله دون اتصال.'
+                    : 'Every page you open is kept on your phone. Download the whole Mushaf to read it all offline.',
+              ),
+            ),
+            for (final source in MushafSource.selectable)
+              Builder(
+                builder: (context) {
+                  final entry = state[source];
+                  final saved = entry?.saved ?? 0;
+                  final running = entry?.running ?? false;
+                  final complete = saved >= mushafPageCount;
+                  final status = complete
+                      ? (arabic ? 'محمّل بالكامل' : 'Fully downloaded')
+                      : arabic
+                      ? '${number(saved)} من ${number(mushafPageCount)} صفحة'
+                      : '${number(saved)} of ${number(mushafPageCount)} pages';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        key: ValueKey('mushaf-download-${source.name}'),
+                        title: Text(arabic ? source.ar : source.en),
+                        subtitle: Text(
+                          entry?.failed == true
+                              ? (arabic
+                                    ? '$status · توقف التحميل، تحقق من الاتصال'
+                                    : '$status · Stopped, check your connection')
+                              : status,
+                        ),
+                        trailing: complete
+                            ? IconButton(
+                                tooltip: arabic ? 'حذف من الجهاز' : 'Remove',
+                                onPressed: () =>
+                                    unawaited(downloads.remove(source)),
+                                icon: const Icon(Icons.delete_outline),
+                              )
+                            : running
+                            ? IconButton(
+                                tooltip: arabic ? 'إيقاف' : 'Pause',
+                                onPressed: () => downloads.stop(source),
+                                icon: const Icon(Icons.pause_circle_outline),
+                              )
+                            : IconButton(
+                                tooltip: arabic ? 'تحميل' : 'Download',
+                                onPressed: () =>
+                                    unawaited(downloads.start(source)),
+                                icon: const Icon(Icons.download_outlined),
+                              ),
+                      ),
+                      if (running)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: LinearProgressIndicator(
+                            value: saved / mushafPageCount,
+                            backgroundColor:
+                                theme.colorScheme.surfaceContainerHighest,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }
