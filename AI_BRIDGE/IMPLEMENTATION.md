@@ -10,6 +10,10 @@
 - **Commands run:** `dart format lib test`; `flutter gen-l10n`; `flutter analyze --fatal-infos` (clean); `flutter test` (529 passed); `tool/policy_checks.sh`; every `hosting/tests/*_test.php`.
 - **For articles and lessons:** link to `https://quran.abdulrahmanalsaeed.com/app/library/hadith?open=hadeethenc%3A<id>` or `mh%3A<id>` until an internal-link block type exists.
 
+## 2026-11-30 — PR 5 review follow-ups (ChatGPT review: approved for merge, draft content only)
+- Added tracker tasks `P05H-04a`–`P05H-04g` (match the 16 general-entry hadiths with a trusted edition, fix the reference edition, the cut-off English takhrij of hadith 1, structured narrators and references, Arabic/English benefits pairing, scholarly and language review, keep the HadeethEnc approval proof outside the public repository). All `TODO`.
+- The Forty stay unpublished drafts. No content changed.
+
 ## 2026-11-30 — merge of PRs 1–4, HadeethEnc approval, P05H-04 hadith encyclopedia PR 5
 - **Merged to `main`** in order with merge commits, retargeting each PR to `main` after the one before it: #125, #126, #127, #128. CI on `main` passed after each; the website deploy passed; the hosted admin deploy (triggered by #127) passed and the live `?feed=hadith-manifest` answers 404 as designed (no package yet).
 - **HadeethEnc approval:** the owner reported written approval for the requested use. Recorded in `docs/hadith/SOURCES_AND_LICENSES.md` (status Approved, blocker B-HE-1 closed). The email is not in the repository and the assistant did not see it, so the register says so and asks for the evidence to be filed. The seven published conditions still apply.
