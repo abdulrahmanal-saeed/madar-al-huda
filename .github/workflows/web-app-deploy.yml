@@ -3,7 +3,8 @@ name: Deploy the website (Flutter web app) to Hostinger
 # The website at https://quran.abdulrahmanalsaeed.com/ is the app itself,
 # built for the web. It is staged in public_html/web-app/ and served at / by a
 # marked block in public_html/.htaccess (hosting/web-app/root.htaccess); the
-# admin, stories, privacy, download and .well-known folders are untouched.
+# admin, app (shared-link page), stories, privacy, download and .well-known
+# folders are untouched.
 
 on:
   push:
@@ -161,7 +162,7 @@ jobs:
           page() {
             curl -fsS --max-time 20 --retry 2 "$site$1" -o "$stage/live" -w '%{http_code} %{content_type}'
           }
-          for path in / /home /quran /library/fiqh '/app/library'; do
+          for path in / /home /quran /library/fiqh; do
             status=$(page "$path")
             [[ "$status" == '200 text/html'* ]] || { echo "Health check failed for $path: $status"; exit 1; }
             grep -Fq 'flutter_bootstrap.js' "$stage/live" || { echo "Not the web app at $path"; exit 1; }
@@ -172,6 +173,11 @@ jobs:
           [[ "$status" == '200 application/json'* ]] || { echo "Admin feed broken: $status"; exit 1; }
           status=$(page /.well-known/assetlinks.json)
           [[ "$status" == '200 application/json'* ]] || { echo "App links broken: $status"; exit 1; }
+          # Shared /app/… links keep their own «open in the app» page.
+          if [[ -f "$public/app/index.html" ]]; then
+            page /app/library >/dev/null
+            if grep -Fq 'flutter_bootstrap.js' "$stage/live"; then echo '/app/ page replaced'; exit 1; fi
+          fi
           if [[ -f "$public/download/index.html" ]]; then
             page /download/ >/dev/null
             grep -Fq 'id="hero-title"' "$stage/live" || { echo 'Download page broken'; exit 1; }

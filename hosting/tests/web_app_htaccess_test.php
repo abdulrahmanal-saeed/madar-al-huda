@@ -12,12 +12,13 @@ whCheck(str_contains($first, 'RewriteCond %{HTTPS} off'), 'existing rules kept')
 whCheck(madarMergeHtaccess($first, $block) === $first, 'idempotent');
 
 $changed = str_replace('download|web-app', 'download|web-app|extra', $block);
+whCheck($changed !== $block, 'fixture changes the block');
 $second = madarMergeHtaccess($first, $changed);
 whCheck(substr_count($second, '# BEGIN Madar web app') === 1, 'one block after update');
 whCheck(str_contains($second, 'web-app|extra') && str_contains($second, 'RewriteCond %{HTTPS} off'), 'updated in place');
 whCheck(madarMergeHtaccess('', $block) === trim($block) . "\n", 'empty file');
 
-foreach (['admin', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
+foreach (['admin', 'app', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
     whCheck(str_contains($block, $kept), "excludes $kept");
 }
 try { madarMergeHtaccess('', 'RewriteEngine On'); throw new LogicException('accepted a block without markers'); }
