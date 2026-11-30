@@ -25,6 +25,7 @@ import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../adhkar/data/quran_dua_index.dart';
+import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
@@ -183,6 +184,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: AppSpacing.sm),
                       WorshipNowCard(schedule: schedule, now: now),
                       if (shows(AppFeature.ramadan)) RamadanHomeCard(now: now),
+                    ] else ...[
+                      // No city yet (or the website): the library cards.
+                      const SizedBox(height: AppSpacing.sm),
+                      const LibraryPromoCarousel(),
                     ],
                     if (edition != null &&
                         (!AppSection.adhkar.status.isGated ||
