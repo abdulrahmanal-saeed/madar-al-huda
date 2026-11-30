@@ -1620,7 +1620,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithSourceNote =>
-      'من موسوعة الأحاديث النبوية المترجمة (HadeethEnc)';
+      'الشرح والفوائد ومعاني الكلمات: موسوعة الأحاديث النبوية (HadeethEnc.com)';
+
+  @override
+  String get hadithTranslationCredit => 'الترجمة: HadeethEnc.com';
 
   @override
   String get hadithLoadMoreFailed => 'تعذّر تحميل المزيد من الأحاديث.';

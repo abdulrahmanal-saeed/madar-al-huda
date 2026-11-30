@@ -628,12 +628,21 @@ class _HadithBody extends ConsumerWidget {
   final HadithDetail hadith;
   final String language;
 
-  String get _shareText => [
+  /// The narration with its takhrij. Only the classical source is named;
+  /// a shared translation carries the translator's credit, which its
+  /// licence requires.
+  String _shareText(String translationCredit) => [
     hadith.arabicText ?? hadith.text,
     if (language != 'ar') hadith.text,
     [hadith.attribution, hadith.grade].where((s) => s.isNotEmpty).join(' · '),
-    'hadeethenc.com/$language/browse/hadith/${hadith.id}',
+    if (language != 'ar') translationCredit,
   ].where((part) => part.isNotEmpty).join('\n\n');
+
+  bool get _hasPublisherWork =>
+      language != 'ar' ||
+      hadith.explanation.isNotEmpty ||
+      hadith.hints.isNotEmpty ||
+      hadith.words.isNotEmpty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -643,7 +652,8 @@ class _HadithBody extends ConsumerWidget {
     final favorite = ref.watch(hadithFavoritesProvider).contains(hadith.id);
     final arabic = language == 'ar' ? hadith : null;
     final arabicText = language == 'ar' ? hadith.text : hadith.arabicText;
-    final grade = hadithGrade(hadith.grade);
+    final grade = readHadithGrade(hadith.grade);
+    final shareText = _shareText(l10n.hadithTranslationCredit);
     final reading = theme.textTheme.bodyLarge?.copyWith(
       fontFamily: AppTheme.readingFontFamily,
       fontSize: 27,
@@ -702,14 +712,17 @@ class _HadithBody extends ConsumerWidget {
                       Chip(
                         key: const Key('hadith-grade'),
                         avatar: Icon(
-                          grade == HadithGrade.authentic
-                              ? Icons.verified
-                              : Icons.info_outline,
+                          switch (grade.tone) {
+                            HadithGradeTone.authentic => Icons.verified,
+                            HadithGradeTone.weak => Icons.error_outline,
+                            _ => Icons.info_outline,
+                          },
                           size: 18,
-                          color: switch (grade) {
-                            HadithGrade.authentic => scheme.primary,
-                            HadithGrade.good => scheme.tertiary,
-                            HadithGrade.other => scheme.onSurfaceVariant,
+                          color: switch (grade.tone) {
+                            HadithGradeTone.authentic => scheme.primary,
+                            HadithGradeTone.good => scheme.tertiary,
+                            HadithGradeTone.weak => scheme.error,
+                            HadithGradeTone.neutral => scheme.onSurfaceVariant,
                           },
                         ),
                         label: Text(hadith.grade),
@@ -803,9 +816,7 @@ class _HadithBody extends ConsumerWidget {
                     IconButton(
                       tooltip: l10n.hadithCopy,
                       onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: _shareText),
-                        );
+                        await Clipboard.setData(ClipboardData(text: shareText));
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(content: Text(l10n.hadithCopied)),
@@ -819,7 +830,7 @@ class _HadithBody extends ConsumerWidget {
                       onPressed: () async {
                         try {
                           await const MethodChannel('madar/share')
-                              .invokeMethod<void>('shareText', _shareText);
+                              .invokeMethod<void>('shareText', shareText);
                         } on Exception {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -909,6 +920,20 @@ class _HadithBody extends ConsumerWidget {
                             ),
                           ),
                       ],
+                    ),
+                  ),
+                if (_hasPublisherWork)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: AppSpacing.md,
+                      start: AppSpacing.xs,
+                    ),
+                    child: Text(
+                      l10n.hadithSourceNote,
+                      key: const Key('hadith-publisher-credit'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 if (hadith.reference case final reference?

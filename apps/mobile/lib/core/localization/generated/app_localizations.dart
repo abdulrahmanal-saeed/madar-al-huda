@@ -2954,11 +2954,17 @@ abstract class AppLocalizations {
   /// **'View on HadeethEnc'**
   String get hadithOpenSource;
 
-  /// Credits the publisher.
+  /// Small credit under the publisher's explanation and translation; its licence requires it.
   ///
   /// In en, this message translates to:
-  /// **'From the Encyclopedia of Translated Prophetic Hadiths (HadeethEnc)'**
+  /// **'Explanation, benefits and translation: Encyclopedia of Translated Prophetic Hadiths (HadeethEnc.com)'**
   String get hadithSourceNote;
+
+  /// Credit line added when a shared or shown hadith includes the publisher's translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation: HadeethEnc.com'**
+  String get hadithTranslationCredit;
 
   /// Paging error.
   ///

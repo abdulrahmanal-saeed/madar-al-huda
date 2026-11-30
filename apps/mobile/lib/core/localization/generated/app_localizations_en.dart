@@ -1635,7 +1635,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hadithSourceNote =>
-      'From the Encyclopedia of Translated Prophetic Hadiths (HadeethEnc)';
+      'Explanation, benefits and translation: Encyclopedia of Translated Prophetic Hadiths (HadeethEnc.com)';
+
+  @override
+  String get hadithTranslationCredit => 'Translation: HadeethEnc.com';
 
   @override
   String get hadithLoadMoreFailed => 'Couldn\'t load more hadiths.';
