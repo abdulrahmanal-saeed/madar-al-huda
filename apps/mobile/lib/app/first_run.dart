@@ -3,16 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/localization/app_locales.dart';
 import '../core/localization/l10n_extension.dart';
-import '../core/localization/numbers.dart';
 import '../core/storage/key_value_store.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_tokens.dart';
 import '../features/reminders/application/reminder_settings_controller.dart';
 import '../features/reminders/data/reminder_scheduler.dart';
 import '../features/reminders/domain/reminder_settings.dart';
-import '../features/reminders/presentation/adhan_voice_picker.dart';
+import '../features/reminders/presentation/reminder_settings_sections.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/settings/domain/app_settings.dart';
 import '../features/worship/application/worship_location.dart';
@@ -44,75 +42,39 @@ class FirstRunFlow extends ConsumerStatefulWidget {
 
 enum _Step { look, notifications, location, reminders }
 
-/// The reminders offered on the last step, with their switches.
-typedef _ReminderChoice = ({
-  String Function(AppLocalizations l10n) title,
-  IconData icon,
+/// Every on/off reminder, for the first-run «select all» button.
+typedef _ReminderSwitch = ({
   bool Function(ReminderSettings s) value,
   ReminderSettings Function(ReminderSettings s, bool on) apply,
 });
 
-final List<_ReminderChoice> _reminders = [
+final List<_ReminderSwitch> _reminders = [
+  (value: (s) => s.adhan, apply: (s, on) => s.copyWith(adhan: on)),
   (
-    title: (l) => l.remindersAdhan,
-    icon: Icons.mosque_outlined,
-    value: (s) => s.adhan,
-    apply: (s, on) => s.copyWith(adhan: on),
-  ),
-  (
-    title: (l) => l.remindersBeforePrayer,
-    icon: Icons.alarm_outlined,
     value: (s) => s.beforePrayer,
     apply: (s, on) => s.copyWith(beforePrayer: on),
   ),
   (
-    title: (l) => l.remindersMorning,
-    icon: Icons.wb_twilight_outlined,
-    value: (s) => s.morning,
-    apply: (s, on) => s.copyWith(morning: on),
+    value: (s) => s.prayerStatus,
+    apply: (s, on) => s.copyWith(prayerStatus: on),
   ),
+  (value: (s) => s.morning, apply: (s, on) => s.copyWith(morning: on)),
+  (value: (s) => s.evening, apply: (s, on) => s.copyWith(evening: on)),
+  (value: (s) => s.afterPrayer, apply: (s, on) => s.copyWith(afterPrayer: on)),
+  (value: (s) => s.bedtime, apply: (s, on) => s.copyWith(bedtime: on)),
+  (value: (s) => s.kahf, apply: (s, on) => s.copyWith(kahf: on)),
+  (value: (s) => s.suhoor, apply: (s, on) => s.copyWith(suhoor: on)),
+  (value: (s) => s.iftar, apply: (s, on) => s.copyWith(iftar: on)),
+  (value: (s) => s.fastMonThu, apply: (s, on) => s.copyWith(fastMonThu: on)),
   (
-    title: (l) => l.remindersEvening,
-    icon: Icons.nights_stay_outlined,
-    value: (s) => s.evening,
-    apply: (s, on) => s.copyWith(evening: on),
-  ),
-  (
-    title: (l) => l.remindersAfterPrayer,
-    icon: Icons.self_improvement_outlined,
-    value: (s) => s.afterPrayer,
-    apply: (s, on) => s.copyWith(afterPrayer: on),
-  ),
-  (
-    title: (l) => l.remindersBedtime,
-    icon: Icons.bedtime_outlined,
-    value: (s) => s.bedtime,
-    apply: (s, on) => s.copyWith(bedtime: on),
-  ),
-  (
-    title: (l) => l.remindersKahf,
-    icon: Icons.menu_book_outlined,
-    value: (s) => s.kahf,
-    apply: (s, on) => s.copyWith(kahf: on),
-  ),
-  (
-    title: (l) => l.remindersDailyDua,
-    icon: Icons.volunteer_activism_outlined,
-    value: (s) => s.dailyDua,
-    apply: (s, on) => s.copyWith(dailyDua: on),
-  ),
-  (
-    title: (l) => l.remindersFastMonThu,
-    icon: Icons.event_available_outlined,
-    value: (s) => s.fastMonThu,
-    apply: (s, on) => s.copyWith(fastMonThu: on),
-  ),
-  (
-    title: (l) => l.remindersFastWhiteDays,
-    icon: Icons.brightness_3_outlined,
     value: (s) => s.fastWhiteDays,
     apply: (s, on) => s.copyWith(fastWhiteDays: on),
   ),
+  (
+    value: (s) => s.fastOccasions,
+    apply: (s, on) => s.copyWith(fastOccasions: on),
+  ),
+  (value: (s) => s.dailyDua, apply: (s, on) => s.copyWith(dailyDua: on)),
 ];
 
 class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
@@ -444,55 +406,9 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
             label: Text(all ? l10n.firstRunClearAll : l10n.firstRunSelectAll),
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Column(
-            children: [
-              for (final reminder in _reminders)
-                SwitchListTile(
-                  secondary: Icon(reminder.icon),
-                  title: Text(reminder.title(l10n)),
-                  value: reminder.value(_choice),
-                  onChanged: (on) =>
-                      setState(() => _choice = reminder.apply(_choice, on)),
-                ),
-              AdhanVoicePicker(
-                value: _choice.adhanVoice,
-                onChanged: (voice) => setState(
-                  () => _choice = _choice.copyWith(adhanVoice: voice),
-                ),
-              ),
-              ListTile(
-                title: Text(l10n.remindersDuaEvery),
-                trailing: DropdownButton<int>(
-                  value: _choice.duaEveryHours,
-                  items: [
-                    for (final hours in ReminderSettings.duaIntervals)
-                      DropdownMenuItem(
-                        value: hours,
-                        child: Text(
-                          hours == 0
-                              ? l10n.remindersDuaOff
-                              : l10n.remindersDuaHours(
-                                  decimalFormat(
-                                    Localizations.localeOf(context)
-                                        .languageCode,
-                                  ).format(hours),
-                                ),
-                        ),
-                      ),
-                  ],
-                  onChanged: (hours) {
-                    if (hours != null) {
-                      setState(
-                        () => _choice = _choice.copyWith(duaEveryHours: hours),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
+        ReminderSettingsSections(
+          settings: _choice,
+          onChanged: (next) async => setState(() => _choice = next),
         ),
       ],
     );

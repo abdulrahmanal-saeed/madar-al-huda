@@ -1,0 +1,248 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../domain/reminder_settings.dart';
+import 'adhan_voice_picker.dart';
+
+/// Every reminder switch, grouped by section. Shown by the reminders screen
+/// and by the first-run reminders step, so both always offer the same
+/// choices.
+class ReminderSettingsSections extends StatelessWidget {
+  const ReminderSettingsSections({
+    required this.settings,
+    required this.onChanged,
+    super.key,
+  });
+
+  final ReminderSettings settings;
+  final Future<void> Function(ReminderSettings next) onChanged;
+
+  String _clock(BuildContext context, int minutes) =>
+      TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final language = Localizations.localeOf(context).languageCode;
+    final number = decimalFormat(language).format;
+
+    Widget toggle({
+      required String title,
+      required String subtitle,
+      required bool value,
+      required ReminderSettings Function(bool) apply,
+      Key? key,
+    }) => SwitchListTile(
+      key: key,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      value: value,
+      onChanged: (on) => unawaited(onChanged(apply(on))),
+    );
+
+    Widget section(String title, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          Card(child: Column(children: children)),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section(l10n.remindersPrayerSection, [
+          toggle(
+            title: Localizations.localeOf(context).languageCode == 'ar'
+                ? 'إشعار الصلاة الثابت'
+                : 'Persistent prayer countdown',
+            subtitle: Localizations.localeOf(context).languageCode == 'ar'
+                ? 'يعرض المدينة والصلاة القادمة والوقت المتبقي'
+                : 'Show the city, next prayer and time remaining',
+            value: settings.prayerStatus,
+            apply: (on) => settings.copyWith(prayerStatus: on),
+          ),
+          toggle(
+            key: const ValueKey('reminder-adhan'),
+            title: l10n.remindersAdhan,
+            subtitle: l10n.remindersAdhanSubtitle,
+            value: settings.adhan,
+            apply: (on) => settings.copyWith(adhan: on),
+          ),
+          AdhanVoicePicker(
+            value: settings.adhanVoice,
+            onChanged: (voice) =>
+                onChanged(settings.copyWith(adhanVoice: voice)),
+          ),
+          toggle(
+            title: l10n.remindersBeforePrayer,
+            subtitle: l10n.remindersBeforePrayerSubtitle(
+              number(settings.beforePrayerMinutes),
+            ),
+            value: settings.beforePrayer,
+            apply: (on) => settings.copyWith(beforePrayer: on),
+          ),
+        ]),
+        section(l10n.remindersAdhkarSection, [
+          toggle(
+            title: l10n.remindersMorning,
+            subtitle: l10n.remindersMorningSubtitle,
+            value: settings.morning,
+            apply: (on) => settings.copyWith(morning: on),
+          ),
+          toggle(
+            title: l10n.remindersEvening,
+            subtitle: l10n.remindersEveningSubtitle,
+            value: settings.evening,
+            apply: (on) => settings.copyWith(evening: on),
+          ),
+          toggle(
+            title: l10n.remindersAfterPrayer,
+            subtitle: l10n.remindersAfterPrayerSubtitle,
+            value: settings.afterPrayer,
+            apply: (on) => settings.copyWith(afterPrayer: on),
+          ),
+          toggle(
+            title: l10n.remindersBedtime,
+            subtitle: l10n.remindersBedtimeSubtitle(
+              _clock(context, settings.bedtimeMinutes),
+            ),
+            value: settings.bedtime,
+            apply: (on) => settings.copyWith(bedtime: on),
+          ),
+          ListTile(
+            leading: const Icon(Icons.bedtime_outlined),
+            title: Text(l10n.remindersBedtimeChange),
+            trailing: Text(_clock(context, settings.bedtimeMinutes)),
+            onTap: () async {
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay(
+                  hour: settings.bedtimeMinutes ~/ 60,
+                  minute: settings.bedtimeMinutes % 60,
+                ),
+              );
+              if (picked == null) return;
+              await onChanged(
+                settings.copyWith(
+                  bedtimeMinutes: picked.hour * 60 + picked.minute,
+                ),
+              );
+            },
+          ),
+          toggle(
+            title: l10n.remindersKahf,
+            subtitle: l10n.remindersKahfSubtitle(_clock(context, 10 * 60)),
+            value: settings.kahf,
+            apply: (on) => settings.copyWith(kahf: on),
+          ),
+        ]),
+        section(l10n.remindersRamadanSection, [
+          toggle(
+            key: const ValueKey('reminder-suhoor'),
+            title: l10n.remindersSuhoor,
+            subtitle: l10n.remindersSuhoorSubtitle,
+            value: settings.suhoor,
+            apply: (on) => settings.copyWith(suhoor: on),
+          ),
+          toggle(
+            title: l10n.remindersIftar,
+            subtitle: l10n.remindersIftarSubtitle,
+            value: settings.iftar,
+            apply: (on) => settings.copyWith(iftar: on),
+          ),
+        ]),
+        section(l10n.remindersFastingSection, [
+          toggle(
+            key: const ValueKey('reminder-fast-monthu'),
+            title: l10n.remindersFastMonThu,
+            subtitle: l10n.remindersFastingSubtitle(_clock(context, 21 * 60)),
+            value: settings.fastMonThu,
+            apply: (on) => settings.copyWith(fastMonThu: on),
+          ),
+          toggle(
+            title: l10n.remindersFastWhiteDays,
+            subtitle: l10n.remindersFastingSubtitle(_clock(context, 21 * 60)),
+            value: settings.fastWhiteDays,
+            apply: (on) => settings.copyWith(fastWhiteDays: on),
+          ),
+          toggle(
+            title: l10n.remindersFastOccasions,
+            subtitle: l10n.remindersFastingSubtitle(_clock(context, 21 * 60)),
+            value: settings.fastOccasions,
+            apply: (on) => settings.copyWith(fastOccasions: on),
+          ),
+        ]),
+        section(l10n.remindersDuaSection, [
+          toggle(
+            title: l10n.remindersDailyDua,
+            subtitle: l10n.remindersDailyDuaSubtitle(_clock(context, 8 * 60)),
+            value: settings.dailyDua,
+            apply: (on) => settings.copyWith(dailyDua: on),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.remindersDuaEvery,
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SegmentedButton<int>(
+                  key: const ValueKey('reminder-dua-every'),
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final hours in ReminderSettings.duaIntervals)
+                      ButtonSegment(
+                        value: hours,
+                        label: Text(
+                          hours == 0
+                              ? l10n.remindersDuaOff
+                              : l10n.remindersDuaHours(number(hours)),
+                        ),
+                      ),
+                  ],
+                  selected: {settings.duaEveryHours},
+                  onSelectionChanged: (selection) => onChanged(
+                    settings.copyWith(duaEveryHours: selection.first),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  l10n.remindersQuietHours(
+                    _clock(context, settings.quietStartMinutes),
+                    _clock(context, settings.quietEndMinutes),
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ]),
+      ],
+    );
+  }
+}
