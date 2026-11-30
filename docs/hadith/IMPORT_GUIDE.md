@@ -40,6 +40,13 @@ Header columns (any subset, `stableId` required): `stableId, legacyId, bookId, n
 ## Export
 Up to 50 records of a kind as an envelope with revision tokens (re-importable unchanged), and the hadith CSV. Dashboard buttons or `hadith_export_drafts`.
 
+## A hadith in several books
+- A hadith belongs to many books through its `entries` (one per book, each with its own number, order and edition). Importing a book that names an existing hadith **adds or updates that book's entry and keeps the entries of every other book**; an import never removes a link to a book it does not name (`hadithMergeEntries`). Only a deliberate edit in the dashboard removes a link.
+- The saved revision is a new draft. The revision users already receive does not change until a reviewer approves and publishes the new one, and a published book's package stays byte-identical meanwhile.
+- A hadith can only be published after every book it links to is published. Publish the book before its hadiths; if a later collection was imported first, publish that book too or import it after.
+- Same wording is never merged automatically: two records with the same text are reported as such and stay separate. Equal opening words, or an equal count of Arabic and English benefits, prove nothing and are never used to link or pair records.
+- An import file holds at most 200 items. A large book is imported as several files in order (the first file carries the book). `match_book.py` writes them that way.
+
 ## Rules for imported data
 - Keep imported text exactly as published. Wording from a source whose licence forbids modification can change only when the file carries a newer `sourceVersion`.
 - Record the source and its version for every field group.

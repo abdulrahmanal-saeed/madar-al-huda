@@ -13,7 +13,7 @@ The edition file is never committed. This script:
   * writes the book's structure (chapters, numbers, order, edition) from the
     edition file only, never from HadeethEnc, and never changes any wording.
 
-Outputs go to --private-dir (git-ignored) except the aggregate coverage report
+Outputs go to --private-dir (git-ignored; several files of at most 200 items each, import them in order) except the aggregate coverage report
 (--report-dir), which has counts and ids only.
 
 Edition file (JSON):
@@ -38,6 +38,7 @@ from pathlib import Path
 
 PLACEHOLDERS = {"", "...", "…", "---", "-", "—"}
 MARKS = re.compile("[ؐ-ًؚ-ٰٟۖ-ۭـ]")
+IMPORT_MAX_ITEMS = 200
 OPENING_WORDS = 6
 SIMILAR = 0.85
 
@@ -171,10 +172,19 @@ def main(argv):
     }
     args.private_dir.mkdir(parents=True, exist_ok=True)
     args.report_dir.mkdir(parents=True, exist_ok=True)
-    envelope = {"schemaVersion": 1, "items": [{"kind": "book", "operation": "upsert", "record": {
+    book_item = {"kind": "book", "operation": "upsert", "record": {
         "id": book["id"], "title": book["title"], "author": book.get("author", {"ar": "", "en": ""}),
-        "sortOrder": book.get("sortOrder", 1), "expectedCount": total, "edition": book["edition"]}}] + items}
-    (args.private_dir / f"{book['id']}.import.json").write_text(json.dumps(envelope, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        "sortOrder": book.get("sortOrder", 1), "expectedCount": total, "edition": book["edition"]}}
+    # The dashboard accepts at most 200 items per import, so a book is written as several files, in order.
+    # The first one carries the book itself.
+    files = []
+    pending = [book_item] + items
+    for number, start in enumerate(range(0, len(pending), IMPORT_MAX_ITEMS), start=1):
+        name = f"{book['id']}.import.{number:03d}.json"
+        envelope = {"schemaVersion": 1, "items": pending[start:start + IMPORT_MAX_ITEMS]}
+        (args.private_dir / name).write_text(json.dumps(envelope, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        files.append(name)
+    report["importFiles"] = len(files)
     (args.report_dir / f"match_{book['id']}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{book['id']}: {report['matched']} matched, {report['needMatching']} need matching, {report['missing']} missing of {total}")
     return 0

@@ -58,7 +58,7 @@ class MatchBook(unittest.TestCase):
         match_book.main(["--edition", str(self.dir / "edition.json"), "--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv"),
                          "--private-dir", str(self.dir / "private"), "--report-dir", str(self.dir / "report")])
         report = json.loads((self.dir / "report" / "match_test-book.json").read_text(encoding="utf-8"))
-        envelope = json.loads((self.dir / "private" / "test-book.import.json").read_text(encoding="utf-8"))
+        envelope = json.loads((self.dir / "private" / "test-book.import.001.json").read_text(encoding="utf-8"))
         return report, envelope
 
     def test_only_a_whole_text_match_is_linked(self):
@@ -85,6 +85,26 @@ class MatchBook(unittest.TestCase):
         # Two Arabic lines and one English line: each is its own item.
         self.assertEqual(len(benefits), 3)
         self.assertTrue(all(not (b["text"]["ar"] and b["text"]["en"]) for b in benefits))
+
+    def test_a_big_book_is_split_in_files_of_at_most_200_items(self):
+        rows, entries = [], []
+        for i in range(1, 451):
+            text = f"نص تجريبي رقم {'س' * (i % 7 + 1)} {i} " + "كلمة " * 12
+            rows.append([str(i), "t", text, "", "", "", "", "", ""])
+            entries.append({"number": str(i), "chapterId": "c1", "order": i, "text": text})
+        write_csv(self.dir / "ar.csv", AR_COLS, rows)
+        write_csv(self.dir / "en.csv", EN_COLS, [])
+        self.edition["entries"] = entries
+        (self.dir / "edition.json").write_text(json.dumps(self.edition, ensure_ascii=False), encoding="utf-8")
+        report, _ = self.run_match()
+        files = sorted((self.dir / "private").glob("test-book.import.*.json"))
+        self.assertEqual(report["importFiles"], len(files))
+        self.assertEqual(len(files), 3)
+        sizes = [len(json.loads(f.read_text(encoding="utf-8"))["items"]) for f in files]
+        self.assertTrue(all(n <= 200 for n in sizes), sizes)
+        self.assertEqual(sum(sizes), 451)
+        first = json.loads(files[0].read_text(encoding="utf-8"))["items"][0]
+        self.assertEqual(first["kind"], "book")
 
     def test_duplicate_text_needs_matching(self):
         write_csv(self.dir / "ar.csv", AR_COLS, [

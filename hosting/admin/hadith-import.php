@@ -106,7 +106,13 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                     $incoming = (string) ($row['record']['sourceVersion'] ?? '');
                     $newVersion = $incoming !== '' && $incoming !== ($old['sourceVersion'] ?? '');
                 }
-                $saved = hadithSave($db, $kind, $row['record'], (int) $expected, $actor, ['newSourceVersion' => $newVersion]);
+                $record = $row['record'];
+                if ($kind === 'hadith' && $existing !== null && $row['operation'] !== 'create') {
+                    // An import adds or updates the links of the books it names and never drops a link to another book:
+                    // a hadith already in Nawawi's Forty stays there when another collection imports it.
+                    $record['entries'] = hadithMergeEntries(hadithLatestBody($db, 'hadith', $id) ?? [], $record['entries'] ?? []);
+                }
+                $saved = hadithSave($db, $kind, $record, (int) $expected, $actor, ['newSourceVersion' => $newVersion]);
                 $result['status'] = !$saved['changed'] ? 'unchanged' : ($saved['created'] ? 'created' : 'updated');
                 $result['revision'] = $saved['revision'];
                 if ($kind === 'hadith') {
@@ -139,6 +145,35 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
         return ['saved' => true, 'published' => false, 'confirmation' => null, 'errors' => 0, 'results' => $results,
             'summary' => hadithImportSummary($results)];
     });
+}
+
+/**
+ * Entries after an import: the incoming entries of the books it names, and every existing entry of a book it
+ * does not mention. Existing order is kept, so repeating an import gives identical content ("unchanged").
+ *
+ * @param array<string, mixed> $old the latest body of the hadith
+ * @param list<array<string, mixed>> $incoming
+ * @return list<array<string, mixed>>
+ */
+function hadithMergeEntries(array $old, array $incoming): array
+{
+    $byBook = [];
+    foreach ($incoming as $entry) $byBook[(string) ($entry['bookId'] ?? '')][] = $entry;
+    $merged = [];
+    $emitted = [];
+    foreach ($old['entries'] ?? [] as $entry) {
+        $book = (string) ($entry['bookId'] ?? '');
+        if (!isset($byBook[$book])) {
+            $merged[] = $entry;
+        } elseif (!isset($emitted[$book])) {
+            foreach ($byBook[$book] as $replacement) $merged[] = $replacement;
+            $emitted[$book] = true;
+        }
+    }
+    foreach ($byBook as $book => $entries) {
+        if (!isset($emitted[$book])) foreach ($entries as $entry) $merged[] = $entry;
+    }
+    return $merged;
 }
 
 function hadithImportSummary(array $results): array
