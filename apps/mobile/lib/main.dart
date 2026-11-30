@@ -22,6 +22,7 @@ import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
 import 'features/fiqh/data/fiqh_reading.dart';
 import 'features/hadith/data/hadith_favorites.dart';
+import 'features/library/application/library_texts_sync.dart';
 import 'features/prayer/application/prayer_preferences.dart';
 import 'features/prayer/application/prayer_widget_sync.dart';
 import 'features/quran/application/memorization.dart';
@@ -89,6 +90,7 @@ Future<void> main() async {
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
         if (defaultTargetPlatform == TargetPlatform.android)
           mushafAutoDownloadProvider.overrideWithValue(true),
+        if (!kIsWeb) libraryTextsSyncProvider.overrideWithValue(true),
       ],
       child: const MadarApp(),
     ),
