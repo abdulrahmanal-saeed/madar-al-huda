@@ -1,5 +1,37 @@
 # Implementation log
 
+## 2026-11-30 — P05H-05, P05H-06 hadith encyclopedia PR 3
+- Branch `ccr-1ed39e4a-7x39w5-admin`, stacked on PR 2 ([#126](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/126)). Status: REVIEW.
+- **Server** (`hosting/admin/`, PHP + the dashboard's SQLite; tables created on first use):
+  - `hadith-model.php`: record shapes, validation, publication gates, protection of imported wording.
+  - `hadith-storage.php`: revisions, review workflow, rollback, coverage.
+  - `hadith-import.php`: preview/commit with a token, JSON/CSV/ZIP, export.
+  - `hadith-package.php`: package builder, manifest and package feeds.
+  - `hadith-agent.php`: 11 MCP tools.
+  - `hadith-admin.php` and `hadith-admin-view.php`: dashboard section.
+  - Wired into `index.php`, `agent.php` and `governance.php` (roles, audit labels).
+- **Decisions:**
+  - All kinds share one lifecycle, and the published revision is tracked apart from the latest one.
+  - Approval is bound to a content hash.
+  - An unchanged import saves nothing.
+  - AI keys can write drafts only, and source licences are never writable by tools.
+  - Packages are full builds per published book, with versions that never change after build.
+- **Tests:**
+  - New PHP scripts: `hadith_storage_test.php`, `hadith_import_test.php`, `hadith_package_test.php`, `hadith_agent_test.php`, `hadith_admin_test.php` (helpers in `hadith_support.php`), added to the CI and deploy workflows.
+  - `apps/mobile/test/fixtures/hadith_server_package.json` is the shared golden package. The Dart test `hadith_server_package_test.dart` installs it, and the PHP test fails if the builder drifts from it.
+- **Commands run:**
+  - `php -l` on all admin and test files.
+  - Every PHP test script listed in `mobile-ci.yml`, plus the five new ones: all passed.
+  - A throwaway copy of the real dashboard under `php -S`: setup and login, import, workflow, build, manifest/`ETag`, package SHA-256, `Range` resume, exports, all tabs.
+  - `flutter analyze --fatal-infos`: clean. `flutter test test/features/hadith`: 107 passed.
+- **Limitations:**
+  - Records are edited as JSON.
+  - There is no cover upload.
+  - There is no import from the publisher's official files.
+  - The server builds no delta packages.
+  - Nothing was checked in a browser (no RTL or visual review).
+  - Merging deploys `hosting/admin/**` through the existing Hostinger workflow; nothing hadith-related is published until a person builds packages.
+
 ## 2026-11-30 — P05H-02, P05H-03, P05H-08 (index) hadith encyclopedia PR 2
 - Branch `ccr-1ed39e4a-7x39w5-offline`, stacked on PR 1 ([#125](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/125)). Status: REVIEW.
 - **Storage:** `sqflite` 2.4.6 is now a direct dependency (it was already transitive at this version). It uses the platform SQLite with FTS4, so no native library is added to the APK. Host tests use `sqflite_common_ffi` 2.4.7 (dev only). `package:sqlite3` is set to the system library in `pubspec.yaml` `hooks.user_defines`, so nothing is downloaded or bundled for tests.

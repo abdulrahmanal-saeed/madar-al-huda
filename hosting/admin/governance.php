@@ -56,6 +56,20 @@ const ACTION_ROLES = [
     'agent_publish_approve' => ['owner'],
     'agent_publish_reject' => ['owner'],
     'agent_publish_mode' => ['owner'],
+    'hadith_save' => ['owner', 'reviewer', 'editor'],
+    'hadith_submit' => ['owner', 'reviewer', 'editor'],
+    'hadith_bulk_submit' => ['owner', 'reviewer', 'editor'],
+    'hadith_import_preview' => ['owner', 'reviewer', 'editor'],
+    'hadith_import_commit' => ['owner', 'reviewer', 'editor'],
+    'hadith_approve' => ['owner', 'reviewer'],
+    'hadith_reject' => ['owner', 'reviewer'],
+    'hadith_publish' => ['owner', 'reviewer'],
+    'hadith_archive' => ['owner', 'reviewer'],
+    'hadith_bulk_approve' => ['owner', 'reviewer'],
+    'hadith_bulk_publish' => ['owner', 'reviewer'],
+    'hadith_rollback' => ['owner', 'reviewer'],
+    'hadith_source_save' => ['owner', 'reviewer'],
+    'hadith_package_build' => ['owner', 'reviewer'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -109,13 +123,20 @@ const AUDIT_ACTIONS = [
     'agent_key_create' => 'إنشاء رابط ChatGPT', 'agent_key_revoke' => 'إلغاء رابط ChatGPT',
     'agent_publish_approve' => 'موافقة على نشر من ChatGPT', 'agent_publish_reject' => 'رفض نشر من ChatGPT',
     'agent_publish_mode' => 'طريقة النشر من ChatGPT',
+    'hadith_save' => 'حفظ مسودة حديث', 'hadith_source_save' => 'حفظ مصدر حديث', 'hadith_submit' => 'إرسال حديث للمراجعة',
+    'hadith_approve' => 'اعتماد حديث', 'hadith_reject' => 'رفض حديث', 'hadith_publish' => 'نشر حديث', 'hadith_archive' => 'سحب حديث من النشر',
+    'hadith_bulk_submit' => 'إرسال جماعي للمراجعة', 'hadith_bulk_approve' => 'اعتماد جماعي', 'hadith_bulk_publish' => 'نشر جماعي',
+    'hadith_rollback' => 'استعادة إصدار حديث', 'hadith_import_preview' => 'معاينة استيراد أحاديث',
+    'hadith_import_commit' => 'استيراد أحاديث كمسودات', 'hadith_package_build' => 'بناء حزم الأحاديث',
 ];
 
 /** What the audit line says about a request, without secrets. */
 function auditDetail(string $action): string
 {
     $parts = [];
-    foreach (['original', 'story', 'group', 'reader', 'file', 'name', 'link', 'item', 'channel', 'code', 'username', 'role'] as $key) {
+    $keys = ['original', 'story', 'group', 'reader', 'file', 'name', 'link', 'item', 'channel', 'code', 'username', 'role'];
+    if (str_starts_with($action, 'hadith_')) $keys = ['kind', 'id', 'revision', 'to_revision'];
+    foreach ($keys as $key) {
         $value = $_POST[$key] ?? null;
         if (is_string($value) && $value !== '' && !in_array($action, ['login', 'password_change', 'totp_enable', 'totp_disable'], true)) {
             $parts[] = "$key=" . mb_substr($value, 0, 80);

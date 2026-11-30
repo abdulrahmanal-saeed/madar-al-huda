@@ -10,7 +10,7 @@
 - معمارية ومخطط بيانات وترحيل موثّق: [ARCHITECTURE](../docs/hadith/ARCHITECTURE.md) · [DATA_SCHEMA](../docs/hadith/DATA_SCHEMA.md) · [MIGRATION](../docs/hadith/MIGRATION.md)
 - سياسة مراجعة ونشر: [REVIEW_POLICY](../docs/hadith/REVIEW_POLICY.md)
 - قاعدة محلية وHadithRepository وحزم بيانات مع SHA-256 وتحديث ذري: [OFFLINE_PACKAGES](../docs/hadith/OFFLINE_PACKAGES.md) · [IMPORT_GUIDE](../docs/hadith/IMPORT_GUIDE.md) · [QA_REPORT](../docs/hadith/QA_REPORT.md)
-- لوحة إدارة وأدوات MCP للحديث
+- لوحة إدارة وأدوات MCP للحديث: [ADMIN_GUIDE](../docs/hadith/ADMIN_GUIDE.md) · [IMPORT_GUIDE](../docs/hadith/IMPORT_GUIDE.md)
 - واجهة الموسوعة والبحث المتقدم
 - الأربعون النووية كأول مجموعة مكتملة ومعتمدة
 - التعلم والحفظ والربط مع الأقسام الأخرى
@@ -21,7 +21,7 @@
 |---|---|---|---|
 | PR 1 | Audit, architecture, licensing, grading fix | P05H-01, P05H-02 (design), P05H-09 | `REVIEW` — [#125](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/125) |
 | PR 2 | Offline repository & data packages | P05H-02 (code), P05H-03, P05H-08 (index) | `REVIEW` |
-| PR 3 | Admin & MCP tools | P05H-05, P05H-06 | `TODO` |
+| PR 3 | Admin & MCP tools | P05H-05, P05H-06 | `REVIEW` |
 | PR 4 | Mobile encyclopedia & search | P05H-07, P05H-08 | `TODO` |
 | PR 5 | First collection (Nawawi 40) | P05H-04 | `BLOCKED` (rights, review) |
 | PR 6 | Learning & integrations | P05H-10, P05H-11 | `TODO` |

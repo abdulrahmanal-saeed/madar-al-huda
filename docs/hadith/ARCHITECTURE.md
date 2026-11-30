@@ -44,6 +44,9 @@ HadithPackageManager ◄── manifest + packages from the Madar server (PR 3)
 - **Atomic installs.** A package is validated in full, then all of its rows are replaced inside one SQLite transaction. If anything fails, the transaction rolls back and the previous version stays.
 - **Web.** The web build has no local SQLite store. It keeps today's online behaviour through the legacy API, behind a conditional import.
 
+## Server (PR 3)
+`hosting/admin/hadith-*.php`, in the dashboard's SQLite file: `hadith_items` (one row per record, with the latest and the published revision), immutable `hadith_revisions` and `hadith_events`, a unique `(book, edition, number)` index, and `hadith_packages` (built files). Model and gates: `hadith-model.php`; workflow: `hadith-storage.php`; import/export: `hadith-import.php`; packages and feeds: `hadith-package.php`; MCP: `hadith-agent.php`; dashboard: `hadith-admin*.php`. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
+
 ## Storage choice
 - App: `sqflite` (already in the dependency graph transitively) using the platform SQLite. No native library is added to the APK. Full-text search uses **FTS4**, which is available in Android's and iOS's system SQLite. FTS5 is not used because Android's framework SQLite does not guarantee it.
 - Host tests: `sqflite_common_ffi` as a dev dependency, with `package:sqlite3` set to load the operating system's SQLite (`hooks.user_defines.sqlite3.source: system`) so tests use an FTS4-capable build. This dev-only setting does not affect the app.

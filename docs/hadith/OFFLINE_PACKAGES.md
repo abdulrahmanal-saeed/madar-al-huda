@@ -14,7 +14,7 @@ Content reaches phones as **packages**: one per book or optional bundle, each wi
   downloads/<id>-<version>-<kind>.part  partial download (resumable)
 ```
 
-## Manifest (served by the Madar server, PR 3)
+## Manifest (served by the Madar server, built in PR 3)
 `GET https://quran.abdulrahmanalsaeed.com/admin/?feed=hadith-manifest`
 
 ```json
@@ -39,7 +39,14 @@ Content reaches phones as **packages**: one per book or optional bundle, each wi
 - A 404 means nothing is published yet; the app keeps what is installed.
 - Package URLs must be `https` on the manifest's host.
 - `bytes` (≤ 64 MiB) is shown before downloading. `hadithCount` is informational; the app counts installed entries itself.
-- A delta lists `"kind": "delta"` and `"baseVersion"`. The server should also list the full package of the same version so a device on another version can fall back to it.
+- A delta lists `"kind": "delta"` and `"baseVersion"`. The app installs deltas, but the server builds **full packages only** for now; a delta builder can be added later without changing the app.
+
+## Server side (`hosting/admin/hadith-package.php`)
+- One package per **published, visible** book, built from the **published revisions** only, by a reviewer or owner (dashboard → Packages). The package id is the book id.
+- The file is gzip JSON; its SHA-256 and size go in the manifest. Versions start at `1.0.0` and the patch number increases when the content changes; an unchanged book builds nothing. Built versions are immutable and old ones stay downloadable.
+- A build fails for a book (and the reasons are shown) if a source is not `allowed`, or a chapter, topic or parent is not published.
+- `GET ?feed=hadith-manifest` → 404 until a package exists, otherwise the manifest with `ETag` (304 supported). `GET ?feed=hadith-package&id=&version=` → the file, `Accept-Ranges: bytes`, single-range `Range` answered with `206`/`Content-Range` (so an interrupted download resumes), `416` for bad ranges, immutable cache headers. A hidden or withdrawn book is neither listed nor served.
+- The Dart test `hadith_server_package_test.dart` parses and installs the file the PHP test writes to `apps/mobile/test/fixtures/hadith_server_package.json` (synthetic placeholders), and the PHP test fails if the builder's output drifts from it, so the two sides cannot disagree silently. Regenerate with `HADITH_WRITE_GOLDEN=1 php hosting/tests/hadith_package_test.php`.
 
 ## Package file
 Gzip-compressed JSON (plain JSON is also accepted, for bundled review copies). Decoded size is capped at 256 MiB.

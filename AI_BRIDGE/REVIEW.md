@@ -1,5 +1,28 @@
 # Independent review
 
+## P05H-05 / P05H-06 review checklist (hadith encyclopedia PR 3)
+
+Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5-admin` (stacked on #126).
+
+### Must verify
+- [ ] No MCP tool can approve, publish, withdraw, roll back, register a source, set a licence or build packages (`hosting/admin/hadith-agent.php`, `hadith_agent_test.php`).
+- [ ] An AI-saved edit of a published hadith leaves users on the reviewed revision.
+- [ ] Editors cannot approve, publish, register sources or build packages; reviewers and owners can.
+- [ ] A source that is not `redistribution: allowed` blocks publication and package builds.
+- [ ] Imported wording whose licence forbids modification is rejected on manual edit.
+- [ ] CSRF, confirmation boxes and escaping on the new forms (`hadith-admin-view.php`).
+- [ ] Merge deploys `hosting/admin/**` through the Hostinger workflow: confirm the health checks still pass and that `?feed=hadith-manifest` is 404 until a package is built.
+- [ ] In a browser: RTL layout, the JSON editors, bulk steps and the import preview.
+
+### Should review
+- [ ] `hadithTx` depth tracking with savepoints (`hadith-storage.php`).
+- [ ] The publication gates against `docs/hadith/REVIEW_POLICY.md`.
+
+### Findings
+_None yet._
+
+---
+
 ## P05H-02 / P05H-03 review checklist (hadith encyclopedia PR 2)
 
 Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5-offline` (stacked on #125).
