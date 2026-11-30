@@ -73,6 +73,7 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 | 7 | No inappropriate ads | The app has no ads (policy D-12 / `tool/policy_checks.sh`). |
 
 ### Blockers
+- **B-HE-4 — open (`P05H-01b`):** the GitHub repository is **public**. The approval reported by the owner covers offline packaging in the app. It is not yet confirmed that it also covers publishing content files in a public repository. Until that is confirmed in writing, new content files are kept out of the repository (private storage); only code, tests with synthetic text and aggregate coverage reports (counts, no wording) are committed.
 - **B-HE-1 — closed 2026-11-30:** written confirmation that offline packaging inside a free app is within the permitted use. Closed on the owner's report; evidence to be filed (see «Written approval»).
 - **B-HE-2 — open:** scholarly review of each record before it is published (D-21; [REVIEW_POLICY.md](REVIEW_POLICY.md)).
 - **B-HE-3 — open, minor:** report to HadeethEnc (condition 5) what the first import found: a long English takhrij that is cut off in the official file, and the placeholder word meanings. See `docs/content/hadith/nawawi40/coverage_report.md`.

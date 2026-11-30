@@ -2459,4 +2459,112 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithEditorNote => 'ملاحظة المحرر';
+
+  @override
+  String get hadithOfTheDay => 'حديث اليوم';
+
+  @override
+  String get hadithLearningTitle => 'التعلم والمراجعة';
+
+  @override
+  String hadithDueToday(String countText, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countText أحاديث للمراجعة اليوم',
+      one: 'حديث واحد للمراجعة اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hadithReviewStart => 'ابدأ المراجعة';
+
+  @override
+  String get hadithSectionToMemorize => 'أريد حفظها';
+
+  @override
+  String get hadithSectionLearning => 'قيد الحفظ';
+
+  @override
+  String get hadithSectionMemorized => 'المحفوظة';
+
+  @override
+  String get hadithSectionRead => 'قرأتها مؤخرًا';
+
+  @override
+  String get hadithLearningEmpty =>
+      'لا شيء هنا بعد. اختر حديثًا للحفظ من صفحته.';
+
+  @override
+  String get hadithMemorizeMenu => 'الحفظ';
+
+  @override
+  String get hadithMemoNone => 'لا أحفظه';
+
+  @override
+  String get hadithMemoPlanned => 'أريد حفظه';
+
+  @override
+  String get hadithMemoLearning => 'أحفظه الآن';
+
+  @override
+  String get hadithMemoMemorized => 'حفظته';
+
+  @override
+  String hadithNextReview(String date) {
+    return 'المراجعة التالية: $date';
+  }
+
+  @override
+  String get hadithRecallTitle => 'الاسترجاع';
+
+  @override
+  String get hadithRecallPrompt => 'اذكر الحديث من حفظك، ثم تحقق من نفسك.';
+
+  @override
+  String hadithRecallHint(String words) {
+    return 'يبدأ بـ: $words';
+  }
+
+  @override
+  String get hadithRecallShow => 'إظهار الحديث';
+
+  @override
+  String get hadithRecallRemembered => 'تذكّرته';
+
+  @override
+  String get hadithRecallForgot => 'أحتاج إلى مراجعته';
+
+  @override
+  String get hadithRecallDone => 'لا مراجعات أخرى اليوم.';
+
+  @override
+  String get hadithRecallNone => 'لا مراجعات مستحقة الآن.';
+
+  @override
+  String get hadithNotAvailable => 'هذا الحديث غير متاح على هذا الجهاز.';
+
+  @override
+  String get hadithRecallSaveFailed => 'تعذّر حفظ إجابتك. حاول مرة أخرى.';
+
+  @override
+  String get hadithRecallLoadFailed => 'تعذّر فتح هذا الحديث.';
+
+  @override
+  String get hadithRecallRetry => 'إعادة المحاولة';
+
+  @override
+  String get hadithOpenFull => 'فتح الحديث';
+
+  @override
+  String get hadithCitedInFiqh => 'مذكور في الفقه المقارن';
+
+  @override
+  String get remindersHadithOfDay => 'حديث اليوم';
+
+  @override
+  String remindersHadithOfDaySubtitle(String time) {
+    return 'حديث من الكتب المثبّتة عندك الساعة $time';
+  }
 }

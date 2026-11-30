@@ -70,7 +70,7 @@ function fiqhAgentContract(PDO $db): array
         'citationShape'=>['sourceId'=>'Existing source ID','locator'=>['ar'=>'Verified Arabic locator','en'=>'Verified English locator']],
         'evidenceFields'=>['id','type','text','reference','explanation','grading','gradingAttribution','sourceIds','madhhabs','quranLocator','hadithLocator','url'],
         'quranLocator'=>['surah'=>'Integer 1–114','firstAyah'=>'Positive integer','lastAyah'=>'Inclusive final ayah within surah'],
-        'hadithLocator'=>['collectionSourceId'=>'Optional existing ID also in evidence sourceIds when supplied','number'=>'Bilingual edition-specific identifier','book'=>'Bilingual book','chapter'=>'Bilingual chapter','editionLocator'=>'Bilingual verified edition and location'],
+        'hadithLocator'=>['hadithStableId'=>'Optional stable id of a hadith in the hadith encyclopedia (e.g. hadeethenc:5913) so the app can open it; the bilingual locator stays the citation','collectionSourceId'=>'Optional existing ID also in evidence sourceIds when supplied','number'=>'Bilingual edition-specific identifier','book'=>'Bilingual book','chapter'=>'Bilingual chapter','editionLocator'=>'Bilingual verified edition and location'],
         'evidenceLocatorRules'=>'Evidence and locators are optional. Supplied locators must have valid structure and Quran bounds; no guessed numbers. Optional URL must be HTTPS. Verify actual text and grading before publishing.',
         'sourceTypes'=>['book','institution','article','collection','other','quran','hadith_collection'],
         'sourceFields'=>['id','title','author','editor','madhhab','sourceType','publisher','edition','publicationYear','volume','pages','chapter','section','url','license','editorialNotes','status','documentationStatus'],

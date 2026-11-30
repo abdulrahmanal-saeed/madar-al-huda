@@ -4,9 +4,12 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener, BuildContext;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/storage_providers.dart';
+import '../domain/hadith_day.dart';
 import '../domain/hadith_records.dart';
 import 'hadith_repository.dart';
 import 'local/hadith_content_store.dart';
@@ -314,4 +317,144 @@ class HadithTextScale extends Notifier<double> {
 
 final hadithTextScaleProvider = NotifierProvider<HadithTextScale, double>(
   HadithTextScale.new,
+);
+
+// ------------------------------------------------------------------ learning
+
+/// Every hadith of the installed books, once each: what «hadith of the day»
+/// and the daily reminder choose from.
+final hadithDayCandidatesProvider = FutureProvider.autoDispose<List<String>>((
+  ref,
+) async {
+  ref.watch(hadithContentVersionProvider);
+  final repository = await ref.watch(hadithRepositoryProvider.future);
+  final ids = <String>{};
+  for (final book in await repository.books()) {
+    ids.addAll(await repository.bookHadithIds(book.id));
+  }
+  return ids.toList()..sort();
+});
+
+/// The clock the learning features use. Tests replace it.
+final hadithClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// Today's calendar date on this device, as local midnight. It changes by
+/// itself at midnight while the app stays open, and is checked again when the
+/// app comes back to the front (a long sleep, or a new time zone), so the
+/// hadith of the day, the review count and the learning page all move to the
+/// new day together.
+final hadithTodayProvider = NotifierProvider<HadithToday, DateTime>(
+  HadithToday.new,
+);
+
+class HadithToday extends Notifier<DateTime> {
+  Timer? _timer;
+
+  @override
+  DateTime build() {
+    final clock = ref.watch(hadithClockProvider);
+    final lifecycle = AppLifecycleListener(onResume: refresh);
+    ref.onDispose(() {
+      lifecycle.dispose();
+      _timer?.cancel();
+    });
+    final now = clock();
+    _arm(now);
+    return hadithCalendarDay(now);
+  }
+
+  /// Looks at the clock again. Safe to call at any time.
+  void refresh() {
+    final now = ref.read(hadithClockProvider)();
+    _arm(now);
+    final today = hadithCalendarDay(now);
+    if (today != state) state = today;
+  }
+
+  void _arm(DateTime now) {
+    _timer?.cancel();
+    _timer = Timer(hadithUntilNextDay(now), refresh);
+  }
+}
+
+/// The id of today's hadith, or null when no book is installed.
+final hadithOfTheDayProvider = FutureProvider.autoDispose<String?>((ref) async {
+  final ids = await ref.watch(hadithDayCandidatesProvider.future);
+  return hadithOfTheDay(ref.watch(hadithTodayProvider), ids);
+});
+
+/// The user's reading and memorization at a glance.
+class HadithLearning {
+  const HadithLearning({
+    required this.due,
+    required this.planned,
+    required this.learning,
+    required this.memorized,
+    required this.read,
+  });
+
+  /// Learning or memorized hadiths whose review is due today.
+  final List<HadithProgress> due;
+  final List<HadithProgress> planned;
+  final List<HadithProgress> learning;
+  final List<HadithProgress> memorized;
+
+  /// Hadiths marked read, newest first.
+  final List<HadithProgress> read;
+
+  bool get isEmpty =>
+      due.isEmpty &&
+      planned.isEmpty &&
+      learning.isEmpty &&
+      memorized.isEmpty &&
+      read.isEmpty;
+}
+
+final hadithLearningProvider = FutureProvider.autoDispose<HadithLearning>((
+  ref,
+) async {
+  ref.watch(hadithProgressVersionProvider);
+  final store = await ref.watch(hadithProgressStoreProvider.future);
+  if (store == null) {
+    return const HadithLearning(
+      due: [],
+      planned: [],
+      learning: [],
+      memorized: [],
+      read: [],
+    );
+  }
+  final now = ref.watch(hadithTodayProvider);
+  return HadithLearning(
+    due: await store.dueForReview(now),
+    planned: await store.memorizationList({HadithMemorization.planned}),
+    learning: await store.memorizationList({HadithMemorization.learning}),
+    memorized: await store.memorizationList({HadithMemorization.memorized}),
+    read: await store.readList(limit: 100),
+  );
+});
+
+/// How many reviews are due today, for the badge on the home page.
+final hadithDueCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  ref.watch(hadithProgressVersionProvider);
+  final store = await ref.watch(hadithProgressStoreProvider.future);
+  return (await store?.dueForReview(ref.watch(hadithTodayProvider)))?.length ??
+      0;
+});
+
+// ------------------------------------------------------------ cross-section
+
+/// A way to open a page about a narrator in another section.
+typedef HadithNarratorLink = ({String label, void Function(BuildContext) open});
+
+/// Resolves a record's `narratorId` to a page elsewhere in the app, or null.
+///
+/// Nothing registers one yet: the app has no companions section with stable
+/// ids, and names are never matched by guesswork. When that section exists it
+/// overrides this provider; the hadith page then shows the link, and shows
+/// nothing for ids it cannot resolve.
+final hadithNarratorLinkProvider = Provider.family<HadithNarratorLink?, String>(
+  (ref, narratorId) => null,
 );

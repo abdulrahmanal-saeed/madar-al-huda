@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/feature_preview.dart';
@@ -16,6 +17,7 @@ import '../data/hadith_app_data.dart';
 import '../data/hadith_favorites.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_grade.dart';
+import '../domain/hadith_records.dart';
 import 'hadith_books.dart';
 import 'hadith_record_reader.dart';
 
@@ -49,6 +51,25 @@ class HadithScreen extends ConsumerStatefulWidget {
 
 class _HadithScreenState extends ConsumerState<HadithScreen> {
   String _query = '';
+  String? _handledLink;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A link or notification can open a hadith: …/library/hadith?open=<id>.
+    String? id;
+    try {
+      id = GoRouterState.of(context).uri.queryParameters['open'];
+    } on Object {
+      id = null;
+    }
+    if (id == null || id == _handledLink) return;
+    _handledLink = id;
+    final target = id;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) openHadithById(context, ref, target);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1133,4 +1154,41 @@ class _HadithUnavailable extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Opens a hadith by its stable id from anywhere in the app: the installed
+/// copy when there is one; for a HadeethEnc id that is not installed, the
+/// online reader as before; otherwise a short message. A missing hadith
+/// never leaves a broken page.
+Future<void> openHadithById(
+  BuildContext context,
+  WidgetRef ref,
+  String stableId,
+) async {
+  HadithRecord? record;
+  try {
+    record = await ref.read(hadithRecordProvider(stableId).future);
+  } on Object {
+    record = null;
+  }
+  if (!context.mounted) return;
+  if (record != null) {
+    _open(
+      context,
+      HadithRecordReaderScreen(items: [(stableId: stableId, number: null)]),
+    );
+    return;
+  }
+  final legacy = RegExp(r'^hadeethenc:([0-9]+)$')
+      .firstMatch(stableId)
+      ?.group(1);
+  if (legacy != null) {
+    _open(
+      context,
+      HadithReaderScreen(items: [(id: legacy, title: '')], initial: 0),
+    );
+    return;
+  }
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(context.l10n.hadithNotAvailable)));
 }

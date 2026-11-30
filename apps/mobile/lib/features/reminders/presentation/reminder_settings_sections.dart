@@ -203,6 +203,14 @@ class ReminderSettingsSections extends StatelessWidget {
             value: settings.dailyDua,
             apply: (on) => settings.copyWith(dailyDua: on),
           ),
+          toggle(
+            title: l10n.remindersHadithOfDay,
+            subtitle: l10n.remindersHadithOfDaySubtitle(
+              _clock(context, 8 * 60 + 30),
+            ),
+            value: settings.hadithOfDay,
+            apply: (on) => settings.copyWith(hadithOfDay: on),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,

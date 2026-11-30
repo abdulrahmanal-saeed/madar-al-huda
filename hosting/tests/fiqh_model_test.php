@@ -42,6 +42,11 @@ fiqhExpect(!fiqhEvidenceUrlValid('javascript:alert(1)'),'unsafe URL rejected');
 fiqhExpect(fiqhEvidenceUrlValid('https://example.org/test'),'HTTPS URL');
 fiqhExpect(fiqhHadithLocatorValid(['collectionSourceId'=>'synthetic','number'=>['ar'=>'','en'=>'']]),'partial draft hadith locator');
 fiqhExpect(!fiqhHadithLocatorValid(['collectionSourceId'=>'synthetic','review'=>true]),'nested approval rejected');
+fiqhExpect(fiqhHadithLocatorValid(['hadithStableId'=>'hadeethenc:5913']),'a hadith stable id may link the evidence');
+fiqhExpect(fiqhHadithLocatorValid(['hadithStableId'=>'mh:nawawi-1','number'=>['ar'=>'','en'=>'']]),'stable id with a locator');
+foreach (['5913','Hadeethenc:5913','hadeethenc:','hadeethenc:a b','http://x.example/a:b',5913,null,['hadeethenc:1']] as $bad) {
+    fiqhExpect(!fiqhHadithLocatorValid(['hadithStableId'=>$bad]),'bad hadith stable id rejected: '.json_encode($bad));
+}
 fiqhExpect(in_array('evidence.0.quranLocator',fiqhDetailedContentErrors(['evidence'=>[['id'=>'e1','type'=>'quran']]]),true),'Quran locator advisory diagnostic');
 fiqhExpect(in_array('evidence.0.hadithLocator',fiqhDetailedContentErrors(['evidence'=>[['id'=>'e1','type'=>'hadith']]]),true),'Hadith locator advisory diagnostic');
 echo "Fiqh foundation checks passed\n";

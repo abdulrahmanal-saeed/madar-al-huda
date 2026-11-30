@@ -9,6 +9,7 @@ import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
 import 'hadith_downloads_screen.dart';
+import 'hadith_learning.dart';
 import 'hadith_record_reader.dart';
 import 'hadith_search_screen.dart';
 
@@ -48,6 +49,7 @@ class HadithBooksHeader extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const HadithDayCard(),
         if (latest != null && latestBook != null)
           Card(
             key: const Key('hadith-continue'),

@@ -1,5 +1,30 @@
 # Implementation log
 
+## 2026-11-30 — PR 6 approved for merge (ChatGPT re-review of head f78387c)
+- Decision: **APPROVED FOR MERGE**. CI passed on that head; the five fixes were reviewed and the day-of-the-hadith logic was re-tested independently over 10,000 cycles with no errors.
+- New tracker tasks: `P05H-12d` (Web build and generator check on a browser), `P05H-12e` (notifications when the prayer place's zone differs from the phone), `P05H-12f` (UTC in the review-date migration near midnight), `P05H-01a` (the repository is public, fix the docs), `P05H-01b` (confirm HadeethEnc's approval allows content files in a public repository; otherwise use private storage).
+- Still open: all scholarly review and device tests.
+
+## 2026-11-30 — PR 6 review fixes (P05H-10, P05H-11; ChatGPT review: changes requested)
+- #129 merged to `main` after CI on its latest head SHA; #130 retargeted to `main`, `main` merged into its branch.
+- **FIX 01** `domain/hadith_day.dart`: one consistent permutation per cycle (the first-place swap now changes the whole order and never moves the last place, so the next cycle compares against the real last item with no recursion); web-safe generator (all numbers below 2^53); memo of the current cycle.
+- **FIX 02** `hadithClockProvider`, `hadithTodayProvider` (timer to local midnight + app resume) drive the day card, the review count and the learning page; `reminderPlanIsStale` replans reminders on a new date; the 08:30 hadith reminder reads the device calendar.
+- **FIX 03** user schema v2 backfills review dates for learning/memorized rows that had none (keeps all else); review dates are calendar days (`hadithStoredDay`, `hadithShownDay`) shown without time zone conversion.
+- **FIX 04** recall screen: loading / error (retry) / unavailable (skip) / loaded states; saving guard; the queue advances only after the result is saved; state reset on every advance; safe if the screen closes. Three ARB keys added.
+- **FIX 05** TRACKER rows for every unfinished integration and device test; no name-based narrator matching.
+- **Tests:** 567 Flutter tests pass (also under three other time zones); PHP, policy and analyzer clean. See `docs/hadith/QA_REPORT.md` for per-issue regression evidence.
+- PR 7 is not started and waits for the next review.
+
+## 2026-11-30 — P05H-10, P05H-11 hadith encyclopedia PR 6 (learning and integrations)
+- Branch `ccr-1ed39e4a-7x39w5-learning`, stacked on PR 5 ([#129](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/129)). Status: REVIEW. PR 7 (remaining collections) is **not started**, as the owner asked.
+- **Learning** (`apps/mobile/lib/features/hadith/`): `domain/hadith_day.dart` (deterministic shuffled cycles keyed on the calendar day), `domain/hadith_review.dart` (intervals 1, 3, 7, 14, 30, 60 days), `presentation/hadith_learning.dart` (day card, learning page, recall screen), `HadithProgressStore` gains `readList`, `memorizationList`, `dueForReview`, `recordReview`; `user.sqlite` schema v2 adds review columns (migrations only add).
+- **Reminder:** `ReminderKind.hadith`, off by default, 08:30, opens `/library/hadith?open=<stableId>`; included in first-run "select all".
+- **Integrations:** adhkar button `dhikr-open-hadith`; fiqh evidence button from the new `hadithStableId` locator field (server: `fiqhHadithLocatorValid`, `fiqhPublicIssue`); `openHadithById` helper; deep link `?open=<stableId>` (query kept by `routeForLink`); `hadithNarratorLinkProvider` hook for a future companions module.
+- **Decisions:** a missing or uninstalled hadith never breaks a page (it says "not available"); no quiz questions are shown because none are reviewed; nothing is registered, imported or published live.
+- **Tests:** `hadith_day_review_test.dart`, `hadith_learning_test.dart`, extended user-store, reminder-plan, deep-link and fiqh PHP tests. 529 Flutter tests pass; all PHP tests pass.
+- **Commands run:** `dart format lib test`; `flutter gen-l10n`; `flutter analyze --fatal-infos` (clean); `flutter test` (529 passed); `tool/policy_checks.sh`; every `hosting/tests/*_test.php`.
+- **For articles and lessons:** link to `https://quran.abdulrahmanalsaeed.com/app/library/hadith?open=hadeethenc%3A<id>` or `mh%3A<id>` until an internal-link block type exists.
+
 ## 2026-11-30 — PR 5 review follow-ups (ChatGPT review: approved for merge, draft content only)
 - Added tracker tasks `P05H-04a`–`P05H-04g` (match the 16 general-entry hadiths with a trusted edition, fix the reference edition, the cut-off English takhrij of hadith 1, structured narrators and references, Arabic/English benefits pairing, scholarly and language review, keep the HadeethEnc approval proof outside the public repository). All `TODO`.
 - The Forty stay unpublished drafts. No content changed.

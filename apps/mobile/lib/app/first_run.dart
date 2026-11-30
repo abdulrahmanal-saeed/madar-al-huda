@@ -77,6 +77,7 @@ final List<_ReminderSwitch> _reminders = [
     apply: (s, on) => s.copyWith(fastOccasions: on),
   ),
   (value: (s) => s.dailyDua, apply: (s, on) => s.copyWith(dailyDua: on)),
+  (value: (s) => s.hadithOfDay, apply: (s, on) => s.copyWith(hadithOfDay: on)),
 ];
 
 class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
