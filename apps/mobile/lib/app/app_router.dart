@@ -61,8 +61,7 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
         state.uri
             .replace(
               path:
-                  AppRoutes.library +
-                  path.substring(AppRoutes.learning.length),
+                  AppRoutes.library + path.substring(AppRoutes.learning.length),
             )
             .toString(),
       _ => null,

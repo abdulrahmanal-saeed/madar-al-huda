@@ -31,10 +31,7 @@ const eveningAfterIsha = Duration(minutes: 15);
 
 /// When to remind of the evening remembrance: [eveningAfterIsha] after
 /// Isha, but never later than 15 minutes before [bedtimeFor].
-tz.TZDateTime eveningReminderFor(
-  PrayerSchedule schedule,
-  int bedtimeMinutes,
-) {
+tz.TZDateTime eveningReminderFor(PrayerSchedule schedule, int bedtimeMinutes) {
   final afterIsha = _time(schedule, PrayerSlot.isha).add(eveningAfterIsha);
   final latest = bedtimeFor(
     schedule,
