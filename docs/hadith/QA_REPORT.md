@@ -46,6 +46,23 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 5 — Al-Nawawi's Forty, first collection (2026-11-30)
+Real content from HadeethEnc's official files, as **drafts**. See [the coverage report](../content/hadith/nawawi40/coverage_report.md).
+
+| Check | Result |
+|---|---|
+| Coverage | 42 of 42 hadiths: Arabic text, English translation, explanation (ar and en), benefits, grade and takhrij for every one. Word meanings for 1 (the source has placeholders for the rest, and no English column). |
+| `hosting/tests/hadith_nawawi_test.php` | Passed: 43 drafts import with no errors and nothing published; re-import changes nothing; manual edits of imported wording are refused; a hadith cannot be published before its book or with a source that is not cleared; after a test account's review steps, one package holds 42 hadiths numbered 1–42 in order, and every title, text, explanation, takhrij, grade and benefit in it equals the imported value |
+| `test/features/hadith/local/nawawi40_test.dart` | Passed: the app's own parser accepts all 42 as imported; installed, the first hadith opens by its old HadeethEnc id, Arabic search without tashkeel finds it, English search works, and every hadith has its text, translation, explanation, grade and takhrij |
+| Every other PHP and Flutter test | Passed (no regressions) |
+
+Findings for the reviewer and the publisher:
+- 16 hadiths come from HadeethEnc's general entries rather than its series for this collection; their wording must be compared with the printed text.
+- One English takhrij is cut off in the official file.
+- Grades name no scholar; the publisher is the stated source.
+
+Not done: scholarly review, approval, publication, packages on the live server, and a run on a device with the real package.
+
 ## PR 4 — mobile encyclopedia and search (2026-11-30)
 Environment: Flutter 3.50.0 on Linux, widget tests with in-memory data.
 

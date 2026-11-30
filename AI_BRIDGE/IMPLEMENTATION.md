@@ -1,5 +1,18 @@
 # Implementation log
 
+## 2026-11-30 — PR 5 review follow-ups (ChatGPT review: approved for merge, draft content only)
+- Added tracker tasks `P05H-04a`–`P05H-04g` (match the 16 general-entry hadiths with a trusted edition, fix the reference edition, the cut-off English takhrij of hadith 1, structured narrators and references, Arabic/English benefits pairing, scholarly and language review, keep the HadeethEnc approval proof outside the public repository). All `TODO`.
+- The Forty stay unpublished drafts. No content changed.
+
+## 2026-11-30 — merge of PRs 1–4, HadeethEnc approval, P05H-04 hadith encyclopedia PR 5
+- **Merged to `main`** in order with merge commits, retargeting each PR to `main` after the one before it: #125, #126, #127, #128. CI on `main` passed after each; the website deploy passed; the hosted admin deploy (triggered by #127) passed and the live `?feed=hadith-manifest` answers 404 as designed (no package yet).
+- **HadeethEnc approval:** the owner reported written approval for the requested use. Recorded in `docs/hadith/SOURCES_AND_LICENSES.md` (status Approved, blocker B-HE-1 closed). The email is not in the repository and the assistant did not see it, so the register says so and asks for the evidence to be filed. The seven published conditions still apply.
+- **PR 5 branch** `ccr-1ed39e4a-7x39w5-nawawi` from `main`. New: `docs/content/hadith/nawawi40/` (`build_payload.py`, `nawawi40.source.json`, `nawawi40.import.json`, `coverage_report.md/json`, README), `hosting/tests/hadith_nawawi_test.php`, `apps/mobile/test/features/hadith/local/nawawi40_test.dart`; the PHP test is in both workflows.
+- **Method:** only HadeethEnc's official CSV files (Arabic v1.8.0, English v1.25.0) are read. Fields are copied verbatim, placeholders (`...`, `---`, `-`) count as empty, versions and file SHA-256 are recorded. The 42 are identified by narration in HadeethEnc's data: 26 from its dedicated series (ids 66510–66541), 16 general entries whose wording the reviewer must compare with the printed text. No hadith text or number was written by us.
+- **Result:** 42 of 42 have text, translation, explanation, benefits, grade and takhrij; 1 has word meanings. Gaps and source issues are in the report.
+- **Not done on purpose:** nothing is registered, imported, approved, published or built on the live server. That needs the owner (register the source, import) and the scholarly reviewer.
+- **Commands run:** `build_payload.py` on the downloaded files; every PHP test script (including the new one); `flutter analyze --fatal-infos`; `flutter test`.
+
 ## 2026-11-30 — P05H-07 (part), P05H-08 hadith encyclopedia PR 4
 - Branch `ccr-1ed39e4a-7x39w5-app`, stacked on PR 3 ([#127](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/127)). Status: REVIEW.
 - **Code** (`apps/mobile/lib/features/hadith/`):

@@ -1,0 +1,1254 @@
+{
+  "files": {
+    "ar": {
+      "version": "1.8.0",
+      "updated": "2026-10-14 00:00:55",
+      "sha256": "81d58b15f67efe56a8e12dd274953019ad643e13b28500978c33bd6ecdcfed74"
+    },
+    "en": {
+      "version": "1.25.0",
+      "updated": "2026-05-10 17:43:35",
+      "sha256": "a65e73317685f69cee26e56d2376516e375557b2e48a1d109a7eff5a6f07f48a"
+    }
+  },
+  "summary": {
+    "hadiths": 42,
+    "arabicText": 42,
+    "englishText": 42,
+    "explanationAr": 42,
+    "explanationEn": 42,
+    "withBenefits": 42,
+    "withWordMeaningsAr": 1,
+    "withWordMeaningsEn": 0,
+    "withGrade": 42,
+    "withTakhrij": 42,
+    "fromSeries": 26,
+    "needWordingCheck": 16
+  },
+  "hadiths": [
+    {
+      "number": 1,
+      "hadeethencId": 66511,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66511",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 3,
+        "en": 3
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": [
+        "takhrij (en) looks cut off in the official file (202 characters); kept verbatim, to be reported to the publisher"
+      ]
+    },
+    {
+      "number": 2,
+      "hadeethencId": 4563,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4563",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 10,
+        "en": 10
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 3,
+      "hadeethencId": 66512,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66512",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 2,
+        "en": 2
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 4,
+      "hadeethencId": 66513,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66513",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 5,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": [
+        "benefits: 5 Arabic and 4 English lines, kept as separate items"
+      ]
+    },
+    {
+      "number": 5,
+      "hadeethencId": 66514,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66514",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 6,
+      "hadeethencId": 66515,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66515",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 2,
+        "en": 2
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 7,
+      "hadeethencId": 66516,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66516",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 6,
+        "en": 6
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 8,
+      "hadeethencId": 4211,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4211",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 3,
+        "en": 3
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 9,
+      "hadeethencId": 66517,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66517",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 8,
+        "en": 8
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 10,
+      "hadeethencId": 66518,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66518",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 11,
+      "hadeethencId": 66519,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66519",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 12,
+      "hadeethencId": 65255,
+      "link": "https://hadeethenc.com/ar/browse/hadith/65255",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 8,
+        "en": 8
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "قال النووي: حديث حسن",
+        "en": "[An-Nawawi said: It is a Hasan (sound) Hadīth]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 13,
+      "hadeethencId": 66520,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66520",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 5,
+        "en": 5
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 14,
+      "hadeethencId": 4714,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4714",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 8,
+        "en": 8
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 15,
+      "hadeethencId": 5437,
+      "link": "https://hadeethenc.com/ar/browse/hadith/5437",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 5,
+        "en": 5
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 16,
+      "hadeethencId": 4709,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4709",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 17,
+      "hadeethencId": 66521,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66521",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 5,
+        "en": 5
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 18,
+      "hadeethencId": 4302,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4302",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 3,
+        "en": 3
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "قال الترمذي: حديث حسن",
+        "en": "[At-Tirmidhi said: It is a Hasan (sound) Hadīth]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 19,
+      "hadeethencId": 66522,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66522",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 20,
+      "hadeethencId": 66523,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66523",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 21,
+      "hadeethencId": 66524,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66524",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 5,
+        "en": 5
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 22,
+      "hadeethencId": 66525,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66525",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 3,
+        "en": 3
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 23,
+      "hadeethencId": 66526,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66526",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 24,
+      "hadeethencId": 4810,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4810",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 25,
+      "hadeethencId": 4558,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4558",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 5,
+        "en": 5
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 26,
+      "hadeethencId": 66527,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66527",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 1,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 27,
+      "hadeethencId": 66540,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66540",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 6,
+        "en": 6
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 28,
+      "hadeethencId": 66529,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66529",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 29,
+      "hadeethencId": 66530,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66530",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 10,
+        "en": 10
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 30,
+      "hadeethencId": 66510,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66510",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 6,
+        "en": 6
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "قال النووي: حديث حسن",
+        "en": "[An-Nawawi said: It is a Hasan (sound) Hadīth]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 31,
+      "hadeethencId": 4307,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4307",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 3,
+        "en": 3
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "قال النووي: حديث حسن",
+        "en": "[An-Nawawi said: It is a Hasan (sound) Hadīth]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 32,
+      "hadeethencId": 66531,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66531",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "حسن",
+        "en": "[Hasan]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 33,
+      "hadeethencId": 66532,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66532",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "حسن",
+        "en": "[Hasan]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 34,
+      "hadeethencId": 65001,
+      "link": "https://hadeethenc.com/ar/browse/hadith/65001",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 9,
+        "en": 9
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 35,
+      "hadeethencId": 4706,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4706",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 9,
+        "en": 9
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 36,
+      "hadeethencId": 4801,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4801",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 8,
+        "en": 8
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 37,
+      "hadeethencId": 66533,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66533",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 3
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": [
+        "benefits: 7 Arabic and 3 English lines, kept as separate items"
+      ]
+    },
+    {
+      "number": 38,
+      "hadeethencId": 66534,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66534",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 7,
+        "en": 7
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 39,
+      "hadeethencId": 4216,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4216",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "قال النووي: حديث حسن",
+        "en": "[An-Nawawi said: It is a Hasan (sound) Hadīth]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 40,
+      "hadeethencId": 4704,
+      "link": "https://hadeethenc.com/ar/browse/hadith/4704",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 9,
+        "en": 9
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "صحيح",
+        "en": "[Authentic]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 41,
+      "hadeethencId": 66535,
+      "link": "https://hadeethenc.com/ar/browse/hadith/66535",
+      "match": "HadeethEnc series for this collection (ids 66510–66541)",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 4,
+        "en": 4
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "قال النووي: حديث صحيح",
+        "en": "[An-Nawawi said: This is an authentic Hadīth]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    },
+    {
+      "number": 42,
+      "hadeethencId": 5456,
+      "link": "https://hadeethenc.com/ar/browse/hadith/5456",
+      "match": "general HadeethEnc entry for the same narration; wording to be confirmed against the printed text",
+      "arabicText": true,
+      "englishText": true,
+      "explanation": {
+        "ar": true,
+        "en": true
+      },
+      "benefits": {
+        "ar": 6,
+        "en": 6
+      },
+      "wordMeanings": {
+        "ar": 0,
+        "en": 0
+      },
+      "grade": {
+        "ar": "حسن",
+        "en": "[Hasan]"
+      },
+      "takhrij": {
+        "ar": true,
+        "en": true
+      },
+      "notes": []
+    }
+  ]
+}

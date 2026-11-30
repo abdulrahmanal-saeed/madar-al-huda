@@ -5,7 +5,8 @@
 This register records what each source's own published terms say. It is **not** legal advice and **not** an approval to publish. Free availability online does not imply a licence to redistribute. No bulk download or scraping was performed while preparing this register.
 
 ## Status values
-- **Conditional** — published terms allow republication under conditions we can meet; written confirmation of the offline scope is still requested, and content is still subject to scholarly review before it is published in the app.
+- **Approved** — the publisher's published terms allow republication under conditions we meet, and the publisher approved the use we requested in writing. Content is still subject to scholarly review before it is published in the app.
+- **Conditional** — published terms allow republication under conditions we can meet, but written confirmation of the intended use is missing.
 - **Blocked** — terms are missing or unclear. No data from this source is imported; the code paths stay generic.
 - **Not evaluated** — not reviewed for this phase; do not import.
 
@@ -13,7 +14,7 @@ This register records what each source's own published terms say. It is **not** 
 
 | Source | Content | Status | Import allowed now |
 |---|---|---|---|
-| HadeethEnc (موسوعة الأحاديث النبوية) | Hadith text, translations, explanation, benefits, word meanings, grade, takhrij | **Conditional** | Only as reviewed, unmodified packages with attribution and version. Offline-scope confirmation pending. |
+| HadeethEnc (موسوعة الأحاديث النبوية) | Hadith text, translations, explanation, benefits, word meanings, grade, takhrij | **Approved** (2026-11-30, owner-reported written approval) | Yes: unmodified, with the publisher and version named, as drafts that need scholarly review before publication. |
 | Riyad as-Salihin Encyclopedia (riyadh.islamenc.com) | Riyad as-Salihin text, chapters, explanation | **Blocked** | No |
 | Sunnah.com | Collections, numbering, English translations | **Not evaluated** (API needs a key and acceptance of terms; see `P03-01`) | No |
 | الدرر السنية (dorar.net) | Gradings index, takhrij | **Not evaluated** | No |
@@ -33,12 +34,20 @@ This register records what each source's own published terms say. It is **not** 
 | Terms location | Modal "تنزيل محتوى الموسوعة" on the home page (no standalone URL; `/ar/home/terms` returns 404). |
 | Official data files | Excel, CSV and SQLite exports per language, e.g. `https://hadeethenc.com/ar/browse/download/ar/csv`; PDF parts for ar/en/fr/es/id/ur/ru. Not downloaded for this register. |
 | API | `https://hadeethenc.com/api/v1/` (categories/list, hadeeths/list, hadeeths/one), used by the current app. Developer docs are linked from the site footer; no separate API licence text was found. |
-| Local storage | Not explicitly addressed. Downloads and republication are permitted, which implies stored copies, but this register requests written confirmation (see Blockers). |
+| Local storage | Approved in writing for the use requested (see «Written approval»). The published terms alone do not address storage. |
 | Redistribution | Permitted under the conditions below. |
 | Translation / modification | **Not permitted**: "عدم التعديل أو الإضافة أو الحذف على المحتوى" / "No modification, addition, or deletion of the content." |
 | Data version | Official CSV notices: **Arabic 1.8.0, English 1.25.0** (recorded for adhkar in `docs/content/adhkar/`). The live API reports no version; packages must record the version of the export they came from. |
 | Verified on | 2026-11-30 |
-| Status | **Conditional** |
+| Status | **Approved** — see «Written approval» |
+
+### Written approval
+- **What:** the project owner reported on 2026-11-30 that HadeethEnc's management replied by email approving the use that was requested.
+- **Use requested and therefore covered:** storing HadeethEnc's content (Arabic text, translations, explanations, benefits, word meanings, grades and takhrij) on users' devices for offline reading, distributed as updatable data packages inside the free Madar Al-Huda app, without modification and with the publisher and version credited as the published conditions below require.
+- **Still binding:** the seven published conditions below. The approval does not allow modifying the content, hiding the credit, adding advertising, or using it outside that app.
+- **Evidence:** the email is held by the project owner and is **not in this repository**. Its date, sender and exact wording are not recorded here. The owner keeps the copy **outside the public repository** (tracked as `P05H-04g`) and records only its date, sender and scope here, without publishing its text. If it limits the scope (languages, versions, duration, or fields), this register and `docs/hadith/OFFLINE_PACKAGES.md` must be updated to match.
+- **How the scope was matched:** against the use that blocker B-HE-1 asked for, as written above. The assistant that prepared this change did not see the email itself.
+- **Official files used for the first collection:** Arabic `v1.8.0` (updated 2026-10-14 00:00:55, SHA-256 `81d58b15f67efe56a8e12dd274953019ad643e13b28500978c33bd6ecdcfed74`) and English `v1.25.0` (updated 2026-05-10 17:43:35, SHA-256 `a65e73317685f69cee26e56d2376516e375557b2e48a1d109a7eff5a6f07f48a`), from `https://hadeethenc.com/{ar,en}/browse/download/{ar,en}/csv`. The publisher's version header in each file is kept in the import record's `sourceVersion`.
 
 ### Published conditions (quoted)
 Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره، بالشروط والضوابط التالية» — English: "Contents of the translations can be downloaded and republished under the following terms":
@@ -56,7 +65,7 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 ### How Madar Al-Huda meets each condition
 | # | Condition | Implementation |
 |---|---|---|
-| 1 | No modification | Imported fields are stored and shown verbatim. Search uses separate normalised index columns. Admin marks imported fields read-only (PR 3). Editorial notes by Madar are stored in separate fields and labelled. |
+| 1 | No modification | Imported fields are stored and shown verbatim; the importer trims only leading and trailing whitespace and treats the file's "nothing here" placeholders as empty. Search uses separate normalised index columns. The dashboard rejects manual edits of imported wording, and the server test proves each package field equals the imported one. Editorial notes by Madar are stored in separate fields and labelled. |
 | 2 | Credit publisher and source | Owner decision (2026-11-30): a small muted line under the explanation, benefits, word meanings and translation: «الشرح والفوائد ومعاني الكلمات: موسوعة الأحاديث النبوية (HadeethEnc.com)» / "Explanation, benefits and translation: Encyclopedia of Translated Prophetic Hadiths (HadeethEnc.com)"; also on the app's licences page. The «المصدر / التخريج» field shows the classical sources only. |
 | 3, 4 | Version number | Every package records `sources[].version`; the credit line will show it once content comes from packages (PR 4). |
 | 5 | Report notes | The "report an error" action (PR 4) routes translation notes to the admin, who forwards them to the publisher. |
@@ -64,8 +73,9 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 | 7 | No inappropriate ads | The app has no ads (policy D-12 / `tool/policy_checks.sh`). |
 
 ### Blockers
-- **B-HE-1:** Written confirmation from HadeethEnc that offline packaging inside a free app is within "download and republish". Required by the PR template's religious content gate before any HadeethEnc package is published to users.
-- **B-HE-2:** Scholarly review of each published record (D-21; [REVIEW_POLICY.md](REVIEW_POLICY.md)).
+- **B-HE-1 — closed 2026-11-30:** written confirmation that offline packaging inside a free app is within the permitted use. Closed on the owner's report; evidence to be filed (see «Written approval»).
+- **B-HE-2 — open:** scholarly review of each record before it is published (D-21; [REVIEW_POLICY.md](REVIEW_POLICY.md)).
+- **B-HE-3 — open, minor:** report to HadeethEnc (condition 5) what the first import found: a long English takhrij that is cut off in the official file, and the placeholder word meanings. See `docs/content/hadith/nawawi40/coverage_report.md`.
 
 ---
 

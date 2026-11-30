@@ -1,5 +1,25 @@
 # Independent review
 
+## P05H-04 review checklist (Nawawi's Forty, PR 5)
+
+Status: **open**. Content is draft; nothing approved or published.
+
+### Must verify (scholarly reviewer)
+- [ ] The numbering 1–42 and the edition the book follows.
+- [ ] For each hadith: the Arabic text, the narrator named in it, and the takhrij against the printed text. Especially the 16 marked «لفظ يُطابَق مع المطبوع» in the report.
+- [ ] Each grade, and add the scholar's name where the publisher gives none.
+- [ ] Explanations and benefits are acceptable to publish.
+- [ ] The English translation (language reviewer).
+
+### Must verify (owner)
+- [ ] Keep the HadeethEnc approval email outside the public repository (`P05H-04g`) and record only its date and sender in the register; confirm its scope matches `docs/hadith/SOURCES_AND_LICENSES.md`.
+- [ ] Report to HadeethEnc the cut-off English takhrij and the placeholder word meanings (condition 5).
+
+### Findings
+_None yet._
+
+---
+
 ## P05H-07 / P05H-08 review checklist (hadith encyclopedia PR 4)
 
 Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5-app` (stacked on #127).
