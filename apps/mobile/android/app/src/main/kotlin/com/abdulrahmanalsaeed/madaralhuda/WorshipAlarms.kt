@@ -13,7 +13,6 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
-import android.media.VolumeProvider
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.net.Uri
@@ -199,7 +198,12 @@ internal object WorshipAlarms {
         val stop = PendingIntent.getBroadcast(context, 1,
             Intent(context, WorshipAlarmReceiver::class.java).setAction("madar.worship.stop"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val text = event.optString("body")
+        val arabic = event.optString("stop") == "إيقاف"
+        val hint = if (event.optString("kind") == "adhan") {
+            if (arabic) "اضغط زر الصوت مرتين متتاليتين أو اضغط مطوّلًا لإيقاف الأذان."
+            else "Press a volume key twice quickly, or hold it, to stop the adhan."
+        } else ""
+        val text = listOf(event.optString("body"), hint).filter { it.isNotBlank() }.joinToString("\n")
         return builder(context, PLAYING)
             .setContentTitle(event.optString("title"))
             .setContentText(text)
@@ -296,7 +300,8 @@ class WorshipAudioService : Service() {
     private var focus: AudioFocusRequest? = null
     private var volumeSession: MediaSession? = null
     private var activeAdhan = false
-    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private var lastPressAt = 0L
+    internal val audio: AudioManager by lazy { getSystemService(AudioManager::class.java) }
     private val focusListener = AudioManager.OnAudioFocusChangeListener {
         if (it < 0) stopSelf()
     }
@@ -304,9 +309,29 @@ class WorshipAudioService : Service() {
     companion object {
         private var current: WorshipAudioService? = null
 
-        fun stopAdhanFromVolumeKey() {
-            current?.takeIf { it.activeAdhan }?.stopSelf()
+        /** Whether an adhan is playing now, so the activity routes volume keys to it. */
+        val adhanPlaying: Boolean get() = current?.activeAdhan == true
+
+        /**
+         * A volume key pressed while the app is open. One press changes the
+         * adhan's (alarm) volume; a second press within [DOUBLE_PRESS_MS], or
+         * holding the key, stops it.
+         */
+        fun volumeKeyFromActivity(direction: Int, repeat: Boolean) {
+            val service = current?.takeIf { it.activeAdhan } ?: return
+            if (repeat) {
+                service.stopSelf()
+                return
+            }
+            val before = service.audio.getStreamVolume(AudioManager.STREAM_ALARM)
+            service.audio.adjustStreamVolume(AudioManager.STREAM_ALARM, direction, AudioManager.FLAG_SHOW_UI)
+            // At the end of the range the volume does not move, so the
+            // stream watcher would miss it: count the press here.
+            if (service.audio.getStreamVolume(AudioManager.STREAM_ALARM) == before) service.notePresses(1)
         }
+
+        private const val DOUBLE_PRESS_MS = 700L
+        private const val POLL_MS = 100L
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -357,7 +382,7 @@ class WorshipAudioService : Service() {
                 true
             }
             media.prepareAsync()
-            if (activeAdhan) watchVolume()
+            if (activeAdhan) watchVolume(attrs)
             handler.postDelayed({ stopSelf() }, 10 * 60_000L)
         }.onFailure { playbackFailed(event, audible = true) }
         return START_NOT_STICKY
@@ -370,28 +395,49 @@ class WorshipAudioService : Service() {
         stopSelf()
     }
 
-    private fun watchVolume() {
-        // Keep handling the volume command while the phone is locked, even
-        // when Android leaves the physical alarm stream's volume unchanged.
+    /**
+     * Volume keys during the adhan. A local media session with the alarm
+     * attributes makes Android send the keys to the alarm stream, so one press
+     * changes the adhan's own volume, even with the screen locked. Each change
+     * of a watched stream counts as a press; two presses within
+     * [DOUBLE_PRESS_MS] (or holding a key, which repeats) stop the adhan.
+     * Streams other than the alarm are watched for phones that ignore the
+     * session and send the keys elsewhere.
+     */
+    private fun watchVolume(attrs: AudioAttributes) {
         volumeSession = MediaSession(this, "MadarAdhan").apply {
-            setPlaybackToRemote(object : VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 1, 0) {
-                override fun onAdjustVolume(direction: Int) {
-                    if (direction != 0) stopSelf()
-                }
-            })
+            setPlaybackToLocal(attrs)
             setPlaybackState(PlaybackState.Builder()
                 .setState(PlaybackState.STATE_PLAYING, 0, 1f).build())
             isActive = true
         }
-        val streams = listOf(AudioManager.STREAM_ALARM, AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING)
-        val initial = streams.map(audio::getStreamVolume)
+        val streams = listOf(
+            AudioManager.STREAM_ALARM,
+            AudioManager.STREAM_MUSIC,
+            AudioManager.STREAM_RING,
+            AudioManager.STREAM_NOTIFICATION,
+        )
+        var last = streams.map(audio::getStreamVolume)
         val check = object : Runnable {
             override fun run() {
-                if (streams.map(audio::getStreamVolume) != initial) stopSelf()
-                else handler.postDelayed(this, 200)
+                if (!activeAdhan) return
+                val now = streams.map(audio::getStreamVolume)
+                val steps = now.zip(last).sumOf { (a, b) -> kotlin.math.abs(a - b) }
+                last = now
+                if (steps > 0) notePresses(steps)
+                handler.postDelayed(this, POLL_MS)
             }
         }
-        handler.postDelayed(check, 200)
+        handler.postDelayed(check, POLL_MS)
+    }
+
+    internal fun notePresses(count: Int) {
+        val now = SystemClock.elapsedRealtime()
+        if (count >= 2 || now - lastPressAt <= DOUBLE_PRESS_MS) {
+            stopSelf()
+            return
+        }
+        lastPressAt = now
     }
 
     override fun onDestroy() {
