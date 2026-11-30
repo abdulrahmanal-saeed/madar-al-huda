@@ -197,6 +197,8 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             }
             $current = $db->prepare('UPDATE library SET published = ? WHERE id = 1');
             $current->execute([$draft]);
+            // Episode texts are published together with the library.
+            episodeTextsPublish($db);
             $history = $db->prepare('INSERT OR IGNORE INTO publications (revision, body, published_at) VALUES (?, ?, ?)');
             $history->execute([$revision, $draft, time()]);
             return field('send_content_news') === '1'

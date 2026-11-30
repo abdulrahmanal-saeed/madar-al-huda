@@ -23,6 +23,7 @@ const ACTION_ROLES = [
     'article_preview' => ['owner','reviewer','editor'],
     'article_commit' => ['owner','reviewer','editor'],
     'save' => ['owner', 'reviewer', 'editor'],
+    'episode_text_save' => ['owner', 'reviewer', 'editor'],
     'delete' => ['owner', 'reviewer', 'editor'],
     'upload_story' => ['owner', 'reviewer', 'editor'],
     'drive_import' => ['owner', 'reviewer', 'editor'],
