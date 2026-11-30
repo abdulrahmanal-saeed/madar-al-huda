@@ -134,6 +134,8 @@ jobs:
           badging=$("$bt/aapt2" dump badging "$apk")
           echo "$badging" | grep -E "^package|uses-permission"
           echo "$badging" | grep -q "name='com.abdulrahmanalsaeed.madaralhuda.dev'"
+          # The dev build installs its own updates from inside the app.
+          echo "$badging" | grep -q "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'"
           echo "$badging" | grep -q "versionCode='${{ steps.version.outputs.code }}'"
           echo "$badging" | grep -q "versionName='${{ steps.version.outputs.name }}'"
           resources=$("$bt/aapt2" dump resources "$apk")

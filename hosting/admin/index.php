@@ -244,6 +244,8 @@ const CONFIRMATIONS = [
     'archive_story' => 'سيُخفى هذا التسجيل من التطبيق وينتقل إلى الأرشيف. هل تريد المتابعة؟',
     'release_publish' => 'سيصبح هذا الإصدار متاحًا للتنزيل لكل مستخدمي القناة. هل تريد المتابعة؟',
     'release_notify' => 'سيظهر إشعار التحديث على أجهزة المستخدمين. هل تريد المتابعة؟',
+    'release_required' => 'سيتغيّر نوع هذا الإصدار. الإصدار الإجباري يمنع الأجهزة الأقدم من استخدام التطبيق حتى تُحدِّث. هل تريد المتابعة؟',
+    'release_play_minimum' => 'نسخ Google Play الأقدم من الرقم المحدد لن تفتح حتى تُحدِّث من المتجر. هل تريد المتابعة؟',
     'release_withdraw' => 'سيُسحب هذا الإصدار ويعود الإصدار السابق هو المتاح للتنزيل. الأجهزة التي حدّثت بالفعل لن تعود للإصدار السابق. هل تريد المتابعة؟',
     'totp_disable' => 'سيُوقف التحقق بخطوتين، ويكفي بعدها كلمة المرور للدخول. هل تريد المتابعة؟',
     'report_delete' => 'سيُحذف هذا البلاغ نهائيًا. هل تريد المتابعة؟',
@@ -437,7 +439,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = changeAgent($db, $user, $action);
         } elseif (in_array($action, ['report_settings', 'report_done', 'report_open', 'report_delete'], true)) {
             $_SESSION['notice'] = changeReports($db, $action);
-        } elseif (in_array($action, ['release_upload', 'release_publish', 'release_notify', 'release_withdraw'], true)) {
+        } elseif (in_array($action, ['release_upload', 'release_publish', 'release_notify', 'release_withdraw', 'release_required', 'release_play_minimum'], true)) {
             releaseTable($db);
             $_SESSION['notice'] = changeRelease($db, $action);
         } else {

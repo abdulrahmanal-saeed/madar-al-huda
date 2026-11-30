@@ -1,4 +1,4 @@
-"""Fail closed on Play package, version, advertising permission and ELF alignment."""
+"""Fail closed on Play package, version, advertising/install permissions and ELF alignment."""
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -13,6 +13,7 @@ assert int(root.find("uses-sdk").get(ns + "targetSdkVersion")) >= 36, "target SD
 for element in root:
     if element.tag.startswith("uses-permission"):
         assert element.get(ns + "name") != "com.google.android.gms.permission.AD_ID", "advertising ID permission"
+        assert element.get(ns + "name") != "android.permission.REQUEST_INSTALL_PACKAGES", "store build must update through Play"
 with zipfile.ZipFile(bundle) as archive:
     libraries = [n for n in archive.namelist() if n.endswith(".so") and "/lib/" in n]
     assert libraries, "native libraries missing"
@@ -32,4 +33,4 @@ with zipfile.ZipFile(bundle) as archive:
                 alignment = struct.unpack_from(endian + "Q", elf, pos + 48)[0]
                 assert alignment >= 16384, f"{name}: PT_LOAD alignment {alignment}"
         assert loads, f"{name}: no load segments"
-print("Verified package, target SDK, version, AD_ID absence and 64-bit native ELF alignment.")
+print("Verified package, target SDK, version, AD_ID and install-permission absence and 64-bit native ELF alignment.")

@@ -18,6 +18,7 @@ import '../features/quran/data/recitation_resume.dart';
 import '../features/quran/presentation/mushaf_auto_download.dart';
 import '../features/reminders/application/reminder_sync.dart';
 import '../features/settings/application/settings_controller.dart';
+import '../features/settings/presentation/app_update_widgets.dart';
 import '../features/worship/application/worship_location.dart';
 import 'app_router.dart';
 import 'deep_links.dart';
@@ -114,7 +115,8 @@ class MadarApp extends ConsumerWidget {
                   ),
                 ],
               );
-        if (!showStartupSplash) return decorated;
+        // A required update blocks everything, the first run included.
+        if (!showStartupSplash) return AppUpdateGate(child: decorated);
         // First launch: the first-run steps (language, theme, permissions,
         // reminders) wait under the splash. Later launches only refresh
         // the location.
@@ -124,7 +126,9 @@ class MadarApp extends ConsumerWidget {
           onDismissed: () {
             if (returning) unawaited(_setUpLocation(context, ref));
           },
-          child: returning ? decorated : FirstRunGate(child: decorated),
+          child: AppUpdateGate(
+            child: returning ? decorated : FirstRunGate(child: decorated),
+          ),
         );
       },
     );

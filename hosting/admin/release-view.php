@@ -14,6 +14,7 @@ if (!defined('MADAR_ADMIN')) {
     <label>ملاحظات الإصدار بالعربي <textarea name="notes_ar"></textarea></label>
     <label>ملاحظات الإصدار بالإنجليزي <textarea name="notes_en" dir="ltr"></textarea></label>
     <label>ملف APK <input type="file" name="apk" accept=".apk" required></label>
+    <label class="check"><input type="checkbox" name="required" value="1"> تحديث إجباري: الإصدارات الأقدم لا تفتح التطبيق حتى تُحدِّث</label>
     <button class="primary">رفع إلى المسودة</button>
   </form>
 </section>
@@ -24,7 +25,7 @@ if (!defined('MADAR_ADMIN')) {
     <?php $list = $db->prepare('SELECT * FROM app_releases WHERE channel = ? ORDER BY code DESC LIMIT 20'); $list->execute([$channel]); ?>
     <?php foreach ($list as $item): ?>
       <div class="row">
-        <div><bdi><?= e($item['name']) ?></bdi> · <?= e($item['published'] ? 'منشور' : 'مسودة') ?><br>
+        <div><bdi><?= e($item['name']) ?></bdi> · <?= e($item['published'] ? 'منشور' : 'مسودة') ?><?php if ($item['required']): ?> · <span class="badge warn">إجباري</span><?php endif; ?><br>
           <small>الحجم <?= e(feedSizeLabel((int) $item['bytes'])) ?> · <span dir="ltr" title="<?= e($item['sha256']) ?>">SHA-256 <?= e(substr($item['sha256'], 0, 12)) ?>…</span></small>
         </div>
         <?php $isActive = $activeRelease !== null && $item['code'] === $activeRelease['code']; ?>
@@ -41,6 +42,12 @@ if (!defined('MADAR_ADMIN')) {
             <button class="quiet">إشعار المستخدمين</button>
           </form>
         <?php elseif ($isActive): ?><span>الإشعار مفعّل</span><?php endif; ?>
+        <form method="post"><?php controls('release_required'); ?>
+          <input type="hidden" name="channel" value="<?= e($channel) ?>">
+          <input type="hidden" name="code" value="<?= e($item['code']) ?>">
+          <input type="hidden" name="required" value="<?= $item['required'] ? '0' : '1' ?>">
+          <button class="quiet"><?= $item['required'] ? 'اجعله اختياريًا' : 'اجعله إجباريًا' ?></button>
+        </form>
         <?php if ($isActive): ?>
           <form method="post"><?php controls('release_withdraw'); ?>
             <input type="hidden" name="channel" value="<?= e($channel) ?>">
@@ -52,3 +59,13 @@ if (!defined('MADAR_ADMIN')) {
     <?php endforeach; ?>
   </section>
 <?php endforeach; ?>
+<?php $playMinimum = releaseMinimum($db, 'play'); ?>
+<section class="panel">
+  <h2>Google Play</h2>
+  <p>نسخة المتجر تتحدّث من Google Play نفسه. حدّد هنا أقل رقم بناء مسموح: أي نسخة أقدم تعرض شاشة «تحديث مطلوب» ويفتح زرها التحديث من Google Play داخل التطبيق. اكتب 0 لإلغاء الإجبار.</p>
+  <p>الآن: <strong><?= $playMinimum === 0 ? 'لا يوجد تحديث إجباري' : 'أقل إصدار مسموح ' . e($playMinimum) ?></strong></p>
+  <form method="post" class="editor"><?php controls('release_play_minimum'); ?>
+    <label>أقل رقم بناء مسموح <input name="minimum_code" type="number" min="0" max="2100000000" required value="<?= e($playMinimum) ?>"></label>
+    <button class="primary">حفظ</button>
+  </form>
+</section>

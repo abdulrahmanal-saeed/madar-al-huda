@@ -34,6 +34,9 @@ internal object UpdateNotifications {
         else -> null
     }
 
+    /** The update feed the app reads: its APK channel, or "play" for the store build. */
+    fun updateChannel(context: Context): String = channel(context) ?: "play"
+
     @Suppress("DEPRECATION")
     fun version(context: Context): Long {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)

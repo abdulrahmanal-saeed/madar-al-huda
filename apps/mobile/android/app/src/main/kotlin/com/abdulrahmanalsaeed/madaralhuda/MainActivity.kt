@@ -117,10 +117,12 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(messenger, "madar/updates").setMethodCallHandler { call, result ->
             when (call.method) {
                 "installed" -> result.success(mapOf(
-                    "channel" to UpdateNotifications.channel(this),
+                    "channel" to UpdateNotifications.updateChannel(this),
                     "code" to UpdateNotifications.version(this),
                     "notifications" to UpdateNotifications.enabled(this),
                 ))
+                "playUpdate" -> AppUpdater.playUpdate(this, result)
+                "installApk" -> result.success(AppUpdater.installApk(this, call.arguments as? String ?: ""))
                 "notifications" -> {
                     val enabled = call.arguments == true
                     if (enabled && Build.VERSION.SDK_INT >= 33 &&
@@ -262,6 +264,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onResume() {
         super.onResume()
         compass.resume()
+        AppUpdater.resumePlayUpdate(this)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
