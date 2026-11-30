@@ -90,8 +90,201 @@ function changeAppSettings(array $content, array $ayahCounts): array
         // Empty values keep the app's own defaults.
         'radio_url' => $radio,
         'prayer_verses' => $verses,
+        // Set on its own page («بطاقات المكتبة»).
+        'promo' => is_array($content['app']['promo'] ?? null) ? $content['app']['promo'] : [],
     ], static fn ($value) => $value !== '' && $value !== []);
     return $content;
+}
+
+/** Library cards shown between remembrance times, in the app's default order. */
+const PROMO_KINDS = [
+    'name' => 'اسم من أسماء الله الحسنى', 'story' => 'قصة نبي', 'fiqh' => 'مسألة فقهية',
+    'article' => 'مقالة', 'series' => 'سلسلة من المكتبة', 'radio' => 'الإذاعة',
+];
+/** Pages a custom card may open (the app accepts exactly these). */
+const PROMO_ROUTES = [
+    'quran' => 'المصحف', 'adhkar' => 'الأذكار', 'library' => 'المكتبة', 'fiqh' => 'الفقه المقارن',
+    'articles' => 'المقالات', 'stories' => 'قصص الأنبياء', 'names' => 'أسماء الله الحسنى',
+    'hadith' => 'الحديث', 'prayer' => 'مواقيت الصلاة',
+];
+const PROMO_ICONS = [
+    'star' => 'نجمة', 'book' => 'كتاب', 'mosque' => 'مسجد', 'headphones' => 'سماعات',
+    'video' => 'فيديو', 'idea' => 'فكرة', 'campaign' => 'إعلان', 'heart' => 'قلب',
+];
+const PROMO_TONES = ['الأخضر', 'الذهبي', 'الأزرق', 'البنفسجي'];
+const PROMO_CUSTOM_MAX = 6;
+
+/** The saved settings, filled with the defaults the app uses without them. */
+function promoSettings(array $draft): array
+{
+    $promo = is_array($draft['app']['promo'] ?? null) ? $draft['app']['promo'] : [];
+    $slots = [];
+    $order = 1;
+    if (is_array($promo['slots'] ?? null)) {
+        foreach ($promo['slots'] as $slot) {
+            $kind = is_array($slot) ? ($slot['kind'] ?? null) : null;
+            if (is_string($kind) && isset(PROMO_KINDS[$kind]) && !isset($slots[$kind])) {
+                $slots[$kind] = ['show' => true, 'order' => $order++, 'pin' => (string) ($slot['pin'] ?? '')];
+            }
+        }
+    }
+    foreach (PROMO_KINDS as $kind => $_) {
+        // Without saved settings every kind shows; once saved, a missing kind is hidden.
+        $slots[$kind] ??= ['show' => !is_array($promo['slots'] ?? null), 'order' => $order++, 'pin' => ''];
+    }
+    uasort($slots, static fn ($a, $b) => $a['order'] <=> $b['order']);
+    $seconds = $promo['seconds'] ?? 3;
+    return [
+        'enabled' => ($promo['enabled'] ?? true) !== false,
+        'seconds' => is_int($seconds) && $seconds >= 2 && $seconds <= 10 ? $seconds : 3,
+        'slots' => $slots,
+        'custom' => array_values(array_filter($promo['custom'] ?? [], 'is_array')),
+    ];
+}
+
+function promoText(mixed $value, int $max, string $label, bool $required = false): string
+{
+    $text = is_string($value) ? trim($value) : '';
+    if (!is_string($value) && $value !== null) {
+        throw new InvalidArgumentException('قيمة الحقل غير صالحة.');
+    }
+    if ($required && $text === '') {
+        throw new InvalidArgumentException("اكتب {$label}.");
+    }
+    if (mb_strlen($text) > $max) {
+        throw new InvalidArgumentException("اختصر {$label} إلى {$max} حرفًا.");
+    }
+    return $text;
+}
+
+function changeLibraryPromo(array $content): array
+{
+    $seconds = filter_var(field('seconds'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2, 'max_range' => 10]]);
+    if ($seconds === false) {
+        throw new InvalidArgumentException('مدة كل بطاقة من ٢ إلى ١٠ ثوانٍ.');
+    }
+    $posted = $_POST['slot'] ?? [];
+    if (!is_array($posted)) {
+        throw new InvalidArgumentException('قيمة الحقل غير صالحة.');
+    }
+    $slots = [];
+    foreach (PROMO_KINDS as $kind => $label) {
+        $row = is_array($posted[$kind] ?? null) ? $posted[$kind] : [];
+        $order = filter_var($row['order'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
+        if ($order === false) {
+            throw new InvalidArgumentException("ترتيب «{$label}» رقم من ١ إلى ٩٩.");
+        }
+        $pin = is_string($row['pin'] ?? null) ? trim($row['pin']) : '';
+        if ($pin !== '' && !preg_match('/\A[A-Za-z0-9_.:-]{1,120}\z/', $pin)) {
+            throw new InvalidArgumentException("المحتوى المثبت في «{$label}» غير صالح.");
+        }
+        if (isset($row['show'])) {
+            $slots[] = ['order' => $order, 'index' => count($slots), 'slot' => array_filter(['kind' => $kind, 'pin' => $pin])];
+        }
+    }
+    usort($slots, static fn ($a, $b) => [$a['order'], $a['index']] <=> [$b['order'], $b['index']]);
+    $rows = $_POST['custom'] ?? [];
+    if (!is_array($rows)) {
+        throw new InvalidArgumentException('قيمة الحقل غير صالحة.');
+    }
+    $custom = [];
+    foreach (array_values($rows) as $index => $row) {
+        if (!is_array($row) || $index >= PROMO_CUSTOM_MAX) {
+            continue;
+        }
+        $number = $index + 1;
+        $ar = promoText($row['ar'] ?? null, 80, "عنوان البطاقة {$number}");
+        if ($ar === '' || isset($row['remove'])) {
+            continue;
+        }
+        $card = [
+            'ar' => $ar,
+            'en' => promoText($row['en'] ?? null, 80, "العنوان الإنجليزي للبطاقة {$number}"),
+            'subtitle_ar' => promoText($row['subtitle_ar'] ?? null, 160, "وصف البطاقة {$number}"),
+            'subtitle_en' => promoText($row['subtitle_en'] ?? null, 160, "الوصف الإنجليزي للبطاقة {$number}"),
+        ];
+        $tone = filter_var($row['tone'] ?? '0', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => count(PROMO_TONES) - 1]]);
+        $icon = $row['icon'] ?? 'star';
+        if ($tone === false || !is_string($icon) || !isset(PROMO_ICONS[$icon])) {
+            throw new InvalidArgumentException("اختر لون البطاقة {$number} وأيقونتها من القائمة.");
+        }
+        $card['tone'] = $tone;
+        $card['icon'] = $icon;
+        $target = is_string($row['target'] ?? null) ? trim($row['target']) : '';
+        $link = promoText($row['link'] ?? null, 500, "رابط البطاقة {$number}");
+        if ($link !== '') {
+            if (!preg_match('~\Ahttps://[^\s/@]+(?:/[^\s]*)?\z~', $link) || parse_url($link, PHP_URL_HOST) === null) {
+                throw new InvalidArgumentException("رابط البطاقة {$number} يجب أن يبدأ بـ https://");
+            }
+            $card['link'] = $link;
+        } elseif (str_starts_with($target, 'route:') && isset(PROMO_ROUTES[substr($target, 6)])) {
+            $card['route'] = substr($target, 6);
+        } elseif (str_starts_with($target, 'section:') && preg_match('/\A[a-z0-9-]{1,64}\z/', substr($target, 8))) {
+            $card['section'] = substr($target, 8);
+        } else {
+            throw new InvalidArgumentException("اختر الصفحة التي تفتحها البطاقة {$number} أو اكتب رابطًا.");
+        }
+        $until = is_string($row['until'] ?? null) ? trim($row['until']) : '';
+        if ($until !== '') {
+            if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $until) || !checkdate((int) substr($until, 5, 2), (int) substr($until, 8, 2), (int) substr($until, 0, 4))) {
+                throw new InvalidArgumentException("اكتب تاريخ انتهاء البطاقة {$number} بصيغة سنة-شهر-يوم.");
+            }
+            $card['until'] = $until;
+        }
+        $custom[] = array_filter($card, static fn ($value) => $value !== '');
+    }
+    $app = is_array($content['app'] ?? null) ? $content['app'] : [];
+    $app['promo'] = [
+        'enabled' => isset($_POST['enabled']),
+        'seconds' => $seconds,
+        'slots' => array_column($slots, 'slot'),
+        'custom' => $custom,
+    ];
+    $content['app'] = $app;
+    return $content;
+}
+
+/**
+ * What a card kind can be pinned to, for the dashboard's lists:
+ * kind => [id => title]. Fiqh issues come from the published fiqh tables.
+ */
+function promoChoices(array $draft, ?PDO $db): array
+{
+    $title = static fn (mixed $value, string $fallback): string => is_array($value)
+        ? (string) ($value['ar'] ?? $fallback) : (is_string($value) ? $value : $fallback);
+    $choices = array_fill_keys(array_keys(PROMO_KINDS), []);
+    foreach ($draft['library']['names'] ?? [] as $index => $row) {
+        if (is_array($row)) {
+            $number = is_int($row['number'] ?? null) ? $row['number'] : $index + 1;
+            $choices['name'][(string) $number] = $number . ' · ' . $title($row['title'] ?? null, '');
+        }
+    }
+    foreach (storyProphets($draft) as $id => $prophet) {
+        $choices['story'][$id] = $prophet[0];
+    }
+    foreach ($draft['library']['articles'] ?? [] as $row) {
+        if (is_array($row) && is_string($row['id'] ?? null)) {
+            $choices['article'][$row['id']] = $title($row['title'] ?? null, $row['id']);
+        }
+    }
+    foreach ($draft['appearance']['sections'] ?? [] as $row) {
+        if (is_array($row) && ($row['kind'] ?? null) === 'links' && is_string($row['id'] ?? null)) {
+            $choices['series'][$row['id']] = $title($row['title'] ?? null, $row['id']);
+        }
+    }
+    if ($db !== null) {
+        try {
+            $rows = $db->query('SELECT r.issue_id, r.body FROM fiqh_published p
+                JOIN fiqh_revisions r ON r.issue_id = p.issue_id AND r.revision = p.revision ORDER BY r.issue_id');
+            foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $body = json_decode((string) $row['body'], true);
+                $choices['fiqh'][(string) $row['issue_id']] = $title(is_array($body) ? ($body['title'] ?? null) : null, (string) $row['issue_id']);
+            }
+        } catch (PDOException) {
+            // No fiqh tables yet: nothing to pin.
+        }
+    }
+    return $choices;
 }
 
 /**

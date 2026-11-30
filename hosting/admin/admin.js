@@ -627,3 +627,24 @@ for (const form of document.querySelectorAll('form.fiqh-bulk')) {
   label();
   form.insertBefore(toggle, form.querySelector('.row'));
 }
+
+// Library cards: ▲/▼ reorder the kinds and renumber their hidden order fields.
+for (const list of document.querySelectorAll('[data-promo-list]')) {
+  const renumber = () => {
+    list.querySelectorAll('[data-promo-item]').forEach((item, index) => {
+      item.querySelector('[data-promo-order]').value = String(index + 1);
+    });
+  };
+  list.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-promo-move]');
+    if (!button) return;
+    const item = button.closest('[data-promo-item]');
+    if (button.dataset.promoMove === '-1' && item.previousElementSibling) {
+      list.insertBefore(item, item.previousElementSibling);
+    } else if (button.dataset.promoMove === '1' && item.nextElementSibling) {
+      list.insertBefore(item.nextElementSibling, item);
+    }
+    renumber();
+    button.focus();
+  });
+}

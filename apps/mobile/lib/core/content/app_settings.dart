@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'feature_preview.dart';
+import 'library_promo.dart';
 import 'managed_library.dart';
 
 /// A feature the dashboard can hide («إعدادات التطبيق»).
@@ -29,6 +30,7 @@ class AppSettings {
     this.announcement,
     this.radioStream,
     this.prayerVerses = const [],
+    this.promo = const LibraryPromo(),
   });
 
   factory AppSettings.fromFeed(Map<String, Object?>? feed, DateTime today) {
@@ -61,6 +63,7 @@ class AppSettings {
       }
     }
     final radio = Uri.tryParse('${app['radio_url'] ?? ''}'.trim());
+    final promo = LibraryPromo.fromJson(app['promo'], today);
     final verses = app['prayer_verses'];
     return AppSettings(
       hidden: hidden,
@@ -80,6 +83,7 @@ class AppSettings {
                 range.every((n) => n is int && n > 0))
               (range[0] as int, range[1] as int, range[2] as int),
       ],
+      promo: promo,
     );
   }
 
@@ -92,6 +96,9 @@ class AppSettings {
   /// Verses for prayer notifications as (surah, first, last); empty keeps
   /// the app's own list.
   final List<(int, int, int)> prayerVerses;
+
+  /// The library cards between remembrance times («بطاقات المكتبة»).
+  final LibraryPromo promo;
 
   bool shows(AppFeature feature) => !hidden.contains(feature);
 }

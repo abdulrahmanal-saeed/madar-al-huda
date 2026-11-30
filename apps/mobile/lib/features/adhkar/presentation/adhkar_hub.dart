@@ -9,6 +9,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../library/presentation/library_promo_carousel.dart';
 import '../../worship/application/current_worship_moment.dart';
 import '../data/adhkar_catalog.dart';
 import '../data/adhkar_progress.dart';
@@ -87,7 +88,10 @@ class AdhkarHub extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (current != null)
+                  // Between remembrance times the library fills the card.
+                  if (current == null)
+                    const LibraryPromoCarousel(height: 190)
+                  else
                     MadarPanel(
                       radius: const BorderRadius.vertical(
                         top: Radius.circular(104),

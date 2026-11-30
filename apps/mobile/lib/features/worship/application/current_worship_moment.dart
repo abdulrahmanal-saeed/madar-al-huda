@@ -32,6 +32,7 @@ final currentWorshipMomentProvider = Provider.autoDispose<WorshipMoment?>((
   final minutes = now.hour * 60 + now.minute;
   if (minutes < 5 * 60 || minutes >= bedtime) return WorshipMoment.bedtime;
   if (minutes < 12 * 60) return WorshipMoment.morning;
-  if (minutes >= 16 * 60) return WorshipMoment.evening;
+  // Isha is around 19:00–20:30 in the app's markets.
+  if (minutes >= 20 * 60) return WorshipMoment.evening;
   return null;
 });

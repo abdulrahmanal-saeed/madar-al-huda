@@ -102,4 +102,110 @@ if (!defined('MADAR_ADMIN')) {
       </form>
     </section>
   <?php endforeach; ?>
+<?php elseif ($section === 'library_promo'): ?>
+  <?php
+    $promo = promoSettings($draft);
+    $choices = promoChoices($draft, isset($db) && $db instanceof PDO ? $db : null);
+    $targetSections = $choices['series'];
+    $customRows = $promo['custom'];
+    while (count($customRows) < PROMO_CUSTOM_MAX) {
+        $customRows[] = [];
+    }
+  ?>
+  <section class="panel">
+    <h2>بطاقات المكتبة</h2>
+    <p>في الأوقات التي ليس فيها ذكر (مثل ما بين الظهر والعشاء)، يظهر مكان بطاقة الأذكار في صفحتي «اليوم» و«الأذكار» شريط بطاقات يعرّف بمحتوى المكتبة ويتقلّب تلقائيًا. يُحفظ هنا في المسودة ويصل للتطبيق بعد «نشر المسودة».</p>
+    <form method="post" class="editor promo-form">
+      <?php controls('save', $revision); ?>
+      <fieldset>
+        <legend>العرض</legend>
+        <label class="check"><input type="checkbox" name="enabled" <?= $promo['enabled'] ? 'checked' : '' ?>> إظهار بطاقات المكتبة</label>
+        <label>مدة كل بطاقة بالثواني (٢ – ١٠)
+          <input name="seconds" type="number" min="2" max="10" required dir="ltr" value="<?= e($promo['seconds']) ?>">
+        </label>
+      </fieldset>
+      <fieldset>
+        <legend>أنواع البطاقات وترتيبها</legend>
+        <p class="hint">يُختار محتوى كل نوع تلقائيًا ويتغيّر كل يوم، إلا إذا ثبّتّ محتوى معيّنًا. الأنواع التي ليس لها محتوى منشور، أو قسمها مخفي في المكتبة، لا تظهر.</p>
+        <div data-promo-list>
+          <?php foreach ($promo['slots'] as $kind => $slot): ?>
+            <div class="row promo-slot" data-promo-item>
+              <input type="hidden" name="slot[<?= e($kind) ?>][order]" value="<?= e($slot['order']) ?>" data-promo-order>
+              <label class="check"><input type="checkbox" name="slot[<?= e($kind) ?>][show]" <?= $slot['show'] ? 'checked' : '' ?>> <?= e(PROMO_KINDS[$kind]) ?></label>
+              <?php if ($kind !== 'radio'): ?>
+                <label>المحتوى
+                  <select name="slot[<?= e($kind) ?>][pin]">
+                    <option value="">تلقائي (يتغيّر يوميًا)</option>
+                    <?php $options = $choices[$kind]; ?>
+                    <?php if ($slot['pin'] !== '' && !isset($options[$slot['pin']])) $options[$slot['pin']] = $slot['pin']; ?>
+                    <?php foreach ($options as $id => $label): ?>
+                      <option value="<?= e((string) $id) ?>" <?= (string) $id === $slot['pin'] ? 'selected' : '' ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </label>
+              <?php endif; ?>
+              <span class="inline">
+                <button type="button" data-promo-move="-1" aria-label="أعلى">▲</button>
+                <button type="button" data-promo-move="1" aria-label="أسفل">▼</button>
+              </span>
+            </div>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>بطاقات مخصصة (حتى ستّ بطاقات)</legend>
+        <p class="hint">تظهر بعد بطاقات المكتبة. اترك العنوان فارغًا لبطاقة غير مستخدمة.</p>
+        <?php foreach ($customRows as $index => $card): ?>
+          <?php
+            $target = isset($card['route']) ? 'route:' . $card['route'] : (isset($card['section']) ? 'section:' . $card['section'] : '');
+            $name = 'custom[' . $index . ']';
+          ?>
+          <details class="panel" <?= $card !== [] ? 'open' : '' ?>>
+            <summary><strong><?= e($card['ar'] ?? 'بطاقة جديدة') ?></strong></summary>
+            <label>العنوان بالعربية<input name="<?= e($name) ?>[ar]" maxlength="80" value="<?= e($card['ar'] ?? '') ?>"></label>
+            <label>العنوان بالإنجليزية (اختياري)<input name="<?= e($name) ?>[en]" dir="ltr" maxlength="80" value="<?= e($card['en'] ?? '') ?>"></label>
+            <label>الوصف بالعربية (اختياري)<input name="<?= e($name) ?>[subtitle_ar]" maxlength="160" value="<?= e($card['subtitle_ar'] ?? '') ?>"></label>
+            <label>الوصف بالإنجليزية (اختياري)<input name="<?= e($name) ?>[subtitle_en]" dir="ltr" maxlength="160" value="<?= e($card['subtitle_en'] ?? '') ?>"></label>
+            <label>اللون
+              <select name="<?= e($name) ?>[tone]">
+                <?php foreach (PROMO_TONES as $tone => $label): ?>
+                  <option value="<?= e($tone) ?>" <?= (int) ($card['tone'] ?? 0) === $tone ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label>الأيقونة
+              <select name="<?= e($name) ?>[icon]">
+                <?php foreach (PROMO_ICONS as $icon => $label): ?>
+                  <option value="<?= e($icon) ?>" <?= ($card['icon'] ?? 'star') === $icon ? 'selected' : '' ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+            <label>تفتح صفحة
+              <select name="<?= e($name) ?>[target]">
+                <option value="">—</option>
+                <optgroup label="صفحات التطبيق">
+                  <?php foreach (PROMO_ROUTES as $route => $label): ?>
+                    <option value="route:<?= e($route) ?>" <?= $target === 'route:' . $route ? 'selected' : '' ?>><?= e($label) ?></option>
+                  <?php endforeach; ?>
+                </optgroup>
+                <?php if ($targetSections !== []): ?>
+                  <optgroup label="أقسام المكتبة">
+                    <?php foreach ($targetSections as $id => $label): ?>
+                      <option value="section:<?= e($id) ?>" <?= $target === 'section:' . $id ? 'selected' : '' ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                  </optgroup>
+                <?php endif; ?>
+              </select>
+            </label>
+            <label>أو رابط خارجي (يُقدَّم على الصفحة)<input name="<?= e($name) ?>[link]" dir="ltr" maxlength="500" value="<?= e($card['link'] ?? '') ?>" placeholder="https://"></label>
+            <label>تظهر حتى تاريخ (اختياري)<input name="<?= e($name) ?>[until]" type="date" value="<?= e($card['until'] ?? '') ?>"></label>
+            <?php if ($card !== []): ?>
+              <label class="check"><input type="checkbox" name="<?= e($name) ?>[remove]"> حذف هذه البطاقة</label>
+            <?php endif; ?>
+          </details>
+        <?php endforeach; ?>
+      </fieldset>
+      <button class="primary">حفظ في المسودة</button>
+    </form>
+  </section>
 <?php endif; ?>
