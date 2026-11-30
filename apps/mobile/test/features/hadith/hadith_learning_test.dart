@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +16,8 @@ import 'package:madar_al_huda/features/hadith/data/hadith_app_data.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_day.dart';
+import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
+import 'package:madar_al_huda/features/hadith/presentation/hadith_learning.dart';
 import 'package:madar_al_huda/features/hadith/presentation/hadith_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,6 +60,57 @@ Future<void> pumpHadith(
     extra: extra,
   ),
 );
+
+/// A repository whose reads can be held back, made to fail, or made to
+/// report that a hadith's book was removed.
+class ControlledRepository extends FakeHadithRepository {
+  Completer<void>? gate;
+  bool failReads = false;
+  final removed = <String>{};
+
+  @override
+  Future<HadithRecord?> hadith(String stableId) async {
+    final hold = gate;
+    if (hold != null) await hold.future;
+    if (failReads) throw StateError('database is locked');
+    if (removed.contains(stableId)) return null;
+    return super.hadith(stableId);
+  }
+}
+
+/// A progress store that counts saves, can hold them, and can fail them.
+class ControlledProgress extends FakeProgressStore {
+  int saves = 0;
+  int failNext = 0;
+  Completer<void>? gate;
+
+  @override
+  Future<void> recordReview(
+    String stableId, {
+    required bool remembered,
+    DateTime? now,
+  }) async {
+    saves++;
+    final hold = gate;
+    if (hold != null) await hold.future;
+    if (failNext > 0) {
+      failNext--;
+      throw StateError('disk full');
+    }
+    await super.recordReview(stableId, remembered: remembered, now: now);
+  }
+}
+
+Future<void> openRecall(WidgetTester tester, List<String> queue) async {
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+  unawaited(
+    navigator.push(
+      MaterialPageRoute<void>(builder: (_) => HadithRecallScreen(queue: queue)),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+}
 
 String todaysId() =>
     hadithOfTheDay(DateTime.now(), [for (final e in testEntries) e.hadithId])!;
@@ -207,6 +262,23 @@ void main() {
       await tester.tap(find.text("I'm memorizing it"));
       await tester.pumpAndSettle();
       expect(find.textContaining('Next review:'), findsOneWidget);
+    });
+
+    testWidgets('the next review date is the stored calendar day in any zone', (
+      tester,
+    ) async {
+      final progress = FakeProgressStore();
+      await progress.setMemorization(
+        'mh:two',
+        HadithMemorization.learning,
+        reviewAt: DateTime.utc(2027, 3, 5),
+      );
+      await pumpHadith(tester, progress: progress);
+      await tester.tap(find.byKey(const Key('hadith-open-learning')));
+      await tester.pumpAndSettle();
+      // Not "March 4": midnight UTC must not slide back a day in the Americas.
+      expect(find.textContaining('Mar 5'), findsOneWidget);
+      expect(find.textContaining('Mar 4'), findsNothing);
     });
 
     testWidgets('Arabic labels', (tester) async {
@@ -392,6 +464,240 @@ void main() {
       // Without a provider (today's default) nothing is shown.
       await pumpHadith(tester, location: '${AppRoutes.hadith}?open=mh%3Anarr');
       expect(find.byKey(const Key('hadith-narrator-link')), findsNothing);
+    });
+  });
+
+  group('recall screen reliability', () {
+    testWidgets('a hadith that is still loading is not called unavailable', (
+      tester,
+    ) async {
+      final repository = ControlledRepository()..gate = Completer<void>();
+      await pumpHadith(tester, repository: repository);
+      await openRecall(tester, ['mh:two']);
+      expect(find.byKey(const Key('hadith-recall-loading')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-recall-unavailable')), findsNothing);
+      expect(find.byKey(const Key('hadith-recall-error')), findsNothing);
+      repository.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-recall-loading')), findsNothing);
+      expect(find.byKey(const Key('hadith-recall-hint')), findsOneWidget);
+    });
+
+    testWidgets('a read that fails says so and can be tried again', (
+      tester,
+    ) async {
+      final repository = ControlledRepository()..failReads = true;
+      await pumpHadith(tester, repository: repository);
+      await openRecall(tester, ['mh:two']);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-recall-error')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-recall-unavailable')), findsNothing);
+      repository.failReads = false;
+      await tester.tap(find.byKey(const Key('hadith-recall-retry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-recall-error')), findsNothing);
+      expect(find.byKey(const Key('hadith-recall-hint')), findsOneWidget);
+    });
+
+    testWidgets('a hadith whose book was removed is unavailable and skipped', (
+      tester,
+    ) async {
+      final repository = ControlledRepository()..removed.add('mh:two');
+      await pumpHadith(tester, repository: repository);
+      await openRecall(tester, ['mh:two', 'mh:sparse']);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hadith-recall-unavailable')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('hadith-recall-skip')));
+      await tester.pumpAndSettle();
+      // The next hadith starts hidden, whatever the skipped one showed.
+      expect(find.byKey(const Key('hadith-recall-hint')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-recall-text')), findsNothing);
+    });
+
+    testWidgets('removing the content while it is open ends in "unavailable"', (
+      tester,
+    ) async {
+      final repository = ControlledRepository();
+      await pumpHadith(tester, repository: repository);
+      await openRecall(tester, ['mh:two']);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-recall-hint')), findsOneWidget);
+      repository.removed.add('mh:two');
+      ProviderScope.containerOf(tester.element(find.byType(HadithRecallScreen)))
+          .read(hadithContentVersionProvider.notifier)
+          .bump();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('hadith-recall-unavailable')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('rapid taps record one review, and the queue moves once', (
+      tester,
+    ) async {
+      final progress = ControlledProgress()..gate = Completer<void>();
+      await pumpHadith(tester, progress: progress);
+      await openRecall(tester, ['mh:two', 'mh:sparse']);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hadith-recall-show')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hadith-recall-remembered')));
+      // More taps while the first is still being saved, on both buttons.
+      await tester.tap(
+        find.byKey(const Key('hadith-recall-remembered')),
+        warnIfMissed: false,
+      );
+      await tester.tap(
+        find.byKey(const Key('hadith-recall-forgot')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(progress.saves, 1);
+      // Not advanced until the result is saved.
+      expect(find.text('1 of 2'), findsOneWidget);
+      progress.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(progress.saves, 1);
+      expect(find.text('2 of 2'), findsOneWidget);
+      expect((await progress.progress('mh:two')).reviewLevel, 1);
+    });
+
+    testWidgets(
+      'a failed save keeps the hadith, says so, and can be repeated',
+      (tester) async {
+        final progress = ControlledProgress()..failNext = 1;
+        await pumpHadith(tester, progress: progress);
+        await openRecall(tester, ['mh:two', 'mh:sparse']);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('hadith-recall-show')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('hadith-recall-remembered')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hadith-recall-save-failed')),
+          findsOneWidget,
+        );
+        expect(find.text('1 of 2'), findsOneWidget);
+        expect((await progress.progress('mh:two')).reviewLevel, 0);
+        // The same answer works the second time.
+        await tester.tap(find.byKey(const Key('hadith-recall-remembered')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('hadith-recall-save-failed')),
+          findsNothing,
+        );
+        expect(find.text('2 of 2'), findsOneWidget);
+        expect(progress.saves, 2);
+        expect((await progress.progress('mh:two')).reviewLevel, 1);
+        // The next hadith starts hidden.
+        expect(find.byKey(const Key('hadith-recall-text')), findsNothing);
+      },
+    );
+
+    testWidgets('closing the screen while saving does not crash', (
+      tester,
+    ) async {
+      final progress = ControlledProgress()..gate = Completer<void>();
+      await pumpHadith(tester, progress: progress);
+      await openRecall(tester, ['mh:two']);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hadith-recall-show')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('hadith-recall-forgot')));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      progress.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect((await progress.progress('mh:two')).reviewLevel, 0);
+      expect(progress.saves, 1);
+    });
+  });
+
+  group('the day changes while the app is open', () {
+    DateTime clockNow = DateTime(2026, 12, 5, 23, 59);
+
+    List<Override> clock() => [
+      hadithClockProvider.overrideWithValue(() => clockNow),
+    ];
+
+    String arabicOf(DateTime day) {
+      final ids = [for (final e in testEntries) e.hadithId];
+      return testRecords[hadithOfTheDay(day, ids)]!.text.ar;
+    }
+
+    setUp(() => clockNow = DateTime(2026, 12, 5, 23, 59));
+
+    testWidgets('the card moves to the next hadith at midnight', (
+      tester,
+    ) async {
+      await pumpHadith(tester, extra: clock());
+      final before = arabicOf(DateTime(2026, 12, 5));
+      final after = arabicOf(DateTime(2026, 12, 6));
+      expect(before, isNot(after));
+      expect(find.text(before), findsWidgets);
+      clockNow = DateTime(2026, 12, 6, 0, 0, 30);
+      await tester.pump(const Duration(minutes: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(after), findsWidgets);
+      expect(find.text(before), findsNothing);
+    });
+
+    testWidgets('the review count follows the same day', (tester) async {
+      final progress = FakeProgressStore();
+      await progress.setMemorization(
+        'mh:two',
+        HadithMemorization.learning,
+        reviewAt: DateTime.utc(2026, 12, 6),
+      );
+      await pumpHadith(tester, progress: progress, extra: clock());
+      expect(find.text('1 hadith to review today'), findsNothing);
+      clockNow = DateTime(2026, 12, 6, 0, 0, 30);
+      await tester.pump(const Duration(minutes: 2));
+      await tester.pumpAndSettle();
+      expect(find.text('1 hadith to review today'), findsOneWidget);
+    });
+
+    testWidgets('coming back to the app after a long sleep refreshes it', (
+      tester,
+    ) async {
+      await pumpHadith(tester, extra: clock());
+      final before = arabicOf(DateTime(2026, 12, 5));
+      expect(find.text(before), findsWidgets);
+      // The phone slept through midnight, so the timer never ran.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      clockNow = DateTime(2026, 12, 9, 7);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(arabicOf(DateTime(2026, 12, 9))), findsWidgets);
+    });
+
+    testWidgets('a new time zone on resume can change the date', (
+      tester,
+    ) async {
+      // Flying west: the same instant is still the 5th, hours earlier. The
+      // clock now reads the 5th at 11:00, so the card keeps the 5th.
+      await pumpHadith(tester, extra: clock());
+      clockNow = DateTime(2026, 12, 5, 11);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(arabicOf(DateTime(2026, 12, 5))), findsWidgets);
+      // Flying east across the date line: the clock reads the 7th.
+      clockNow = DateTime(2026, 12, 7, 11);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text(arabicOf(DateTime(2026, 12, 7))), findsWidgets);
     });
   });
 }

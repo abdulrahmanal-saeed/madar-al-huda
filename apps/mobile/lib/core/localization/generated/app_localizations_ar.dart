@@ -2546,6 +2546,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hadithNotAvailable => 'هذا الحديث غير متاح على هذا الجهاز.';
 
   @override
+  String get hadithRecallSaveFailed => 'تعذّر حفظ إجابتك. حاول مرة أخرى.';
+
+  @override
+  String get hadithRecallLoadFailed => 'تعذّر فتح هذا الحديث.';
+
+  @override
+  String get hadithRecallRetry => 'إعادة المحاولة';
+
+  @override
   String get hadithOpenFull => 'فتح الحديث';
 
   @override

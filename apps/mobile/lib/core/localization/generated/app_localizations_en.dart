@@ -2561,6 +2561,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'This hadith is not available on this device.';
 
   @override
+  String get hadithRecallSaveFailed =>
+      'Your answer could not be saved. Please try again.';
+
+  @override
+  String get hadithRecallLoadFailed => 'This hadith could not be opened.';
+
+  @override
+  String get hadithRecallRetry => 'Try again';
+
+  @override
   String get hadithOpenFull => 'Open the hadith';
 
   @override

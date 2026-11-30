@@ -14,6 +14,7 @@ import '../data/hadith_favorites.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_grade.dart';
 import '../domain/hadith_records.dart';
+import '../domain/hadith_review.dart';
 import '../domain/hadith_share.dart';
 
 /// One hadith in a reading list, with its number in the book it is read from.
@@ -924,7 +925,7 @@ class _Actions extends ConsumerWidget {
             Text(
               l10n.hadithNextReview(
                 MaterialLocalizations.of(context)
-                    .formatMediumDate(progress.reviewAt!.toLocal()),
+                    .formatMediumDate(hadithShownDay(progress.reviewAt!)),
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),

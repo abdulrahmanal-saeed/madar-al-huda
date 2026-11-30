@@ -1,5 +1,15 @@
 # Implementation log
 
+## 2026-11-30 — PR 6 review fixes (P05H-10, P05H-11; ChatGPT review: changes requested)
+- #129 merged to `main` after CI on its latest head SHA; #130 retargeted to `main`, `main` merged into its branch.
+- **FIX 01** `domain/hadith_day.dart`: one consistent permutation per cycle (the first-place swap now changes the whole order and never moves the last place, so the next cycle compares against the real last item with no recursion); web-safe generator (all numbers below 2^53); memo of the current cycle.
+- **FIX 02** `hadithClockProvider`, `hadithTodayProvider` (timer to local midnight + app resume) drive the day card, the review count and the learning page; `reminderPlanIsStale` replans reminders on a new date; the 08:30 hadith reminder reads the device calendar.
+- **FIX 03** user schema v2 backfills review dates for learning/memorized rows that had none (keeps all else); review dates are calendar days (`hadithStoredDay`, `hadithShownDay`) shown without time zone conversion.
+- **FIX 04** recall screen: loading / error (retry) / unavailable (skip) / loaded states; saving guard; the queue advances only after the result is saved; state reset on every advance; safe if the screen closes. Three ARB keys added.
+- **FIX 05** TRACKER rows for every unfinished integration and device test; no name-based narrator matching.
+- **Tests:** 567 Flutter tests pass (also under three other time zones); PHP, policy and analyzer clean. See `docs/hadith/QA_REPORT.md` for per-issue regression evidence.
+- PR 7 is not started and waits for the next review.
+
 ## 2026-11-30 — P05H-10, P05H-11 hadith encyclopedia PR 6 (learning and integrations)
 - Branch `ccr-1ed39e4a-7x39w5-learning`, stacked on PR 5 ([#129](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/129)). Status: REVIEW. PR 7 (remaining collections) is **not started**, as the owner asked.
 - **Learning** (`apps/mobile/lib/features/hadith/`): `domain/hadith_day.dart` (deterministic shuffled cycles keyed on the calendar day), `domain/hadith_review.dart` (intervals 1, 3, 7, 14, 30, 60 days), `presentation/hadith_learning.dart` (day card, learning page, recall screen), `HadithProgressStore` gains `readList`, `memorizationList`, `dueForReview`, `recordReview`; `user.sqlite` schema v2 adds review columns (migrations only add).

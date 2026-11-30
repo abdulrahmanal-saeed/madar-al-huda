@@ -46,6 +46,30 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 6 review fixes (2026-11-30)
+Review by ChatGPT of PR #130: changes requested. Environment: Flutter 3.50.0, PHP 8.3, host only.
+
+| Check | Result |
+|---|---|
+| `dart format lib test` / `flutter gen-l10n` | No changes / generated files committed |
+| `flutter analyze --fatal-infos` | No issues |
+| `flutter test` | 567 passed |
+| Hadith, reminder and app tests under `TZ=America/Los_Angeles`, `Pacific/Kiritimati`, `America/New_York` | Passed (289, 242, 242) |
+| Managed-release hadith screen test | 3 passed |
+| `tool/policy_checks.sh` / every `hosting/tests/*_test.php` | Passed / no failures |
+
+Regression evidence, one row per review item:
+
+| Fix | What was wrong | Test that now covers it (and fails on the old code) |
+|---|---|---|
+| 01 Hadith of the day | The first-place swap applied only at position 0, so the other positions used the unswapped order: with 42 hadiths the cycle beginning 2028-08-24 returned 41 distinct hadiths. | `hadith_day_review_test.dart` → «whole cycles»: that exact cycle; sizes 2, 3, 4, 5, 7, 42, 100, 365, 1000, 5000 over many cycles (each hadith once, never the same two days running, across cycle boundaries); sizes 2–60 over 12 years; any input order; install/remove still returns a listed hadith; 50 000-hadith cycle in one shuffle; values pinned for phone/web agreement. Run against the old algorithm the exact-cycle test and every size from 2 to 100 failed. |
+| 02 Daily rollover | Provider read `DateTime.now()` once; card, due count and learning page stayed on the old day overnight. The reminder plan was laid out on the prayer place's calendar, not the device's. | `hadith_learning_test.dart` → «the day changes while the app is open»: card moves at midnight; review count follows; resume after a long sleep (timer never ran); resume in another zone; `reminder_plan_test.dart`: plan follows the device calendar when laid out in another zone, and `reminderPlanIsStale` (new date, long gap, offset change); `hadith_day_review_test.dart` → «calendar days». |
+| 03 Migration and dates | v1 learning/memorized rows with no `review_at` never came up for review; `reviewAt.toLocal()` showed the previous day west of Greenwich. | `local/hadith_user_store_test.dart` → «upgrading a real version 1 database» (7 realistic rows incl. empty date, existing dates, planned, plain favorites, reading position, sync marker: scheduled once, everything else kept, re-opening changes nothing, a review date is a calendar day); `hadith_learning_test.dart` «the next review date is the stored calendar day in any zone» (fails under `TZ=America/Los_Angeles` with `toLocal()`, passes with the fix). |
+| 04 Recall screen | «Unavailable» showed while loading; `_shown` was not reset when skipping; no guard against double taps; the queue advanced even if saving failed; `ref` was used after the screen could be gone. | `hadith_learning_test.dart` → «recall screen reliability»: loading, read failure and retry, removed book then skip (next hadith starts hidden), content removed while open, three rapid taps = one saved review and one step, failed save keeps the hadith and can be repeated, closing the screen while saving. |
+| 05 Tracking | PR 6 rows could read as complete. | TRACKER: P05H-11a (companions, `BLOCKED`), P05H-11b (links in articles/lessons), P05H-10a (reviewed quizzes), P05H-12a/b/c (device offline, notifications, RTL/LTR, light/dark, TalkBack) are separate `TODO`/`BLOCKED` rows. The narrator hook accepts a `narratorId` only; names are never matched. |
+
+Remaining after these fixes: nothing in the list above is done on a device; the web build of the new generator is verified by CI only.
+
 ## PR 6 — learning and integrations (2026-11-30)
 Environment: Flutter 3.50.0, PHP 8.3 CLI. Everything runs on host; no device.
 
@@ -129,4 +153,5 @@ Not covered: browsers (no screenshots or RTL visual check of the dashboard), ano
 - [ ] Android: interrupt a download (toggle network), confirm it resumes.
 - [ ] Android system SQLite FTS4 on the minimum supported API level.
 - [ ] iOS readiness: same checks when an iOS build exists.
-- [ ] RTL/LTR and light/dark on the credit line (PR 1) and the new screens (PR 4).
+- [ ] RTL/LTR and light/dark on the credit line (PR 1) and the new screens (PR 4, PR 6).
+- [ ] Android: hadith-of-the-day notification arrives at 08:30 and opens the hadith; leave the app open across midnight and after a time zone change.

@@ -25,6 +25,11 @@
 - Content: if a migration fails or the file fails `PRAGMA quick_check`, the file is deleted and rebuilt from the package files kept under `<support>/hadith/packages/`.
 - User: migrations only add tables or columns. If the file is corrupt, it is renamed to `user.sqlite.corrupt-<timestamp>` (kept for recovery), a new file is created, and favorites are restored from `hadith.favorites.v1`.
 
+## User schema 2 (review schedule)
+- Adds `review_level`. Version 1 could save a hadith as learning or memorized with no `review_at`; such a hadith would never come up for review. The migration schedules those rows once: learning → level 0, due tomorrow; memorized → level 2, due in 7 days (so a long list does not all fall due together).
+- Existing review dates, favorites, bookmarks, read status, memorization status and reading positions are not changed. Planned and plain-favorite rows are not scheduled. Re-opening the file changes nothing.
+- A review date is a calendar day stored as midnight UTC. It is shown by its year/month/day, never converted to local time (which would show the previous day west of Greenwich).
+
 ## Rollback
 - **Content:** an install that fails leaves the previous package rows in place (single transaction). The previous package file is deleted only after the new one is committed.
 - **App downgrade:** older builds ignore `<support>/hadith/` and keep using `hadith.favorites.v1` and the online API.

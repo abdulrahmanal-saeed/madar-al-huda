@@ -13,9 +13,17 @@ Status: **open**.
 - [ ] No quiz or memorization question is shown without reviewer approval (none exist yet).
 - [ ] On a device: notification delivery, RTL/LTR, light/dark, TalkBack, large text on the day card, learning page and recall screen.
 
-### Known gaps
-- No companions' stories link (no stable-id module); only a hook.
-- Articles and lessons can only use the https app link.
+### Re-review after the fixes (PR 6)
+- [ ] Every complete cycle contains each hadith once (`hadith_day_review_test.dart`), including the 2028-08-24 case.
+- [ ] The card, review count and learning page change together at midnight and on resume.
+- [ ] A version 1 user database upgrades without losing favorites, bookmarks, reading progress or existing review dates, and old learning/memorized rows get a review date.
+- [ ] A review date never shows the previous day.
+- [ ] Recall: no double save, no advance on a failed save, no «unavailable» while loading.
+
+### Known gaps (tracked as separate TRACKER rows)
+- Companions' stories link: `P05H-11a`, blocked (no stable-id module; ids only, never names).
+- Links inside articles and lessons: `P05H-11b`; only the https app link exists.
+- Reviewed quizzes `P05H-10a`; device offline, notifications and accessibility checks `P05H-12a–c`.
 
 ### Findings
 _None yet._

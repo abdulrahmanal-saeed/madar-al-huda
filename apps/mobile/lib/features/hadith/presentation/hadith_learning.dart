@@ -9,6 +9,7 @@ import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
+import '../domain/hadith_review.dart';
 import 'hadith_record_reader.dart';
 
 String _language(BuildContext context) =>
@@ -251,7 +252,7 @@ class _Section extends ConsumerWidget {
                   ? Text(
                       l10n.hadithNextReview(
                         MaterialLocalizations.of(context)
-                            .formatMediumDate(item.reviewAt!.toLocal()),
+                            .formatMediumDate(hadithShownDay(item.reviewAt!)),
                       ),
                     )
                   : null,
@@ -298,15 +299,50 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
   int _index = 0;
   bool _shown = false;
 
+  /// A result is being saved. While true, the answer buttons do nothing, so a
+  /// double tap cannot record one review twice.
+  bool _saving = false;
+  bool _saveFailed = false;
+
+  /// Moves to the next hadith with a clean state: nothing is revealed and no
+  /// earlier message is left over.
+  void _advance() {
+    _index++;
+    _shown = false;
+    _saving = false;
+    _saveFailed = false;
+  }
+
   Future<void> _answer(String id, {required bool remembered}) async {
-    final store = await ref.read(hadithProgressStoreProvider.future);
-    await store?.recordReview(id, remembered: remembered);
-    ref.read(hadithProgressVersionProvider.notifier).bump();
-    if (!mounted) return;
+    if (_saving) return;
     setState(() {
-      _index++;
-      _shown = false;
+      _saving = true;
+      _saveFailed = false;
     });
+    // Taken before the first await: the screen may be closed while saving.
+    final progress = ref.read(hadithProgressVersionProvider.notifier);
+    final storeFuture = ref.read(hadithProgressStoreProvider.future);
+    try {
+      final store = await storeFuture;
+      if (store == null) throw StateError('no progress store');
+      await store.recordReview(id, remembered: remembered);
+    } on Object {
+      // Not saved, so the same hadith stays and the answer can be repeated.
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _saveFailed = true;
+        });
+      }
+      return;
+    }
+    try {
+      progress.bump();
+    } on StateError {
+      // The app is closing; the answer is already saved.
+    }
+    if (!mounted) return;
+    setState(_advance);
   }
 
   @override
@@ -341,25 +377,49 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
                 ),
               ),
             )
-          : _body(context, widget.queue[_index], language),
+          : KeyedSubtree(
+              key: ValueKey(widget.queue[_index]),
+              child: _body(context, widget.queue[_index], language),
+            ),
     );
   }
 
   Widget _body(BuildContext context, String id, String language) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final record = ref.watch(hadithRecordProvider(id)).asData?.value;
+    final async = ref.watch(hadithRecordProvider(id));
+    if (async.isLoading && !async.hasValue) {
+      return const Center(
+        child: CircularProgressIndicator(key: Key('hadith-recall-loading')),
+      );
+    }
+    final record = async.asData?.value;
     if (record == null) {
-      // A hadith that is no longer installed cannot be tested; skip it.
+      // Either the hadith could not be read, or it is no longer installed
+      // (its book was removed). Neither can be tested; it can be skipped.
+      final failed = async.hasError;
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(l10n.hadithNotAvailable, textAlign: TextAlign.center),
+              Text(
+                failed ? l10n.hadithRecallLoadFailed : l10n.hadithNotAvailable,
+                key: Key(
+                  failed ? 'hadith-recall-error' : 'hadith-recall-unavailable',
+                ),
+                textAlign: TextAlign.center,
+              ),
+              if (failed)
+                TextButton(
+                  key: const Key('hadith-recall-retry'),
+                  onPressed: () => ref.invalidate(hadithRecordProvider(id)),
+                  child: Text(l10n.hadithRecallRetry),
+                ),
               TextButton(
-                onPressed: () => setState(() => _index++),
+                key: const Key('hadith-recall-skip'),
+                onPressed: () => setState(_advance),
                 child: Text(l10n.hadithNext),
               ),
             ],
@@ -407,12 +467,25 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
+            if (_saveFailed)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  l10n.hadithRecallSaveFailed,
+                  key: const Key('hadith-recall-save-failed'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
             Row(
               children: [
                 Expanded(
                   child: OutlinedButton(
                     key: const Key('hadith-recall-forgot'),
-                    onPressed: () => _answer(id, remembered: false),
+                    onPressed: _saving
+                        ? null
+                        : () => _answer(id, remembered: false),
                     child: Text(l10n.hadithRecallForgot),
                   ),
                 ),
@@ -420,7 +493,9 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
                 Expanded(
                   child: FilledButton(
                     key: const Key('hadith-recall-remembered'),
-                    onPressed: () => _answer(id, remembered: true),
+                    onPressed: _saving
+                        ? null
+                        : () => _answer(id, remembered: true),
                     child: Text(l10n.hadithRecallRemembered),
                   ),
                 ),

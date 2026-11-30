@@ -36,3 +36,14 @@ bool hadithIsDue(DateTime? due, DateTime now) {
   final today = DateTime.utc(now.year, now.month, now.day);
   return !DateTime.utc(due.year, due.month, due.day).isAfter(today);
 }
+
+/// A review date is a calendar day, kept as that day at midnight UTC. This
+/// turns any moment into such a value for the day it falls on where it is.
+DateTime hadithStoredDay(DateTime moment) =>
+    DateTime.utc(moment.year, moment.month, moment.day);
+
+/// The calendar day to show for a stored review date. The stored value is
+/// midnight UTC, so converting it to local time would show the previous day in
+/// every zone west of Greenwich; the year, month and day are what count.
+DateTime hadithShownDay(DateTime stored) =>
+    DateTime(stored.year, stored.month, stored.day);

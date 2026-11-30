@@ -4,14 +4,13 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show AppLifecycleListener, BuildContext;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/storage_providers.dart';
 import '../domain/hadith_day.dart';
 import '../domain/hadith_records.dart';
-import '../domain/hadith_review.dart';
 import 'hadith_repository.dart';
 import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
@@ -336,10 +335,54 @@ final hadithDayCandidatesProvider = FutureProvider.autoDispose<List<String>>((
   return ids.toList()..sort();
 });
 
+/// The clock the learning features use. Tests replace it.
+final hadithClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+/// Today's calendar date on this device, as local midnight. It changes by
+/// itself at midnight while the app stays open, and is checked again when the
+/// app comes back to the front (a long sleep, or a new time zone), so the
+/// hadith of the day, the review count and the learning page all move to the
+/// new day together.
+final hadithTodayProvider = NotifierProvider<HadithToday, DateTime>(
+  HadithToday.new,
+);
+
+class HadithToday extends Notifier<DateTime> {
+  Timer? _timer;
+
+  @override
+  DateTime build() {
+    final clock = ref.watch(hadithClockProvider);
+    final lifecycle = AppLifecycleListener(onResume: refresh);
+    ref.onDispose(() {
+      lifecycle.dispose();
+      _timer?.cancel();
+    });
+    final now = clock();
+    _arm(now);
+    return hadithCalendarDay(now);
+  }
+
+  /// Looks at the clock again. Safe to call at any time.
+  void refresh() {
+    final now = ref.read(hadithClockProvider)();
+    _arm(now);
+    final today = hadithCalendarDay(now);
+    if (today != state) state = today;
+  }
+
+  void _arm(DateTime now) {
+    _timer?.cancel();
+    _timer = Timer(hadithUntilNextDay(now), refresh);
+  }
+}
+
 /// The id of today's hadith, or null when no book is installed.
 final hadithOfTheDayProvider = FutureProvider.autoDispose<String?>((ref) async {
   final ids = await ref.watch(hadithDayCandidatesProvider.future);
-  return hadithOfTheDay(DateTime.now(), ids);
+  return hadithOfTheDay(ref.watch(hadithTodayProvider), ids);
 });
 
 /// The user's reading and memorization at a glance.
@@ -383,7 +426,7 @@ final hadithLearningProvider = FutureProvider.autoDispose<HadithLearning>((
       read: [],
     );
   }
-  final now = DateTime.now();
+  final now = ref.watch(hadithTodayProvider);
   return HadithLearning(
     due: await store.dueForReview(now),
     planned: await store.memorizationList({HadithMemorization.planned}),
@@ -397,12 +440,9 @@ final hadithLearningProvider = FutureProvider.autoDispose<HadithLearning>((
 final hadithDueCountProvider = FutureProvider.autoDispose<int>((ref) async {
   ref.watch(hadithProgressVersionProvider);
   final store = await ref.watch(hadithProgressStoreProvider.future);
-  return (await store?.dueForReview(DateTime.now()))?.length ?? 0;
+  return (await store?.dueForReview(ref.watch(hadithTodayProvider)))?.length ??
+      0;
 });
-
-/// Whether review is due on [progress] today.
-bool hadithDueToday(HadithProgress progress) =>
-    hadithIsDue(progress.reviewAt, DateTime.now());
 
 // ------------------------------------------------------------ cross-section
 

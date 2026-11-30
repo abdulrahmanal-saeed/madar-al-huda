@@ -45,11 +45,30 @@ Future<void> _userV1(DatabaseExecutor db) async {
   }
 }
 
-/// Adds the spaced-review level. Existing rows keep every value.
-Future<void> _userV2(DatabaseExecutor db) => db.execute(
-  'ALTER TABLE hadith_user_progress '
-  'ADD COLUMN review_level INTEGER NOT NULL DEFAULT 0',
-);
+/// Adds the spaced-review level, and puts hadiths that were already being
+/// learned or memorized into the review schedule: version 1 could save such a
+/// hadith with no review date, which would never come up for review. A review
+/// date that already exists is kept as it is, and so is every other value.
+/// Learning hadiths are due tomorrow (level 0); memorized ones in a week
+/// (level 2), so a long list does not all fall due on one day.
+Future<void> _userV2(DatabaseExecutor db) async {
+  await db.execute(
+    'ALTER TABLE hadith_user_progress '
+    'ADD COLUMN review_level INTEGER NOT NULL DEFAULT 0',
+  );
+  const day = "strftime('%Y-%m-%dT00:00:00.000Z', 'now', '+1 day')";
+  const week = "strftime('%Y-%m-%dT00:00:00.000Z', 'now', '+7 days')";
+  await db.execute(
+    'UPDATE hadith_user_progress SET review_level = 0, review_at = $day '
+    "WHERE memorization_status = 'learning' "
+    "AND (review_at IS NULL OR review_at = '')",
+  );
+  await db.execute(
+    'UPDATE hadith_user_progress SET review_level = 2, review_at = $week '
+    "WHERE memorization_status = 'memorized' "
+    "AND (review_at IS NULL OR review_at = '')",
+  );
+}
 
 enum HadithReadStatus { unread, read }
 
@@ -268,8 +287,10 @@ class HadithUserStore implements HadithProgressStore {
     final level = status == HadithMemorization.memorized ? 2 : 0;
     final due = switch (status) {
       HadithMemorization.none || HadithMemorization.planned => null,
-      HadithMemorization.learning => reviewAt ?? dueAfter(0, at),
-      HadithMemorization.memorized => reviewAt ?? dueAfter(level, at),
+      HadithMemorization.learning =>
+        reviewAt == null ? dueAfter(0, at) : hadithStoredDay(reviewAt),
+      HadithMemorization.memorized =>
+        reviewAt == null ? dueAfter(level, at) : hadithStoredDay(reviewAt),
     };
     return _upsert(_db, stableId, {
       'memorization_status': status.name,

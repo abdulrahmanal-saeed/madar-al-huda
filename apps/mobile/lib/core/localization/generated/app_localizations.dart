@@ -4484,6 +4484,24 @@ abstract class AppLocalizations {
   /// **'This hadith is not available on this device.'**
   String get hadithNotAvailable;
 
+  /// Saving a review result failed; the same hadith stays on screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer could not be saved. Please try again.'**
+  String get hadithRecallSaveFailed;
+
+  /// Reading an installed hadith failed during recall.
+  ///
+  /// In en, this message translates to:
+  /// **'This hadith could not be opened.'**
+  String get hadithRecallLoadFailed;
+
+  /// Retry loading a hadith in recall.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get hadithRecallRetry;
+
   /// Opens the full hadith from another section.
   ///
   /// In en, this message translates to:

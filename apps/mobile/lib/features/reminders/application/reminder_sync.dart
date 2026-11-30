@@ -61,8 +61,12 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         final at = _plannedAt;
         final now = DateTime.now();
         if (at != null &&
-            (now.difference(at) > _renewAfter ||
-                _plannedOffset != now.timeZoneOffset)) {
+            reminderPlanIsStale(
+              plannedAt: at,
+              plannedOffset: _plannedOffset,
+              now: now,
+              renewAfter: _renewAfter,
+            )) {
           _planned = null;
           if (mounted) setState(() {});
         }
@@ -254,6 +258,22 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     return widget.child;
   }
 }
+
+/// Whether reminders planned at [plannedAt] should be planned again at [now]:
+/// a long time has passed, the time zone changed, or the calendar date is a
+/// new one (so the hadith of the day and the days ahead follow the same date
+/// as the home card).
+bool reminderPlanIsStale({
+  required DateTime plannedAt,
+  required Duration? plannedOffset,
+  required DateTime now,
+  required Duration renewAfter,
+}) =>
+    now.difference(plannedAt) > renewAfter ||
+    plannedOffset != now.timeZoneOffset ||
+    now.year != plannedAt.year ||
+    now.month != plannedAt.month ||
+    now.day != plannedAt.day;
 
 /// Verses on prayer shown in prayer notifications: (surah, first, last).
 const prayerVerseRefs = [

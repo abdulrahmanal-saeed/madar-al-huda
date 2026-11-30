@@ -305,6 +305,32 @@ void main() {
       }
     });
 
+    test('follows the device calendar when the plan is in another zone', () {
+      // Dubai is ahead of Los Angeles: 08:30 on 5 December in Dubai is the
+      // evening of 4 December on a phone set to Los Angeles, where the home
+      // card still shows the hadith of the 4th.
+      final reminders = planReminders(
+        settings: const ReminderSettings(hadithOfDay: true),
+        scheduleOn: _dubai,
+        deviceZone: PrayerSchedule.zone('America/Los_Angeles'),
+        now: now,
+        texts: TestReminderTexts(),
+        duas: duas,
+        hadithIds: ids,
+        hadithTitles: titles,
+        days: 10,
+      ).where((r) => r.kind == ReminderKind.hadith);
+      expect(reminders, isNotEmpty);
+      for (final r in reminders) {
+        final onPhone = r.time.toUtc().subtract(const Duration(hours: 8));
+        final card = hadithOfTheDay(
+          DateTime(onPhone.year, onPhone.month, onPhone.day),
+          ids,
+        )!;
+        expect(Uri.parse(r.route).queryParameters['open'], card);
+      }
+    });
+
     test('nothing is planned without installed books or a readable title', () {
       const on = ReminderSettings(hadithOfDay: true);
       expect(hadithPlan(on, hadithIds: const []), isEmpty);
@@ -368,5 +394,37 @@ void main() {
       0,
     );
     expect(ReminderSettings.decode('not json').anyEnabled, isFalse);
+  });
+
+  group('when reminders are planned again', () {
+    const renew = Duration(hours: 6);
+    final planned = DateTime(2026, 12, 5, 22);
+    final offset = planned.timeZoneOffset;
+
+    bool stale(DateTime at, {Duration? plannedOffset}) => reminderPlanIsStale(
+      plannedAt: planned,
+      plannedOffset: plannedOffset ?? offset,
+      now: at,
+      renewAfter: renew,
+    );
+
+    test('not within the same day', () {
+      expect(stale(DateTime(2026, 12, 5, 23, 30)), isFalse);
+    });
+
+    test('after midnight, even a few minutes after', () {
+      expect(stale(DateTime(2026, 12, 6, 0, 5)), isTrue);
+    });
+
+    test('after a long time or when the time zone offset changed', () {
+      expect(stale(planned.add(const Duration(hours: 7))), isTrue);
+      expect(
+        stale(
+          DateTime(2026, 12, 5, 23),
+          plannedOffset: offset + const Duration(hours: 3),
+        ),
+        isTrue,
+      );
+    });
   });
 }

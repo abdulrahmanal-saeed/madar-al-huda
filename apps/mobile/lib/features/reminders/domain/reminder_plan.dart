@@ -365,8 +365,15 @@ List<PlannedReminder> planReminders({
     if (settings.hadithOfDay &&
         hadithIds.isNotEmpty &&
         !_quiet(8 * 60 + 30, settings)) {
-      // The same hadith the home page shows for this day.
-      final id = hadithOfTheDay(date, hadithIds);
+      // The hadith the home page shows at the moment the notification
+      // arrives: the page follows the device's calendar, while this plan may
+      // be laid out in the prayer place's time zone, so the fire time is
+      // read on the device's calendar.
+      final fires = tz.TZDateTime.from(
+        clock(8 * 60 + 30),
+        deviceZone ?? tz.local,
+      );
+      final id = hadithOfTheDay(fires, hadithIds);
       final title = id == null ? null : hadithTitles[id];
       if (id != null && title != null && title.isNotEmpty) {
         add(

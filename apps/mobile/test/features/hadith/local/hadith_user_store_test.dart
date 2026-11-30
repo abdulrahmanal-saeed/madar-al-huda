@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
+import 'package:madar_al_huda/features/hadith/domain/hadith_review.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fixtures.dart';
@@ -125,6 +126,183 @@ void main() {
       await user.close();
     },
   );
+
+  group('upgrading a real version 1 database to the review schedule', () {
+    Future<String> makeV1() async {
+      final path = '${folder.path}/user.sqlite';
+      final old = await factory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await hadithUserMigrations.first(db);
+            Future<void> row(
+              String id, {
+              int favorite = 0,
+              int bookmarked = 0,
+              String read = 'unread',
+              String memo = 'none',
+              String? reviewAt,
+              String? lastRead,
+            }) => db.insert('hadith_user_progress', {
+              'stable_id': id,
+              'favorite': favorite,
+              'bookmarked': bookmarked,
+              'read_status': read,
+              'memorization_status': memo,
+              'last_read_at': lastRead,
+              'review_at': reviewAt,
+              'updated_at': '2026-11-20T08:00:00.000Z',
+            });
+            // Version 1 let a hadith be saved as learning or memorized with no
+            // review date at all.
+            await row('hadeethenc:1', memo: 'learning', favorite: 1);
+            await row(
+              'hadeethenc:2',
+              memo: 'memorized',
+              read: 'read',
+              lastRead: '2026-11-21T10:00:00.000Z',
+            );
+            await row(
+              'hadeethenc:3',
+              memo: 'learning',
+              reviewAt: '2026-12-02T00:00:00.000Z',
+              bookmarked: 1,
+            );
+            await row(
+              'hadeethenc:4',
+              memo: 'memorized',
+              reviewAt: '2026-11-25T00:00:00.000Z',
+            );
+            await row('mh:5', memo: 'planned', favorite: 1);
+            await row('mh:6', memo: 'learning', reviewAt: '');
+            await row('mh:7', favorite: 1, bookmarked: 1, read: 'read');
+            await db.insert('hadith_reading_positions', {
+              'book_id': 'nawawi-40',
+              'stable_id': 'mh:7',
+              'entry_id': 'e7',
+              'updated_at': '2026-11-22T09:00:00.000Z',
+            });
+            await db.insert('hadith_user_meta', {
+              'key': 'legacy_favorites_synced',
+              'value': '2026-11-20T08:00:00.000Z',
+            });
+          },
+        ),
+      );
+      await old.close();
+      return path;
+    }
+
+    String day(int plusDays) {
+      final now = DateTime.now().toUtc();
+      return DateTime.utc(
+        now.year,
+        now.month,
+        now.day + plusDays,
+      ).toIso8601String();
+    }
+
+    test(
+      'hadiths that were being learned or memorized join the review',
+      () async {
+        final user = await HadithUserStore.open(factory, await makeV1());
+        final learning = await user.progress('hadeethenc:1');
+        expect(learning.memorization, HadithMemorization.learning);
+        expect(learning.reviewLevel, 0);
+        expect(learning.reviewAt!.toIso8601String(), day(1));
+        final memorized = await user.progress('hadeethenc:2');
+        expect(memorized.memorization, HadithMemorization.memorized);
+        expect(memorized.reviewLevel, 2);
+        expect(memorized.reviewAt!.toIso8601String(), day(7));
+        // An empty date counts as no date.
+        expect(
+          (await user.progress('mh:6')).reviewAt!.toIso8601String(),
+          day(1),
+        );
+        // They really come up: tomorrow the learning ones are due, in a week
+        // the memorized one, and not before.
+        final tomorrow = DateTime.now().add(const Duration(days: 1));
+        final dueTomorrow = (await user.dueForReview(tomorrow))
+            .map((p) => p.stableId)
+            .toSet();
+        expect(dueTomorrow, containsAll(['hadeethenc:1', 'mh:6']));
+        expect(dueTomorrow, isNot(contains('hadeethenc:2')));
+        final inAWeek = (await user.dueForReview(
+          DateTime.now().add(const Duration(days: 7)),
+        )).map((p) => p.stableId).toSet();
+        expect(inAWeek, contains('hadeethenc:2'));
+        await user.close();
+      },
+    );
+
+    test('everything else is kept exactly as it was', () async {
+      final user = await HadithUserStore.open(factory, await makeV1());
+      // A review date that already existed is untouched.
+      final dated = await user.progress('hadeethenc:3');
+      expect(dated.reviewAt, DateTime.utc(2026, 12, 2));
+      expect(dated.bookmarked, isTrue);
+      expect(dated.memorization, HadithMemorization.learning);
+      expect(
+        (await user.progress('hadeethenc:4')).reviewAt,
+        DateTime.utc(2026, 11, 25),
+      );
+      // Planned hadiths and plain favorites are not scheduled.
+      final planned = await user.progress('mh:5');
+      expect(planned.memorization, HadithMemorization.planned);
+      expect(planned.reviewAt, isNull);
+      expect(planned.favorite, isTrue);
+      final plain = await user.progress('mh:7');
+      expect(plain.favorite, isTrue);
+      expect(plain.bookmarked, isTrue);
+      expect(plain.read, HadithReadStatus.read);
+      expect(plain.memorization, HadithMemorization.none);
+      expect(plain.reviewAt, isNull);
+      // Favorites, reading status, reading position and the sync marker.
+      expect((await user.favorites()).map((p) => p.stableId).toSet(), {
+        'hadeethenc:1',
+        'mh:5',
+        'mh:7',
+      });
+      expect((await user.progress('hadeethenc:2')).read, HadithReadStatus.read);
+      expect(
+        (await user.progress('hadeethenc:2')).lastReadAt,
+        DateTime.utc(2026, 11, 21, 10),
+      );
+      expect((await user.readingPosition('nawawi-40'))!.stableId, 'mh:7');
+      expect(await user.legacyFavoritesSyncedAt, isNotNull);
+      await user.close();
+    });
+
+    test('opening it again changes nothing', () async {
+      final path = await makeV1();
+      final first = await HadithUserStore.open(factory, path);
+      final before = await first.progress('hadeethenc:1');
+      await first.close();
+      final second = await HadithUserStore.open(factory, path);
+      final after = await second.progress('hadeethenc:1');
+      expect(after.reviewAt, before.reviewAt);
+      expect(after.reviewLevel, before.reviewLevel);
+      await second.close();
+    });
+
+    test('a review date is a calendar day, whatever the zone', () async {
+      final user = await HadithUserStore.open(
+        factory,
+        '${folder.path}/day.sqlite',
+      );
+      // Late evening on the 5th, local time: the review is for the 5th.
+      await user.setMemorization(
+        'mh:late',
+        HadithMemorization.learning,
+        reviewAt: DateTime(2026, 12, 5, 23, 30),
+      );
+      final stored = (await user.progress('mh:late')).reviewAt!;
+      expect(stored, DateTime.utc(2026, 12, 5));
+      expect(hadithShownDay(stored), DateTime(2026, 12, 5));
+      await user.close();
+    });
+  });
 
   test('memorizing schedules reviews, and recalling moves them', () async {
     final user = await open();

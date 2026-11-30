@@ -76,6 +76,153 @@ void main() {
     });
   });
 
+  group('hadith of the day: whole cycles (regression for the swap bug)', () {
+    // A catalog of n hadiths; every size the owner may reach, small to large.
+    List<String> catalog(int n) => [for (var i = 0; i < n; i++) 'mh:$i'];
+
+    test('the cycle that began on 2028-08-24 with 42 hadiths shows all 42', () {
+      final firstDay = civilDayNumber(DateTime.utc(2028, 8, 24));
+      // Walk back to the start of the cycle that holds that day.
+      final start = firstDay - firstDay % 42;
+      final shown = {
+        for (var d = 0; d < 42; d++) hadithDayIndex(start + d, 42),
+      };
+      expect(shown, hasLength(42));
+    });
+
+    for (final n in [2, 3, 4, 5, 7, 42, 100, 365, 1000, 5000]) {
+      test('$n hadiths: every cycle shows each one once, none twice running, '
+          'across years and boundaries', () {
+        // About 40 cycles (at least 5 years of days for a small n), starting
+        // at different days so boundaries fall everywhere.
+        final cycles = n <= 100 ? 40 : 12;
+        final firstNumber = civilDayNumber(DateTime.utc(2026, 12, 1));
+        final start = firstNumber - firstNumber % n;
+        int? previous;
+        for (var c = 0; c < cycles; c++) {
+          final seen = <int>{};
+          for (var d = 0; d < n; d++) {
+            final index = hadithDayIndex(start + c * n + d, n);
+            expect(index, inInclusiveRange(0, n - 1));
+            expect(
+              seen.add(index),
+              isTrue,
+              reason: 'n=$n cycle=$c day=$d repeated $index',
+            );
+            if (previous != null) {
+              expect(
+                index,
+                isNot(previous),
+                reason: 'n=$n cycle=$c day=$d same as the day before',
+              );
+            }
+            previous = index;
+          }
+          expect(seen, hasLength(n));
+        }
+      });
+    }
+
+    test('consecutive days differ for many sizes and 12 years of days', () {
+      for (var n = 2; n <= 60; n++) {
+        var previous = hadithDayIndex(20000, n);
+        for (var number = 20001; number < 20000 + 4400; number++) {
+          final index = hadithDayIndex(number, n);
+          expect(index, isNot(previous), reason: 'n=$n day=$number');
+          previous = index;
+        }
+      }
+    });
+
+    test('the same date and ids give the same hadith, in any input order', () {
+      final ids = catalog(57);
+      final reversed = ids.reversed.toList();
+      for (var d = 0; d < 400; d++) {
+        final day = DateTime.utc(2027, 1, 1 + d);
+        expect(hadithOfTheDay(day, reversed), hadithOfTheDay(day, ids));
+      }
+    });
+
+    test(
+      'installing or removing a book still gives a hadith from the list',
+      () {
+        final base = catalog(42);
+        final more = [...base, ...catalog(300).map((e) => 'x$e')];
+        for (var d = 0; d < 300; d++) {
+          final day = DateTime.utc(2027, 3, 1 + d);
+          expect(base, contains(hadithOfTheDay(day, base)));
+          expect(more, contains(hadithOfTheDay(day, more)));
+        }
+        expect(hadithOfTheDay(DateTime.utc(2027, 3, 1), const []), isNull);
+      },
+    );
+
+    test(
+      'a large catalog is cheap: a whole cycle of 50 000 is one shuffle',
+      () {
+        final clock = Stopwatch()..start();
+        final seen = <int>{};
+        final start = civilDayNumber(DateTime.utc(2027, 1, 1));
+        final base = start - start % 50000;
+        for (var d = 0; d < 50000; d++) {
+          seen.add(hadithDayIndex(base + d, 50000));
+        }
+        clock.stop();
+        expect(seen, hasLength(50000));
+        expect(clock.elapsedMilliseconds, lessThan(5000));
+      },
+    );
+
+    test('values are pinned so a phone and the web build agree', () {
+      // These numbers come from the generator itself; they only change if its
+      // maths changes, which would make two devices disagree.
+      final picks = [for (var d = 0; d < 6; d++) hadithDayIndex(20800 + d, 42)];
+      expect(picks, _pinned42);
+    });
+  });
+
+  group('calendar days', () {
+    test('a stored review date shows as the same calendar day anywhere', () {
+      // Midnight UTC converted to local time is the evening before in every
+      // zone west of Greenwich; the shown day must not move.
+      final stored = DateTime.utc(2026, 12, 5);
+      expect(hadithShownDay(stored), DateTime(2026, 12, 5));
+      expect(hadithShownDay(stored).hour, 0);
+      expect(hadithStoredDay(DateTime(2026, 12, 5, 23, 59)), stored);
+      expect(hadithStoredDay(DateTime(2026, 12, 5, 0, 1)), stored);
+      expect(
+        hadithShownDay(hadithStoredDay(DateTime(2026, 12, 5, 23, 59))),
+        DateTime(2026, 12, 5),
+      );
+    });
+
+    test('the day starts at local midnight and lasts until the next', () {
+      expect(
+        hadithCalendarDay(DateTime(2026, 12, 5, 23, 59, 59)),
+        DateTime(2026, 12, 5),
+      );
+      expect(
+        hadithCalendarDay(DateTime(2026, 12, 6, 0, 0, 1)),
+        DateTime(2026, 12, 6),
+      );
+      expect(
+        hadithUntilNextDay(DateTime(2026, 12, 5, 23, 59, 30)),
+        const Duration(seconds: 31),
+      );
+      expect(
+        hadithUntilNextDay(DateTime(2026, 12, 5)),
+        const Duration(hours: 24, seconds: 1),
+      );
+      // The real length of the day, including a 23 or 25 hour day when the
+      // clocks change (run with a time zone that has one to see it).
+      final spring = DateTime(2026, 3, 8);
+      expect(
+        hadithUntilNextDay(spring),
+        DateTime(2026, 3, 9).difference(spring) + const Duration(seconds: 1),
+      );
+    });
+  });
+
   group('spaced review', () {
     final now = DateTime.utc(2026, 12, 1, 9);
 
@@ -111,3 +258,5 @@ void main() {
     });
   });
 }
+
+const _pinned42 = <int>[24, 8, 17, 36, 11, 4];
