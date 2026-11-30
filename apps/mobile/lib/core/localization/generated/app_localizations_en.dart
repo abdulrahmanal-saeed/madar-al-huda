@@ -2200,4 +2200,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String recitationResumeTime(String surah, String time) {
     return 'Continue $surah from $time';
   }
+
+  @override
+  String iqamaOf(String prayer) {
+    return '$prayer iqama';
+  }
+
+  @override
+  String iqamaIn(String time) {
+    return 'Iqama in $time';
+  }
+
+  @override
+  String iqamaAt(String time) {
+    return 'Iqama $time';
+  }
+
+  @override
+  String get iqamaSettingsTitle => 'Time between adhan and iqama';
+
+  @override
+  String get iqamaSettingsHint =>
+      'Defaults follow your country; change any prayer. Friday prayer has no iqama countdown.';
+
+  @override
+  String iqamaMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get iqamaNone => 'No iqama';
+
+  @override
+  String get iqamaReset => 'Restore defaults';
+
+  @override
+  String get remindersBeforeIqama => 'Before the iqama';
+
+  @override
+  String get remindersBeforeIqamaSubtitle => '2 minutes before';
+
+  @override
+  String reminderIqamaTitle(String prayer) {
+    return '$prayer iqama in 2 minutes';
+  }
+
+  @override
+  String get reminderIqamaBody => 'Get ready for the prayer';
 }

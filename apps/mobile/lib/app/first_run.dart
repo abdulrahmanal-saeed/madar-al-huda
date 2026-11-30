@@ -54,6 +54,7 @@ final List<_ReminderSwitch> _reminders = [
     value: (s) => s.beforePrayer,
     apply: (s, on) => s.copyWith(beforePrayer: on),
   ),
+  (value: (s) => s.beforeIqama, apply: (s, on) => s.copyWith(beforeIqama: on)),
   (
     value: (s) => s.prayerStatus,
     apply: (s, on) => s.copyWith(prayerStatus: on),

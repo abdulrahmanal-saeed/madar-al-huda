@@ -98,6 +98,13 @@ class ReminderSettingsSections extends StatelessWidget {
             value: settings.beforePrayer,
             apply: (on) => settings.copyWith(beforePrayer: on),
           ),
+          toggle(
+            key: const ValueKey('reminder-before-iqama'),
+            title: l10n.remindersBeforeIqama,
+            subtitle: l10n.remindersBeforeIqamaSubtitle,
+            value: settings.beforeIqama,
+            apply: (on) => settings.copyWith(beforeIqama: on),
+          ),
         ]),
         section(l10n.remindersAdhkarSection, [
           toggle(

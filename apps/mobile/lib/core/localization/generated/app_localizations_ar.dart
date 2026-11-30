@@ -2190,4 +2190,51 @@ class AppLocalizationsAr extends AppLocalizations {
   String recitationResumeTime(String surah, String time) {
     return 'أكمل سورة $surah من $time';
   }
+
+  @override
+  String iqamaOf(String prayer) {
+    return 'إقامة $prayer';
+  }
+
+  @override
+  String iqamaIn(String time) {
+    return 'الإقامة بعد $time';
+  }
+
+  @override
+  String iqamaAt(String time) {
+    return 'الإقامة $time';
+  }
+
+  @override
+  String get iqamaSettingsTitle => 'الفرق بين الأذان والإقامة';
+
+  @override
+  String get iqamaSettingsHint =>
+      'القيم الافتراضية حسب بلدك، ويمكنك تعديل كل صلاة. صلاة الجمعة بلا عدّاد إقامة.';
+
+  @override
+  String iqamaMinutes(String minutes) {
+    return '$minutes دقيقة';
+  }
+
+  @override
+  String get iqamaNone => 'بلا إقامة';
+
+  @override
+  String get iqamaReset => 'استعادة القيم الافتراضية';
+
+  @override
+  String get remindersBeforeIqama => 'قبل الإقامة';
+
+  @override
+  String get remindersBeforeIqamaSubtitle => 'قبلها بدقيقتين';
+
+  @override
+  String reminderIqamaTitle(String prayer) {
+    return 'إقامة $prayer بعد دقيقتين';
+  }
+
+  @override
+  String get reminderIqamaBody => 'استعد للصلاة';
 }

@@ -13,6 +13,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../reminders/application/reminder_settings_controller.dart';
 import '../../reminders/data/reminder_scheduler.dart';
 import '../../worship/application/worship_location.dart';
+import '../domain/iqama.dart';
 import '../domain/prayer_schedule.dart';
 import '../presentation/next_prayer_card.dart' show prayerName;
 import 'prayer_preferences.dart';
@@ -87,24 +88,39 @@ final class HomePrayerWidget implements PrayerWidget {
 }
 
 /// The next prayers from [now]: the rest of today and all of tomorrow.
+/// With [offsets], each prayer's iqama follows it as its own entry, so the
+/// widget counts down to the iqama once the adhan has been called.
 List<WidgetPrayer> upcomingPrayers({
   required PrayerSchedule Function(DateTime day) scheduleOn,
   required DateTime now,
   required AppLocalizations l10n,
   required String language,
+  IqamaOffsets? offsets,
 }) {
   final time = DateFormat.jm(language);
   final today = scheduleOn(now);
   final tomorrow = scheduleOn(now.add(const Duration(days: 1)));
-  return [
+  final entries = <WidgetPrayer>[
     for (final event in [...today.today, ...tomorrow.today])
-      if (event.slot != PrayerSlot.sunrise && event.time.isAfter(now))
+      if (event.slot != PrayerSlot.sunrise) ...[
         (
           name: prayerName(event.slot, l10n),
           time: time.format(event.time),
           at: event.time,
         ),
+        if (offsets != null)
+          if (iqamaTime(event, offsets) case final iqama?)
+            (
+              name: l10n.iqamaOf(prayerName(event.slot, l10n)),
+              time: time.format(iqama),
+              at: iqama,
+            ),
+      ],
   ];
+  return [
+    for (final entry in entries)
+      if (entry.at.isAfter(now)) entry,
+  ]..sort((a, b) => a.at.compareTo(b.at));
 }
 
 /// Keeps the widget's prayers current with the location, Asr method and
@@ -149,6 +165,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
     final location = ref.watch(worshipLocationProvider);
     final prayerPlace = ref.watch(prayerPlaceProvider);
     final hanafi = ref.watch(hanafiAsrProvider);
+    final offsets = ref.watch(iqamaOffsetsProvider);
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final scheme = Theme.of(context).colorScheme;
@@ -168,6 +185,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
       prayerPlace?.timeZone,
       prayerPlace?.method.name,
       hanafi,
+      offsets,
       enabled,
       language,
       place,
@@ -188,6 +206,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
                 now: DateTime.now(),
                 l10n: l10n,
                 language: language,
+                offsets: offsets,
               );
         try {
           if (widgetTarget is HomePrayerWidget) {
@@ -238,13 +257,22 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
                     'label': civilHijriDate(day, language) ?? '',
                   },
             ],
+            // Each iqama is its own entry after its prayer, so the notice
+            // counts down to it between the adhan and the iqama.
             'prayers': [
-              for (final prayer in statusPrayers)
+              for (final prayer in statusPrayers) ...[
                 {
                   'label': prayerName(prayer.slot, l10n),
                   'time': clock.format(prayer.time),
                   'at': prayer.time.millisecondsSinceEpoch,
                 },
+                if (iqamaTime(prayer, offsets) case final iqama?)
+                  {
+                    'label': l10n.iqamaOf(prayerName(prayer.slot, l10n)),
+                    'time': clock.format(iqama),
+                    'at': iqama.millisecondsSinceEpoch,
+                  },
+              ],
             ],
           });
         } on Object catch (error, stack) {

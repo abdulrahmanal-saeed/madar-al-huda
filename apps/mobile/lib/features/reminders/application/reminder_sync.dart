@@ -98,6 +98,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     final settings = ref.watch(reminderSettingsProvider);
     final place = ref.watch(prayerPlaceProvider);
     final hanafi = ref.watch(hanafiAsrProvider);
+    final iqama = ref.watch(iqamaOffsetsProvider);
     // Prayer notifications show a verse too, so they need the Mushaf text.
     final edition =
         settings.dailyDua ||
@@ -128,6 +129,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
       place?.timeZone,
       place?.method.name,
       hanafi,
+      iqama,
       language,
       edition != null,
       '$dailyDuas',
@@ -170,6 +172,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
               ),
           ],
           days: 32,
+          iqama: iqama,
           duaIds: dailyDuas.map((dua) => dua.id).toList(),
           duaSounds: sounds,
           prayerVerses: edition == null
@@ -362,6 +365,10 @@ class L10nReminderTexts implements ReminderTexts {
   @override
   String beforePrayerTitle(String prayer, int minutes) =>
       l10n.reminderBeforeTitle(prayer, _number(minutes));
+  @override
+  String beforeIqamaTitle(String prayer) => l10n.reminderIqamaTitle(prayer);
+  @override
+  String get beforeIqamaBody => l10n.reminderIqamaBody;
   @override
   String afterPrayerTitle(String prayer) => l10n.reminderAfterTitle(prayer);
   @override

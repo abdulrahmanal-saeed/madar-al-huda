@@ -11,6 +11,7 @@ class ReminderSettings {
     this.prayerStatus = false,
     this.beforePrayer = false,
     this.beforePrayerMinutes = 15,
+    this.beforeIqama = false,
     this.morning = false,
     this.evening = false,
     this.afterPrayer = false,
@@ -47,6 +48,7 @@ class ReminderSettings {
       prayerStatus: flag('prayerStatus'),
       beforePrayer: flag('beforePrayer'),
       beforePrayerMinutes: number('beforePrayerMinutes', 15, 5, 60),
+      beforeIqama: flag('beforeIqama'),
       morning: flag('morning'),
       evening: flag('evening'),
       afterPrayer: flag('afterPrayer'),
@@ -82,6 +84,9 @@ class ReminderSettings {
   final bool prayerStatus;
   final bool beforePrayer;
   final int beforePrayerMinutes;
+
+  /// Two minutes before each iqama.
+  final bool beforeIqama;
   final bool morning;
   final bool evening;
   final bool afterPrayer;
@@ -114,6 +119,7 @@ class ReminderSettings {
       prayerStatus ||
       adhan ||
       beforePrayer ||
+      beforeIqama ||
       morning ||
       evening ||
       afterPrayer ||
@@ -133,6 +139,7 @@ class ReminderSettings {
     'prayerStatus': prayerStatus,
     'beforePrayer': beforePrayer,
     'beforePrayerMinutes': beforePrayerMinutes,
+    'beforeIqama': beforeIqama,
     'morning': morning,
     'evening': evening,
     'afterPrayer': afterPrayer,
@@ -158,6 +165,7 @@ class ReminderSettings {
     bool? prayerStatus,
     bool? beforePrayer,
     int? beforePrayerMinutes,
+    bool? beforeIqama,
     bool? morning,
     bool? evening,
     bool? afterPrayer,
@@ -177,6 +185,7 @@ class ReminderSettings {
     prayerStatus: prayerStatus ?? this.prayerStatus,
     beforePrayer: beforePrayer ?? this.beforePrayer,
     beforePrayerMinutes: beforePrayerMinutes ?? this.beforePrayerMinutes,
+    beforeIqama: beforeIqama ?? this.beforeIqama,
     morning: morning ?? this.morning,
     evening: evening ?? this.evening,
     afterPrayer: afterPrayer ?? this.afterPrayer,

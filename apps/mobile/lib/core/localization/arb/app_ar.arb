@@ -646,5 +646,17 @@
   "namesImpact": "أثر الإيمان بالاسم",
   "namesDua": "الدعاء",
   "recitationResumeVerse": "أكمل سورة {surah} من الآية {ayah}",
-  "recitationResumeTime": "أكمل سورة {surah} من {time}"
+  "recitationResumeTime": "أكمل سورة {surah} من {time}",
+  "iqamaOf": "إقامة {prayer}",
+  "iqamaIn": "الإقامة بعد {time}",
+  "iqamaAt": "الإقامة {time}",
+  "iqamaSettingsTitle": "الفرق بين الأذان والإقامة",
+  "iqamaSettingsHint": "القيم الافتراضية حسب بلدك، ويمكنك تعديل كل صلاة. صلاة الجمعة بلا عدّاد إقامة.",
+  "iqamaMinutes": "{minutes} دقيقة",
+  "iqamaNone": "بلا إقامة",
+  "iqamaReset": "استعادة القيم الافتراضية",
+  "remindersBeforeIqama": "قبل الإقامة",
+  "remindersBeforeIqamaSubtitle": "قبلها بدقيقتين",
+  "reminderIqamaTitle": "إقامة {prayer} بعد دقيقتين",
+  "reminderIqamaBody": "استعد للصلاة"
 }
