@@ -1,0 +1,184 @@
+name: Deploy the website (Flutter web app) to Hostinger
+
+# The website at https://quran.abdulrahmanalsaeed.com/ is the app itself,
+# built for the web. It is staged in public_html/web-app/ and served at / by a
+# marked block in public_html/.htaccess (hosting/web-app/root.htaccess); the
+# admin, stories, privacy, download and .well-known folders are untouched.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/lib/**'
+      - 'apps/mobile/web/**'
+      - 'apps/mobile/assets/**'
+      - 'apps/mobile/pubspec.yaml'
+      - 'apps/mobile/pubspec.lock'
+      - 'apps/mobile/l10n.yaml'
+      - 'hosting/web-app/**'
+      - '.github/workflows/web-app-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Shares the admin deployment's lock, so the two never write at once.
+concurrency:
+  group: madar-hostinger-admin-production
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.50.0'
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies (lockfile enforced)
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+
+      - name: Build the web app
+        working-directory: apps/mobile
+        env:
+          MADAR_QURAN_API_URL: ${{ vars.MADAR_DEV_QURAN_API_URL || vars.MADAR_QURAN_API_URL }}
+          MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          build_args=(--release --base-href / --no-wasm-dry-run --dart-define=MADAR_MANAGED_RELEASE=true "--dart-define=MADAR_BUILD=${{ github.run_number }}")
+          if [[ -n "$MADAR_QURAN_API_URL" || -n "$MADAR_SUPABASE_ANON_KEY" ]]; then
+            config="$RUNNER_TEMP/madar-public-config.json"
+            python3 tool/write_quran_config.py "$config"
+            build_args+=(--dart-define-from-file="$config")
+          fi
+          flutter build web "${build_args[@]}"
+
+      - name: Stage and check the upload
+        run: |
+          set -euo pipefail
+          php hosting/tests/web_app_htaccess_test.php
+          python3 hosting/web-app/prepare_web_app.py apps/mobile/build/web "$RUNNER_TEMP/webapp"
+          php -l "$RUNNER_TEMP/webapp/install-htaccess.php"
+          du -sh "$RUNNER_TEMP/webapp/web-app"
+          tar -czf "$RUNNER_TEMP/webapp.tar.gz" -C "$RUNNER_TEMP/webapp" .
+
+      - name: Deploy over verified SSH
+        shell: bash
+        env:
+          HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          : "${HOST:?Set HOSTINGER_SSH_HOST}" "${USER:?Set HOSTINGER_SSH_USER}" "${KEY:?Set HOSTINGER_SSH_KEY}"
+          [[ "$HOST" =~ ^[a-zA-Z0-9.-]+$ && "$USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          umask 077
+          key="$RUNNER_TEMP/madar-ssh-key"
+          known="$RUNNER_TEMP/madar-known-hosts"
+          printf '%s\n' "$KEY" | tr -d '\r' > "$key"
+          unset KEY
+          chmod 600 "$key"
+          trap 'rm -f "$key" "$known"' EXIT
+          ssh-keyscan -T 15 -p 65002 -t ed25519 "$HOST" > "$known"
+          fingerprint=$(ssh-keygen -E sha256 -lf "$known" | awk '{print $2}' | sort -u)
+          test "$fingerprint" = 'SHA256:4bu/oKsT8DDL7MCC81qLK+ZdKYS8XFne24v/qd13dfs' || {
+            echo 'Hostinger SSH host fingerprint mismatch; refusing deployment.'
+            exit 1
+          }
+          opts=(-i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" -o ConnectTimeout=15)
+          target="$USER@$HOST"
+          stage=$(ssh "${opts[@]}" -p 65002 "$target" 'umask 077; mktemp -d "$HOME/.madar-deploy.XXXXXX"')
+          [[ "$stage" =~ ^/home/[a-zA-Z0-9_-]+/\.madar-deploy\.[a-zA-Z0-9]+$ ]]
+          cleanup() {
+            ssh "${opts[@]}" -p 65002 "$target" "rm -rf -- '$stage'" >/dev/null 2>&1 || true
+            rm -f "$key" "$known"
+          }
+          trap cleanup EXIT
+          scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/webapp.tar.gz" "$target:$stage/webapp.tar.gz"
+          ssh "${opts[@]}" -p 65002 "$target" bash -s -- "$stage" <<'REMOTE'
+          set -euo pipefail
+          umask 022
+          stage="$1"
+          root="$HOME/domains/quran.abdulrahmanalsaeed.com"
+          public="$root/public_html"
+          private="$root/.madar-admin"
+          app="$public/web-app"
+          htaccess="$public/.htaccess"
+          test -d "$public" && test ! -L "$public" && test ! -L "$private"
+          test ! -L "$app" && test ! -L "$htaccess"
+          if [[ -e "$app" ]]; then test -d "$app"; fi
+          if [[ -e "$htaccess" ]]; then test -f "$htaccess"; fi
+          mkdir "$stage/new"
+          tar -xzf "$stage/webapp.tar.gz" -C "$stage/new"
+          test -f "$stage/new/web-app/index.html" && test -f "$stage/new/web-app/main.dart.js"
+          test -f "$stage/new/web-app/.htaccess" && test -f "$stage/new/root.htaccess"
+          if find "$stage/new" -type l | grep -q .; then echo 'Refusing symbolic links.'; exit 1; fi
+          php -l "$stage/new/install-htaccess.php"
+          chmod -R u=rwX,go=rX "$stage/new/web-app"
+
+          mkdir -p "$private/backups"
+          backup=$(mktemp -d "$private/backups/web-app-ci.XXXXXX")
+          if [[ -f "$htaccess" ]]; then cp -p "$htaccess" "$backup/htaccess"; fi
+          moved_old=0
+          installed=0
+          htaccess_changed=0
+          rollback() {
+            rc=$?
+            trap - EXIT
+            if (( rc != 0 )); then
+              echo 'Deployment failed; restoring the previous website.'
+              if (( htaccess_changed )); then
+                if [[ -f "$backup/htaccess" ]]; then cp -p "$backup/htaccess" "$htaccess"; else rm -f "$htaccess"; fi
+              fi
+              if (( installed )); then rm -rf -- "$app"; fi
+              if (( moved_old )); then mv "$backup/web-app" "$app"; fi
+              echo "Backup directory: ${backup##*/}"
+            fi
+            exit "$rc"
+          }
+          trap rollback EXIT
+          # Swap the build in one rename; the old one stays in the backup.
+          if [[ -d "$app" ]]; then mv "$app" "$backup/web-app"; moved_old=1; fi
+          mv "$stage/new/web-app" "$app"
+          installed=1
+          result=$(php "$stage/new/install-htaccess.php" "$htaccess" "$stage/new/root.htaccess")
+          htaccess_changed=1
+          echo "Root .htaccess: $result"
+
+          site=https://quran.abdulrahmanalsaeed.com
+          page() {
+            curl -fsS --max-time 20 --retry 2 "$site$1" -o "$stage/live" -w '%{http_code} %{content_type}'
+          }
+          for path in / /home /quran /library/fiqh '/app/library'; do
+            status=$(page "$path")
+            [[ "$status" == '200 text/html'* ]] || { echo "Health check failed for $path: $status"; exit 1; }
+            grep -Fq 'flutter_bootstrap.js' "$stage/live" || { echo "Not the web app at $path"; exit 1; }
+          done
+          status=$(page /main.dart.js)
+          [[ "$status" == 200* ]] && cmp -s "$app/main.dart.js" "$stage/live"
+          status=$(page '/admin/?feed=library')
+          [[ "$status" == '200 application/json'* ]] || { echo "Admin feed broken: $status"; exit 1; }
+          status=$(page /.well-known/assetlinks.json)
+          [[ "$status" == '200 application/json'* ]] || { echo "App links broken: $status"; exit 1; }
+          if [[ -f "$public/download/index.html" ]]; then
+            page /download/ >/dev/null
+            grep -Fq 'id="hero-title"' "$stage/live" || { echo 'Download page broken'; exit 1; }
+          fi
+          echo 'Website health check passed.'
+          # Keep the three latest previous builds.
+          ls -1dt "$private/backups"/web-app-ci.* 2>/dev/null | tail -n +4 | while read -r old; do rm -rf -- "$old"; done
+          trap - EXIT
+          echo "DEPLOYMENT SUCCESSFUL. Backup: ${backup##*/}"
+          REMOTE
