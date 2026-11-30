@@ -114,6 +114,24 @@ function fiqhAdminChange(PDO $db, array $user, string $action): string
         return 'حُفظت بيانات المسودة: ' . $result['id']
             .($kind==='source'?' · المسائل المرتبطة المفحوصة: '.count($result['affectedIssues']??[]):'');
     }
+    if ($action==='fiqh_publish_bulk') {
+        if (!fiqhDirectReady($db)) throw new InvalidArgumentException('يلزم اكتمال تحديث قاعدة البيانات.');
+        if (field('fiqh_confirm') !== 'yes') throw new InvalidArgumentException('أكد النشر الجماعي أولًا.');
+        $category=field('category');
+        $items=field('bulk_scope')==='all_ready'
+            ? fiqhReadyToPublish($db,fiqhStableId($category)?$category:null)
+            : fiqhAdminBulkItems($_POST['issues'] ?? null);
+        if ($items===[]) throw new InvalidArgumentException('لا توجد مسائل جاهزة للنشر.');
+        $result=fiqhPublishBulk($db,(int)$user['id'],$items);
+        $message='نُشرت '.count($result['published']).' مسألة على التطبيق والموقع.';
+        if ($result['skipped']!==[]) {
+            $reasons=[];
+            foreach (array_slice($result['skipped'],0,10,true) as $id=>$reason) $reasons[]=$id.': '.$reason;
+            $message.=' لم تُنشر '.count($result['skipped']).': '.implode(' · ',$reasons)
+                .(count($result['skipped'])>10?' …':'');
+        }
+        return $message;
+    }
     if (in_array($action,['fiqh_publish','fiqh_archive'],true)) {
         if (!fiqhDirectReady($db)) throw new InvalidArgumentException('يلزم اكتمال تحديث قاعدة البيانات.');
         if (field('fiqh_confirm') !== 'yes') throw new InvalidArgumentException('أكد الإجراء أولًا.');
@@ -127,6 +145,23 @@ function fiqhAdminChange(PDO $db, array $user, string $action): string
         return 'تم سحب المسألة من النشر مع الاحتفاظ بالمسودة والسجل.';
     }
     throw new InvalidArgumentException('Unknown draft action');
+}
+
+/** Checked rows of the issue list, each "id|revision|event". */
+function fiqhAdminBulkItems(mixed $posted): array
+{
+    if (!is_array($posted)) return [];
+    if (count($posted) > FIQH_BULK_PUBLISH_MAX) {
+        throw new InvalidArgumentException('الحد الأقصى ' . FIQH_BULK_PUBLISH_MAX . ' مسألة في المرة.');
+    }
+    $items = [];
+    foreach ($posted as $value) {
+        if (!is_string($value) || preg_match('/^([a-z0-9][a-z0-9_-]{0,95})\|(\d{1,9})\|(\d{1,12})$/D', $value, $m) !== 1) {
+            throw new InvalidArgumentException('Invalid bulk selection');
+        }
+        $items[] = ['id' => $m[1], 'revision' => (int) $m[2], 'event' => (int) $m[3]];
+    }
+    return $items;
 }
 
 function fiqhAdminStats(PDO $db): array

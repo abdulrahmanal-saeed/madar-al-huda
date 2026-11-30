@@ -18,6 +18,7 @@ const ACTION_ROLES = [
     'fiqh_import_preview' => ['owner','reviewer','editor'],
     'fiqh_import_commit' => ['owner','reviewer','editor'],
     'fiqh_publish' => ['owner', 'reviewer'],
+    'fiqh_publish_bulk' => ['owner', 'reviewer'],
     'fiqh_archive' => ['owner', 'reviewer'],
     'article_preview' => ['owner','reviewer','editor'],
     'article_commit' => ['owner','reviewer','editor'],

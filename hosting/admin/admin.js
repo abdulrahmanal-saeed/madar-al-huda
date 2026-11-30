@@ -606,3 +606,24 @@ document.addEventListener('click', event => {
   field.scrollIntoView({block:'center'});
   field.focus();
 });
+
+// Fiqh bulk publishing: a «select all ready» toggle for the issue list.
+for (const form of document.querySelectorAll('form.fiqh-bulk')) {
+  const boxes = [...form.querySelectorAll('input[name="issues[]"]:not(:disabled)')];
+  const submit = form.querySelector('button.primary');
+  if (!boxes.length || !submit) continue;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  const label = () => {
+    const all = boxes.every((box) => box.checked);
+    toggle.textContent = all ? 'إلغاء التحديد' : `تحديد كل الجاهز (${boxes.length})`;
+  };
+  toggle.addEventListener('click', () => {
+    const all = boxes.every((box) => box.checked);
+    for (const box of boxes) box.checked = !all;
+    label();
+  });
+  for (const box of boxes) box.addEventListener('change', label);
+  label();
+  form.insertBefore(toggle, form.querySelector('.row'));
+}
