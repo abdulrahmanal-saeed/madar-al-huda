@@ -1,0 +1,221 @@
+/// One entry point for hadith content: installed packages first, the
+/// publisher's online API only for what is not installed yet.
+///
+/// The online fallback exists for the transition and for the web build,
+/// which has no local database. Once a book is installed, reading it needs
+/// no connection and no outside service. See docs/hadith/ARCHITECTURE.md.
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
+
+import '../../../core/storage/storage_providers.dart';
+import '../domain/hadith_records.dart';
+import 'hadeeth_enc.dart';
+import 'hadith_favorites.dart';
+import 'local/hadith_content_store.dart';
+import 'local/hadith_user_store.dart';
+import 'packages/hadith_package_manager.dart';
+
+/// The Madar server's list of published hadith packages.
+final hadithManifestUrl = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
+  'feed': 'hadith-manifest',
+});
+
+abstract interface class HadithRepository {
+  Future<List<HadithBookInfo>> books();
+  Future<HadithBookInfo?> book(String id);
+  Future<List<HadithChapterInfo>> chapters(String bookId);
+  Future<List<HadithEntry>> entries(
+    String bookId, {
+    String? chapterId,
+    int offset = 0,
+    int limit = 50,
+  });
+  Future<HadithRecord?> hadith(String stableId);
+
+  /// A hadith by its HadeethEnc id, as the current screens show it.
+  Future<HadithDetail> detail({
+    required String language,
+    required String legacyId,
+  });
+  Future<HadithSearchPage> search(HadithQuery query);
+}
+
+class LocalFirstHadithRepository implements HadithRepository {
+  LocalFirstHadithRepository({required this.local, required this.legacy});
+
+  /// Null on the web, or when the device database could not be opened.
+  final HadithContentStore? local;
+  final HadeethEnc legacy;
+
+  @override
+  Future<List<HadithBookInfo>> books() async => await local?.books() ?? [];
+
+  @override
+  Future<HadithBookInfo?> book(String id) async => local?.book(id);
+
+  @override
+  Future<List<HadithChapterInfo>> chapters(String bookId) async =>
+      await local?.chapters(bookId) ?? [];
+
+  @override
+  Future<List<HadithEntry>> entries(
+    String bookId, {
+    String? chapterId,
+    int offset = 0,
+    int limit = 50,
+  }) async =>
+      await local?.entries(
+        bookId,
+        chapterId: chapterId,
+        offset: offset,
+        limit: limit,
+      ) ??
+      [];
+
+  @override
+  Future<HadithRecord?> hadith(String stableId) async =>
+      local?.hadith(stableId);
+
+  @override
+  Future<HadithDetail> detail({
+    required String language,
+    required String legacyId,
+  }) async {
+    try {
+      if (await local?.byLegacyId(legacyId) case final record?) {
+        return hadithDetailFromRecord(record, language);
+      }
+    } on Object {
+      // A local read error falls back to the publisher's API below.
+    }
+    return fetchHadeethEncDetail(legacy, language: language, id: legacyId);
+  }
+
+  @override
+  Future<HadithSearchPage> search(HadithQuery query) async =>
+      await local?.search(query) ?? HadithSearchPage.empty;
+}
+
+/// Shows an installed record in the current reader. Fields the record does
+/// not have in [language] stay empty and hidden, never filled in.
+HadithDetail hadithDetailFromRecord(HadithRecord record, String language) {
+  final arabic = language == 'ar';
+  final text = arabic ? record.text.ar : record.text.en;
+  final grading = record.gradings.firstOrNull;
+  final references = [
+    for (final r in record.references)
+      [
+        r.book.pick(language),
+        r.number,
+        if (r.volume.isNotEmpty) r.volume,
+        if (r.page.isNotEmpty) r.page,
+      ].where((part) => part.isNotEmpty).join(' '),
+  ].where((line) => line.isNotEmpty).join('\n');
+  return HadithDetail(
+    id: record.legacyId ?? record.stableId,
+    title: record.title.pick(language),
+    // Untranslated records show the Arabic text alone.
+    text: text.isNotEmpty ? text : record.text.ar,
+    intro: record.intro.exactly(language),
+    arabicText: record.text.ar.isEmpty ? null : record.text.ar,
+    explanation: record.explanation.exactly(language),
+    hints: [
+      for (final b in record.benefits)
+        if (b.text.exactly(language) case final t when t.isNotEmpty) t,
+    ],
+    words: [
+      for (final w in record.words)
+        if (w.meaning.exactly(language) case final m when m.isNotEmpty)
+          (word: w.word, meaning: m),
+    ],
+    grade: grading?.grade.pick(language) ?? '',
+    attribution: record.takhrij.pick(language),
+    reference: references.isEmpty ? null : references,
+  );
+}
+
+/// The device's hadith stores, opened once per app run.
+final class HadithLocal {
+  const HadithLocal({
+    required this.content,
+    required this.user,
+    required this.packages,
+  });
+
+  final HadithContentStore content;
+  final HadithUserStore user;
+  final HadithPackageManager packages;
+
+  Future<void> close() async {
+    await content.close();
+    await user.close();
+  }
+}
+
+/// Opens (or repairs) the local stores, installs bundled packages and
+/// syncs legacy favorites. Null on the web or if the device database is
+/// unavailable, in which case the section keeps working online.
+final hadithLocalProvider = FutureProvider<HadithLocal?>((ref) async {
+  if (kIsWeb) return null;
+  final legacyFavorites = ref
+      .read(keyValueStoreProvider)
+      .getString(HadithFavorites.key);
+  final client = http.Client();
+  ref.onDispose(client.close);
+  try {
+    final support = await getApplicationSupportDirectory();
+    final local = await openHadithLocal(
+      factory: sqflite.databaseFactory,
+      root: Directory('${support.path}/hadith'),
+      client: client,
+      legacyFavorites: legacyFavorites,
+    );
+    ref.onDispose(() => unawaited(local.close()));
+    unawaited(local.packages.installBundled(rootBundle).catchError((_) {}));
+    return local;
+  } on Object {
+    return null;
+  }
+});
+
+/// Opens the stores under [root]. Exposed for tests.
+Future<HadithLocal> openHadithLocal({
+  required sqflite.DatabaseFactory factory,
+  required Directory root,
+  required http.Client client,
+  String? legacyFavorites,
+  Uri? manifestUrl,
+}) async {
+  await root.create(recursive: true);
+  final content = await HadithContentStore.open(
+    factory,
+    '${root.path}/content.sqlite',
+  );
+  final user = await HadithUserStore.open(factory, '${root.path}/user.sqlite');
+  final packages = HadithPackageManager(
+    client: client,
+    root: root,
+    content: content,
+    manifestUrl: manifestUrl ?? hadithManifestUrl,
+  );
+  if (content.rebuilt) await packages.rebuildFromStoredFiles();
+  await user.syncLegacyFavorites(HadithFavorites.parse(legacyFavorites));
+  return HadithLocal(content: content, user: user, packages: packages);
+}
+
+final hadithRepositoryProvider = FutureProvider<HadithRepository>((ref) async {
+  final local = await ref.watch(hadithLocalProvider.future);
+  return LocalFirstHadithRepository(
+    local: local?.content,
+    legacy: ref.watch(hadeethEncProvider),
+  );
+});

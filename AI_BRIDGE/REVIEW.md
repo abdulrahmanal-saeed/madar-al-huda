@@ -1,5 +1,25 @@
 # Independent review
 
+## P05H-02 / P05H-03 review checklist (hadith encyclopedia PR 2)
+
+Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5-offline` (stacked on #125).
+
+### Must verify
+- [ ] CI `build-android` passes with `sqflite` direct and the dev-only `sqlite3` hook set to `source: system`; the APK contains no extra `libsqlite3.so`.
+- [ ] An install that fails at any step leaves the previous package version (tests: hash mismatch, corrupt gzip, broken delta).
+- [ ] `hadith.favorites.v1` is never deleted or rewritten except by a user toggle.
+- [ ] No hadith content is bundled (`assets/hadith/packages/index.json` is empty).
+- [ ] On a device: upgrade with existing favorites, then airplane mode.
+
+### Should review
+- [ ] Search ranking weights and the 500-match window in `hadith_content_store.dart`.
+- [ ] Package format in `docs/hadith/OFFLINE_PACKAGES.md` before the server side (PR 3) is built.
+
+### Findings
+_None yet._
+
+---
+
 ## P05H-01 / P05H-09 review checklist (hadith encyclopedia PR 1)
 
 Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5`.

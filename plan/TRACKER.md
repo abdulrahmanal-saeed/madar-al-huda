@@ -89,15 +89,15 @@
 
 | ID | المهمة | Status | Dependencies | Evidence / Issue |
 |---|---|---|---|---|
-| `P05H-01` | المصادر والتراخيص | `REVIEW` | — | [SOURCES_AND_LICENSES](../docs/hadith/SOURCES_AND_LICENSES.md): HadeethEnc مشروط بعدم التعديل وذكر المصدر والإصدار؛ رياض الصالحين BLOCKED. قرار المالك 2026-11-30: «المصدر/التخريج» للمصادر الأصلية فقط، وسطر صغير يذكر الموسوعة تحت الشرح والترجمة. PR 1 |
-| `P05H-02` | معمارية وقاعدة بيانات الحديث | `IN_PROGRESS` | P05H-01 | [ARCHITECTURE](../docs/hadith/ARCHITECTURE.md) · [DATA_SCHEMA](../docs/hadith/DATA_SCHEMA.md) · [MIGRATION](../docs/hadith/MIGRATION.md). التنفيذ في PR 2. |
-| `P05H-03` | المستودع المحلي وحزم البيانات | `IN_PROGRESS` | P05H-02 | PR 2 |
+| `P05H-01` | المصادر والتراخيص | `REVIEW` | — | [SOURCES_AND_LICENSES](../docs/hadith/SOURCES_AND_LICENSES.md): HadeethEnc مشروط بعدم التعديل وذكر المصدر والإصدار؛ رياض الصالحين BLOCKED. قرار المالك 2026-11-30: «المصدر/التخريج» للمصادر الأصلية فقط، وسطر صغير يذكر الموسوعة تحت الشرح والترجمة. [PR #125](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/125) |
+| `P05H-02` | معمارية وقاعدة بيانات الحديث | `REVIEW` | P05H-01 | [ARCHITECTURE](../docs/hadith/ARCHITECTURE.md) · [DATA_SCHEMA](../docs/hadith/DATA_SCHEMA.md) · [MIGRATION](../docs/hadith/MIGRATION.md). PR 2: قاعدتا SQLite (محتوى قابل لإعادة البناء، وبيانات المستخدم منفصلة) مع Migrations مختبرة. |
+| `P05H-03` | المستودع المحلي وحزم البيانات | `REVIEW` | P05H-02 | PR 2: `HadithRepository` يقرأ من الجهاز أولًا، وحزم بـ SHA-256 وتثبيت في معاملة واحدة، واستئناف التنزيل، وحزم Delta، وحذف حزمة دون مساس ببيانات المستخدم. 54 اختبارًا جديدًا، و20 ألف سجل تجريبي: تثبيت ~11 ث وبحث ~26 مللي ث. [OFFLINE_PACKAGES](../docs/hadith/OFFLINE_PACKAGES.md) · [QA_REPORT](../docs/hadith/QA_REPORT.md). اختبار وضع الطيران على جهاز مفتوح. |
 | `P05H-04` | مجموعات الحديث (الأربعون النووية أولًا) | `BLOCKED` | P05H-03,P05H-05 | ينتظر تأكيد نطاق الحفظ من HadeethEnc والمراجعة الشرعية (`P00-08`). |
 | `P05H-05` | لوحة إدارة موسوعة الحديث | `TODO` | P05H-02 | PR 3 |
 | `P05H-06` | أدوات MCP للحديث | `TODO` | P05H-05 | PR 3 |
 | `P05H-07` | واجهة الموسوعة في التطبيق | `TODO` | P05H-03 | PR 4 |
-| `P05H-08` | البحث المتقدم (يشمل `P03-03`) | `TODO` | P05H-03 | PR 2 (فهرس) · PR 4 (واجهة) |
-| `P05H-09` | إصلاح تصنيف الدرجات | `REVIEW` | — | `domain/hadith_grade.dart` بمطابقة عبارات كاملة، ونفي، وحكم على الإسناد فقط، و«متفق عليه» تخريج لا درجة؛ 47 اختبارًا في `test/features/hadith/hadith_grade_test.dart`. PR 1 |
+| `P05H-08` | البحث المتقدم (يشمل `P03-03`) | `IN_PROGRESS` | P05H-03 | PR 2: فهرس FTS4 بحقول مطبّعة منفصلة (دون تشكيل، توحيد الهمزات، حروف الجر الملتصقة، بادئات، إنجليزي، أرقام، فلتر الكتاب والدرجة، Pagination). الواجهة في PR 4. |
+| `P05H-09` | إصلاح تصنيف الدرجات | `REVIEW` | — | `domain/hadith_grade.dart` بمطابقة عبارات كاملة، ونفي، وحكم على الإسناد فقط، و«متفق عليه» تخريج لا درجة؛ 47 اختبارًا في `test/features/hadith/hadith_grade_test.dart`. [PR #125](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/125) |
 | `P05H-10` | التعلم والحفظ وحديث اليوم | `TODO` | P05H-07 | PR 6 |
 | `P05H-11` | الربط مع الصحابة والفقه والأذكار والمقالات | `TODO` | P05H-07 | PR 6 |
 | `P05H-12` | الأمان وضمان الجودة | `TODO` | P05H-03..P05H-11 | — |

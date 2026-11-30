@@ -1,0 +1,594 @@
+/// The hadith data package format (schema version 1) and its validation.
+///
+/// A package is a self-contained set of published records for one book or
+/// bundle. Packages are built by the Madar server from published, licensed
+/// records only; the app validates every rule again before installing, so a
+/// faulty or tampered package never replaces a working one.
+/// See docs/hadith/OFFLINE_PACKAGES.md.
+library;
+
+import '../../domain/hadith_records.dart';
+
+const hadithPackageSchemaVersion = 1;
+
+/// Thrown when a package or manifest breaks a rule. The message names the
+/// first problem found; the installed data is left untouched.
+final class HadithPackageException implements Exception {
+  const HadithPackageException(this.message);
+  final String message;
+  @override
+  String toString() => 'HadithPackageException: $message';
+}
+
+final _packageId = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
+final _stableId = RegExp(r'^[a-z][a-z0-9]{1,15}:[A-Za-z0-9_.-]{1,64}$');
+final _localId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$');
+final _version = RegExp(r'^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$');
+final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+
+Never _fail(String message) => throw HadithPackageException(message);
+
+Map<String, Object?> _map(Object? value, String where) =>
+    value is Map ? value.cast<String, Object?>() : _fail('$where: object');
+
+List<Map<String, Object?>> _list(Object? value, String where) {
+  if (value == null) return const [];
+  if (value is! List) _fail('$where: list');
+  return [for (final (i, item) in value.indexed) _map(item, '$where[$i]')];
+}
+
+String _string(Object? value, String where, {bool required = false}) {
+  if (value == null) {
+    if (required) _fail('$where: required');
+    return '';
+  }
+  if (value is! String) _fail('$where: text');
+  final text = value.trim();
+  if (required && text.isEmpty) _fail('$where: required');
+  if (text.length > 200000) _fail('$where: too long');
+  return text;
+}
+
+String? _optionalId(Object? value, String where) {
+  if (value == null) return null;
+  final id = _string(value, where);
+  if (id.isEmpty) return null;
+  if (!_localId.hasMatch(id)) _fail('$where: invalid id');
+  return id;
+}
+
+String _id(Object? value, String where) {
+  final id = _string(value, where, required: true);
+  if (!_localId.hasMatch(id)) _fail('$where: invalid id');
+  return id;
+}
+
+int _int(Object? value, String where, {int fallback = 0}) {
+  if (value == null) return fallback;
+  if (value is int) return value;
+  _fail('$where: integer');
+}
+
+LocalizedText _text(Object? value, String where) {
+  if (value == null) return LocalizedText.empty;
+  final map = _map(value, where);
+  return LocalizedText(
+    ar: _string(map['ar'], '$where.ar'),
+    en: _string(map['en'], '$where.en'),
+  );
+}
+
+/// One package as listed in the server manifest.
+final class HadithManifestEntry {
+  const HadithManifestEntry({
+    required this.id,
+    required this.version,
+    required this.bytes,
+    required this.sha256,
+    required this.url,
+    required this.title,
+    this.kind = 'full',
+    this.baseVersion,
+    this.minSchema = hadithPackageSchemaVersion,
+    this.hadithCount = 0,
+  });
+
+  final String id;
+  final String version;
+  final String kind;
+  final String? baseVersion;
+
+  /// Download size, shown before downloading.
+  final int bytes;
+  final String sha256;
+  final Uri url;
+  final int minSchema;
+  final int hadithCount;
+  final LocalizedText title;
+
+  bool get isDelta => kind == 'delta';
+}
+
+final class HadithManifest {
+  const HadithManifest(this.packages);
+
+  static const empty = HadithManifest([]);
+
+  /// Packages larger than this are refused.
+  static const maxPackageBytes = 64 * 1024 * 1024;
+
+  final List<HadithManifestEntry> packages;
+
+  /// Parses the manifest at [base]. Package URLs must stay on https.
+  static HadithManifest parse(Object? json, Uri base) {
+    final root = _map(json, 'manifest');
+    if (root['schemaVersion'] != 1 || root['kind'] != 'hadith_packages') {
+      _fail('manifest: unsupported format');
+    }
+    final seen = <String>{};
+    final packages = <HadithManifestEntry>[];
+    for (final (i, row) in _list(root['packages'], 'packages').indexed) {
+      final where = 'packages[$i]';
+      final id = _string(row['id'], '$where.id', required: true);
+      if (!_packageId.hasMatch(id)) _fail('$where.id: invalid');
+      final version = _string(row['version'], '$where.version', required: true);
+      if (!_version.hasMatch(version)) _fail('$where.version: invalid');
+      final kind = _string(row['kind'], '$where.kind');
+      if (kind.isNotEmpty && kind != 'full' && kind != 'delta') {
+        _fail('$where.kind: invalid');
+      }
+      final base0 = _string(row['baseVersion'], '$where.baseVersion');
+      if (kind == 'delta' && !_version.hasMatch(base0)) {
+        _fail('$where.baseVersion: required for a delta');
+      }
+      if (!seen.add('$id@$version@${kind.isEmpty ? 'full' : kind}')) {
+        _fail('$where: duplicate');
+      }
+      final bytes = _int(row['bytes'], '$where.bytes');
+      if (bytes <= 0 || bytes > maxPackageBytes) _fail('$where.bytes: range');
+      final sha = _string(row['sha256'], '$where.sha256', required: true);
+      if (!_sha256.hasMatch(sha)) _fail('$where.sha256: invalid');
+      final url = base.resolve(
+        _string(row['url'], '$where.url', required: true),
+      );
+      if (url.scheme != 'https' || url.host != base.host) {
+        _fail('$where.url: must be https on the manifest host');
+      }
+      packages.add(
+        HadithManifestEntry(
+          id: id,
+          version: version,
+          kind: kind.isEmpty ? 'full' : kind,
+          baseVersion: kind == 'delta' ? base0 : null,
+          bytes: bytes,
+          sha256: sha,
+          url: url,
+          minSchema: _int(row['minSchema'], '$where.minSchema', fallback: 1),
+          hadithCount: _int(row['hadithCount'], '$where.hadithCount'),
+          title: _text(row['titles'], '$where.titles'),
+        ),
+      );
+    }
+    return HadithManifest(packages);
+  }
+}
+
+/// A validated package, ready to install.
+final class HadithPackage {
+  const HadithPackage({
+    required this.id,
+    required this.version,
+    required this.title,
+    required this.sources,
+    required this.books,
+    required this.chapters,
+    required this.topics,
+    required this.hadiths,
+    required this.entries,
+    this.kind = 'full',
+    this.baseVersion,
+    this.deletes = const HadithPackageDeletes(),
+  });
+
+  final String id;
+  final String version;
+  final String kind;
+  final String? baseVersion;
+  final LocalizedText title;
+  final List<HadithSourceInfo> sources;
+  final List<HadithBookInfo> books;
+  final List<HadithChapterInfo> chapters;
+  final List<HadithTopicInfo> topics;
+
+  /// Hadith records with their references, gradings, benefits, words and
+  /// topic links. Entries are in [entries].
+  final List<HadithRecord> hadiths;
+  final List<HadithEntry> entries;
+  final HadithPackageDeletes deletes;
+
+  bool get isDelta => kind == 'delta';
+
+  /// Parses and validates [json]. Throws [HadithPackageException].
+  static HadithPackage parse(Object? json) {
+    final root = _map(json, 'package file');
+    final schema = root['schemaVersion'];
+    if (schema is! int || schema < 1) _fail('schemaVersion: invalid');
+    if (schema > hadithPackageSchemaVersion) {
+      _fail('schemaVersion $schema is newer than this app supports');
+    }
+    if (root['kind'] != 'hadith_package') _fail('kind: not a hadith package');
+    final info = _map(root['package'], 'package');
+    final id = _string(info['id'], 'package.id', required: true);
+    if (!_packageId.hasMatch(id)) _fail('package.id: invalid');
+    final version = _string(info['version'], 'package.version', required: true);
+    if (!_version.hasMatch(version)) _fail('package.version: invalid');
+    final kind = _string(info['kind'], 'package.kind');
+    if (kind.isNotEmpty && kind != 'full' && kind != 'delta') {
+      _fail('package.kind: invalid');
+    }
+    final baseVersion = _string(info['baseVersion'], 'package.baseVersion');
+    if (kind == 'delta' && !_version.hasMatch(baseVersion)) {
+      _fail('package.baseVersion: required for a delta');
+    }
+
+    final sources = <String, HadithSourceInfo>{};
+    for (final (i, row) in _list(root['sources'], 'sources').indexed) {
+      final where = 'sources[$i]';
+      final source = HadithSourceInfo(
+        id: _id(row['id'], '$where.id'),
+        name: _text(row['name'], '$where.name'),
+        publisher: _string(row['publisher'], '$where.publisher'),
+        url: _string(row['url'], '$where.url'),
+        license: _string(row['license'], '$where.license'),
+        version: _string(row['version'], '$where.version'),
+        redistribution: _string(row['redistribution'], '$where.redistribution'),
+        modification: _string(row['modification'], '$where.modification'),
+        credit: _text(row['credit'], '$where.credit'),
+      );
+      if (sources.containsKey(source.id)) _fail('$where.id: duplicate');
+      // The licence gate: only sources whose terms allow redistribution.
+      if (source.redistribution != 'allowed') {
+        _fail(
+          '$where: source "${source.id}" is not cleared for redistribution',
+        );
+      }
+      sources[source.id] = source;
+    }
+
+    String sourceRef(Object? value, String where) {
+      final ref = _optionalId(value, where);
+      if (ref == null) return '';
+      if (!sources.containsKey(ref)) _fail('$where: unknown source "$ref"');
+      return ref;
+    }
+
+    final books = <String, HadithBookInfo>{};
+    for (final (i, row) in _list(root['books'], 'books').indexed) {
+      final where = 'books[$i]';
+      final book = HadithBookInfo(
+        id: _id(row['id'], '$where.id'),
+        packageId: id,
+        slug: _string(row['slug'], '$where.slug'),
+        title: _text(row['title'], '$where.title'),
+        author: _text(row['author'], '$where.author'),
+        description: _text(row['description'], '$where.description'),
+        edition: _string(row['edition'], '$where.edition'),
+        coverUrl: _string(row['coverUrl'], '$where.coverUrl'),
+        sortOrder: _int(row['sortOrder'], '$where.sortOrder'),
+      );
+      if (book.title.isEmpty) _fail('$where.title: required');
+      if (books.containsKey(book.id)) _fail('$where.id: duplicate');
+      books[book.id] = book;
+    }
+
+    final chapters = <String, HadithChapterInfo>{};
+    for (final (i, row) in _list(root['chapters'], 'chapters').indexed) {
+      final where = 'chapters[$i]';
+      final chapter = HadithChapterInfo(
+        id: _id(row['id'], '$where.id'),
+        bookId: _id(row['bookId'], '$where.bookId'),
+        parentId: _optionalId(row['parentId'], '$where.parentId'),
+        title: _text(row['title'], '$where.title'),
+        description: _text(row['description'], '$where.description'),
+        intro: _text(row['intro'], '$where.intro'),
+        sortOrder: _int(row['sortOrder'], '$where.sortOrder'),
+      );
+      if (chapter.title.isEmpty) _fail('$where.title: required');
+      if (chapters.containsKey(chapter.id)) _fail('$where.id: duplicate');
+      chapters[chapter.id] = chapter;
+    }
+
+    final topics = <String, HadithTopicInfo>{};
+    for (final (i, row) in _list(root['topics'], 'topics').indexed) {
+      final where = 'topics[$i]';
+      final topic = HadithTopicInfo(
+        id: _id(row['id'], '$where.id'),
+        parentId: _optionalId(row['parentId'], '$where.parentId'),
+        title: _text(row['title'], '$where.title'),
+        sortOrder: _int(row['sortOrder'], '$where.sortOrder'),
+      );
+      if (topic.title.isEmpty) _fail('$where.title: required');
+      if (topics.containsKey(topic.id)) _fail('$where.id: duplicate');
+      topics[topic.id] = topic;
+    }
+
+    final hadiths = <String, HadithRecord>{};
+    final legacy = <String>{};
+    for (final (i, row) in _list(root['hadiths'], 'hadiths').indexed) {
+      final where = 'hadiths[$i]';
+      final stableId = _string(
+        row['stableId'],
+        '$where.stableId',
+        required: true,
+      );
+      if (!_stableId.hasMatch(stableId)) _fail('$where.stableId: invalid');
+      if (hadiths.containsKey(stableId)) _fail('$where.stableId: duplicate');
+      // The review gate: drafts and unapproved records never reach a phone.
+      if (row['reviewStatus'] != 'published') {
+        _fail('$where: "$stableId" is not published');
+      }
+      final legacyId = _optionalId(row['legacyId'], '$where.legacyId');
+      if (legacyId != null && !legacy.add(legacyId)) {
+        _fail('$where.legacyId: duplicate');
+      }
+      final text = _text(row['text'], '$where.text');
+      if (text.isEmpty) _fail('$where.text: required');
+      final revision = _int(row['revision'], '$where.revision', fallback: 1);
+      if (revision < 1) _fail('$where.revision: must be positive');
+      final rowSources = row['sources'] == null
+          ? const <String, Object?>{}
+          : _map(row['sources'], '$where.sources');
+      final narrator = row['narrator'] == null
+          ? const <String, Object?>{}
+          : _map(row['narrator'], '$where.narrator');
+      final topicIds = row['topics'] ?? const [];
+      if (topicIds is! List) _fail('$where.topics: list');
+      hadiths[stableId] = HadithRecord(
+        stableId: stableId,
+        packageId: id,
+        legacyId: legacyId,
+        revision: revision,
+        title: _text(row['title'], '$where.title'),
+        text: text,
+        intro: _text(row['intro'], '$where.intro'),
+        narratorId: _optionalId(narrator['id'], '$where.narrator.id'),
+        narrator: LocalizedText(
+          ar: _string(narrator['ar'], '$where.narrator.ar'),
+          en: _string(narrator['en'], '$where.narrator.en'),
+        ),
+        isnad: _string(row['isnad'], '$where.isnad'),
+        explanation: _text(row['explanation'], '$where.explanation'),
+        editorNote: _text(row['editorNote'], '$where.editorNote'),
+        takhrij: _text(row['takhrij'], '$where.takhrij'),
+        textSourceId: sourceRef(rowSources['text'], '$where.sources.text'),
+        translationSourceId: sourceRef(
+          rowSources['translation'],
+          '$where.sources.translation',
+        ),
+        explanationSourceId: sourceRef(
+          rowSources['explanation'],
+          '$where.sources.explanation',
+        ),
+        sourceVersion: _string(row['sourceVersion'], '$where.sourceVersion'),
+        updatedAt: _string(row['updatedAt'], '$where.updatedAt'),
+        references: [
+          for (final (j, ref) in _list(
+            row['references'],
+            '$where.references',
+          ).indexed)
+            HadithReference(
+              book: _text(ref['book'], '$where.references[$j].book'),
+              author: _text(ref['author'], '$where.references[$j].author'),
+              chapter: _string(ref['chapter'], '$where.references[$j].chapter'),
+              number: _string(ref['number'], '$where.references[$j].number'),
+              volume: _string(ref['volume'], '$where.references[$j].volume'),
+              page: _string(ref['page'], '$where.references[$j].page'),
+              edition: _string(ref['edition'], '$where.references[$j].edition'),
+              url: _string(ref['url'], '$where.references[$j].url'),
+            ),
+        ],
+        gradings: [
+          for (final (j, grade) in _list(
+            row['gradings'],
+            '$where.gradings',
+          ).indexed)
+            HadithGrading(
+              grade: switch (_text(
+                grade['grade'],
+                '$where.gradings[$j].grade',
+              )) {
+                final text when text.isEmpty => _fail(
+                  '$where.gradings[$j].grade: required',
+                ),
+                final text => text,
+              },
+              scholar: _text(grade['scholar'], '$where.gradings[$j].scholar'),
+              reference: _string(
+                grade['reference'],
+                '$where.gradings[$j].reference',
+              ),
+              notes: _string(grade['notes'], '$where.gradings[$j].notes'),
+              reviewedAt: _string(
+                grade['reviewedAt'],
+                '$where.gradings[$j].reviewedAt',
+              ),
+              sourceId: sourceRef(
+                grade['sourceId'],
+                '$where.gradings[$j].sourceId',
+              ),
+            ),
+        ],
+        benefits: [
+          for (final (j, benefit) in _list(
+            row['benefits'],
+            '$where.benefits',
+          ).indexed)
+            HadithBenefit(
+              text: _text(benefit['text'], '$where.benefits[$j].text'),
+              sourceId: sourceRef(
+                benefit['sourceId'],
+                '$where.benefits[$j].sourceId',
+              ),
+            ),
+        ],
+        words: [
+          for (final (j, word) in _list(row['words'], '$where.words').indexed)
+            HadithWordMeaning(
+              word: _string(
+                word['word'],
+                '$where.words[$j].word',
+                required: true,
+              ),
+              meaning: _text(word['meaning'], '$where.words[$j].meaning'),
+              sourceId: sourceRef(
+                word['sourceId'],
+                '$where.words[$j].sourceId',
+              ),
+            ),
+        ],
+        topics: [
+          for (final (j, topic) in topicIds.indexed)
+            HadithTopicInfo(
+              id: _id(topic, '$where.topics[$j]'),
+              title: LocalizedText.empty,
+            ),
+        ],
+      );
+    }
+
+    final entries = <String, HadithEntry>{};
+    for (final (i, row) in _list(root['entries'], 'entries').indexed) {
+      final where = 'entries[$i]';
+      final entry = HadithEntry(
+        id: _id(row['id'], '$where.id'),
+        hadithId: _string(row['hadithId'], '$where.hadithId', required: true),
+        bookId: _id(row['bookId'], '$where.bookId'),
+        chapterId: _optionalId(row['chapterId'], '$where.chapterId'),
+        number: _string(row['number'], '$where.number', required: true),
+        order: _int(row['order'], '$where.order'),
+        edition: _string(row['edition'], '$where.edition'),
+        text: _text(row['text'], '$where.text'),
+      );
+      if (entries.containsKey(entry.id)) _fail('$where.id: duplicate');
+      entries[entry.id] = entry;
+    }
+
+    final deletes = root['deletes'] == null
+        ? const HadithPackageDeletes()
+        : HadithPackageDeletes.parse(_map(root['deletes'], 'deletes'));
+    if (kind != 'delta' && !deletes.isEmpty) {
+      _fail('deletes: only a delta package may delete records');
+    }
+
+    final package = HadithPackage(
+      id: id,
+      version: version,
+      kind: kind.isEmpty ? 'full' : kind,
+      baseVersion: kind == 'delta' ? baseVersion : null,
+      title: _text(info['titles'], 'package.titles'),
+      sources: sources.values.toList(),
+      books: books.values.toList(),
+      chapters: chapters.values.toList(),
+      topics: topics.values.toList(),
+      hadiths: hadiths.values.toList(),
+      entries: entries.values.toList(),
+      deletes: deletes,
+    );
+    // A full package must be complete on its own. A delta's links are
+    // checked against the installed rows inside the install transaction.
+    if (!package.isDelta) package._checkLinks();
+    return package;
+  }
+
+  void _checkLinks() {
+    final bookIds = {for (final book in books) book.id};
+    final chapterIds = {for (final chapter in chapters) chapter.id};
+    final topicIds = {for (final topic in topics) topic.id};
+    final hadithIds = {for (final hadith in hadiths) hadith.stableId};
+    for (final chapter in chapters) {
+      if (!bookIds.contains(chapter.bookId)) {
+        _fail('chapter "${chapter.id}": unknown book "${chapter.bookId}"');
+      }
+      if (chapter.parentId case final parent?
+          when !chapterIds.contains(parent)) {
+        _fail('chapter "${chapter.id}": unknown parent "$parent"');
+      }
+    }
+    for (final topic in topics) {
+      if (topic.parentId case final parent? when !topicIds.contains(parent)) {
+        _fail('topic "${topic.id}": unknown parent "$parent"');
+      }
+    }
+    for (final hadith in hadiths) {
+      for (final topic in hadith.topics) {
+        if (!topicIds.contains(topic.id)) {
+          _fail('hadith "${hadith.stableId}": unknown topic "${topic.id}"');
+        }
+      }
+    }
+    final positions = <String>{};
+    for (final entry in entries) {
+      if (!hadithIds.contains(entry.hadithId)) {
+        _fail('entry "${entry.id}": unknown hadith "${entry.hadithId}"');
+      }
+      if (!bookIds.contains(entry.bookId)) {
+        _fail('entry "${entry.id}": unknown book "${entry.bookId}"');
+      }
+      if (entry.chapterId case final chapter?
+          when !chapterIds.contains(chapter)) {
+        _fail('entry "${entry.id}": unknown chapter "$chapter"');
+      }
+      // One number per edition of a book: numbering is never ambiguous.
+      if (!positions.add(
+        '${entry.bookId}\u0000${entry.edition}\u0000${entry.number}',
+      )) {
+        _fail(
+          'entry "${entry.id}": number ${entry.number} repeats in its book',
+        );
+      }
+    }
+  }
+}
+
+/// Records a delta package removes, by id.
+final class HadithPackageDeletes {
+  const HadithPackageDeletes({
+    this.hadiths = const [],
+    this.entries = const [],
+    this.chapters = const [],
+    this.books = const [],
+    this.topics = const [],
+  });
+
+  final List<String> hadiths;
+  final List<String> entries;
+  final List<String> chapters;
+  final List<String> books;
+  final List<String> topics;
+
+  bool get isEmpty =>
+      hadiths.isEmpty &&
+      entries.isEmpty &&
+      chapters.isEmpty &&
+      books.isEmpty &&
+      topics.isEmpty;
+
+  static HadithPackageDeletes parse(Map<String, Object?> map) {
+    List<String> ids(String key) {
+      final value = map[key] ?? const [];
+      if (value is! List) _fail('deletes.$key: list');
+      return [
+        for (final (i, item) in value.indexed)
+          _string(item, 'deletes.$key[$i]', required: true),
+      ];
+    }
+
+    return HadithPackageDeletes(
+      hadiths: ids('hadiths'),
+      entries: ids('entries'),
+      chapters: ids('chapters'),
+      books: ids('books'),
+      topics: ids('topics'),
+    );
+  }
+}

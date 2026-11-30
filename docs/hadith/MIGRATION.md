@@ -32,4 +32,4 @@
 
 ## Verification
 - Unit tests cover the favorites import, reconciliation, re-running, and user data surviving a content wipe (`apps/mobile/test/features/hadith/`).
-- Unit tests do not prove the migration on a real upgrade. Before release, install the current Play/dev build, add favorites, upgrade to the new build, then enable airplane mode and check favorites and installed books. Record the result in [QA_REPORT.md](QA_REPORT.md) (added in PR 2).
+- Unit tests do not prove the migration on a real upgrade. Before release, install the current Play/dev build, add favorites, upgrade to the new build, then enable airplane mode and check favorites and installed books. Record the result in [QA_REPORT.md](QA_REPORT.md).

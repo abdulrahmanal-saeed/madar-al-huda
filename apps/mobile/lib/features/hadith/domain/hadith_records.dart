@@ -1,0 +1,332 @@
+/// Hadith encyclopedia records as the app reads them from installed packages.
+///
+/// Every text is stored exactly as published. Missing fields are empty and
+/// hidden by the UI; nothing here is ever filled with generated content.
+library;
+
+/// A text in Arabic and English. Either side may be empty.
+final class LocalizedText {
+  const LocalizedText({this.ar = '', this.en = ''});
+
+  static const empty = LocalizedText();
+
+  final String ar;
+  final String en;
+
+  bool get isEmpty => ar.isEmpty && en.isEmpty;
+  bool get isNotEmpty => !isEmpty;
+
+  /// The text in [language]; English falls back to Arabic when untranslated.
+  String pick(String language) => language == 'ar' || en.isEmpty ? ar : en;
+
+  /// The text in [language] only, without falling back.
+  String exactly(String language) => language == 'ar' ? ar : en;
+
+  static LocalizedText of(String? ar, String? en) =>
+      LocalizedText(ar: ar ?? '', en: en ?? '');
+}
+
+/// Where a group of fields came from, and how it must be credited.
+final class HadithSourceInfo {
+  const HadithSourceInfo({
+    required this.id,
+    required this.name,
+    this.publisher = '',
+    this.url = '',
+    this.license = '',
+    this.version = '',
+    this.redistribution = 'unknown',
+    this.modification = 'unknown',
+    this.credit = LocalizedText.empty,
+  });
+
+  final String id;
+  final LocalizedText name;
+  final String publisher;
+  final String url;
+  final String license;
+  final String version;
+
+  /// `allowed`, `restricted` or `unknown`. Only `allowed` can be installed.
+  final String redistribution;
+
+  /// `allowed`, `forbidden` or `unknown`.
+  final String modification;
+  final LocalizedText credit;
+}
+
+final class HadithBookInfo {
+  const HadithBookInfo({
+    required this.id,
+    required this.packageId,
+    required this.title,
+    this.slug = '',
+    this.author = LocalizedText.empty,
+    this.description = LocalizedText.empty,
+    this.edition = '',
+    this.coverUrl = '',
+    this.sortOrder = 0,
+    this.hadithCount = 0,
+    this.chapterCount = 0,
+  });
+
+  final String id;
+  final String packageId;
+  final String slug;
+  final LocalizedText title;
+  final LocalizedText author;
+  final LocalizedText description;
+  final String edition;
+  final String coverUrl;
+  final int sortOrder;
+
+  /// Counted from the installed entries, never a fixed number.
+  final int hadithCount;
+  final int chapterCount;
+}
+
+final class HadithChapterInfo {
+  const HadithChapterInfo({
+    required this.id,
+    required this.bookId,
+    required this.title,
+    this.parentId,
+    this.description = LocalizedText.empty,
+    this.intro = LocalizedText.empty,
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String bookId;
+  final String? parentId;
+  final LocalizedText title;
+  final LocalizedText description;
+
+  /// Introductory verses or text of the chapter, when a licensed source has it.
+  final LocalizedText intro;
+  final int sortOrder;
+}
+
+/// A hadith's place in one book, with that book's number and wording.
+final class HadithEntry {
+  const HadithEntry({
+    required this.id,
+    required this.hadithId,
+    required this.bookId,
+    required this.number,
+    required this.order,
+    this.chapterId,
+    this.edition = '',
+    this.text = LocalizedText.empty,
+    this.title = LocalizedText.empty,
+  });
+
+  final String id;
+  final String hadithId;
+  final String bookId;
+  final String? chapterId;
+
+  /// The edition's own numbering, kept as text ("12", "12a").
+  final String number;
+  final int order;
+  final String edition;
+
+  /// Wording specific to this book, when it differs from the hadith record.
+  final LocalizedText text;
+
+  /// The hadith's title, filled in by list queries.
+  final LocalizedText title;
+}
+
+final class HadithReference {
+  const HadithReference({
+    this.book = LocalizedText.empty,
+    this.author = LocalizedText.empty,
+    this.chapter = '',
+    this.number = '',
+    this.volume = '',
+    this.page = '',
+    this.edition = '',
+    this.url = '',
+  });
+
+  final LocalizedText book;
+  final LocalizedText author;
+  final String chapter;
+  final String number;
+  final String volume;
+  final String page;
+  final String edition;
+  final String url;
+}
+
+/// One scholar's grading, verbatim. A hadith may have several.
+final class HadithGrading {
+  const HadithGrading({
+    required this.grade,
+    this.scholar = LocalizedText.empty,
+    this.reference = '',
+    this.notes = '',
+    this.reviewedAt = '',
+    this.sourceId = '',
+  });
+
+  final LocalizedText grade;
+  final LocalizedText scholar;
+  final String reference;
+  final String notes;
+  final String reviewedAt;
+  final String sourceId;
+}
+
+final class HadithBenefit {
+  const HadithBenefit({required this.text, this.sourceId = ''});
+  final LocalizedText text;
+  final String sourceId;
+}
+
+final class HadithWordMeaning {
+  const HadithWordMeaning({
+    required this.word,
+    required this.meaning,
+    this.sourceId = '',
+  });
+
+  final String word;
+  final LocalizedText meaning;
+  final String sourceId;
+}
+
+final class HadithTopicInfo {
+  const HadithTopicInfo({
+    required this.id,
+    required this.title,
+    this.parentId,
+    this.sortOrder = 0,
+  });
+
+  final String id;
+  final String? parentId;
+  final LocalizedText title;
+  final int sortOrder;
+}
+
+/// A complete hadith record from an installed package.
+final class HadithRecord {
+  const HadithRecord({
+    required this.stableId,
+    required this.packageId,
+    required this.text,
+    this.legacyId,
+    this.revision = 1,
+    this.title = LocalizedText.empty,
+    this.intro = LocalizedText.empty,
+    this.narratorId,
+    this.narrator = LocalizedText.empty,
+    this.isnad = '',
+    this.explanation = LocalizedText.empty,
+    this.editorNote = LocalizedText.empty,
+    this.takhrij = LocalizedText.empty,
+    this.textSourceId = '',
+    this.translationSourceId = '',
+    this.explanationSourceId = '',
+    this.sourceVersion = '',
+    this.updatedAt = '',
+    this.references = const [],
+    this.gradings = const [],
+    this.benefits = const [],
+    this.words = const [],
+    this.topics = const [],
+    this.entries = const [],
+    this.sources = const [],
+  });
+
+  final String stableId;
+  final String packageId;
+  final String? legacyId;
+  final int revision;
+  final LocalizedText title;
+  final LocalizedText text;
+  final LocalizedText intro;
+  final String? narratorId;
+  final LocalizedText narrator;
+  final String isnad;
+  final LocalizedText explanation;
+
+  /// A note written by the Madar team, kept apart from imported text.
+  final LocalizedText editorNote;
+
+  /// Takhrij wording such as «متفق عليه»; never a grade.
+  final LocalizedText takhrij;
+  final String textSourceId;
+  final String translationSourceId;
+  final String explanationSourceId;
+  final String sourceVersion;
+  final String updatedAt;
+  final List<HadithReference> references;
+  final List<HadithGrading> gradings;
+  final List<HadithBenefit> benefits;
+  final List<HadithWordMeaning> words;
+  final List<HadithTopicInfo> topics;
+
+  /// Every installed book this hadith appears in.
+  final List<HadithEntry> entries;
+
+  /// The sources this record's fields came from, for attribution.
+  final List<HadithSourceInfo> sources;
+}
+
+/// A search request. [bookId] limits it to one book.
+final class HadithQuery {
+  const HadithQuery(
+    this.text, {
+    this.bookId,
+    this.offset = 0,
+    this.limit = 20,
+    this.gradeTone,
+  });
+
+  final String text;
+  final String? bookId;
+  final int offset;
+  final int limit;
+
+  /// Optional filter by grade tone name (`authentic`, `good`, `weak`, `neutral`).
+  final String? gradeTone;
+}
+
+final class HadithSearchHit {
+  const HadithSearchHit({
+    required this.stableId,
+    required this.title,
+    required this.snippet,
+    required this.score,
+    this.bookIds = const [],
+  });
+
+  final String stableId;
+  final LocalizedText title;
+
+  /// The best matching text, unmodified, for highlighting by the UI.
+  final LocalizedText snippet;
+  final double score;
+  final List<String> bookIds;
+}
+
+final class HadithSearchPage {
+  const HadithSearchPage({
+    required this.hits,
+    required this.total,
+    required this.offset,
+  });
+
+  static const empty = HadithSearchPage(hits: [], total: 0, offset: 0);
+
+  final List<HadithSearchHit> hits;
+
+  /// Matches found, capped at the repository's ranking window.
+  final int total;
+  final int offset;
+
+  bool get hasMore => offset + hits.length < total;
+}

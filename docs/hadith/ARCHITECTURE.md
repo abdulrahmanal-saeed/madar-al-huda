@@ -40,7 +40,7 @@ HadithPackageManager ◄── manifest + packages from the Madar server (PR 3)
 
 - **Local first.** Every read goes to the local content store. Only data that is not installed falls back to the legacy API, and only during the transition. Once a book is installed, browsing it needs no external service.
 - **Two database files.** `content.sqlite` holds only data that can be rebuilt from package files kept on the device. `user.sqlite` holds favorites, bookmarks, reading and memorization progress. Removing, updating or rebuilding content never touches user data.
-- **Packages are the unit of update.** Each book (or optional bundle) is one package with its own version and SHA-256. Content updates arrive from the Madar server, never through a new APK. See [OFFLINE_PACKAGES.md](OFFLINE_PACKAGES.md) (added in PR 2).
+- **Packages are the unit of update.** Each book (or optional bundle) is one package with its own version and SHA-256. Content updates arrive from the Madar server, never through a new APK. See [OFFLINE_PACKAGES.md](OFFLINE_PACKAGES.md).
 - **Atomic installs.** A package is validated in full, then all of its rows are replaced inside one SQLite transaction. If anything fails, the transaction rolls back and the previous version stays.
 - **Web.** The web build has no local SQLite store. It keeps today's online behaviour through the legacy API, behind a conditional import.
 
