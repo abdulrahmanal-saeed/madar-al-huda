@@ -46,6 +46,23 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 3 — dashboard, import, packages, MCP (2026-11-30)
+Environment: PHP 8.3 CLI, SQLite in memory; plus a throwaway copy of the real `index.php` served by `php -S`.
+
+| Check | Result |
+|---|---|
+| `php -l` on every admin and test file | Clean |
+| Every existing PHP test script in CI | Passed (no regressions) |
+| `hadith_storage_test.php` | Passed: validation, revisions and conflicts, immutable history, unique numbering and legacy ids, review workflow, approval bound to content, rollback as a new revision, licence and provenance gates, protected wording, coverage counts |
+| `hadith_import_test.php` | Passed: preview writes nothing, token binding (payload, actor, staleness), repeat import creates no duplicates, create/update/upsert, conflicts, same-wording warnings, CSV, ZIP (unexpected names refused), export round trip |
+| `hadith_package_test.php` | Passed: no package until built, role checks, versions and rebuild detection, drafts and withdrawn records excluded, hidden book not served, licence change blocks a build, range responses, golden file shared with the app |
+| `hadith_agent_test.php` | Passed: exactly 11 tools and none that reviews or publishes, key and argument checks, preview/commit, lifecycle fields refused, revision tokens protect newer human edits, an AI edit leaves published content untouched |
+| `hadith_admin_test.php` | Passed: role table, every action incl. confirmations and bulk steps, dashboard import, all six tabs render for each role with PHP warnings treated as failures, filters escaped |
+| `flutter test test/features/hadith` | 107 passed, incl. the server package golden file |
+| Real `index.php` over HTTP | Setup and login; source save; import preview → commit; submit/approve/publish for topic, book, chapter and two hadiths; manifest 404 → build → 200 with `ETag`/304; package size and SHA-256 match the manifest; `Range` resume rebuilds the identical file; exports; all tabs 200 with no warnings |
+
+Not covered: browsers (no screenshots or RTL visual check of the dashboard), another user's account on the live server, and the Hostinger deployment itself.
+
 ## Open — must be checked on a device before release
 - [ ] Android: install a build with favorites, upgrade, confirm favorites and the old screens still work.
 - [ ] Android: install a package, enable airplane mode, open installed hadiths and search.

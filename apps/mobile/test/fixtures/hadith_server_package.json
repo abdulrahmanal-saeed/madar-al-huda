@@ -1,0 +1,312 @@
+{
+    "schemaVersion": 1,
+    "kind": "hadith_package",
+    "package": {
+        "id": "test-book",
+        "version": "1.0.0",
+        "kind": "full",
+        "titles": {
+            "ar": "كتاب اختبار",
+            "en": "Test book"
+        }
+    },
+    "sources": [
+        {
+            "id": "test-source",
+            "name": {
+                "ar": "مصدر اختبار",
+                "en": "Test source"
+            },
+            "publisher": "Test publisher",
+            "url": "",
+            "license": "",
+            "version": "1.0.0",
+            "redistribution": "allowed",
+            "modification": "forbidden",
+            "credit": {
+                "ar": "مصدر اختبار",
+                "en": "Test source"
+            }
+        }
+    ],
+    "books": [
+        {
+            "id": "test-book",
+            "slug": "",
+            "title": {
+                "ar": "كتاب اختبار",
+                "en": "Test book"
+            },
+            "author": {
+                "ar": "مؤلف",
+                "en": "Author"
+            },
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "edition": "",
+            "coverUrl": "",
+            "sortOrder": 1
+        }
+    ],
+    "chapters": [
+        {
+            "id": "test-book-ch1",
+            "bookId": "test-book",
+            "parentId": null,
+            "title": {
+                "ar": "باب اختبار",
+                "en": "Test chapter"
+            },
+            "description": {
+                "ar": "",
+                "en": ""
+            },
+            "intro": {
+                "ar": "",
+                "en": ""
+            },
+            "sortOrder": 1
+        }
+    ],
+    "topics": [
+        {
+            "id": "topic-1",
+            "parentId": null,
+            "title": {
+                "ar": "موضوع",
+                "en": "Topic"
+            },
+            "sortOrder": 1
+        }
+    ],
+    "hadiths": [
+        {
+            "stableId": "hadeethenc:9001",
+            "legacyId": "9001",
+            "revision": 1,
+            "reviewStatus": "published",
+            "updatedAt": "2026-01-01T00:00:00Z",
+            "title": {
+                "ar": "عنوان اختبار",
+                "en": "Test title"
+            },
+            "text": {
+                "ar": "نص اختبار",
+                "en": "Test text"
+            },
+            "intro": {
+                "ar": "",
+                "en": ""
+            },
+            "narrator": {
+                "id": null,
+                "ar": "راوي اختبار",
+                "en": "Test narrator"
+            },
+            "isnad": "",
+            "explanation": {
+                "ar": "شرح اختبار",
+                "en": ""
+            },
+            "editorNote": {
+                "ar": "",
+                "en": ""
+            },
+            "takhrij": {
+                "ar": "تخريج اختبار",
+                "en": "Test takhrij"
+            },
+            "sources": {
+                "text": "test-source",
+                "translation": "test-source",
+                "explanation": "test-source"
+            },
+            "sourceVersion": "1.0.0",
+            "references": [
+                {
+                    "book": {
+                        "ar": "كتاب مرجع",
+                        "en": "Reference book"
+                    },
+                    "author": {
+                        "ar": "",
+                        "en": ""
+                    },
+                    "chapter": "",
+                    "number": "7",
+                    "volume": "",
+                    "page": "",
+                    "edition": "",
+                    "url": ""
+                }
+            ],
+            "gradings": [
+                {
+                    "grade": {
+                        "ar": "درجة اختبار",
+                        "en": "Test grade"
+                    },
+                    "scholar": {
+                        "ar": "عالم اختبار",
+                        "en": "Test scholar"
+                    },
+                    "reference": "",
+                    "notes": "",
+                    "reviewedAt": "",
+                    "sourceId": null
+                }
+            ],
+            "benefits": [
+                {
+                    "text": {
+                        "ar": "فائدة اختبار",
+                        "en": "Test benefit"
+                    },
+                    "sourceId": "test-source"
+                }
+            ],
+            "words": [
+                {
+                    "word": "كلمة",
+                    "meaning": {
+                        "ar": "معنى",
+                        "en": ""
+                    },
+                    "sourceId": "test-source"
+                }
+            ],
+            "topics": [
+                "topic-1"
+            ]
+        },
+        {
+            "stableId": "mh:test-2",
+            "legacyId": null,
+            "revision": 1,
+            "reviewStatus": "published",
+            "updatedAt": "2026-01-01T00:00:00Z",
+            "title": {
+                "ar": "عنوان اختبار",
+                "en": "Test title"
+            },
+            "text": {
+                "ar": "نص ثان",
+                "en": "Second text"
+            },
+            "intro": {
+                "ar": "",
+                "en": ""
+            },
+            "narrator": {
+                "id": null,
+                "ar": "راوي اختبار",
+                "en": "Test narrator"
+            },
+            "isnad": "",
+            "explanation": {
+                "ar": "شرح اختبار",
+                "en": ""
+            },
+            "editorNote": {
+                "ar": "",
+                "en": ""
+            },
+            "takhrij": {
+                "ar": "تخريج اختبار",
+                "en": "Test takhrij"
+            },
+            "sources": {
+                "text": "test-source",
+                "translation": "test-source",
+                "explanation": "test-source"
+            },
+            "sourceVersion": "1.0.0",
+            "references": [
+                {
+                    "book": {
+                        "ar": "كتاب مرجع",
+                        "en": "Reference book"
+                    },
+                    "author": {
+                        "ar": "",
+                        "en": ""
+                    },
+                    "chapter": "",
+                    "number": "7",
+                    "volume": "",
+                    "page": "",
+                    "edition": "",
+                    "url": ""
+                }
+            ],
+            "gradings": [
+                {
+                    "grade": {
+                        "ar": "درجة اختبار",
+                        "en": "Test grade"
+                    },
+                    "scholar": {
+                        "ar": "عالم اختبار",
+                        "en": "Test scholar"
+                    },
+                    "reference": "",
+                    "notes": "",
+                    "reviewedAt": "",
+                    "sourceId": null
+                }
+            ],
+            "benefits": [
+                {
+                    "text": {
+                        "ar": "فائدة اختبار",
+                        "en": "Test benefit"
+                    },
+                    "sourceId": "test-source"
+                }
+            ],
+            "words": [
+                {
+                    "word": "كلمة",
+                    "meaning": {
+                        "ar": "معنى",
+                        "en": ""
+                    },
+                    "sourceId": "test-source"
+                }
+            ],
+            "topics": [
+                "topic-1"
+            ]
+        }
+    ],
+    "entries": [
+        {
+            "id": "test-book:1",
+            "hadithId": "hadeethenc:9001",
+            "bookId": "test-book",
+            "chapterId": "test-book-ch1",
+            "number": "1",
+            "order": 1,
+            "edition": "",
+            "text": {
+                "ar": "",
+                "en": ""
+            }
+        },
+        {
+            "id": "test-book:2",
+            "hadithId": "mh:test-2",
+            "bookId": "test-book",
+            "chapterId": null,
+            "number": "2",
+            "order": 2,
+            "edition": "",
+            "text": {
+                "ar": "",
+                "en": ""
+            }
+        }
+    ]
+}

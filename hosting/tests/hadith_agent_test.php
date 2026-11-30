@@ -1,0 +1,99 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/hadith_support.php';
+
+$db = hdb();
+$key = ['id' => 7, 'label' => 'synthetic'];
+hadithSave($db, 'source', hsource(), 0, 'user:1');
+hadithSave($db, 'source', hsource('closed', 'unknown'), 0, 'user:1');
+$call = static fn (string $tool, array $args = []): array => hadithAgentCall($db, $key, $tool, $args);
+
+// --- The tool list is exactly the allowed set --------------------------------
+$names = array_column(hadithAgentTools(), 'name');
+sort($names);
+hcheck($names === ['hadith_commit_import', 'hadith_export_drafts', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item',
+    'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_sources',
+    'hadith_preview_import'], 'the tool set');
+foreach ($names as $name) {
+    hcheck(!preg_match('/(^|_)(approve|publish|review|reject|archive|rollback|build|create|save|delete)(_|$)/', $name), $name . ' must not review or publish');
+}
+hcheck(in_array('hadith_get_coverage', array_column(agentTools('chat'), 'name'), true), 'registered with the connector');
+hcheck(in_array('hadith_preview_import', array_column(agentTools('dashboard'), 'name'), true), 'registered in dashboard mode too');
+foreach (['hadith_approve', 'hadith_publish', 'hadith_review', 'hadith_create_source', 'hadith_build_packages', 'hadith_rollback'] as $tool) {
+    hreject(fn () => $call($tool), 'Unknown hadith tool');
+}
+
+// --- Keys and arguments -------------------------------------------------------
+hreject(fn () => hadithAgentCall($db, ['id' => 0], 'hadith_get_coverage', []), 'key');
+hreject(fn () => $call('hadith_get_coverage', ['surprise' => 1]), 'Unexpected');
+hreject(fn () => $call('hadith_get_item', ['kind' => 'hadith']), 'missing');
+hreject(fn () => $call('hadith_list_items', ['kind' => 'hadith', 'limit' => 500]), 'pagination');
+hcheck($call('hadith_import_contract')['schemaVersion'] === 1, 'contract is readable');
+
+// --- Preview, approval flag, commit -------------------------------------------
+$payload = ['schemaVersion' => 1, 'items' => [
+    ['kind' => 'book', 'operation' => 'upsert', 'record' => hbook()],
+    ['kind' => 'hadith', 'operation' => 'upsert', 'record' => hhadith()],
+]];
+$preview = $call('hadith_preview_import', ['payload' => $payload]);
+hcheck($preview['saved'] === false && $preview['published'] === false, 'preview saves nothing');
+hcheck(hadithItem($db, 'hadith', 'mh:test-1') === null, 'nothing was written');
+$args = ['payload' => $payload, 'confirmation' => $preview['confirmation'], 'ownerConfirmed' => true];
+hreject(fn () => $call('hadith_commit_import', array_replace($args, ['ownerConfirmed' => false])), 'confirmation');
+hreject(fn () => hadithAgentCall($db, ['id' => 8], 'hadith_commit_import', $args), 'stale');
+hreject(fn () => $call('hadith_commit_import', $args + ['publish' => true]), 'Unexpected');
+$saved = $call('hadith_commit_import', $args);
+hcheck($saved['saved'] === true && $saved['published'] === false, 'commit saves a draft');
+$item = hadithItem($db, 'hadith', 'mh:test-1');
+hcheck($item['status'] === 'draft' && $item['published_revision'] === null && $item['updated_by'] === 'mcp-key:7', 'an AI actor leaves a draft under its own key');
+hcheck(hadithItem($db, 'book', 'test-book')['status'] === 'draft', 'books arrive as drafts too');
+
+// A payload cannot smuggle in lifecycle fields.
+$sneaky = ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'upsert',
+    'record' => hhadith('mh:sneaky', ['reviewStatus' => 'published'])]]];
+$r = $call('hadith_preview_import', ['payload' => $sneaky]);
+hcheck($r['errors'] === 1 && $r['confirmation'] === null && str_contains($r['results'][0]['errors'][0], 'unknown field'), 'status fields are refused');
+hreject(fn () => $call('hadith_preview_import', ['payload' => ['schemaVersion' => 1, 'items' => [['kind' => 'source', 'operation' => 'upsert', 'record' => hsource('x', 'allowed')]]]]), 'sources are not importable');
+
+// --- Reading -------------------------------------------------------------------
+$books = $call('hadith_list_books')['books'];
+hcheck($books[0]['id'] === 'test-book' && $books[0]['hadiths'] === 1 && $books[0]['expectedCount'] === 2, 'books with counts');
+$get = $call('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:test-1']);
+hcheck($get['revision'] === 1 && $get['status'] === 'draft' && $get['record']['stableId'] === 'mh:test-1', 'item with its revision token');
+hcheck($get['publishBlockers'] !== [], 'blockers are listed (the book is not published yet)');
+hcheck($get['history'][0]['actor'] === 'mcp-key:7', 'history');
+hcheck($call('hadith_get_book', ['id' => 'test-book'])['entries'] === 1, 'book entries');
+hcheck($call('hadith_list_items', ['kind' => 'hadith', 'status' => 'draft'])['total'] === 1, 'list by status');
+hcheck($call('hadith_list_items', ['kind' => 'hadith', 'bookId' => 'test-book'])['total'] === 1, 'list by book');
+hreject(fn () => $call('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:none']), 'not found');
+$sources = $call('hadith_list_sources')['sources'];
+hcheck(count($sources) === 2 && !isset($sources[0]['notes']), 'sources are listed with their licence facts');
+hcheck($call('hadith_get_coverage')['drafts'] === 1, 'coverage');
+
+// --- Revision tokens stop an AI from overwriting a newer edit ------------------
+$update = static fn (int $rev, string $title): array => ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'update',
+    'expectedRevision' => $rev, 'record' => hhadith('mh:test-1', ['title' => ['ar' => $title, 'en' => '']])]]];
+$p = $call('hadith_preview_import', ['payload' => $update(1, 'عنوان ١')]);
+hadithSave($db, 'hadith', hhadith('mh:test-1', ['title' => ['ar' => 'تعديل بشري', 'en' => '']]), 1, 'user:5');
+hreject(fn () => $call('hadith_commit_import', ['payload' => $update(1, 'عنوان ١'), 'confirmation' => $p['confirmation'], 'ownerConfirmed' => true]), 'errors');
+hcheck(hadithLatestBody($db, 'hadith', 'mh:test-1')['title']['ar'] === 'تعديل بشري', 'the newer human edit survived');
+$stale = $call('hadith_preview_import', ['payload' => $update(1, 'عنوان ٢')]);
+hcheck($stale['results'][0]['status'] === 'conflict', 'an old revision token is a conflict');
+
+// --- Even an approved, human-reviewed record cannot be changed state by tools --
+$reviewer = huser();
+hlibrary($db2 = hdb());
+$before = hadithItem($db2, 'hadith', 'hadeethenc:9001');
+$rev = (int) $before['revision'];
+$mut = hadithImportRun($db2, ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'update', 'expectedRevision' => $rev,
+    'record' => hhadith('hadeethenc:9001', ['legacyId' => '9001', 'title' => ['ar' => 'عنوان آخر', 'en' => '']])]]], 'mcp-key:7');
+$after = hadithItem($db2, 'hadith', 'hadeethenc:9001');
+hcheck($mut['saved'] === false, 'a preview alone changes nothing');
+hcheck($after['status'] === 'published' && (int) $after['revision'] === $rev, 'a preview leaves published content alone');
+hadithImportRun($db2, ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'update', 'expectedRevision' => $rev,
+    'record' => hhadith('hadeethenc:9001', ['legacyId' => '9001', 'title' => ['ar' => 'عنوان آخر', 'en' => '']])]]], 'mcp-key:7', $mut['confirmation']);
+$after = hadithItem($db2, 'hadith', 'hadeethenc:9001');
+hcheck($after['status'] === 'draft' && (int) $after['published_revision'] === $rev, 'an AI edit becomes an unapproved draft; the live revision stays');
+hcheck(hadithPublishedBody($db2, 'hadith', 'hadeethenc:9001')['title']['ar'] === 'عنوان اختبار', 'users still get the reviewed wording');
+
+echo "Hadith MCP checks passed\n";

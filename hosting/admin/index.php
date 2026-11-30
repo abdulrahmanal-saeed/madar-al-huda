@@ -29,6 +29,7 @@ require __DIR__ . '/fiqh-admin.php';
 require __DIR__ . '/fiqh-public.php';
 require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
+require __DIR__ . '/hadith-admin.php';
 require_once __DIR__ . '/episode-texts.php';
 
 try {
@@ -40,6 +41,8 @@ try {
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
+    if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
+    if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
     if (in_array($_GET['feed'] ?? '', ['library-manifest', 'library-part'], true)) serveLibraryV2($db);
@@ -148,7 +151,7 @@ $sections = [
     'daily' => 'أذكار اليوم', 'daily_duas' => 'دعاء اليوم', 'merits' => 'فضائل الذكر',
     'hisn' => 'حصن المسلم', 'duas' => 'الأدعية القرآنية',
     'stories' => 'قصص الأنبياء', 'history' => 'سجل النشر',
-    'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'articles' => 'المقالات',
+    'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'hadith_editor' => 'موسوعة الحديث النبوي', 'articles' => 'المقالات',
     'lessons' => 'الدروس والاختبارات', 'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
     'appearance' => 'الثيم والألوان', 'library_sections' => 'أقسام المكتبة',
     'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'library_promo' => 'بطاقات المكتبة',
@@ -223,6 +226,24 @@ if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh
     }
     exit;
 }
+if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['hadith_export'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    hadithMigrate($db);
+    $format = $_GET['hadith_export'];
+    $exportKind = is_string($_GET['kind'] ?? null) ? $_GET['kind'] : 'hadith';
+    if (!in_array($format, ['json', 'csv'], true) || !in_array($exportKind, HADITH_IMPORT_KINDS, true)) { http_response_code(400); exit; }
+    header('Cache-Control: no-store');
+    if ($format === 'json') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="hadith-' . $exportKind . '-drafts.json"');
+        echo hadithJson(hadithExportDrafts($db, $exportKind, 50, 0), true);
+    } else {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="hadith-drafts.csv"');
+        echo hadithExportCsv($db, 200, 0);
+    }
+    exit;
+}
 if ($active && $user!==null && $section==='articles' && isset($_GET['article_export'])) {
     if (($_SERVER['REQUEST_METHOD']??'')!=='GET') { http_response_code(405);exit; }
     $state=library($db);
@@ -234,6 +255,7 @@ if ($active && $user!==null && $section==='articles' && isset($_GET['article_exp
 $signedIn = null;
 $error = null;
 $fiqhImportPreview = null;
+$hadithImportPreview = null;
 $articleImportPreview = null;
 $confirming = null;
 $publishedNewsId = null;
@@ -295,6 +317,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (($section === 'fiqh_editor' && !in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave', 'logout'], true))
             || ($section !== 'fiqh_editor' && in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave'], true))) {
             throw new InvalidArgumentException('Invalid fiqh editor action');
+        } elseif (str_starts_with($action, 'hadith_') !== ($section === 'hadith_editor' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
+            throw new InvalidArgumentException('Invalid hadith action');
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
@@ -337,6 +361,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'حُفظ نص الحلقة في المسودة (' . $saved['chars'] . ' حرف). انشر المسودة ليظهر في التطبيق.';
             header('Location: ' . route($section, $topic) . '&series=' . rawurlencode($saved['series']) . '#episode-' . $saved['episode'], true, 303);
             exit;
+        } elseif ($action === 'hadith_import_preview') {
+            $hadithImportPreview = hadithAdminImportPreview($db, $user);
+        } elseif ($action === 'hadith_import_commit') {
+            $_SESSION['notice'] = hadithAdminCommit($db, $user);
+        } elseif (str_starts_with($action, 'hadith_')) {
+            $_SESSION['notice'] = hadithAdminChange($db, $user, $action);
         } elseif ($action === 'fiqh_autosave') {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             $result=fiqhAdminAutosave($db,$user,$_POST);
@@ -466,13 +496,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $fiqhImportPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $fiqhImportPreview === null && $hadithImportPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
             $target = route($section, $topic, $keep);
             if ($section === 'fiqh_editor' && in_array($action, ['fiqh_draft_save','fiqh_publish','fiqh_archive'], true)) {
                 $target .= '&issue=' . rawurlencode(field('id')) . '#fiqh-issue';
+            }
+            if ($section === 'hadith_editor') {
+                // Stay on the same tab and record after an action.
+                foreach (['tab', 'id', 'chapter', 'status', 'book', 'q', 'page'] as $keepKey) {
+                    if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
+                        $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
+                    }
+                }
             }
             header('Location: ' . $target, true, 303);
             exit;
@@ -512,7 +550,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -585,7 +623,7 @@ if ($active) {
     <?php
       $navigation = [
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
-          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'articles', 'lessons', 'names', 'reciters'],
+          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'articles', 'lessons', 'names', 'reciters'],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'library_promo', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account'],
       ];
@@ -608,14 +646,14 @@ if ($active) {
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor'], true)): ?>
+        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -787,6 +825,8 @@ if ($active) {
       </section>
     <?php elseif ($section === 'fiqh_editor'): ?>
       <?php require __DIR__ . '/fiqh-admin-view.php'; ?>
+    <?php elseif ($section === 'hadith_editor'): ?>
+      <?php require __DIR__ . '/hadith-admin-view.php'; ?>
     <?php elseif ($section === 'articles'): ?>
       <?php require __DIR__.'/articles-view.php'; ?>
     <?php elseif ($section === 'episode_texts'): ?>

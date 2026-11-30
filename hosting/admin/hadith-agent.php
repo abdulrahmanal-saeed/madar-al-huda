@@ -1,0 +1,146 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/hadith-import.php';
+
+/*
+ * MCP tools for the hadith encyclopedia. They read, propose and save DRAFTS.
+ * Review, approval, publication, source licences and package building are
+ * human steps in the dashboard and have no tool here, so an AI assistant can
+ * never approve or publish religious content.
+ */
+
+function hadithAgentTools(): array
+{
+    $schema = static fn (array $props, array $required): array => [
+        'type' => 'object', 'properties' => $props ?: new stdClass(), 'required' => $required, 'additionalProperties' => false];
+    $read = ['readOnlyHint' => true];
+    $write = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true];
+    $id = ['type' => 'string', 'pattern' => '^[a-z0-9][a-z0-9_-]{0,63}$'];
+    $itemId = ['type' => 'string', 'description' => 'Book, chapter and topic ids are slugs; a hadith id is a stable id such as hadeethenc:4 or mh:nawawi-1.', 'maxLength' => 90];
+    $kind = ['type' => 'string', 'enum' => HADITH_IMPORT_KINDS];
+    $paging = ['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50], 'offset' => ['type' => 'integer', 'minimum' => 0]];
+    $payload = ['type' => 'object', 'required' => ['schemaVersion', 'items'], 'additionalProperties' => false, 'properties' => [
+        'schemaVersion' => ['type' => 'integer', 'enum' => [1]],
+        'items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_IMPORT_MAX_ITEMS, 'items' => [
+            'type' => 'object', 'required' => ['kind', 'operation', 'record'], 'additionalProperties' => false, 'properties' => [
+                'kind' => $kind, 'operation' => ['type' => 'string', 'enum' => ['create', 'update', 'upsert']],
+                'expectedRevision' => ['type' => 'integer', 'minimum' => 0],
+                'record' => ['type' => 'object', 'description' => 'Canonical record. Read hadith_import_contract. No status, review or publication fields.'],
+            ]]],
+    ]];
+    return [
+        ['name' => 'hadith_import_contract', 'description' => 'Read the hadith import contract: record shapes, operations and rules. Start here.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'hadith_list_books', 'description' => 'List books with status, revision, entry counts and the expected count when set.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'hadith_get_book', 'description' => 'Read one book with its revision, status and counts.',
+            'inputSchema' => $schema(['id' => $id], ['id']), 'annotations' => $read],
+        ['name' => 'hadith_list_chapters', 'description' => 'List the chapters of a book.',
+            'inputSchema' => $schema(['bookId' => $id] + $paging, ['bookId']), 'annotations' => $read],
+        ['name' => 'hadith_list_items', 'description' => 'List up to 50 records of one kind with status and revision, optionally by status, book or id prefix.',
+            'inputSchema' => $schema(['kind' => $kind, 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES], 'bookId' => $id,
+                'query' => ['type' => 'string', 'maxLength' => 64]] + $paging, ['kind']), 'annotations' => $read],
+        ['name' => 'hadith_get_item', 'description' => 'Read one record with its revision token, status, what blocks its publication, and recent history.',
+            'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
+        ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Show the owner the proposed records, errors and warnings before asking for approval.',
+            'inputSchema' => $schema(['payload' => $payload], ['payload']), 'annotations' => $read],
+        ['name' => 'hadith_commit_import', 'description' => 'Save exactly the previewed batch as DRAFTS. Needs the preview token and the owner\'s explicit approval. Cannot approve or publish.',
+            'inputSchema' => $schema(['payload' => $payload, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+        ['name' => 'hadith_export_drafts', 'description' => 'Export up to 50 latest records of a kind as a re-importable batch with revision tokens.',
+            'inputSchema' => $schema(['kind' => $kind] + $paging, []), 'annotations' => $read],
+        ['name' => 'hadith_get_coverage', 'description' => 'Counts and per-book coverage: hadiths by status, missing translations and explanations, expected counts, packages.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+    ];
+}
+
+function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
+{
+    $keyId = filter_var($key['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($keyId === false) throw new AgentError('Authenticated MCP key required');
+    $tools = hadithAgentTools();
+    $names = array_column($tools, 'name');
+    $index = array_search($tool, $names, true);
+    if ($index === false) throw new AgentError('Unknown hadith tool');
+    $schema = $tools[$index]['inputSchema'];
+    if (array_diff(array_keys($args), array_keys((array) $schema['properties'])) !== []
+        || array_diff($schema['required'], array_keys($args)) !== []) {
+        throw new AgentError('Unexpected or missing arguments');
+    }
+    if ($tool === 'hadith_import_contract') return hadithImportContract();
+    try {
+        hadithMigrate($db);
+        $actor = 'mcp-key:' . $keyId;
+        $limit = $args['limit'] ?? 50;
+        $offset = $args['offset'] ?? 0;
+        if (!is_int($limit) || $limit < 1 || $limit > 50 || !is_int($offset) || $offset < 0) throw new InvalidArgumentException('Invalid pagination');
+        $summary = static function (PDO $db, array $row): array {
+            $body = hadithRevisionBody($db, $row['kind'], $row['id'], (int) $row['revision']) ?? [];
+            return ['kind' => $row['kind'], 'id' => $row['id'], 'revision' => (int) $row['revision'], 'status' => $row['status'],
+                'publishedRevision' => $row['published_revision'] === null ? null : (int) $row['published_revision'],
+                'title' => $body['title'] ?? ($body['text'] ?? null)];
+        };
+        switch ($tool) {
+            case 'hadith_list_books':
+                $cov = hadithCoverage($db);
+                $rows = [];
+                foreach (hadithList($db, 'book', [], 200)['rows'] as $row) {
+                    $stats = array_values(array_filter($cov['perBook'], static fn (array $b): bool => $b['id'] === $row['id']))[0] ?? [];
+                    $rows[] = $summary($db, $row) + ['hadiths' => $stats['hadiths'] ?? 0, 'published' => $stats['published'] ?? 0,
+                        'expectedCount' => $stats['expectedCount'] ?? null];
+                }
+                return ['books' => $rows];
+            case 'hadith_get_book':
+                $item = hadithItem($db, 'book', (string) $args['id']) ?? throw new InvalidArgumentException('Book not found');
+                return ['book' => hadithLatestBody($db, 'book', $item['id']), 'revision' => (int) $item['revision'], 'status' => $item['status'],
+                    'entries' => (int) $db->query("SELECT COUNT(*) FROM hadith_entry_index WHERE book_id = " . $db->quote($item['id']))->fetchColumn()];
+            case 'hadith_list_chapters':
+                $rows = [];
+                foreach ($db->query("SELECT * FROM hadith_items WHERE kind='chapter' ORDER BY sort_order, id")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $body = hadithLatestBody($db, 'chapter', $row['id']);
+                    if (($body['bookId'] ?? null) === $args['bookId']) $rows[] = $summary($db, $row) + ['parentId' => $body['parentId'], 'sortOrder' => $body['sortOrder']];
+                }
+                return ['chapters' => array_slice($rows, $offset, $limit), 'total' => count($rows)];
+            case 'hadith_list_items':
+                $page = hadithList($db, (string) $args['kind'], ['status' => $args['status'] ?? null, 'bookId' => $args['bookId'] ?? null,
+                    'query' => $args['query'] ?? null], $limit, $offset);
+                return ['items' => array_map(static fn (array $row): array => $summary($db, $row), $page['rows']), 'total' => $page['total']];
+            case 'hadith_get_item':
+                $kind = (string) $args['kind'];
+                if (!hadithIdValid($kind, $args['id'])) throw new InvalidArgumentException('Invalid id');
+                $item = hadithItem($db, $kind, (string) $args['id']) ?? throw new InvalidArgumentException('Record not found');
+                $body = hadithLatestBody($db, $kind, $item['id']);
+                return ['record' => $body, 'revision' => (int) $item['revision'], 'status' => $item['status'],
+                    'publishedRevision' => $item['published_revision'] === null ? null : (int) $item['published_revision'],
+                    'publishBlockers' => hadithPublishErrors($kind, $body, hadithLookup($db)),
+                    'history' => array_map(static fn (array $e): array => ['event' => $e['event'], 'revision' => (int) $e['revision'],
+                        'actor' => $e['actor'], 'at' => (int) $e['at']], hadithEvents($db, $kind, $item['id'], 10))];
+            case 'hadith_list_sources':
+                $out = [];
+                foreach (hadithSources($db) as $id => $source) {
+                    $out[] = array_diff_key($source, ['notes' => true]);
+                }
+                return ['sources' => $out, 'note' => 'Only sources with redistribution "allowed" can back published content.'];
+            case 'hadith_preview_import':
+            case 'hadith_commit_import':
+                if (!is_array($args['payload'])) throw new InvalidArgumentException('Payload object required');
+                $confirmation = null;
+                if ($tool === 'hadith_commit_import') {
+                    if (($args['ownerConfirmed'] ?? null) !== true || !is_string($args['confirmation']) || $args['confirmation'] === '') {
+                        throw new InvalidArgumentException('Explicit owner confirmation and the preview token are required');
+                    }
+                    $confirmation = $args['confirmation'];
+                }
+                return hadithImportRun($db, $args['payload'], $actor, $confirmation);
+            case 'hadith_export_drafts':
+                return hadithExportDrafts($db, (string) ($args['kind'] ?? 'hadith'), $limit, $offset);
+            case 'hadith_get_coverage':
+                return hadithCoverage($db);
+        }
+    } catch (InvalidArgumentException | RuntimeException $error) {
+        throw new AgentError($error->getMessage());
+    }
+    throw new AgentError('Unknown hadith tool');
+}
