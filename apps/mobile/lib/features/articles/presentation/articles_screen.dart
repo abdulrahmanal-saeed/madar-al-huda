@@ -5,9 +5,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/text/reading_markdown.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/article_catalog.dart';
@@ -45,18 +47,41 @@ class ArticlesScreen extends ConsumerWidget {
   }
 }
 
+/// About 200 words a minute, at least one.
+int articleMinutes(ArticleRecord article, bool ar) {
+  final words = articleText(
+    article['body'],
+    ar,
+  ).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).length;
+  return (words / 200).ceil().clamp(1, 999);
+}
+
+/// The description, or the opening of the text when there is none.
+String articleExcerpt(ArticleRecord article, bool ar) {
+  final description = articleText(article['description'], ar);
+  if (description.isNotEmpty) return description;
+  return articleText(article['body'], ar)
+      .split('\n')
+      .map(
+        (line) =>
+            line.replaceFirst(RegExp(r'^(#+\s+|>\s*|[-*]\s+)'), '').trim(),
+      )
+      .where((line) => line.isNotEmpty)
+      .take(2)
+      .join(' ')
+      .replaceAll('**', '');
+}
+
 class _ArticleList extends ConsumerStatefulWidget {
   const _ArticleList({
     required this.catalog,
     required this.onRefresh,
     this.favoritesOnly = false,
-    this.categoryId,
   });
 
   final ArticleCatalog catalog;
   final Future<void> Function() onRefresh;
   final bool favoritesOnly;
-  final String? categoryId;
 
   @override
   ConsumerState<_ArticleList> createState() => _ArticleListState();
@@ -64,51 +89,56 @@ class _ArticleList extends ConsumerStatefulWidget {
 
 class _ArticleListState extends ConsumerState<_ArticleList> {
   String _query = '';
+  String? _category;
 
   @override
   Widget build(BuildContext context) {
     final ar = _ar(context);
+    final theme = Theme.of(context);
+    final number = decimalFormat(ar ? 'ar' : 'en').format;
     final catalog = widget.catalog;
     final favorites = ref.watch(articleReadingProvider).favorites;
-    final main = !widget.favoritesOnly && widget.categoryId == null;
+    final main = !widget.favoritesOnly;
+    final searching = _query.trim().isNotEmpty;
     final rows = catalog
-        .search(_query, categoryId: widget.categoryId)
+        .search(_query, categoryId: _category)
         .where((row) => !widget.favoritesOnly || favorites.contains(row['id']))
         .toList();
-    final title = widget.favoritesOnly
-        ? (ar ? 'المفضلة' : 'Favorites')
-        : widget.categoryId != null
-        ? articleText(catalog.category(widget.categoryId)['title'], ar)
-        : AppSection.articles.title(context.l10n);
-    void openList({bool favoritesOnly = false, String? categoryId}) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => _ArticleList(
-            catalog: catalog,
-            onRefresh: widget.onRefresh,
-            favoritesOnly: favoritesOnly,
-            categoryId: categoryId,
-          ),
-        ),
-      );
-    }
-
-    Widget heading(String value) =>
-        Text(value, style: Theme.of(context).textTheme.titleLarge);
-    Widget tile(ArticleRecord row) =>
-        _ArticleTile(catalog: catalog, article: row);
     final featured = catalog.articles
         .where((row) => row['featured'] == true)
         .toList();
+    final counts = {
+      for (final category in catalog.categories)
+        category['id']: catalog
+            .search('', categoryId: category['id'] as String)
+            .length,
+    };
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(
+          widget.favoritesOnly
+              ? (ar ? 'المقالات المحفوظة' : 'Saved articles')
+              : AppSection.articles.title(context.l10n),
+        ),
         actions: [
           if (main)
             IconButton(
-              tooltip: ar ? 'المفضلة' : 'Favorites',
-              icon: const Icon(Icons.bookmark_outline),
-              onPressed: () => openList(favoritesOnly: true),
+              key: const Key('articles-saved'),
+              tooltip: ar ? 'المحفوظة' : 'Saved',
+              icon: Badge(
+                isLabelVisible: favorites.isNotEmpty,
+                label: Text(number(favorites.length)),
+                child: const Icon(Icons.bookmark_outline),
+              ),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => _ArticleList(
+                    catalog: catalog,
+                    onRefresh: widget.onRefresh,
+                    favoritesOnly: true,
+                  ),
+                ),
+              ),
             ),
         ],
       ),
@@ -122,51 +152,187 @@ class _ArticleListState extends ConsumerState<_ArticleList> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    key: const Key('articles-search'),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: ar ? 'ابحث في المقالات' : 'Search articles',
+                  if (main) ...[
+                    SectionHero(
+                      icon: Icons.article_outlined,
+                      title: ar
+                          ? 'مقالات تنفعك في يومك'
+                          : 'Articles for your day',
+                      subtitle: ar
+                          ? 'مقالات قصيرة موثقة بمراجعها في التوبة والصبر والرزق والأسرة وغيرها.'
+                          : 'Short, referenced articles on repentance, patience, provision, family and more.',
+                      stat: ar
+                          ? '${number(catalog.articles.length)} مقالة'
+                          : '${number(catalog.articles.length)} articles',
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  SearchBar(
+                    key: const Key('articles-search'),
+                    leading: const Icon(Icons.search),
+                    hintText: ar ? 'ابحث في المقالات' : 'Search articles',
+                    elevation: const WidgetStatePropertyAll(0),
                     onChanged: (value) => setState(() => _query = value),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (main && _query.trim().isEmpty) ...[
-                    if (featured.isNotEmpty) ...[
-                      heading(ar ? 'مقالات مميزة' : 'Featured articles'),
-                      for (final row in featured) tile(row),
-                    ],
-                    heading(ar ? 'التصنيفات' : 'Categories'),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      children: [
+                  if (catalog.categories.length > 1)
+                    ChipStrip<String?>(
+                      key: const Key('articles-categories'),
+                      options: [
+                        (null, ar ? 'الكل' : 'All'),
                         for (final category in catalog.categories)
-                          ActionChip(
-                            label: Text(articleText(category['title'], ar)),
-                            onPressed: () =>
-                                openList(categoryId: category['id'] as String),
-                          ),
+                          if ((counts[category['id']] ?? 0) > 0)
+                            (
+                              category['id'] as String,
+                              '${articleText(category['title'], ar)} · ${number(counts[category['id']]!)}',
+                            ),
                       ],
+                      selected: _category,
+                      onSelected: (value) => setState(() => _category = value),
                     ),
-                    if (catalog.articles.isNotEmpty) ...[
-                      heading(ar ? 'أحدث المقالات' : 'Latest articles'),
-                      for (final row in catalog.latest().take(5)) tile(row),
-                    ],
-                    heading(ar ? 'جميع المقالات' : 'All articles'),
+                  const SizedBox(height: AppSpacing.sm),
+                  if (main &&
+                      !searching &&
+                      _category == null &&
+                      featured.isNotEmpty) ...[
+                    Text(
+                      ar ? 'مقالات مميزة' : 'Featured',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      height: 168,
+                      child: ListView.separated(
+                        key: const Key('articles-featured'),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: featured.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(width: AppSpacing.md),
+                        itemBuilder: (context, index) => _FeaturedCard(
+                          catalog: catalog,
+                          article: featured[index],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                   if (rows.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Text(
-                        ar ? 'لا توجد مقالات مطابقة.' : 'No matching articles.',
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xxl,
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            widget.favoritesOnly
+                                ? Icons.bookmark_outline
+                                : Icons.search_off,
+                            size: 44,
+                            color: theme.colorScheme.outline,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            widget.favoritesOnly
+                                ? (ar
+                                      ? 'احفظ المقالات لتعود إليها هنا.'
+                                      : 'Save articles to come back to them here.')
+                                : (ar
+                                      ? 'لا توجد مقالات مطابقة.'
+                                      : 'No matching articles.'),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
                     ),
-                  for (final row in rows) tile(row),
-                  const SizedBox(height: AppSpacing.lg),
+                  for (final row in rows)
+                    _ArticleTile(catalog: catalog, article: row),
+                  const SizedBox(height: AppSpacing.xl),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+void _openArticle(
+  BuildContext context,
+  ArticleCatalog catalog,
+  ArticleRecord article,
+) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    builder: (_) => ArticleDetailScreen(catalog: catalog, article: article),
+  ),
+);
+
+class _FeaturedCard extends StatelessWidget {
+  const _FeaturedCard({required this.catalog, required this.article});
+
+  final ArticleCatalog catalog;
+  final ArticleRecord article;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = _ar(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cover = articleUrl(article['coverImage']);
+    return SizedBox(
+      width: 260,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          onTap: () => _openArticle(context, catalog, article),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (cover != null)
+                Image.network(
+                  cover.toString(),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      ColoredBox(color: scheme.primaryContainer),
+                )
+              else
+                ColoredBox(color: scheme.primaryContainer),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: cover == null ? .05 : .7),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      articleText(article['title'], ar),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: cover == null
+                            ? scheme.onPrimaryContainer
+                            : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -182,26 +348,99 @@ class _ArticleTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ar = _ar(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final number = decimalFormat(ar ? 'ar' : 'en').format;
     final id = article['id'] as String;
     final favorite = ref.watch(articleReadingProvider).favorites.contains(id);
-    final description = articleText(article['description'], ar);
+    final excerpt = articleExcerpt(article, ar);
+    final category = articleText(
+      catalog.category(article['categoryId'])['title'],
+      ar,
+    );
+    final cover = articleUrl(article['coverImage']);
+    final minutes = articleMinutes(article, ar);
     return Card(
-      child: ListTile(
-        title: Text(articleText(article['title'], ar)),
-        subtitle: description.isEmpty
-            ? null
-            : Text(description, maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: IconButton(
-          tooltip: ar ? 'المفضلة' : 'Favorite',
-          icon: Icon(favorite ? Icons.bookmark : Icons.bookmark_border),
-          onPressed: () async {
-            await ref.read(articleReadingProvider.notifier).toggleFavorite(id);
-          },
-        ),
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(
-            builder: (_) =>
-                ArticleDetailScreen(catalog: catalog, article: article),
+      key: ValueKey('article-$id'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openArticle(context, catalog, article),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (category.isNotEmpty) MetaPill(label: category),
+                        MetaPill(
+                          icon: Icons.schedule,
+                          color: scheme.onSurfaceVariant,
+                          label: ar
+                              ? '${number(minutes)} د قراءة'
+                              : '${number(minutes)} min read',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      articleText(article['title'], ar),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.4,
+                      ),
+                    ),
+                    if (excerpt.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        excerpt,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.55,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Column(
+                children: [
+                  if (cover != null)
+                    ClipRRect(
+                      borderRadius: AppRadii.mdAll,
+                      child: Image.network(
+                        cover.toString(),
+                        width: 72,
+                        height: 72,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: ar ? 'حفظ' : 'Save',
+                    icon: Icon(
+                      favorite ? Icons.bookmark : Icons.bookmark_border,
+                      color: favorite ? scheme.primary : null,
+                    ),
+                    onPressed: () async {
+                      await ref
+                          .read(articleReadingProvider.notifier)
+                          .toggleFavorite(id);
+                    },
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -231,7 +470,7 @@ Future<void> _share(BuildContext context, String text) async {
 List<InlineSpan> articleSpans(String text, TextStyle base) =>
     readingSpans(text, base);
 
-class ArticleDetailScreen extends ConsumerWidget {
+class ArticleDetailScreen extends ConsumerStatefulWidget {
   const ArticleDetailScreen({
     required this.catalog,
     required this.article,
@@ -242,8 +481,40 @@ class ArticleDetailScreen extends ConsumerWidget {
   final ArticleRecord article;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArticleDetailScreen> createState() =>
+      _ArticleDetailScreenState();
+}
+
+class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
+  final _scroll = ScrollController();
+  final _progress = ValueNotifier<double>(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final position = _scroll.position;
+      _progress.value = position.maxScrollExtent <= 0
+          ? 1
+          : (position.pixels / position.maxScrollExtent).clamp(0, 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ar = _ar(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final number = decimalFormat(ar ? 'ar' : 'en').format;
+    final catalog = widget.catalog;
+    final article = widget.article;
     final reading = ref.watch(articleReadingProvider);
     final id = article['id'] as String;
     final title = articleText(article['title'], ar);
@@ -255,14 +526,26 @@ class ArticleDetailScreen extends ConsumerWidget {
     final source = articleUrl(article['source']);
     final cover = articleUrl(article['coverImage']);
     final related = catalog.related(article);
-    final base = (Theme.of(context).textTheme.bodyLarge ?? const TextStyle())
-        .copyWith(fontSize: 18 * reading.fontScale, height: 1.8);
+    final base = readingBodyStyle(context, scale: reading.fontScale);
+    final minutes = articleMinutes(article, ar);
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(category.isEmpty ? (ar ? 'مقالة' : 'Article') : category),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(3),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _progress,
+            builder: (_, value, _) => LinearProgressIndicator(
+              key: const Key('article-progress'),
+              value: value,
+              minHeight: 3,
+              backgroundColor: Colors.transparent,
+            ),
+          ),
+        ),
         actions: [
           IconButton(
-            tooltip: ar ? 'المفضلة' : 'Favorite',
+            tooltip: ar ? 'حفظ' : 'Save',
             icon: Icon(
               reading.favorites.contains(id)
                   ? Icons.bookmark
@@ -274,9 +557,17 @@ class ArticleDetailScreen extends ConsumerWidget {
                   .toggleFavorite(id);
             },
           ),
+          TextSizeMenu(
+            onSmaller: () => ref
+                .read(articleReadingProvider.notifier)
+                .setFontScale(reading.fontScale - 0.1),
+            onLarger: () => ref
+                .read(articleReadingProvider.notifier)
+                .setFontScale(reading.fontScale + 0.1),
+          ),
           PopupMenuButton<bool>(
             tooltip: ar ? 'مشاركة' : 'Share',
-            icon: const Icon(Icons.share),
+            icon: const Icon(Icons.share_outlined),
             onSelected: (full) =>
                 _share(context, articleShareText(article, ar, full: full)),
             itemBuilder: (_) => [
@@ -293,44 +584,46 @@ class ArticleDetailScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
+        controller: _scroll,
         children: [
+          if (cover != null)
+            Image.network(
+              cover.toString(),
+              fit: BoxFit.cover,
+              height: 220,
+              width: double.infinity,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
           ResponsiveContent(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: AppSpacing.md),
-                if (cover != null)
-                  Image.network(
-                    cover.toString(),
-                    fit: BoxFit.cover,
-                    height: 180,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.35,
                   ),
-                Text(title, style: Theme.of(context).textTheme.headlineSmall),
-                if (category.isNotEmpty) Text(category),
-                Row(
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
                   children: [
-                    Expanded(child: Text(ar ? 'حجم الخط' : 'Text size')),
-                    IconButton(
-                      tooltip: ar ? 'تصغير' : 'Smaller',
-                      icon: const Icon(Icons.remove),
-                      onPressed: () async {
-                        await ref
-                            .read(articleReadingProvider.notifier)
-                            .setFontScale(reading.fontScale - 0.1);
-                      },
-                    ),
-                    IconButton(
-                      tooltip: ar ? 'تكبير' : 'Larger',
-                      icon: const Icon(Icons.add),
-                      onPressed: () async {
-                        await ref
-                            .read(articleReadingProvider.notifier)
-                            .setFontScale(reading.fontScale + 0.1);
-                      },
+                    if (category.isNotEmpty) MetaPill(label: category),
+                    MetaPill(
+                      icon: Icons.schedule,
+                      color: scheme.onSurfaceVariant,
+                      label: ar
+                          ? '${number(minutes)} دقائق قراءة'
+                          : '${number(minutes)} min read',
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.lg),
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.lg),
                 SelectableText.rich(
                   TextSpan(
                     children: articleSpans(
@@ -360,30 +653,68 @@ class ArticleDetailScreen extends ConsumerWidget {
                   },
                 ),
                 if (references.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    ar ? 'المراجع الشرعية' : 'References',
-                    style: Theme.of(context).textTheme.titleLarge,
+                  const SizedBox(height: AppSpacing.xl),
+                  Card(
+                    color: scheme.surfaceContainerLow,
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.library_books_outlined,
+                                size: 20,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                ar ? 'المراجع الشرعية' : 'References',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          SelectableText(
+                            references,
+                            style: base.copyWith(
+                              fontSize: (base.fontSize ?? 18) * .85,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  SelectableText(references, style: base),
                 ],
                 if (source != null)
-                  TextButton.icon(
-                    onPressed: () =>
-                        launchUrl(source, mode: LaunchMode.externalApplication),
-                    icon: const Icon(Icons.open_in_new),
-                    label: Text(ar ? 'المصدر الخارجي' : 'External source'),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => launchUrl(
+                        source,
+                        mode: LaunchMode.externalApplication,
+                      ),
+                      icon: const Icon(Icons.open_in_new),
+                      label: Text(ar ? 'المصدر الخارجي' : 'External source'),
+                    ),
                   ),
                 if (related.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.xl),
                   Text(
-                    ar ? 'مقالات ذات صلة' : 'Related articles',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    ar ? 'اقرأ أيضًا' : 'Read next',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
+                  const SizedBox(height: AppSpacing.md),
                   for (final row in related)
                     _ArticleTile(catalog: catalog, article: row),
                 ],
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.xl),
               ],
             ),
           ),
