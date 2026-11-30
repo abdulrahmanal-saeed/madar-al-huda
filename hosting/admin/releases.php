@@ -12,6 +12,33 @@ function releaseTable(PDO $db): void
         published INTEGER NOT NULL DEFAULT 0, notify INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (channel, code)
     )');
+    $columns = array_column($db->query('PRAGMA table_info(app_releases)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('required', $columns, true)) {
+        // A required release blocks older versions until they update.
+        $db->exec('ALTER TABLE app_releases ADD COLUMN required INTEGER NOT NULL DEFAULT 0');
+    }
+    // Google Play builds are updated by Play; only their lowest allowed
+    // version is set here.
+    $db->exec('CREATE TABLE IF NOT EXISTS app_update_policy (
+        channel TEXT PRIMARY KEY, minimum_code INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0
+    )');
+}
+
+/** Channels whose update feed apps read; play has no APK here. */
+const UPDATE_FEED_CHANNELS = ['dev', 'preview', 'play'];
+
+/**
+ * The lowest version code still allowed to open the app: the newest
+ * published release marked required, or the minimum set for the channel,
+ * whichever is higher. 0 when nothing is required.
+ */
+function releaseMinimum(PDO $db, string $channel): int
+{
+    $required = $db->prepare('SELECT MAX(code) FROM app_releases WHERE channel = ? AND published = 1 AND required = 1');
+    $required->execute([$channel]);
+    $policy = $db->prepare('SELECT minimum_code FROM app_update_policy WHERE channel = ?');
+    $policy->execute([$channel]);
+    return max((int) $required->fetchColumn(), (int) $policy->fetchColumn());
 }
 
 function releaseFile(string $channel, int $code): string
@@ -116,8 +143,8 @@ function stageRelease(PDO $db, string $channel, int $code): void
                 throw new InvalidArgumentException('استخدم رقم بناء أكبر من آخر إصدار منشور.');
             }
             $insert = $db->prepare('INSERT OR IGNORE INTO app_releases
-                (channel, code, name, bytes, sha256, notes) VALUES (?, ?, ?, ?, ?, ?)');
-            $insert->execute([$channel, $code, $name, $size, $sha, encode($notes)]);
+                (channel, code, name, bytes, sha256, notes, required) VALUES (?, ?, ?, ?, ?, ?, ?)');
+            $insert->execute([$channel, $code, $name, $size, $sha, encode($notes), field('required') === '1' ? 1 : 0]);
             if ($insert->rowCount() !== 1) {
                 throw new InvalidArgumentException('رقم البناء موجود في القناة بالفعل.');
             }
@@ -137,6 +164,15 @@ function stageRelease(PDO $db, string $channel, int $code): void
 
 function changeRelease(PDO $db, string $action): string
 {
+    if ($action === 'release_play_minimum') {
+        $minimum = integer(field('minimum_code'), 0, 2100000000);
+        $db->prepare('INSERT INTO app_update_policy (channel, minimum_code, updated_at) VALUES (?, ?, ?)
+            ON CONFLICT(channel) DO UPDATE SET minimum_code = excluded.minimum_code, updated_at = excluded.updated_at')
+            ->execute(['play', $minimum, time()]);
+        return $minimum === 0
+            ? 'لا يوجد تحديث إجباري لنسخة Google Play الآن.'
+            : 'نسخ Google Play الأقدم من ' . $minimum . ' ستطلب التحديث قبل الاستخدام.';
+    }
     $channel = releaseChannel(field('channel'));
     $code = integer(field('code'), 1, 2100000000);
     if ($action === 'release_upload') {
@@ -155,6 +191,17 @@ function changeRelease(PDO $db, string $action): string
             return $previous === null
                 ? 'سُحب الإصدار. لا يوجد إصدار منشور في هذه القناة الآن.'
                 : 'سُحب الإصدار، والمتاح الآن ' . $previous['name'] . '.';
+        }
+        if ($action === 'release_required') {
+            $required = field('required') === '1' ? 1 : 0;
+            $query = $db->prepare('UPDATE app_releases SET required = ? WHERE channel = ? AND code = ?');
+            $query->execute([$required, $channel, $code]);
+            if ($query->rowCount() !== 1) {
+                throw new InvalidArgumentException('الإصدار غير موجود.');
+            }
+            return $required
+                ? 'أصبح هذا الإصدار إجباريًا: الأجهزة الأقدم ستطلب التحديث قبل الاستخدام بعد نشره.'
+                : 'أصبح هذا الإصدار اختياريًا.';
         }
         if ($action === 'release_notify') {
             if ($active === null || (int) $active['code'] !== $code) {
@@ -180,22 +227,22 @@ function changeRelease(PDO $db, string $action): string
 function serveReleaseFeed(PDO $db, mixed $value): never
 {
     releasesRequest();
-    try {
-        $channel = releaseChannel($value);
-    } catch (InvalidArgumentException) {
+    if (!in_array($value, UPDATE_FEED_CHANNELS, true)) {
         http_response_code(400);
         exit;
     }
-    $row = currentRelease($db, $channel);
+    $channel = $value;
+    $row = $channel === 'play' ? null : currentRelease($db, $channel);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-cache');
     if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') {
-        echo encode(['version' => 1, 'release' => $row === null ? null : [
+        echo encode(['version' => 1, 'minimumCode' => releaseMinimum($db, $channel), 'release' => $row === null ? null : [
             'code' => (int) $row['code'],
             'name' => $row['name'],
             'bytes' => (int) $row['bytes'],
             'sha256' => $row['sha256'],
             'notify' => (bool) $row['notify'],
+            'required' => (bool) $row['required'],
             'notes' => json_decode($row['notes'], true, 8, JSON_THROW_ON_ERROR),
         ]]);
     }

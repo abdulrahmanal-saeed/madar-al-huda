@@ -101,6 +101,13 @@ android {
     }
 }
 
+// Builds installed from an APK (dev, preview, local) update themselves by
+// opening Android's installer; the store build is updated by Play and must
+// not ask for this permission.
+if (!isPlayChannel) {
+    android.sourceSets.getByName("release").manifest.srcFile("src/sideload/AndroidManifest.xml")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -113,6 +120,8 @@ flutter {
 
 dependencies {
     implementation("com.google.firebase:firebase-messaging:26.0.0")
+    // In-app updates for the Google Play build.
+    implementation("com.google.android.play:app-update:2.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // FileProvider for sharing verse images; same version the plugins use.
     implementation("androidx.core:core:1.19.0")

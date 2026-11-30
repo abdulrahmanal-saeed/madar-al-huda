@@ -1,14 +1,11 @@
-import 'dart:convert';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-const _updates = MethodChannel('madar/updates');
-const _host = 'quran.abdulrahmanalsaeed.com';
-const _maxUpdateFeedBytes = 64 * 1024;
+import '../application/app_updates.dart';
+import 'app_update_widgets.dart';
+
+export '../application/app_updates.dart'
+    show AppUpdateStatus, PublishedAppUpdate;
 
 class SettingsUpdates extends StatefulWidget {
   const SettingsUpdates({super.key});
@@ -25,7 +22,7 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
   @override
   void initState() {
     super.initState();
-    _status = _checkAppUpdate();
+    _status = checkAppUpdate();
     _lifecycle = AppLifecycleListener(onResume: _refresh);
   }
 
@@ -35,12 +32,12 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
     super.dispose();
   }
 
-  void _refresh() => setState(() => _status = _checkAppUpdate());
+  void _refresh() => setState(() => _status = checkAppUpdate());
 
   Future<void> _setNotifications(bool enabled, bool ar) async {
     setState(() => _changingPermission = true);
     try {
-      final allowed = await _updates.invokeMethod<bool>(
+      final allowed = await updatesChannel.invokeMethod<bool>(
         'notifications',
         enabled,
       );
@@ -101,16 +98,16 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
                         ? null
                         : _refresh,
                   )
-                : TextButton(
-                    onPressed: () => _downloadAppUpdate(
-                      context,
-                      status.channel,
-                      update.code,
-                      ar,
-                    ),
-                    child: Text(ar ? 'تنزيل' : 'Download'),
-                  ),
+                : null,
           ),
+          if (update != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppUpdateButton(status: status),
+              ),
+            ),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_outlined),
             title: Text(ar ? 'إشعارات التحديثات' : 'Update notifications'),
@@ -128,70 +125,9 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
   );
 }
 
-Future<AppUpdateStatus?> _checkAppUpdate() async {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
-  Map<String, Object?>? info;
-  try {
-    info = await _updates.invokeMapMethod<String, Object?>('installed');
-  } on MissingPluginException {
-    return null;
-  } on PlatformException {
-    return null;
-  }
-  final channel = info?['channel'];
-  final installed = info?['code'];
-  if (channel is! String ||
-      !const {'dev', 'preview'}.contains(channel) ||
-      installed is! int) {
-    return null;
-  }
-  final notifications = info?['notifications'] == true;
-  try {
-    final query = {'feed': 'updates', 'channel': channel};
-    final uri = Uri.https(_host, '/admin/', query);
-    final response = await http.get(uri).timeout(const Duration(seconds: 8));
-    // The update notice is a few hundred bytes; anything far larger is not
-    // a genuine response and is treated like an unreachable server.
-    if (response.bodyBytes.length > _maxUpdateFeedBytes) {
-      return AppUpdateStatus(channel, notifications, null, true);
-    }
-    final update = response.statusCode == 200
-        ? PublishedAppUpdate.parse(
-            jsonDecode(utf8.decode(response.bodyBytes)),
-            installed,
-          )
-        : null;
-    final unreachable = response.statusCode != 200;
-    return AppUpdateStatus(channel, notifications, update, unreachable);
-  } catch (_) {
-    return AppUpdateStatus(channel, notifications, null, true);
-  }
-}
-
-Future<void> _downloadAppUpdate(
-  BuildContext context,
-  String channel,
-  int code,
-  bool ar,
-) async {
-  final uri = Uri.https(_host, '/admin/', {'apk': '$channel-$code'});
-  try {
-    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
-  } catch (_) {
-    // Show a retryable message for unsupported browsers.
-  }
-  if (context.mounted) {
-    final message = ar
-        ? 'تعذّر فتح رابط التنزيل.'
-        : 'Could not open the download.';
-    final snack = SnackBar(content: Text(message));
-    ScaffoldMessenger.of(context).showSnackBar(snack);
-  }
-}
-
 /// The home notice uses the same channel and version-code check as Settings.
 class HomeUpdateBanner extends StatefulWidget {
-  const HomeUpdateBanner({super.key, this.check = _checkAppUpdate});
+  const HomeUpdateBanner({super.key, this.check = checkAppUpdate});
 
   final Future<AppUpdateStatus?> Function() check;
 
@@ -249,20 +185,11 @@ class _HomeUpdateBannerState extends State<HomeUpdateBanner> {
                 const SizedBox(height: 8),
                 Text(
                   ar
-                      ? 'يتوفر إصدار جديد من مدار الهدى. يمكنك التحديث من الإعدادات ← تحديث التطبيق، أو الضغط على الزر التالي.'
-                      : 'A new version of Madar Al-Huda is available. Update from Settings → App update, or use the button below.',
+                      ? 'يتوفر إصدار جديد من مدار الهدى. اضغط «تحديث الآن» ليتحدّث التطبيق من داخله.'
+                      : 'A new version of Madar Al-Huda is available. Tap Update now to update from inside the app.',
                 ),
                 const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: () => _downloadAppUpdate(
-                    context,
-                    status.channel,
-                    update.code,
-                    ar,
-                  ),
-                  icon: const Icon(Icons.system_update_outlined),
-                  label: Text(ar ? 'تحديث الآن' : 'Update now'),
-                ),
+                AppUpdateButton(status: status),
               ],
             ),
           ),
@@ -270,62 +197,4 @@ class _HomeUpdateBannerState extends State<HomeUpdateBanner> {
       );
     },
   );
-}
-
-class AppUpdateStatus {
-  const AppUpdateStatus(
-    this.channel,
-    this.notifications,
-    this.available,
-    this.unreachable,
-  );
-
-  final String channel;
-  final bool notifications;
-  final PublishedAppUpdate? available;
-  final bool unreachable;
-}
-
-class PublishedAppUpdate {
-  const PublishedAppUpdate(
-    this.code,
-    this.name,
-    this.arabicNotes,
-    this.englishNotes,
-  );
-
-  final int code;
-  final String name;
-  final String arabicNotes;
-  final String englishNotes;
-
-  static PublishedAppUpdate? parse(Object? value, int installed) {
-    if (value is! Map<String, Object?> || value['version'] != 1) {
-      throw const FormatException('Unexpected release feed');
-    }
-    final release = value['release'];
-    if (release == null) return null;
-    if (release is! Map<String, Object?>) {
-      throw const FormatException('Unexpected release');
-    }
-    final code = release['code'];
-    final name = release['name'];
-    final notes = release['notes'];
-    if (code is! int ||
-        code < 1 ||
-        code > 2100000000 ||
-        name is! String ||
-        name.isEmpty ||
-        name.length > 80 ||
-        notes is! Map<String, Object?>) {
-      throw const FormatException('Invalid release metadata');
-    }
-    if (code <= installed) return null;
-    return PublishedAppUpdate(
-      code,
-      name,
-      notes['ar'] as String,
-      notes['en'] as String,
-    );
-  }
 }
