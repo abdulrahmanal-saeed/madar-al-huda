@@ -5,6 +5,8 @@ abstract final class AppRoutes {
   static const String quran = '/quran';
   static const String worship = '/worship';
   static const String library = '/library';
+
+  /// Old parent of lessons and prophet stories; now redirects to [library].
   static const String learning = '/learning';
 
   // Quran
@@ -36,9 +38,9 @@ abstract final class AppRoutes {
   /// A section added on the dashboard, by its id.
   static String librarySection(String id) => '$library/s/$id';
 
-  // Learning
-  static const String lessons = '$learning/lessons';
-  static const String stories = '$learning/prophet-stories';
+  // Learning (under the library, so Back from them returns there)
+  static const String lessons = '$library/lessons';
+  static const String stories = '$library/prophet-stories';
 
   // Full-screen (outside the tab shell)
   static const String settings = '/settings';

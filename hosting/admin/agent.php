@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/fiqh-agent.php';
 require_once __DIR__.'/articles-agent.php';
+require_once __DIR__.'/episode-texts.php';
 
 /*
  * The ChatGPT connector: an MCP server (Streamable HTTP, plain JSON-RPC over
@@ -350,12 +351,53 @@ function agentLibraryTools(): array
     ];
 }
 
+/** Tools for the written text of episodes (prophet stories and library series). */
+function agentEpisodeTextTools(): array
+{
+    $series = ['type' => 'string', 'pattern' => '^[a-z0-9][a-z0-9-]{0,120}$',
+        'description' => 'Series id from list_text_series: a prophet id (e.g. "adam") or "<section_id>-<season_id>".'];
+    $episode = ['type' => 'integer', 'minimum' => 1, 'maximum' => 999999, 'description' => 'Episode number.'];
+    $text = ['type' => 'string', 'maxLength' => EPISODE_TEXT_MAX_CHARS,
+        'description' => 'Plain text. Blank line = new paragraph; "# " heading, "> " quote, "- " bullet, **bold**.'];
+    $row = ['series' => $series, 'episode' => $episode, 'text_ar' => $text, 'text_en' => $text];
+    $object = static fn (array $props, array $required): array => ['type' => 'object',
+        'properties' => $props ?: new stdClass(), 'required' => $required, 'additionalProperties' => false];
+    $read = ['readOnlyHint' => true];
+    $write = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true];
+    return [
+        ['name' => 'list_text_series', 'description' => 'List every series that can carry episode texts (prophet stories, Seerah, Companions and other library seasons), with episode numbers, titles and which episodes already have text.',
+            'inputSchema' => $object([], []), 'annotations' => $read],
+        ['name' => 'get_episode_text', 'description' => 'Read the draft and published text of one episode.',
+            'inputSchema' => $object(['series' => $series, 'episode' => $episode], ['series', 'episode']), 'annotations' => $read],
+        ['name' => 'update_episode_text', 'description' => 'Write the readable text of one episode, in the draft only. Show the owner the full text and get approval before calling. text_en is optional; empty text_ar and text_en remove the text on the next publish.',
+            'inputSchema' => $object($row, ['series', 'episode', 'text_ar']), 'annotations' => $write],
+        ['name' => 'bulk_update_episode_texts', 'description' => 'Write the texts of 1–' . EPISODE_TEXT_BULK_MAX . ' episodes atomically (all or none), in the draft only. Show the owner every text and get approval first.',
+            'inputSchema' => $object(['texts' => ['type' => 'array', 'minItems' => 1, 'maxItems' => EPISODE_TEXT_BULK_MAX,
+                'items' => $object($row, ['series', 'episode', 'text_ar'])]], ['texts']), 'annotations' => $write],
+    ];
+}
+
+/** Checks that the series and episode exist before a text is written. */
+function agentEpisodeTextTarget(array $catalog, mixed $series, mixed $episode): void
+{
+    foreach ($catalog as $entry) {
+        if ($entry['id'] === $series) {
+            if (!array_key_exists((int) $episode, $entry['episodes'])) {
+                throw new AgentError('Episode ' . (int) $episode . ' is not in ' . $series . '. Call list_text_series.');
+            }
+            return;
+        }
+    }
+    throw new AgentError('Unknown series "' . (string) $series . '". Call list_text_series.');
+}
+
 function agentTools(string $mode = 'chat'): array
 {
     $sectionProp = ['type' => 'string', 'enum' => array_keys(AGENT_SECTIONS)];
     $topicProp = ['type' => 'string', 'enum' => array_keys(topics()), 'description' => 'duas only.'];
     return [
         ...agentLibraryTools(),
+        ...agentEpisodeTextTools(),
         ...fiqhAgentTools(),
         ...articleAgentTools(),
         [
@@ -431,6 +473,46 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
 {
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
+    if (in_array($tool, ['list_text_series', 'get_episode_text', 'update_episode_text', 'bulk_update_episode_texts'], true)) {
+        $draft = json_decode(library($db)['draft'], true, 64, JSON_THROW_ON_ERROR);
+        $catalog = episodeTextCatalog($draft, is_dir(ROOT . '/Prophet Stories') ? ROOT . '/Prophet Stories' : null);
+        try {
+            switch ($tool) {
+                case 'list_text_series':
+                    return ['series' => array_map(static function (array $entry) use ($db): array {
+                        $texts = episodeTextsFor($db, $entry['id']);
+                        return ['id' => $entry['id'], 'kind' => $entry['kind'], 'title' => $entry['title'],
+                            'episodes' => array_map(static fn (int $n, string $title): array => [
+                                'number' => $n, 'title' => $title,
+                                'has_text' => ($texts[$n]['draft_ar'] ?? '') !== '',
+                                'published' => ($texts[$n]['published_ar'] ?? null) !== null,
+                            ], array_keys($entry['episodes']), array_values($entry['episodes']))];
+                    }, $catalog)];
+                case 'get_episode_text':
+                    agentEpisodeTextTarget($catalog, $args['series'] ?? null, $args['episode'] ?? 0);
+                    $row = episodeTextGet($db, (string) $args['series'], (int) $args['episode']);
+                    return ['series' => $args['series'], 'episode' => (int) $args['episode'],
+                        'draft' => ['ar' => $row['draft_ar'] ?? '', 'en' => $row['draft_en'] ?? ''],
+                        'published' => ['ar' => $row['published_ar'] ?? null, 'en' => $row['published_en'] ?? null]];
+                case 'update_episode_text':
+                    agentEpisodeTextTarget($catalog, $args['series'] ?? null, $args['episode'] ?? 0);
+                    $saved = episodeTextSave($db, (string) $args['series'], (int) $args['episode'],
+                        (string) ($args['text_ar'] ?? ''), (string) ($args['text_en'] ?? ''), agentActor($key));
+                    audit($db, agentActor($key), 'save', 'episode_texts', $saved['series'] . ' · ' . $saved['episode']);
+                    return $saved + ['published' => false, 'note' => 'Saved in the draft. It reaches the app after publication.'];
+                case 'bulk_update_episode_texts':
+                    $rows = $args['texts'] ?? null;
+                    if (!is_array($rows)) throw new AgentError('Expected a list of texts.');
+                    foreach ($rows as $row) agentEpisodeTextTarget($catalog, $row['series'] ?? null, $row['episode'] ?? 0);
+                    $saved = episodeTextSaveMany($db, $rows, agentActor($key));
+                    audit($db, agentActor($key), 'save', 'episode_texts', count($saved) . ' texts');
+                    return ['saved' => count($saved), 'published' => false,
+                        'note' => 'Saved in the draft. They reach the app after publication.'];
+            }
+        } catch (InvalidArgumentException $failure) {
+            throw new AgentError($failure->getMessage());
+        }
+    }
     $state = library($db);
     $draft = json_decode($state['draft'], true, 64, JSON_THROW_ON_ERROR);
     $published = json_decode($state['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR);
@@ -441,6 +523,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 static fn (string $about, string $section) => ['section' => $section, 'about' => $about, 'fields' => AGENT_FIELDS[$section]],
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
+                'episode_text_tools' => array_column(agentEpisodeTextTools(), 'name'),
                 'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name')];
         case 'list_library_sections':
             $sections = [];
@@ -554,7 +637,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             agentChange($db, $key, 'delete', $section, $topic, ['original' => $id]);
             return ['deleted' => true, 'note' => 'Removed from the draft.'];
         case 'draft_changes':
-            $changes = libraryDiff($published,$publishable);
+            $changes = array_merge(libraryDiff($published,$publishable), episodeTextChanges($db));
             return ['changes' => count($changes), 'lines' => array_slice($changes, 0, 80)];
         case 'publish':
             // Article changes require the existing dashboard approval, not a chat-side publish.
@@ -563,10 +646,10 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             if (agentPublishMode($db) !== 'chat') {
                 throw new AgentError('Publishing from ChatGPT is turned off. Use request_publish; the owner approves it in the dashboard.');
             }
-            if (!fiqhGeneralChanged($draft,$published)) {
+            if (!fiqhGeneralChanged($draft,$published) && !episodeTextsDirty($db)) {
                 throw new AgentError('The draft has no changes to publish.');
             }
-            $count = count(libraryDiff($published,$publishable));
+            $count = count(libraryDiff($published,$publishable)) + count(episodeTextChanges($db));
             $_POST = ['revision' => (string) $state['revision']];
             try {
                 updateLibrary($db, 'publish', require __DIR__ . '/seed.php', 'daily', 'forgiveness',
@@ -580,7 +663,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             $db->prepare("UPDATE publish_requests SET status = 'superseded' WHERE status = 'pending'")->execute();
             return ['published' => true, 'changes' => $count, 'note' => 'Published. The app picks it up on its next refresh.'];
         case 'request_publish':
-            if (!fiqhGeneralChanged($draft,$published)) {
+            if (!fiqhGeneralChanged($draft,$published) && !episodeTextsDirty($db)) {
                 throw new AgentError('The draft has no changes to publish.');
             }
             $db->prepare('UPDATE publish_requests SET status = ? WHERE status = ?')->execute(['superseded', 'pending']);
@@ -641,8 +724,8 @@ function serveMcp(PDO $db, string $secret): never
                 'protocolVersion' => (string) ($params['protocolVersion'] ?? '2025-06-18'),
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '1.2.0'],
-                'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, lessons, fiqh, and custom library episode titles). '
-                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. '
+                'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, lessons, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
+                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. '
                     . (agentPublishMode($db) === 'chat'
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')

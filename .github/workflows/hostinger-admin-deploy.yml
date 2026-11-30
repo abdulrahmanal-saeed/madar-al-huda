@@ -135,7 +135,9 @@ jobs:
           mkdir "$stage/web"
           tar -xzf "$stage/web.tar.gz" -C "$stage/web"
           test -f "$stage/code/index.php" && test -f "$stage/code/.htaccess"
-          [[ -f "$stage/web/index.html" && -f "$stage/web/madar-web/landing.css" ]]
+          [[ -f "$stage/web/index.html" && -f "$stage/web/download/index.html" && -f "$stage/web/madar-web/landing.css" ]]
+          test ! -L "$public/download" && test ! -L "$public/download/index.html"
+          if [[ -e "$public/download" ]]; then test -d "$public/download"; fi
           shopt -s dotglob nullglob
           files=()
           for source in "$stage/code/"*; do
@@ -157,12 +159,12 @@ jobs:
             if [[ -e "$web_assets/$name" ]]; then test -f "$web_assets/$name"; fi
             web_files+=("madar-web/$name")
           done
-          web_files+=(index.html)
+          web_files+=(index.html download/index.html)
 
           mkdir -p "$private/backups"
           backup=$(mktemp -d "$private/backups/admin-ci.XXXXXX")
           mkdir "$backup/code"
-          mkdir -p "$backup/web/madar-web"
+          mkdir -p "$backup/web/madar-web" "$backup/web/download"
           for name in "${files[@]}"; do
             if [[ -f "$admin/$name" ]]; then cp -p "$admin/$name" "$backup/code/$name"; fi
           done
@@ -230,6 +232,8 @@ jobs:
             mkdir -m 755 "$web_assets"
             web_assets_created=1
           fi
+          # The landing page now lives at /download/ (the site itself is the app).
+          if [[ ! -d "$public/download" ]]; then mkdir -m 755 "$public/download"; fi
           for name in "${web_files[@]}"; do
             web_changed+=("$name")
             install -m 644 "$stage/web/$name" "$stage/next"
@@ -279,7 +283,7 @@ jobs:
           check 'privacy.css' 200
           check 'privacy.js' 200
           site=https://quran.abdulrahmanalsaeed.com
-          curl -fsS --max-time 20 --retry 2 "$site/?check=landing" -o "$stage/landing-live.html"
+          curl -fsS --max-time 20 --retry 2 "$site/download/?check=landing" -o "$stage/landing-live.html"
           grep -Fq 'id="hero-title"' "$stage/landing-live.html"
           for name in brand.css landing.css; do
             checksum=$(sha256sum "$stage/web/madar-web/$name" | cut -d' ' -f1)

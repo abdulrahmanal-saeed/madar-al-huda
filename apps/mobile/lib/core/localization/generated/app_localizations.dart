@@ -2033,7 +2033,7 @@ abstract class AppLocalizations {
   /// Home now card, evening.
   ///
   /// In en, this message translates to:
-  /// **'After Asr · time for the evening remembrance'**
+  /// **'After Isha · time for the evening remembrance'**
   String get homeNowEvening;
 
   /// Home now card, bedtime.
@@ -2129,7 +2129,7 @@ abstract class AppLocalizations {
   /// Reminder toggle subtitle.
   ///
   /// In en, this message translates to:
-  /// **'15 minutes after Asr'**
+  /// **'15 minutes after Isha'**
   String get remindersEveningSubtitle;
 
   /// Reminder toggle.
@@ -3913,6 +3913,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue {surah} from {time}'**
   String recitationResumeTime(String surah, String time);
+
+  /// Label for the iqama of a prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'{prayer} iqama'**
+  String iqamaOf(String prayer);
+
+  /// Countdown to the iqama.
+  ///
+  /// In en, this message translates to:
+  /// **'Iqama in {time}'**
+  String iqamaIn(String time);
+
+  /// Iqama time in the timetable.
+  ///
+  /// In en, this message translates to:
+  /// **'Iqama {time}'**
+  String iqamaAt(String time);
+
+  /// Prayer settings heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Time between adhan and iqama'**
+  String get iqamaSettingsTitle;
+
+  /// Prayer settings hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Defaults follow your country; change any prayer. Friday prayer has no iqama countdown.'**
+  String get iqamaSettingsHint;
+
+  /// Iqama gap in minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String iqamaMinutes(String minutes);
+
+  /// Iqama gap of zero.
+  ///
+  /// In en, this message translates to:
+  /// **'No iqama'**
+  String get iqamaNone;
+
+  /// Reset iqama gaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore defaults'**
+  String get iqamaReset;
+
+  /// Reminder toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the iqama'**
+  String get remindersBeforeIqama;
+
+  /// Reminder toggle subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2 minutes before'**
+  String get remindersBeforeIqamaSubtitle;
+
+  /// Notification title before the iqama.
+  ///
+  /// In en, this message translates to:
+  /// **'{prayer} iqama in 2 minutes'**
+  String reminderIqamaTitle(String prayer);
+
+  /// Notification body before the iqama.
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready for the prayer'**
+  String get reminderIqamaBody;
+
+  /// Episode format: written text.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get learningFormatRead;
+
+  /// Opens the first episode text.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reading'**
+  String get learningReadSeries;
 }
 
 class _AppLocalizationsDelegate

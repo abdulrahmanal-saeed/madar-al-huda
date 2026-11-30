@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/features/prayer/domain/iqama.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
@@ -19,6 +20,10 @@ final class TestReminderTexts implements ReminderTexts {
   String adhanBody(String prayer) => 'body $prayer';
   @override
   String beforePrayerTitle(String prayer, int minutes) => '$minutes $prayer';
+  @override
+  String beforeIqamaTitle(String prayer) => 'iqama $prayer';
+  @override
+  String get beforeIqamaBody => 'iqama';
   @override
   String afterPrayerTitle(String prayer) => 'after $prayer';
   @override
@@ -94,6 +99,44 @@ void main() {
     final dhuhr = today.today.firstWhere((e) => e.slot == PrayerSlot.dhuhr);
     expect(reminders.first.time, dhuhr.time);
     expect(reminders.every((r) => r.route == AppRoutes.prayerTimes), isTrue);
+  });
+
+  test('iqama reminders come two minutes before each iqama', () {
+    final today = _dubai(now);
+    final offsets = IqamaOffsets.forCountry('AE');
+    final reminders = planReminders(
+      settings: const ReminderSettings(beforeIqama: true),
+      scheduleOn: _dubai,
+      now: now,
+      texts: TestReminderTexts(),
+      iqama: offsets,
+      days: 1,
+    );
+    expect(reminders.map((r) => r.title), [
+      'iqama dhuhr',
+      'iqama asr',
+      'iqama maghrib',
+      'iqama isha',
+    ]);
+    final asr = today.today.firstWhere((e) => e.slot == PrayerSlot.asr);
+    expect(reminders[1].time, asr.time.add(const Duration(minutes: 20 - 2)));
+    // Without iqama times nothing is planned.
+    expect(plan(const ReminderSettings(beforeIqama: true)), isEmpty);
+  });
+
+  test('no iqama reminder for the Friday prayer', () {
+    // Friday 27 November 2026.
+    final friday = DateTime.utc(2026, 11, 27, 3);
+    final reminders = planReminders(
+      settings: const ReminderSettings(beforeIqama: true),
+      scheduleOn: _dubai,
+      now: friday,
+      texts: TestReminderTexts(),
+      iqama: IqamaOffsets.forCountry('AE'),
+      days: 1,
+    );
+    expect(reminders.map((r) => r.title), isNot(contains('iqama dhuhr')));
+    expect(reminders.map((r) => r.title), contains('iqama asr'));
   });
 
   test('prayer reminders carry a verse under the prayer title', () {

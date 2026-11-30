@@ -12,9 +12,11 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../worship/data/daily_reading_plan.dart';
 import '../application/reading_preferences.dart';
@@ -26,6 +28,7 @@ import '../data/verse_timings.dart';
 import '../domain/quran_storage_contracts.dart';
 import 'mushaf_index.dart';
 import 'mushaf_page_view.dart';
+import 'page_flip_view.dart';
 import 'quran_meaning_view.dart';
 import 'reading_settings_sheet.dart';
 import 'recitation_player.dart';
@@ -101,6 +104,11 @@ class _ReaderState extends ConsumerState<_Reader> {
   AyahRef? _playbackHighlight;
   final _scroll = ItemScrollController();
   final _positions = ItemPositionsListener.create();
+
+  /// Page by page reading (swipe and flip modes), one item per spread.
+  PageController? _swipe;
+  PageFlipController? _flip;
+  int? _pagedSpread;
   final _pageKeys = <int, GlobalKey<MushafPageViewState>>{};
   Timer? _settle;
   var _jump = 0;
@@ -156,6 +164,8 @@ class _ReaderState extends ConsumerState<_Reader> {
     _lifecycle.dispose();
     _settle?.cancel();
     _positions.itemPositions.removeListener(_trackPosition);
+    _swipe?.dispose();
+    _flip?.dispose();
     // Leaving the reader always brings the bars back.
     if (_focusOn) {
       final focus = _focus;
@@ -259,10 +269,9 @@ class _ReaderState extends ConsumerState<_Reader> {
     _playbackHighlight = verse;
     _settle?.cancel();
     final page = widget.edition.pageOf(verse);
-    if (_scroll.isAttached &&
-        (previousPage ~/ _spread != page ~/ _spread ||
-            _pageKeys[page]?.currentState == null)) {
-      _scroll.jumpTo(index: page ~/ _spread);
+    if (previousPage ~/ _spread != page ~/ _spread ||
+        _pageKeys[page]?.currentState == null) {
+      _showPage(page);
     }
     setState(() {
       _current = verse;
@@ -281,11 +290,65 @@ class _ReaderState extends ConsumerState<_Reader> {
     unawaited(_save(verse));
   }
 
+  PageController _swipeFor(int spread) {
+    if (_swipe == null || _pagedSpread != spread) {
+      _swipe?.dispose();
+      _pagedSpread = spread;
+      _swipe = PageController(
+        initialPage: widget.edition.pageOf(_current) ~/ spread,
+      );
+    }
+    return _swipe!;
+  }
+
+  PageFlipController _flipFor(int spread) {
+    if (_flip == null || _pagedSpread != spread) {
+      _flip?.dispose();
+      _pagedSpread = spread;
+      _flip = PageFlipController(
+        initialPage: widget.edition.pageOf(_current) ~/ spread,
+      );
+    }
+    return _flip!;
+  }
+
+  /// Brings a Mushaf page into view in whichever reading mode is on.
+  void _showPage(int page) {
+    final item = page ~/ _spread;
+    if (_scroll.isAttached) _scroll.jumpTo(index: item);
+    if (_swipe?.hasClients ?? false) _swipe!.jumpToPage(item);
+    _flip?.jumpToPage(item);
+  }
+
+  /// A page turned in the swipe or flip mode becomes the reading position.
+  void _pageTurned(int item) {
+    if (_navigating) return;
+    final page = (item * _spread).clamp(
+      0,
+      widget.edition.pageStarts.length - 1,
+    );
+    final first = widget.edition.page(page).first.ref;
+    final previousPage = widget.edition.pageOf(_current);
+    if (page == previousPage + 1) {
+      unawaited(
+        ref
+            .read(dailyReadingPlanProvider.notifier)
+            .completePage(previousPage + 1)
+            .catchError((Object _) {}),
+      );
+    }
+    setState(() {
+      _current = first;
+      _selected = null;
+    });
+    unawaited(_save(first));
+  }
+
   void _navigate(AyahRef verse, {bool highlight = true}) {
     _settle?.cancel();
     final page = widget.edition.pageOf(verse);
     _scheduleReveal(verse);
-    if (_scroll.isAttached) _scroll.jumpTo(index: page ~/ _spread);
+    _showPage(page);
     setState(() {
       _current = verse;
       _selected = highlight ? verse : null;
@@ -473,6 +536,42 @@ class _ReaderState extends ConsumerState<_Reader> {
         playing != null &&
         ref.watch(unavailableRecitationTimingProvider) == playing;
 
+    final items = (widget.edition.pageStarts.length + spread - 1) ~/ spread;
+    Widget item(BuildContext context, int index) {
+      Widget page(int number) => MushafPageView(
+        key: _pageKeys.putIfAbsent(number, GlobalKey<MushafPageViewState>.new),
+        edition: widget.edition,
+        index: number,
+        selected: _selected,
+        onVerse: (verse) => _openTafsir(verse, data),
+        onChooseVerse: () => _choosePageVerse(number, data),
+        preferences: reading,
+      );
+      if (spread == 1) return page(index);
+      final first = index * 2;
+      final pages = widget.edition.pageStarts.length;
+      // A printed Mushaf spread: the earlier page on the right.
+      return IntrinsicHeight(
+        child: Row(
+          key: ValueKey('mushaf-spread-$index'),
+          textDirection: TextDirection.rtl,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: page(first)),
+            VerticalDivider(
+              width: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+            Expanded(
+              child: first + 1 < pages
+                  ? page(first + 1)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
+    }
+
     return PopScope(
       canPop: !focused,
       onPopInvokedWithResult: (didPop, _) {
@@ -482,110 +581,146 @@ class _ReaderState extends ConsumerState<_Reader> {
         appBar: focused
             ? null
             : AppBar(
-                leading: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8),
-                  child: IconButton.filledTonal(
-                    tooltip: l10n.readerIndex,
-                    onPressed: _chooseIndex,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ),
-                titleSpacing: 6,
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      surah.name(language),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      l10n.readerPageMeta(
-                        l10n.readerJuzLabel(
-                          numbers.format(edition.juzOf(_current) + 1),
-                        ),
-                        l10n.readerHizbLabel(
-                          numbers.format(edition.hizbOf(_current) + 1),
-                        ),
-                        l10n.readerPageLabel(
-                          numbers.format(edition.pageOf(_current) + 1),
-                        ),
-                        numbers.format(edition.pageStarts.length),
+                automaticallyImplyLeading: false,
+                titleSpacing: AppSpacing.lg,
+                // Only the surah and the page in the bar; everything else is
+                // in the menu, so the page itself has the room.
+                title: Tooltip(
+                  message: l10n.readerIndex,
+                  child: InkWell(
+                    key: const ValueKey('reader-index'),
+                    borderRadius: AppRadii.mdAll,
+                    onTap: _chooseIndex,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  surah.name(language),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              const Icon(Icons.expand_more, size: 22),
+                            ],
+                          ),
+                          Text(
+                            l10n.readerPageMeta(
+                              l10n.readerJuzLabel(
+                                numbers.format(edition.juzOf(_current) + 1),
+                              ),
+                              l10n.readerHizbLabel(
+                                numbers.format(edition.hizbOf(_current) + 1),
+                              ),
+                              l10n.readerPageLabel(
+                                numbers.format(edition.pageOf(_current) + 1),
+                              ),
+                              numbers.format(edition.pageStarts.length),
+                            ),
+                            style: Theme.of(context).textTheme.labelSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                      style: Theme.of(context).textTheme.labelSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
                     ),
-                  ],
+                  ),
                 ),
                 actions: [
-                  if (timingUnavailable)
-                    Tooltip(
-                      message: language == 'ar'
-                          ? 'توقيت الآيات غير متاح لهذا التسجيل'
-                          : 'Verse timing is unavailable for this recording',
-                      child: const Icon(Icons.sync_disabled),
-                    ),
-                  IconButton.filledTonal(
-                    tooltip: l10n.searchTitle,
-                    onPressed: () => context.push(AppRoutes.search),
-                    icon: const Icon(Icons.search),
-                  ),
-                  IconButton(
-                    key: const ValueKey('reader-fullscreen'),
-                    tooltip: l10n.readerFullscreen,
-                    onPressed: () => _setFocus(true),
-                    icon: const Icon(Icons.fullscreen),
-                  ),
-                  IconButton(
-                    key: const ValueKey('reader-appearance'),
-                    tooltip: l10n.readerAppearance,
-                    onPressed: () => showReadingSettings(context),
-                    icon: const Icon(Icons.text_fields),
-                  ),
                   PopupMenuButton<String>(
+                    key: const ValueKey('reader-menu'),
                     tooltip: l10n.readerSources,
+                    icon: const Icon(Icons.more_vert),
                     onSelected: (action) {
                       switch (action) {
+                        case 'index':
+                          _chooseIndex();
+                        case 'search':
+                          context.push(AppRoutes.search);
                         case 'verse':
                           _chooseAyah();
+                        case 'appearance':
+                          showReadingSettings(context);
+                        case 'fullscreen':
+                          _setFocus(true);
                         case 'downloads':
                           showRecitationDownloads(context, edition);
                         case 'memorize':
                           context.push(AppRoutes.memorize);
                       }
                     },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'verse',
+                    itemBuilder: (_) {
+                      PopupMenuItem<String> item(
+                        String value,
+                        IconData icon,
+                        String label, {
+                        Key? key,
+                      }) => PopupMenuItem(
+                        key: key,
+                        value: value,
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.tag),
-                          title: Text(l10n.readerGoToVerse),
+                          leading: Icon(icon),
+                          title: Text(label),
                         ),
-                      ),
-                      if (ref
-                          .watch(appSettingsProvider)
-                          .shows(AppFeature.memorize))
-                        PopupMenuItem(
-                          value: 'memorize',
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.psychology_outlined),
-                            title: Text(l10n.memorizeTitle),
+                      );
+                      return [
+                        item('index', Icons.list_alt, l10n.readerIndex),
+                        item('search', Icons.search, l10n.searchTitle),
+                        item('verse', Icons.tag, l10n.readerGoToVerse),
+                        const PopupMenuDivider(),
+                        item(
+                          'appearance',
+                          Icons.text_fields,
+                          l10n.readerAppearance,
+                          key: const ValueKey('reader-appearance'),
+                        ),
+                        item(
+                          'fullscreen',
+                          Icons.fullscreen,
+                          l10n.readerFullscreen,
+                          key: const ValueKey('reader-fullscreen'),
+                        ),
+                        if (ref
+                                .watch(appSettingsProvider)
+                                .shows(AppFeature.memorize) ||
+                            phoneOnlyFeatures)
+                          const PopupMenuDivider(),
+                        if (ref
+                            .watch(appSettingsProvider)
+                            .shows(AppFeature.memorize))
+                          item(
+                            'memorize',
+                            Icons.psychology_outlined,
+                            l10n.memorizeTitle,
                           ),
-                        ),
-                      PopupMenuItem(
-                        value: 'downloads',
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.file_download_outlined),
-                          title: Text(l10n.recitationDownloads),
-                        ),
-                      ),
-                    ],
+                        if (phoneOnlyFeatures)
+                          item(
+                            'downloads',
+                            Icons.file_download_outlined,
+                            l10n.recitationDownloads,
+                          ),
+                        if (timingUnavailable)
+                          PopupMenuItem(
+                            enabled: false,
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.sync_disabled),
+                              title: Text(
+                                language == 'ar'
+                                    ? 'توقيت الآيات غير متاح لهذا التسجيل'
+                                    : 'Verse timing is unavailable for this recording',
+                              ),
+                            ),
+                          ),
+                      ];
+                    },
                   ),
                 ],
               ),
@@ -605,53 +740,41 @@ class _ReaderState extends ConsumerState<_Reader> {
           child: Column(
             children: [
               Expanded(
-                child: ScrollablePositionedList.builder(
-                  // A new list when the spread changes (rotation), opened
-                  // where the reader is.
-                  key: ValueKey(spread),
-                  initialScrollIndex: widget.edition.pageOf(_current) ~/ spread,
-                  itemScrollController: _scroll,
-                  itemPositionsListener: _positions,
-                  itemCount:
-                      (widget.edition.pageStarts.length + spread - 1) ~/ spread,
-                  itemBuilder: (context, index) {
-                    Widget page(int number) => MushafPageView(
-                      key: _pageKeys.putIfAbsent(
-                        number,
-                        GlobalKey<MushafPageViewState>.new,
-                      ),
-                      edition: widget.edition,
-                      index: number,
-                      selected: _selected,
-                      onVerse: (verse) => _openTafsir(verse, data),
-                      onChooseVerse: () => _choosePageVerse(number, data),
-                      preferences: reading,
-                    );
-                    if (spread == 1) return page(index);
-                    final first = index * 2;
-                    final pages = widget.edition.pageStarts.length;
-                    // A printed Mushaf spread: the earlier page on the right.
-                    return IntrinsicHeight(
-                      child: Row(
-                        key: ValueKey('mushaf-spread-$index'),
-                        textDirection: TextDirection.rtl,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: page(first)),
-                          VerticalDivider(
-                            width: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                          Expanded(
-                            child: first + 1 < pages
-                                ? page(first + 1)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                child: switch (reading.mode) {
+                  ReadingMode.scroll => ScrollablePositionedList.builder(
+                    // A new list when the spread changes (rotation), opened
+                    // where the reader is.
+                    key: ValueKey(spread),
+                    initialScrollIndex:
+                        widget.edition.pageOf(_current) ~/ spread,
+                    itemScrollController: _scroll,
+                    itemPositionsListener: _positions,
+                    itemCount: items,
+                    itemBuilder: item,
+                  ),
+                  // The Mushaf reads right to left in every app language.
+                  ReadingMode.swipe => Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: PageView.builder(
+                      key: ValueKey('swipe-$spread'),
+                      controller: _swipeFor(spread),
+                      itemCount: items,
+                      onPageChanged: _pageTurned,
+                      itemBuilder: (context, index) =>
+                          SingleChildScrollView(child: item(context, index)),
+                    ),
+                  ),
+                  ReadingMode.flip => PageFlipView(
+                    key: ValueKey('flip-$spread'),
+                    controller: _flipFor(spread),
+                    itemCount: items,
+                    onPageChanged: _pageTurned,
+                    itemBuilder: (context, index) => ColoredBox(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: SingleChildScrollView(child: item(context, index)),
+                    ),
+                  ),
+                },
               ),
               if (!focused &&
                   !catalog.isLoading &&

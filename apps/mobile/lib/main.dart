@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,6 +17,7 @@ import 'core/diagnostics/error_log.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/storage_providers.dart';
 import 'core/theme/remote_theme.dart';
+import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
 import 'features/fiqh/data/fiqh_reading.dart';
@@ -27,6 +29,7 @@ import 'features/quran/application/reading_preferences.dart';
 import 'features/quran/data/local_quran_bookmarks.dart';
 import 'features/quran/data/mushaf_source.dart';
 import 'features/quran/data/recitation_resume.dart';
+import 'features/quran/presentation/mushaf_auto_download.dart';
 import 'features/reminders/application/reminder_settings_controller.dart';
 import 'features/reminders/data/reminder_scheduler.dart';
 import 'features/settings/data/settings_repository.dart';
@@ -36,6 +39,8 @@ import 'features/worship/data/daily_reading_plan.dart';
 import 'features/worship/data/khatma.dart';
 
 Future<void> main() async {
+  // The website uses clean addresses (/home, /quran …); no effect on phones.
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   // Errors are kept on the phone only; Settings shows them for sharing.
   final errorLog = ErrorLog(getApplicationSupportDirectory);
@@ -81,6 +86,8 @@ Future<void> main() async {
           reminderSchedulerProvider.overrideWithValue(LocalReminderScheduler()),
         if (defaultTargetPlatform == TargetPlatform.android)
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
+        if (defaultTargetPlatform == TargetPlatform.android)
+          mushafAutoDownloadProvider.overrideWithValue(true),
       ],
       child: const MadarApp(),
     ),
@@ -99,6 +106,7 @@ final Set<String> storageAllowList = {
   WorshipLocationController.lastDevicePointKey,
   ReminderSettingsController.key,
   HanafiAsr.key,
+  IqamaOverrides.key,
   HadithFavorites.key,
   FiqhReadingController.key,
   ArticleReadingController.key,
@@ -108,6 +116,9 @@ final Set<String> storageAllowList = {
   ReadingPreferencesController.key,
   RemoteThemeController.cacheKey,
   MushafSourceController.key,
+  TajweedColors.key,
+  AdhkarLayoutScope.adhkar.key,
+  AdhkarLayoutScope.duas.key,
   TasbihController.key,
   AdhkarProgressController.key,
   DailyReadingPlanController.key,

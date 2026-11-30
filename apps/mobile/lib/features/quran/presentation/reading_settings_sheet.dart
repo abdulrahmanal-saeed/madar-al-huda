@@ -51,6 +51,35 @@ class ReadingSettingsSheet extends ConsumerWidget {
             children: [
               Text(l10n.readerAppearance, style: theme.textTheme.titleLarge),
               const SizedBox(height: AppSpacing.lg),
+              Text(
+                language == 'ar' ? 'طريقة التصفح' : 'Page turning',
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SegmentedButton<ReadingMode>(
+                key: const Key('reading-mode'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: ReadingMode.scroll,
+                    icon: const Icon(Icons.swap_vert),
+                    label: Text(language == 'ar' ? 'تمرير' : 'Scroll'),
+                  ),
+                  ButtonSegment(
+                    value: ReadingMode.swipe,
+                    icon: const Icon(Icons.swipe),
+                    label: Text(language == 'ar' ? 'سحب' : 'Swipe'),
+                  ),
+                  ButtonSegment(
+                    value: ReadingMode.flip,
+                    icon: const Icon(Icons.auto_stories_outlined),
+                    label: Text(language == 'ar' ? 'تقليب' : 'Flip'),
+                  ),
+                ],
+                selected: {preferences.mode},
+                onSelectionChanged: (value) => controller.setMode(value.single),
+              ),
+              const SizedBox(height: AppSpacing.lg),
               Text(l10n.readerFontSize, style: theme.textTheme.titleSmall),
               Row(
                 children: [
@@ -134,7 +163,7 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   labelText: language == 'ar' ? 'مصدر المصحف' : 'Mushaf source',
                 ),
                 items: [
-                  for (final edition in MushafSource.values)
+                  for (final edition in MushafSource.selectable)
                     DropdownMenuItem(
                       value: edition,
                       child: Text(language == 'ar' ? edition.ar : edition.en),
@@ -146,6 +175,19 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   }
                 },
               ),
+              if (source == MushafSource.tajweed)
+                SwitchListTile(
+                  key: const Key('tajweed-colors'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    language == 'ar'
+                        ? 'إظهار ألوان التجويد'
+                        : 'Show tajweed colors',
+                  ),
+                  value: ref.watch(tajweedColorsProvider),
+                  onChanged: (on) =>
+                      ref.read(tajweedColorsProvider.notifier).select(on),
+                ),
               if (source != MushafSource.tanzil)
                 Align(
                   alignment: AlignmentDirectional.centerStart,

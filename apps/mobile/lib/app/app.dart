@@ -15,6 +15,7 @@ import '../core/theme/brand_season.dart';
 import '../core/theme/remote_theme.dart';
 import '../features/prayer/application/prayer_widget_sync.dart';
 import '../features/quran/data/recitation_resume.dart';
+import '../features/quran/presentation/mushaf_auto_download.dart';
 import '../features/reminders/application/reminder_sync.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/worship/application/worship_location.dart';
@@ -83,7 +84,11 @@ class MadarApp extends ConsumerWidget {
         final synced = ContentNewsSync(
           child: DeepLinks(
             child: ReminderSync(
-              child: PrayerWidgetSync(child: RecitationMemory(child: content)),
+              child: PrayerWidgetSync(
+                child: MushafAutoDownload(
+                  child: RecitationMemory(child: content),
+                ),
+              ),
             ),
           ),
         );

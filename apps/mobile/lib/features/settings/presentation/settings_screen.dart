@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/content/content_news.dart';
 import '../../../core/diagnostics/error_log.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
@@ -110,22 +111,24 @@ class SettingsScreen extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          ListTile(
-                            key: const ValueKey('settings-reminders'),
-                            title: Text(l10n.remindersTitle),
-                            subtitle: Text(l10n.remindersSettingsSubtitle),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => context.push(AppRoutes.reminders),
-                          ),
-                          const _Divider(),
-                          ListTile(
-                            key: const ValueKey('settings-downloads'),
-                            title: Text(l10n.downloadsTitle),
-                            subtitle: Text(l10n.downloadsSettingsSubtitle),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => context.push(AppRoutes.downloads),
-                          ),
-                          const _Divider(),
+                          if (phoneOnlyFeatures) ...[
+                            ListTile(
+                              key: const ValueKey('settings-reminders'),
+                              title: Text(l10n.remindersTitle),
+                              subtitle: Text(l10n.remindersSettingsSubtitle),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => context.push(AppRoutes.reminders),
+                            ),
+                            const _Divider(),
+                            ListTile(
+                              key: const ValueKey('settings-downloads'),
+                              title: Text(l10n.downloadsTitle),
+                              subtitle: Text(l10n.downloadsSettingsSubtitle),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => context.push(AppRoutes.downloads),
+                            ),
+                            const _Divider(),
+                          ],
                           const SettingsUpdates(),
                           const _Divider(),
                           const ContentNewsTile(),

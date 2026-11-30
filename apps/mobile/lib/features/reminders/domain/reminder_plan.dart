@@ -2,6 +2,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../ramadan/domain/ramadan.dart' show imsakMinutes;
 import '../../worship/domain/worship_moment.dart';
@@ -10,6 +11,7 @@ import 'reminder_settings.dart';
 enum ReminderKind {
   adhan,
   beforePrayer,
+  beforeIqama,
   afterPrayer,
   morning,
   evening,
@@ -52,6 +54,8 @@ abstract interface class ReminderTexts {
   String adhanTitle(String prayer);
   String adhanBody(String prayer);
   String beforePrayerTitle(String prayer, int minutes);
+  String beforeIqamaTitle(String prayer);
+  String get beforeIqamaBody;
   String afterPrayerTitle(String prayer);
   String get afterPrayerBody;
   String get morningTitle;
@@ -123,6 +127,7 @@ List<PlannedReminder> planReminders({
   List<String> duaIds = const [],
   Map<String, String> duaSounds = const {},
   List<ReminderDua> prayerVerses = const [],
+  IqamaOffsets? iqama,
   int days = 7,
 }) {
   final planned = <PlannedReminder>[];
@@ -217,6 +222,22 @@ List<PlannedReminder> planReminders({
             AppRoutes.prayerTimes,
           );
         }
+        if (settings.beforeIqama && iqama != null) {
+          final event = schedule.today.firstWhere((e) => e.slot == slot);
+          if (iqamaTime(event, iqama) case final at?) {
+            add(
+              50 + i,
+              tz.TZDateTime.from(
+                at.subtract(const Duration(minutes: 2)),
+                time.location,
+              ),
+              ReminderKind.beforeIqama,
+              texts.beforeIqamaTitle(name),
+              texts.beforeIqamaBody,
+              AppRoutes.prayerTimes,
+            );
+          }
+        }
         if (settings.afterPrayer) {
           add(
             20 + i,
@@ -241,7 +262,7 @@ List<PlannedReminder> planReminders({
       if (settings.evening) {
         add(
           31,
-          at(PrayerSlot.asr).add(const Duration(minutes: 15)),
+          eveningReminderFor(schedule, settings.bedtimeMinutes),
           ReminderKind.evening,
           texts.eveningTitle,
           texts.adhkarBody,

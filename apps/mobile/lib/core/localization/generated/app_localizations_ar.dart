@@ -1076,7 +1076,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeNowAfterPrayer => 'بعد الصلاة مباشرة';
 
   @override
-  String get homeNowEvening => 'بعد العصر · وقت أذكار المساء';
+  String get homeNowEvening => 'بعد العشاء · وقت أذكار المساء';
 
   @override
   String get homeNowBedtime => 'قبل النوم';
@@ -1127,7 +1127,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remindersEvening => 'أذكار المساء';
 
   @override
-  String get remindersEveningSubtitle => 'بعد العصر بـ ١٥ دقيقة';
+  String get remindersEveningSubtitle => 'بعد العشاء بـ ١٥ دقيقة';
 
   @override
   String get remindersAfterPrayer => 'أذكار بعد الصلاة';
@@ -2190,4 +2190,57 @@ class AppLocalizationsAr extends AppLocalizations {
   String recitationResumeTime(String surah, String time) {
     return 'أكمل سورة $surah من $time';
   }
+
+  @override
+  String iqamaOf(String prayer) {
+    return 'إقامة $prayer';
+  }
+
+  @override
+  String iqamaIn(String time) {
+    return 'الإقامة بعد $time';
+  }
+
+  @override
+  String iqamaAt(String time) {
+    return 'الإقامة $time';
+  }
+
+  @override
+  String get iqamaSettingsTitle => 'الفرق بين الأذان والإقامة';
+
+  @override
+  String get iqamaSettingsHint =>
+      'القيم الافتراضية حسب بلدك، ويمكنك تعديل كل صلاة. صلاة الجمعة بلا عدّاد إقامة.';
+
+  @override
+  String iqamaMinutes(String minutes) {
+    return '$minutes دقيقة';
+  }
+
+  @override
+  String get iqamaNone => 'بلا إقامة';
+
+  @override
+  String get iqamaReset => 'استعادة القيم الافتراضية';
+
+  @override
+  String get remindersBeforeIqama => 'قبل الإقامة';
+
+  @override
+  String get remindersBeforeIqamaSubtitle => 'قبلها بدقيقتين';
+
+  @override
+  String reminderIqamaTitle(String prayer) {
+    return 'إقامة $prayer بعد دقيقتين';
+  }
+
+  @override
+  String get reminderIqamaBody => 'استعد للصلاة';
+
+  @override
+  String get learningFormatRead => 'اقرأ';
+
+  @override
+  String get learningReadSeries => 'ابدأ القراءة';
 }

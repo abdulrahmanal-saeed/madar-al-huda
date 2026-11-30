@@ -1,0 +1,16 @@
+# Flutter web build. File names carry no hashes, so browsers revalidate each
+# file (ETag) instead of keeping a stale copy after a release.
+Options -Indexes
+<IfModule mod_mime.c>
+  AddType application/wasm .wasm
+  AddType text/javascript .mjs
+  AddType application/manifest+json .webmanifest
+</IfModule>
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-cache"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+<Files ".htaccess">
+  Require all denied
+</Files>

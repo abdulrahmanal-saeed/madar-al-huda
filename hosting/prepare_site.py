@@ -1,4 +1,8 @@
-"""Stage the public landing page with the app's existing brand assets."""
+"""Stage the public landing page with the app's existing brand assets.
+
+The landing page lives at /download/ (the website itself is the app, served
+from /), with a copy at /index.html for servers not yet rewriting / to it.
+"""
 
 from argparse import ArgumentParser
 from hashlib import sha256
@@ -34,9 +38,11 @@ def main() -> None:
     for name in ("brand.css", "landing.css"):
         css = (WEB / "madar-web" / name).read_bytes()
         (files / name).write_bytes(css)
-        href = f"madar-web/{name}"
+        href = f"/madar-web/{name}"
         landing = landing.replace(f'href="{href}"', f'href="{href}?v={sha256(css).hexdigest()[:12]}"')
     (destination / "index.html").write_text(landing, encoding="utf-8", newline="\n")
+    (destination / "download").mkdir()
+    (destination / "download" / "index.html").write_text(landing, encoding="utf-8", newline="\n")
     for source, target in BRAND_FILES.items():
         shutil.copyfile(ASSETS / source, files / target)
 

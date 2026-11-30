@@ -1,8 +1,23 @@
 import 'dart:typed_data';
 
+/// The QCF V4 palettes this app uses: the official tajweed colors on light
+/// and dark paper, and the plain ones without tajweed colors (black or white
+/// text; only the verse markers and ornaments keep their color).
+abstract final class QcfPalette {
+  static const light = 0;
+  static const dark = 1;
+  static const plainLight = 3;
+  static const plainDark = 4;
+}
+
 /// Uses the published QCF V4 dark palette as the default in a copy of the font.
 /// Flutter's font loader does not expose OpenType palette selection.
-ByteData qcfDarkPalette(Uint8List lightFont) {
+ByteData qcfDarkPalette(Uint8List lightFont) =>
+    qcfWithPalette(lightFont, QcfPalette.dark);
+
+/// A copy of the font whose default palette (palette 0) shows the colors of
+/// the published palette [index] instead.
+ByteData qcfWithPalette(Uint8List lightFont, int index) {
   final darkFont = Uint8List.fromList(lightFont);
   final data = ByteData.sublistView(darkFont);
   if (data.lengthInBytes < 12) {
@@ -35,11 +50,15 @@ ByteData qcfDarkPalette(Uint8List lightFont) {
     throw const FormatException('Tajweed palette is unavailable');
   }
   final palette = data.getUint32(paletteEntry + 8);
+  if (palette + 12 + 2 * index + 2 > data.lengthInBytes) {
+    throw const FormatException('Invalid Tajweed palette');
+  }
   final lightIndex = data.getUint16(palette + 12);
-  final darkIndex = data.getUint16(palette + 14);
+  if (index == 0) return data;
+  final darkIndex = data.getUint16(palette + 12 + 2 * index);
   final entries = data.getUint16(palette + 2);
   if (palette % 4 != 0 ||
-      data.getUint16(palette + 4) < 2 ||
+      data.getUint16(palette + 4) <= index ||
       entries == 0 ||
       darkIndex + entries > data.getUint16(palette + 6)) {
     throw const FormatException('Invalid Tajweed dark palette');

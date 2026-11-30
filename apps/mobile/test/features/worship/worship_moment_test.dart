@@ -47,24 +47,22 @@ void main() {
     );
   });
 
-  test('Maghrib and Fajr suggestions change at fifteen minutes', () {
+  test('Isha and Fajr suggestions change at fifteen minutes', () {
     const before = Duration(minutes: 14, seconds: 59);
     const boundary = Duration(minutes: 15);
-    expect(moment(at(PrayerSlot.maghrib, before)), WorshipMoment.afterPrayer);
-    expect(moment(at(PrayerSlot.maghrib, boundary)), WorshipMoment.evening);
+    expect(moment(at(PrayerSlot.isha, before)), WorshipMoment.afterPrayer);
+    expect(moment(at(PrayerSlot.isha, boundary)), WorshipMoment.evening);
     expect(moment(at(PrayerSlot.fajr, before)), WorshipMoment.afterPrayer);
     expect(moment(at(PrayerSlot.fajr, boundary)), WorshipMoment.morning);
   });
 
-  test('nothing is suggested between Dhuhr and Asr', () {
+  test('nothing is suggested between Dhuhr and Isha', () {
     expect(moment(at(PrayerSlot.dhuhr, const Duration(hours: 1))), isNull);
+    expect(moment(at(PrayerSlot.asr, const Duration(minutes: 45))), isNull);
+    expect(moment(at(PrayerSlot.maghrib, const Duration(minutes: 20))), isNull);
   });
 
-  test('evening runs from Asr until bedtime', () {
-    expect(
-      moment(at(PrayerSlot.asr, const Duration(minutes: 45))),
-      WorshipMoment.evening,
-    );
+  test('evening runs from Isha until bedtime', () {
     expect(
       moment(at(PrayerSlot.isha, const Duration(minutes: 45))),
       WorshipMoment.evening,
@@ -79,6 +77,13 @@ void main() {
     expect(
       moment(at(PrayerSlot.fajr, const Duration(minutes: -10))),
       WorshipMoment.bedtime,
+    );
+  });
+
+  test('the evening reminder is 15 minutes after Isha', () {
+    expect(
+      eveningReminderFor(schedule, defaultBedtimeMinutes),
+      at(PrayerSlot.isha, const Duration(minutes: 15)),
     );
   });
 

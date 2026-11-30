@@ -29,6 +29,7 @@ require __DIR__ . '/fiqh-admin.php';
 require __DIR__ . '/fiqh-public.php';
 require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
+require_once __DIR__ . '/episode-texts.php';
 
 try {
     $db = database();
@@ -39,6 +40,7 @@ try {
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
+    if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
     if (in_array($_GET['feed'] ?? '', ['library-manifest', 'library-part'], true)) serveLibraryV2($db);
     if (($_GET['feed'] ?? '') === 'library') {
@@ -150,8 +152,8 @@ $sections = [
     'lessons' => 'الدروس والاختبارات', 'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
     'appearance' => 'الثيم والألوان', 'library_sections' => 'أقسام المكتبة',
     'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق',
-    'story_titles' => 'عناوين القصص', 'adhkar_groups' => 'مجموعات الأذكار',
-    'reports' => 'البلاغات والاقتراحات', 'chatgpt' => 'ChatGPT',
+    'story_titles' => 'عناوين القصص', 'episode_texts' => 'نصوص الحلقات', 'adhkar_groups' => 'مجموعات الأذكار',
+    'reports' => 'البلاغات والاقتراحات', 'chatgpt' => 'ChatGPT و Claude',
     'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي',
 ];
 $section = $_GET['section'] ?? 'daily';
@@ -288,8 +290,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!allowedAction($user, $action, $section)) {
             http_response_code(403);
             throw new InvalidArgumentException('صلاحيات حسابك لا تسمح بهذا الإجراء. اطلبه من المالك.');
-        } elseif (($section === 'fiqh_editor' && !in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave', 'logout'], true))
-            || ($section !== 'fiqh_editor' && in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave'], true))) {
+        } elseif (($section === 'fiqh_editor' && !in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave', 'logout'], true))
+            || ($section !== 'fiqh_editor' && in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_preview', 'fiqh_import_commit', 'fiqh_autosave'], true))) {
             throw new InvalidArgumentException('Invalid fiqh editor action');
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
@@ -324,6 +326,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $articleImportPreview=articleBatch($db,$ops,integer(field('revision'),1,PHP_INT_MAX),$token,'user:'.$user['id']);
             if ($token!==null) $_SESSION['notice']='حُفظت المقالات والتصنيفات في المسودة فقط.';
             }
+        } elseif ($action === 'episode_text_save') {
+            if ($section !== 'episode_texts') throw new InvalidArgumentException('Invalid episode text action');
+            $saved = episodeTextSave($db, field('series'), (int) field('episode'),
+                (string) ($_POST['text_ar'] ?? ''), (string) ($_POST['text_en'] ?? ''), 'user:' . $user['id']);
+            $_SESSION['notice'] = $saved['chars'] === 0
+                ? 'سيُحذف نص الحلقة عند النشر.'
+                : 'حُفظ نص الحلقة في المسودة (' . $saved['chars'] . ' حرف). انشر المسودة ليظهر في التطبيق.';
+            header('Location: ' . route($section, $topic) . '&series=' . rawurlencode($saved['series']) . '#episode-' . $saved['episode'], true, 303);
+            exit;
         } elseif ($action === 'fiqh_autosave') {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             $result=fiqhAdminAutosave($db,$user,$_POST);
@@ -332,7 +343,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         } elseif ($action === 'fiqh_import_preview') {
             $fiqhImportPreview = fiqhAdminImportPreview($db,$user,field('import_payload'),field('import_format'));
-        } elseif (in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_archive', 'fiqh_import_commit'], true)) {
+        } elseif (in_array($action, ['fiqh_draft_save', 'fiqh_metadata_save', 'fiqh_sources_bulk', 'fiqh_publish', 'fiqh_publish_bulk', 'fiqh_archive', 'fiqh_import_commit'], true)) {
             $_SESSION['notice'] = fiqhAdminChange($db, $user, $action);
         } elseif (in_array($action, ['save', 'delete', 'publish', 'restore', 'review_approve'], true)) {
             $seed = require __DIR__ . '/seed.php';
@@ -492,14 +503,14 @@ if ($active) {
     $revision = (int) $state['revision'];
     $publishedPayload = json_decode($state['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR);
     $publishableDraft = fiqhGeneralPublication($draft,$publishedPayload);
-    $dirty = fiqhGeneralChanged($draft,$publishedPayload);
+    $dirty = fiqhGeneralChanged($draft,$publishedPayload) || episodeTextsDirty($db);
     $edit = $_GET['edit'] ?? '';
     if (!is_string($edit)) {
         $edit = '';
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -572,7 +583,7 @@ if ($active) {
     <?php
       $navigation = [
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
-          'المكتبة' => ['stories', 'story_titles', 'fiqh', 'fiqh_editor', 'articles', 'lessons', 'names', 'reciters'],
+          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'articles', 'lessons', 'names', 'reciters'],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account'],
       ];
@@ -608,7 +619,7 @@ if ($active) {
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
         </form>
         <?php else: ?><p>النشر للمراجع الشرعي أو المالك.</p><?php endif; ?>
-        <?php $changes = libraryDiff($publishedPayload, $publishableDraft); ?>
+        <?php $changes = array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)); ?>
         <details class="changes">
           <summary>عرض التغييرات قبل النشر (<?= e(arabicDigits((string) count($changes))) ?>)</summary>
           <?php require __DIR__ . '/diff-view.php'; ?>
@@ -776,6 +787,8 @@ if ($active) {
       <?php require __DIR__ . '/fiqh-admin-view.php'; ?>
     <?php elseif ($section === 'articles'): ?>
       <?php require __DIR__.'/articles-view.php'; ?>
+    <?php elseif ($section === 'episode_texts'): ?>
+      <?php require __DIR__ . '/episode-texts-view.php'; ?>
     <?php elseif (in_array($section, BOOK_SECTIONS, true) || $section === 'reciters'): ?>
       <?php require __DIR__ . '/advanced-view.php'; ?>
     <?php elseif (in_array($section, ['account', 'app_settings', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>

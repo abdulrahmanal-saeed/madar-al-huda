@@ -401,3 +401,62 @@ function fiqhPublishDraft(PDO $db,int $userId,string $id,int $expectedRevision,i
         return ['id'=>$id,'revision'=>$expectedRevision,'state'=>'published','eventId'=>$event,'changed'=>true];
     });
 }
+
+/** Publishing state of an issue's latest revision, for list views and bulk publishing. */
+function fiqhPublishState(PDO $db,string $id):?array
+{
+    $revision=fiqhLatestRevision($db,$id);
+    if ($revision===null) return null;
+    $rev=(int)$revision['revision'];
+    $published=fiqhPublishedRevision($db,$id);
+    $body=json_decode($revision['body'],true,64,JSON_THROW_ON_ERROR);
+    return ['id'=>$id,'title'=>(string)($body['title']['ar']??$id),'revision'=>$rev,
+        'event'=>(int)(fiqhReviewCurrent($db,$id,$rev)['id']??0),
+        'published'=>$published!==null&&(int)$published['revision']===$rev,
+        'everPublished'=>$published!==null,
+        'errors'=>fiqhReviewErrors($revision)];
+}
+
+/** Latest revisions that are complete and not yet public, at most $limit. */
+function fiqhReadyToPublish(PDO $db,?string $category=null,int $limit=FIQH_BULK_PUBLISH_MAX):array
+{
+    $ready=[];
+    for ($offset=0;count($ready)<$limit;$offset+=200) {
+        $page=fiqhListDrafts($db,$category,200,$offset);
+        foreach ($page as $entry) {
+            $state=fiqhPublishState($db,(string)$entry['issue']['id']);
+            if ($state!==null&&!$state['published']&&$state['errors']===[]) $ready[]=$state;
+            if (count($ready)>=$limit) break;
+        }
+        if (count($page)<200) break;
+    }
+    return $ready;
+}
+
+const FIQH_BULK_PUBLISH_MAX=200;
+
+/**
+ * Publishes several issues, each in its own transaction through
+ * fiqhPublishDraft, so one stale or incomplete issue never blocks the rest.
+ * $items: list of ['id'=>string,'revision'=>int,'event'=>int].
+ */
+function fiqhPublishBulk(PDO $db,int $userId,array $items):array
+{
+    if ($items===[]) throw new InvalidArgumentException('اختر مسألة واحدة على الأقل.');
+    if (count($items)>FIQH_BULK_PUBLISH_MAX)
+        throw new InvalidArgumentException('الحد الأقصى '.FIQH_BULK_PUBLISH_MAX.' مسألة في المرة.');
+    $published=[];$skipped=[];$seen=[];
+    foreach ($items as $item) {
+        $id=(string)($item['id']??'');
+        if (!fiqhStableId($id)||isset($seen[$id])) continue;
+        $seen[$id]=true;
+        try {
+            $result=fiqhPublishDraft($db,$userId,$id,(int)($item['revision']??0),(int)($item['event']??0));
+            if ($result['changed']) $published[]=$id;
+            else $skipped[$id]='منشورة بالفعل';
+        } catch (InvalidArgumentException|RuntimeException $failure) {
+            $skipped[$id]=$failure->getMessage();
+        }
+    }
+    return ['published'=>$published,'skipped'=>$skipped];
+}

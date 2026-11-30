@@ -36,10 +36,20 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN &&
-            (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
-                event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
-            WorshipAudioService.stopAdhanFromVolumeKey()
+        val volume = event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+            event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        if (volume && WorshipAudioService.adhanPlaying) {
+            // While the adhan plays the keys belong to it: one press changes its
+            // volume, a double press or a hold stops it.
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                val direction = if (event.keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP) {
+                    android.media.AudioManager.ADJUST_RAISE
+                } else {
+                    android.media.AudioManager.ADJUST_LOWER
+                }
+                WorshipAudioService.volumeKeyFromActivity(direction, event.repeatCount > 0)
+            }
+            return true
         }
         return super.dispatchKeyEvent(event)
     }

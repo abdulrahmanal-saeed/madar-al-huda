@@ -14,6 +14,7 @@ import '../../quran/domain/quran_storage_contracts.dart';
 import '../../quran/presentation/basmala_line.dart';
 import '../../quran/presentation/quran_meaning_view.dart';
 import '../data/adhkar_catalog.dart';
+import '../data/adhkar_layout.dart';
 import '../data/quran_dua_index.dart';
 import 'adhkar_widgets.dart';
 
@@ -139,35 +140,58 @@ class _QuranDuasState extends ConsumerState<QuranDuas> {
             ],
           ),
         ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
-            itemCount: rows.length + 1,
-            itemBuilder: (context, index) {
-              if (index == rows.length) {
-                return Column(
-                  children: [
-                    if (rows.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(l10n.duaNoResults),
-                      ),
-                  ],
+        if (ref.watch(adhkarLayoutProvider(AdhkarLayoutScope.duas)) ==
+                AdhkarLayout.cards &&
+            rows.isNotEmpty)
+          Expanded(
+            child: CardPager(
+              // A new pager when the filters change, starting at the first.
+              key: ValueKey((_topic, _query, _savedOnly, rows.length)),
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                final bookmark = bookmarks[_reference(row.range)];
+                return _DuaCard(
+                  key: ValueKey(row.range),
+                  edition: edition,
+                  topic: row.topic,
+                  range: row.range,
+                  isSaved: bookmark != null,
+                  onSave: () => _save(row.range, bookmark),
                 );
-              }
-              final row = rows[index];
-              final bookmark = bookmarks[_reference(row.range)];
-              return _DuaCard(
-                key: ValueKey(row.range),
-                edition: edition,
-                topic: row.topic,
-                range: row.range,
-                isSaved: bookmark != null,
-                onSave: () => _save(row.range, bookmark),
-              );
-            },
+              },
+            ),
+          )
+        else
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+              itemCount: rows.length + 1,
+              itemBuilder: (context, index) {
+                if (index == rows.length) {
+                  return Column(
+                    children: [
+                      if (rows.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(l10n.duaNoResults),
+                        ),
+                    ],
+                  );
+                }
+                final row = rows[index];
+                final bookmark = bookmarks[_reference(row.range)];
+                return _DuaCard(
+                  key: ValueKey(row.range),
+                  edition: edition,
+                  topic: row.topic,
+                  range: row.range,
+                  isSaved: bookmark != null,
+                  onSave: () => _save(row.range, bookmark),
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }
@@ -180,6 +204,7 @@ class _QuranDuasState extends ConsumerState<QuranDuas> {
     return AdhkarPage(
       title: l10n.duaTitle,
       actions: [
+        const AdhkarLayoutButton(scope: AdhkarLayoutScope.duas),
         IconButton(
           tooltip: _savedOnly ? l10n.duaShowAll : l10n.duaShowSaved,
           isSelected: _savedOnly,

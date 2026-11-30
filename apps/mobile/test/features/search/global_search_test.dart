@@ -90,6 +90,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('search-verse-2-255')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reader-appearance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-menu')), findsOneWidget);
   });
 }

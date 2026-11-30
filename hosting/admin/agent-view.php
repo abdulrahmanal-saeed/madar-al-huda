@@ -34,8 +34,8 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
   </section>
 <?php endif; ?>
 <section class="panel">
-  <h2>ربط ChatGPT بلوحة الإدارة</h2>
-  <p>يستطيع ChatGPT من خلال هذا الرابط قراءة المحتوى وإضافته وتعديله وحذفه في المسودة، ثم النشر بالطريقة المختارة أدناه. ولا يصل إلى المستخدمين أو كلمات المرور أو الإصدارات.</p>
+  <h2>ربط ChatGPT أو Claude بلوحة الإدارة</h2>
+  <p>يستطيع ChatGPT أو Claude من خلال هذا الرابط قراءة المحتوى وإضافته وتعديله وحذفه في المسودة، ثم النشر بالطريقة المختارة أدناه. ولا يصل إلى المستخدمين أو كلمات المرور أو الإصدارات.</p>
   <form method="post" class="editor">
     <?php controls('agent_publish_mode'); ?>
     <fieldset>
@@ -66,6 +66,17 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
       <li>أول مرة يطلب النشر، يسألك ChatGPT عن الإذن: اختر <strong>Always ask</strong> (اسأل دائمًا) وليس «Always allow»، فيسألك قبل كل نشر.</li>
     </ol>
     <p class="hint">الرابط هو كلمة السر: لا تشاركه. إن شككت أنه تسرّب، ألغِه من القائمة أدناه وأنشئ غيره.</p>
+  </details>
+  <details>
+    <summary>طريقة الإضافة في Claude</summary>
+    <p>الرابط نفسه يعمل مع Claude. يُفضّل إنشاء رابط منفصل باسم «Claude» حتى يظهر نشاطه وحده ويمكن إلغاؤه وحده.</p>
+    <ol class="help-steps">
+      <li>في Claude (الموقع أو تطبيق الكمبيوتر): <strong>Settings → Connectors → Add custom connector</strong>.</li>
+      <li>اكتب الاسم «مدار الهدى»، والصق الرابط في <strong>Remote MCP server URL</strong>، واترك إعدادات OAuth فارغة، ثم <strong>Add</strong>.</li>
+      <li>في أي محادثة: من زر الأدوات فعّل «مدار الهدى»، ثم اطلب مثلًا: «اكتب نص الحلقة الأولى من قصة آدم».</li>
+      <li>عند أول استخدام لكل أداة يسألك Claude عن الإذن: اختر السماح مرة واحدة لأدوات الكتابة والنشر، حتى يسألك في كل مرة.</li>
+      <li>في Claude Code: <bdi dir="ltr">claude mcp add --transport http madar &lt;الرابط&gt;</bdi></li>
+    </ol>
   </details>
 </section>
 <section class="panel">

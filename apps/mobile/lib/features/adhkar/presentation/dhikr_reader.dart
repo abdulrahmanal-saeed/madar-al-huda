@@ -5,6 +5,7 @@ import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../data/adhkar_catalog.dart';
+import '../data/adhkar_layout.dart';
 import '../data/adhkar_progress.dart';
 import 'adhkar_widgets.dart';
 import 'dhikr_content.dart';
@@ -78,9 +79,93 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
     if (mounted) setState(() => _saving = false);
   }
 
+  Future<void> _advanceInList(String day, DhikrEntry entry) async {
+    final group = widget.group;
+    if (ref.read(adhkarProgressProvider).complete(day, group, entry)) return;
+    await adhkarSave(
+      context,
+      ref.read(adhkarProgressProvider.notifier).advance(day, group, entry),
+    );
+  }
+
+  /// Swiping a card turns to the next or previous remembrance, in the
+  /// reading direction of the language.
+  void _swipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 300) return;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final forward = rtl ? velocity > 0 : velocity < 0;
+    final next = _index + (forward ? 1 : -1);
+    if (next >= 0 && next < widget.group.entries.length) _go(next);
+  }
+
+  Widget _list(String day) {
+    final group = widget.group;
+    final language = context.adhkarLanguage;
+    final progress = ref.watch(adhkarProgressProvider);
+    final number = decimalFormat(language).format;
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    return ListView.builder(
+      key: const Key('adhkar-list'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
+      itemCount: group.entries.length,
+      itemBuilder: (context, index) {
+        final entry = group.entries[index];
+        final variant =
+            entry.variants[progress.variantIndex(day, group, entry)];
+        final count = progress.count(day, group, entry);
+        final complete = count == variant.goal;
+        return Card(
+          key: ValueKey('adhkar-list-${entry.id}'),
+          margin: const EdgeInsets.only(bottom: 12),
+          color: complete ? scheme.surfaceContainerLow : null,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${number(index + 1)} · ${entry.title.inLanguage(language)}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                DhikrContent(
+                  key: ValueKey('list:${entry.id}:${variant.hadith}'),
+                  hadith: variant.hadith,
+                  entry: entry,
+                  period: group.id,
+                ),
+                const SizedBox(height: 8),
+                FilledButton.tonalIcon(
+                  key: ValueKey('adhkar-count-${entry.id}'),
+                  onPressed: complete ? null : () => _advanceInList(day, entry),
+                  icon: Icon(complete ? Icons.check : Icons.touch_app_outlined),
+                  label: Text(
+                    complete
+                        ? l10n.adhkarCompleted
+                        : '${number(count)} / ${number(variant.goal)}',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final group = widget.group;
+    if (ref.watch(adhkarLayoutProvider(AdhkarLayoutScope.adhkar)) ==
+        AdhkarLayout.list) {
+      return AdhkarPage(
+        title: group.title.inLanguage(context.adhkarLanguage),
+        actions: const [AdhkarLayoutButton(scope: AdhkarLayoutScope.adhkar)],
+        body: _list(adhkarDayKey(DateTime.now())),
+      );
+    }
     final entry = group.entries[_index];
     final day = adhkarDayKey(DateTime.now());
     final language = context.adhkarLanguage;
@@ -98,6 +183,7 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
     return AdhkarPage(
       title: entry.title.inLanguage(language),
       actions: [
+        const AdhkarLayoutButton(scope: AdhkarLayoutScope.adhkar),
         if (variant.recording case final recording?)
           DevotionalAudioButton(
             recording: recording,
@@ -112,60 +198,63 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
           ),
         ),
       ],
-      body: ListView(
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        children: [
-          Text(
-            '${group.title.inLanguage(language)} · ${l10n.adhkarPosition(number(_index + 1), number(group.entries.length))}',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 14),
-          if (entry.variants.length > 1)
-            DropdownButton<int>(
-              isExpanded: true,
-              value: option,
-              items: [
-                for (var i = 0; i < entry.variants.length; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(
-                      l10n.adhkarVariant(
-                        entry.variants[i].steps
-                            .map((step) => number(step.count))
-                            .join(' · '),
+      body: GestureDetector(
+        onHorizontalDragEnd: _swipe,
+        child: ListView(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          children: [
+            Text(
+              '${group.title.inLanguage(language)} · ${l10n.adhkarPosition(number(_index + 1), number(group.entries.length))}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 14),
+            if (entry.variants.length > 1)
+              DropdownButton<int>(
+                isExpanded: true,
+                value: option,
+                items: [
+                  for (var i = 0; i < entry.variants.length; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                        l10n.adhkarVariant(
+                          entry.variants[i].steps
+                              .map((step) => number(step.count))
+                              .join(' · '),
+                        ),
                       ),
                     ),
-                  ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  adhkarSave(
-                    context,
-                    controller.chooseVariant(day, group, entry, value),
-                  );
-                }
-              },
-            ),
-          const SizedBox(height: 10),
-          DhikrContent(
-            key: ValueKey('${entry.id}:${variant.hadith}'),
-            hadith: variant.hadith,
-            entry: entry,
-            period: group.id,
-          ),
-          const SizedBox(height: 14),
-          if (_groupFinished)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                language == 'ar'
-                    ? 'تمت مجموعة الأذكار'
-                    : 'Remembrance group complete',
-                textAlign: TextAlign.center,
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    adhkarSave(
+                      context,
+                      controller.chooseVariant(day, group, entry, value),
+                    );
+                  }
+                },
               ),
+            const SizedBox(height: 10),
+            DhikrContent(
+              key: ValueKey('${entry.id}:${variant.hadith}'),
+              hadith: variant.hadith,
+              entry: entry,
+              period: group.id,
             ),
-        ],
+            const SizedBox(height: 14),
+            if (_groupFinished)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  language == 'ar'
+                      ? 'تمت مجموعة الأذكار'
+                      : 'Remembrance group complete',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(

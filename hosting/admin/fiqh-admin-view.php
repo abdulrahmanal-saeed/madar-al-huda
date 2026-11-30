@@ -114,11 +114,56 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
     <?php endforeach; ?></select></label><button>تصفية</button>
   </form>
   <p><a href="<?= e($fiqhLink([])) ?>#fiqh-issue">مسألة جديدة</a></p>
-  <?php foreach ($issues as $entry): ?>
-    <div class="row"><a href="<?= e($fiqhLink(['issue'=>$entry['issue']['id']])) ?>#fiqh-issue"><?= e($entry['issue']['title']['ar']) ?></a>
-    <span><bdi><?= e($entry['issue']['number']) ?> · v<?= e($entry['revision']) ?></bdi> · <?= count($entry['completenessErrors']) ?> حقول ناقصة</span></div>
+  <?php
+  $bulkAllowed = $reviewReady && in_array($user['role'], ['owner', 'reviewer'], true);
+  $onlyUnpublished = ($_GET['unpublished'] ?? '') === '1';
+  $rows = [];
+  foreach ($issues as $entry) {
+      $state = $bulkAllowed ? fiqhPublishState($db, (string) $entry['issue']['id']) : null;
+      if ($onlyUnpublished && $state !== null && $state['published']) continue;
+      $rows[] = [$entry, $state];
+  }
+  $readyOnPage = count(array_filter($rows, static fn ($row) => $row[1] !== null && !$row[1]['published'] && $row[1]['errors'] === []));
+  ?>
+  <?php if ($bulkAllowed): ?>
+    <p>
+      <?php if ($onlyUnpublished): ?><a href="<?= e($fiqhLink(['category'=>$filter ?? ''])) ?>">عرض كل المسائل</a>
+      <?php else: ?><a href="<?= e($fiqhLink(['category'=>$filter ?? '','unpublished'=>'1'])) ?>">غير المنشورة فقط</a><?php endif; ?>
+    </p>
+    <details class="fiqh-bulk-all"><summary>نشر كل الجاهز<?= $filter !== null ? ' في هذا القسم' : '' ?></summary>
+      <form method="post" action="<?= e($fiqhLink(['category'=>$filter ?? ''])) ?>">
+        <?php controls('fiqh_publish_bulk'); ?>
+        <input type="hidden" name="bulk_scope" value="all_ready">
+        <input type="hidden" name="category" value="<?= e($filter ?? '') ?>">
+        <p>تُنشر كل مسألة مكتملة لم يُنشر أحدث إصدار منها<?= $filter !== null ? ' في القسم المختار' : '' ?>، حتى <?= FIQH_BULK_PUBLISH_MAX ?> مسألة في المرة. المسائل الناقصة تُتخطى.</p>
+        <label><input type="checkbox" name="fiqh_confirm" value="yes" required> أؤكد نشر كل المسائل الجاهزة على التطبيق والموقع.</label>
+        <button class="primary">نشر كل الجاهز</button>
+      </form>
+    </details>
+    <form method="post" action="<?= e($fiqhLink(['category'=>$filter ?? ''])) ?>" class="fiqh-bulk">
+      <?php controls('fiqh_publish_bulk'); ?>
+      <input type="hidden" name="bulk_scope" value="selected">
+  <?php endif; ?>
+  <?php foreach ($rows as [$entry, $state]): ?>
+    <div class="row">
+      <?php if ($state !== null): ?>
+        <?php $ready = !$state['published'] && $state['errors'] === []; ?>
+        <input type="checkbox" name="issues[]" aria-label="تحديد <?= e($entry['issue']['title']['ar']) ?>"
+          value="<?= e($state['id'] . '|' . $state['revision'] . '|' . $state['event']) ?>" <?= $ready ? '' : 'disabled' ?>>
+      <?php endif; ?>
+      <a href="<?= e($fiqhLink(['issue'=>$entry['issue']['id']])) ?>#fiqh-issue"><?= e($entry['issue']['title']['ar']) ?></a>
+      <span><bdi><?= e($entry['issue']['number']) ?> · v<?= e($entry['revision']) ?></bdi> · <?= count($entry['completenessErrors']) ?> حقول ناقصة<?php if ($state !== null): ?> · <strong><?= $state['published'] ? 'منشورة' : ($state['everPublished'] ? 'تعديل غير منشور' : 'مسودة') ?></strong><?php endif; ?></span>
+    </div>
   <?php endforeach; ?>
-  <?php if (!$issues): ?><p>لا توجد مسائل في هذه الصفحة.</p><?php endif; ?>
+  <?php if (!$rows): ?><p>لا توجد مسائل في هذه الصفحة.</p><?php endif; ?>
+  <?php if ($bulkAllowed): ?>
+      <?php if ($readyOnPage > 0): ?>
+        <label><input type="checkbox" name="fiqh_confirm" value="yes" required> أؤكد نشر المسائل المحددة على التطبيق والموقع.</label>
+        <button class="primary">نشر المحدد</button>
+        <p>الجاهز للنشر في هذه الصفحة: <?= $readyOnPage ?>. المسائل الناقصة أو المنشورة لا يمكن تحديدها.</p>
+      <?php endif; ?>
+    </form>
+  <?php endif; ?>
   <?php if ($fiqhPage > 1): ?><a href="<?= e($fiqhLink(['page'=>$fiqhPage-1,'category'=>$filter ?? ''])) ?>">السابق</a><?php endif; ?>
   <?php if (count($issues) === 50): ?><a href="<?= e($fiqhLink(['page'=>$fiqhPage+1,'category'=>$filter ?? ''])) ?>">التالي</a><?php endif; ?>
 </section>

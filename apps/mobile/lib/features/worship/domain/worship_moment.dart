@@ -11,7 +11,7 @@ enum WorshipMoment {
   /// Shortly after each obligatory prayer's time begins.
   afterPrayer('after-prayer'),
 
-  /// From Asr until bedtime: the evening remembrance.
+  /// From Isha until bedtime: the evening remembrance.
   evening('evening'),
 
   /// From bedtime until Fajr.
@@ -25,6 +25,20 @@ enum WorshipMoment {
 
 /// How long after a prayer's start the after-prayer remembrance is offered.
 const afterPrayerWindow = Duration(minutes: 15);
+
+/// How long after Isha the evening remembrance reminder fires.
+const eveningAfterIsha = Duration(minutes: 15);
+
+/// When to remind of the evening remembrance: [eveningAfterIsha] after
+/// Isha, but never later than 15 minutes before [bedtimeFor].
+tz.TZDateTime eveningReminderFor(PrayerSchedule schedule, int bedtimeMinutes) {
+  final afterIsha = _time(schedule, PrayerSlot.isha).add(eveningAfterIsha);
+  final latest = bedtimeFor(
+    schedule,
+    bedtimeMinutes,
+  ).subtract(const Duration(minutes: 15));
+  return afterIsha.isAfter(latest) ? latest : afterIsha;
+}
 
 /// Default bedtime, as minutes after midnight (22:30).
 const defaultBedtimeMinutes = 22 * 60 + 30;
@@ -49,8 +63,8 @@ tz.TZDateTime bedtimeFor(PrayerSchedule schedule, int bedtimeMinutes) {
 /// Picks the remembrance for [now] from today's [schedule].
 ///
 /// Precedence: the after-prayer window, then bedtime (from [bedtimeFor]
-/// until Fajr), then morning (Fajr to Dhuhr) and evening (Asr to bedtime).
-/// Between Dhuhr's window and Asr nothing is suggested.
+/// until Fajr), then morning (Fajr to Dhuhr) and evening (Isha to bedtime).
+/// Between Dhuhr's window and Isha nothing is suggested.
 WorshipMoment? worshipMomentAt(
   PrayerSchedule schedule,
   DateTime now, {
@@ -71,7 +85,7 @@ WorshipMoment? worshipMomentAt(
   if (now.isBefore(_time(schedule, PrayerSlot.dhuhr))) {
     return WorshipMoment.morning;
   }
-  if (!now.isBefore(_time(schedule, PrayerSlot.asr))) {
+  if (!now.isBefore(_time(schedule, PrayerSlot.isha))) {
     return WorshipMoment.evening;
   }
   return null;

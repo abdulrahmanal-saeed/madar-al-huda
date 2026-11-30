@@ -13,6 +13,7 @@ import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
@@ -25,6 +26,7 @@ import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../prayer/application/prayer_preferences.dart';
+import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart';
 import '../../quran/data/mushaf_edition.dart';
@@ -156,7 +158,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: _PrayerTile(schedule: schedule, now: now),
+                          child: _PrayerTile(
+                            schedule: schedule,
+                            now: now,
+                            iqama: schedule == null
+                                ? null
+                                : pendingIqama(
+                                    schedule,
+                                    now,
+                                    ref.watch(iqamaOffsetsProvider),
+                                  ),
+                          ),
                         ),
                         if (shows(AppFeature.radio)) ...[
                           const SizedBox(width: AppSpacing.sm),
@@ -164,6 +176,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ],
                       ],
                     ),
+                    const WebAppBanner(),
                     if (schedule != null &&
                         (!AppSection.adhkar.status.isGated ||
                             managedReleaseEnabled)) ...[
@@ -235,11 +248,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             l10n.sectionStoriesTitle,
                             AppRoutes.stories,
                           ),
-                        _HomeShortcut(
-                          Icons.notifications_none,
-                          l10n.remindersTitle,
-                          AppRoutes.reminders,
-                        ),
+                        if (phoneOnlyFeatures)
+                          _HomeShortcut(
+                            Icons.notifications_none,
+                            l10n.remindersTitle,
+                            AppRoutes.reminders,
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.xl),
@@ -484,10 +498,14 @@ class _ContinueReading extends ConsumerWidget {
 }
 
 class _PrayerTile extends StatelessWidget {
-  const _PrayerTile({required this.now, required this.schedule});
+  const _PrayerTile({required this.now, required this.schedule, this.iqama});
 
   final DateTime now;
   final PrayerSchedule? schedule;
+
+  /// Set between a prayer's adhan and its iqama: the tile counts down to
+  /// the iqama instead of the next prayer.
+  final ({PrayerEvent event, DateTime iqama})? iqama;
 
   @override
   Widget build(BuildContext context) {
@@ -496,8 +514,15 @@ class _PrayerTile extends StatelessWidget {
     final theme = Theme.of(context);
     final number = decimalFormat(Localizations.localeOf(context).languageCode)
         .format;
-    final remaining = next?.time.difference(now);
+    final iqama = this.iqama;
+    final remaining = iqama != null
+        ? iqama.iqama.difference(now)
+        : next?.time.difference(now);
     final minutes = remaining == null ? null : (remaining.inSeconds + 59) ~/ 60;
+    // The ring fills over the wait: six hours to a prayer, the gap to an iqama.
+    final span = iqama == null
+        ? 360
+        : iqama.iqama.difference(iqama.event.time).inMinutes.clamp(1, 360);
     final label = minutes == null
         ? null
         : minutes < 60
@@ -516,7 +541,7 @@ class _PrayerTile extends StatelessWidget {
                   SizedBox.square(
                     dimension: 102,
                     child: CircularProgressIndicator(
-                      value: (1 - minutes / 360).clamp(.02, 1).toDouble(),
+                      value: (1 - minutes / span).clamp(.02, 1).toDouble(),
                       strokeWidth: 5,
                       strokeCap: StrokeCap.round,
                       backgroundColor: theme.colorScheme.primaryContainer,
@@ -527,7 +552,9 @@ class _PrayerTile extends StatelessWidget {
                   children: [
                     if (next == null) const Icon(Icons.mosque_outlined),
                     Text(
-                      next == null
+                      iqama != null
+                          ? l10n.iqamaOf(prayerName(iqama.event.slot, l10n))
+                          : next == null
                           ? l10n.sectionPrayerTimesTitle
                           : prayerName(next.slot, l10n),
                       style: theme.textTheme.titleMedium,

@@ -32,6 +32,8 @@ file and the view partials return 404 when opened directly.
 | `admin/?feed=library` | The published library (JSON, ETag). It holds the adhkar, duas, reciters, fiqh, articles, lessons, `appearance.theme` (colours, radius, text size, Ramadan switch) and `appearance.sections` (Library order, visibility, added link sections). |
 | `admin/?feed=updates&channel=dev` | The latest published APK for in-app update notices. |
 | `Prophet Stories/catalog.php` | The story series and their episode files. |
+| `admin/?feed=episode-texts` | Index of published episode texts (`"series:episode" → version`). |
+| `admin/?feed=episode-text&series=…&episode=…` | One published episode text (Arabic, optional English). |
 
 The legacy library feed remains capped at 4 MB (older builds stop at 1 MB). New builds first request `admin/?feed=library-manifest` and fetch only missing SHA-256-addressed parts through `feed=library-part`. Each part is at most 256 KiB before base64 wrapping. Parts are grouped by section and checked individually and as a complete section before the app atomically replaces its last complete cached library. A manifest race or offline/corrupt response preserves the last validated snapshot; old servers fall back to the legacy feed. The modular protocol is bounded to 16 MiB of section JSON. The original content format and publishing permissions are unchanged.
 
@@ -103,3 +105,17 @@ variables for the separate dev Android registration. Place the FCM sender servic
 private admin storage as firebase-messaging.json. Give it permission to send
 FCM messages for the configured project. Devices without an FCM subscription
 check the public content-news feed on Android's periodic schedule.
+
+## Episode texts and AI connectors
+
+Episode texts (prophet stories, the Seerah, the Companions and any library
+season) are edited on «نصوص الحلقات» and stored in the `episode_texts`
+table, outside the library JSON, so long texts never push the library feed
+past the app's size limit. Each row keeps a draft and a published copy;
+«نشر المسودة للتطبيق» publishes them with the library.
+
+The same MCP link (`/admin/mcp/<secret>`, page «ChatGPT و Claude») works for
+ChatGPT and for Claude (Settings → Connectors → Add custom connector, no
+OAuth) or Claude Code (`claude mcp add --transport http madar <url>`). Its
+`list_text_series`, `get_episode_text`, `update_episode_text` and
+`bulk_update_episode_texts` tools write texts to the draft only.

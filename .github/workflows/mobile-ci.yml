@@ -75,6 +75,9 @@ jobs:
           php hosting/tests/fiqh_sources_test.php
           php hosting/tests/fiqh_admin_test.php
           php hosting/tests/fiqh_review_test.php
+          php hosting/tests/fiqh_bulk_publish_test.php
+          php hosting/tests/episode_texts_test.php
+          php hosting/tests/web_app_htaccess_test.php
           php hosting/tests/fiqh_legacy_test.php
           php hosting/tests/fiqh_import_test.php
           php hosting/tests/fiqh_agent_test.php
@@ -129,6 +132,9 @@ jobs:
 
       - name: Test
         run: flutter test --coverage
+
+      - name: Build for the web (the website runs the same app)
+        run: flutter build web --release --base-href / --no-wasm-dry-run --dart-define=MADAR_MANAGED_RELEASE=true
 
       - name: Test worship and the reader with signed Dev feature flags
         run: |

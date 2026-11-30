@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../library/presentation/managed_content_screen.dart';
@@ -51,6 +53,23 @@ const _schoolNames = {
   'hanbali': ('الحنبلي', 'Hanbali'),
 };
 
+/// One steady colour per school, so a reader can follow it from card to
+/// card and in the comparison.
+Color _schoolColor(String school, ColorScheme scheme) {
+  final base = switch (school) {
+    'hanafi' => const Color(0xFF1E7A6E),
+    'maliki' => const Color(0xFF4C5BD4),
+    'shafii' => const Color(0xFFB26B12),
+    _ => const Color(0xFFB4475E),
+  };
+  return scheme.brightness == Brightness.dark
+      ? Color.lerp(base, Colors.white, .35)!
+      : base;
+}
+
+String _schoolName(String school, bool ar) =>
+    ar ? _schoolNames[school]!.$1 : _schoolNames[school]!.$2;
+
 class FiqhCatalogScreen extends ConsumerStatefulWidget {
   const FiqhCatalogScreen({
     required this.catalog,
@@ -70,9 +89,21 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
   String? _category;
   String _view = 'all';
 
+  void _open(FiqhRecord row) {
+    _saveReading(
+      context,
+      ref.read(fiqhReadingProvider.notifier).recordReading(row['id'] as String),
+    );
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => FiqhIssueScreen(issue: row)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final number = decimalFormat(ar ? 'ar' : 'en').format;
     final catalog = widget.catalog;
     final category = catalog.categories.any((row) => row['id'] == _category)
         ? _category
@@ -83,6 +114,16 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
     final rows = _view == 'all'
         ? matches
         : [for (final id in ids) ...matches.where((row) => row['id'] == id)];
+    final total = catalog.search('').length;
+    // Only categories that have published issues are offered as filters.
+    final categories = [
+      for (final row in catalog.categories)
+        if (catalog.search('', category: row['id'] as String).isNotEmpty) row,
+    ];
+    final titles = {
+      for (final row in catalog.categories)
+        row['id']: fiqhText(row['title'], ar),
+    };
     return Scaffold(
       appBar: AppBar(title: Text(AppSection.fiqh.title(context.l10n))),
       body: RefreshIndicator(
@@ -95,98 +136,258 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: AppSpacing.md),
-                  Text(fiqhText(catalog.disclaimer, ar)),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    children: [
-                      for (final (key, label) in [
-                        ('all', ar ? 'جميع المسائل' : 'All issues'),
-                        ('favorites', ar ? 'المفضلة' : 'Favorites'),
-                        ('history', ar ? 'سجل القراءة' : 'Reading history'),
-                      ])
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: _view == key,
-                          onSelected: (_) => setState(() => _view = key),
-                        ),
-                      if (_view == 'history')
-                        TextButton(
-                          onPressed: () async {
-                            await _saveReading(
-                              context,
-                              ref
-                                  .read(fiqhReadingProvider.notifier)
-                                  .clearHistory(),
-                            );
-                          },
-                          child: Text(ar ? 'مسح السجل' : 'Clear history'),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    onChanged: (value) => setState(() => _query = value),
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      labelText: ar ? 'ابحث عن مسألة' : 'Search issues',
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      ChoiceChip(
-                        label: Text(ar ? 'الكل' : 'All'),
-                        selected: category == null,
-                        onSelected: (_) => setState(() => _category = null),
-                      ),
-                      for (final row in catalog.categories)
-                        ChoiceChip(
-                          label: Text(
-                            '${fiqhText(row['title'], ar)} '
-                            '(${catalog.search('', category: row['id'] as String).length})',
+                  SectionHero(
+                    icon: Icons.balance_outlined,
+                    title: ar
+                        ? 'أقوال المذاهب الأربعة'
+                        : 'The four schools side by side',
+                    subtitle: ar
+                        ? 'كل مسألة بقول الحنفية والمالكية والشافعية والحنابلة، بأدلتها ومواضع الاتفاق والاختلاف.'
+                        : 'Each issue with the Hanafi, Maliki, Shafi‘i and Hanbali positions, their evidence, and where they agree and differ.',
+                    stat: ar
+                        ? '${number(total)} مسألة'
+                        : '${number(total)} issues',
+                    footer: fiqhText(catalog.disclaimer, ar).isEmpty
+                        ? null
+                        : Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.sm),
+                            child: Theme(
+                              data: theme.copyWith(
+                                dividerColor: Colors.transparent,
+                              ),
+                              child: ExpansionTile(
+                                key: const Key('fiqh-disclaimer'),
+                                tilePadding: EdgeInsets.zero,
+                                iconColor: theme.colorScheme.onPrimary,
+                                collapsedIconColor: theme.colorScheme.onPrimary,
+                                leading: Icon(
+                                  Icons.info_outline,
+                                  color: theme.colorScheme.onPrimary,
+                                ),
+                                title: Text(
+                                  ar ? 'تنبيه مهم' : 'Please note',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: theme.colorScheme.onPrimary,
+                                  ),
+                                ),
+                                children: [
+                                  Text(
+                                    fiqhText(catalog.disclaimer, ar),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onPrimary,
+                                      height: 1.6,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                          selected: category == row['id'],
-                          onSelected: (_) =>
-                              setState(() => _category = row['id'] as String),
-                        ),
-                    ],
                   ),
                   const SizedBox(height: AppSpacing.md),
+                  SearchBar(
+                    key: const Key('fiqh-search'),
+                    leading: const Icon(Icons.search),
+                    hintText: ar ? 'ابحث عن مسألة' : 'Search issues',
+                    elevation: const WidgetStatePropertyAll(0),
+                    onChanged: (value) => setState(() => _query = value),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  SegmentedButton<String>(
+                    key: const Key('fiqh-view'),
+                    showSelectedIcon: false,
+                    segments: [
+                      ButtonSegment(
+                        value: 'all',
+                        icon: const Icon(Icons.list_alt),
+                        label: Text(ar ? 'الكل' : 'All'),
+                      ),
+                      ButtonSegment(
+                        value: 'favorites',
+                        icon: const Icon(Icons.bookmark_outline),
+                        label: Text(ar ? 'المفضلة' : 'Saved'),
+                      ),
+                      ButtonSegment(
+                        value: 'history',
+                        icon: const Icon(Icons.history),
+                        label: Text(ar ? 'قرأتها' : 'Read'),
+                      ),
+                    ],
+                    selected: {_view},
+                    onSelectionChanged: (value) =>
+                        setState(() => _view = value.single),
+                  ),
+                  if (categories.length > 1)
+                    ChipStrip<String?>(
+                      key: const Key('fiqh-categories'),
+                      options: [
+                        (null, ar ? 'كل الأبواب' : 'All chapters'),
+                        for (final row in categories)
+                          (
+                            row['id'] as String,
+                            '${fiqhText(row['title'], ar)} · ${number(catalog.search('', category: row['id'] as String).length)}',
+                          ),
+                      ],
+                      selected: category,
+                      onSelected: (value) => setState(() => _category = value),
+                    ),
+                  if (_view == 'history' && reading.history.isNotEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        onPressed: () => _saveReading(
+                          context,
+                          ref.read(fiqhReadingProvider.notifier).clearHistory(),
+                        ),
+                        icon: const Icon(Icons.delete_sweep_outlined),
+                        label: Text(ar ? 'مسح السجل' : 'Clear history'),
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.sm),
                   if (rows.isEmpty)
-                    Text(
-                      ar
-                          ? 'لا توجد مسائل منشورة مطابقة.'
-                          : 'No matching published issues.',
+                    _EmptyState(
+                      icon: _view == 'favorites'
+                          ? Icons.bookmark_outline
+                          : Icons.search_off,
+                      text: _view == 'favorites'
+                          ? (ar
+                                ? 'احفظ المسائل التي تهمك لتجدها هنا.'
+                                : 'Save the issues you care about to find them here.')
+                          : (ar
+                                ? 'لا توجد مسائل منشورة مطابقة.'
+                                : 'No matching published issues.'),
                     ),
                   for (final row in rows)
-                    Card(
-                      child: ListTile(
-                        title: Text(fiqhText(row['title'], ar)),
-                        subtitle: Text(fiqhText(row['summary'], ar)),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () {
-                          _saveReading(
-                            context,
-                            ref
-                                .read(fiqhReadingProvider.notifier)
-                                .recordReading(row['id'] as String),
-                          );
-                          Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => FiqhIssueScreen(issue: row),
-                            ),
-                          );
-                        },
-                      ),
+                    _IssueCard(
+                      issue: row,
+                      category: titles[row['categoryId']] ?? '',
+                      saved: reading.favorites.contains(row['id']),
+                      onTap: () => _open(row),
                     ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.xl),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+      child: Column(
+        children: [
+          Icon(icon, size: 44, color: scheme.outline),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One issue in the list: its chapter, title, summary and which schools'
+/// positions it covers.
+class _IssueCard extends StatelessWidget {
+  const _IssueCard({
+    required this.issue,
+    required this.category,
+    required this.saved,
+    required this.onTap,
+  });
+
+  final FiqhRecord issue;
+  final String category;
+  final bool saved;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final positions = fiqhRecord(issue['positions']);
+    final summary = fiqhText(issue['summary'], ar);
+    final schools = [
+      for (final school in fiqhSchools)
+        if (_hasFiqhContent(positions[school])) school,
+    ];
+    return Card(
+      key: ValueKey('fiqh-issue-${issue['id']}'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  if (category.isNotEmpty)
+                    Flexible(
+                      child: MetaPill(
+                        label: category,
+                        icon: Icons.folder_outlined,
+                      ),
+                    ),
+                  const Spacer(),
+                  if (saved)
+                    Icon(Icons.bookmark, size: 18, color: scheme.primary),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                fiqhText(issue['title'], ar),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  height: 1.4,
+                ),
+              ),
+              if (summary.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  summary,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.55,
+                  ),
+                ),
+              ],
+              if (schools.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final school in schools)
+                      MetaPill(
+                        label: _schoolName(school, ar),
+                        color: _schoolColor(school, scheme),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -243,19 +444,25 @@ class FiqhIssueScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final reading = ref.watch(fiqhReadingProvider);
+    final scale = reading.fontScale;
     final id = issue['id'] as String;
     final favorite = reading.favorites.contains(id);
     final title = fiqhText(issue['title'], ar);
     final shareText = fiqhShareText(issue, ar);
     final positions = fiqhRecord(issue['positions']);
-    final availableSchools = fiqhSchools.where(
-      (school) => _hasFiqhContent(positions[school]),
-    );
+    final availableSchools = [
+      for (final school in fiqhSchools)
+        if (_hasFiqhContent(positions[school])) school,
+    ];
     final sources = fiqhRecord(issue['sources']);
+    final evidence = fiqhRecords(issue['evidence']);
+    final issueNumber = '${issue['number'] ?? ''}';
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(ar ? 'المسألة' : 'Issue'),
         actions: [
           IconButton(
             tooltip: ar ? 'المفضلة' : 'Favorite',
@@ -265,20 +472,30 @@ class FiqhIssueScreen extends ConsumerWidget {
               ref.read(fiqhReadingProvider.notifier).toggleFavorite(id),
             ),
           ),
-          if (shareText != null)
-            IconButton(
-              tooltip: ar ? 'مشاركة رابط المسألة' : 'Share issue link',
-              icon: const Icon(Icons.share),
-              onPressed: () => _shareIssue(context, shareText),
+          TextSizeMenu(
+            onSmaller: () => _saveReading(
+              context,
+              ref
+                  .read(fiqhReadingProvider.notifier)
+                  .setFontScale(reading.fontScale - 0.1),
             ),
-          IconButton(
-            tooltip: ar ? 'نسخ عنوان المسألة' : 'Copy issue reference',
-            icon: const Icon(Icons.copy),
-            onPressed: () async {
+            onLarger: () => _saveReading(
+              context,
+              ref
+                  .read(fiqhReadingProvider.notifier)
+                  .setFontScale(reading.fontScale + 0.1),
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: ar ? 'مشاركة' : 'Share',
+            icon: const Icon(Icons.share_outlined),
+            onSelected: (action) async {
+              if (action == 'share' && shareText != null) {
+                await _shareIssue(context, shareText);
+                return;
+              }
               await Clipboard.setData(
-                ClipboardData(
-                  text: shareText ?? '$title · ${issue['number'] ?? ''}',
-                ),
+                ClipboardData(text: shareText ?? '$title · $issueNumber'),
               );
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -286,129 +503,166 @@ class FiqhIssueScreen extends ConsumerWidget {
                 );
               }
             },
+            itemBuilder: (_) => [
+              if (shareText != null)
+                PopupMenuItem(
+                  value: 'share',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.share),
+                    title: Text(
+                      ar ? 'مشاركة رابط المسألة' : 'Share issue link',
+                    ),
+                  ),
+                ),
+              PopupMenuItem(
+                value: 'copy',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.copy),
+                  title: Text(
+                    ar ? 'نسخ عنوان المسألة' : 'Copy issue reference',
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
-      body: MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(
-            MediaQuery.textScalerOf(context).scale(reading.fontScale),
-          ),
-        ),
-        child: ListView(
-          children: [
-            ResponsiveContent(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: AppSpacing.md),
-                  _TextSection(
-                    heading: ar ? 'الملخص' : 'Summary',
-                    text: fiqhText(issue['summary'], ar),
+      body: ListView(
+        children: [
+          ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.md),
+                if (issueNumber.isNotEmpty)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: MetaPill(label: issueNumber, icon: Icons.tag),
                   ),
-                  _TextSection(
-                    heading: ar ? 'المقدمة' : 'Introduction',
-                    text: fiqhText(issue['introduction'], ar),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    height: 1.35,
                   ),
-                  _TextSection(
-                    heading: ar ? 'نطاق المسألة' : 'Scope',
-                    text: fiqhText(issue['scope'], ar),
-                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                ReadingSection(
+                  icon: Icons.summarize_outlined,
+                  heading: ar ? 'الخلاصة' : 'In brief',
+                  text: fiqhText(issue['summary'], ar),
+                  scale: scale,
+                  tinted: true,
+                ),
+                ReadingSection(
+                  icon: Icons.menu_book_outlined,
+                  heading: ar ? 'المقدمة' : 'Introduction',
+                  text: fiqhText(issue['introduction'], ar),
+                  scale: scale,
+                ),
+                ReadingSection(
+                  icon: Icons.crop_free,
+                  heading: ar ? 'نطاق المسألة' : 'Scope',
+                  text: fiqhText(issue['scope'], ar),
+                  scale: scale,
+                ),
+                if (availableSchools.isNotEmpty) ...[
                   Row(
                     children: [
-                      Expanded(child: Text(ar ? 'حجم الخط' : 'Text size')),
-                      IconButton(
-                        tooltip: ar ? 'تصغير' : 'Smaller text',
-                        icon: const Icon(Icons.remove),
-                        onPressed: () => _saveReading(
-                          context,
-                          ref
-                              .read(fiqhReadingProvider.notifier)
-                              .setFontScale(reading.fontScale - 0.1),
+                      Expanded(
+                        child: Text(
+                          ar ? 'أقوال المذاهب' : 'The schools',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: ar ? 'تكبير' : 'Larger text',
-                        icon: const Icon(Icons.add),
-                        onPressed: () => _saveReading(
-                          context,
-                          ref
-                              .read(fiqhReadingProvider.notifier)
-                              .setFontScale(reading.fontScale + 0.1),
+                      if (availableSchools.length > 1)
+                        FilledButton.tonalIcon(
+                          key: const Key('fiqh-compare'),
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => _ComparisonScreen(issue: issue),
+                            ),
+                          ),
+                          icon: const Icon(Icons.compare_arrows),
+                          label: Text(ar ? 'قارن' : 'Compare'),
                         ),
-                      ),
                     ],
                   ),
-                  if (availableSchools.isNotEmpty)
-                    FilledButton(
-                      onPressed: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => _ComparisonScreen(issue: issue),
-                        ),
-                      ),
-                      child: Text(ar ? 'مقارنة المذاهب' : 'Compare schools'),
-                    ),
-                  if (availableSchools.isNotEmpty)
-                    Text(
-                      ar ? 'المذاهب الأربعة' : 'The four schools',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                  const SizedBox(height: AppSpacing.md),
                   for (final school in availableSchools)
                     _SchoolCard(
-                      name: ar
-                          ? _schoolNames[school]!.$1
-                          : _schoolNames[school]!.$2,
+                      school: school,
                       position: fiqhRecord(positions[school]),
                       sources: sources,
-                      ar: ar,
+                      scale: scale,
                     ),
-                  if (fiqhRecords(issue['evidence']).isNotEmpty)
-                    Text(
-                      ar ? 'الأدلة' : 'Evidence',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  for (final evidence in fiqhRecords(issue['evidence']))
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SelectableText(fiqhText(evidence['text'], ar)),
-                            SelectableText(fiqhText(evidence['reference'], ar)),
-                            ..._evidenceLocators(evidence, sources, ar),
-                            Text(fiqhText(evidence['explanation'], ar)),
-                            if (fiqhText(evidence['grading'], ar).isNotEmpty)
-                              Text(
-                                '${fiqhText(evidence['grading'], ar)} — '
-                                '${fiqhText(evidence['gradingAttribution'], ar)}',
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  for (final (key, heading) in [
-                    ('agreements', ar ? 'مواضع الاتفاق' : 'Agreement'),
-                    ('disagreements', ar ? 'مواضع الاختلاف' : 'Disagreement'),
-                    (
-                      'reasonsForDifferences',
-                      ar ? 'أسباب الاختلاف' : 'Reasons',
-                    ),
-                  ])
-                    _TextSection(
-                      heading: heading,
-                      text: _analysisText(issue[key], ar),
-                    ),
-                  _TextSection(
-                    heading: ar ? 'الخلاصة العلمية' : 'Scholarly summary',
-                    text: fiqhText(issue['scholarlySummary'], ar),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.md),
                 ],
-              ),
+                if (evidence.isNotEmpty) ...[
+                  Text(
+                    ar ? 'الأدلة' : 'Evidence',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  for (final row in evidence)
+                    _EvidenceCard(
+                      evidence: row,
+                      sources: sources,
+                      scale: scale,
+                    ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+                for (final (key, icon, heading) in [
+                  (
+                    'agreements',
+                    Icons.handshake_outlined,
+                    ar ? 'مواضع الاتفاق' : 'Where they agree',
+                  ),
+                  (
+                    'disagreements',
+                    Icons.call_split,
+                    ar ? 'مواضع الاختلاف' : 'Where they differ',
+                  ),
+                  (
+                    'reasonsForDifferences',
+                    Icons.lightbulb_outline,
+                    ar ? 'أسباب الاختلاف' : 'Why they differ',
+                  ),
+                ])
+                  ReadingSection(
+                    icon: icon,
+                    heading: heading,
+                    text: _analysisText(issue[key], ar),
+                    scale: scale,
+                  ),
+                ReadingSection(
+                  icon: Icons.verified_outlined,
+                  heading: ar ? 'الخلاصة العلمية' : 'Scholarly summary',
+                  text: fiqhText(issue['scholarlySummary'], ar),
+                  scale: scale,
+                  tinted: true,
+                ),
+                Text(
+                  ar
+                      ? 'محتوى تعليمي، لا يغني عن سؤال أهل العلم في المسائل الشخصية.'
+                      : 'Educational content; not a substitute for asking scholars about personal cases.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -432,147 +686,374 @@ String _analysisText(Object? value, bool ar) {
       .join('\n\n');
 }
 
-class _TextSection extends StatelessWidget {
-  const _TextSection({required this.heading, required this.text});
+/// One school's position, in that school's colour: the ruling first, the
+/// explanation and reasoning one tap away.
+class _SchoolCard extends StatelessWidget {
+  const _SchoolCard({
+    required this.school,
+    required this.position,
+    required this.sources,
+    required this.scale,
+  });
 
-  final String heading;
-  final String text;
+  final String school;
+  final FiqhRecord position;
+  final FiqhRecord sources;
+  final double scale;
 
   @override
   Widget build(BuildContext context) {
-    if (text.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(heading, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          SelectableText(text),
-        ],
+    final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final color = _schoolColor(school, scheme);
+    final ruling = fiqhText(position['ruling'], ar);
+    final explanation = fiqhText(position['explanation'], ar);
+    final reasoning = fiqhText(position['reasoning'], ar);
+    final references = [
+      for (final ref in fiqhRecords(position['sourceReferences']))
+        '${fiqhText(fiqhRecord(sources[ref['sourceId']])['title'], ar)}'
+            ' — ${fiqhText(ref['locator'], ar)}',
+    ];
+    final body = readingBodyStyle(context, scale: scale);
+    return Card(
+      key: ValueKey('fiqh-school-$school'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: BorderDirectional(start: BorderSide(color: color, width: 5)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: color.withValues(alpha: .15),
+                    child: Text(
+                      _schoolName(school, ar).characters.elementAt(ar ? 2 : 0),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    ar
+                        ? 'المذهب ${_schoolName(school, ar)}'
+                        : _schoolName(school, ar),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              if (ruling.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                SelectableText(
+                  ruling,
+                  style: body.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+              if (explanation.isNotEmpty ||
+                  reasoning.isNotEmpty ||
+                  references.isNotEmpty)
+                Theme(
+                  data: theme.copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(
+                      bottom: AppSpacing.sm,
+                    ),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                    iconColor: color,
+                    title: Text(
+                      ar ? 'الشرح والتعليل' : 'Explanation and reasoning',
+                      style: theme.textTheme.labelLarge?.copyWith(color: color),
+                    ),
+                    children: [
+                      if (explanation.isNotEmpty)
+                        SelectableText(explanation, style: body),
+                      if (reasoning.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          ar ? 'التعليل' : 'Reasoning',
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        SelectableText(reasoning, style: body),
+                      ],
+                      for (final reference in references)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xs),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.bookmark_border,
+                                size: 16,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Expanded(
+                                child: SelectableText(
+                                  reference,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-class _SchoolCard extends StatelessWidget {
-  const _SchoolCard({
-    required this.name,
-    required this.position,
+class _EvidenceCard extends StatelessWidget {
+  const _EvidenceCard({
+    required this.evidence,
     required this.sources,
-    required this.ar,
+    required this.scale,
   });
 
-  final String name;
-  final FiqhRecord position;
+  final FiqhRecord evidence;
   final FiqhRecord sources;
-  final bool ar;
+  final double scale;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(name, style: Theme.of(context).textTheme.titleLarge),
-          _TextSection(
-            heading: ar ? 'القول' : 'Position',
-            text: fiqhText(position['ruling'], ar),
-          ),
-          _TextSection(
-            heading: ar ? 'الشرح' : 'Explanation',
-            text: fiqhText(position['explanation'], ar),
-          ),
-          _TextSection(
-            heading: ar ? 'التعليل' : 'Reasoning',
-            text: fiqhText(position['reasoning'], ar),
-          ),
-          for (final ref in fiqhRecords(position['sourceReferences']))
-            SelectableText(
-              '${fiqhText(fiqhRecord(sources[ref['sourceId']])['title'], ar)}'
-              ' — ${fiqhText(ref['locator'], ar)}',
+  Widget build(BuildContext context) {
+    final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final type = '${evidence['type'] ?? ''}';
+    final (icon, label) = switch (type) {
+      'quran' => (Icons.menu_book, ar ? 'من القرآن' : 'Quran'),
+      'hadith' => (Icons.format_quote, ar ? 'من السنة' : 'Hadith'),
+      _ => (Icons.lightbulb_outline, ar ? 'دليل' : 'Evidence'),
+    };
+    final grading = fiqhText(evidence['grading'], ar);
+    final explanation = fiqhText(evidence['explanation'], ar);
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      color: scheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: MetaPill(label: label, icon: icon),
             ),
-        ],
+            const SizedBox(height: AppSpacing.sm),
+            SelectableText(
+              fiqhText(evidence['text'], ar),
+              style: readingBodyStyle(
+                context,
+                scale: scale,
+              ).copyWith(fontWeight: FontWeight.w500),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            DefaultTextStyle.merge(
+              style: theme.textTheme.bodySmall!.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SelectableText(fiqhText(evidence['reference'], ar)),
+                  ..._evidenceLocators(evidence, sources, ar),
+                  if (grading.isNotEmpty)
+                    Text(
+                      '$grading — ${fiqhText(evidence['gradingAttribution'], ar)}',
+                    ),
+                ],
+              ),
+            ),
+            if (explanation.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SelectableText(
+                explanation,
+                style: readingBodyStyle(context, scale: scale * .92),
+              ),
+            ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
-class _ComparisonScreen extends ConsumerWidget {
+/// The schools on one aspect at a time (position, explanation, reasoning),
+/// as cards on phones and as a table on wide screens.
+class _ComparisonScreen extends ConsumerStatefulWidget {
   const _ComparisonScreen({required this.issue});
 
   final FiqhRecord issue;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ComparisonScreen> createState() => _ComparisonScreenState();
+}
+
+class _ComparisonScreenState extends ConsumerState<_ComparisonScreen> {
+  String _aspect = 'ruling';
+
+  @override
+  Widget build(BuildContext context) {
     final ar = _arabic(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final issue = widget.issue;
     final positions = fiqhRecord(issue['positions']);
-    final reading = ref.watch(fiqhReadingProvider);
+    final scale = ref.watch(fiqhReadingProvider).fontScale;
+    final aspects = [
+      ('ruling', ar ? 'القول' : 'Position'),
+      ('explanation', ar ? 'الشرح' : 'Explanation'),
+      ('reasoning', ar ? 'التعليل' : 'Reasoning'),
+    ];
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
+    final body = readingBodyStyle(context, scale: scale);
     return Scaffold(
       appBar: AppBar(title: Text(ar ? 'مقارنة المذاهب' : 'Compare schools')),
-      body: MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(
-            MediaQuery.textScalerOf(context).scale(reading.fontScale),
-          ),
-        ),
-        child: ListView(
-          children: [
-            ResponsiveContent(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(fiqhText(issue['title'], ar)),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columns: [
-                        DataColumn(label: Text(ar ? 'المذهب' : 'School')),
-                        for (final school in fiqhSchools)
-                          DataColumn(
-                            label: Text(
-                              ar
-                                  ? _schoolNames[school]!.$1
-                                  : _schoolNames[school]!.$2,
+      body: ListView(
+        children: [
+          ResponsiveContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  fiqhText(issue['title'], ar),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (wide)
+                  Table(
+                    key: const Key('fiqh-comparison-table'),
+                    border: TableBorder.all(
+                      color: scheme.outlineVariant,
+                      borderRadius: AppRadii.mdAll,
+                    ),
+                    columnWidths: const {0: IntrinsicColumnWidth()},
+                    children: [
+                      TableRow(
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHigh,
+                        ),
+                        children: [
+                          const SizedBox.shrink(),
+                          for (final school in fiqhSchools)
+                            Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: Text(
+                                _schoolName(school, ar),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: _schoolColor(school, scheme),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                      rows: [
-                        for (final (key, label) in [
-                          ('ruling', ar ? 'القول' : 'Position'),
-                          ('explanation', ar ? 'الشرح' : 'Explanation'),
-                          ('reasoning', ar ? 'التعليل' : 'Reasoning'),
-                        ])
-                          DataRow(
-                            cells: [
-                              DataCell(Text(label)),
-                              for (final school in fiqhSchools)
-                                DataCell(
-                                  SizedBox(
-                                    width: 240,
-                                    child: SingleChildScrollView(
-                                      child: SelectableText(
-                                        fiqhText(
-                                          fiqhRecord(positions[school])[key],
-                                          ar,
-                                        ),
-                                      ),
-                                    ),
+                        ],
+                      ),
+                      for (final (key, label) in aspects)
+                        TableRow(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: Text(
+                                label,
+                                style: theme.textTheme.labelLarge,
+                              ),
+                            ),
+                            for (final school in fiqhSchools)
+                              Padding(
+                                padding: const EdgeInsets.all(AppSpacing.sm),
+                                child: SelectableText(
+                                  fiqhText(
+                                    fiqhRecord(positions[school])[key],
+                                    ar,
+                                  ),
+                                  style: body.copyWith(
+                                    fontSize: (body.fontSize ?? 18) * .85,
                                   ),
                                 ),
-                            ],
-                          ),
-                      ],
-                      dataRowMinHeight: 120,
-                      dataRowMaxHeight: 240,
-                    ),
+                              ),
+                          ],
+                        ),
+                    ],
+                  )
+                else ...[
+                  SegmentedButton<String>(
+                    key: const Key('fiqh-comparison-aspect'),
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final (key, label) in aspects)
+                        ButtonSegment(value: key, label: Text(label)),
+                    ],
+                    selected: {_aspect},
+                    onSelectionChanged: (value) =>
+                        setState(() => _aspect = value.single),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  for (final school in fiqhSchools)
+                    if (fiqhText(fiqhRecord(positions[school])[_aspect], ar)
+                        case final text when text.isNotEmpty)
+                      Card(
+                        key: ValueKey('fiqh-compare-$school'),
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        clipBehavior: Clip.antiAlias,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: BorderDirectional(
+                              start: BorderSide(
+                                color: _schoolColor(school, scheme),
+                                width: 5,
+                              ),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  _schoolName(school, ar),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: _schoolColor(school, scheme),
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                SelectableText(text, style: body),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                 ],
-              ),
+                const SizedBox(height: AppSpacing.xl),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
