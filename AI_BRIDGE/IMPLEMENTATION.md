@@ -1,5 +1,29 @@
 # Implementation log
 
+## 2026-11-30 — P05H-02, P05H-03, P05H-08 (index) hadith encyclopedia PR 2
+- Branch `ccr-1ed39e4a-7x39w5-offline`, stacked on PR 1 ([#125](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/125)). Status: REVIEW.
+- **Storage:** `sqflite` 2.4.6 is now a direct dependency (it was already transitive at this version). It uses the platform SQLite with FTS4, so no native library is added to the APK. Host tests use `sqflite_common_ffi` 2.4.7 (dev only). `package:sqlite3` is set to the system library in `pubspec.yaml` `hooks.user_defines`, so nothing is downloaded or bundled for tests.
+- **Code** (`apps/mobile/lib/features/hadith/`):
+  - `data/local/hadith_content_store.dart`: content schema v1, single-transaction install of full and delta packages with link checks, removal, recovery from corruption, reads and FTS4 search ranked in Dart.
+  - `data/local/hadith_user_store.dart`: progress, favorites, positions; corrupt files are set aside.
+  - `data/packages/hadith_package.dart`: package and manifest format, with licence and review gates.
+  - `data/packages/hadith_package_manager.dart`: manifest, resumable download, SHA-256, install, last-good copies, bundled seed, rebuild.
+  - `data/hadith_repository.dart`: `HadithRepository`, `LocalFirstHadithRepository`, providers.
+  - `domain/hadith_records.dart`, `domain/hadith_search_text.dart`.
+  - `hadithDetailProvider` now reads installed records first; `HadithFavorites` mirrors to `user.sqlite` while `hadith.favorites.v1` stays the source of truth.
+- **Assets:** `assets/hadith/packages/index.json` is an empty list. No hadith content ships.
+- **Tests:** `apps/mobile/test/features/hadith/local/` adds 54 tests, including a 20,000-record synthetic scale test. `test/helpers/pump_app.dart` overrides `hadithLocalProvider` with null for widget tests.
+- **Commands run (Flutter 3.50.0, local):**
+  - `flutter pub get`
+  - `dart format lib test`
+  - `flutter analyze --fatal-infos`: no issues
+  - `flutter test`: 448 passed
+  - managed-release hadith screen test: 3 passed
+  - `flutter build web --release --dart-define=MADAR_MANAGED_RELEASE=true`: built
+  - `tool/policy_checks.sh`: passed
+  - `flutter build apk` was not run here (no Android SDK); CI covers it.
+- **Limitations:** no device test (airplane mode, upgrade from the current build, interrupted download on a real network). The server manifest feed and the download UI arrive in PR 3 and PR 4; until then `hadith-manifest` returns 404 and the app keeps its current online behaviour for anything not installed.
+
 ## 2026-11-30 — P05H-01, P05H-02 (design), P05H-09 hadith encyclopedia PR 1
 - Branch `ccr-1ed39e4a-7x39w5`. Status: REVIEW. Plan: [PHASE_05_HADITH_ENCYCLOPEDIA](../plan/PHASE_05_HADITH_ENCYCLOPEDIA.md) (IDs `P05H-xx`, because `P05-xx` already belongs to Beta & QA).
 - **Licensing:** [docs/hadith/SOURCES_AND_LICENSES.md](../docs/hadith/SOURCES_AND_LICENSES.md) quotes HadeethEnc's seven republication conditions (read from hadeethenc.com on 2026-11-30). HadeethEnc is Conditional; Riyad as-Salihin (islamenc) is Blocked (no published terms); Sunnah.com, Dorar, Shamela and editions are Not evaluated. No data was downloaded or imported.

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'hadith_repository.dart';
+
 typedef HadithItem = ({String id, String title});
 typedef HadithPage = ({List<HadithItem> items, int lastPage, int total});
 
@@ -243,15 +245,27 @@ final hadithPageProvider = FutureProvider.autoDispose
       );
     });
 
+/// A hadith by its HadeethEnc id: from an installed package when there is
+/// one, otherwise from the publisher's API (cached for offline reading).
 final hadithDetailProvider = FutureProvider.autoDispose
     .family<HadithDetail, ({String language, String id})>((ref, query) async {
-      final row = await ref.read(hadeethEncProvider).get('hadeeths/one', {
-        'language': query.language,
-        'id': query.id,
-        // A hadith's text does not change once published.
-      }, fresh: const Duration(days: 365)) as Map<String, dynamic>;
-      if (row['id'].toString() != query.id) {
-        throw const FormatException('Unexpected HadeethEnc hadith');
-      }
-      return HadithDetail.parse(row);
+      final repository = await ref.watch(hadithRepositoryProvider.future);
+      return repository.detail(language: query.language, legacyId: query.id);
     });
+
+/// One hadith from the publisher's API.
+Future<HadithDetail> fetchHadeethEncDetail(
+  HadeethEnc api, {
+  required String language,
+  required String id,
+}) async {
+  final row = await api.get('hadeeths/one', {
+    'language': language,
+    'id': id,
+    // A hadith's text does not change once published.
+  }, fresh: const Duration(days: 365)) as Map<String, dynamic>;
+  if (row['id'].toString() != id) {
+    throw const FormatException('Unexpected HadeethEnc hadith');
+  }
+  return HadithDetail.parse(row);
+}

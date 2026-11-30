@@ -14,7 +14,7 @@ The Next.js CMS (`apps/admin`) and the Supabase CMS schema below are the long-te
 - **Hosted library feed:** the app reads one feed (`managedLibraryProvider`) for adhkar, duas, reciters, fiqh, articles, lessons, the theme (`appearance.theme`) and the Library sections (`appearance.sections`). It is cached on the device, refreshed on resume and every 15 minutes, and capped at 4 MB.
 - **Reminders** (`features/reminders`) are planned on the device a week ahead from the prayer schedule and scheduled with `flutter_local_notifications`. They use exact alarms when the user allows them, and everything is opt-in.
 - **Time-aware home** (`features/worship/domain/worship_moment.dart`) and **Ramadan mode** (`features/ramadan`) are derived from the same prayer schedule and the civil Hijri calendar.
-- **Download center** (`features/downloads`) groups recitation, story and library downloads. Tafsir and hadith remain online only until their rights allow storage.
+- **Download center** (`features/downloads`) groups recitation, story and library downloads. Tafsir remains online only until its rights allow storage. Hadith has an offline package store (`docs/hadith/OFFLINE_PACKAGES.md`), but no package is published until its source and review gates pass.
 
 ## Mobile module boundaries
 - `core`: localization, typography, routing, persistence, logging, dependency injection.

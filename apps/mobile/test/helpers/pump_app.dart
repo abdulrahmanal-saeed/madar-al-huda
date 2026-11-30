@@ -19,6 +19,7 @@ import 'package:madar_al_huda/features/adhkar/data/quran_dua_index.dart';
 import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/hadith/data/hadeeth_enc.dart';
+import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
 import 'package:madar_al_huda/features/worship/application/cairo_radio_stream.dart';
@@ -101,6 +102,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         worldCitiesProvider.overrideWith((_) => testCities()),
         offlineProvider.overrideWith((_) => Stream.value(offline)),
         hadeethEncProvider.overrideWithValue(OfflineHadeethEnc()),
+        // No device database in widget tests; store tests open their own.
+        hadithLocalProvider.overrideWith((_) => null),
         // No platform link plugin in widget tests.
         appLinkStreamProvider.overrideWithValue(const Stream.empty()),
         if (quranApi != null) quranApiProvider.overrideWithValue(quranApi),
