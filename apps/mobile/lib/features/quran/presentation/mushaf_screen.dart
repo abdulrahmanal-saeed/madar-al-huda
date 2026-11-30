@@ -16,6 +16,7 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../worship/data/daily_reading_plan.dart';
 import '../application/reading_preferences.dart';
@@ -580,111 +581,146 @@ class _ReaderState extends ConsumerState<_Reader> {
         appBar: focused
             ? null
             : AppBar(
-                leading: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 8),
-                  child: IconButton.filledTonal(
-                    tooltip: l10n.readerIndex,
-                    onPressed: _chooseIndex,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ),
-                titleSpacing: 6,
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      surah.name(language),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      l10n.readerPageMeta(
-                        l10n.readerJuzLabel(
-                          numbers.format(edition.juzOf(_current) + 1),
-                        ),
-                        l10n.readerHizbLabel(
-                          numbers.format(edition.hizbOf(_current) + 1),
-                        ),
-                        l10n.readerPageLabel(
-                          numbers.format(edition.pageOf(_current) + 1),
-                        ),
-                        numbers.format(edition.pageStarts.length),
+                automaticallyImplyLeading: false,
+                titleSpacing: AppSpacing.lg,
+                // Only the surah and the page in the bar; everything else is
+                // in the menu, so the page itself has the room.
+                title: Tooltip(
+                  message: l10n.readerIndex,
+                  child: InkWell(
+                    key: const ValueKey('reader-index'),
+                    borderRadius: AppRadii.mdAll,
+                    onTap: _chooseIndex,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  surah.name(language),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              const Icon(Icons.expand_more, size: 22),
+                            ],
+                          ),
+                          Text(
+                            l10n.readerPageMeta(
+                              l10n.readerJuzLabel(
+                                numbers.format(edition.juzOf(_current) + 1),
+                              ),
+                              l10n.readerHizbLabel(
+                                numbers.format(edition.hizbOf(_current) + 1),
+                              ),
+                              l10n.readerPageLabel(
+                                numbers.format(edition.pageOf(_current) + 1),
+                              ),
+                              numbers.format(edition.pageStarts.length),
+                            ),
+                            style: Theme.of(context).textTheme.labelSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                      style: Theme.of(context).textTheme.labelSmall,
-                      maxLines: 1,
-                      overflow: TextOverflow.fade,
-                      softWrap: false,
                     ),
-                  ],
+                  ),
                 ),
                 actions: [
-                  if (timingUnavailable)
-                    Tooltip(
-                      message: language == 'ar'
-                          ? 'توقيت الآيات غير متاح لهذا التسجيل'
-                          : 'Verse timing is unavailable for this recording',
-                      child: const Icon(Icons.sync_disabled),
-                    ),
-                  IconButton.filledTonal(
-                    tooltip: l10n.searchTitle,
-                    onPressed: () => context.push(AppRoutes.search),
-                    icon: const Icon(Icons.search),
-                  ),
-                  IconButton(
-                    key: const ValueKey('reader-fullscreen'),
-                    tooltip: l10n.readerFullscreen,
-                    onPressed: () => _setFocus(true),
-                    icon: const Icon(Icons.fullscreen),
-                  ),
-                  IconButton(
-                    key: const ValueKey('reader-appearance'),
-                    tooltip: l10n.readerAppearance,
-                    onPressed: () => showReadingSettings(context),
-                    icon: const Icon(Icons.text_fields),
-                  ),
                   PopupMenuButton<String>(
+                    key: const ValueKey('reader-menu'),
                     tooltip: l10n.readerSources,
+                    icon: const Icon(Icons.more_vert),
                     onSelected: (action) {
                       switch (action) {
+                        case 'index':
+                          _chooseIndex();
+                        case 'search':
+                          context.push(AppRoutes.search);
                         case 'verse':
                           _chooseAyah();
+                        case 'appearance':
+                          showReadingSettings(context);
+                        case 'fullscreen':
+                          _setFocus(true);
                         case 'downloads':
                           showRecitationDownloads(context, edition);
                         case 'memorize':
                           context.push(AppRoutes.memorize);
                       }
                     },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'verse',
+                    itemBuilder: (_) {
+                      PopupMenuItem<String> item(
+                        String value,
+                        IconData icon,
+                        String label, {
+                        Key? key,
+                      }) => PopupMenuItem(
+                        key: key,
+                        value: value,
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.tag),
-                          title: Text(l10n.readerGoToVerse),
+                          leading: Icon(icon),
+                          title: Text(label),
                         ),
-                      ),
-                      if (ref
-                          .watch(appSettingsProvider)
-                          .shows(AppFeature.memorize))
-                        PopupMenuItem(
-                          value: 'memorize',
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.psychology_outlined),
-                            title: Text(l10n.memorizeTitle),
+                      );
+                      return [
+                        item('index', Icons.list_alt, l10n.readerIndex),
+                        item('search', Icons.search, l10n.searchTitle),
+                        item('verse', Icons.tag, l10n.readerGoToVerse),
+                        const PopupMenuDivider(),
+                        item(
+                          'appearance',
+                          Icons.text_fields,
+                          l10n.readerAppearance,
+                          key: const ValueKey('reader-appearance'),
+                        ),
+                        item(
+                          'fullscreen',
+                          Icons.fullscreen,
+                          l10n.readerFullscreen,
+                          key: const ValueKey('reader-fullscreen'),
+                        ),
+                        if (ref
+                                .watch(appSettingsProvider)
+                                .shows(AppFeature.memorize) ||
+                            phoneOnlyFeatures)
+                          const PopupMenuDivider(),
+                        if (ref
+                            .watch(appSettingsProvider)
+                            .shows(AppFeature.memorize))
+                          item(
+                            'memorize',
+                            Icons.psychology_outlined,
+                            l10n.memorizeTitle,
                           ),
-                        ),
-                      if (phoneOnlyFeatures)
-                        PopupMenuItem(
-                          value: 'downloads',
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.file_download_outlined),
-                            title: Text(l10n.recitationDownloads),
+                        if (phoneOnlyFeatures)
+                          item(
+                            'downloads',
+                            Icons.file_download_outlined,
+                            l10n.recitationDownloads,
                           ),
-                        ),
-                    ],
+                        if (timingUnavailable)
+                          PopupMenuItem(
+                            enabled: false,
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.sync_disabled),
+                              title: Text(
+                                language == 'ar'
+                                    ? 'توقيت الآيات غير متاح لهذا التسجيل'
+                                    : 'Verse timing is unavailable for this recording',
+                              ),
+                            ),
+                          ),
+                      ];
+                    },
                   ),
                 ],
               ),

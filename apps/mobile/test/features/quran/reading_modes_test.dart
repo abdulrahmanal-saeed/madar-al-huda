@@ -26,6 +26,20 @@ int _savedPage(InMemoryKeyValueStore store) {
 }
 
 void main() {
+  testWidgets('the bar shows only the surah; actions are in the menu', (
+    tester,
+  ) async {
+    await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
+    expect(find.byIcon(Icons.search), findsNothing);
+    expect(find.byIcon(Icons.fullscreen), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('reader-menu')));
+    await tester.pumpAndSettle();
+    for (final key in ['reader-appearance', 'reader-fullscreen']) {
+      expect(find.byKey(ValueKey(key)), findsOneWidget);
+    }
+    expect(find.byIcon(Icons.search), findsOneWidget);
+  });
+
   testWidgets('scroll stays the default reading mode', (tester) async {
     await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
     expect(find.byType(ScrollablePositionedList), findsOneWidget);

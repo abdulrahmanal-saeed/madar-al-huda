@@ -20,6 +20,8 @@ void main() {
         tester.widget<MushafPageView>(find.byType(MushafPageView).first);
     expect(page().preferences.fontSize, defaultReadingFontSize);
 
+    await tester.tap(find.byKey(const ValueKey('reader-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reader-appearance')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip(l10n.readerLarger));
@@ -49,16 +51,18 @@ void main() {
   ) async {
     await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
     expect(find.byKey(AppShell.navigationBarKey), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('reader-menu')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('reader-fullscreen')));
     await tester.pumpAndSettle();
     expect(find.byKey(AppShell.navigationBarKey), findsNothing);
-    expect(find.byKey(const ValueKey('reader-appearance')), findsNothing);
+    expect(find.byKey(const ValueKey('reader-menu')), findsNothing);
     expect(find.byType(MushafPageView), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('reader-exit-fullscreen')));
     await tester.pumpAndSettle();
     expect(find.byKey(AppShell.navigationBarKey), findsOneWidget);
-    expect(find.byKey(const ValueKey('reader-appearance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('reader-menu')), findsOneWidget);
   });
 
   test('every page background keeps the verses readable', () {
