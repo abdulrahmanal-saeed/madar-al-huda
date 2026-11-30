@@ -81,7 +81,10 @@ final feedbackApiProvider = Provider<FeedbackApi>((ref) {
 });
 
 class FeedbackScreen extends ConsumerStatefulWidget {
-  const FeedbackScreen({super.key});
+  const FeedbackScreen({super.key, this.initialMessage = ''});
+
+  /// Starts the message, e.g. with the hadith it is about.
+  final String initialMessage;
 
   @override
   ConsumerState<FeedbackScreen> createState() => _FeedbackScreenState();
@@ -95,6 +98,12 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   bool _sent = false;
   bool _picking = false;
   Uint8List? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    _message.text = widget.initialMessage;
+  }
 
   bool get _canPick {
     const android = foundation.TargetPlatform.android;

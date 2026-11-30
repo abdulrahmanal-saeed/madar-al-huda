@@ -2246,4 +2246,217 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get learningReadSeries => 'ابدأ القراءة';
+
+  @override
+  String get hadithBooksTitle => 'كتب الحديث';
+
+  @override
+  String get hadithContinueReading => 'متابعة القراءة';
+
+  @override
+  String get hadithChaptersTitle => 'الأبواب';
+
+  @override
+  String get hadithAllHadiths => 'كل الأحاديث';
+
+  @override
+  String hadithChapterCount(String countText, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countText أبواب',
+      one: 'باب واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hadithReadProgress(String read, String total) {
+    return 'قُرئ $read من $total';
+  }
+
+  @override
+  String get hadithBookSearchHint => 'ابحث في هذا الكتاب';
+
+  @override
+  String get hadithBookNotInstalled => 'هذا الكتاب غير مثبّت على هذا الجهاز.';
+
+  @override
+  String get hadithDownloadsTitle => 'تنزيلات الحديث';
+
+  @override
+  String get hadithDownloadsIntro =>
+      'الكتب المثبّتة تُفتح دون اتصال بالإنترنت. تبقى مفضلتك وتقدمك عند تحديث الكتاب أو حذفه.';
+
+  @override
+  String get hadithDownloadsEmpty => 'لا توجد كتب متاحة للتنزيل بعد.';
+
+  @override
+  String get hadithDownloadsOffline =>
+      'تعذّر تحميل قائمة الكتب. تحقق من الاتصال.';
+
+  @override
+  String get hadithDownload => 'تنزيل';
+
+  @override
+  String get hadithUpdate => 'تحديث';
+
+  @override
+  String get hadithRemoveBook => 'حذف';
+
+  @override
+  String hadithRemoveBookTitle(String title) {
+    return 'حذف «$title»؟';
+  }
+
+  @override
+  String get hadithRemoveBookBody =>
+      'يُحذف الكتاب من هذا الجهاز. تبقى مفضلتك وتقدمك.';
+
+  @override
+  String hadithPackageSize(String size) {
+    return 'حجم التنزيل: $size';
+  }
+
+  @override
+  String hadithInstalledVersion(String version) {
+    return 'مثبّت · الإصدار $version';
+  }
+
+  @override
+  String hadithNewVersion(String version) {
+    return 'إصدار جديد $version متاح';
+  }
+
+  @override
+  String get hadithDownloadFailed =>
+      'تعذّر التنزيل. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String hadithDownloading(String percent) {
+    return 'جارٍ التنزيل… $percent';
+  }
+
+  @override
+  String hadithSourceVersion(String version) {
+    return 'الإصدار $version';
+  }
+
+  @override
+  String get hadithSearchTitle => 'البحث في الأحاديث';
+
+  @override
+  String get hadithSearchTextsHint => 'النص أو الراوي أو الرقم أو الشرح…';
+
+  @override
+  String hadithSearchInTexts(String query) {
+    return 'ابحث في نصوص الأحاديث عن «$query»';
+  }
+
+  @override
+  String get hadithSearchNoResults =>
+      'لا توجد أحاديث مطابقة في الكتب المثبّتة.';
+
+  @override
+  String get hadithSearchNoBooks => 'ثبّت كتابًا للبحث في نصوص الأحاديث.';
+
+  @override
+  String get hadithSearchMore => 'عرض المزيد';
+
+  @override
+  String get hadithFilterBook => 'الكتاب';
+
+  @override
+  String get hadithFilterAllBooks => 'كل الكتب';
+
+  @override
+  String get hadithFilterGrade => 'الدرجة';
+
+  @override
+  String get hadithFilterAuthentic => 'صحيح';
+
+  @override
+  String get hadithFilterGood => 'حسن';
+
+  @override
+  String get hadithFilterWeak => 'ضعيف';
+
+  @override
+  String get hadithFilterFavorites => 'المفضلة فقط';
+
+  @override
+  String hadithResultCount(String countText, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countText نتيجة',
+      one: 'نتيجة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hadithRecordNumber(String number) {
+    return 'الحديث $number';
+  }
+
+  @override
+  String hadithNarrator(String name) {
+    return 'الراوي: $name';
+  }
+
+  @override
+  String get hadithGradesTitle => 'درجة الحديث';
+
+  @override
+  String hadithGradedBy(String scholar) {
+    return 'حكم عليه: $scholar';
+  }
+
+  @override
+  String get hadithGradesDiffer => 'اختلف العلماء في درجة هذا الحديث.';
+
+  @override
+  String get hadithReferencesTitle => 'التخريج والمصادر';
+
+  @override
+  String get hadithAlsoIn => 'ورد أيضًا في';
+
+  @override
+  String get hadithRelatedTitle => 'أحاديث ذات صلة';
+
+  @override
+  String get hadithBookmark => 'إشارة مرجعية';
+
+  @override
+  String get hadithRemoveBookmark => 'إزالة الإشارة المرجعية';
+
+  @override
+  String get hadithMarkRead => 'تعليم كمقروء';
+
+  @override
+  String get hadithMarkedRead => 'مقروء';
+
+  @override
+  String get hadithMarkMemorized => 'تعليم كمحفوظ';
+
+  @override
+  String get hadithMemorized => 'محفوظ';
+
+  @override
+  String get hadithTextSize => 'حجم الخط';
+
+  @override
+  String get hadithReportError => 'الإبلاغ عن خطأ';
+
+  @override
+  String hadithReportPrefill(String id) {
+    return 'بخصوص الحديث $id: ';
+  }
+
+  @override
+  String get hadithRecordUnavailable => 'هذا الحديث غير متاح على هذا الجهاز.';
+
+  @override
+  String get hadithEditorNote => 'ملاحظة المحرر';
 }

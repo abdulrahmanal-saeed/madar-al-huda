@@ -4003,6 +4003,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start reading'**
   String get learningReadSeries;
+
+  /// Heading for the installed hadith books.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get hadithBooksTitle;
+
+  /// Reopens the last hadith read.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue reading'**
+  String get hadithContinueReading;
+
+  /// Heading for a book's chapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get hadithChaptersTitle;
+
+  /// Lists every hadith of a book.
+  ///
+  /// In en, this message translates to:
+  /// **'All hadiths'**
+  String get hadithAllHadiths;
+
+  /// Number of chapters in a book.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 chapter} other{{countText} chapters}}'**
+  String hadithChapterCount(String countText, int count);
+
+  /// How much of a book was read.
+  ///
+  /// In en, this message translates to:
+  /// **'{read} of {total} read'**
+  String hadithReadProgress(String read, String total);
+
+  /// Search field inside a book.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in this book'**
+  String get hadithBookSearchHint;
+
+  /// Shown when a book was removed.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is not installed on this device.'**
+  String get hadithBookNotInstalled;
+
+  /// Screen that installs hadith books.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith downloads'**
+  String get hadithDownloadsTitle;
+
+  /// Explains offline books.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed books open without an internet connection. Your favorites and progress stay when you update or remove a book.'**
+  String get hadithDownloadsIntro;
+
+  /// Shown when the server lists no books.
+  ///
+  /// In en, this message translates to:
+  /// **'No books are available to download yet.'**
+  String get hadithDownloadsEmpty;
+
+  /// Shown when the list cannot be fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'The list of books could not be loaded. Check your connection.'**
+  String get hadithDownloadsOffline;
+
+  /// Installs a book.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get hadithDownload;
+
+  /// Updates an installed book.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get hadithUpdate;
+
+  /// Removes an installed book.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get hadithRemoveBook;
+
+  /// Confirmation title.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{title}”?'**
+  String hadithRemoveBookTitle(String title);
+
+  /// Confirmation text.
+  ///
+  /// In en, this message translates to:
+  /// **'The book is removed from this device. Your favorites and progress are kept.'**
+  String get hadithRemoveBookBody;
+
+  /// Size shown before downloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Download size: {size}'**
+  String hadithPackageSize(String size);
+
+  /// Version of an installed book.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · version {version}'**
+  String hadithInstalledVersion(String version);
+
+  /// An update exists.
+  ///
+  /// In en, this message translates to:
+  /// **'New version {version} available'**
+  String hadithNewVersion(String version);
+
+  /// Download error.
+  ///
+  /// In en, this message translates to:
+  /// **'The download failed. Check your connection and try again.'**
+  String get hadithDownloadFailed;
+
+  /// Progress of a download.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent}'**
+  String hadithDownloading(String percent);
+
+  /// Version of a content source.
+  ///
+  /// In en, this message translates to:
+  /// **'version {version}'**
+  String hadithSourceVersion(String version);
+
+  /// Title of the text search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search hadiths'**
+  String get hadithSearchTitle;
+
+  /// Hint of the text search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Text, narrator, number, explanation…'**
+  String get hadithSearchTextsHint;
+
+  /// Opens the text search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search hadith texts for “{query}”'**
+  String hadithSearchInTexts(String query);
+
+  /// No search results.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching hadiths in the installed books.'**
+  String get hadithSearchNoResults;
+
+  /// No book installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Install a book to search hadith texts.'**
+  String get hadithSearchNoBooks;
+
+  /// Loads more results.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get hadithSearchMore;
+
+  /// Filter label.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get hadithFilterBook;
+
+  /// Filter value.
+  ///
+  /// In en, this message translates to:
+  /// **'All books'**
+  String get hadithFilterAllBooks;
+
+  /// Filter label.
+  ///
+  /// In en, this message translates to:
+  /// **'Grade'**
+  String get hadithFilterGrade;
+
+  /// Filter value.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentic'**
+  String get hadithFilterAuthentic;
+
+  /// Filter value.
+  ///
+  /// In en, this message translates to:
+  /// **'Good'**
+  String get hadithFilterGood;
+
+  /// Filter value.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak'**
+  String get hadithFilterWeak;
+
+  /// Filter value.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites only'**
+  String get hadithFilterFavorites;
+
+  /// Number of search results.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 result} other{{countText} results}}'**
+  String hadithResultCount(String countText, int count);
+
+  /// Number of a hadith in its book.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith {number}'**
+  String hadithRecordNumber(String number);
+
+  /// Names the narrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrator: {name}'**
+  String hadithNarrator(String name);
+
+  /// Heading for the grading.
+  ///
+  /// In en, this message translates to:
+  /// **'Grading'**
+  String get hadithGradesTitle;
+
+  /// Who graded a hadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Graded by {scholar}'**
+  String hadithGradedBy(String scholar);
+
+  /// Shown when gradings differ.
+  ///
+  /// In en, this message translates to:
+  /// **'Scholars differ on the grade of this hadith.'**
+  String get hadithGradesDiffer;
+
+  /// Heading for the references.
+  ///
+  /// In en, this message translates to:
+  /// **'References'**
+  String get hadithReferencesTitle;
+
+  /// Other books containing the hadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Also in'**
+  String get hadithAlsoIn;
+
+  /// Hadiths sharing topics.
+  ///
+  /// In en, this message translates to:
+  /// **'Related hadiths'**
+  String get hadithRelatedTitle;
+
+  /// Adds a bookmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark'**
+  String get hadithBookmark;
+
+  /// Removes the bookmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bookmark'**
+  String get hadithRemoveBookmark;
+
+  /// Marks a hadith read.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as read'**
+  String get hadithMarkRead;
+
+  /// A hadith marked read.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get hadithMarkedRead;
+
+  /// Marks a hadith memorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as memorized'**
+  String get hadithMarkMemorized;
+
+  /// A hadith marked memorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Memorized'**
+  String get hadithMemorized;
+
+  /// Changes the reading text size.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get hadithTextSize;
+
+  /// Opens the feedback form about a hadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Report an error'**
+  String get hadithReportError;
+
+  /// Starts the feedback message.
+  ///
+  /// In en, this message translates to:
+  /// **'About hadith {id}: '**
+  String hadithReportPrefill(String id);
+
+  /// A record is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'This hadith is not available on this device.'**
+  String get hadithRecordUnavailable;
+
+  /// A note written by the Madar team, apart from the publisher's text.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor\'s note'**
+  String get hadithEditorNote;
 }
 
 class _AppLocalizationsDelegate

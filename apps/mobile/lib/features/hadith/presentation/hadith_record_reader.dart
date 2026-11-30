@@ -1,0 +1,855 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../feedback/feedback_screen.dart';
+import '../data/hadith_app_data.dart';
+import '../data/hadith_favorites.dart';
+import '../data/local/hadith_user_store.dart';
+import '../domain/hadith_grade.dart';
+import '../domain/hadith_records.dart';
+import '../domain/hadith_share.dart';
+
+/// One hadith in a reading list, with its number in the book it is read from.
+typedef HadithReaderItem = ({String stableId, String? number});
+
+String _language(BuildContext context) =>
+    Localizations.localeOf(context).languageCode;
+
+/// Reads installed hadiths one page at a time, with previous and next.
+class HadithRecordReaderScreen extends ConsumerStatefulWidget {
+  const HadithRecordReaderScreen({
+    required this.items,
+    this.initialIndex = 0,
+    this.bookId,
+    super.key,
+  });
+
+  final List<HadithReaderItem> items;
+  final int initialIndex;
+
+  /// The book being read; its reading position follows the page.
+  final String? bookId;
+
+  @override
+  ConsumerState<HadithRecordReaderScreen> createState() =>
+      _HadithRecordReaderState();
+}
+
+class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
+  late final PageController _pages = PageController(
+    initialPage: widget.initialIndex,
+  );
+  late int _index = widget.initialIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _remember(_index);
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Future<void> _remember(int index) async {
+    final book = widget.bookId;
+    if (book == null) return;
+    try {
+      final store = await ref.read(hadithProgressStoreProvider.future);
+      await store?.setReadingPosition(
+        book,
+        widget.items[index].stableId,
+        entryId: widget.items[index].number,
+      );
+      ref.read(hadithProgressVersionProvider.notifier).bump();
+    } on Object {
+      // Reading position is a convenience; reading continues without it.
+    }
+  }
+
+  Future<void> _go(int index) => _pages.animateToPage(
+    index,
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final language = _language(context);
+    final digits = decimalFormat(language);
+    final total = widget.items.length;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          l10n.hadithPosition(digits.format(_index + 1), digits.format(total)),
+        ),
+        actions: [
+          IconButton(
+            tooltip: l10n.hadithTextSize,
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (_) => const _TextSizeSheet(),
+            ),
+            icon: const Icon(Icons.text_fields),
+          ),
+          IconButton(
+            tooltip: l10n.hadithReportError,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => FeedbackScreen(
+                  initialMessage: l10n.hadithReportPrefill(
+                    widget.items[_index].stableId,
+                  ),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.flag_outlined),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: total,
+              onPageChanged: (index) {
+                setState(() => _index = index);
+                _remember(index);
+              },
+              itemBuilder: (_, index) => HadithRecordView(
+                key: ValueKey(widget.items[index].stableId),
+                stableId: widget.items[index].stableId,
+                number: widget.items[index].number,
+              ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _index > 0 ? () => _go(_index - 1) : null,
+                        icon: const Icon(Icons.arrow_back),
+                        label: Text(
+                          l10n.hadithPrevious,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        onPressed: _index < total - 1
+                            ? () => _go(_index + 1)
+                            : null,
+                        icon: const Icon(Icons.arrow_forward),
+                        label: Text(
+                          l10n.hadithNext,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TextSizeSheet extends ConsumerWidget {
+  const _TextSizeSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scale = ref.watch(hadithTextScaleProvider);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.l10n.hadithTextSize,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Row(
+              children: [
+                const Icon(Icons.text_decrease),
+                Expanded(
+                  child: Slider(
+                    key: const Key('hadith-text-size'),
+                    min: HadithTextScale.min,
+                    max: HadithTextScale.max,
+                    divisions: 10,
+                    value: scale,
+                    onChanged: (value) =>
+                        ref.read(hadithTextScaleProvider.notifier).set(value),
+                  ),
+                ),
+                const Icon(Icons.text_increase),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One installed hadith: text, translation, every grading, references,
+/// explanation, benefits, words, topics, related hadiths and the other books
+/// it appears in. A field the record does not have is not shown.
+class HadithRecordView extends ConsumerWidget {
+  const HadithRecordView({required this.stableId, this.number, super.key});
+
+  final String stableId;
+
+  /// The hadith's number in the book being read.
+  final String? number;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    return ref
+        .watch(hadithRecordProvider(stableId))
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(child: Text(l10n.hadithRecordUnavailable)),
+          data: (record) => record == null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Text(
+                      l10n.hadithRecordUnavailable,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : _RecordBody(record: record, number: number),
+        );
+  }
+}
+
+class _RecordBody extends ConsumerWidget {
+  const _RecordBody({required this.record, this.number});
+
+  final HadithRecord record;
+  final String? number;
+
+  Widget _section(
+    BuildContext context,
+    String title,
+    IconData icon,
+    Widget child,
+  ) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.only(top: AppSpacing.md),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final language = _language(context);
+    final scale = ref.watch(hadithTextScaleProvider);
+    String digits(String text) => localizedDigits(text, language);
+    final translation = language == 'ar' ? '' : record.text.exactly(language);
+    final title = record.title.pick(language);
+    final narrator = record.narrator.pick(language);
+    final credits = hadithCreditLines(
+      record,
+      language,
+      l10n.hadithSourceVersion,
+    );
+    final reading = theme.textTheme.bodyLarge?.copyWith(
+      fontFamily: AppTheme.readingFontFamily,
+      fontSize: 27 * scale,
+      height: 1.9,
+    );
+    final bodyStyle = theme.textTheme.bodyLarge?.copyWith(
+      fontSize: (theme.textTheme.bodyLarge?.fontSize ?? 16) * scale,
+      height: 1.7,
+    );
+    final tones = {
+      for (final g in record.gradings)
+        readHadithGrade(g.grade.pick(language)).level,
+    };
+    final books = ref.watch(hadithBooksProvider).asData?.value ?? const [];
+    final bookTitle = {for (final b in books) b.id: b.title.pick(language)};
+    final currentBook = record.entries
+        .where((e) => number != null && e.number == number)
+        .map((e) => e.bookId)
+        .firstOrNull;
+    final otherBooks = [
+      for (final e in record.entries)
+        if (e.bookId != currentBook && bookTitle.containsKey(e.bookId)) e,
+    ];
+    final related = ref.watch(hadithRelatedProvider(record.stableId));
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.maxContentWidth,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (number != null)
+                  Text(
+                    l10n.hadithRecordNumber(digits(number!)),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                if (title.isNotEmpty)
+                  Text(
+                    title,
+                    style: theme.textTheme.titleLarge?.copyWith(height: 1.5),
+                  ),
+                if (narrator.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    l10n.hadithNarrator(narrator),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.md),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: const BorderRadiusDirectional.only(
+                      topStart: Radius.circular(24),
+                      topEnd: Radius.circular(24),
+                      bottomStart: Radius.circular(24),
+                      bottomEnd: Radius.circular(7),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (record.text.ar.isNotEmpty)
+                          SelectableText(
+                            record.text.ar,
+                            key: const Key('hadith-arabic'),
+                            textDirection: TextDirection.rtl,
+                            style: reading,
+                          ),
+                        if (translation.isNotEmpty) ...[
+                          const Divider(height: AppSpacing.xl),
+                          Text(
+                            l10n.hadithTranslation,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          SelectableText(
+                            translation,
+                            key: const Key('hadith-translation'),
+                            style: bodyStyle,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                _Actions(record: record, number: number, credits: credits),
+                if (record.gradings.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithGradesTitle,
+                    Icons.verified_outlined,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final grading in record.gradings)
+                          _GradeRow(grading: grading, language: language),
+                        if (tones.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.xs),
+                            child: Text(
+                              l10n.hadithGradesDiffer,
+                              key: const Key('hadith-grades-differ'),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (record.takhrij.pick(language).isNotEmpty ||
+                    record.references.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithReferencesTitle,
+                    Icons.library_books_outlined,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (record.takhrij.pick(language).isNotEmpty)
+                          SelectableText(
+                            record.takhrij.pick(language),
+                            style: bodyStyle,
+                          ),
+                        for (final ref in record.references)
+                          if (_referenceLine(ref, language) case final line
+                              when line.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xs,
+                              ),
+                              child: SelectableText(
+                                digits(line),
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                if (record.explanation.pick(language).isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithExplanationTitle,
+                    Icons.lightbulb_outline,
+                    SelectableText(
+                      record.explanation.pick(language),
+                      style: bodyStyle,
+                    ),
+                  ),
+                if (record.editorNote.pick(language).isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithEditorNote,
+                    Icons.edit_note,
+                    SelectableText(
+                      record.editorNote.pick(language),
+                      style: bodyStyle,
+                    ),
+                  ),
+                if (record.benefits.any(
+                  (b) => b.text.pick(language).isNotEmpty,
+                ))
+                  _section(
+                    context,
+                    l10n.hadithBenefits,
+                    Icons.checklist,
+                    Column(
+                      children: [
+                        for (final b in record.benefits)
+                          if (b.text.pick(language).isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 9),
+                                    child: Icon(
+                                      Icons.circle,
+                                      size: 7,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      b.text.pick(language),
+                                      style: bodyStyle,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                if (record.words.any(
+                  (w) => w.meaning.pick(language).isNotEmpty,
+                ))
+                  _section(
+                    context,
+                    l10n.hadithWords,
+                    Icons.translate,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final w in record.words)
+                          if (w.meaning.pick(language).isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '${w.word}: ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                    TextSpan(text: w.meaning.pick(language)),
+                                  ],
+                                ),
+                                style: bodyStyle,
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                if (record.topics.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithTopicsTitle,
+                    Icons.sell_outlined,
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        for (final topic in record.topics)
+                          Chip(label: Text(topic.title.pick(language))),
+                      ],
+                    ),
+                  ),
+                if (otherBooks.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithAlsoIn,
+                    Icons.menu_book_outlined,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final e in otherBooks)
+                          Text(
+                            '${bookTitle[e.bookId]} · ${l10n.hadithRecordNumber(digits(e.number))}',
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                      ],
+                    ),
+                  ),
+                if (related.asData?.value case final items?
+                    when items.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithRelatedTitle,
+                    Icons.link,
+                    Column(
+                      children: [
+                        for (final item in items)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              item.title.pick(language).isNotEmpty
+                                  ? item.title.pick(language)
+                                  : item.stableId,
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => HadithRecordReaderScreen(
+                                  items: [
+                                    (stableId: item.stableId, number: null),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (credits.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: AppSpacing.md,
+                      start: AppSpacing.xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final line in credits)
+                          Text(
+                            digits(line),
+                            key: const Key('hadith-publisher-credit'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _referenceLine(HadithReference ref, String language) => [
+  ref.book.pick(language),
+  ref.number,
+  if (ref.volume.isNotEmpty) ref.volume,
+  if (ref.page.isNotEmpty) ref.page,
+].where((part) => part.isNotEmpty).join(' · ');
+
+class _GradeRow extends StatelessWidget {
+  const _GradeRow({required this.grading, required this.language});
+
+  final HadithGrading grading;
+  final String language;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = grading.grade.pick(language);
+    final reading = readHadithGrade(text);
+    final color = switch (reading.tone) {
+      HadithGradeTone.authentic => scheme.primary,
+      HadithGradeTone.good => scheme.tertiary,
+      HadithGradeTone.weak => scheme.error,
+      HadithGradeTone.neutral => scheme.onSurfaceVariant,
+    };
+    final scholar = grading.scholar.pick(language);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.sm,
+        children: [
+          Chip(
+            key: const Key('hadith-grade'),
+            avatar: Icon(
+              switch (reading.tone) {
+                HadithGradeTone.authentic => Icons.verified,
+                HadithGradeTone.weak => Icons.error_outline,
+                _ => Icons.info_outline,
+              },
+              size: 18,
+              color: color,
+            ),
+            label: Text(text),
+          ),
+          if (scholar.isNotEmpty)
+            Text(
+              context.l10n.hadithGradedBy(scholar),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Actions extends ConsumerWidget {
+  const _Actions({
+    required this.record,
+    required this.number,
+    required this.credits,
+  });
+
+  final HadithRecord record;
+  final String? number;
+  final List<String> credits;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final language = _language(context);
+    final progress =
+        ref.watch(hadithProgressProvider(record.stableId)).asData?.value ??
+        HadithProgress(stableId: record.stableId);
+    final legacy = record.legacyId;
+    final favorite = legacy != null
+        ? ref.watch(hadithFavoritesProvider).contains(legacy)
+        : progress.favorite;
+    final shareText = hadithShareText(
+      record,
+      language,
+      credits: credits,
+      number: number == null
+          ? null
+          : l10n.hadithRecordNumber(localizedDigits(number!, language)),
+    );
+
+    Future<void> change(
+      Future<void> Function(HadithProgressStore store) work,
+    ) async {
+      final store = await ref.read(hadithProgressStoreProvider.future);
+      if (store == null) return;
+      await work(store);
+      ref.read(hadithProgressVersionProvider.notifier).bump();
+    }
+
+    void snack(String text) =>
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text)));
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: Wrap(
+        spacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          IconButton.filledTonal(
+            key: const Key('hadith-favorite'),
+            tooltip: favorite
+                ? l10n.hadithRemoveFavorite
+                : l10n.hadithAddFavorite,
+            isSelected: favorite,
+            icon: const Icon(Icons.favorite_border),
+            selectedIcon: const Icon(Icons.favorite),
+            onPressed: () async {
+              try {
+                if (legacy != null) {
+                  // Keeps `hadith.favorites.v1` (older builds) in step and
+                  // mirrors the change into the device database.
+                  await ref
+                      .read(hadithFavoritesProvider.notifier)
+                      .toggle(legacy);
+                  ref.read(hadithProgressVersionProvider.notifier).bump();
+                } else {
+                  await change(
+                    (store) => store.setFavorite(
+                      record.stableId,
+                      value: !progress.favorite,
+                    ),
+                  );
+                }
+              } on Object {
+                if (context.mounted) snack(l10n.localSaveFailed);
+              }
+            },
+          ),
+          IconButton(
+            key: const Key('hadith-bookmark'),
+            tooltip: progress.bookmarked
+                ? l10n.hadithRemoveBookmark
+                : l10n.hadithBookmark,
+            isSelected: progress.bookmarked,
+            icon: const Icon(Icons.bookmark_border),
+            selectedIcon: const Icon(Icons.bookmark),
+            onPressed: () => change(
+              (store) => store.setBookmarked(
+                record.stableId,
+                value: !progress.bookmarked,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.hadithCopy,
+            icon: const Icon(Icons.copy_outlined),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: shareText));
+              if (context.mounted) snack(l10n.hadithCopied);
+            },
+          ),
+          IconButton(
+            tooltip: l10n.hadithShare,
+            icon: const Icon(Icons.share_outlined),
+            onPressed: () async {
+              try {
+                await const MethodChannel('madar/share')
+                    .invokeMethod<void>('shareText', shareText);
+              } on Exception {
+                if (context.mounted) snack(l10n.readerShareFailed);
+              }
+            },
+          ),
+          FilterChip(
+            key: const Key('hadith-read'),
+            label: Text(
+              progress.read == HadithReadStatus.read
+                  ? l10n.hadithMarkedRead
+                  : l10n.hadithMarkRead,
+            ),
+            selected: progress.read == HadithReadStatus.read,
+            onSelected: (value) => change(
+              (store) => store.setRead(
+                record.stableId,
+                value ? HadithReadStatus.read : HadithReadStatus.unread,
+              ),
+            ),
+          ),
+          FilterChip(
+            key: const Key('hadith-memorized'),
+            label: Text(
+              progress.memorization == HadithMemorization.memorized
+                  ? l10n.hadithMemorized
+                  : l10n.hadithMarkMemorized,
+            ),
+            selected: progress.memorization == HadithMemorization.memorized,
+            onSelected: (value) => change(
+              (store) => store.setMemorization(
+                record.stableId,
+                value ? HadithMemorization.memorized : HadithMemorization.none,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

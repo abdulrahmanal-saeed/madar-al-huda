@@ -46,6 +46,27 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 4 — mobile encyclopedia and search (2026-11-30)
+Environment: Flutter 3.50.0 on Linux, widget tests with in-memory data.
+
+| Check | Result |
+|---|---|
+| `flutter analyze --fatal-infos` | No issues |
+| `flutter test` | 494 passed (150 in `test/features/hadith`) |
+| Managed-release run of `hadith_screen_test.dart` | 3 passed |
+| `flutter build web --release --dart-define=MADAR_MANAGED_RELEASE=true` | Built |
+| `tool/policy_checks.sh` | Passed |
+
+Covered by `hadith_encyclopedia_test.dart`, `hadith_search_downloads_test.dart`, `hadith_domain_test.dart` and the store tests:
+- **Home and book:** books with counts from the installed entries, «continue reading», no book installed, book details and progress, nested chapters, a chapter's own hadiths, titleless hadiths shown by their text.
+- **Hadith page:** every field with its credit and version; all gradings with who graded and the «scholars differ» note; hidden fields for a sparse record; previous/next with the saved position; favorites (old key for HadeethEnc hadiths, device database otherwise, both in the favorites list); bookmark, read, memorized; text size saved and applied; report an error prefilled; a missing hadith.
+- **Search:** Arabic without tashkeel and with ة/ه, English by prefix, grade and favorites filters, empty state, opening a result, search from the home field and inside a book, no installed book; highlighted words are slices of the unchanged text.
+- **Downloads:** size shown first, install, update, failed download and retry, remove with confirmation keeping favorites and progress, empty and offline list, Arabic labels and digits.
+- **Layout:** English and Arabic at 320 px wide with text scaled 2×, through home, downloads, search, book, chapter and reader, with any overflow failing the test. This found and fixed two real overflows (reader's bottom bar, books header).
+- A real bug found by the downloads test and fixed: refreshing after an install invalidated a provider that depended on the downloads state, which reported a successful install as failed.
+
+Not covered: screenshots, dark mode, TalkBack, a physical device, the real SQLite database behind these screens (covered separately in PR 2), and a download from the live server (PR 3's feed).
+
 ## PR 3 — dashboard, import, packages, MCP (2026-11-30)
 Environment: PHP 8.3 CLI, SQLite in memory; plus a throwaway copy of the real `index.php` served by `php -S`.
 

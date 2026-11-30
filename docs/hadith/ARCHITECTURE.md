@@ -47,6 +47,17 @@ HadithPackageManager ◄── manifest + packages from the Madar server (PR 3)
 ## Server (PR 3)
 `hosting/admin/hadith-*.php`, in the dashboard's SQLite file: `hadith_items` (one row per record, with the latest and the published revision), immutable `hadith_revisions` and `hadith_events`, a unique `(book, edition, number)` index, and `hadith_packages` (built files). Model and gates: `hadith-model.php`; workflow: `hadith-storage.php`; import/export: `hadith-import.php`; packages and feeds: `hadith-package.php`; MCP: `hadith-agent.php`; dashboard: `hadith-admin*.php`. See [ADMIN_GUIDE.md](ADMIN_GUIDE.md).
 
+## Screens (PR 4)
+`apps/mobile/lib/features/hadith/presentation/`:
+- `hadith_screen.dart`: the existing home, now with the installed books, «continue reading», the downloads button and the text search above the topics. Everything that worked before (topics, the HadeethEnc list and reader, favorites, copy, share) is unchanged.
+- `hadith_books.dart`: the books header, the book page and the hadiths list of a book or chapter.
+- `hadith_record_reader.dart`: one installed hadith per page with previous/next.
+- `hadith_search_screen.dart` and `hadith_downloads_screen.dart`.
+
+`data/hadith_app_data.dart` holds the providers. A change to installed content bumps `hadithContentVersionProvider`; a change to progress bumps `hadithProgressVersionProvider`. Screens read through the `HadithRepository`, `HadithProgressStore` and `HadithPackages` interfaces, so widget tests use in-memory copies.
+
+What a hadith page shows depends only on the record: a field the record does not have is not drawn. The publisher credit is built from the record's own sources (credit text and version), never hard-coded.
+
 ## Storage choice
 - App: `sqflite` (already in the dependency graph transitively) using the platform SQLite. No native library is added to the APK. Full-text search uses **FTS4**, which is available in Android's and iOS's system SQLite. FTS5 is not used because Android's framework SQLite does not guarantee it.
 - Host tests: `sqflite_common_ffi` as a dev dependency, with `package:sqlite3` set to load the operating system's SQLite (`hooks.user_defines.sqlite3.source: system`) so tests use an FTS4-capable build. This dev-only setting does not affect the app.

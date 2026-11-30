@@ -72,6 +72,20 @@ void main() {
     await user.close();
   });
 
+  test('the latest reading position is the most recent book read', () async {
+    final user = await open();
+    expect(await user.latestReadingPosition(), isNull);
+    await user.setReadingPosition('book-a', 'mh:a');
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await user.setReadingPosition('book-b', 'mh:z', entryId: '9');
+    final latest = await user.latestReadingPosition();
+    expect(latest?.bookId, 'book-b');
+    expect(latest?.stableId, 'mh:z');
+    expect(latest?.entryId, '9');
+    expect((await user.readingPosition('book-a'))?.stableId, 'mh:a');
+    await user.close();
+  });
+
   test('a corrupt file is set aside, not deleted', () async {
     await File('${folder.path}/user.sqlite').writeAsString('broken' * 100);
     final user = await HadithUserStore.open(

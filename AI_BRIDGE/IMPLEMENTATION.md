@@ -1,5 +1,30 @@
 # Implementation log
 
+## 2026-11-30 — P05H-07 (part), P05H-08 hadith encyclopedia PR 4
+- Branch `ccr-1ed39e4a-7x39w5-app`, stacked on PR 3 ([#127](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/127)). Status: REVIEW.
+- **Code** (`apps/mobile/lib/features/hadith/`):
+  - `data/hadith_app_data.dart`: providers for books, chapters, entries, records, related hadiths, progress, search, downloads and text size.
+  - `presentation/`: `hadith_books.dart`, `hadith_record_reader.dart`, `hadith_search_screen.dart`, `hadith_downloads_screen.dart`.
+  - `hadith_screen.dart`: books header, text-search entry points and installed-only favorites.
+  - `domain/`: `hadith_highlight.dart` and `hadith_share.dart`.
+  - Store additions: `bookHadithIds`, `related`, `latestReadingPosition` and entry previews.
+  - The `HadithProgressStore` interface sits over the user store.
+  - `FeedbackScreen` accepts an initial message.
+- **Strings and storage:** 56 new ARB keys in Arabic and English (generated files regenerated). The text size is saved under `hadith.textScale.v1` (added to the allow-list).
+- **Decisions:**
+  - The page draws only what a record has.
+  - The credit line comes from each record's source data, with its version.
+  - Favorites of HadeethEnc hadiths keep using `hadith.favorites.v1`.
+  - Screens depend on small interfaces so widget tests need no database.
+  - Search matches the other fields by text, with no separate narrator, topic or source filters.
+- **Tests:** `hadith_encyclopedia_test.dart`, `hadith_search_downloads_test.dart`, `hadith_domain_test.dart` and the store tests, with `fakes.dart`. 494 tests pass in total, including 320 px / 2× text runs in both languages.
+- **Commands run:** `flutter gen-l10n`; `dart format lib test`; `flutter analyze --fatal-infos` (clean); `flutter test` (494 passed); managed-release hadith screen test (3 passed); `flutter build web --release` (built); `tool/policy_checks.sh` (passed). Not run here: an Android build or any device test.
+- **Limitations:**
+  - Hadith of the day, the memorization list and progress statistics wait for PR 6.
+  - Separate narrator, topic and source search filters are not built.
+  - There are no screenshots, no dark-mode check and no TalkBack check.
+  - Nothing here can yet be used by real users, because no package is published.
+
 ## 2026-11-30 — P05H-05, P05H-06 hadith encyclopedia PR 3
 - Branch `ccr-1ed39e4a-7x39w5-admin`, stacked on PR 2 ([#126](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/126)). Status: REVIEW.
 - **Server** (`hosting/admin/`, PHP + the dashboard's SQLite; tables created on first use):
