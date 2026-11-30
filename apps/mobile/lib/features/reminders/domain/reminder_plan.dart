@@ -241,7 +241,7 @@ List<PlannedReminder> planReminders({
       if (settings.evening) {
         add(
           31,
-          at(PrayerSlot.asr).add(const Duration(minutes: 15)),
+          eveningReminderFor(schedule, settings.bedtimeMinutes),
           ReminderKind.evening,
           texts.eveningTitle,
           texts.adhkarBody,

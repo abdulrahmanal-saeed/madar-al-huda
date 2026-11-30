@@ -1076,7 +1076,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeNowAfterPrayer => 'بعد الصلاة مباشرة';
 
   @override
-  String get homeNowEvening => 'بعد العصر · وقت أذكار المساء';
+  String get homeNowEvening => 'بعد العشاء · وقت أذكار المساء';
 
   @override
   String get homeNowBedtime => 'قبل النوم';
@@ -1127,7 +1127,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remindersEvening => 'أذكار المساء';
 
   @override
-  String get remindersEveningSubtitle => 'بعد العصر بـ ١٥ دقيقة';
+  String get remindersEveningSubtitle => 'بعد العشاء بـ ١٥ دقيقة';
 
   @override
   String get remindersAfterPrayer => 'أذكار بعد الصلاة';

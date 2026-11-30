@@ -11,7 +11,6 @@ import '../features/fiqh/presentation/fiqh_screen.dart';
 import '../features/hadith/presentation/hadith_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/listening_duas.dart';
-import '../features/learning/presentation/learning_hub_screen.dart';
 import '../features/learning/presentation/lessons_screen.dart';
 import '../features/learning/presentation/prophet_stories_screen.dart';
 import '../features/library/presentation/library_hub_screen.dart';
@@ -56,6 +55,16 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
       AppRoutes.mushaf ||
       AppRoutes.recitations ||
       AppRoutes.tafsir => state.uri.replace(path: AppRoutes.quran).toString(),
+      // Lessons and stories moved under the library; old links still work.
+      AppRoutes.learning => AppRoutes.library,
+      final path when path.startsWith('${AppRoutes.learning}/') =>
+        state.uri
+            .replace(
+              path:
+                  AppRoutes.library +
+                  path.substring(AppRoutes.learning.length),
+            )
+            .toString(),
       _ => null,
     },
     routes: [
@@ -179,6 +188,16 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                     AppRoutes.library,
                     const NamesScreen(),
                   ),
+                  _child(
+                    AppRoutes.lessons,
+                    AppRoutes.library,
+                    const LessonsScreen(),
+                  ),
+                  _child(
+                    AppRoutes.stories,
+                    AppRoutes.library,
+                    const ProphetStoriesScreen(),
+                  ),
                   GoRoute(
                     path: 's/:id',
                     builder: (_, state) => LinksSectionScreen(
@@ -188,22 +207,6 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                         state.uri.queryParameters['episode'] ?? '',
                       ),
                     ),
-                  ),
-                ],
-              ),
-              GoRoute(
-                path: AppRoutes.learning,
-                builder: (_, _) => const LearningHubScreen(),
-                routes: [
-                  _child(
-                    AppRoutes.lessons,
-                    AppRoutes.learning,
-                    const LessonsScreen(),
-                  ),
-                  _child(
-                    AppRoutes.stories,
-                    AppRoutes.learning,
-                    const ProphetStoriesScreen(),
                   ),
                 ],
               ),

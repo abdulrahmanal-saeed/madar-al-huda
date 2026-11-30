@@ -98,14 +98,16 @@ void main() {
       findsOneWidget,
     );
 
-    await pumpCard(tester, at(PrayerSlot.asr, const Duration(hours: 1)));
+    await pumpCard(tester, at(PrayerSlot.isha, const Duration(minutes: 30)));
     expect(find.byKey(const ValueKey('worship-now-evening')), findsOneWidget);
 
     await pumpCard(tester, at(PrayerSlot.fajr, const Duration(minutes: -30)));
     expect(find.byKey(const ValueKey('worship-now-bedtime')), findsOneWidget);
 
-    // Between Dhuhr's window and Asr there is nothing to suggest.
+    // Between Dhuhr's window and Isha there is nothing to suggest.
     await pumpCard(tester, at(PrayerSlot.dhuhr, const Duration(hours: 1)));
+    expect(find.byType(Card), findsNothing);
+    await pumpCard(tester, at(PrayerSlot.asr, const Duration(hours: 1)));
     expect(find.byType(Card), findsNothing);
   });
 

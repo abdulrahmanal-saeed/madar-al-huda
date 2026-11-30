@@ -14,6 +14,7 @@ import 'package:madar_al_huda/features/home/presentation/listening_duas.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/learning_files.dart';
 import 'package:madar_al_huda/features/learning/data/prophet_stories.dart';
+import 'package:madar_al_huda/features/library/presentation/library_hub_screen.dart';
 import 'package:madar_al_huda/features/prayer/presentation/prayer_times_screen.dart';
 import 'package:madar_al_huda/features/qibla/presentation/qibla_screen.dart';
 import 'package:madar_al_huda/features/quran/presentation/mushaf_screen.dart';
@@ -154,6 +155,30 @@ void main() {
     });
     expect(find.text('Episode 1'), findsOneWidget);
     expect(find.text('Episode 6'), findsOneWidget);
+  });
+
+  testWidgets('prophet stories sit under the library, old links included', (
+    tester,
+  ) async {
+    final catalog = await tester.runAsync(
+      () async => parseLearningSeries(
+        await rootBundle.loadString('assets/learning/prophet_stories.json'),
+      ),
+    );
+    await pumpMadarApp(
+      tester,
+      initialLocation: '/learning/prophet-stories',
+      additionalOverrides: [
+        prophetStoriesProvider.overrideWith((_) => catalog!),
+        lessonSavedProvider.overrideWith((_, _) => false),
+      ],
+    );
+    expect(find.text('Idris, peace be upon him'), findsOneWidget);
+    // Back goes to the library, never to a hub listing hidden lessons.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryHubScreen), findsOneWidget);
+    expect(find.text('Idris, peace be upon him'), findsNothing);
   });
 
   testWidgets('legacy Quran paths all open the unified reader', (tester) async {

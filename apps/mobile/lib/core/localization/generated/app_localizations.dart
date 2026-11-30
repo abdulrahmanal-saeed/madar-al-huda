@@ -2033,7 +2033,7 @@ abstract class AppLocalizations {
   /// Home now card, evening.
   ///
   /// In en, this message translates to:
-  /// **'After Asr · time for the evening remembrance'**
+  /// **'After Isha · time for the evening remembrance'**
   String get homeNowEvening;
 
   /// Home now card, bedtime.
@@ -2129,7 +2129,7 @@ abstract class AppLocalizations {
   /// Reminder toggle subtitle.
   ///
   /// In en, this message translates to:
-  /// **'15 minutes after Asr'**
+  /// **'15 minutes after Isha'**
   String get remindersEveningSubtitle;
 
   /// Reminder toggle.
