@@ -9,7 +9,15 @@ import '../../../core/theme/brand_colors.dart';
 /// Background of the Mushaf page, independent of the app theme.
 enum ReadingPaper { auto, light, warm, night, amber }
 
-typedef ReadingPreferences = ({double fontSize, ReadingPaper paper});
+/// How the Mushaf moves between pages: a continuous vertical scroll, a
+/// sideways swipe page by page, or a turning paper page.
+enum ReadingMode { scroll, swipe, flip }
+
+typedef ReadingPreferences = ({
+  double fontSize,
+  ReadingPaper paper,
+  ReadingMode mode,
+});
 
 const defaultReadingFontSize = 27.0;
 const minReadingFontSize = 20.0;
@@ -73,19 +81,32 @@ class ReadingPreferencesController extends Notifier<ReadingPreferences> {
                 .where((paper) => paper.name == data['paper'])
                 .firstOrNull ??
             ReadingPaper.auto,
+        mode:
+            ReadingMode.values
+                .where((mode) => mode.name == data['mode'])
+                .firstOrNull ??
+            ReadingMode.scroll,
       );
     } on Object {
-      return (fontSize: defaultReadingFontSize, paper: ReadingPaper.auto);
+      return (
+        fontSize: defaultReadingFontSize,
+        paper: ReadingPaper.auto,
+        mode: ReadingMode.scroll,
+      );
     }
   }
 
   Future<void> setFontSize(double size) => _update((
     fontSize: size.clamp(minReadingFontSize, maxReadingFontSize),
     paper: state.paper,
+    mode: state.mode,
   ));
 
   Future<void> setPaper(ReadingPaper paper) =>
-      _update((fontSize: state.fontSize, paper: paper));
+      _update((fontSize: state.fontSize, paper: paper, mode: state.mode));
+
+  Future<void> setMode(ReadingMode mode) =>
+      _update((fontSize: state.fontSize, paper: state.paper, mode: mode));
 
   Future<void> _update(ReadingPreferences next) {
     state = next;
@@ -93,7 +114,11 @@ class ReadingPreferencesController extends Notifier<ReadingPreferences> {
     final write = _save.then(
       (_) => store.setString(
         key,
-        jsonEncode({'fontSize': next.fontSize, 'paper': next.paper.name}),
+        jsonEncode({
+          'fontSize': next.fontSize,
+          'paper': next.paper.name,
+          'mode': next.mode.name,
+        }),
       ),
     );
     _save = write.then<void>((_) {}, onError: (Object _, StackTrace _) {});

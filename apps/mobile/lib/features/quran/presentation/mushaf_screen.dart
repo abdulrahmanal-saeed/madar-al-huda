@@ -26,6 +26,7 @@ import '../data/verse_timings.dart';
 import '../domain/quran_storage_contracts.dart';
 import 'mushaf_index.dart';
 import 'mushaf_page_view.dart';
+import 'page_flip_view.dart';
 import 'quran_meaning_view.dart';
 import 'reading_settings_sheet.dart';
 import 'recitation_player.dart';
@@ -101,6 +102,11 @@ class _ReaderState extends ConsumerState<_Reader> {
   AyahRef? _playbackHighlight;
   final _scroll = ItemScrollController();
   final _positions = ItemPositionsListener.create();
+
+  /// Page by page reading (swipe and flip modes), one item per spread.
+  PageController? _swipe;
+  PageFlipController? _flip;
+  int? _pagedSpread;
   final _pageKeys = <int, GlobalKey<MushafPageViewState>>{};
   Timer? _settle;
   var _jump = 0;
@@ -156,6 +162,8 @@ class _ReaderState extends ConsumerState<_Reader> {
     _lifecycle.dispose();
     _settle?.cancel();
     _positions.itemPositions.removeListener(_trackPosition);
+    _swipe?.dispose();
+    _flip?.dispose();
     // Leaving the reader always brings the bars back.
     if (_focusOn) {
       final focus = _focus;
@@ -259,10 +267,9 @@ class _ReaderState extends ConsumerState<_Reader> {
     _playbackHighlight = verse;
     _settle?.cancel();
     final page = widget.edition.pageOf(verse);
-    if (_scroll.isAttached &&
-        (previousPage ~/ _spread != page ~/ _spread ||
-            _pageKeys[page]?.currentState == null)) {
-      _scroll.jumpTo(index: page ~/ _spread);
+    if (previousPage ~/ _spread != page ~/ _spread ||
+        _pageKeys[page]?.currentState == null) {
+      _showPage(page);
     }
     setState(() {
       _current = verse;
@@ -281,11 +288,65 @@ class _ReaderState extends ConsumerState<_Reader> {
     unawaited(_save(verse));
   }
 
+  PageController _swipeFor(int spread) {
+    if (_swipe == null || _pagedSpread != spread) {
+      _swipe?.dispose();
+      _pagedSpread = spread;
+      _swipe = PageController(
+        initialPage: widget.edition.pageOf(_current) ~/ spread,
+      );
+    }
+    return _swipe!;
+  }
+
+  PageFlipController _flipFor(int spread) {
+    if (_flip == null || _pagedSpread != spread) {
+      _flip?.dispose();
+      _pagedSpread = spread;
+      _flip = PageFlipController(
+        initialPage: widget.edition.pageOf(_current) ~/ spread,
+      );
+    }
+    return _flip!;
+  }
+
+  /// Brings a Mushaf page into view in whichever reading mode is on.
+  void _showPage(int page) {
+    final item = page ~/ _spread;
+    if (_scroll.isAttached) _scroll.jumpTo(index: item);
+    if (_swipe?.hasClients ?? false) _swipe!.jumpToPage(item);
+    _flip?.jumpToPage(item);
+  }
+
+  /// A page turned in the swipe or flip mode becomes the reading position.
+  void _pageTurned(int item) {
+    if (_navigating) return;
+    final page = (item * _spread).clamp(
+      0,
+      widget.edition.pageStarts.length - 1,
+    );
+    final first = widget.edition.page(page).first.ref;
+    final previousPage = widget.edition.pageOf(_current);
+    if (page == previousPage + 1) {
+      unawaited(
+        ref
+            .read(dailyReadingPlanProvider.notifier)
+            .completePage(previousPage + 1)
+            .catchError((Object _) {}),
+      );
+    }
+    setState(() {
+      _current = first;
+      _selected = null;
+    });
+    unawaited(_save(first));
+  }
+
   void _navigate(AyahRef verse, {bool highlight = true}) {
     _settle?.cancel();
     final page = widget.edition.pageOf(verse);
     _scheduleReveal(verse);
-    if (_scroll.isAttached) _scroll.jumpTo(index: page ~/ _spread);
+    _showPage(page);
     setState(() {
       _current = verse;
       _selected = highlight ? verse : null;
@@ -473,6 +534,42 @@ class _ReaderState extends ConsumerState<_Reader> {
         playing != null &&
         ref.watch(unavailableRecitationTimingProvider) == playing;
 
+    final items = (widget.edition.pageStarts.length + spread - 1) ~/ spread;
+    Widget item(BuildContext context, int index) {
+      Widget page(int number) => MushafPageView(
+        key: _pageKeys.putIfAbsent(number, GlobalKey<MushafPageViewState>.new),
+        edition: widget.edition,
+        index: number,
+        selected: _selected,
+        onVerse: (verse) => _openTafsir(verse, data),
+        onChooseVerse: () => _choosePageVerse(number, data),
+        preferences: reading,
+      );
+      if (spread == 1) return page(index);
+      final first = index * 2;
+      final pages = widget.edition.pageStarts.length;
+      // A printed Mushaf spread: the earlier page on the right.
+      return IntrinsicHeight(
+        child: Row(
+          key: ValueKey('mushaf-spread-$index'),
+          textDirection: TextDirection.rtl,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: page(first)),
+            VerticalDivider(
+              width: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+            Expanded(
+              child: first + 1 < pages
+                  ? page(first + 1)
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
+    }
+
     return PopScope(
       canPop: !focused,
       onPopInvokedWithResult: (didPop, _) {
@@ -605,53 +702,41 @@ class _ReaderState extends ConsumerState<_Reader> {
           child: Column(
             children: [
               Expanded(
-                child: ScrollablePositionedList.builder(
-                  // A new list when the spread changes (rotation), opened
-                  // where the reader is.
-                  key: ValueKey(spread),
-                  initialScrollIndex: widget.edition.pageOf(_current) ~/ spread,
-                  itemScrollController: _scroll,
-                  itemPositionsListener: _positions,
-                  itemCount:
-                      (widget.edition.pageStarts.length + spread - 1) ~/ spread,
-                  itemBuilder: (context, index) {
-                    Widget page(int number) => MushafPageView(
-                      key: _pageKeys.putIfAbsent(
-                        number,
-                        GlobalKey<MushafPageViewState>.new,
-                      ),
-                      edition: widget.edition,
-                      index: number,
-                      selected: _selected,
-                      onVerse: (verse) => _openTafsir(verse, data),
-                      onChooseVerse: () => _choosePageVerse(number, data),
-                      preferences: reading,
-                    );
-                    if (spread == 1) return page(index);
-                    final first = index * 2;
-                    final pages = widget.edition.pageStarts.length;
-                    // A printed Mushaf spread: the earlier page on the right.
-                    return IntrinsicHeight(
-                      child: Row(
-                        key: ValueKey('mushaf-spread-$index'),
-                        textDirection: TextDirection.rtl,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: page(first)),
-                          VerticalDivider(
-                            width: 1,
-                            color: Theme.of(context).colorScheme.outlineVariant,
-                          ),
-                          Expanded(
-                            child: first + 1 < pages
-                                ? page(first + 1)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                child: switch (reading.mode) {
+                  ReadingMode.scroll => ScrollablePositionedList.builder(
+                    // A new list when the spread changes (rotation), opened
+                    // where the reader is.
+                    key: ValueKey(spread),
+                    initialScrollIndex:
+                        widget.edition.pageOf(_current) ~/ spread,
+                    itemScrollController: _scroll,
+                    itemPositionsListener: _positions,
+                    itemCount: items,
+                    itemBuilder: item,
+                  ),
+                  // The Mushaf reads right to left in every app language.
+                  ReadingMode.swipe => Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: PageView.builder(
+                      key: ValueKey('swipe-$spread'),
+                      controller: _swipeFor(spread),
+                      itemCount: items,
+                      onPageChanged: _pageTurned,
+                      itemBuilder: (context, index) =>
+                          SingleChildScrollView(child: item(context, index)),
+                    ),
+                  ),
+                  ReadingMode.flip => PageFlipView(
+                    key: ValueKey('flip-$spread'),
+                    controller: _flipFor(spread),
+                    itemCount: items,
+                    onPageChanged: _pageTurned,
+                    itemBuilder: (context, index) => ColoredBox(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: SingleChildScrollView(child: item(context, index)),
+                    ),
+                  ),
+                },
               ),
               if (!focused &&
                   !catalog.isLoading &&

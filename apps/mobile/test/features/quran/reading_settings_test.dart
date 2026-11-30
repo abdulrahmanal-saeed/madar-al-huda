@@ -37,7 +37,11 @@ void main() {
     final saved = jsonDecode(
       store.getString(ReadingPreferencesController.key)!,
     ) as Map<String, Object?>;
-    expect(saved, {'fontSize': defaultReadingFontSize + 2, 'paper': 'warm'});
+    expect(saved, {
+      'fontSize': defaultReadingFontSize + 2,
+      'paper': 'warm',
+      'mode': 'scroll',
+    });
   });
 
   testWidgets('full screen hides the bars and the tab bar until exited', (

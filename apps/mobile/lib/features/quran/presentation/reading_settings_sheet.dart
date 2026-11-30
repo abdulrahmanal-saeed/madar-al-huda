@@ -51,6 +51,35 @@ class ReadingSettingsSheet extends ConsumerWidget {
             children: [
               Text(l10n.readerAppearance, style: theme.textTheme.titleLarge),
               const SizedBox(height: AppSpacing.lg),
+              Text(
+                language == 'ar' ? 'طريقة التصفح' : 'Page turning',
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SegmentedButton<ReadingMode>(
+                key: const Key('reading-mode'),
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: ReadingMode.scroll,
+                    icon: const Icon(Icons.swap_vert),
+                    label: Text(language == 'ar' ? 'تمرير' : 'Scroll'),
+                  ),
+                  ButtonSegment(
+                    value: ReadingMode.swipe,
+                    icon: const Icon(Icons.swipe),
+                    label: Text(language == 'ar' ? 'سحب' : 'Swipe'),
+                  ),
+                  ButtonSegment(
+                    value: ReadingMode.flip,
+                    icon: const Icon(Icons.auto_stories_outlined),
+                    label: Text(language == 'ar' ? 'تقليب' : 'Flip'),
+                  ),
+                ],
+                selected: {preferences.mode},
+                onSelectionChanged: (value) => controller.setMode(value.single),
+              ),
+              const SizedBox(height: AppSpacing.lg),
               Text(l10n.readerFontSize, style: theme.textTheme.titleSmall),
               Row(
                 children: [

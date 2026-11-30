@@ -23,6 +23,7 @@ class MushafPageView extends ConsumerStatefulWidget {
     this.preferences = (
       fontSize: defaultReadingFontSize,
       paper: ReadingPaper.auto,
+      mode: ReadingMode.scroll,
     ),
   });
 
