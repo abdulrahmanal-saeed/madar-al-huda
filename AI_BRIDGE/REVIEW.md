@@ -2,7 +2,7 @@
 
 ## P05H-10 / P05H-11 review checklist (learning and integrations, PR 6)
 
-Status: **open**.
+Status: **approved for merge** (ChatGPT, head f78387c, 2026-11-30); device and scholarly checks stay open.
 
 ### Must verify
 - [ ] Hadith of the day shows only installed, published hadiths, and is the same on two devices on the same day (`domain/hadith_day.dart`).

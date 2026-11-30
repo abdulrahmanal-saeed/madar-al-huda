@@ -1,5 +1,10 @@
 # Implementation log
 
+## 2026-11-30 — PR 6 approved for merge (ChatGPT re-review of head f78387c)
+- Decision: **APPROVED FOR MERGE**. CI passed on that head; the five fixes were reviewed and the day-of-the-hadith logic was re-tested independently over 10,000 cycles with no errors.
+- New tracker tasks: `P05H-12d` (Web build and generator check on a browser), `P05H-12e` (notifications when the prayer place's zone differs from the phone), `P05H-12f` (UTC in the review-date migration near midnight), `P05H-01a` (the repository is public, fix the docs), `P05H-01b` (confirm HadeethEnc's approval allows content files in a public repository; otherwise use private storage).
+- Still open: all scholarly review and device tests.
+
 ## 2026-11-30 — PR 6 review fixes (P05H-10, P05H-11; ChatGPT review: changes requested)
 - #129 merged to `main` after CI on its latest head SHA; #130 retargeted to `main`, `main` merged into its branch.
 - **FIX 01** `domain/hadith_day.dart`: one consistent permutation per cycle (the first-place swap now changes the whole order and never moves the last place, so the next cycle compares against the real last item with no recursion); web-safe generator (all numbers below 2^53); memo of the current cycle.
