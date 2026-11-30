@@ -8,10 +8,15 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
+import 'episode_reader_screen.dart';
 import 'episode_video_screen.dart';
 import 'prophet_stories_screen.dart';
+
+/// How an episode is followed: read its text, listen, or watch.
+enum EpisodeView { read, listen, watch }
 
 /// Ordered media player shared by stories and future lesson collections.
 class EpisodeSeriesScreen extends ConsumerStatefulWidget {
@@ -43,6 +48,40 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
   );
   final _saving = <String>{};
   bool _openingVideo = false;
+
+  /// Reading is chosen explicitly; listening and watching follow [_format].
+  bool _reading = false;
+
+  EpisodeView get _view => _reading
+      ? EpisodeView.read
+      : _format == LessonFormat.video
+      ? EpisodeView.watch
+      : EpisodeView.listen;
+
+  void _choose(EpisodeView view) => setState(() {
+    _reading = view == EpisodeView.read;
+    if (view == EpisodeView.listen) _format = LessonFormat.audio;
+    if (view == EpisodeView.watch) _format = LessonFormat.video;
+  });
+
+  Future<void> _read(List<LessonEpisode> readable, int number) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => EpisodeReaderScreen(
+            series: widget.series,
+            episodes: readable,
+            initial: number,
+            onListen: (episode) {
+              Navigator.of(context).pop();
+              setState(() {
+                _reading = false;
+                _format = LessonFormat.audio;
+              });
+              _play(episode.number);
+            },
+          ),
+        ),
+      );
 
   Future<void> _play(int number) async {
     final format = _format;
@@ -150,6 +189,18 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
       for (final format in LessonFormat.values)
         if (series.queue(format, 1).isNotEmpty) format,
     ];
+    final textIndex =
+        ref.watch(episodeTextIndexProvider).asData?.value ?? const {};
+    final readable = [
+      for (final episode in series.episodes)
+        if (hasEpisodeText(textIndex, series, episode)) episode,
+    ];
+    final views = [
+      if (readable.isNotEmpty) EpisodeView.read,
+      for (final format in formats)
+        format == LessonFormat.audio ? EpisodeView.listen : EpisodeView.watch,
+    ];
+    final reading = _reading && readable.isNotEmpty;
     final firstAvailable = episodes.where((episode) {
       final media = episode.media[_format]!;
       return files.source(media) != null ||
@@ -229,32 +280,44 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
                     const CollectionDownloadStatus(),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  if (formats.length > 1)
-                    SegmentedButton<LessonFormat>(
+                  if (views.length > 1)
+                    SegmentedButton<EpisodeView>(
                       key: const Key('episode-format'),
                       showSelectedIcon: false,
                       segments: [
-                        for (final format in formats)
+                        for (final view in views)
                           ButtonSegment(
-                            value: format,
-                            icon: Icon(
-                              format == LessonFormat.audio
-                                  ? Icons.headphones_outlined
-                                  : Icons.videocam_outlined,
-                            ),
-                            label: Text(
-                              format == LessonFormat.audio
-                                  ? l10n.learningFormatAudio
-                                  : l10n.learningFormatVideo,
-                            ),
+                            value: view,
+                            icon: Icon(switch (view) {
+                              EpisodeView.read => Icons.menu_book_outlined,
+                              EpisodeView.listen => Icons.headphones_outlined,
+                              EpisodeView.watch => Icons.videocam_outlined,
+                            }),
+                            label: Text(switch (view) {
+                              EpisodeView.read => l10n.learningFormatRead,
+                              EpisodeView.listen => l10n.learningFormatAudio,
+                              EpisodeView.watch => l10n.learningFormatVideo,
+                            }),
                           ),
                       ],
-                      selected: {_format},
-                      onSelectionChanged: (value) =>
-                          setState(() => _format = value.single),
+                      selected: {reading ? EpisodeView.read : _view},
+                      onSelectionChanged: (value) => _choose(value.single),
                     ),
                   const SizedBox(height: AppSpacing.md),
-                  if (firstAvailable == null)
+                  if (reading) ...[
+                    FilledButton.icon(
+                      key: const Key('episode-read-series'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                      ),
+                      onPressed: () => _read(readable, readable.first.number),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: Text(l10n.learningReadSeries),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    for (final episode in readable)
+                      _readTile(episode, readable),
+                  ] else if (firstAvailable == null)
                     Text(l10n.learningMediaUnavailable)
                   else
                     FilledButton.icon(
@@ -268,21 +331,60 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
                       label: Text(l10n.learningPlaySeries),
                     ),
                   const SizedBox(height: AppSpacing.md),
-                  for (final episode in [
-                    ...episodes.where(
-                      (item) => item.number == widget.highlightedEpisode,
-                    ),
-                    ...episodes.where(
-                      (item) => item.number != widget.highlightedEpisode,
-                    ),
-                  ])
-                    _episodeTile(episode, playback, files),
+                  if (!reading)
+                    for (final episode in [
+                      ...episodes.where(
+                        (item) => item.number == widget.highlightedEpisode,
+                      ),
+                      ...episodes.where(
+                        (item) => item.number != widget.highlightedEpisode,
+                      ),
+                    ])
+                      _episodeTile(episode, playback, files),
                 ],
                 const SizedBox(height: AppSpacing.lg),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _readTile(LessonEpisode episode, List<LessonEpisode> readable) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final language = Localizations.localeOf(context).languageCode;
+    final numbers = decimalFormat(language);
+    final highlighted = episode.number == widget.highlightedEpisode;
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      color: highlighted ? scheme.primaryContainer : null,
+      child: ListTile(
+        key: ValueKey('read-${episode.number}'),
+        leading: CircleAvatar(
+          backgroundColor: scheme.secondaryContainer,
+          foregroundColor: scheme.onSecondaryContainer,
+          child: Text(numbers.format(episode.number)),
+        ),
+        title: Text(
+          episode.title == null
+              ? l10n.learningEpisodeNumber(numbers.format(episode.number))
+              : localizedIn(episode.title!, language),
+        ),
+        subtitle: Row(
+          children: [
+            Icon(
+              Icons.menu_book_outlined,
+              size: 14,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(l10n.learningFormatRead),
+          ],
+        ),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: () => _read(readable, episode.number),
       ),
     );
   }

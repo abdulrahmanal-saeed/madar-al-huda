@@ -658,5 +658,7 @@
   "remindersBeforeIqama": "قبل الإقامة",
   "remindersBeforeIqamaSubtitle": "قبلها بدقيقتين",
   "reminderIqamaTitle": "إقامة {prayer} بعد دقيقتين",
-  "reminderIqamaBody": "استعد للصلاة"
+  "reminderIqamaBody": "استعد للصلاة",
+  "learningFormatRead": "اقرأ",
+  "learningReadSeries": "ابدأ القراءة"
 }

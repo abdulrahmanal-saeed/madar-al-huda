@@ -2247,4 +2247,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reminderIqamaBody => 'Get ready for the prayer';
+
+  @override
+  String get learningFormatRead => 'Read';
+
+  @override
+  String get learningReadSeries => 'Start reading';
 }

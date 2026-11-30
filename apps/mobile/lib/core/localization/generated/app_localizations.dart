@@ -3985,6 +3985,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get ready for the prayer'**
   String get reminderIqamaBody;
+
+  /// Episode format: written text.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get learningFormatRead;
+
+  /// Opens the first episode text.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reading'**
+  String get learningReadSeries;
 }
 
 class _AppLocalizationsDelegate

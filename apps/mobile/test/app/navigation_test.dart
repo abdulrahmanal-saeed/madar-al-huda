@@ -11,9 +11,11 @@ import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/presentation/fiqh_screen.dart';
 import 'package:madar_al_huda/features/home/data/daily_duas.dart';
 import 'package:madar_al_huda/features/home/presentation/listening_duas.dart';
+import 'package:madar_al_huda/features/learning/data/episode_texts.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/learning_files.dart';
 import 'package:madar_al_huda/features/learning/data/prophet_stories.dart';
+import 'package:madar_al_huda/features/learning/presentation/episode_series_screen.dart';
 import 'package:madar_al_huda/features/library/presentation/library_hub_screen.dart';
 import 'package:madar_al_huda/features/prayer/presentation/prayer_times_screen.dart';
 import 'package:madar_al_huda/features/qibla/presentation/qibla_screen.dart';
@@ -150,11 +152,59 @@ void main() {
       find.descendant(of: formats, matching: find.text('Video')),
     );
     await tester.pumpAndSettle();
-    expect(tester.widget<SegmentedButton<LessonFormat>>(formats).selected, {
-      LessonFormat.video,
+    expect(tester.widget<SegmentedButton<EpisodeView>>(formats).selected, {
+      EpisodeView.watch,
     });
     expect(find.text('Episode 1'), findsOneWidget);
     expect(find.text('Episode 6'), findsOneWidget);
+  });
+
+  testWidgets('an episode with a text can be read, then the next one', (
+    tester,
+  ) async {
+    final catalog = await tester.runAsync(
+      () async => parseLearningSeries(
+        await rootBundle.loadString('assets/learning/prophet_stories.json'),
+      ),
+    );
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.stories,
+      additionalOverrides: [
+        prophetStoriesProvider.overrideWith((_) => catalog!),
+        lessonSavedProvider.overrideWith((_, _) => false),
+        episodeTextIndexProvider.overrideWith(
+          (_) => {'adam:1': 'v1', 'adam:2': 'v1'},
+        ),
+        episodeTextProvider.overrideWith(
+          (_, key) => EpisodeText(
+            ar: 'نص ${key.episode}',
+            en: '# Heading\n\nText of episode ${key.episode}',
+          ),
+        ),
+      ],
+    );
+    await tester.tap(find.text('Adam, peace be upon him'));
+    await tester.pumpAndSettle();
+    final formats = find.byKey(const Key('episode-format'));
+    await tester.tap(find.descendant(of: formats, matching: find.text('Read')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('read-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('read-3')), findsNothing);
+    await tester.tap(find.byKey(const Key('episode-read-series')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Text of episode 1', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('episode-reader-previous')), findsNothing);
+    await tester.tap(find.byKey(const Key('episode-reader-next')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Text of episode 2', findRichText: true),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('episode-reader-next')), findsNothing);
   });
 
   testWidgets('prophet stories sit under the library, old links included', (

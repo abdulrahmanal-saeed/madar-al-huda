@@ -2237,4 +2237,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reminderIqamaBody => 'استعد للصلاة';
+
+  @override
+  String get learningFormatRead => 'اقرأ';
+
+  @override
+  String get learningReadSeries => 'ابدأ القراءة';
 }

@@ -1806,5 +1806,9 @@
   "reminderIqamaTitle": "{prayer} iqama in 2 minutes",
   "@reminderIqamaTitle": {"description": "Notification title before the iqama.", "placeholders": {"prayer": {"type": "String"}}},
   "reminderIqamaBody": "Get ready for the prayer",
-  "@reminderIqamaBody": {"description": "Notification body before the iqama."}
+  "@reminderIqamaBody": {"description": "Notification body before the iqama."},
+  "learningFormatRead": "Read",
+  "@learningFormatRead": {"description": "Episode format: written text."},
+  "learningReadSeries": "Start reading",
+  "@learningReadSeries": {"description": "Opens the first episode text."}
 }
