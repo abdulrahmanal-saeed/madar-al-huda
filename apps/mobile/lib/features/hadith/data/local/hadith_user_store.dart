@@ -69,7 +69,41 @@ final class HadithProgress {
 /// The stable id of a record that came from HadeethEnc.
 String hadeethEncStableId(String legacyId) => 'hadeethenc:$legacyId';
 
-class HadithUserStore {
+/// Where a reader stopped in a book.
+typedef HadithReadingPosition = ({
+  String bookId,
+  String stableId,
+  String? entryId,
+});
+
+/// What the screens need from the user's own hadith data, so widget tests
+/// can supply an in-memory copy.
+abstract interface class HadithProgressStore {
+  Future<HadithProgress> progress(String stableId);
+  Future<List<HadithProgress>> favorites();
+  Future<void> setFavorite(String stableId, {required bool value});
+  Future<void> setBookmarked(String stableId, {required bool value});
+  Future<void> setRead(
+    String stableId,
+    HadithReadStatus status, {
+    DateTime? at,
+  });
+  Future<void> setMemorization(
+    String stableId,
+    HadithMemorization status, {
+    DateTime? reviewAt,
+  });
+  Future<void> setReadingPosition(
+    String bookId,
+    String stableId, {
+    String? entryId,
+  });
+  Future<HadithReadingPosition?> readingPosition(String bookId);
+  Future<HadithReadingPosition?> latestReadingPosition();
+  Future<int> readCount(Iterable<String> stableIds);
+}
+
+class HadithUserStore implements HadithProgressStore {
   HadithUserStore._(this._db, {this.recoveredFrom});
 
   final Database _db;
@@ -169,12 +203,15 @@ class HadithUserStore {
 
   Future<String?> get legacyFavoritesSyncedAt => meta(_legacySynced);
 
+  @override
   Future<void> setFavorite(String stableId, {required bool value}) =>
       _setFlag(_db, stableId, 'favorite', value: value);
 
+  @override
   Future<void> setBookmarked(String stableId, {required bool value}) =>
       _setFlag(_db, stableId, 'bookmarked', value: value);
 
+  @override
   Future<void> setRead(
     String stableId,
     HadithReadStatus status, {
@@ -187,6 +224,7 @@ class HadithUserStore {
     }, stamp);
   }
 
+  @override
   Future<void> setMemorization(
     String stableId,
     HadithMemorization status, {
@@ -196,6 +234,7 @@ class HadithUserStore {
     'review_at': reviewAt?.toUtc().toIso8601String(),
   }, DateTime.now().toUtc().toIso8601String());
 
+  @override
   Future<void> setReadingPosition(
     String bookId,
     String stableId, {
@@ -207,21 +246,33 @@ class HadithUserStore {
     'updated_at': DateTime.now().toUtc().toIso8601String(),
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<({String stableId, String? entryId})?> readingPosition(
-    String bookId,
-  ) async {
+  @override
+  Future<HadithReadingPosition?> readingPosition(String bookId) async {
     final rows = await _db.query(
       'hadith_reading_positions',
       where: 'book_id = ?',
       whereArgs: [bookId],
     );
-    if (rows.isEmpty) return null;
-    return (
-      stableId: rows.first['stable_id']! as String,
-      entryId: rows.first['entry_id'] as String?,
-    );
+    return rows.isEmpty ? null : _position(rows.first);
   }
 
+  @override
+  Future<HadithReadingPosition?> latestReadingPosition() async {
+    final rows = await _db.query(
+      'hadith_reading_positions',
+      orderBy: 'updated_at DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : _position(rows.first);
+  }
+
+  static HadithReadingPosition _position(Map<String, Object?> row) => (
+    bookId: row['book_id']! as String,
+    stableId: row['stable_id']! as String,
+    entryId: row['entry_id'] as String?,
+  );
+
+  @override
   Future<HadithProgress> progress(String stableId) async {
     final rows = await _db.query(
       'hadith_user_progress',
@@ -233,6 +284,7 @@ class HadithUserStore {
         : _progress(rows.first);
   }
 
+  @override
   Future<List<HadithProgress>> favorites() async => [
     for (final row in await _db.query(
       'hadith_user_progress',
@@ -243,6 +295,7 @@ class HadithUserStore {
   ];
 
   /// How many of [stableIds] are marked read, for a book's progress.
+  @override
   Future<int> readCount(Iterable<String> stableIds) async {
     final ids = stableIds.toList();
     var count = 0;

@@ -298,6 +298,47 @@ void main() {
     });
   });
 
+  test('book ids in order, related by shared topics, entry previews', () async {
+    await install(
+      testPackage(
+        hadiths: [
+          testHadith('mh:a', topics: ['topic-1'], textAr: 'نص الأول'),
+          testHadith('mh:b', topics: ['topic-1']),
+          testHadith('mh:c'),
+        ],
+        entries: [
+          {
+            'id': 'e3',
+            'hadithId': 'mh:c',
+            'bookId': 'book-a',
+            'number': '3',
+            'order': 3,
+          },
+          {
+            'id': 'e1',
+            'hadithId': 'mh:a',
+            'bookId': 'book-a',
+            'number': '1',
+            'order': 1,
+          },
+          {
+            'id': 'e2',
+            'hadithId': 'mh:b',
+            'bookId': 'book-a',
+            'number': '2',
+            'order': 2,
+          },
+        ],
+      ),
+    );
+    expect(await store.bookHadithIds('book-a'), ['mh:a', 'mh:b', 'mh:c']);
+    expect(await store.bookHadithIds('none'), isEmpty);
+    expect((await store.related('mh:a')).map((r) => r.stableId), ['mh:b']);
+    expect(await store.related('mh:c'), isEmpty);
+    final first = (await store.entries('book-a')).first;
+    expect(first.preview.ar, 'نص الأول');
+  });
+
   test(
     'a corrupt file is replaced by an empty one, flagged for rebuild',
     () async {

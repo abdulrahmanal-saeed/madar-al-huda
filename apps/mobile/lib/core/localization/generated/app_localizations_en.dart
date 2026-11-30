@@ -2256,4 +2256,220 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learningReadSeries => 'Start reading';
+
+  @override
+  String get hadithBooksTitle => 'Books';
+
+  @override
+  String get hadithContinueReading => 'Continue reading';
+
+  @override
+  String get hadithChaptersTitle => 'Chapters';
+
+  @override
+  String get hadithAllHadiths => 'All hadiths';
+
+  @override
+  String hadithChapterCount(String countText, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countText chapters',
+      one: '1 chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hadithReadProgress(String read, String total) {
+    return '$read of $total read';
+  }
+
+  @override
+  String get hadithBookSearchHint => 'Search in this book';
+
+  @override
+  String get hadithBookNotInstalled =>
+      'This book is not installed on this device.';
+
+  @override
+  String get hadithDownloadsTitle => 'Hadith downloads';
+
+  @override
+  String get hadithDownloadsIntro =>
+      'Installed books open without an internet connection. Your favorites and progress stay when you update or remove a book.';
+
+  @override
+  String get hadithDownloadsEmpty => 'No books are available to download yet.';
+
+  @override
+  String get hadithDownloadsOffline =>
+      'The list of books could not be loaded. Check your connection.';
+
+  @override
+  String get hadithDownload => 'Download';
+
+  @override
+  String get hadithUpdate => 'Update';
+
+  @override
+  String get hadithRemoveBook => 'Remove';
+
+  @override
+  String hadithRemoveBookTitle(String title) {
+    return 'Remove “$title”?';
+  }
+
+  @override
+  String get hadithRemoveBookBody =>
+      'The book is removed from this device. Your favorites and progress are kept.';
+
+  @override
+  String hadithPackageSize(String size) {
+    return 'Download size: $size';
+  }
+
+  @override
+  String hadithInstalledVersion(String version) {
+    return 'Installed · version $version';
+  }
+
+  @override
+  String hadithNewVersion(String version) {
+    return 'New version $version available';
+  }
+
+  @override
+  String get hadithDownloadFailed =>
+      'The download failed. Check your connection and try again.';
+
+  @override
+  String hadithDownloading(String percent) {
+    return 'Downloading… $percent';
+  }
+
+  @override
+  String hadithSourceVersion(String version) {
+    return 'version $version';
+  }
+
+  @override
+  String get hadithSearchTitle => 'Search hadiths';
+
+  @override
+  String get hadithSearchTextsHint => 'Text, narrator, number, explanation…';
+
+  @override
+  String hadithSearchInTexts(String query) {
+    return 'Search hadith texts for “$query”';
+  }
+
+  @override
+  String get hadithSearchNoResults =>
+      'No matching hadiths in the installed books.';
+
+  @override
+  String get hadithSearchNoBooks => 'Install a book to search hadith texts.';
+
+  @override
+  String get hadithSearchMore => 'Show more';
+
+  @override
+  String get hadithFilterBook => 'Book';
+
+  @override
+  String get hadithFilterAllBooks => 'All books';
+
+  @override
+  String get hadithFilterGrade => 'Grade';
+
+  @override
+  String get hadithFilterAuthentic => 'Authentic';
+
+  @override
+  String get hadithFilterGood => 'Good';
+
+  @override
+  String get hadithFilterWeak => 'Weak';
+
+  @override
+  String get hadithFilterFavorites => 'Favorites only';
+
+  @override
+  String hadithResultCount(String countText, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countText results',
+      one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String hadithRecordNumber(String number) {
+    return 'Hadith $number';
+  }
+
+  @override
+  String hadithNarrator(String name) {
+    return 'Narrator: $name';
+  }
+
+  @override
+  String get hadithGradesTitle => 'Grading';
+
+  @override
+  String hadithGradedBy(String scholar) {
+    return 'Graded by $scholar';
+  }
+
+  @override
+  String get hadithGradesDiffer =>
+      'Scholars differ on the grade of this hadith.';
+
+  @override
+  String get hadithReferencesTitle => 'References';
+
+  @override
+  String get hadithAlsoIn => 'Also in';
+
+  @override
+  String get hadithRelatedTitle => 'Related hadiths';
+
+  @override
+  String get hadithBookmark => 'Bookmark';
+
+  @override
+  String get hadithRemoveBookmark => 'Remove bookmark';
+
+  @override
+  String get hadithMarkRead => 'Mark as read';
+
+  @override
+  String get hadithMarkedRead => 'Read';
+
+  @override
+  String get hadithMarkMemorized => 'Mark as memorized';
+
+  @override
+  String get hadithMemorized => 'Memorized';
+
+  @override
+  String get hadithTextSize => 'Text size';
+
+  @override
+  String get hadithReportError => 'Report an error';
+
+  @override
+  String hadithReportPrefill(String id) {
+    return 'About hadith $id: ';
+  }
+
+  @override
+  String get hadithRecordUnavailable =>
+      'This hadith is not available on this device.';
+
+  @override
+  String get hadithEditorNote => 'Editor\'s note';
 }

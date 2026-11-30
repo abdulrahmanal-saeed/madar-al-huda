@@ -41,6 +41,12 @@ abstract interface class HadithRepository {
   });
   Future<HadithRecord?> hadith(String stableId);
 
+  /// Stable ids of a book's hadiths in the edition's order.
+  Future<List<String>> bookHadithIds(String bookId);
+  Future<List<({String stableId, LocalizedText title})>> related(
+    String stableId,
+  );
+
   /// A hadith by its HadeethEnc id, as the current screens show it.
   Future<HadithDetail> detail({
     required String language,
@@ -84,6 +90,15 @@ class LocalFirstHadithRepository implements HadithRepository {
   @override
   Future<HadithRecord?> hadith(String stableId) async =>
       local?.hadith(stableId);
+
+  @override
+  Future<List<String>> bookHadithIds(String bookId) async =>
+      await local?.bookHadithIds(bookId) ?? [];
+
+  @override
+  Future<List<({String stableId, LocalizedText title})>> related(
+    String stableId,
+  ) async => await local?.related(stableId) ?? [];
 
   @override
   Future<HadithDetail> detail({

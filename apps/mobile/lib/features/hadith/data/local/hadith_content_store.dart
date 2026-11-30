@@ -739,7 +739,8 @@ class HadithContentStore {
   }) async {
     final rows = await _db.rawQuery(
       '''
-      SELECT e.*, h.title_ar AS h_title_ar, h.title_en AS h_title_en
+      SELECT e.*, h.title_ar AS h_title_ar, h.title_en AS h_title_en,
+        substr(h.text_ar, 1, 200) AS h_text_ar, substr(h.text_en, 1, 200) AS h_text_en
       FROM hadith_book_entries e
       JOIN hadiths h ON h.package_id = e.package_id AND h.stable_id = e.hadith_id
       WHERE e.book_id = ? ${chapterId == null ? '' : 'AND e.chapter_id = ?'}
@@ -762,7 +763,43 @@ class HadithContentStore {
       row['h_title_ar'] as String?,
       row['h_title_en'] as String?,
     ),
+    preview: LocalizedText.of(
+      row['h_text_ar'] as String?,
+      row['h_text_en'] as String?,
+    ),
   );
+
+  /// The stable ids of a book's hadiths in the edition's order.
+  Future<List<String>> bookHadithIds(String bookId) async => [
+    for (final row in await _db.rawQuery(
+      'SELECT hadith_id FROM hadith_book_entries WHERE book_id = ? '
+      'GROUP BY hadith_id ORDER BY MIN(sort_order), hadith_id',
+      [bookId],
+    ))
+      row['hadith_id']! as String,
+  ];
+
+  /// Hadiths that share a topic with [stableId], most shared topics first.
+  Future<List<({String stableId, LocalizedText title})>> related(
+    String stableId, {
+    int limit = 6,
+  }) async {
+    final rows = await _db.rawQuery(
+      'SELECT b.hadith_id AS id, COUNT(*) AS shared FROM hadith_topic_links a '
+      'JOIN hadith_topic_links b ON a.topic_id = b.topic_id '
+      'WHERE a.hadith_id = ? AND b.hadith_id <> ? GROUP BY b.hadith_id '
+      'ORDER BY shared DESC, b.hadith_id LIMIT ?',
+      [stableId, stableId, limit],
+    );
+    final found = <({String stableId, LocalizedText title})>[];
+    for (final row in rows) {
+      final record = await hadith(row['id']! as String);
+      if (record != null) {
+        found.add((stableId: record.stableId, title: record.title));
+      }
+    }
+    return found;
+  }
 
   /// The newest revision of a hadith across installed packages.
   Future<HadithRecord?> hadith(String stableId) async {

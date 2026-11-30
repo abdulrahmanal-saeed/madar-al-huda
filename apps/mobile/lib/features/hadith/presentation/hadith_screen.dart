@@ -12,8 +12,12 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/hadeeth_enc.dart';
+import '../data/hadith_app_data.dart';
 import '../data/hadith_favorites.dart';
+import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_grade.dart';
+import 'hadith_books.dart';
+import 'hadith_record_reader.dart';
 
 String _language(BuildContext context) =>
     Localizations.localeOf(context).languageCode;
@@ -60,6 +64,12 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
       appBar: AppBar(
         title: Text(l10n.sectionHadithTitle),
         actions: [
+          IconButton(
+            key: const Key('hadith-open-text-search'),
+            tooltip: l10n.hadithSearchTitle,
+            onPressed: () => openHadithSearch(context),
+            icon: const Icon(Icons.manage_search),
+          ),
           IconButton(
             tooltip: l10n.hadithFavoritesTitle,
             onPressed: () => _open(context, const _HadithFavoritesScreen()),
@@ -109,6 +119,20 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
                         ),
                         const SizedBox(height: AppSpacing.lg),
                         if (needle.isNotEmpty) ...[
+                          Card(
+                            key: const Key('hadith-search-texts'),
+                            child: ListTile(
+                              leading: const Icon(Icons.manage_search),
+                              title: Text(
+                                l10n.hadithSearchInTexts(_query.trim()),
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => openHadithSearch(
+                                context,
+                                query: _query.trim(),
+                              ),
+                            ),
+                          ),
                           if (matches.isEmpty)
                             Padding(
                               padding: const EdgeInsets.all(AppSpacing.xl),
@@ -124,6 +148,7 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
                               catalog: data,
                             ),
                         ] else ...[
+                          const HadithBooksHeader(),
                           Text(
                             l10n.hadithTopicsTitle,
                             style: theme.textTheme.titleMedium,
@@ -980,12 +1005,17 @@ class _HadithFavoritesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ids = ref.watch(hadithFavoritesProvider).toList();
+    // Favorites of installed hadiths that have no HadeethEnc id live only in
+    // the device database.
+    final local =
+        ref.watch(hadithLocalFavoritesProvider).asData?.value ??
+        const <HadithProgress>[];
     final language = _language(context);
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.hadithFavoritesTitle)),
-      body: ids.isEmpty
+      body: ids.isEmpty && local.isEmpty
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.xl),
@@ -1003,34 +1033,74 @@ class _HadithFavoritesScreen extends ConsumerWidget {
                 ),
               ),
             )
-          : ListView.builder(
+          : ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: ids.length,
-              itemBuilder: (context, index) {
-                final id = ids[index];
-                final entry = ref.watch(
-                  hadithDetailProvider((language: language, id: id)),
-                );
-                final title = entry.asData?.value.title;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.favorite,
-                      color: theme.colorScheme.primary,
-                    ),
-                    title: Text(title ?? '…', maxLines: 3),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _open(
-                      context,
-                      HadithReaderScreen(
-                        items: [for (final id in ids) (id: id, title: '')],
-                        initial: index,
+              children: [
+                for (final (index, id) in ids.indexed)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.favorite,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: Text(
+                        ref
+                                .watch(
+                                  hadithDetailProvider((
+                                    language: language,
+                                    id: id,
+                                  )),
+                                )
+                                .asData
+                                ?.value
+                                .title ??
+                            '…',
+                        maxLines: 3,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _open(
+                        context,
+                        HadithReaderScreen(
+                          items: [for (final id in ids) (id: id, title: '')],
+                          initial: index,
+                        ),
                       ),
                     ),
                   ),
-                );
-              },
+                for (final item in local)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: ListTile(
+                      key: Key('hadith-local-favorite-${item.stableId}'),
+                      leading: Icon(
+                        Icons.favorite,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: Text(
+                        ref
+                                .watch(hadithRecordProvider(item.stableId))
+                                .asData
+                                ?.value
+                                ?.title
+                                .pick(language) ??
+                            '…',
+                        maxLines: 3,
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _open(
+                        context,
+                        HadithRecordReaderScreen(
+                          items: [
+                            for (final f in local)
+                              (stableId: f.stableId, number: null),
+                          ],
+                          initialIndex: local.indexOf(item),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
     );
   }

@@ -119,6 +119,7 @@ final class HadithEntry {
     this.edition = '',
     this.text = LocalizedText.empty,
     this.title = LocalizedText.empty,
+    this.preview = LocalizedText.empty,
   });
 
   final String id;
@@ -136,6 +137,9 @@ final class HadithEntry {
 
   /// The hadith's title, filled in by list queries.
   final LocalizedText title;
+
+  /// The hadith's full text, filled in by list queries for a fallback label.
+  final LocalizedText preview;
 }
 
 final class HadithReference {

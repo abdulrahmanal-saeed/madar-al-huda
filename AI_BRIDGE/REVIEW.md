@@ -1,5 +1,26 @@
 # Independent review
 
+## P05H-07 / P05H-08 review checklist (hadith encyclopedia PR 4)
+
+Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5-app` (stacked on #127).
+
+### Must verify
+- [ ] On a device: RTL and LTR, light and dark, TalkBack, large text. Check the book page, the hadith page, search and downloads.
+- [ ] The old topic flow, HadeethEnc reader, favorites list, copy and share still work for a user with no installed book.
+- [ ] A hadith page never shows an empty heading or an invented field when the record lacks it.
+- [ ] The credit line names the publisher and the version of the source that really supplied the translation, explanation, benefits or word meanings.
+- [ ] Favorites made before this build still appear, and favoriting an installed HadeethEnc hadith writes `hadith.favorites.v1`.
+- [ ] Arabic wording of the 56 new strings (reviewer for AR; reviewer for EN).
+
+### Should review
+- [ ] Highlighting of attached particles and prefixes against real text.
+- [ ] Whether search should also offer separate narrator, topic and source filters.
+
+### Findings
+_None yet._
+
+---
+
 ## P05H-05 / P05H-06 review checklist (hadith encyclopedia PR 3)
 
 Status: **open**, draft PR from `ccr-1ed39e4a-7x39w5-admin` (stacked on #126).
