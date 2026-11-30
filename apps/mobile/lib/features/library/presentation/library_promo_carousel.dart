@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/audio/audio_playback.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/content/library_promo.dart';
@@ -18,14 +19,16 @@ import '../../fiqh/data/fiqh_catalog.dart';
 import '../../fiqh/presentation/fiqh_screen.dart';
 import '../../learning/data/learning_catalog.dart';
 import '../../learning/data/prophet_stories.dart';
+import '../../learning/presentation/episode_series_screen.dart';
 import '../../names/names_screen.dart';
+import '../../worship/application/cairo_radio_control.dart';
 import '../domain/library_sections.dart';
 
 /// One card of the carousel: how it looks and where a tap goes.
 typedef PromoCard = ({
   String key,
   Widget Function(BuildContext context) build,
-  void Function(BuildContext context) open,
+  void Function(BuildContext context, WidgetRef ref) open,
 });
 
 /// A number that changes once a day, so the automatic picks stay put while
@@ -53,7 +56,8 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
       !section.status.isGated || managedReleaseEnabled;
   final day = promoDay(DateTime.now());
   final cards = <PromoCard>[];
-  for (final (:kind, :pin) in promo.slots) {
+  final shownSections = <String>{};
+  for (final (:kind, :pin, :section) in promo.slots) {
     switch (kind) {
       case PromoKind.name:
         final names = ref.watch(divineNamesProvider).asData?.value ?? const [];
@@ -62,7 +66,9 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
         cards.add((
           key: 'name',
           build: (context) => _NameCard(name: name),
-          open: (context) => context.go(AppRoutes.names),
+          open: (context, _) => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => NameDetailScreen(name: name)),
+          ),
         ));
       case PromoKind.story:
         if (!listed('stories') ||
@@ -81,7 +87,11 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
         cards.add((
           key: 'story',
           build: (context) => _StoryCard(story: story),
-          open: (context) => context.go(AppRoutes.stories),
+          open: (context, _) => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => EpisodeSeriesScreen(series: story),
+            ),
+          ),
         ));
       case PromoKind.fiqh:
         if (!listed('fiqh') || !open(AppSection.fiqh)) continue;
@@ -92,7 +102,7 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
         cards.add((
           key: 'fiqh',
           build: (context) => _FiqhCard(issue: issue),
-          open: (context) => Navigator.of(context).push<void>(
+          open: (context, _) => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => FiqhIssueScreen(issue: issue)),
           ),
         ));
@@ -104,7 +114,7 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
         cards.add((
           key: 'article',
           build: (context) => _ArticleCard(catalog: catalog, article: article),
-          open: (context) => Navigator.of(context).push<void>(
+          open: (context, _) => Navigator.of(context).push<void>(
             MaterialPageRoute(
               builder: (_) =>
                   ArticleDetailScreen(catalog: catalog, article: article),
@@ -112,23 +122,41 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
           ),
         ));
       case PromoKind.series:
-        final sections = [
-          for (final entry in entries.whereType<LinksEntry>())
-            if (entry.seasons.isNotEmpty || entry.links.isNotEmpty) entry,
-        ];
-        if (sections.isEmpty) continue;
-        final section = _pick(sections, pin, (s) => s.id, day);
-        cards.add((
-          key: 'series',
-          build: (context) => _SeriesCard(section: section),
-          open: (context) => context.go(AppRoutes.librarySection(section.id)),
-        ));
+        // One card per section: Seerah, Companions… each showing one of
+        // its seasons. A slot without a section stands for all of them.
+        for (final entry in entries.whereType<LinksEntry>()) {
+          if ((section != null && entry.id != section) ||
+              (entry.seasons.isEmpty && entry.links.isEmpty) ||
+              !shownSections.add(entry.id)) {
+            continue;
+          }
+          final season = entry.seasons.isEmpty
+              ? null
+              : _pick(
+                  entry.seasons,
+                  pin == null ? null : '${entry.id}-$pin',
+                  (s) => s.id,
+                  day,
+                );
+          cards.add((
+            key: 'series-${entry.id}',
+            build: (context) => _SeriesCard(section: entry, season: season),
+            open: (context, _) => context.go(
+              season == null
+                  ? AppRoutes.librarySection(entry.id)
+                  : Uri(
+                      path: AppRoutes.librarySection(entry.id),
+                      queryParameters: {'season': season.id},
+                    ).toString(),
+            ),
+          ));
+        }
       case PromoKind.radio:
         if (!listed('radio') || !settings.shows(AppFeature.radio)) continue;
         cards.add((
           key: 'radio',
           build: (context) => const _RadioCard(),
-          open: (context) => context.go(AppRoutes.library),
+          open: (context, ref) => unawaited(toggleCairoRadio(context, ref)),
         ));
     }
   }
@@ -136,7 +164,7 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
     cards.add((
       key: 'custom-$index',
       build: (context) => _CustomCard(card: custom),
-      open: (context) {
+      open: (context, _) {
         if (custom.link case final link?) {
           unawaited(launchUrl(link, mode: LaunchMode.externalApplication));
         } else if (custom.section case final section?) {
@@ -242,7 +270,7 @@ class _LibraryPromoCarouselState extends ConsumerState<LibraryPromoCarousel> {
                     child: GestureDetector(
                       key: ValueKey('library-promo-${card.key}'),
                       behavior: HitTestBehavior.opaque,
-                      onTap: () => card.open(context),
+                      onTap: () => card.open(context, ref),
                       child: card.build(context),
                     ),
                   ),
@@ -573,22 +601,24 @@ class _ArticleCard extends StatelessWidget {
 }
 
 class _SeriesCard extends StatelessWidget {
-  const _SeriesCard({required this.section});
+  const _SeriesCard({required this.section, required this.season});
 
   final LinksEntry section;
+
+  /// The season shown, or null for a section of plain links.
+  final LearningSeries? season;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ar = _ar(context);
-    final number = decimalFormat(ar ? 'ar' : 'en').format;
+    final language = ar ? 'ar' : 'en';
+    final number = decimalFormat(language).format;
     const ink = Color(0xFF1B1530);
-    final episodes = section.seasons.fold<int>(
-      0,
-      (sum, season) => sum + season.episodes.length,
-    );
+    final season = this.season;
+    final count = season?.episodes.length ?? section.links.length;
     return _Frame(
-      kicker: ar ? 'من المكتبة المرئية والمسموعة' : 'Watch and listen',
+      kicker: section.title.inLanguage(language),
       icon: Icons.video_library_outlined,
       foreground: Colors.white,
       radius: 28,
@@ -602,7 +632,7 @@ class _SeriesCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            section.title.inLanguage(ar ? 'ar' : 'en'),
+            season?.title(language) ?? section.title.inLanguage(language),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
@@ -610,11 +640,11 @@ class _SeriesCard extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
-          if (episodes > 0)
+          if (count > 0)
             Text(
               ar
-                  ? '${number(section.seasons.length)} موسم · ${number(episodes)} حلقة'
-                  : '${number(section.seasons.length)} seasons · ${number(episodes)} episodes',
+                  ? '${number(count)} ${season == null ? 'رابط' : 'حلقة'}'
+                  : '${number(count)} ${season == null ? 'links' : 'episodes'}',
             ),
         ],
       ),
@@ -622,11 +652,12 @@ class _SeriesCard extends StatelessWidget {
   }
 }
 
-class _RadioCard extends StatelessWidget {
+class _RadioCard extends ConsumerWidget {
   const _RadioCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final playing = cairoRadioOn(ref.watch(audioPlaybackProvider));
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ar = _ar(context);
@@ -640,7 +671,7 @@ class _RadioCard extends StatelessWidget {
           Color.lerp(scheme.primaryContainer, scheme.primary, .2)!,
         ],
       ),
-      action: ar ? 'استمع' : 'Listen',
+      action: playing ? (ar ? 'إيقاف' : 'Stop') : (ar ? 'استمع' : 'Listen'),
       child: Row(
         children: [
           Container(

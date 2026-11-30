@@ -126,18 +126,21 @@ if (!defined('MADAR_ADMIN')) {
       </fieldset>
       <fieldset>
         <legend>أنواع البطاقات وترتيبها</legend>
-        <p class="hint">يُختار محتوى كل نوع تلقائيًا ويتغيّر كل يوم، إلا إذا ثبّتّ محتوى معيّنًا. الأنواع التي ليس لها محتوى منشور، أو قسمها مخفي في المكتبة، لا تظهر.</p>
+        <p class="hint">يُختار محتوى كل نوع تلقائيًا ويتغيّر كل يوم، إلا إذا ثبّتّ محتوى معيّنًا. لكل سلسلة من المكتبة (السيرة، الصحابة…) بطاقة خاصة تعرض موسمًا منها، والضغط على أي بطاقة يفتح محتواها مباشرة. الأنواع التي ليس لها محتوى منشور، أو قسمها مخفي في المكتبة، لا تظهر.</p>
         <div data-promo-list>
-          <?php foreach ($promo['slots'] as $kind => $slot): ?>
+          <?php foreach ($promo['slots'] as $key => $slot): ?>
+            <?php
+              $series = str_starts_with($key, 'series:');
+              $options = $series ? ($promo['sections'][substr($key, 7)][1] ?? []) : ($choices[$key] ?? []);
+              if ($slot['pin'] !== '' && !isset($options[$slot['pin']])) $options[$slot['pin']] = $slot['pin'];
+            ?>
             <div class="row promo-slot" data-promo-item>
-              <input type="hidden" name="slot[<?= e($kind) ?>][order]" value="<?= e($slot['order']) ?>" data-promo-order>
-              <label class="check"><input type="checkbox" name="slot[<?= e($kind) ?>][show]" <?= $slot['show'] ? 'checked' : '' ?>> <?= e(PROMO_KINDS[$kind]) ?></label>
-              <?php if ($kind !== 'radio'): ?>
-                <label>المحتوى
-                  <select name="slot[<?= e($kind) ?>][pin]">
+              <input type="hidden" name="slot[<?= e($key) ?>][order]" value="<?= e($slot['order']) ?>" data-promo-order>
+              <label class="check"><input type="checkbox" name="slot[<?= e($key) ?>][show]" <?= $slot['show'] ? 'checked' : '' ?>> <?= e(promoRowLabel($key, $promo['sections'])) ?></label>
+              <?php if ($key !== 'radio'): ?>
+                <label><?= $series ? 'الموسم' : 'المحتوى' ?>
+                  <select name="slot[<?= e($key) ?>][pin]">
                     <option value="">تلقائي (يتغيّر يوميًا)</option>
-                    <?php $options = $choices[$kind]; ?>
-                    <?php if ($slot['pin'] !== '' && !isset($options[$slot['pin']])) $options[$slot['pin']] = $slot['pin']; ?>
                     <?php foreach ($options as $id => $label): ?>
                       <option value="<?= e((string) $id) ?>" <?= (string) $id === $slot['pin'] ? 'selected' : '' ?>><?= e($label) ?></option>
                     <?php endforeach; ?>

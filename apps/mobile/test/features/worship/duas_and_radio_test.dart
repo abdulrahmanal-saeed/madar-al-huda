@@ -43,7 +43,11 @@ void main() {
       initialLocation: AppRoutes.adhkar,
     );
     final quranicDuas = find.text('الأدعية القرآنية').hitTestable();
-    await tester.scrollUntilVisible(quranicDuas, 140);
+    await tester.scrollUntilVisible(
+      quranicDuas,
+      140,
+      scrollable: pageScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(quranicDuas);
     await tester.pumpAndSettle();
@@ -62,7 +66,11 @@ void main() {
       initialLocation: AppRoutes.adhkar,
       store: store,
     );
-    await tester.scrollUntilVisible(quranicDuas, 140);
+    await tester.scrollUntilVisible(
+      quranicDuas,
+      140,
+      scrollable: pageScrollable,
+    );
     await tester.pumpAndSettle();
     await tester.tap(quranicDuas);
     await tester.pumpAndSettle();

@@ -114,32 +114,91 @@ const PROMO_ICONS = [
 const PROMO_TONES = ['الأخضر', 'الذهبي', 'الأزرق', 'البنفسجي'];
 const PROMO_CUSTOM_MAX = 6;
 
-/** The saved settings, filled with the defaults the app uses without them. */
+/** The library's own sections (Seerah, Companions…): id => [title, seasons id => title]. */
+function promoSections(array $draft): array
+{
+    $sections = [];
+    foreach ($draft['appearance']['sections'] ?? [] as $row) {
+        if (!is_array($row) || ($row['kind'] ?? null) !== 'links' || !is_string($row['id'] ?? null)
+            || !preg_match('/\A[a-z0-9-]{1,64}\z/', $row['id'])) {
+            continue;
+        }
+        $seasons = [];
+        foreach ($row['seasons'] ?? [] as $season) {
+            if (is_array($season) && is_string($season['id'] ?? null)) {
+                $title = $season['title'] ?? null;
+                $seasons[$season['id']] = is_array($title) ? (string) ($title['ar'] ?? $season['id']) : (is_string($title) ? $title : $season['id']);
+            }
+        }
+        $title = $row['title'] ?? null;
+        $sections[$row['id']] = [is_array($title) ? (string) ($title['ar'] ?? $row['id']) : $row['id'], $seasons];
+    }
+    return $sections;
+}
+
+/**
+ * The rows of the dashboard form, in the saved order, filled with the
+ * defaults the app uses without settings: every kind, and one series row
+ * per library section. Keys are a kind, or "series:<section id>".
+ */
 function promoSettings(array $draft): array
 {
     $promo = is_array($draft['app']['promo'] ?? null) ? $draft['app']['promo'] : [];
-    $slots = [];
+    $sections = promoSections($draft);
+    $saved = is_array($promo['slots'] ?? null);
+    $rows = [];
     $order = 1;
-    if (is_array($promo['slots'] ?? null)) {
-        foreach ($promo['slots'] as $slot) {
-            $kind = is_array($slot) ? ($slot['kind'] ?? null) : null;
-            if (is_string($kind) && isset(PROMO_KINDS[$kind]) && !isset($slots[$kind])) {
-                $slots[$kind] = ['show' => true, 'order' => $order++, 'pin' => (string) ($slot['pin'] ?? '')];
+    $add = static function (string $key, bool $show, string $pin) use (&$rows, &$order): void {
+        if (!isset($rows[$key])) {
+            $rows[$key] = ['show' => $show, 'order' => $order++, 'pin' => $pin];
+        }
+    };
+    foreach ($saved ? $promo['slots'] : [] as $slot) {
+        $kind = is_array($slot) ? ($slot['kind'] ?? null) : null;
+        if (!is_string($kind) || !isset(PROMO_KINDS[$kind])) {
+            continue;
+        }
+        $pin = is_string($slot['pin'] ?? null) ? $slot['pin'] : '';
+        if ($kind !== 'series') {
+            $add($kind, true, $pin);
+        } elseif (is_string($slot['section'] ?? null)) {
+            if (isset($sections[$slot['section']])) {
+                $add('series:' . $slot['section'], true, $pin);
+            }
+        } else {
+            // Saved before series had a card each: every section shows.
+            foreach ($sections as $id => $_) {
+                $add('series:' . $id, true, '');
             }
         }
     }
+    // Without saved settings everything shows; once saved, a missing row is hidden.
     foreach (PROMO_KINDS as $kind => $_) {
-        // Without saved settings every kind shows; once saved, a missing kind is hidden.
-        $slots[$kind] ??= ['show' => !is_array($promo['slots'] ?? null), 'order' => $order++, 'pin' => ''];
+        if ($kind === 'series') {
+            foreach ($sections as $id => $_) {
+                $add('series:' . $id, !$saved, '');
+            }
+        } else {
+            $add($kind, !$saved, '');
+        }
     }
-    uasort($slots, static fn ($a, $b) => $a['order'] <=> $b['order']);
+    uasort($rows, static fn ($a, $b) => $a['order'] <=> $b['order']);
     $seconds = $promo['seconds'] ?? 3;
     return [
         'enabled' => ($promo['enabled'] ?? true) !== false,
         'seconds' => is_int($seconds) && $seconds >= 2 && $seconds <= 10 ? $seconds : 3,
-        'slots' => $slots,
+        'slots' => $rows,
+        'sections' => $sections,
         'custom' => array_values(array_filter($promo['custom'] ?? [], 'is_array')),
     ];
+}
+
+/** The label of a form row: a kind, or a series by its section's title. */
+function promoRowLabel(string $key, array $sections): string
+{
+    return str_starts_with($key, 'series:')
+        ? 'سلسلة: ' . ($sections[substr($key, 7)][0] ?? substr($key, 7))
+        : PROMO_KINDS[$key];
 }
 
 function promoText(mixed $value, int $max, string $label, bool $required = false): string
@@ -167,19 +226,33 @@ function changeLibraryPromo(array $content): array
     if (!is_array($posted)) {
         throw new InvalidArgumentException('قيمة الحقل غير صالحة.');
     }
+    $sections = promoSections($content);
+    $keys = array_keys(array_diff_key(PROMO_KINDS, ['series' => true]));
+    foreach ($sections as $id => $_) {
+        $keys[] = 'series:' . $id;
+    }
+    foreach (array_keys($posted) as $key) {
+        if (!in_array($key, $keys, true)) {
+            throw new InvalidArgumentException('قسم غير موجود في بطاقات المكتبة.');
+        }
+    }
     $slots = [];
-    foreach (PROMO_KINDS as $kind => $label) {
-        $row = is_array($posted[$kind] ?? null) ? $posted[$kind] : [];
-        $order = filter_var($row['order'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
+    foreach ($keys as $key) {
+        $label = promoRowLabel($key, $sections);
+        $row = is_array($posted[$key] ?? null) ? $posted[$key] : [];
+        $order = filter_var($row['order'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 999]]);
         if ($order === false) {
-            throw new InvalidArgumentException("ترتيب «{$label}» رقم من ١ إلى ٩٩.");
+            throw new InvalidArgumentException("ترتيب «{$label}» رقم من ١ إلى ٩٩٩.");
         }
         $pin = is_string($row['pin'] ?? null) ? trim($row['pin']) : '';
         if ($pin !== '' && !preg_match('/\A[A-Za-z0-9_.:-]{1,120}\z/', $pin)) {
             throw new InvalidArgumentException("المحتوى المثبت في «{$label}» غير صالح.");
         }
+        $slot = str_starts_with($key, 'series:')
+            ? ['kind' => 'series', 'section' => substr($key, 7), 'pin' => $pin]
+            : ['kind' => $key, 'pin' => $pin];
         if (isset($row['show'])) {
-            $slots[] = ['order' => $order, 'index' => count($slots), 'slot' => array_filter(['kind' => $kind, 'pin' => $pin])];
+            $slots[] = ['order' => $order, 'index' => count($slots), 'slot' => array_filter($slot)];
         }
     }
     usort($slots, static fn ($a, $b) => [$a['order'], $a['index']] <=> [$b['order'], $b['index']]);
