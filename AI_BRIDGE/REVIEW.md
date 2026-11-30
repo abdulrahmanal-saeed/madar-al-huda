@@ -12,7 +12,7 @@ Status: **open**. Content is draft; nothing approved or published.
 - [ ] The English translation (language reviewer).
 
 ### Must verify (owner)
-- [ ] File the HadeethEnc approval email and add its date and sender to the register; confirm its scope matches `docs/hadith/SOURCES_AND_LICENSES.md`.
+- [ ] Keep the HadeethEnc approval email outside the public repository (`P05H-04g`) and record only its date and sender in the register; confirm its scope matches `docs/hadith/SOURCES_AND_LICENSES.md`.
 - [ ] Report to HadeethEnc the cut-off English takhrij and the placeholder word meanings (condition 5).
 
 ### Findings
