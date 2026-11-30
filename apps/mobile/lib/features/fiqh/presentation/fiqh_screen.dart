@@ -10,6 +10,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../hadith/presentation/hadith_screen.dart';
 import '../../library/presentation/managed_content_screen.dart';
 import '../data/fiqh_catalog.dart';
 import '../data/fiqh_reading.dart';
@@ -1071,6 +1072,19 @@ List<Widget> _evidenceLocators(
       SelectableText(
         '${ar ? 'السورة والآيات' : 'Surah and verses'}: '
         '${quran['surah']}:${quran['firstAyah']}–${quran['lastAyah']}',
+      ),
+    if (hadith['hadithStableId'] case final String stableId
+        when stableId.isNotEmpty)
+      Consumer(
+        builder: (context, ref, _) => Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: Key('fiqh-open-hadith-$stableId'),
+            onPressed: () => openHadithById(context, ref, stableId),
+            icon: const Icon(Icons.menu_book_outlined),
+            label: Text(context.l10n.hadithOpenFull),
+          ),
+        ),
       ),
     if (hadith.isNotEmpty) ...[
       Text(

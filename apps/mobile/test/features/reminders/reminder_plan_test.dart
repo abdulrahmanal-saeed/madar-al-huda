@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/features/hadith/domain/hadith_day.dart';
 import 'package:madar_al_huda/features/prayer/domain/iqama.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
@@ -42,6 +43,8 @@ final class TestReminderTexts implements ReminderTexts {
   String get kahfBody => 'kahf body';
   @override
   String get duaTitle => 'dua';
+  @override
+  String get hadithTitle => 'hadith';
   @override
   String get suhoorTitle => 'suhoor';
   @override
@@ -247,6 +250,84 @@ void main() {
     );
     final hours = reminders.map((r) => r.time.hour);
     expect(hours, [3, 6, 9, 12, 15, 18, 21, 0, 3, 6, 9, 12, 15, 18, 21]);
+  });
+
+  group('hadith of the day', () {
+    final ids = [for (var i = 0; i < 42; i++) 'hadeethenc:${66510 + i}'];
+    final titles = {for (final id in ids) id: 'title of $id'};
+
+    List<PlannedReminder> hadithPlan(
+      ReminderSettings settings, {
+      List<String>? hadithIds,
+      Map<String, String>? hadithTitles,
+      int days = 10,
+    }) => planReminders(
+      settings: settings,
+      scheduleOn: _dubai,
+      now: now,
+      texts: TestReminderTexts(),
+      duas: duas,
+      hadithIds: hadithIds ?? ids,
+      hadithTitles: hadithTitles ?? titles,
+      days: days,
+    );
+
+    test('is off until the user opts in', () {
+      expect(hadithPlan(const ReminderSettings()), isEmpty);
+      expect(const ReminderSettings(hadithOfDay: true).anyEnabled, isTrue);
+      expect(
+        ReminderSettings.decode(
+          const ReminderSettings(hadithOfDay: true).encode(),
+        ).hadithOfDay,
+        isTrue,
+      );
+      expect(ReminderSettings.decode('{}').hadithOfDay, isFalse);
+    });
+
+    test('one a day at 08:30, the same hadith the home page shows', () {
+      final reminders = hadithPlan(const ReminderSettings(hadithOfDay: true))
+          .where((r) => r.kind == ReminderKind.hadith)
+          .toList();
+      expect(reminders, hasLength(10));
+      for (final r in reminders) {
+        final day = DateTime(r.time.year, r.time.month, r.time.day);
+        final id = hadithOfTheDay(day, ids)!;
+        expect(r.title, 'hadith');
+        expect(r.body, titles[id]);
+        expect(r.time.hour, 8);
+        expect(r.time.minute, 30);
+        expect(Uri.parse(r.route).path, AppRoutes.hadith);
+        expect(Uri.parse(r.route).queryParameters['open'], id);
+      }
+      // Never the same hadith two days running.
+      for (var i = 1; i < reminders.length; i++) {
+        expect(reminders[i].route, isNot(reminders[i - 1].route));
+      }
+    });
+
+    test('nothing is planned without installed books or a readable title', () {
+      const on = ReminderSettings(hadithOfDay: true);
+      expect(hadithPlan(on, hadithIds: const []), isEmpty);
+      expect(hadithPlan(on, hadithTitles: const {}), isEmpty);
+    });
+
+    test('quiet hours skip it', () {
+      final reminders = hadithPlan(
+        const ReminderSettings(
+          hadithOfDay: true,
+          quietStartMinutes: 8 * 60,
+          quietEndMinutes: 9 * 60,
+        ),
+      );
+      expect(reminders, isEmpty);
+    });
+
+    test('ids stay unique with the other reminders', () {
+      final all = hadithPlan(
+        const ReminderSettings(hadithOfDay: true, dailyDua: true, adhan: true),
+      );
+      expect({for (final r in all) r.id}, hasLength(all.length));
+    });
   });
 
   test('remembrance reminders open their adhkar group', () {

@@ -7,6 +7,8 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../feedback/feedback_screen.dart';
+import '../../fiqh/data/fiqh_catalog.dart';
+import '../../fiqh/presentation/fiqh_screen.dart';
 import '../data/hadith_app_data.dart';
 import '../data/hadith_favorites.dart';
 import '../data/local/hadith_user_store.dart';
@@ -331,6 +333,23 @@ class _RecordBody extends ConsumerWidget {
         if (e.bookId != currentBook && bookTitle.containsKey(e.bookId)) e,
     ];
     final related = ref.watch(hadithRelatedProvider(record.stableId));
+    final narratorId = record.narratorId;
+    final narratorLink = narratorId == null
+        ? null
+        : ref.watch(hadithNarratorLinkProvider(narratorId));
+    // Comparative-fiqh issues whose evidence names this hadith by its stable id.
+    final fiqhIssues =
+        ref.watch(fiqhCatalogProvider).asData?.value?.issues ??
+        const <FiqhRecord>[];
+    final citingFiqh = [
+      for (final issue in fiqhIssues)
+        if (fiqhRecords(issue['evidence']).any(
+          (e) =>
+              fiqhRecord(e['hadithLocator'])['hadithStableId'] ==
+              record.stableId,
+        ))
+          issue,
+    ];
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -368,6 +387,15 @@ class _RecordBody extends ConsumerWidget {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (narratorLink != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        key: const Key('hadith-narrator-link'),
+                        onPressed: () => narratorLink.open(context),
+                        child: Text(narratorLink.label),
+                      ),
+                    ),
                 ],
                 const SizedBox(height: AppSpacing.md),
                 DecoratedBox(
@@ -619,6 +647,30 @@ class _RecordBody extends ConsumerWidget {
                       ],
                     ),
                   ),
+                if (citingFiqh.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithCitedInFiqh,
+                    Icons.balance_outlined,
+                    Column(
+                      children: [
+                        for (final issue in citingFiqh)
+                          ListTile(
+                            key: Key('hadith-fiqh-${issue['id']}'),
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              fiqhText(issue['title'], language == 'ar'),
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => FiqhIssueScreen(issue: issue),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 if (credits.isNotEmpty)
                   Padding(
                     padding: const EdgeInsetsDirectional.only(
@@ -833,21 +885,49 @@ class _Actions extends ConsumerWidget {
               ),
             ),
           ),
-          FilterChip(
-            key: const Key('hadith-memorized'),
-            label: Text(
-              progress.memorization == HadithMemorization.memorized
-                  ? l10n.hadithMemorized
-                  : l10n.hadithMarkMemorized,
-            ),
-            selected: progress.memorization == HadithMemorization.memorized,
+          PopupMenuButton<HadithMemorization>(
+            key: const Key('hadith-memorization-menu'),
+            tooltip: l10n.hadithMemorizeMenu,
+            initialValue: progress.memorization,
             onSelected: (value) => change(
-              (store) => store.setMemorization(
-                record.stableId,
-                value ? HadithMemorization.memorized : HadithMemorization.none,
+              (store) => store.setMemorization(record.stableId, value),
+            ),
+            itemBuilder: (_) => [
+              for (final (state, label) in [
+                (HadithMemorization.none, l10n.hadithMemoNone),
+                (HadithMemorization.planned, l10n.hadithMemoPlanned),
+                (HadithMemorization.learning, l10n.hadithMemoLearning),
+                (HadithMemorization.memorized, l10n.hadithMemoMemorized),
+              ])
+                CheckedPopupMenuItem(
+                  value: state,
+                  checked: progress.memorization == state,
+                  child: Text(label),
+                ),
+            ],
+            child: Chip(
+              avatar: const Icon(Icons.psychology_outlined, size: 18),
+              label: Text(
+                progress.memorization == HadithMemorization.none
+                    ? l10n.hadithMemorizeMenu
+                    : switch (progress.memorization) {
+                        HadithMemorization.planned => l10n.hadithMemoPlanned,
+                        HadithMemorization.learning => l10n.hadithMemoLearning,
+                        _ => l10n.hadithMemorized,
+                      },
               ),
             ),
           ),
+          if (progress.reviewAt != null &&
+              (progress.memorization == HadithMemorization.learning ||
+                  progress.memorization == HadithMemorization.memorized))
+            Text(
+              l10n.hadithNextReview(
+                MaterialLocalizations.of(context)
+                    .formatMediumDate(progress.reviewAt!.toLocal()),
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
         ],
       ),
     );

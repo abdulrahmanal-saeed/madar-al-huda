@@ -97,6 +97,7 @@ function fiqhPublicIssue(array $row): array
             $h=$evidence['hadithLocator'];
             $entry['hadithLocator']=[];
             if (isset($h['collectionSourceId'])) $entry['hadithLocator']['collectionSourceId']=$h['collectionSourceId'];
+            if (isset($h['hadithStableId'])) $entry['hadithLocator']['hadithStableId']=$h['hadithStableId'];
             foreach (['number','book','chapter','editionLocator'] as $key)
                 $entry['hadithLocator'][$key]=fiqhPublicBi($h[$key] ?? null);
         }

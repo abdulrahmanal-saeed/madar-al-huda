@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,6 +15,9 @@ import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../adhkar/data/quran_dua_index.dart';
+import '../../hadith/data/hadith_app_data.dart';
+import '../../hadith/data/hadith_repository.dart';
+import '../../hadith/domain/hadith_day.dart';
 import '../../home/data/daily_duas.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/prayer_schedule.dart';
@@ -86,6 +90,36 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     ref.read(appRouterProvider).go(route);
   }
 
+  /// Titles of the hadiths the next days will show, from the installed books
+  /// only. A day whose hadith cannot be read is left out, never filled in.
+  Future<Map<String, String>> _hadithTitles(
+    List<String> ids,
+    String language,
+  ) async {
+    if (ids.isEmpty) return const {};
+    try {
+      final repository = await ref.read(hadithRepositoryProvider.future);
+      final today = DateTime.now();
+      final titles = <String, String>{};
+      for (var day = 0; day < 33; day++) {
+        final id = hadithOfTheDay(
+          DateTime(today.year, today.month, today.day + day),
+          ids,
+        );
+        if (id == null || titles.containsKey(id)) continue;
+        final record = await repository.hadith(id);
+        if (record == null) continue;
+        final title = record.title.pick(language).isNotEmpty
+            ? record.title.pick(language)
+            : record.text.pick(language);
+        titles[id] = title.length > 140 ? '${title.substring(0, 140)}…' : title;
+      }
+      return titles;
+    } on Object {
+      return const {};
+    }
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -119,6 +153,10 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
       for (final entry in recordings.entries)
         entry.key: entry.value.url.queryParameters['library_media']!,
     };
+    final hadithIds = settings.hadithOfDay
+        ? ref.watch(hadithDayCandidatesProvider).asData?.value ??
+              const <String>[]
+        : const <String>[];
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final signature = [
@@ -134,6 +172,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
       edition != null,
       '$dailyDuas',
       '$sounds',
+      hadithIds.length,
+      hadithIds.join(',').hashCode,
     ].join('|');
     if (signature != _planned) {
       _planned = signature;
@@ -149,6 +189,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
             deviceZone = await worshipAlarms.invokeMethod<String>('zone');
           } catch (_) {}
         }
+        if (!mounted || signature != _planned) return;
+        final hadithTitles = await _hadithTitles(hadithIds, language);
         if (!mounted || signature != _planned) return;
         final reminders = planReminders(
           settings: settings,
@@ -174,6 +216,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
           days: 32,
           iqama: iqama,
           duaIds: dailyDuas.map((dua) => dua.id).toList(),
+          hadithIds: hadithIds,
+          hadithTitles: hadithTitles,
           duaSounds: sounds,
           prayerVerses: edition == null
               ? const []
@@ -387,6 +431,8 @@ class L10nReminderTexts implements ReminderTexts {
   String get kahfBody => l10n.reminderKahfBody;
   @override
   String get duaTitle => l10n.reminderDuaTitle;
+  @override
+  String get hadithTitle => l10n.hadithOfTheDay;
   @override
   String get suhoorTitle => l10n.reminderSuhoorTitle;
   @override

@@ -22,6 +22,20 @@ void main() {
       ),
       AppRoutes.names,
     );
+    // A hadith by its stable id: what an article, a lesson or a shared link
+    // can point to. The app opens it, or says it is not installed.
+    expect(
+      routeForLink(
+        Uri.parse(
+          'https://quran.abdulrahmanalsaeed.com/app/library/hadith?open=hadeethenc%3A5913',
+        ),
+      ),
+      '/library/hadith?open=hadeethenc%3A5913',
+    );
+    expect(
+      appLinkFor('/library/hadith?open=mh%3Anawawi-1').toString(),
+      'https://quran.abdulrahmanalsaeed.com/app/library/hadith?open=mh%3Anawawi-1',
+    );
     // Other hosts, schemes, paths and screens stay out.
     expect(routeForLink(Uri.parse('https://example.com/app/quran')), isNull);
     expect(

@@ -2472,4 +2472,105 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hadithEditorNote => 'Editor\'s note';
+
+  @override
+  String get hadithOfTheDay => 'Hadith of the day';
+
+  @override
+  String get hadithLearningTitle => 'Learning and review';
+
+  @override
+  String hadithDueToday(String countText, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countText hadiths to review today',
+      one: '1 hadith to review today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hadithReviewStart => 'Start review';
+
+  @override
+  String get hadithSectionToMemorize => 'I want to memorize';
+
+  @override
+  String get hadithSectionLearning => 'Memorizing now';
+
+  @override
+  String get hadithSectionMemorized => 'Memorized';
+
+  @override
+  String get hadithSectionRead => 'Recently read';
+
+  @override
+  String get hadithLearningEmpty =>
+      'Nothing here yet. Choose a hadith to memorize from its page.';
+
+  @override
+  String get hadithMemorizeMenu => 'Memorization';
+
+  @override
+  String get hadithMemoNone => 'Not memorizing';
+
+  @override
+  String get hadithMemoPlanned => 'I want to memorize it';
+
+  @override
+  String get hadithMemoLearning => 'I\'m memorizing it';
+
+  @override
+  String get hadithMemoMemorized => 'I have memorized it';
+
+  @override
+  String hadithNextReview(String date) {
+    return 'Next review: $date';
+  }
+
+  @override
+  String get hadithRecallTitle => 'Recall';
+
+  @override
+  String get hadithRecallPrompt =>
+      'Say the hadith from memory, then check yourself.';
+
+  @override
+  String hadithRecallHint(String words) {
+    return 'It begins: $words';
+  }
+
+  @override
+  String get hadithRecallShow => 'Show the hadith';
+
+  @override
+  String get hadithRecallRemembered => 'I remembered it';
+
+  @override
+  String get hadithRecallForgot => 'I need to review it';
+
+  @override
+  String get hadithRecallDone => 'No more reviews today.';
+
+  @override
+  String get hadithRecallNone => 'Nothing is due for review.';
+
+  @override
+  String get hadithNotAvailable =>
+      'This hadith is not available on this device.';
+
+  @override
+  String get hadithOpenFull => 'Open the hadith';
+
+  @override
+  String get hadithCitedInFiqh => 'Cited in comparative fiqh';
+
+  @override
+  String get remindersHadithOfDay => 'Hadith of the day';
+
+  @override
+  String remindersHadithOfDaySubtitle(String time) {
+    return 'A hadith from your installed books at $time';
+  }
 }

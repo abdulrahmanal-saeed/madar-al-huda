@@ -1,5 +1,15 @@
 # Implementation log
 
+## 2026-11-30 — P05H-10, P05H-11 hadith encyclopedia PR 6 (learning and integrations)
+- Branch `ccr-1ed39e4a-7x39w5-learning`, stacked on PR 5 ([#129](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/129)). Status: REVIEW. PR 7 (remaining collections) is **not started**, as the owner asked.
+- **Learning** (`apps/mobile/lib/features/hadith/`): `domain/hadith_day.dart` (deterministic shuffled cycles keyed on the calendar day), `domain/hadith_review.dart` (intervals 1, 3, 7, 14, 30, 60 days), `presentation/hadith_learning.dart` (day card, learning page, recall screen), `HadithProgressStore` gains `readList`, `memorizationList`, `dueForReview`, `recordReview`; `user.sqlite` schema v2 adds review columns (migrations only add).
+- **Reminder:** `ReminderKind.hadith`, off by default, 08:30, opens `/library/hadith?open=<stableId>`; included in first-run "select all".
+- **Integrations:** adhkar button `dhikr-open-hadith`; fiqh evidence button from the new `hadithStableId` locator field (server: `fiqhHadithLocatorValid`, `fiqhPublicIssue`); `openHadithById` helper; deep link `?open=<stableId>` (query kept by `routeForLink`); `hadithNarratorLinkProvider` hook for a future companions module.
+- **Decisions:** a missing or uninstalled hadith never breaks a page (it says "not available"); no quiz questions are shown because none are reviewed; nothing is registered, imported or published live.
+- **Tests:** `hadith_day_review_test.dart`, `hadith_learning_test.dart`, extended user-store, reminder-plan, deep-link and fiqh PHP tests. 529 Flutter tests pass; all PHP tests pass.
+- **Commands run:** `dart format lib test`; `flutter gen-l10n`; `flutter analyze --fatal-infos` (clean); `flutter test` (529 passed); `tool/policy_checks.sh`; every `hosting/tests/*_test.php`.
+- **For articles and lessons:** link to `https://quran.abdulrahmanalsaeed.com/app/library/hadith?open=hadeethenc%3A<id>` or `mh%3A<id>` until an internal-link block type exists.
+
 ## 2026-11-30 — merge of PRs 1–4, HadeethEnc approval, P05H-04 hadith encyclopedia PR 5
 - **Merged to `main`** in order with merge commits, retargeting each PR to `main` after the one before it: #125, #126, #127, #128. CI on `main` passed after each; the website deploy passed; the hosted admin deploy (triggered by #127) passed and the live `?feed=hadith-manifest` answers 404 as designed (no package yet).
 - **HadeethEnc approval:** the owner reported written approval for the requested use. Recorded in `docs/hadith/SOURCES_AND_LICENSES.md` (status Approved, blocker B-HE-1 closed). The email is not in the repository and the assistant did not see it, so the register says so and asks for the evidence to be filed. The seven published conditions still apply.

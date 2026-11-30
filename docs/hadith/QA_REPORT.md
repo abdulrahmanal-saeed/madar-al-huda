@@ -46,6 +46,28 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 6 — learning and integrations (2026-11-30)
+Environment: Flutter 3.50.0, PHP 8.3 CLI. Everything runs on host; no device.
+
+| Check | Result |
+|---|---|
+| `dart format lib test` | No changes |
+| `flutter gen-l10n` | Generated files committed, no diff |
+| `flutter analyze --fatal-infos` | No issues |
+| `flutter test` | 529 passed |
+| `bash tool/policy_checks.sh` | Passed |
+| Every `hosting/tests/*_test.php` | No fatal error or warning (fiqh tests extended for `hadithStableId`) |
+
+Covered:
+- **Hadith of the day** (`hadith_day_review_test.dart`): deterministic and the same on every device for a given day; every hadith appears once before any repeats; never the same hadith two days in a row; independent of the order of ids; adding a book never leaves a day empty; works with no network.
+- **Spaced review:** levels and gaps (1, 3, 7, 14, 30, 60 days), forgetting sends a hadith back to level 0, a due day counts for the whole day, a missing due date is due.
+- **Screens** (`hadith_learning_test.dart`): the day card (opens the hadith, hidden when no book is installed), the learning page (reading list, memorization list, due reviews), the recall screen (show, remembered, forgotten, progress saved), Arabic and English, 320 px wide at 2× text with overflow failing the test.
+- **Progress storage:** user-store tests for reading and memorization lists, review levels, due dates and the schema upgrade (migrations only add columns; favorites and bookmarks are untouched).
+- **Reminder:** an optional daily hadith reminder (off by default) opening `/library/hadith?open=<stableId>`; the plan test checks its time, text and link, and that the first-run "select all" turns it on.
+- **Links between sections:** adhkar «open the hadith» button (`dhikr-open-hadith`) opens an installed hadith by its `hadeethenc:<id>`, falls back to the existing online reader for a HadeethEnc id that is not installed, and otherwise shows "not available" without breaking the page; the fiqh evidence shows `fiqh-open-hadith-<stableId>` when the locator has `hadithStableId` (server validates and publishes the field; PHP tests cover accept/reject); the deep link `https://quran.abdulrahmanalsaeed.com/app/library/hadith?open=<stableId>` maps to the in-app route with its query kept (`deep_links_test.dart`).
+
+Not covered: companions' stories (no module with stable ids exists; only a narrator-link hook that returns nothing today), articles and lessons (no internal-link block type exists; they can use the https link above), quizzes (not built; none will be shown unless a reviewer approves the questions), audio, screenshots, dark mode, TalkBack, notification delivery on a device, and a run with the real Nawawi package on a device.
+
 ## PR 5 — Al-Nawawi's Forty, first collection (2026-11-30)
 Real content from HadeethEnc's official files, as **drafts**. See [the coverage report](../content/hadith/nawawi40/coverage_report.md).
 

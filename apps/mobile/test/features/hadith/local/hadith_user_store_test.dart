@@ -86,6 +86,125 @@ void main() {
     await user.close();
   });
 
+  test(
+    'upgrading from schema 1 keeps every row and adds the review level',
+    () async {
+      final path = '${folder.path}/user.sqlite';
+      // A database exactly as the first release created it.
+      final old = await factory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) async {
+            await hadithUserMigrations.first(db);
+            await db.insert('hadith_user_progress', {
+              'stable_id': 'hadeethenc:5913',
+              'favorite': 1,
+              'bookmarked': 1,
+              'read_status': 'read',
+              'memorization_status': 'learning',
+              'review_at': '2026-12-02T00:00:00.000Z',
+              'updated_at': '2026-11-30T00:00:00.000Z',
+            });
+          },
+        ),
+      );
+      await old.close();
+
+      final user = await HadithUserStore.open(factory, path);
+      final kept = await user.progress('hadeethenc:5913');
+      expect(kept.favorite, isTrue);
+      expect(kept.bookmarked, isTrue);
+      expect(kept.read, HadithReadStatus.read);
+      expect(kept.memorization, HadithMemorization.learning);
+      expect(kept.reviewAt, DateTime.utc(2026, 12, 2));
+      expect(kept.reviewLevel, 0);
+      final db = await factory.openDatabase(path);
+      expect(await db.getVersion(), hadithUserSchemaVersion);
+      await db.close();
+      await user.close();
+    },
+  );
+
+  test('memorizing schedules reviews, and recalling moves them', () async {
+    final user = await open();
+    final day = DateTime(2026, 12, 1, 9);
+    await user.setMemorization('mh:a', HadithMemorization.planned, now: day);
+    expect((await user.progress('mh:a')).reviewAt, isNull);
+    await user.setMemorization('mh:a', HadithMemorization.learning, now: day);
+    var progress = await user.progress('mh:a');
+    expect(progress.reviewAt, DateTime.utc(2026, 12, 2));
+    expect(await user.dueForReview(day), isEmpty);
+    expect(
+      (await user.dueForReview(DateTime(2026, 12, 2, 8))).single.stableId,
+      'mh:a',
+    );
+
+    await user.recordReview(
+      'mh:a',
+      remembered: true,
+      now: DateTime(2026, 12, 2, 8),
+    );
+    progress = await user.progress('mh:a');
+    expect(progress.reviewLevel, 1);
+    expect(progress.reviewAt, DateTime.utc(2026, 12, 5));
+    expect(await user.dueForReview(DateTime(2026, 12, 4)), isEmpty);
+
+    await user.recordReview(
+      'mh:a',
+      remembered: false,
+      now: DateTime(2026, 12, 5, 8),
+    );
+    progress = await user.progress('mh:a');
+    expect(progress.reviewLevel, 0);
+    expect(progress.reviewAt, DateTime.utc(2026, 12, 6));
+    expect(progress.memorization, HadithMemorization.learning);
+
+    // Remembering up the levels ends as memorized, still reviewed later.
+    var at = DateTime(2026, 12, 6);
+    for (var i = 0; i < 6; i++) {
+      await user.recordReview('mh:a', remembered: true, now: at);
+      at = (await user.progress('mh:a')).reviewAt!;
+    }
+    progress = await user.progress('mh:a');
+    expect(progress.memorization, HadithMemorization.memorized);
+    expect(progress.reviewAt, isNotNull);
+
+    // Clearing forgets the schedule.
+    await user.setMemorization('mh:a', HadithMemorization.none, now: at);
+    progress = await user.progress('mh:a');
+    expect(progress.reviewAt, isNull);
+    expect(progress.reviewLevel, 0);
+    await user.close();
+  });
+
+  test('lists by state and the read list', () async {
+    final user = await open();
+    await user.setMemorization('mh:p', HadithMemorization.planned);
+    await user.setMemorization('mh:l', HadithMemorization.learning);
+    await user.setMemorization('mh:m', HadithMemorization.memorized);
+    await user.setRead('mh:r1', HadithReadStatus.read);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await user.setRead('mh:r2', HadithReadStatus.read);
+    await user.setRead('mh:u', HadithReadStatus.unread);
+    expect(
+      (await user.memorizationList({HadithMemorization.planned}))
+          .single
+          .stableId,
+      'mh:p',
+    );
+    expect(
+      (await user.memorizationList({
+        HadithMemorization.learning,
+        HadithMemorization.memorized,
+      })).map((p) => p.stableId).toSet(),
+      {'mh:l', 'mh:m'},
+    );
+    expect(await user.memorizationList({}), isEmpty);
+    expect((await user.readList()).map((p) => p.stableId), ['mh:r2', 'mh:r1']);
+    await user.close();
+  });
+
   test('a corrupt file is set aside, not deleted', () async {
     await File('${folder.path}/user.sqlite').writeAsString('broken' * 100);
     final user = await HadithUserStore.open(

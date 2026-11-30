@@ -4339,6 +4339,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Editor\'s note'**
   String get hadithEditorNote;
+
+  /// Title of the daily hadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith of the day'**
+  String get hadithOfTheDay;
+
+  /// Screen for memorizing and reviewing hadiths.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning and review'**
+  String get hadithLearningTitle;
+
+  /// How many reviews are due.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hadith to review today} other{{countText} hadiths to review today}}'**
+  String hadithDueToday(String countText, int count);
+
+  /// Starts the recall test.
+  ///
+  /// In en, this message translates to:
+  /// **'Start review'**
+  String get hadithReviewStart;
+
+  /// List of hadiths planned for memorizing.
+  ///
+  /// In en, this message translates to:
+  /// **'I want to memorize'**
+  String get hadithSectionToMemorize;
+
+  /// List of hadiths being memorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Memorizing now'**
+  String get hadithSectionLearning;
+
+  /// List of memorized hadiths.
+  ///
+  /// In en, this message translates to:
+  /// **'Memorized'**
+  String get hadithSectionMemorized;
+
+  /// List of hadiths read.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently read'**
+  String get hadithSectionRead;
+
+  /// Empty learning screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here yet. Choose a hadith to memorize from its page.'**
+  String get hadithLearningEmpty;
+
+  /// Menu to set a hadith's memorization state.
+  ///
+  /// In en, this message translates to:
+  /// **'Memorization'**
+  String get hadithMemorizeMenu;
+
+  /// Memorization state.
+  ///
+  /// In en, this message translates to:
+  /// **'Not memorizing'**
+  String get hadithMemoNone;
+
+  /// Memorization state.
+  ///
+  /// In en, this message translates to:
+  /// **'I want to memorize it'**
+  String get hadithMemoPlanned;
+
+  /// Memorization state.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m memorizing it'**
+  String get hadithMemoLearning;
+
+  /// Memorization state.
+  ///
+  /// In en, this message translates to:
+  /// **'I have memorized it'**
+  String get hadithMemoMemorized;
+
+  /// When a hadith is next reviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Next review: {date}'**
+  String hadithNextReview(String date);
+
+  /// Title of the recall test.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall'**
+  String get hadithRecallTitle;
+
+  /// Recall test instruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Say the hadith from memory, then check yourself.'**
+  String get hadithRecallPrompt;
+
+  /// First words as a hint.
+  ///
+  /// In en, this message translates to:
+  /// **'It begins: {words}'**
+  String hadithRecallHint(String words);
+
+  /// Reveals the hidden text.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the hadith'**
+  String get hadithRecallShow;
+
+  /// Self-assessment.
+  ///
+  /// In en, this message translates to:
+  /// **'I remembered it'**
+  String get hadithRecallRemembered;
+
+  /// Self-assessment.
+  ///
+  /// In en, this message translates to:
+  /// **'I need to review it'**
+  String get hadithRecallForgot;
+
+  /// All reviews done.
+  ///
+  /// In en, this message translates to:
+  /// **'No more reviews today.'**
+  String get hadithRecallDone;
+
+  /// No reviews due.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is due for review.'**
+  String get hadithRecallNone;
+
+  /// A link points to a hadith that is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'This hadith is not available on this device.'**
+  String get hadithNotAvailable;
+
+  /// Opens the full hadith from another section.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the hadith'**
+  String get hadithOpenFull;
+
+  /// Fiqh issues that cite this hadith.
+  ///
+  /// In en, this message translates to:
+  /// **'Cited in comparative fiqh'**
+  String get hadithCitedInFiqh;
+
+  /// Reminder setting title.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith of the day'**
+  String get remindersHadithOfDay;
+
+  /// Reminder setting subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A hadith from your installed books at {time}'**
+  String remindersHadithOfDaySubtitle(String time);
 }
 
 class _AppLocalizationsDelegate

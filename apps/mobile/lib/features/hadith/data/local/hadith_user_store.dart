@@ -10,10 +10,13 @@ import 'dart:io';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/hadith_review.dart';
+
 /// User schema steps. Index `i` upgrades from version `i` to `i + 1`.
 /// Steps must preserve every existing row.
 final List<Future<void> Function(DatabaseExecutor)> hadithUserMigrations = [
   _userV1,
+  _userV2,
 ];
 
 int get hadithUserSchemaVersion => hadithUserMigrations.length;
@@ -42,6 +45,12 @@ Future<void> _userV1(DatabaseExecutor db) async {
   }
 }
 
+/// Adds the spaced-review level. Existing rows keep every value.
+Future<void> _userV2(DatabaseExecutor db) => db.execute(
+  'ALTER TABLE hadith_user_progress '
+  'ADD COLUMN review_level INTEGER NOT NULL DEFAULT 0',
+);
+
 enum HadithReadStatus { unread, read }
 
 enum HadithMemorization { none, planned, learning, memorized }
@@ -55,6 +64,7 @@ final class HadithProgress {
     this.memorization = HadithMemorization.none,
     this.lastReadAt,
     this.reviewAt,
+    this.reviewLevel = 0,
   });
 
   final String stableId;
@@ -64,6 +74,9 @@ final class HadithProgress {
   final HadithMemorization memorization;
   final DateTime? lastReadAt;
   final DateTime? reviewAt;
+
+  /// Step of the spaced review (see `hadith_review.dart`).
+  final int reviewLevel;
 }
 
 /// The stable id of a record that came from HadeethEnc.
@@ -92,6 +105,7 @@ abstract interface class HadithProgressStore {
     String stableId,
     HadithMemorization status, {
     DateTime? reviewAt,
+    DateTime? now,
   });
   Future<void> setReadingPosition(
     String bookId,
@@ -101,6 +115,22 @@ abstract interface class HadithProgressStore {
   Future<HadithReadingPosition?> readingPosition(String bookId);
   Future<HadithReadingPosition?> latestReadingPosition();
   Future<int> readCount(Iterable<String> stableIds);
+
+  /// Every hadith marked read, newest first.
+  Future<List<HadithProgress>> readList({int limit});
+
+  /// Hadiths in the given memorization states, soonest review first.
+  Future<List<HadithProgress>> memorizationList(Set<HadithMemorization> states);
+
+  /// Learning or memorized hadiths whose review is due on [now].
+  Future<List<HadithProgress>> dueForReview(DateTime now);
+
+  /// Records the result of recalling [stableId] and schedules the next review.
+  Future<void> recordReview(
+    String stableId, {
+    required bool remembered,
+    DateTime? now,
+  });
 }
 
 class HadithUserStore implements HadithProgressStore {
@@ -224,15 +254,96 @@ class HadithUserStore implements HadithProgressStore {
     }, stamp);
   }
 
+  /// Sets the memorization state. Starting to learn or marking memorized
+  /// schedules a review (tomorrow, or at the level's gap); clearing it
+  /// forgets the schedule.
   @override
   Future<void> setMemorization(
     String stableId,
     HadithMemorization status, {
     DateTime? reviewAt,
-  }) => _upsert(_db, stableId, {
-    'memorization_status': status.name,
-    'review_at': reviewAt?.toUtc().toIso8601String(),
-  }, DateTime.now().toUtc().toIso8601String());
+    DateTime? now,
+  }) {
+    final at = now ?? DateTime.now();
+    final level = status == HadithMemorization.memorized ? 2 : 0;
+    final due = switch (status) {
+      HadithMemorization.none || HadithMemorization.planned => null,
+      HadithMemorization.learning => reviewAt ?? dueAfter(0, at),
+      HadithMemorization.memorized => reviewAt ?? dueAfter(level, at),
+    };
+    return _upsert(_db, stableId, {
+      'memorization_status': status.name,
+      'review_at': due?.toUtc().toIso8601String(),
+      'review_level': level,
+    }, at.toUtc().toIso8601String());
+  }
+
+  @override
+  Future<void> recordReview(
+    String stableId, {
+    required bool remembered,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final current = await progress(stableId);
+    final next = hadithNextReview(
+      level: current.reviewLevel,
+      remembered: remembered,
+      now: at,
+    );
+    await _upsert(_db, stableId, {
+      'memorization_status':
+          next.level >= hadithTopReviewLevel - 1 && remembered
+          ? HadithMemorization.memorized.name
+          : HadithMemorization.learning.name,
+      'review_level': next.level,
+      'review_at': next.due.toUtc().toIso8601String(),
+    }, at.toUtc().toIso8601String());
+  }
+
+  @override
+  Future<List<HadithProgress>> memorizationList(
+    Set<HadithMemorization> states,
+  ) async {
+    if (states.isEmpty) return const [];
+    final rows = await _db.query(
+      'hadith_user_progress',
+      where:
+          'memorization_status IN (${List.filled(states.length, '?').join(',')})',
+      whereArgs: [for (final state in states) state.name],
+      orderBy: 'review_at IS NULL, review_at, updated_at DESC',
+    );
+    return [for (final row in rows) _progress(row)];
+  }
+
+  @override
+  Future<List<HadithProgress>> dueForReview(DateTime now) async {
+    final end = DateTime.utc(
+      now.year,
+      now.month,
+      now.day + 1,
+    ).toIso8601String();
+    final rows = await _db.query(
+      'hadith_user_progress',
+      where:
+          "memorization_status IN ('learning', 'memorized') "
+          'AND review_at IS NOT NULL AND review_at < ?',
+      whereArgs: [end],
+      orderBy: 'review_at',
+    );
+    return [for (final row in rows) _progress(row)];
+  }
+
+  @override
+  Future<List<HadithProgress>> readList({int limit = 200}) async => [
+    for (final row in await _db.query(
+      'hadith_user_progress',
+      where: "read_status = 'read'",
+      orderBy: 'last_read_at DESC',
+      limit: limit,
+    ))
+      _progress(row),
+  ];
 
   @override
   Future<void> setReadingPosition(
@@ -323,6 +434,7 @@ class HadithUserStore implements HadithProgressStore {
     ),
     lastReadAt: DateTime.tryParse('${row['last_read_at'] ?? ''}'),
     reviewAt: DateTime.tryParse('${row['review_at'] ?? ''}'),
+    reviewLevel: (row['review_level'] as int?) ?? 0,
   );
 
   static Future<void> _setFlag(

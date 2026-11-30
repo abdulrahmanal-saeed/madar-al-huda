@@ -312,8 +312,12 @@ function fiqhQuranLocatorValid(mixed $value):bool
 /** Hadith numbering varies by edition; preserve the supplied bibliographic locator verbatim. */
 function fiqhHadithLocatorValid(mixed $value):bool
 {
-    if (!is_array($value)||array_diff(array_keys($value),['collectionSourceId','number','book','chapter','editionLocator'])!==[]
+    if (!is_array($value)||array_diff(array_keys($value),['collectionSourceId','number','book','chapter','editionLocator','hadithStableId'])!==[]
         ||(array_key_exists('collectionSourceId',$value)&&!fiqhStableId($value['collectionSourceId']))) return false;
+    // Optional link to a hadith of the app's hadith encyclopedia, by its stable id (e.g. hadeethenc:5913).
+    // It adds a way to open the hadith; the bibliographic locator above stays the citation.
+    if (array_key_exists('hadithStableId',$value)
+        &&(!is_string($value['hadithStableId'])||preg_match('/^[a-z][a-z0-9]{1,15}:[A-Za-z0-9_.-]{1,64}$/D',$value['hadithStableId'])!==1)) return false;
     foreach (['number','book','chapter','editionLocator'] as $key) {
         if (!array_key_exists($key,$value)) continue;
         if (!is_array($value[$key])||count($value[$key])!==2

@@ -9,6 +9,7 @@ import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart'
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_grade.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
+import 'package:madar_al_huda/features/hadith/domain/hadith_review.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_search_text.dart';
 
 const testBook = HadithBookInfo(
@@ -286,6 +287,10 @@ class FakeProgressStore implements HadithProgressStore {
     bool? bookmarked,
     HadithReadStatus? read,
     HadithMemorization? memorization,
+    DateTime? reviewAt,
+    bool clearReview = false,
+    int? reviewLevel,
+    DateTime? lastReadAt,
   }) {
     final p = _progress[id] ?? HadithProgress(stableId: id);
     return _progress[id] = HadithProgress(
@@ -294,6 +299,9 @@ class FakeProgressStore implements HadithProgressStore {
       bookmarked: bookmarked ?? p.bookmarked,
       read: read ?? p.read,
       memorization: memorization ?? p.memorization,
+      lastReadAt: lastReadAt ?? p.lastReadAt,
+      reviewAt: clearReview ? null : (reviewAt ?? p.reviewAt),
+      reviewLevel: reviewLevel ?? p.reviewLevel,
     );
   }
 
@@ -319,7 +327,7 @@ class FakeProgressStore implements HadithProgressStore {
     HadithReadStatus status, {
     DateTime? at,
   }) async {
-    _edit(stableId, read: status);
+    _edit(stableId, read: status, lastReadAt: at ?? DateTime.now());
   }
 
   @override
@@ -327,9 +335,69 @@ class FakeProgressStore implements HadithProgressStore {
     String stableId,
     HadithMemorization status, {
     DateTime? reviewAt,
+    DateTime? now,
   }) async {
-    _edit(stableId, memorization: status);
+    final at = now ?? DateTime.now();
+    final level = status == HadithMemorization.memorized ? 2 : 0;
+    _edit(
+      stableId,
+      memorization: status,
+      reviewLevel: level,
+      clearReview:
+          status == HadithMemorization.none ||
+          status == HadithMemorization.planned,
+      reviewAt: switch (status) {
+        HadithMemorization.learning => reviewAt ?? dueAfter(0, at),
+        HadithMemorization.memorized => reviewAt ?? dueAfter(level, at),
+        _ => null,
+      },
+    );
   }
+
+  @override
+  Future<void> recordReview(
+    String stableId, {
+    required bool remembered,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final next = hadithNextReview(
+      level: (await progress(stableId)).reviewLevel,
+      remembered: remembered,
+      now: at,
+    );
+    _edit(
+      stableId,
+      memorization: next.level >= hadithTopReviewLevel - 1 && remembered
+          ? HadithMemorization.memorized
+          : HadithMemorization.learning,
+      reviewLevel: next.level,
+      reviewAt: next.due,
+    );
+  }
+
+  @override
+  Future<List<HadithProgress>> memorizationList(
+    Set<HadithMemorization> states,
+  ) async => [
+    for (final p in _progress.values)
+      if (states.contains(p.memorization)) p,
+  ];
+
+  @override
+  Future<List<HadithProgress>> dueForReview(DateTime now) async => [
+    for (final p in _progress.values)
+      if ((p.memorization == HadithMemorization.learning ||
+              p.memorization == HadithMemorization.memorized) &&
+          hadithIsDue(p.reviewAt, now))
+        p,
+  ];
+
+  @override
+  Future<List<HadithProgress>> readList({int limit = 200}) async => [
+    for (final p in _progress.values)
+      if (p.read == HadithReadStatus.read) p,
+  ];
 
   @override
   Future<void> setReadingPosition(
@@ -421,4 +489,14 @@ HadithManifestEntry listing({
   sha256: 'a' * 64,
   url: Uri.parse('https://example.test/p.pkg'),
   title: const LocalizedText(ar: 'كتاب اختبار', en: 'Test Book'),
+);
+
+/// [base] with a narrator id, as an installed record can carry.
+HadithRecord withNarrator(HadithRecord base) => HadithRecord(
+  stableId: base.stableId,
+  packageId: base.packageId,
+  title: base.title,
+  text: base.text,
+  narratorId: 'companion:abu-hurayra',
+  narrator: const LocalizedText(ar: 'راو', en: 'A narrator'),
 );

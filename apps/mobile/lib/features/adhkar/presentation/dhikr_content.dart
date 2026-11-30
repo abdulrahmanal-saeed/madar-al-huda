@@ -6,6 +6,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../hadith/data/hadeeth_enc.dart';
+import '../../hadith/presentation/hadith_screen.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../quran/presentation/basmala_line.dart';
 import '../../quran/presentation/quran_meaning_view.dart';
@@ -147,6 +148,17 @@ class DhikrContent extends ConsumerWidget {
               child: Text(
                 source.inLanguage(context.adhkarLanguage),
                 style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (hadith != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('dhikr-open-hadith'),
+                onPressed: () =>
+                    openHadithById(context, ref, 'hadeethenc:$hadith'),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: Text(l10n.hadithOpenFull),
               ),
             ),
           // The book reference stays (part of the narration); the publisher

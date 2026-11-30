@@ -1,5 +1,27 @@
 # Independent review
 
+## P05H-10 / P05H-11 review checklist (learning and integrations, PR 6)
+
+Status: **open**.
+
+### Must verify
+- [ ] Hadith of the day shows only installed, published hadiths, and is the same on two devices on the same day (`domain/hadith_day.dart`).
+- [ ] Review gaps and forgetting behave as described in `domain/hadith_review.dart`; user progress survives removing a package.
+- [ ] The reminder is off by default and its link opens the right hadith (`reminder_plan.dart`).
+- [ ] A removed or uninstalled hadith never crashes the adhkar, fiqh or deep-link paths.
+- [ ] `hadithStableId` in the fiqh evidence locator is validated server-side and does not accept free text.
+- [ ] No quiz or memorization question is shown without reviewer approval (none exist yet).
+- [ ] On a device: notification delivery, RTL/LTR, light/dark, TalkBack, large text on the day card, learning page and recall screen.
+
+### Known gaps
+- No companions' stories link (no stable-id module); only a hook.
+- Articles and lessons can only use the https app link.
+
+### Findings
+_None yet._
+
+---
+
 ## P05H-04 review checklist (Nawawi's Forty, PR 5)
 
 Status: **open**. Content is draft; nothing approved or published.

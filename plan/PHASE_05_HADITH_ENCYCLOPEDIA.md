@@ -24,7 +24,7 @@
 | PR 3 | Admin & MCP tools | P05H-05, P05H-06 | `REVIEW` |
 | PR 4 | Mobile encyclopedia & search | P05H-07, P05H-08 | `REVIEW` |
 | PR 5 | First collection (Nawawi 40) | P05H-04 | `REVIEW` (drafts ready; scholarly review pending) |
-| PR 6 | Learning & integrations | P05H-10, P05H-11 | `TODO` |
+| PR 6 | Learning & integrations | P05H-10, P05H-11 | `REVIEW` (companions link and quizzes not done) |
 | PR 7 | Remaining collections & release readiness | P05H-04, P05H-12, P05H-13 | `TODO` |
 
 ## Detailed tasks & acceptance criteria

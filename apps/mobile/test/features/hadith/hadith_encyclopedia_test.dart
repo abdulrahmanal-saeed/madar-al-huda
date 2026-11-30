@@ -236,7 +236,9 @@ void main() {
       await openFirstHadith(tester);
       await tester.tap(find.byKey(const Key('hadith-read')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('hadith-memorized')));
+      await tester.tap(find.byKey(const Key('hadith-memorization-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I have memorized it'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-bookmark')));
       await tester.pumpAndSettle();
@@ -246,6 +248,8 @@ void main() {
       expect(saved.bookmarked, isTrue);
       expect(find.text('Read'), findsOneWidget);
       expect(find.text('Memorized'), findsOneWidget);
+      // A memorized hadith is reviewed again later, not never.
+      expect(saved.reviewAt, isNotNull);
     });
 
     testWidgets('the book page shows progress and continues where it stopped', (
@@ -299,13 +303,13 @@ void main() {
     });
 
     testWidgets('a hadith that is missing says so', (tester) async {
+      // Removed before the app starts, so no screen has it cached.
+      final removed = testRecords.remove('mh:sparse');
+      addTearDown(() => testRecords['mh:sparse'] = removed!);
       await pumpHadith(tester);
       await openBook(tester);
       await tester.tap(find.text('All hadiths'));
       await tester.pumpAndSettle();
-      testRecords
-          .remove('mh:sparse')
-          ?.also((r) => addTearDown(() => testRecords['mh:sparse'] = r));
       await tester.tap(find.byKey(const Key('hadith-entry-3')));
       await tester.pumpAndSettle();
       expect(
@@ -339,8 +343,4 @@ void main() {
       expect(find.text('First text about intention'), findsNothing);
     });
   });
-}
-
-extension<T> on T {
-  void also(void Function(T value) block) => block(this);
 }

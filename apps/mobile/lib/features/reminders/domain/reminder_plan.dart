@@ -2,6 +2,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../hadith/domain/hadith_day.dart';
 import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../ramadan/domain/ramadan.dart' show imsakMinutes;
@@ -18,6 +19,7 @@ enum ReminderKind {
   bedtime,
   kahf,
   dailyDua,
+  hadith,
   dua,
   suhoor,
   iftar,
@@ -65,6 +67,7 @@ abstract interface class ReminderTexts {
   String get kahfTitle;
   String get kahfBody;
   String get duaTitle;
+  String get hadithTitle;
   String get suhoorTitle;
   String get suhoorBody;
   String get iftarTitle;
@@ -125,6 +128,8 @@ List<PlannedReminder> planReminders({
   required ReminderTexts texts,
   List<ReminderDua> duas = const [],
   List<String> duaIds = const [],
+  List<String> hadithIds = const [],
+  Map<String, String> hadithTitles = const {},
   Map<String, String> duaSounds = const {},
   List<ReminderDua> prayerVerses = const [],
   IqamaOffsets? iqama,
@@ -356,6 +361,23 @@ List<PlannedReminder> planReminders({
         duaRoute(selection),
         sound: duaSound(selection),
       );
+    }
+    if (settings.hadithOfDay &&
+        hadithIds.isNotEmpty &&
+        !_quiet(8 * 60 + 30, settings)) {
+      // The same hadith the home page shows for this day.
+      final id = hadithOfTheDay(date, hadithIds);
+      final title = id == null ? null : hadithTitles[id];
+      if (id != null && title != null && title.isNotEmpty) {
+        add(
+          38,
+          clock(8 * 60 + 30),
+          ReminderKind.hadith,
+          texts.hadithTitle,
+          title,
+          Uri(path: AppRoutes.hadith, queryParameters: {'open': id}).toString(),
+        );
+      }
     }
     final duaInterval = settings.duaEveryHours;
     if (duaInterval > 0 && duas.isNotEmpty) {

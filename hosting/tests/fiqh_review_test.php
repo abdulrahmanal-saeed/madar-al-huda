@@ -129,7 +129,7 @@ $noLinks=$issue;
 $noLinks['evidence'][0]=['id'=>'e1','type'=>'quran','text'=>$bi,'explanation'=>$bi,'reference'=>$bi,
     'quranLocator'=>['surah'=>1,'firstAyah'=>1,'lastAyah'=>1]];
 $noLinks['evidence'][]=['id'=>'e2','type'=>'hadith','text'=>$bi,'explanation'=>$bi,'reference'=>$bi,
-    'grading'=>$bi,'gradingAttribution'=>$bi,'hadithLocator'=>['book'=>$bi,'number'=>$bi,'editionLocator'=>$bi]];
+    'grading'=>$bi,'gradingAttribution'=>$bi,'hadithLocator'=>['book'=>$bi,'number'=>$bi,'editionLocator'=>$bi,'hadithStableId'=>'hadeethenc:5913']];
 foreach (FIQH_SCHOOLS as $school) unset($noLinks['positions'][$school]['sourceReferences']);
 fiqhSaveDraft($db,$noLinks,5,'user:2');
 frCheck(fiqhDraftValidationErrors(fiqhLatestRevision($db,'synthetic'))===[],'source links optional');
@@ -139,6 +139,7 @@ frCheck($noLinkPublic['issues'][0]['revision']===6,'source-free publication visi
 frCheck($noLinkPublic['issues'][0]['positions']['hanafi']['sourceReferences']===[],'empty references projection');
 frCheck($noLinkPublic['issues'][0]['evidence'][0]['sourceIds']===[],'empty evidence links projection');
 frCheck(!isset($noLinkPublic['issues'][0]['evidence'][1]['hadithLocator']['collectionSourceId']),'hadith without library link');
+frCheck(($noLinkPublic['issues'][0]['evidence'][1]['hadithLocator']['hadithStableId'] ?? null)==='hadeethenc:5913','the hadith stable id reaches the public feed');
 frCheck(is_string(fiqhWebPage($noLinkPublic,'ar','synthetic')),'source-free web page');
 $minimal=array_intersect_key($noLinks,array_flip(['id','number','slug','categoryId','title','summary','introduction','scope','scholarlySummary']));
 fiqhSaveDraft($db,$minimal,6,'user:2');
