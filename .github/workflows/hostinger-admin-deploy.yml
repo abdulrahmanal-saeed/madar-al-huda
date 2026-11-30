@@ -64,6 +64,7 @@ jobs:
           php hosting/tests/hadith_package_test.php
           php hosting/tests/hadith_agent_test.php
           php hosting/tests/hadith_admin_test.php
+          php hosting/tests/hadith_nawawi_test.php
           tar -czf "$RUNNER_TEMP/fiqh-migration.tar.gz" hosting/fiqh-production.php hosting/fiqh-stage.php hosting/admin/fiqh-model.php hosting/admin/fiqh-storage.php hosting/admin/fiqh-metadata.php hosting/admin/fiqh-review.php docs/content/fiqh/seed.json
           php -l hosting/web/privacy/index.php
           python3 hosting/prepare_site.py "$RUNNER_TEMP/madar-web"

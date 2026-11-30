@@ -11,7 +11,8 @@
 | Recitation | Maher Al-Muaiqly | Pending | Owner/provider, stream rights, background mode, caching/download |
 | Recitation | Mahmoud Ali Al-Banna | Pending | Owner/provider, stream rights, cache duration |
 | Recitation | Islam Sobhi | Pending | Owner/provider, stream rights, cache duration |
-| Hadith | HadeethEnc / other licensed corpus | Pending — see [hadith/SOURCES_AND_LICENSES.md](hadith/SOURCES_AND_LICENSES.md) | Text/translation rights, exact grading citations and updates; written confirmation of offline scope |
+| Hadith | HadeethEnc | Approved for offline packaging in the app (owner-reported written approval, 2026-11-30); content still needs scholarly review — see [hadith/SOURCES_AND_LICENSES.md](hadith/SOURCES_AND_LICENSES.md) | File the approval email; keep the publisher's conditions (no modification, credit, version) |
+| Hadith | Other sources (Riyad as-Salihin, Sunnah.com, Dorar, Shamela, printed editions) | Not cleared | Per-source terms; see the hadith register |
 | Adhkar and supplications | HadeethEnc, Hisn al-Muslim, Tanzil and QuranEnc | Editorial draft, versions and links verified | Verify digital reuse rights for the Hisn edition and translation before bundling. Review wording, variants, counts and language before publication under D-21. |
 | Fiqh | Authoritative works per Sunni madhhab | Pending | Editions/rights and approved scholarly review |
 | Prayer times | Local calculation with verified parameters | Technical validation pending | UAE/Egypt official comparison fixtures |
