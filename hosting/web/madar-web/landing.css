@@ -37,6 +37,9 @@ h1, h2 { font-family: var(--madar-display); }
 .hero h1 em { color: var(--madar-coral); font-style: normal; }
 .hero-description { color: #d9cfe5; max-inline-size: 26rem; margin-block: 1.55rem 1.9rem; font-size: clamp(1.08rem, 1.8vw, 1.32rem); line-height: 1.75; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.hero-more { margin: .9rem 0 0; }
+.hero-more a { color: var(--madar-light); opacity: .85; text-decoration: underline; text-underline-offset: .25em; }
+.hero-more a:hover { opacity: 1; }
 .button { display: inline-flex; min-block-size: 3.2rem; align-items: center; justify-content: center; gap: .65rem; padding: .55rem 1rem; border: 1px solid transparent; border-radius: .7rem; font-weight: 700; }
 .button-accent { background: var(--madar-coral); color: var(--madar-coral-ink); }
 .button-accent:hover { background: #ffa28d; }
