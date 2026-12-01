@@ -52,6 +52,10 @@ jobs:
         working-directory: docs/content/hadith/collections
         run: python3 -m unittest -v test_match_book
 
+      - name: Riyad as-Salihin extraction engine (invented pages only)
+        working-directory: docs/content/hadith/riyad
+        run: python3 -m unittest -v test_riyad
+
       - name: Verify RLS architecture blueprint (static contract only)
         run: python3 docs/architecture/check_schema_contract.py
 

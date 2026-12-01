@@ -309,6 +309,13 @@ def build_records(ed, ar, en):
     groups, order, per_entry = {}, [], []
     for entry in sorted(ed["entries"], key=lambda e: e["order"]):
         status, hid, reasons = compare(entry, rows, index_strict, index_format, index_search)
+        if status == MISSING and entry.get("matchText"):
+            # The edition's text adds the narrator and the takhrij around the quoted words. The quoted
+            # words alone can show a candidate, never a link: a reviewer decides if it is the same narration.
+            probe = dict(entry, text=entry["matchText"])
+            probe_status, probe_id, _ = compare(probe, rows, index_strict, index_format, index_search)
+            if probe_status in (EXACT, FORMATTING) and probe_id:
+                status, hid, reasons = REVIEW, probe_id, ["the quoted words equal a HadeethEnc record; the edition adds more around them, so a reviewer confirms it is the same narration"]
         supplement = None
         if status == EXACT:
             diffs = metadata_differs(entry, rows[hid], en_rows.get(hid, {}))
@@ -366,14 +373,25 @@ def build_records(ed, ar, en):
                      "sourceId": prov.get("gradings", {}).get("sourceId", text_src)} for g in first.get("gradings", [])]
         if a and not gradings and (clean(a.get("grade")) or clean(b.get("grade"))):
             gradings = [{"grade": {"ar": clean(a.get("grade")), "en": clean(b.get("grade"))}, "sourceId": "hadeethenc"}]
+        # Several appearances of one narration: every appearance's own benefits and words are kept (union, in order).
+        def union(field):
+            seen_items, merged_items = set(), []
+            for appearance in group["entries"]:
+                for item in appearance.get(field, []):
+                    key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                    if key not in seen_items:
+                        seen_items.add(key)
+                        merged_items.append(item)
+            return merged_items
+
         benefits = [{"text": {"ar": clean(x.get("ar")), "en": clean(x.get("en"))}, "sourceId": prov.get("benefits", {}).get("sourceId", text_src)}
-                    for x in first.get("benefits", [])]
+                    for x in union("benefits")]
         if a and not benefits:
             # One item per line and per language: equal counts do not prove the lines correspond.
             benefits = ([{"text": {"ar": x, "en": ""}, "sourceId": "hadeethenc"} for x in lines(a.get("benefits"))]
                         + [{"text": {"ar": "", "en": y}, "sourceId": "hadeethenc"} for y in lines(b.get("benefits"))])
         words = [{"word": w["word"], "meaning": {"ar": clean(w.get("meaning", {}).get("ar")), "en": clean(w.get("meaning", {}).get("en"))},
-                  "sourceId": prov.get("explanation", {}).get("sourceId", text_src)} for w in first.get("words", [])]
+                  "sourceId": prov.get("explanation", {}).get("sourceId", text_src)} for w in union("words")]
         if a and not words:
             for line in lines(a.get("word_meanings")):
                 head, sep, tail = line.partition(":")
@@ -399,6 +417,9 @@ def build_records(ed, ar, en):
                          "text": {"ar": e["text"].strip() if strict_key(e["text"]) != strict_key(first["text"]) else "", "en": ""}}
                         for e in group["entries"]],
         }
+        note = next((e["editorNote"] for e in group["entries"] if e.get("editorNote")), None)
+        if note:
+            record["editorNote"] = {"ar": clean(note.get("ar")), "en": clean(note.get("en"))}
         if not record["narrator"]["id"]:
             del record["narrator"]["id"]
             record["narrator"]["id"] = None

@@ -1,0 +1,32 @@
+# Riyad as-Salihin — extraction engine
+
+**Tasks:** `P05H-04h` · **Source:** the encyclopedia at https://riyadh.islamenc.com (Arabic and English), used under the management's approval recorded in [SOURCES_AND_LICENSES.md](../../../hadith/SOURCES_AND_LICENSES.md). **Nothing extracted is committed here**: the pages, the parsed data and the import files live in private storage outside the repository (see [PRIVATE_CONTENT.md](../../../hadith/PRIVATE_CONTENT.md)). This folder holds code, tests (invented pages only) and the facts about the source.
+
+## Pipeline
+| Step | Tool | Output (private) |
+|---|---|---|
+| 1. Discover | `riyad_fetch.py discover --out <private>` | the table of contents in both languages; the number of pages is **read from it**, never fixed in code |
+| 2. Fetch | `riyad_fetch.py fetch --out <private> --pages 5,120,370` (three different chapters first), then `--all` | `raw/<lang>/page-N.html` byte for byte, `checkpoint.json` (SHA-256, time), `failures.jsonl` |
+| 3. Parse | `riyad_parse.py --work <private>` | `parsed/<lang>/page-N.json` and `structure_report.json` (counts and labels only) |
+| 4. Edition | `riyad_edition.py --work <private> --out <private>/riyad-edition.json --report alignment_report.json` | the edition file for `collections/match_book.py`, and an alignment report (numbers only) |
+| 5. Import files | `collections/match_book.py build --edition … --private-dir <private>` | files of ≤ 200 items and ≤ 4 MiB, a manifest, source records |
+| 6. Import | the dashboard («موسوعة الحديث النبوي» → import): preview, then save as drafts | drafts; review and publication are separate human steps |
+
+## Politeness and limits (enforced and tested)
+One request at a time, at least 1.5 s apart; an identifying User-Agent; `robots.txt` obeyed; timeouts; retries with back-off for network errors and 5xx only; **HTTP 401, 403, 429 and 451 stop the run** (one wait for a `Retry-After` of at most 120 s, then stop) and nothing is done to get around a restriction; a checkpoint after every page so a run resumes; failures logged; raw pages refuse to be written under a git-tracked path.
+
+## What the pages look like (read from the site, not assumed)
+A chapter page holds, in order: the chapter title (`h1.title`, «N ــ باب …»); an introduction with Quran verses (`span.c2`/`c4`) and their references (`span.c5`, «[البينة: 5]»); «هداية الآيات»; then each hadith as a paragraph `p.special` labelled **«local/global»** in Arabic and «global/local» in English (the local number counts from 1 in the chapter, the global one runs through the book); after it, wording variants («وفي رواية …»), unlabeled notes, and the sections «غريب الحديث» (words), «هداية الحديث / الأحاديث» (guidance), «فائدة» (benefits). A hadith that the book repeats in another chapter is explained again there with that chapter's own words and guidance. Main-book headings («كتاب …») appear in the table of contents.
+
+## How it is read (and what it refuses to guess)
+- **Narrator**: read only from the opening formula «وعن X رضي الله عنه» / "X (may Allah be pleased with him)"; otherwise empty. No narrator id is invented: the app links narrators to companions' pages only by verified stable ids (`P05H-11a`).
+- **Takhrij**: the text after the last quoted words, and only when it opens like an attribution («رواه», «متفق», «أخرجه»…, "Narrated", "Agreed upon"…); anything else stays in the hadith text so nothing is lost or mislabelled.
+- **Grades**: not read out of free text. Statements such as «إسناده صحيح» stay in the takhrij; structured gradings stay empty until a reviewer adds them.
+- **Quran references**: read from the site's markers and checked against the surah list and verse counts of the repository's Quran data (`surahs.json`, from `hosting/admin/quran-surahs.php`). One that cannot be read is reported, not guessed.
+- **Words**: «word: meaning» lines; Arabic and English items are kept as **separate items** because their counts and order differ.
+- **Shared sections**: a plural label («هداية الأحاديث») after a run of hadiths is attached to every hadith of the run, with a labelled editorial note; a singular label after a run goes to the last hadith and is counted as ambiguous in the report.
+- **Arabic ↔ English alignment** is by the printed global number, checked: a different chapter number or count, an English number not in the Arabic page, or an Arabic number without an English counterpart is **listed and the English of that hadith is left out**, never paired by position.
+- **HadeethEnc**: only the quoted words are compared with HadeethEnc's records, and a match makes a *candidate for the reviewer* (`needs_review`), never a link or a merge.
+
+## Tests
+`python3 -m unittest -v test_riyad` (from this folder; invented pages only): block parser, section and label handling, numbering in both orders, narrator and takhrij rules, references, polite fetching (retry, restrictions, robots, spacing, resume, private path), table-of-contents reading in both languages, alignment, book headings, provenance.

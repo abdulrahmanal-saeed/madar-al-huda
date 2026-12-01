@@ -234,6 +234,36 @@ class Repeats(Base):
         self.assertEqual(len(hadiths[0]["entries"]), 2)
 
 
+class Appearances(Base):
+    def test_repeated_narrations_keep_every_appearances_benefits_and_words(self):
+        same = "نص حديث يتكرر ومعه فوائد مختلفة لكل باب"
+        ed = edition(entries=[
+            {"number": "1", "chapterId": "c1a", "order": 1, "text": same, "benefits": [{"ar": "فائدة الباب الأول", "en": ""}], "words": [{"word": "كلمة", "meaning": {"ar": "معنى", "en": ""}}]},
+            {"number": "2", "chapterId": "c2", "order": 2, "text": same, "benefits": [{"ar": "فائدة الباب الثاني", "en": ""}, {"ar": "فائدة الباب الأول", "en": ""}]},
+        ])
+        items, _, _ = self.build(ed)
+        record = [i["record"] for i in items if i["kind"] == "hadith"][0]
+        self.assertEqual([b["text"]["ar"] for b in record["benefits"]], ["فائدة الباب الأول", "فائدة الباب الثاني"])
+        self.assertEqual(len(record["words"]), 1)
+        self.assertEqual(len(record["entries"]), 2)
+
+    def test_the_editor_note_travels(self):
+        ed = edition(entries=[{"number": "1", "chapterId": "c2", "order": 1, "text": "نص بملاحظة تحريرية", "editorNote": {"ar": "ملاحظة", "en": "Note"}}])
+        items, _, _ = self.build(ed)
+        record = [i["record"] for i in items if i["kind"] == "hadith"][0]
+        self.assertEqual(record["editorNote"], {"ar": "ملاحظة", "en": "Note"})
+
+    def test_quoted_words_alone_give_a_candidate_never_a_link(self):
+        matn = "نصُّ حديثٍ تجريبي أول طويل بما يكفي"
+        ed = edition(entries=[{"number": "1", "chapterId": "c2", "order": 1, "text": "وعن أبي هريرة رضي الله عنه قال: «" + matn + "». رواه مسلم.", "matchText": matn}])
+        items, report, _ = self.build(ed)
+        entry = report["perEntry"][0]
+        self.assertEqual(entry["status"], "needs_review")
+        self.assertEqual(entry["candidateId"], "1")
+        record = [i["record"] for i in items if i["kind"] == "hadith"][0]
+        self.assertTrue(record["stableId"].startswith("mh:"))
+
+
 class Limits(Base):
     def test_files_stay_within_200_items_and_4_mib(self):
         entries = [{"number": str(i), "chapterId": "c2", "order": i, "text": f"نص تجريبي رقم {i} " + "كلمة " * 12} for i in range(1, 451)]
