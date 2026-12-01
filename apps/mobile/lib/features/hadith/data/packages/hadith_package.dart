@@ -8,6 +8,7 @@
 library;
 
 import '../../domain/hadith_records.dart';
+import '../../domain/quran_verse_counts.dart';
 
 const hadithPackageSchemaVersion = 1;
 
@@ -47,6 +48,32 @@ String _string(Object? value, String where, {bool required = false}) {
   if (required && text.isEmpty) _fail('$where: required');
   if (text.length > 200000) _fail('$where: too long');
   return text;
+}
+
+/// Verse ranges: [{surah 1–114, from, to}], at most 50. A package written before
+/// this field existed has none.
+List<HadithQuranRef> _quranRefs(Object? value, String where) {
+  if (value == null) return const [];
+  if (value is! List || value.length > 50) _fail('$where: at most 50 ranges');
+  return [
+    for (final (i, item) in value.indexed)
+      () {
+        final row = _map(item, '$where[$i]');
+        final surah = row['surah'];
+        final from = row['from'];
+        final to = row['to'] ?? from;
+        if (surah is! int || from is! int || to is! int) {
+          _fail('$where[$i]: whole numbers');
+        }
+        if (surah < 1 || surah > 114 || from < 1 || to < from) {
+          _fail('$where[$i]: out of range');
+        }
+        if (to > verseCountOf(surah)) {
+          _fail('$where[$i]: surah $surah has ${verseCountOf(surah)} verses');
+        }
+        return HadithQuranRef(surah: surah, from: from, to: to);
+      }(),
+  ];
 }
 
 String? _optionalId(Object? value, String where) {
@@ -291,6 +318,7 @@ final class HadithPackage {
         title: _text(row['title'], '$where.title'),
         description: _text(row['description'], '$where.description'),
         intro: _text(row['intro'], '$where.intro'),
+        quranRefs: _quranRefs(row['quranRefs'], '$where.quranRefs'),
         sortOrder: _int(row['sortOrder'], '$where.sortOrder'),
       );
       if (chapter.title.isEmpty) _fail('$where.title: required');

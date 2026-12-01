@@ -4016,6 +4016,18 @@ abstract class AppLocalizations {
   /// **'Continue reading'**
   String get hadithContinueReading;
 
+  /// Heading for the Quran verses a chapter's introduction refers to.
+  ///
+  /// In en, this message translates to:
+  /// **'Verses mentioned'**
+  String get hadithChapterVerses;
+
+  /// A verse range, e.g. Al-Baqarah 255 or 255-257. The count is the number of verses.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{surah} {range}} other{{surah} {range}}}'**
+  String hadithVerseRef(int count, String surah, String range);
+
   /// Heading for a book's chapters.
   ///
   /// In en, this message translates to:

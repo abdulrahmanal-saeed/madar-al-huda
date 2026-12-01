@@ -6,6 +6,7 @@ import 'package:madar_al_huda/features/hadith/data/hadith_app_data.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_favorites.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
+import 'package:madar_al_huda/features/quran/presentation/mushaf_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
@@ -106,6 +107,56 @@ void main() {
       expect(find.byKey(const Key('hadith-entry-1')), findsNothing);
       // A hadith without a title shows the start of its text.
       expect(find.text('نص مختصر'), findsOneWidget);
+    });
+
+    testWidgets('a chapter shows its introduction, verses and guidance', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-chapter-ch2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-chapter-header')), findsOneWidget);
+      expect(find.text('Intro of the sub chapter'), findsOneWidget);
+      expect(find.text('Verses mentioned'), findsOneWidget);
+      expect(find.byKey(const Key('hadith-verse-2-255')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-verse-1-1')), findsOneWidget);
+      expect(find.text('Guidance from the verses'), findsOneWidget);
+      // The hadiths still follow the header.
+      expect(find.byKey(const Key('hadith-entry-3')), findsOneWidget);
+    });
+
+    testWidgets('a verse chip opens the Quran at that verse and back returns', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-chapter-ch2')));
+      await tester.pumpAndSettle();
+      expect(find.byType(MushafScreen), findsNothing);
+
+      await tester.tap(find.byKey(const Key('hadith-verse-2-255')));
+      await tester.pumpAndSettle();
+      final reader = tester.widget<MushafScreen>(find.byType(MushafScreen));
+      expect(reader.initialVerse?.surah, 2);
+      expect(reader.initialVerse?.ayah, 255);
+
+      // Back goes to the hadith chapter, not out of the encyclopedia.
+      await tester.binding.handlePopRoute(); // the system back button
+      await tester.pumpAndSettle();
+      expect(find.byType(MushafScreen), findsNothing);
+      expect(find.byKey(const Key('hadith-chapter-header')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-entry-3')), findsOneWidget);
+    });
+
+    testWidgets('a chapter without an introduction has no header', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-chapter-ch1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-chapter-header')), findsNothing);
     });
   });
 
@@ -262,9 +313,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-read')));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.binding.handlePopRoute(); // the system back button
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.binding.handlePopRoute(); // the system back button
       await tester.pumpAndSettle();
       expect(find.text('1 of 3 read'), findsOneWidget);
       await tester.tap(find.byKey(const Key('hadith-book-continue')));

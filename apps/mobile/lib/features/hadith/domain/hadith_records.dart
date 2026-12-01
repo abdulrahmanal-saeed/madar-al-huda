@@ -85,6 +85,25 @@ final class HadithBookInfo {
   final int chapterCount;
 }
 
+/// A verse range a chapter's introduction refers to.
+final class HadithQuranRef {
+  const HadithQuranRef({required this.surah, required this.from, int? to})
+    : to = to ?? from;
+  final int surah;
+  final int from;
+  final int to;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HadithQuranRef &&
+      other.surah == surah &&
+      other.from == from &&
+      other.to == to;
+
+  @override
+  int get hashCode => Object.hash(surah, from, to);
+}
+
 final class HadithChapterInfo {
   const HadithChapterInfo({
     required this.id,
@@ -93,6 +112,7 @@ final class HadithChapterInfo {
     this.parentId,
     this.description = LocalizedText.empty,
     this.intro = LocalizedText.empty,
+    this.quranRefs = const [],
     this.sortOrder = 0,
   });
 
@@ -101,6 +121,9 @@ final class HadithChapterInfo {
   final String? parentId;
   final LocalizedText title;
   final LocalizedText description;
+
+  /// Verses the introduction refers to, read from the source's own markers.
+  final List<HadithQuranRef> quranRefs;
 
   /// Introductory verses or text of the chapter, when a licensed source has it.
   final LocalizedText intro;

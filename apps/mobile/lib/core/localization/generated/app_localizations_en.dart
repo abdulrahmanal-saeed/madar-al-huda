@@ -2264,6 +2264,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hadithContinueReading => 'Continue reading';
 
   @override
+  String get hadithChapterVerses => 'Verses mentioned';
+
+  @override
+  String hadithVerseRef(int count, String surah, String range) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$surah $range',
+      one: '$surah $range',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get hadithChaptersTitle => 'Chapters';
 
   @override
