@@ -84,6 +84,17 @@ Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihi
 
 **Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
 
+## PR 8 — SunnahSource import adapter (2026-12-01)
+Environment: Linux container, Python 3.13. **No call was made to the real API** (its endpoint, authentication and schema were never published or supplied), so the real data structure has **not** been studied.
+
+| Check | Result |
+|---|---|
+| `python3 -m unittest -v test_sunnahsource` (invented in-memory server) | 23 tests pass: key scope per book, three authentication styles, request spacing, stop on 401/403/429/451 without retry, one honoured `Retry-After`, back-off for 5xx/network errors, keys redacted from errors/checkpoints/raw files, host allow-list and https only, env-file permission and in-repository refusal, pagination + checkpoint + resume, wrong mapping reported, `verify` counts/gaps/duplicates (no wording), full download refused without `SUNNAHSOURCE_TERMS_REF`, edition refused without terms and for `hisn`, comparison statuses |
+| `python3 tool/check_private_content.py` and `python3 -m unittest tool.test_private_content` | pass; the guard now also fails on key-shaped text in tracked files and never prints it (new test) |
+| Scan of the working tree for key-shaped text | none |
+
+Not covered: any real response (mapping is an **assumption** until the vendor's documentation arrives), rate limits, the vendor's terms, per-book counts against the panel, Umdat al-Ahkam availability, comparison with real Nawawi/Riyad/Hisn text.
+
 ## PR 7b — several books, scale (2026-11-30)
 Environment: PHP 8.3 (SQLite in memory), Flutter 3.50.0 with the FFI SQLite, host only.
 

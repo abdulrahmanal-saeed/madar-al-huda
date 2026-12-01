@@ -1,5 +1,11 @@
 # Implementation log
 
+## 2026-12-01 — PR 8: SunnahSource import adapter (P05H-16)
+- Branch `ccr-1ed39e4a-7x39w5-sunnahsource` (on top of the final-integration branch). `docs/content/hadith/sunnahsource/`: `sunnahsource_config.py` (settings, key hygiene, host allow-list, private env file checks, book list/priority), `sunnahsource.py` (client, mapping, fetch with checkpoints, normalise, `verify_records`, `compare_numbered`, `to_edition`, CLI), `mapping.example.json` (an assumed shape, labelled so), `test_sunnahsource.py` (23 tests, invented server), README. `.env.example` (names only, one key variable per book). CI step added; `tool/check_private_content.py` fails on key-shaped text.
+- **Decisions:** the API is for the server/import tools only; endpoint/auth/pagination/mapping are configuration because the vendor's documentation was not available (no URL guessing, no key sent to an unlisted host); a key is not a licence, so the full download and an importable edition need `SUNNAHSOURCE_TERMS_REF`; `hisn` is comparison-only; nothing replaces existing Riyad or Hisn content without a recorded comparison; drafts only.
+- **Keys:** the 18 keys the owner pasted in the conversation were stored only in a private file outside the repository (mode 600) and are not in any tracked file, commit or log. Rotation is recommended if the conversation may be shared (`P05H-16g`).
+- **Not done:** any real API call or import; Nawawi40 comparison; per-book verification; Umdat al-Ahkam availability; written terms (all in `P05H-16a–f`).
+
 ## 2026-12-01 — PR 7 round 2: review fixes, content separation, Riyad as-Salihin, tools
 - **#131 (FIX 01–05):** `match_book.py` v2: chapters (nested, ordered, with introductions and Quran references), strict matching (five outcomes, only exact is linked), repeats as entries of one record, 200 items / 4 MiB, validation before writing, private-path refusal, run manifest with `verify`, no wording in reports, per-part provenance.
 - **#132 (FIX 06–07):** `hadithMergeEntries` by identity, `removeEntries` (owner/reviewer only), `hadith-merge.php` (never blank, conflicts shown, different wording refused, editorial notes untouched), protected-source rules refined (filling empty fields allowed), chapter `quranRefs` in the model, end-to-end test of the matcher through the real import.

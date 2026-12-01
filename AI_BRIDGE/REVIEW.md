@@ -1,5 +1,22 @@
 # Independent review
 
+## P05H-16 review checklist (SunnahSource adapter, PR 8)
+
+Status: **open**. Drafts only; nothing imported, approved or published.
+
+### Must verify (engineering)
+- [ ] No key or key-shaped text in any tracked file, commit, workflow or log; `.env.example` has names only; `tool/check_private_content.py` fails on a key-shaped string without printing it.
+- [ ] Each book uses its own key; a key is sent only over HTTPS to an allowed host; errors/checkpoints/raw files never contain it.
+- [ ] 401/403/429/451 stop the run; requests are spaced; checkpoints resume; a wrong mapping fails instead of importing partial data.
+- [ ] A full download and an importable edition are impossible without `SUNNAHSOURCE_TERMS_REF`; `hisn` never produces an edition.
+- [ ] Reports contain counts and numbers only, never wording; raw data is written only outside tracked folders.
+
+### Must verify (owner / scholarly)
+- [ ] The vendor's written terms (storage, offline redistribution, translations, gradings, rate limits, attribution) are recorded privately and summarised in SOURCES_AND_LICENSES.
+- [ ] The vendor's API documentation is supplied so the mapping can be written from the real structure; the operator (Hafiz Developers vs "Sunnah team") is clarified.
+- [ ] Panel counts are checked against received data; the Ahmad 28,000 vs 1,374 difference is explained; Umdat al-Ahkam availability is answered.
+- [ ] The keys pasted in a chat are rotated if that chat may be shared.
+
 ## P05H-04h review checklist (Riyad as-Salihin; PRs #131–#137)
 
 Status: **open**. Drafts only; nothing approved or published.
