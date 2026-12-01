@@ -106,6 +106,7 @@ jobs:
           php hosting/tests/hadith_import_test.php
           php hosting/tests/hadith_package_test.php
           php hosting/tests/hadith_agent_test.php
+          php hosting/tests/agent_limits_test.php
           php hosting/tests/hadith_admin_test.php
           php hosting/tests/hadith_nawawi_test.php
           php hosting/tests/hadith_multibook_test.php

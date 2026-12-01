@@ -47,7 +47,7 @@ Up to 50 records of a kind as an envelope with revision tokens (re-importable un
 - **Review is not bypassed.** The saved revision is a new draft. The revision users already receive does not change until a reviewer approves and publishes the new one, and a published book's package stays byte-identical meanwhile.
 - A hadith can only be published after every book and chapter it links to is published. Publish the book and its chapters first.
 - Same wording is never merged automatically: two records with the same text are reported and stay separate. Equal opening words, or an equal count of Arabic and English benefits, prove nothing and are never used to link or pair records.
-- **Limits:** at most 200 items and 4 MiB per file. A large book is imported as several files in order: the book, then its chapters (parents first), then the hadiths. `collections/match_book.py` writes them that way, with a manifest, and `verify` rejects stale or edited files.
+- **Limits:** at most 200 items and 4 MiB per file (over MCP the request itself may be up to 4 MiB only for a key the owner allowed; a larger request is refused with HTTP 413, never cut). Reading back is `hadith_get_items`: up to 50 records per call. A large book is imported as several files in order: the book, then its chapters (parents first), then the hadiths. `collections/match_book.py` writes them that way, with a manifest, and `verify` rejects stale or edited files.
 
 ## Riyad as-Salihin (and other sources with their own structure)
 `docs/content/hadith/riyad/` extracts the encyclopedia politely into private storage; `collections/match_book.py` turns the edition file into the import files above. The real files stay out of the public repository (see PRIVATE_CONTENT.md).

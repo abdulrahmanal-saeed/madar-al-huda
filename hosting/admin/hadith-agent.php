@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/hadith-import.php';
+require_once __DIR__ . '/agent-limits.php';
 
 /*
  * MCP tools for the hadith encyclopedia. They read, propose and save DRAFTS.
@@ -8,6 +9,10 @@ require_once __DIR__ . '/hadith-import.php';
  * human steps in the dashboard and have no tool here, so an AI assistant can
  * never approve or publish religious content.
  */
+
+const HADITH_GET_ITEMS_MAX = 50;
+const HADITH_GET_ITEMS_DEFAULT_BYTES = 262144;
+const HADITH_GET_ITEMS_MAX_BYTES = 1048576;
 
 function hadithAgentTools(): array
 {
@@ -49,6 +54,9 @@ function hadithAgentTools(): array
             'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
         ['name' => 'hadith_get_item', 'description' => 'Read one record with its revision token, status, what blocks its publication, and recent history.',
             'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
+        ['name' => 'hadith_get_items', 'description' => 'Read up to 50 records of one kind in one call (default kind: hadith), each with revision token, status and publication blockers. maxBytes is a hard cap on the whole response (default 262144, max 1048576; the text and structured copies both count). Records that do not fit together are listed in notReturned (ask again); a record that cannot fit alone is listed in tooLarge with requiredMaxBytes, never cut. Unknown ids are listed in missing.',
+            'inputSchema' => $schema(['kind' => $kind, 'ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_GET_ITEMS_MAX, 'uniqueItems' => true, 'items' => $itemId],
+                'maxBytes' => ['type' => 'integer', 'minimum' => 4096, 'maximum' => HADITH_GET_ITEMS_MAX_BYTES]], ['ids']), 'annotations' => $read],
         ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
         ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Show the owner the proposed records, errors and warnings before asking for approval.',
@@ -61,6 +69,56 @@ function hadithAgentTools(): array
         ['name' => 'hadith_get_coverage', 'description' => 'Counts and per-book coverage: hadiths by status, missing translations and explanations, expected counts, packages.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
     ];
+}
+
+/**
+ * Several records in one answer, within a hard size budget. `maxBytes` is the size of the whole JSON-RPC response (the envelope, the text
+ * copy and the structured copy of the data all count, with the id of the request being served), measured on the real encoding, not
+ * guessed. A record that cannot fit even alone is never cut and never forced in: it is listed in `tooLarge` with the size the caller would
+ * need (`requiredMaxBytes`, or null when even the largest budget is too small: read that one with hadith_get_item). Records that fit but
+ * not together are listed in `notReturned`, in order, for the next call.
+ */
+function hadithGetItems(PDO $db, string $kind, array $ids, int $budget): array
+{
+    $lookup = hadithLookup($db);
+    $shell = static fn (array $items, array $missing, array $notReturned, array $tooLarge): array => [
+        'kind' => $kind, 'items' => $items, 'missing' => $missing, 'notReturned' => $notReturned, 'tooLarge' => $tooLarge,
+        'truncated' => $notReturned !== [] || $tooLarge !== [], 'responseBytes' => 9999999999, 'maxBytes' => $budget];
+    $empty = agentToolResponseBytes($shell([], [], [], []));
+    $items = $missing = $notReturned = $tooLarge = [];
+    $used = $empty;
+    $full = false;
+    foreach ($ids as $one) {
+        $item = hadithItem($db, $kind, $one);
+        if ($item === null) { $missing[] = $one; continue; }
+        $body = hadithLatestBody($db, $kind, $item['id']);
+        $entry = ['id' => $item['id'], 'record' => $body, 'revision' => (int) $item['revision'], 'status' => $item['status'],
+            'publishedRevision' => $item['published_revision'] === null ? null : (int) $item['published_revision'],
+            'publishBlockers' => hadithPublishErrors($kind, $body, $lookup)];
+        $alone = agentToolResponseBytes($shell([$entry], [], [], []));
+        if ($alone > $budget) {
+            $tooLarge[] = ['id' => $one, 'responseBytes' => $alone, 'requiredMaxBytes' => $alone <= HADITH_GET_ITEMS_MAX_BYTES ? $alone : null];
+            continue;
+        }
+        $cost = $alone - $empty + ($items === [] ? 0 : 2);
+        if ($full || $used + $cost > $budget) { $full = true; $notReturned[] = $one; continue; }
+        $used += $cost;
+        $items[] = $entry;
+    }
+    // The estimate above is close; the real size decides. Drop from the end until the whole response fits.
+    while ($items !== [] && agentToolResponseBytes($shell($items, $missing, $notReturned, $tooLarge)) > $budget) {
+        $dropped = array_pop($items);
+        array_unshift($notReturned, $dropped['id']);
+    }
+    $out = $shell($items, $missing, $notReturned, $tooLarge);
+    $size = agentToolResponseBytes($out);
+    if ($size > $budget) {
+        // Even without a single record, the lists of ids (missing, not returned, too large) do not fit. Say so in a few words and lose nothing.
+        throw new InvalidArgumentException('maxBytes ' . $budget . ' is too small to list the ' . count($missing) . ' missing, ' . count($notReturned) . ' not returned and '
+            . count($tooLarge) . ' too large ids (about ' . $size . ' bytes are needed for that alone). Raise maxBytes (up to ' . HADITH_GET_ITEMS_MAX_BYTES . ') or ask for fewer ids.');
+    }
+    $out['responseBytes'] = $size;
+    return $out;
 }
 
 function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
@@ -135,6 +193,22 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                     'publishBlockers' => hadithPublishErrors($kind, $body, hadithLookup($db)),
                     'history' => array_map(static fn (array $e): array => ['event' => $e['event'], 'revision' => (int) $e['revision'],
                         'actor' => $e['actor'], 'at' => (int) $e['at']], hadithEvents($db, $kind, $item['id'], 10))];
+            case 'hadith_get_items':
+                $kind = (string) ($args['kind'] ?? 'hadith');
+                $ids = $args['ids'];
+                if (!in_array($kind, HADITH_IMPORT_KINDS, true)) throw new InvalidArgumentException('Invalid kind');
+                if (!is_array($ids) || !array_is_list($ids) || $ids === [] || count($ids) > HADITH_GET_ITEMS_MAX) {
+                    throw new InvalidArgumentException('Between 1 and ' . HADITH_GET_ITEMS_MAX . ' ids are required');
+                }
+                $budget = $args['maxBytes'] ?? HADITH_GET_ITEMS_DEFAULT_BYTES;
+                if (!is_int($budget) || $budget < 4096 || $budget > HADITH_GET_ITEMS_MAX_BYTES) throw new InvalidArgumentException('Invalid maxBytes');
+                $seen = [];
+                foreach ($ids as $one) {
+                    if (!is_string($one) || !hadithIdValid($kind, $one)) throw new InvalidArgumentException('Invalid id');
+                    if (isset($seen[$one])) throw new InvalidArgumentException('Duplicate id');
+                    $seen[$one] = true;
+                }
+                return hadithGetItems($db, $kind, $ids, $budget);
             case 'hadith_list_sources':
                 $out = [];
                 foreach (hadithSources($db) as $id => $source) {

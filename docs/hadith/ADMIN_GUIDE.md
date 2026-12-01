@@ -42,13 +42,14 @@ A package is built for each **published, visible** book from the **published rev
 Feeds: `?feed=hadith-manifest` (404 until a package exists; `ETag`/304) and `?feed=hadith-package&id=&version=` (gzip file, `Accept-Ranges`, single-range `Range` for resumable downloads, immutable cache headers).
 
 ## MCP tools (ChatGPT / Claude connector)
-Eleven tools, all in `hadith-agent.php`, behind the same keys, rate limit and log as the other connector tools:
+Fourteen tools, all in `hadith-agent.php`, behind the same keys, per-key rate limit (adjustable in the dashboard, see [ADMIN_MCP_HANDOFF](ADMIN_MCP_HANDOFF.md)) and log as the other connector tools:
 
 | Tool | Does |
 |---|---|
 | `hadith_import_contract` | The record shapes, operations and rules |
 | `hadith_list_books`, `hadith_get_book`, `hadith_list_chapters` | Read books and chapters with revisions and counts |
 | `hadith_list_items`, `hadith_get_item` | Read records, their revision token, status, what blocks publication, recent history |
+| `hadith_get_items` | Read up to 50 records in one call with a response-size budget (`maxBytes`) |
 | `hadith_list_sources` | Read sources and licence facts (read-only) |
 | `hadith_preview_import` | Validate a batch; nothing saved; returns errors, warnings, duplicates and a token |
 | `hadith_commit_import` | Save the previewed batch as drafts; needs the token and the owner's explicit approval |

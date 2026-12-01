@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/fiqh-agent.php';
 require_once __DIR__.'/articles-agent.php';
 require_once __DIR__.'/hadith-agent.php';
+require_once __DIR__.'/agent-limits.php';
 require_once __DIR__.'/episode-texts.php';
 
 /*
@@ -129,15 +130,25 @@ function agentTables(PDO $db): void
         note TEXT NOT NULL DEFAULT \'\', revision INTEGER NOT NULL, status TEXT NOT NULL DEFAULT \'pending\',
         decided_at INTEGER, decided_by TEXT
     )');
+    agentLimitsMigrate($db);
 }
 
 /** A new key; the raw secret exists only in this return value. */
-function agentKeyCreate(PDO $db, string $label): string
+function agentKeyCreate(PDO $db, string $label, ?array $limits = null): string
 {
     agentTables($db);
     $raw = bin2hex(random_bytes(32));
     $db->prepare('INSERT INTO agent_keys (label, key_hash, created_at) VALUES (?, ?, ?)')
         ->execute([mb_substr(trim($label) ?: 'ChatGPT', 0, 60), hash('sha256', $raw), time()]);
+    if ($limits !== null) {
+        // Validated like any later change; a bad value leaves no half-made key behind.
+        try {
+            agentLimitsSave($db, (int) $db->lastInsertId(), $limits);
+        } catch (Throwable $error) {
+            $db->prepare('DELETE FROM agent_keys WHERE key_hash = ?')->execute([hash('sha256', $raw)]);
+            throw $error;
+        }
+    }
     return $raw;
 }
 
@@ -150,6 +161,8 @@ function agentKeyVerify(PDO $db, string $raw): ?array
     $query = $db->prepare('SELECT * FROM agent_keys WHERE key_hash = ? AND revoked_at IS NULL');
     $query->execute([hash('sha256', strtolower($raw))]);
     $key = $query->fetch();
+    // Finish the read before writing: an open read statement keeps its lock, and requests arriving together would wait for each other ("database is locked").
+    $query->closeCursor();
     if ($key === false || !hash_equals((string) $key['key_hash'], hash('sha256', strtolower($raw)))) {
         return null;
     }
@@ -709,12 +722,54 @@ function serveMcp(PDO $db, string $secret): never
         echo '{"error":"This MCP server uses Streamable HTTP. POST JSON-RPC to this URL."}';
         exit;
     }
-    $recent = $db->prepare('SELECT COUNT(*) FROM agent_log WHERE key_id = ? AND at > ?');
-    $recent->execute([$key['id'], time() - 3600]);
-    if ((int) $recent->fetchColumn() >= 300) {
-        $reply(null, ['error' => ['code' => -32000, 'message' => 'Too many requests on this connector. Try again later.']], 429);
+    $limits = agentKeyLimits($key);
+    $status = agentRateStatus($db, $key);
+    // The state of the key is told on every answer, so a client can pace itself before it is refused.
+    header('X-RateLimit-Limit: ' . $status['limit']);
+    header('X-RateLimit-Remaining: ' . $status['remaining']);
+    header('X-RateLimit-Reset: ' . $status['resetAt']);
+    $refuse = static function (int $http, int $code, string $message, int $retryAfter = 0, array $data = []): never {
+        if ($retryAfter > 0) header('Retry-After: ' . $retryAfter);
+        http_response_code($http);
+        echo json_encode(['jsonrpc' => '2.0', 'id' => null, 'error' => ['code' => $code, 'message' => $message, 'data' => $data + ($retryAfter > 0 ? ['retryAfterSeconds' => $retryAfter] : [])]], JSON_UNESCAPED_UNICODE);
+        exit;
+    };
+    // A request larger than the key allows is refused as a whole, never cut off (a cut JSON would be misread, not refused).
+    $declared = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($declared > $limits['bytes']) {
+        $refuse(413, -32001, 'Request too large: this connector accepts at most ' . agentBytesLabel($limits['bytes']) . ($limits['large'] ? '' : '; the owner can allow larger requests (up to 4 MiB) for this key in the dashboard'),
+            0, ['maxBytes' => $limits['bytes'], 'receivedBytes' => $declared]);
     }
-    $request = json_decode((string) file_get_contents('php://input', false, null, 0, 262144), true);
+    $body = (string) file_get_contents('php://input', false, null, 0, $limits['bytes'] + 1);
+    if (strlen($body) > $limits['bytes']) {
+        $refuse(413, -32001, 'Request too large: this connector accepts at most ' . agentBytesLabel($limits['bytes']), 0, ['maxBytes' => $limits['bytes']]);
+    }
+    // Too many requests at once from one key (or from all of them) are told to retry, so the dashboard and other clients keep working.
+    $slot = agentInflightAcquire($db, $key);
+    if ($slot === null) {
+        $refuse(429, -32002, 'Too many simultaneous requests on this connector. Retry in a moment.', 1, ['maxConcurrent' => $limits['concurrent']]);
+    }
+    register_shutdown_function(static function () use ($db, $slot): void { agentInflightRelease($db, $slot); });
+    $request = json_decode($body, true);
+    $method = is_array($request) ? (string) ($request['method'] ?? '') : '';
+    // The id is echoed in every answer and counted in its size, so it must be a short string or an integer (nothing is spent on a refusal).
+    if (is_array($request) && !agentRequestIdValid($request['id'] ?? null)) {
+        $refuse(400, -32600, 'Invalid request: the JSON-RPC id must be a string or an integer of at most ' . AGENT_ID_MAX_BYTES . ' bytes.', 0, ['maxIdBytes' => AGENT_ID_MAX_BYTES]);
+    }
+    agentRequestId(is_array($request) && isset($request['id']) ? $request['id'] : null);
+    $reservation = null;
+    if ($method === 'tools/call') {
+        // The call is taken from the allowance now, atomically, before the tool runs; the numbers below include it.
+        $tool = is_array($request['params'] ?? null) ? (string) ($request['params']['name'] ?? '') : '';
+        $status = agentRateReserve($db, $key, $tool);
+        header('X-RateLimit-Remaining: ' . $status['remaining']);
+        header('X-RateLimit-Reset: ' . $status['resetAt']);
+        if ($status['reservation'] === null) {
+            $refuse(429, -32000, 'RATE_LIMITED: this connector allows ' . $status['limit'] . ' tool calls per hour; the next is available in ' . max(1, $status['retryAfter']) . ' seconds.',
+                max(1, $status['retryAfter']), ['limit' => $status['limit'], 'used' => $status['used'], 'remaining' => 0, 'resetAt' => $status['resetAt']]);
+        }
+        $reservation = $status['reservation'];
+    }
     if (!is_array($request)) {
         $reply(null, ['error' => ['code' => -32700, 'message' => 'Parse error']]);
     }
@@ -728,7 +783,7 @@ function serveMcp(PDO $db, string $secret): never
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '1.2.0'],
                 'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, lessons, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
-                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. The hadith encyclopedia (hadith_*) is the same: read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save drafts with hadith_commit_import after the owner approves the preview (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); review, source licences, approval, publication and package building are done by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. '
+                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. The hadith encyclopedia (hadith_*) is the same: read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field), read up to 50 records at once with hadith_get_items (when a call is answered 429, wait the Retry-After seconds) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save drafts with hadith_commit_import after the owner approves the preview (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); review, source licences, approval, publication and package building are done by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. '
                     . (agentPublishMode($db) === 'chat'
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')
@@ -747,20 +802,16 @@ function serveMcp(PDO $db, string $secret): never
             $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
             try {
                 $out = agentCall($db, $key, $tool, $args);
-                agentLog($db, $key, $tool, true, (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
+                agentLogFinish($db, (int) $reservation, $tool, true, (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
             } catch (AgentError $failure) {
-                agentLog($db, $key, $tool, false, $failure->getMessage());
+                agentLogFinish($db, (int) $reservation, $tool, false, $failure->getMessage());
                 $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => $failure->getMessage()]], 'isError' => true]]);
             } catch (Throwable $failure) {
                 error_log('Madar MCP ' . $tool . ': ' . $failure->getMessage());
-                agentLog($db, $key, $tool, false, 'server error');
+                agentLogFinish($db, (int) $reservation, $tool, false, 'server error');
                 $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => 'Something went wrong on the server.']], 'isError' => true]]);
             }
-            $reply($id, ['result' => [
-                'content' => [['type' => 'text', 'text' => json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)]],
-                'structuredContent' => $out,
-                'isError' => false,
-            ]]);
+            $reply($id, ['result' => agentToolResult($out)]);
         default:
             $reply($id, ['error' => ['code' => -32601, 'message' => 'Method not found: ' . $method]]);
     }
@@ -780,8 +831,13 @@ function agentPendingCount(PDO $db): int
 function changeAgent(PDO $db, array $user, string $action): string
 {
     agentTables($db);
+    if ($action === 'agent_key_limits') {
+        agentLimitsSave($db, (int) field('key'), ['rate' => field('rate'), 'concurrent' => field('concurrent'), 'large' => field('large') === '1']);
+        return 'حُدِّثت حدود الرابط.';
+    }
     if ($action === 'agent_key_create') {
-        $raw = agentKeyCreate($db, field('label'));
+        $raw = agentKeyCreate($db, field('label'), ['rate' => field('rate') !== '' ? field('rate') : AGENT_SUGGESTED_RATE,
+            'concurrent' => field('concurrent') !== '' ? field('concurrent') : AGENT_DEFAULT_CONCURRENCY, 'large' => field('large') === '1']);
         $host = preg_replace('/[^a-z0-9.-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?: 'quran.abdulrahmanalsaeed.com';
         // Shown once, on the next page load only.
         $_SESSION['agent_url'] = 'https://' . $host . '/admin/mcp/' . $raw;
