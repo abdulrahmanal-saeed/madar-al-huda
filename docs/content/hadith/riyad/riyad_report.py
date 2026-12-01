@@ -92,7 +92,7 @@ def markdown(r) -> str:
         f"- Hadiths whose Arabic and English word lists differ in length (kept as separate items, never paired by position): {al['wordListsOfDifferentLength']}.", "",
         "## Reading notes",
         f"- Headings that are not one of the known section labels were kept as benefit sections with their own wording: {r['structureReport']['unmappedHeadingsKeptAsBenefitSections']}.",
-        f"- A singular section label after a run of hadiths was attached to the last one (ambiguous): {r['structureReport']['ambiguousSectionScopes']}; blocks that could not be attached: {r['structureReport']['unattachedBlocks']}.", "",
+        f"- A singular section label after a run of hadiths could belong to any of them: {r['structureReport']['ambiguousSectionScopes']} such sections (Arabic) are attached to **no** hadith and kept apart for a reviewer; blocks that could not be attached anywhere: {r['structureReport']['unattachedBlocks']}.", "",
         "## Review", "Scholarly review: not started. Language review: not started. Drafts only.", ""]
     return "\n".join(lines)
 
