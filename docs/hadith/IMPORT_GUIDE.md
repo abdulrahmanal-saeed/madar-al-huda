@@ -55,3 +55,12 @@ Up to 50 records of a kind as an envelope with revision tokens (re-importable un
 
 ## Not implemented
 Import from the publisher's official data files (CSV/SQLite). Their column layout has not been verified and the licence is conditional; a mapping profile should be added only after both are settled.
+
+## Merging into an existing hadith: attribution, versions, editions (review fixes)
+- **Attribution stays true.** A value from another source is added only to a part (Arabic text, translation = `text.en`, explanation) that has no content yet; that part is then attributed to the new source. A value offered for a part another source already wrote is **not added** and appears as a conflict in the import preview ("the two are never mixed under one attribution"). Protected data (a source that forbids modification) is never replaced by a different source, not even by an explicit `update`.
+- **A different label is not a newer version.** `hadithVersionOrder` compares numbers label by label (`1.9.0` < `1.10.0`, dates by day); labels that cannot be compared, or that move in opposite directions, are *unknown* and restate nothing. An *older* version is never applied and never lowers the recorded version. Only a provably newer version of the same source restates its own wording.
+- **Different wording under the same stable id** is refused for the Arabic text (a different narration needs its own id), and kept out with a conflict for every other field.
+- **The wording of an appearance in one edition belongs to that edition.** A blank incoming wording never replaces it; a different one is kept out and shown as a conflict unless a person sends an explicit `update`. Chapter and order of an appearance may still be corrected by an import (structure; the preview shows it).
+- **Conflicts are listed in the preview** (`conflicts` per item, also as warnings in the dashboard) before anything is saved.
+- Verses in a chapter's `quranRefs` may not exceed the surah's length (`hadith-quran.php`).
+

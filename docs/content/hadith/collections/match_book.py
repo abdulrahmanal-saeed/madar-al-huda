@@ -45,7 +45,8 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from quran_verse_counts import verse_count
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # python3 -I does not put the script's folder on the path
+from quran_verse_counts import verse_count  # noqa: E402
 
 TOOL_VERSION = "2.0"
 IMPORT_MAX_ITEMS = 200

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/hadith-quran.php';
+
 /*
  * Hadith encyclopedia: the canonical records, their validation and the
  * publication gates. Nothing here invents content: a missing field stays
@@ -144,6 +146,9 @@ function hadithValidate(string $kind, array $body): array
                             && is_int($ref['from'] ?? null) && ($ref['surah'] >= 1 && $ref['surah'] <= 114) && $ref['from'] >= 1
                             && (!isset($ref['to']) || (is_int($ref['to']) && $ref['to'] >= $ref['from']));
                         if (!$ok) $errors[] = 'quranRefs[' . $i . ']: {surah 1–114, from, to} with whole numbers';
+                        elseif (($ref['to'] ?? $ref['from']) > hadithVerseCount($ref['surah'])) {
+                            $errors[] = 'quranRefs[' . $i . ']: surah ' . $ref['surah'] . ' has ' . hadithVerseCount($ref['surah']) . ' verses, not ' . ($ref['to'] ?? $ref['from']);
+                        }
                     }
                 }
             }
