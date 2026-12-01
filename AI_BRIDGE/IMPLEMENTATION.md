@@ -427,3 +427,8 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Review focus: the `serveMcp` guard block in `hosting/admin/agent.php`, the owner-only `agent_key_limits` action, and the 4 MiB behaviour under Hostinger's limits.
 - Review round on #147: allowance reserved atomically before the tool runs (one log row, finished in place); `resetAt`/`Retry-After` correct after lowering a limit; `X-RateLimit-Remaining` counts the call being served; `hadith_get_items` `maxBytes` is a hard cap on the whole response (never forces a record in; `tooLarge` + `requiredMaxBytes`); safe concurrent schema upgrade; multi-process and legacy-upgrade tests; fixed an existing "database is locked" under simultaneous requests in `agentKeyVerify`.
 - Second review round on #147: `hadith_get_items` returns a small error when even the id lists exceed `maxBytes` (no silent loss); the response size uses the real JSON-RPC id (ids over 128 encoded bytes, or not string/integer, are refused with 400 at no cost); HTTP tests for 50 long unknown ids at `maxBytes` 4096, large records and long ids.
+
+### 2026-12-01 — Editorial notes through import and MCP (P05H-23)
+
+- ChatGPT compared 16 hadiths of the Forty Nawawi with the Dar al-Minhaj edition; `hadith_preview_import` answered `unchanged: 16` because `hadithMergeRecord` always kept the stored (empty) `editorNote`.
+- Now an explicit `update` fills an empty `editorNote.ar` / `editorNote.en` (per language); a stored note is never replaced or deleted; a general `upsert` never writes one; the preview names every note it did not apply (`warnings`, `ignored`). `expectedRevision`, preview token and owner confirmation are unchanged; no production data, wording, grades or publication are touched.

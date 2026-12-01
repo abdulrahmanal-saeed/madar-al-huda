@@ -34,6 +34,7 @@ The 200-records-per-import-batch limit, the preview token, `ownerConfirmed`, dra
 ## What the tools cannot do (by design and by test)
 - **No** tool approves, rejects, publishes, archives, rolls back, builds packages, edits sources or licences, or deletes anything. Review, approval, publication and package building are **people in the dashboard** (a signed-in person with the reviewer or owner role; MCP keys are not people).
 - A batch cannot carry status, review or publication fields (refused). An `update` against published content becomes a new **draft** revision; what users receive stays the reviewed one.
+- **Editorial notes** (`editorNote`): through `hadith_preview_import` → owner approval → `hadith_commit_import`, an `update` with `expectedRevision` fills an **empty** note; a stored note is never replaced or deleted and an `upsert` never writes one. Ignored notes appear in the preview (`warnings`, `ignored`).
 - `removeEntries` (removing a link to a book) is refused for MCP; only a signed-in owner or reviewer can.
 - An import never blanks documented data, never replaces a value written by another source, never applies an older source version, and a different wording under a used stable id is refused (see IMPORT_GUIDE.md).
 

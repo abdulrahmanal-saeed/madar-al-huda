@@ -287,6 +287,9 @@ Not covered: browsers (no screenshots or RTL visual check of the dashboard), ano
 - Second review round (`7a2a072`): the lists of ids alone can exceed `maxBytes` → a small clear error (50 long unknown ids with `maxBytes` 4096, over HTTP: error within the cap, none silently dropped); the real JSON-RPC id is measured (longest accepted: 128 encoded bytes; longer, non-scalar or float ids are refused with 400 and cost no call); HTTP tests over caps from 4096 to 1 MiB with a 128-byte id check that the whole response is within the cap and every requested id is accounted for exactly once.
 - Not checked here: behaviour behind Hostinger's own web-server limits (`post_max_size`, `LimitRequestBody`) for a 4 MiB request. Check on production with a real large preview after the deploy.
 
+## Editorial notes via import and MCP (P05H-23)
+- `hosting/tests/hadith_editor_notes_test.php` (CI and deploy): the reported case (16 hadiths with empty notes, explicit `update`) previews as 16 updates and saves drafts with only the notes changed; the same test fails on the previous merge code (`unchanged: 16`). Stored notes are never replaced or deleted (update with other text, blank, or the same text); per-language fill; a whitespace-only note counts as empty; `upsert` never writes a note and names it in `warnings`/`ignored`; other fields of that upsert still merge; a new record keeps the note it is created with; stale or missing `expectedRevision` refused; wording changes still judged as before; over MCP: preview, token, `ownerConfirmed`, drafts only; a person can still edit a note in the dashboard.
+
 ## Open — must be checked on a device before release
 - [ ] Android: install a build with favorites, upgrade, confirm favorites and the old screens still work.
 - [ ] Android: install a package, enable airplane mode, open installed hadiths and search.
