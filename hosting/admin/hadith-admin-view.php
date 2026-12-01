@@ -5,6 +5,13 @@ if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 hadithMigrate($db);
 $tabs = ['dashboard' => 'نظرة عامة', 'books' => 'الكتب والأبواب', 'hadiths' => 'الأحاديث', 'sources' => 'المصادر والتراخيص',
     'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق'];
+/** A bilingual text input pair for the structured editor. */
+$formPair = static function (string $name, string $label, array $value, bool $long = true): void {
+    $field = static fn (string $lang, string $dir): string => '<label>' . e($label) . ' (' . strtoupper($lang) . ')'
+        . ($long ? '<textarea rows="3" name="' . e($name . '_' . $lang) . '" lang="' . $lang . '" dir="' . $dir . '">' . e($value[$lang] ?? '') . '</textarea>'
+            : '<input name="' . e($name . '_' . $lang) . '" lang="' . $lang . '" dir="' . $dir . '" value="' . e($value[$lang] ?? '') . '">') . '</label>';
+    echo '<div class="row">' . $field('ar', 'rtl') . $field('en', 'ltr') . '</div>';
+};
 $tab = is_string($_GET['tab'] ?? null) && isset($tabs[$_GET['tab']]) ? $_GET['tab'] : 'dashboard';
 $hLink = static fn (array $query): string => './?' . http_build_query(['section' => 'hadith_editor'] + $query);
 $pretty = static fn (mixed $value): string => hadithJson($value, true);
@@ -112,6 +119,18 @@ $counts = array_column($cov['perBook'], null, 'id');
 <section class="panel" id="hadith-record">
   <h2><?= $selected ? 'تعديل كتاب' : 'إضافة كتاب' ?></h2>
   <p>الإخفاء والإظهار عبر <code>visibility</code>، والترتيب عبر <code>sortOrder</code>، وغلاف اختياري برابط <code>coverUrl</code> يبدأ بـ https. رفع الغلاف من الجهاز غير متاح بعد.</p>
+  <?php if ($selected): ?>
+  <form method="post" class="structured">
+    <?php controls('hadith_save_form'); ?><input type="hidden" name="kind" value="book"><input type="hidden" name="id" value="<?= e($selected['id']) ?>">
+    <input type="hidden" name="revision" value="<?= e($selected['revision']) ?>">
+    <fieldset><legend>نموذج التحرير</legend>
+      <?php $formPair('title', 'العنوان', $record['title'], false); $formPair('author', 'المؤلف', $record['author'], false); $formPair('description', 'الوصف', $record['description']); ?>
+      <label>الطبعة <input name="edition" value="<?= e($record['edition'] ?? '') ?>" maxlength="200"></label>
+      <label>رابط الغلاف (https) <input name="cover_url" dir="ltr" value="<?= e($record['coverUrl'] ?? '') ?>"></label>
+      <button class="primary">حفظ مسودة من النموذج</button>
+    </fieldset>
+  </form>
+  <?php endif; ?>
   <form method="post">
     <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="book">
     <input type="hidden" name="revision" value="<?= e($selected['revision'] ?? 0) ?>">
@@ -133,6 +152,17 @@ $chapterRecord = $chapterId === null ? ['bookId' => $selected['id']] + $template
       <span class="badge <?= $chapter['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($chapter['status'])) ?></span></span>
       <span><?php $stepForms('chapter', $chapter); ?></span></div>
   <?php endforeach; ?>
+  <?php if ($chapterId !== null): ?>
+  <form method="post" class="structured">
+    <?php controls('hadith_save_form'); ?><input type="hidden" name="kind" value="chapter"><input type="hidden" name="id" value="<?= e($chapterId['id']) ?>">
+    <input type="hidden" name="revision" value="<?= e($chapterId['revision']) ?>">
+    <fieldset><legend>نموذج تحرير الباب</legend>
+      <?php $formPair('title', 'العنوان', $chapterRecord['title'], false); $formPair('intro', 'المقدمة', $chapterRecord['intro']); $formPair('description', 'الوصف', $chapterRecord['description']); ?>
+      <p>الآيات المرتبطة (<code>quranRefs</code>) والباب الأب (<code>parentId</code>) في مربع JSON أدناه.</p>
+      <button class="primary">حفظ مسودة الباب من النموذج</button>
+    </fieldset>
+  </form>
+  <?php endif; ?>
   <form method="post">
     <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="chapter"><input type="hidden" name="revision" value="<?= e($chapterId['revision'] ?? 0) ?>">
     <label>باب (JSON)<textarea name="record" rows="9" dir="ltr" spellcheck="false"><?= e($pretty($chapterRecord)) ?></textarea></label>
@@ -145,6 +175,10 @@ $chapterRecord = $chapterId === null ? ['bookId' => $selected['id']] + $template
 <?php
 $filter = ['status' => is_string($_GET['status'] ?? null) ? $_GET['status'] : null, 'bookId' => is_string($_GET['book'] ?? null) ? $_GET['book'] : null,
     'query' => is_string($_GET['q'] ?? null) ? $_GET['q'] : null];
+foreach (['narrator' => 'narrator', 'source' => 'source', 'topic' => 'topic', 'chapter' => 'chapter', 'text' => 'text', 'missing' => 'missing'] as $param => $key) {
+    $filter[$key] = is_string($_GET[$param] ?? null) ? mb_substr($_GET[$param], 0, 100) : null;
+}
+$advancedLinks = array_filter(array_intersect_key($filter, array_flip(['narrator', 'source', 'topic', 'chapter', 'text', 'missing'])), static fn (?string $v): bool => $v !== null && $v !== '');
 $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000]]) ?: 1;
 $list = hadithList($db, 'hadith', $filter, 50, ($page - 1) * 50);
 $selected = $selectedId !== '' && hadithStableId($selectedId) ? hadithItem($db, 'hadith', $selectedId) : null;
@@ -158,6 +192,12 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     <label>الحالة <select name="status"><option value="">الكل</option><?php foreach (HADITH_STATUSES as $s): ?><option value="<?= e($s) ?>" <?= $filter['status'] === $s ? 'selected' : '' ?>><?= e(hadithStatusLabel($s)) ?></option><?php endforeach; ?></select></label>
     <label>الكتاب <select name="book"><option value="">الكل</option><?php foreach ($allBooks as $b): ?><option value="<?= e($b['id']) ?>" <?= $filter['bookId'] === $b['id'] ? 'selected' : '' ?>><?= e($b['id']) ?></option><?php endforeach; ?></select></label>
     <label>المعرّف يبدأ بـ <input name="q" value="<?= e($filter['query'] ?? '') ?>" maxlength="64" dir="ltr"></label>
+    <label>الراوي (اسم أو معرّف) <input name="narrator" value="<?= e($filter['narrator'] ?? '') ?>" maxlength="100"></label>
+    <label>المصدر <input name="source" value="<?= e($filter['source'] ?? '') ?>" maxlength="64" dir="ltr"></label>
+    <label>الموضوع <input name="topic" value="<?= e($filter['topic'] ?? '') ?>" maxlength="64" dir="ltr"></label>
+    <label>الباب <input name="chapter" value="<?= e($filter['chapter'] ?? '') ?>" maxlength="64" dir="ltr"></label>
+    <label>نص يحتويه <input name="text" value="<?= e($filter['text'] ?? '') ?>" maxlength="100"></label>
+    <label>ينقصه <select name="missing"><option value="">—</option><?php foreach (['translation' => 'الترجمة', 'explanation' => 'الشرح', 'takhrij' => 'التخريج', 'grading' => 'الدرجة', 'narrator' => 'الراوي', 'benefits' => 'الفوائد', 'words' => 'معاني الكلمات', 'reference' => 'المرجع'] as $value => $label): ?><option value="<?= e($value) ?>" <?= ($filter['missing'] ?? '') === $value ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
     <button class="quiet">تصفية</button>
   </form>
   <form method="post" class="fiqh-bulk">
@@ -178,8 +218,8 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
         <button class="primary" name="action" value="hadith_bulk_publish">نشر</button><?php endif; ?></p>
     <?php endif; ?>
   </form>
-  <?php if ($page > 1): ?><a class="button quiet" href="<?= e($hLink(['tab' => 'hadiths', 'page' => $page - 1] + array_filter(['status' => $filter['status'], 'book' => $filter['bookId'], 'q' => $filter['query']]))) ?>">السابق</a><?php endif; ?>
-  <?php if ($page * 50 < $list['total']): ?><a class="button quiet" href="<?= e($hLink(['tab' => 'hadiths', 'page' => $page + 1] + array_filter(['status' => $filter['status'], 'book' => $filter['bookId'], 'q' => $filter['query']]))) ?>">التالي</a><?php endif; ?>
+  <?php if ($page > 1): ?><a class="button quiet" href="<?= e($hLink(['tab' => 'hadiths', 'page' => $page - 1] + array_filter(['status' => $filter['status'], 'book' => $filter['bookId'], 'q' => $filter['query']] + $advancedLinks))) ?>">السابق</a><?php endif; ?>
+  <?php if ($page * 50 < $list['total']): ?><a class="button quiet" href="<?= e($hLink(['tab' => 'hadiths', 'page' => $page + 1] + array_filter(['status' => $filter['status'], 'book' => $filter['bookId'], 'q' => $filter['query']] + $advancedLinks))) ?>">التالي</a><?php endif; ?>
 </section>
 <section class="panel" id="hadith-record">
   <h2><?= $selected ? 'تعديل حديث' : 'إضافة حديث' ?></h2>
@@ -189,6 +229,21 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     <div><?php $stepForms('hadith', $selected); ?></div>
   <?php endif; ?>
   <p>النص والترجمة والشرح المستوردة من مصدر يمنع ترخيصه التعديل تُرفض تعديلاتها اليدوية؛ تتغير باستيراد إصدار أحدث من المصدر. الملاحظات التحريرية في <code>editorNote</code>.</p>
+  <?php if ($selected): ?>
+  <form method="post" class="structured">
+    <?php controls('hadith_save_form'); ?><input type="hidden" name="kind" value="hadith"><input type="hidden" name="id" value="<?= e($selected['id']) ?>">
+    <input type="hidden" name="revision" value="<?= e($selected['revision']) ?>">
+    <fieldset><legend>نموذج التحرير (النص والشرح والتخريج)</legend>
+      <?php $formPair('title', 'العنوان', $record['title'], false); $formPair('text', 'النص', $record['text']); $formPair('intro', 'مقدمة', $record['intro']); ?>
+      <?php $formPair('narrator', 'الراوي', ['ar' => $record['narrator']['ar'] ?? '', 'en' => $record['narrator']['en'] ?? ''], false); ?>
+      <label>معرّف الراوي (ثابت، لا اسم) <input name="narrator_id" dir="ltr" value="<?= e($record['narrator']['id'] ?? '') ?>" maxlength="80"></label>
+      <label>الإسناد <textarea name="isnad" rows="2" dir="rtl"><?= e($record['isnad'] ?? '') ?></textarea></label>
+      <?php $formPair('takhrij', 'التخريج', $record['takhrij']); $formPair('explanation', 'الشرح', $record['explanation']); $formPair('editorNote', 'ملاحظة تحريرية (من مدار الهدى)', $record['editorNote']); ?>
+      <p>الدرجات والفوائد والكلمات والمراجع والموضوعات والارتباطات بالكتب تبقى كما هي عند الحفظ من هذا النموذج؛ تُعدَّل من مربع JSON أدناه.</p>
+      <button class="primary">حفظ مسودة من النموذج</button>
+    </fieldset>
+  </form>
+  <?php endif; ?>
   <form method="post">
     <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="hadith">
     <input type="hidden" name="revision" value="<?= e($selected['revision'] ?? 0) ?>">
