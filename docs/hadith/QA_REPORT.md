@@ -280,6 +280,11 @@ Environment: PHP 8.3 CLI, SQLite in memory; plus a throwaway copy of the real `i
 
 Not covered: browsers (no screenshots or RTL visual check of the dashboard), another user's account on the live server, and the Hostinger deployment itself.
 
+## MCP connection limits (P05H-22)
+- `hosting/tests/agent_limits_test.php` (also run by CI and the deploy workflow): key defaults and the 3000 suggestion; per-key edits validated, not clamped; usage, remaining and next-available time (rolling hour, per key); concurrency slots (per key, global, expiry, release); owner-only permission; and a real `php -S` server running `serveMcp()`: rate headers on every answer, 413 for 300 KiB on a normal key and for 4 MiB + 70 KB on an allowed key, 4 MiB accepted for an allowed key, one byte over the limit refused, 429 + `Retry-After` for simultaneous requests and for the hourly limit, limit raised then it works at once, wrong address gives 404.
+- `hadith_agent_test.php`: exactly 14 tools; `hadith_get_items` order, `missing`, `notReturned`/`truncated` under a small budget, validation (empty, 51 ids, duplicates, bad ids, `maxBytes` bounds, extra arguments).
+- Not checked here: behaviour behind Hostinger's own web-server limits (`post_max_size`, `LimitRequestBody`) for a 4 MiB request. Check on production with a real large preview after the deploy.
+
 ## Open — must be checked on a device before release
 - [ ] Android: install a build with favorites, upgrade, confirm favorites and the old screens still work.
 - [ ] Android: install a package, enable airplane mode, open installed hadiths and search.

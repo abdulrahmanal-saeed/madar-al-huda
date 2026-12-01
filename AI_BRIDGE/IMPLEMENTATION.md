@@ -418,3 +418,10 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - P02-03 expands the Quranic supplications index to 75 entries and adds Arabic text, surah and verse-reference search. P02-04 adds the saved filter backed by the edition-specific Quran bookmark repository.
 - P02-09 opens the broadcaster’s official live page inside the app. The app pauses an active Quran recitation before opening the embedded player and offers an explicit browser retry if launch fails. The broadcaster’s public controls played and paused live media in Chrome. Android and native background playback are separate verification items under P02-09.
 - The staged Obtainium release follows D-21 and uses the existing signed development workflow once the eligible changes are reviewed and on main.
+
+### 2026-12-01 — MCP connection limits (P05H-22)
+
+- Repeated `RATE_LIMITED` stopped the review of the 48,300 drafts. The 300/hour and 256 KiB limits were hard-coded in `serveMcp`, and an oversized body was silently truncated.
+- New `hosting/admin/agent-limits.php`: per-key rate (60–20,000/hour; 3000 suggested for new keys, old keys keep 300), concurrency (1–16, 24 global) and an "allow large requests" flag (4 MiB + 64 KiB envelope). The owner edits them on the ChatGPT page, which also shows used, remaining and when the next request is available. Responses carry `X-RateLimit-*`; 429 carries `Retry-After`; an oversized request gets 413 and is never cut off.
+- New read-only tool `hadith_get_items` (up to 50 records, response budget, `missing`/`notReturned`). Still no tool approves or publishes; the 200-record import batch, preview token, owner confirmation and source/protection rules are untouched. No hadith data or source rights were changed.
+- Review focus: the `serveMcp` guard block in `hosting/admin/agent.php`, the owner-only `agent_key_limits` action, and the 4 MiB behaviour under Hostinger's limits.

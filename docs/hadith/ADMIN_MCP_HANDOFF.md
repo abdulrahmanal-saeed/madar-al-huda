@@ -2,7 +2,7 @@
 
 **Task:** `P05H-18` · After the merge and the code release. Everything here is a **draft-only** workflow: no tool approves or publishes.
 
-## The 13 MCP tools that exist (from `hosting/admin/hadith-agent.php`; a test fails if one is added, renamed or becomes a review/publish tool)
+## The 14 MCP tools that exist (from `hosting/admin/hadith-agent.php`; a test fails if one is added, renamed or becomes a review/publish tool)
 | Tool | Access | What it does | Arguments |
 |---|---|---|---|
 | `hadith_import_contract` | read | the record shapes, operations and rules — **start here** | – |
@@ -12,12 +12,24 @@
 | `hadith_list_items` | read | up to 50 records of one kind by status, book or id prefix | `kind`, `status`, `bookId`, `query`, `limit`, `offset` |
 | `hadith_find_hadiths` | read | by narrator, **source**, **topic**, chapter, wording, status, book, or a **missing field** (translation, explanation, takhrij, grading, narrator, benefits, words, reference) | `narrator`, `source`, `topic`, `chapter`, `text`, `status`, `bookId`, `missing`, `limit`, `offset` |
 | `hadith_get_item` | read | one record with its revision token, **review status**, what blocks its publication, and history | `kind`, `id` |
+| `hadith_get_items` | read | **up to 50 records of one kind in one call** (default kind `hadith`), each as `hadith_get_item` returns it; `maxBytes` (default 256 KiB, max 1 MiB) caps the response: records that do not fit are listed in `notReturned` (never cut), unknown ids in `missing` | `ids` (1–50), `kind`, `maxBytes` |
 | `hadith_list_revisions` | read | the saved revisions (who, when, hash) | `kind`, `id` |
 | `hadith_list_sources` | read | registered sources with their licence facts (no notes) | – |
 | `hadith_get_coverage` | read | counts by status, missing translations/explanations, expected counts, per-book coverage, packages | – |
 | `hadith_export_drafts` | read | up to 50 latest records of a kind as a re-importable batch with revision tokens | `kind`, `limit`, `offset` |
 | `hadith_preview_import` | read (saves nothing) | validates and previews a batch (≤ 200 items, ≤ 4 MiB): created/updated/unchanged/conflict/error, **conflicts per item**, and a preview token | `payload` |
 | `hadith_commit_import` | **writes drafts only** | saves exactly the previewed batch as drafts; needs the preview token **and** `ownerConfirmed: true`; stale or changed payloads are refused | `payload`, `confirmation`, `ownerConfirmed` |
+
+## Connection limits (per key, set by the owner in the dashboard)
+Dashboard → ChatGPT → each link shows **used / limit per hour, remaining, when the next request is available**, and an owner-only form to change its limits **without touching code**:
+
+| Limit | Default for a new key | Range | Notes |
+|---|---|---|---|
+| Tool calls per hour (rolling hour, only `tools/call` counts) | **3000** suggested (keys made before this change keep 300) | 60–20,000 | Over the limit: HTTP **429**, `RATE_LIMITED`, header **`Retry-After`** (seconds until the oldest call leaves the window), `X-RateLimit-Limit/Remaining/Reset` on every answer |
+| Request size | 256 KiB | **4 MiB** (+64 KiB JSON-RPC envelope) when "large requests" is ticked for the key | A larger request is refused with HTTP **413** and `maxBytes`; it is never cut off and processed |
+| Simultaneous requests | 4 per key | 1–16 (24 across all keys) | Excess: HTTP 429, `Retry-After: 1`; a slot that never finished expires after 120 s |
+
+The 200-records-per-import-batch limit, the preview token, `ownerConfirmed`, draft-only saving and every source/protection rule are **unchanged**. Changing a limit is an owner action; it cannot be done through MCP. A client that gets 429 should wait `Retry-After` seconds, not retry in a loop.
 
 ## What the tools cannot do (by design and by test)
 - **No** tool approves, rejects, publishes, archives, rolls back, builds packages, edits sources or licences, or deletes anything. Review, approval, publication and package building are **people in the dashboard** (a signed-in person with the reviewer or owner role; MCP keys are not people).
@@ -28,7 +40,7 @@
 ## The workflow for the content team (what each need maps to)
 | Need | Tool / place |
 |---|---|
-| Read books, chapters, hadiths | `hadith_list_books`, `hadith_get_book`, `hadith_list_chapters`, `hadith_list_items`, `hadith_get_item` |
+| Read books, chapters, hadiths | `hadith_list_books`, `hadith_get_book`, `hadith_list_chapters`, `hadith_list_items`, `hadith_get_item`, `hadith_get_items` (batch of 50) |
 | Search by source, narrator, topic | `hadith_find_hadiths` |
 | Find what is missing | `hadith_find_hadiths` with `missing`, `hadith_get_coverage` (a book's `expectedCount` against what it holds shows gaps such as Malik's 125 records without Arabic text) |
 | Create or edit drafts | `hadith_preview_import` → owner looks → `hadith_commit_import` (or the dashboard form) |

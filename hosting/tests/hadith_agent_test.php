@@ -11,17 +11,17 @@ $call = static fn (string $tool, array $args = []): array => hadithAgentCall($db
 // --- The tool list is exactly the allowed set --------------------------------
 $names = array_column(hadithAgentTools(), 'name');
 sort($names);
-hcheck($names === ['hadith_commit_import', 'hadith_export_drafts', 'hadith_find_hadiths', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item',
+hcheck($names === ['hadith_commit_import', 'hadith_export_drafts', 'hadith_find_hadiths', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item', 'hadith_get_items',
     'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_revisions', 'hadith_list_sources',
     'hadith_preview_import'], 'the tool set');
 foreach ($names as $name) {
     hcheck(!preg_match('/(^|_)(approve|publish|review|reject|archive|rollback|build|create|save|delete)(_|$)/', $name), $name . ' must not review or publish');
 }
 hcheck(in_array('hadith_get_coverage', array_column(agentTools('chat'), 'name'), true), 'registered with the connector');
-// The connector's own dispatcher (what tools/call reaches) routes all 13 tools to the hadith module and nothing else can reach it.
+// The connector's own dispatcher (what tools/call reaches) routes all 14 tools to the hadith module and nothing else can reach it.
 $connector = array_values(array_filter(array_column(agentTools('chat'), 'name'), fn (string $n): bool => str_starts_with($n, 'hadith_')));
 sort($connector);
-hcheck($connector === $names, 'the connector lists exactly the 13 hadith tools: ' . count($connector));
+hcheck($connector === $names, 'the connector lists exactly the 14 hadith tools: ' . count($connector));
 hcheck(isset(agentCall($db, $key, 'hadith_get_coverage', [])['hadiths']), 'agentCall reaches the hadith module');
 hcheck(isset(agentCall($db, $key, 'hadith_import_contract', [])['schemaVersion']), 'and the contract');
 hcheck(in_array('hadith_preview_import', array_column(agentTools('dashboard'), 'name'), true), 'registered in dashboard mode too');
@@ -72,6 +72,38 @@ hcheck($call('hadith_get_book', ['id' => 'test-book'])['entries'] === 1, 'book e
 hcheck($call('hadith_list_items', ['kind' => 'hadith', 'status' => 'draft'])['total'] === 1, 'list by status');
 hcheck($call('hadith_list_items', ['kind' => 'hadith', 'bookId' => 'test-book'])['total'] === 1, 'list by book');
 hreject(fn () => $call('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:none']), 'not found');
+
+// --- hadith_get_items: batch read with a response budget ------------------------
+$batch = $call('hadith_get_items', ['ids' => ['mh:test-1', 'mh:none']]);
+hcheck($batch['kind'] === 'hadith' && count($batch['items']) === 1 && $batch['items'][0]['id'] === 'mh:test-1'
+    && $batch['items'][0]['revision'] === 1 && $batch['items'][0]['status'] === 'draft' && $batch['items'][0]['record']['stableId'] === 'mh:test-1', 'batch read returns the record with its revision token');
+hcheck($batch['missing'] === ['mh:none'] && $batch['notReturned'] === [] && $batch['truncated'] === false, 'unknown ids are reported, not fatal');
+hcheck($batch['items'][0]['record'] === $get['record'] && $batch['items'][0]['publishBlockers'] === $get['publishBlockers'], 'same content as hadith_get_item');
+hreject(fn () => $call('hadith_get_items', ['ids' => []]), 'ids');
+hreject(fn () => $call('hadith_get_items', ['ids' => array_map(static fn (int $i): string => 'mh:x-' . $i, range(1, 51))]), 'ids');
+hreject(fn () => $call('hadith_get_items', ['ids' => ['mh:test-1', 'mh:test-1']]), 'Duplicate');
+hreject(fn () => $call('hadith_get_items', ['ids' => ['bad id!']]), 'Invalid id');
+hreject(fn () => $call('hadith_get_items', ['ids' => ['mh:test-1'], 'maxBytes' => 10]), 'maxBytes');
+hreject(fn () => $call('hadith_get_items', ['ids' => ['mh:test-1'], 'maxBytes' => 2000000]), 'maxBytes');
+hreject(fn () => $call('hadith_get_items', ['ids' => ['mh:test-1'], 'kind' => 'bogus']), 'kind');
+hreject(fn () => $call('hadith_get_items', ['ids' => ['mh:test-1'], 'surprise' => 1]), 'Unexpected');
+hreject(fn () => $call('hadith_get_items', []), 'missing');
+// Budget: records that do not fit are listed, never cut; the first record is always returned.
+$one = strlen((string) json_encode($batch['items'][0], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+$bulkDb = hdb();
+$bulkCall = static fn (string $tool, array $args = []): array => hadithAgentCall($bulkDb, $key, $tool, $args);
+hadithSave($bulkDb, 'source', hsource(), 0, 'user:1');
+$ids = [];
+for ($i = 1; $i <= 6; $i++) {
+    $ids[] = 'mh:bulk-' . $i;
+    hadithSave($bulkDb, 'hadith', hhadith('mh:bulk-' . $i, ['entries' => [['bookId' => 'test-book', 'chapterId' => 'test-book-ch1', 'number' => (string) $i, 'order' => $i, 'edition' => '']]]), 0, 'user:1');
+}
+$all = $bulkCall('hadith_get_items', ['ids' => $ids]);
+hcheck(count($all['items']) === 6 && $all['truncated'] === false && array_column($all['items'], 'id') === $ids, 'six records come back in the requested order');
+$tight = $bulkCall('hadith_get_items', ['ids' => $ids, 'maxBytes' => 4096]);
+hcheck($tight['truncated'] === true && count($tight['items']) >= 1 && count($tight['items']) < 6
+    && array_merge(array_column($tight['items'], 'id'), $tight['notReturned']) === $ids && $tight['returnedBytes'] <= 4096 + $one, 'a small budget returns whole records and lists the rest in notReturned');
+hcheck($call('hadith_get_items', ['kind' => 'book', 'ids' => ['test-book']])['items'][0]['record']['id'] === 'test-book', 'other kinds work too');
 $sources = $call('hadith_list_sources')['sources'];
 hcheck(count($sources) === 2 && !isset($sources[0]['notes']), 'sources are listed with their licence facts');
 hcheck($call('hadith_get_coverage')['drafts'] === 1, 'coverage');

@@ -9,6 +9,10 @@ require_once __DIR__ . '/hadith-import.php';
  * never approve or publish religious content.
  */
 
+const HADITH_GET_ITEMS_MAX = 50;
+const HADITH_GET_ITEMS_DEFAULT_BYTES = 262144;
+const HADITH_GET_ITEMS_MAX_BYTES = 1048576;
+
 function hadithAgentTools(): array
 {
     $schema = static fn (array $props, array $required): array => [
@@ -49,6 +53,9 @@ function hadithAgentTools(): array
             'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
         ['name' => 'hadith_get_item', 'description' => 'Read one record with its revision token, status, what blocks its publication, and recent history.',
             'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
+        ['name' => 'hadith_get_items', 'description' => 'Read up to 50 records of one kind in one call (default kind: hadith), each with revision token, status and publication blockers. maxBytes caps the response (default 262144, max 1048576): records that do not fit are listed in notReturned, never cut in half. Unknown ids are listed in missing.',
+            'inputSchema' => $schema(['kind' => $kind, 'ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_GET_ITEMS_MAX, 'uniqueItems' => true, 'items' => $itemId],
+                'maxBytes' => ['type' => 'integer', 'minimum' => 4096, 'maximum' => HADITH_GET_ITEMS_MAX_BYTES]], ['ids']), 'annotations' => $read],
         ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
         ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Show the owner the proposed records, errors and warnings before asking for approval.',
@@ -135,6 +142,41 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                     'publishBlockers' => hadithPublishErrors($kind, $body, hadithLookup($db)),
                     'history' => array_map(static fn (array $e): array => ['event' => $e['event'], 'revision' => (int) $e['revision'],
                         'actor' => $e['actor'], 'at' => (int) $e['at']], hadithEvents($db, $kind, $item['id'], 10))];
+            case 'hadith_get_items':
+                $kind = (string) ($args['kind'] ?? 'hadith');
+                $ids = $args['ids'];
+                if (!in_array($kind, HADITH_IMPORT_KINDS, true)) throw new InvalidArgumentException('Invalid kind');
+                if (!is_array($ids) || !array_is_list($ids) || $ids === [] || count($ids) > HADITH_GET_ITEMS_MAX) {
+                    throw new InvalidArgumentException('Between 1 and ' . HADITH_GET_ITEMS_MAX . ' ids are required');
+                }
+                $budget = $args['maxBytes'] ?? HADITH_GET_ITEMS_DEFAULT_BYTES;
+                if (!is_int($budget) || $budget < 4096 || $budget > HADITH_GET_ITEMS_MAX_BYTES) throw new InvalidArgumentException('Invalid maxBytes');
+                $seen = [];
+                foreach ($ids as $one) {
+                    if (!is_string($one) || !hadithIdValid($kind, $one)) throw new InvalidArgumentException('Invalid id');
+                    if (isset($seen[$one])) throw new InvalidArgumentException('Duplicate id');
+                    $seen[$one] = true;
+                }
+                $lookup = hadithLookup($db);
+                $records = $missing = $notReturned = [];
+                $used = 0;
+                $full = false;
+                foreach ($ids as $one) {
+                    if ($full) { $notReturned[] = $one; continue; }
+                    $item = hadithItem($db, $kind, $one);
+                    if ($item === null) { $missing[] = $one; continue; }
+                    $body = hadithLatestBody($db, $kind, $item['id']);
+                    $entry = ['id' => $item['id'], 'record' => $body, 'revision' => (int) $item['revision'], 'status' => $item['status'],
+                        'publishedRevision' => $item['published_revision'] === null ? null : (int) $item['published_revision'],
+                        'publishBlockers' => hadithPublishErrors($kind, $body, $lookup)];
+                    $size = strlen((string) json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                    // Always return at least one record so a single large record is never unreadable.
+                    if ($records !== [] && $used + $size > $budget) { $full = true; $notReturned[] = $one; continue; }
+                    $used += $size;
+                    $records[] = $entry;
+                }
+                return ['kind' => $kind, 'items' => $records, 'missing' => $missing, 'notReturned' => $notReturned,
+                    'truncated' => $notReturned !== [], 'returnedBytes' => $used, 'maxBytes' => $budget];
             case 'hadith_list_sources':
                 $out = [];
                 foreach (hadithSources($db) as $id => $source) {

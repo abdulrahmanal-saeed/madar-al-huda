@@ -54,6 +54,9 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
   <form method="post" class="inline">
     <?php controls('agent_key_create'); ?>
     <label>اسم الرابط<input name="label" maxlength="60" placeholder="ChatGPT" value="ChatGPT"></label>
+    <label>الطلبات في الساعة <input name="rate" type="number" min="<?= AGENT_RATE_MIN ?>" max="<?= AGENT_RATE_MAX ?>" value="<?= AGENT_SUGGESTED_RATE ?>" dir="ltr"></label>
+    <label>طلبات متزامنة <input name="concurrent" type="number" min="1" max="<?= AGENT_CONCURRENCY_MAX ?>" value="<?= AGENT_DEFAULT_CONCURRENCY ?>" dir="ltr"></label>
+    <label><input type="checkbox" name="large" value="1" checked> السماح بطلبات كبيرة (حتى 4 ميغابايت) لاستيراد الأحاديث</label>
     <button class="primary">إنشاء رابط جديد</button>
   </form>
   <details>
@@ -90,6 +93,20 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
         <br><small>أُنشئ <?= e(publishedLabel((int) $key['created_at'])) ?> · استُخدم <?= e(arabicDigits((string) $key['use_count'])) ?> مرة<?= $key['last_used_at'] ? ' · آخر مرة ' . e(publishedLabel((int) $key['last_used_at'])) : '' ?></small>
       </span>
       <?php if (!$key['revoked_at']): ?>
+        <?php $limits = agentKeyLimits($key); $usage = agentRateStatus($db, $key); ?>
+        <div class="agent-usage">
+          <small dir="rtl">الاستهلاك في آخر ساعة: <strong><?= e(arabicDigits((string) $usage['used'])) ?></strong> من <?= e(arabicDigits((string) $usage['limit'])) ?>
+            · المتبقي <strong><?= e(arabicDigits((string) $usage['remaining'])) ?></strong>
+            · <?= $usage['remaining'] > 0 ? 'الطلب التالي متاح الآن' : 'الطلب التالي متاح ' . e(publishedLabel($usage['resetAt'])) ?>
+            · أكبر طلب <?= e(agentBytesLabel($limits['bytes'])) ?> · متزامن <?= e(arabicDigits((string) $limits['concurrent'])) ?></small>
+          <form method="post" class="inline"><?php controls('agent_key_limits'); ?>
+            <input type="hidden" name="key" value="<?= e($key['id']) ?>">
+            <label>في الساعة <input name="rate" type="number" min="<?= AGENT_RATE_MIN ?>" max="<?= AGENT_RATE_MAX ?>" value="<?= e($limits['rate']) ?>" dir="ltr"></label>
+            <label>متزامن <input name="concurrent" type="number" min="1" max="<?= AGENT_CONCURRENCY_MAX ?>" value="<?= e($limits['concurrent']) ?>" dir="ltr"></label>
+            <label><input type="checkbox" name="large" value="1" <?= $limits['large'] ? 'checked' : '' ?>> طلبات كبيرة (حتى 4 ميغابايت)</label>
+            <button class="quiet">حفظ الحدود</button>
+          </form>
+        </div>
         <form method="post"><?php controls('agent_key_revoke'); ?>
           <input type="hidden" name="key" value="<?= e($key['id']) ?>">
           <button class="quiet danger">إلغاء</button>
