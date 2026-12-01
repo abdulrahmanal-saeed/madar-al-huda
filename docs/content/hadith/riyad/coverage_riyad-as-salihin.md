@@ -29,7 +29,7 @@
 
 ## Reading notes
 - Headings that are not one of the known section labels were kept as benefit sections with their own wording: 33.
-- A singular section label after a run of hadiths was attached to the last one (ambiguous): 132; blocks that could not be attached: 14.
+- A singular section label after a run of hadiths could belong to any of them: 132 such sections (Arabic) are attached to **no** hadith and kept apart for a reviewer; blocks that could not be attached anywhere: 14.
 
 ## Review
 Scholarly review: not started. Language review: not started. Drafts only.
