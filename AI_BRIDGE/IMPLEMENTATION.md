@@ -1,5 +1,11 @@
 # Implementation log
 
+## 2026-12-01 — Production draft import preparation (P05H-19, P05H-20)
+- #140 merged (the prayer-card test no longer depends on the time of day); main CI green.
+- ChatGPT confirmed through the connector that production is empty. The assistant has **no production credentials**, so it prepared and rehearsed the import instead of running it: `hosting/hadith-bulk-import.php` (command line only; check, backup, sources, rehearse on a copy, commit with the owner's name, verify) and `make_import_pack.py` (the verified pack: latest run per book, SHA-256, Nawawi then Riyad then the 15 new books). Runbook: `docs/hadith/PRODUCTION_IMPORT.md`.
+- Rehearsed on the real pack in a simulated empty production database: 63,997 items, no errors, second pass unchanged, drafts only.
+- **Done by the owner on the server (2026-12-01), guided step by step:** pack and tool uploaded outside `public_html`; three sources registered; backup; rehearsal (73 s, 0 errors, second pass unchanged); `commit --approved-by` after the owner reviewed the rehearsal; `verify` green: 48,300 hadiths, 17 books, 15,680 chapters, 3 sources, 0 published. All drafts. **Open:** ChatGPT's read-back through MCP, deleting `pack/` and the zip from the server, scholarly review. Nothing is reviewed, approved or published.
+
 ## 2026-12-01 — Final engineering closure and content handoff (P05H-17, P05H-18)
 - **Merge integrity (#132):** each value is compared and restated by its own source (the translation by the translation source); the version label belongs to the text source; older versions never replace; download dates are not versions; explicit updates tested.
 - **Permanent identity (#131, #139):** `recordKey` = the source's record id decides the stable id; displayed numbers are frozen in `ids.json` (`records`); `--ids` is mandatory for a book built before (match_book and the edition command); Nawawi and Riyad keep their ids.
