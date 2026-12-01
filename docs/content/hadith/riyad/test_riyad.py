@@ -13,6 +13,7 @@ import riyad_edition as ed
 import riyad_fetch as fetch
 import riyad_parse as parse
 import riyad_report as report_tool
+import riyad_review as review
 
 sys_path_fix = None
 
@@ -109,9 +110,12 @@ class Parse(unittest.TestCase):
         out = parse.parse_page("ar", 9, chapter_ar(number=3, first_global=10, hadiths=3, shared=True, with_verse=False))
         self.assertEqual(out["sharedSections"], 1)
         self.assertTrue(all(h["guidance"] and h["guidance"][0]["shared"] for h in out["hadiths"]))
-        # The singular words label after a run goes to the last hadith, and that is reported as ambiguous.
+        # The singular words label after a run could belong to any hadith of it: it is counted as ambiguous and attached to NONE of
+        # them; it is kept apart, with the size of the run, for a reviewer.
         self.assertEqual(out["ambiguousScope"], 1)
-        self.assertEqual([len(h["words"]) for h in out["hadiths"]], [0, 0, 1])
+        self.assertEqual([len(h["words"]) for h in out["hadiths"]], [0, 0, 0])
+        self.assertEqual([len(h["unassigned"]) for h in out["hadiths"]], [0, 0, 1])
+        self.assertEqual(out["hadiths"][2]["unassigned"][0]["candidatesInRun"], 3)
 
     def test_a_trailing_gloss_is_not_taken_for_a_takhrij(self):
         html = page([row("h1", "1 ــ باب", "title"), row("p", "", "special", '1/1ــ وعن أنس رضي الله عنه: <span class="c3">«نص»</span>. القربة.')])
@@ -402,6 +406,42 @@ class Report(unittest.TestCase):
         import match_book_loader
         with self.assertRaises(Exception):
             match_book_loader.assert_no_wording(text + edition["entries"][0]["text"], {"entries": edition["entries"], "chapters": edition["chapters"]})
+
+
+
+class ReviewWorksheets(unittest.TestCase):
+    def pages(self):
+        ar = {9: parse.parse_page("ar", 9, chapter_ar(number=3, first_global=1, hadiths=3, shared=True, with_verse=False)),
+              10: parse.parse_page("ar", 10, chapter_ar(number=4, first_global=4, hadiths=2, with_verse=False))}
+        en = {9: parse.parse_page("en", 9, chapter_en(number=3, first_global=1, hadiths=3, drop=[1])),
+              10: parse.parse_page("en", 10, chapter_en(number=4, first_global=4, hadiths=2))}
+        return ar, en
+
+    def test_missing_numbers_missing_english_and_ambiguous_sections_are_listed(self):
+        ar, en = self.pages()
+        sheets = review.worksheets(ar, en, [])
+        self.assertEqual([m["number"] for m in sheets["missingNumbers"]], [])           # 1..5 are continuous
+        ar[10]["hadiths"][0]["number"] = 5                                               # a gap at 4 -> one number absent from the source
+        gap = review.worksheets(ar, en, [])["missingNumbers"]
+        self.assertEqual([(m["number"], m["previousNumber"], m["nextNumber"]) for m in gap], [(4, 3, 5)])
+        no_english = review.worksheets(ar, {10: en[10]}, [])["englishMissing"]
+        self.assertEqual({(x["page"], x["reason"]) for x in no_english}, {(9, "no English page")})
+        # The ambiguous singular label is listed, with the run it could belong to, and attached to no hadith.
+        self.assertEqual([(x["section"], x["hadithsInRun"], x["candidateNumbers"]) for x in sheets["ambiguousSections"] if x["lang"] == "ar"],
+                         [("words", 3, [1, 2, 3])])
+        self.assertTrue(all(not h["words"] for h in ar[9]["hadiths"]))
+
+    def test_nothing_ambiguous_reaches_the_edition(self):
+        ar, _ = self.pages()
+        entry = ed.hadith_entry(dict(ar[9]["hadiths"][2], printedNumber=ar[9]["hadiths"][2]["number"]), None, "ch", False, False)
+        self.assertNotIn("words", entry)                # the singular words section is not attributed by guesswork
+
+    def test_a_section_before_any_hadith_is_listed_as_unattached(self):
+        html = page([row("h1", "1 ــ باب", "title"), row("h2", "غريب الحديث:"), row("p", "كلمة: معنى."),
+                     row("p", "", "special", "1/1ــ وعن أنس رضي الله عنه: «نص». رواه مسلم.")])
+        out = parse.parse_page("ar", 5, html)
+        self.assertEqual(out["unattachedAt"], [{"after": 0, "kind": "section"}])
+        self.assertEqual(len(out["unattached"]), 1)
 
 
 if __name__ == "__main__":
