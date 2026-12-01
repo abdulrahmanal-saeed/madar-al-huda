@@ -132,7 +132,7 @@ function hadithReviewDetail(PDO $db, string $id, int $historyLimit = 30, bool $h
         'target' => ['current' => $state['current'], 'currentHash' => $state['resolved']['hash'], 'path' => $state['resolved']['path'], 'moved' => $state['resolved']['moved']],
         'stale' => $row['status'] === 'stale' || (!$state['current'] && in_array($row['status'], HADITH_REVIEW_LIVE, true)),
         'targetChangedSinceDecision' => !$state['current'] && in_array($row['status'], ['approved', 'resolved', 'stale'], true),
-        'rightsBasisCurrent' => $row['rights_status'] !== 'permitted' || $row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), hadithSources($db)),
+        'rightsBasisCurrent' => $row['rights_status'] !== 'permitted' || ($state['current'] && $row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), hadithSources($db))),
         'history' => array_map(static function (array $h) use ($historyValues): array {
             if ($historyValues) return $h;
             // Without the stored values (a compact answer): which authored fields differ is still said.
@@ -191,10 +191,13 @@ function hadithReviewCoverage(PDO $db, ?string $bookId = null): array
     $body = static function (string $id) use ($db, &$bodies): array {
         return $bodies[$id] ??= (hadithLatestBody($db, 'hadith', $id) ?? []);
     };
-    $drift = $db->query('SELECT i.hadith_id, i.field_path, i.content_hash ' . $ins . ' AND i.current = 1 AND i.hadith_revision <> hi.revision LIMIT ' . (HADITH_REVIEW_DRIFT_CHECK + 1))->fetchAll(PDO::FETCH_ASSOC);
-    $unverified = max(0, count($drift) - HADITH_REVIEW_DRIFT_CHECK);
+    // The bound limits how many are checked against the hadith, not how many are counted: the rest are counted exactly and reported as unverified.
+    $driftWhere = $ins . ' AND i.current = 1 AND i.hadith_revision <> hi.revision';
+    $driftTotal = $scalar('SELECT COUNT(*) ' . $driftWhere);
+    $drift = $db->query('SELECT i.hadith_id, i.field_path, i.content_hash ' . $driftWhere . ' ORDER BY i.hadith_id, i.field_path, i.content_hash LIMIT ' . HADITH_REVIEW_DRIFT_CHECK)->fetchAll(PDO::FETCH_ASSOC);
+    $unverified = max(0, $driftTotal - count($drift));
     $driftCurrent = [];
-    foreach (array_slice($drift, 0, HADITH_REVIEW_DRIFT_CHECK) as $row) {
+    foreach ($drift as $row) {
         $resolved = hadithReviewResolve($body($row['hadith_id']), (string) $row['field_path'], null);
         if ($resolved['ok'] && $resolved['hash'] === $row['content_hash']) {
             $fieldsCurrent++;
@@ -217,9 +220,11 @@ function hadithReviewCoverage(PDO $db, ?string $bookId = null): array
     $approvedHadiths = [];
     foreach ($db->query('SELECT DISTINCT r.hadith_id ' . $appr . ' AND r.target_current = 1 AND r.checked_revision = hi.revision')->fetchAll(PDO::FETCH_COLUMN) as $id) $approvedHadiths[$id] = true;
     $changed = $scalar('SELECT COUNT(*) ' . $appr . ' AND r.target_current = 0 AND r.checked_revision = hi.revision');
-    $driftReviews = $db->query('SELECT r.* ' . $appr . ' AND r.checked_revision <> hi.revision LIMIT ' . (HADITH_REVIEW_DRIFT_CHECK + 1))->fetchAll(PDO::FETCH_ASSOC);
-    $unverifiedReviews = max(0, count($driftReviews) - HADITH_REVIEW_DRIFT_CHECK);
-    foreach (array_slice($driftReviews, 0, HADITH_REVIEW_DRIFT_CHECK) as $row) {
+    $driftReviewWhere = $appr . ' AND r.checked_revision <> hi.revision';
+    $driftReviewTotal = $scalar('SELECT COUNT(*) ' . $driftReviewWhere);
+    $driftReviews = $db->query('SELECT r.* ' . $driftReviewWhere . ' ORDER BY r.seq LIMIT ' . HADITH_REVIEW_DRIFT_CHECK)->fetchAll(PDO::FETCH_ASSOC);
+    $unverifiedReviews = max(0, $driftReviewTotal - count($driftReviews));
+    foreach ($driftReviews as $row) {
         if (hadithReviewTargetsCurrent($row, $body((string) $row['hadith_id']))) $approvedHadiths[$row['hadith_id']] = true;
         else $changed++;
     }

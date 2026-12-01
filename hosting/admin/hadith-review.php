@@ -95,7 +95,7 @@ function hadithReviewMigrate(PDO $db): void
                         refs TEXT NOT NULL DEFAULT '[]', source_id TEXT, source_revision INTEGER NOT NULL, review_revision INTEGER NOT NULL,
                         status TEXT NOT NULL, group_id TEXT, alignment TEXT, rights_status TEXT NOT NULL DEFAULT 'pending',
                         resolution_note TEXT NOT NULL DEFAULT '', dedupe_key TEXT NOT NULL UNIQUE,
-                        rights_basis TEXT, target_current INTEGER NOT NULL DEFAULT 1, checked_revision INTEGER NOT NULL DEFAULT 0,
+                        rights_basis TEXT, target_current INTEGER NOT NULL DEFAULT 1, checked_revision INTEGER NOT NULL DEFAULT 0, original_copies INTEGER NOT NULL DEFAULT 1,
                         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, created_by TEXT NOT NULL,
                         reviewed_at INTEGER, reviewed_by TEXT)",
                     'CREATE INDEX hadith_reviews_hadith ON hadith_reviews(hadith_id, seq)',
@@ -194,18 +194,24 @@ function hadithReviewLeaves(mixed $value): array
  * list was reordered the element is found where it moved; if it changed or went, the target is gone (stale), never "whatever is now
  * at that index".
  *
+ * Identity is never assumed when it has become unclear: a review of an element that was unique when it was written (`$expectedCopies` = 1)
+ * is no longer confirmed once an identical element appears, even though the original is still at its index; a review written when
+ * identical twins already existed keeps pointing at its own index and does not guess between them, but a further copy is new doubt.
+ *
  * @param string|null $expectedHash the fingerprint the review was written against, or null to just read the current one
- * @return array{ok: bool, error: ?string, path: string, parsed: ?array, value: mixed, hash: ?string, moved: bool}
+ * @param int|null $expectedCopies how many elements had that content when the review was written (null: not checked, as when writing one)
+ * @return array{ok: bool, error: ?string, path: string, parsed: ?array, value: mixed, hash: ?string, moved: bool, copies: int}
  */
-function hadithReviewResolve(array $body, string $path, ?string $expectedHash): array
+function hadithReviewResolve(array $body, string $path, ?string $expectedHash, ?int $expectedCopies = null): array
 {
     $fail = static fn (string $error, ?array $parsed = null, ?string $hash = null): array => ['ok' => false, 'error' => $error, 'path' => $path, 'parsed' => $parsed,
-        'value' => null, 'hash' => $hash, 'moved' => false];
+        'value' => null, 'hash' => $hash, 'moved' => false, 'copies' => 0];
     $parsed = hadithReviewParsePath($path);
     if ($parsed === null) return $fail('fieldPath "' . mb_substr($path, 0, 60) . '" is not an allowed path');
     $value = null;
     $hash = null;
     $moved = false;
+    $copies = 1;
     switch ($parsed['type']) {
         case 'scalar':
             $raw = $parsed['root'] === 'isnad' ? ($body['isnad'] ?? '')
@@ -224,14 +230,15 @@ function hadithReviewResolve(array $body, string $path, ?string $expectedHash): 
         case 'element':
             $items = $body[$parsed['root']] ?? [];
             $index = (int) $parsed['index'];
+            $hashes = array_map('hadithHash', $items);
             if ($expectedHash === null) {
                 if (!isset($items[$index])) return $fail('there is no element ' . $path);
-            } elseif (!isset($items[$index]) || hadithHash($items[$index]) !== $expectedHash) {
+            } elseif (!isset($items[$index]) || $hashes[$index] !== $expectedHash) {
                 $found = [];
-                foreach ($items as $j => $item) if (hadithHash($item) === $expectedHash) $found[] = $j;
+                foreach ($hashes as $j => $h) if ($h === $expectedHash) $found[] = $j;
                 if (count($found) !== 1) {
                     return $fail($found === [] ? 'the reviewed element changed or was removed' : 'the reviewed element matches several identical elements; point at one by a changed hash',
-                        $parsed, isset($items[$index]) ? hadithHash($items[$index]) : null);
+                        $parsed, isset($items[$index]) ? $hashes[$index] : null);
                 }
                 $index = $found[0];
                 $moved = true;
@@ -239,15 +246,20 @@ function hadithReviewResolve(array $body, string $path, ?string $expectedHash): 
                 $parsed['index'] = $index;
             }
             $element = $items[$index];
-            $hash = hadithHash($element);
+            $hash = $hashes[$index];
+            $copies = count(array_keys($hashes, $hash, true));
+            // Found where it was, but no longer the only one of its kind: the review cannot say which of them it was about.
+            if ($expectedCopies !== null && !$moved && $copies > $expectedCopies) {
+                return $fail('an identical element has appeared, so the reviewed one can no longer be told apart; compare the review again', $parsed, $hash);
+            }
             $value = $parsed['leaf'] === null ? $element : ($parsed['lang'] !== null ? ($element[$parsed['leaf']][$parsed['lang']] ?? '') : ($element[$parsed['leaf']] ?? ''));
             break;
     }
     if ($expectedHash !== null && $parsed['type'] !== 'element' && $hash !== $expectedHash) {
         return ['ok' => false, 'error' => 'the reviewed content changed since the review was written', 'path' => $path, 'parsed' => $parsed, 'value' => $value,
-            'hash' => $hash, 'moved' => false];
+            'hash' => $hash, 'moved' => false, 'copies' => 1];
     }
-    return ['ok' => true, 'error' => null, 'path' => $path, 'parsed' => $parsed, 'value' => $value, 'hash' => $hash, 'moved' => $moved];
+    return ['ok' => true, 'error' => null, 'path' => $path, 'parsed' => $parsed, 'value' => $value, 'hash' => $hash, 'moved' => $moved, 'copies' => $copies ?? 1];
 }
 
 // --- Validation and normalisation of one review ----------------------------------------------------------------------------
@@ -275,7 +287,7 @@ function hadithReviewAuthored(array $row): array
         'suggestedText' => ['ar' => $row['suggested_ar'], 'en' => $row['suggested_en']], 'reason' => ['ar' => $row['reason_ar'], 'en' => $row['reason_en']],
         'references' => json_decode((string) $row['refs'], true) ?: [], 'sourceId' => $row['source_id'], 'sourceRevision' => (int) $row['source_revision'],
         'groupId' => $row['group_id'], 'alignment' => $row['alignment'] === null ? null : json_decode((string) $row['alignment'], true),
-        'rightsStatus' => $row['rights_status']];
+        'rightsStatus' => $row['rights_status'], 'originalCopies' => (int) ($row['original_copies'] ?? 1)];
 }
 
 /**
@@ -437,7 +449,10 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
         $errors[] = 'originalHash: a sha-256 hex digest';
         $expectedHash = null;
     }
-    $resolved = hadithReviewResolve($body, (string) $path, $expectedHash);
+    // How many identical elements there were when the review was written is checked unless the sender names the hash again: sending
+    // originalHash is the explicit act of comparing again, and the number is then taken anew.
+    $expectedCopies = $existing !== null && !array_key_exists('originalHash', $item) ? (int) ($existing['original_copies'] ?? 1) : null;
+    $resolved = hadithReviewResolve($body, (string) $path, $expectedHash, $expectedCopies);
     if (!$resolved['ok']) {
         // A review written against content that has since changed is not saved as if it were current: say so, with the fingerprint to use.
         $errors[] = 'fieldPath "' . $path . '": ' . $resolved['error'] . ($resolved['hash'] !== null ? ' (current hash ' . $resolved['hash'] . ')' : '');
@@ -476,7 +491,7 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
     $alignment = array_key_exists('alignment', $item) ? $item['alignment'] : (($existing['alignment'] ?? null) === null ? null : json_decode((string) $existing['alignment'], true));
     $cleanAlignment = null;
     if ($alignment !== null) {
-        $cleanAlignment = hadithReviewAlignment($alignment, $body, (string) $path, $resolved['hash'], $errors, $warnings);
+        $cleanAlignment = hadithReviewAlignment($alignment, $body, (string) $path, $resolved['hash'], $errors, $warnings, !array_key_exists('alignment', $item));
         if (!in_array($category, ['benefits', 'words'], true)) $errors[] = 'alignment: only for benefits and words';
     }
     $sourceRevision = array_key_exists('sourceRevision', $item) ? $item['sourceRevision'] : ($existing['source_revision'] ?? (int) $hadith['revision']);
@@ -491,7 +506,8 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
     $record = ['hadithId' => (string) $hadithId, 'fieldPath' => (string) $path, 'language' => (string) $language, 'category' => (string) $category, 'issueType' => (string) $issue,
         'severity' => (string) $severity, 'originalExcerpt' => $excerpt, 'originalHash' => (string) $resolved['hash'], 'suggestedText' => $suggested, 'reason' => $reason,
         'references' => $cleanRefs, 'sourceId' => $sourceId, 'sourceRevision' => $sourceRevision, 'groupId' => $groupId, 'alignment' => $cleanAlignment,
-        'rightsStatus' => (string) $rights];
+        'rightsStatus' => (string) $rights, 'originalCopies' => (int) $resolved['copies']];
+    if ($resolved['copies'] > 1) $warnings[] = 'this element has ' . $resolved['copies'] . ' identical copies in the list; the review is tied to the one at ' . $path . ' and is not confirmed if another copy appears';
     // A permitted decision holds only while what it rests on is unchanged: the wording, the source and its licence facts, the references,
     // the content it is about. Anything else, even an owner's own edit, sends it back to pending; only the owner's rights action grants it again.
     if ($existing !== null && $record['rightsStatus'] === 'permitted') {
@@ -509,7 +525,7 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
  *   unmatched: one item that has no counterpart. Items are named by path AND content hash, never by position alone, and nothing is
  *   merged, removed or filled: the review only records how the items relate and what is proposed.
  */
-function hadithReviewAlignment(mixed $alignment, array $body, string $primaryPath, ?string $primaryHash, array &$errors, array &$warnings): ?array
+function hadithReviewAlignment(mixed $alignment, array $body, string $primaryPath, ?string $primaryHash, array &$errors, array &$warnings, bool $stored = false): ?array
 {
     if (!is_array($alignment) || array_diff(array_keys($alignment), ['relation', 'targets']) !== [] || !in_array($alignment['relation'] ?? null, HADITH_REVIEW_RELATIONS, true)
         || !is_array($alignment['targets'] ?? null) || !array_is_list($alignment['targets']) || count($alignment['targets']) < 1 || count($alignment['targets']) > 20) {
@@ -521,7 +537,8 @@ function hadithReviewAlignment(mixed $alignment, array $body, string $primaryPat
     $root = null;
     foreach ($alignment['targets'] as $i => $target) {
         $where = 'alignment.targets[' . $i . ']';
-        if (!is_array($target) || array_diff(array_keys($target), ['path', 'hash', 'language']) !== [] || !is_string($target['path'] ?? null)
+        // `copies` is kept by the system (how many identical items there were); a sender cannot supply it.
+        if (!is_array($target) || array_diff(array_keys($target), $stored ? ['path', 'hash', 'language', 'copies'] : ['path', 'hash', 'language']) !== [] || !is_string($target['path'] ?? null)
             || !is_string($target['hash'] ?? null) || !in_array($target['language'] ?? null, ['ar', 'en'], true)) {
             $errors[] = $where . ': {path, hash, language: ar|en}';
             continue;
@@ -533,7 +550,7 @@ function hadithReviewAlignment(mixed $alignment, array $body, string $primaryPat
         }
         if ($root !== null && $root !== $parsed['root']) $errors[] = $where . ': all targets must be in the same list';
         $root = $parsed['root'];
-        $resolved = hadithReviewResolve($body, $target['path'], $target['hash']);
+        $resolved = hadithReviewResolve($body, $target['path'], $target['hash'], $stored && is_int($target['copies'] ?? null) ? $target['copies'] : null);
         if (!$resolved['ok']) {
             $errors[] = $where . ': ' . $resolved['error'];
             continue;
@@ -544,7 +561,7 @@ function hadithReviewAlignment(mixed $alignment, array $body, string $primaryPat
         $text = $parsed['root'] === 'benefits' ? ($item['text'] ?? []) : ($item['meaning'] ?? []);
         if (trim((string) ($text[$target['language']] ?? '')) === '') $errors[] = $where . ': the item has no ' . $target['language'] . ' text';
         $count[$target['language']]++;
-        $targets[] = ['path' => $resolved['path'], 'hash' => (string) $resolved['hash'], 'language' => $target['language']];
+        $targets[] = ['path' => $resolved['path'], 'hash' => (string) $resolved['hash'], 'language' => $target['language'], 'copies' => (int) $resolved['copies']];
     }
     if ($errors !== [] || $targets === []) return null;
     if (count(array_unique(array_column($targets, 'path'))) !== count($targets)) $errors[] = 'alignment: an item is listed twice';
@@ -594,18 +611,18 @@ function hadithReviewWrite(PDO $db, ?array $existing, array $record, string $act
     $params = [$record['hadithId'], $record['fieldPath'], $record['language'], $record['category'], $record['issueType'], $record['severity'], $record['originalExcerpt'],
         $record['originalHash'], $record['suggestedText']['ar'], $record['suggestedText']['en'], $record['reason']['ar'], $record['reason']['en'],
         hadithJson($record['references']), $record['sourceId'], $record['sourceRevision'], $record['groupId'],
-        $record['alignment'] === null ? null : hadithJson($record['alignment']), $record['rightsStatus'], $dedupe];
+        $record['alignment'] === null ? null : hadithJson($record['alignment']), $record['rightsStatus'], $dedupe, (int) ($record['originalCopies'] ?? 1)];
     if ($existing === null) {
         $db->prepare("INSERT INTO hadith_reviews(hadith_id, field_path, language, category, issue_type, severity, original_excerpt, original_hash, suggested_ar, suggested_en,
-            reason_ar, reason_en, refs, source_id, source_revision, group_id, alignment, rights_status, dedupe_key, id, review_revision, status, rights_basis, target_current,
-            checked_revision, created_at, updated_at, created_by)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'draft',NULL,1,?,?,?,?)")->execute([...$params, $id, $hadithRevision, $now, $now, $actor]);
+            reason_ar, reason_en, refs, source_id, source_revision, group_id, alignment, rights_status, dedupe_key, original_copies, id, review_revision, status, rights_basis,
+            target_current, checked_revision, created_at, updated_at, created_by)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'draft',NULL,1,?,?,?,?)")->execute([...$params, $id, $hadithRevision, $now, $now, $actor]);
         hadithReviewHistoryAdd($db, $id, 1, 'created', $actor, null, 'draft', null, $record);
         return 1;
     }
     $revision = (int) $existing['review_revision'] + 1;
     $db->prepare("UPDATE hadith_reviews SET hadith_id=?, field_path=?, language=?, category=?, issue_type=?, severity=?, original_excerpt=?, original_hash=?, suggested_ar=?, suggested_en=?,
-        reason_ar=?, reason_en=?, refs=?, source_id=?, source_revision=?, group_id=?, alignment=?, rights_status=?, dedupe_key=?, review_revision=?, status='draft', updated_at=?,
+        reason_ar=?, reason_en=?, refs=?, source_id=?, source_revision=?, group_id=?, alignment=?, rights_status=?, dedupe_key=?, original_copies=?, review_revision=?, status='draft', updated_at=?,
         reviewed_at=NULL, reviewed_by=NULL, resolution_note='', rights_basis=?, target_current=1, checked_revision=? WHERE id=?")->execute([...$params, $revision, $now, $basis, $hadithRevision, $id]);
     hadithReviewHistoryAdd($db, $id, $revision, 'updated', $actor, (string) $existing['status'], 'draft', hadithReviewAuthored($existing), $record);
     return $revision;
@@ -947,11 +964,11 @@ function hadithReviewSave(PDO $db, array $user, array $item): array
 function hadithReviewTargetCurrent(PDO $db, array $row): array
 {
     $body = hadithLatestBody($db, 'hadith', (string) $row['hadith_id']) ?? [];
-    $resolved = hadithReviewResolve($body, (string) $row['field_path'], (string) $row['original_hash']);
+    $resolved = hadithReviewResolve($body, (string) $row['field_path'], (string) $row['original_hash'], (int) ($row['original_copies'] ?? 1));
     $current = $resolved['ok'];
     $alignment = $row['alignment'] === null ? null : json_decode((string) $row['alignment'], true);
     foreach ($alignment['targets'] ?? [] as $target) {
-        if (!hadithReviewResolve($body, (string) $target['path'], (string) $target['hash'])['ok']) $current = false;
+        if (!hadithReviewResolve($body, (string) $target['path'], (string) $target['hash'], is_int($target['copies'] ?? null) ? $target['copies'] : null)['ok']) $current = false;
     }
     return ['current' => $current, 'resolved' => $resolved];
 }
@@ -1036,7 +1053,9 @@ function hadithReviewSetRights(PDO $db, array $user, string $id, string $rights,
  */
 function hadithReviewRightsRevalidate(PDO $db, array $row, array $sources, string $actor, string $why): array
 {
-    if ($row['rights_status'] !== 'permitted' || $row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), $sources)) return $row;
+    if ($row['rights_status'] !== 'permitted') return $row;
+    // A permission is for the content the review was about: if that is gone (a change nothing reported), it lapses too.
+    if ($row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), $sources) && hadithReviewTargetCurrent($db, $row)['current']) return $row;
     $revision = (int) $row['review_revision'] + 1;
     $db->prepare("UPDATE hadith_reviews SET rights_status = 'pending', rights_basis = NULL, review_revision = ?, updated_at = ? WHERE id = ?")->execute([$revision, time(), $row['id']]);
     hadithReviewHistoryAdd($db, (string) $row['id'], $revision, 'rights', $actor, (string) $row['status'], (string) $row['status'], ['rightsStatus' => 'permitted'], ['rightsStatus' => 'pending'], $why);
@@ -1060,9 +1079,9 @@ function hadithReviewMarkStale(PDO $db, array $row, string $actor, ?int $hadithR
 /** Whether a review's target (and any aligned items) still hold the content it was written about, in a given body. */
 function hadithReviewTargetsCurrent(array $row, array $body): bool
 {
-    $current = hadithReviewResolve($body, (string) $row['field_path'], (string) $row['original_hash'])['ok'];
+    $current = hadithReviewResolve($body, (string) $row['field_path'], (string) $row['original_hash'], (int) ($row['original_copies'] ?? 1))['ok'];
     foreach (($row['alignment'] === null ? [] : (json_decode((string) $row['alignment'], true)['targets'] ?? [])) as $target) {
-        if (!hadithReviewResolve($body, (string) $target['path'], (string) $target['hash'])['ok']) $current = false;
+        if (!hadithReviewResolve($body, (string) $target['path'], (string) $target['hash'], is_int($target['copies'] ?? null) ? $target['copies'] : null)['ok']) $current = false;
     }
     return $current;
 }
@@ -1086,12 +1105,20 @@ function hadithReviewOnHadithSaved(PDO $db, string $hadithId, array $body, int $
             hadithReviewMarkStale($db, $row, 'system:stale-detector', $revision);
             continue;
         }
-        if ((int) $row['target_current'] !== ($current ? 1 : 0) || (int) $row['checked_revision'] !== $revision) {
+        $historical = in_array($row['status'], ['resolved', 'rejected'], true);
+        if (!$current && $historical && ((int) $row['target_current'] === 1 || $row['rights_status'] === 'permitted')) {
+            // One change of the record, one revision: the review is kept as it was decided, marked as no longer about the current text, and a
+            // permission it held (for the content that changed) is withdrawn.
+            $next = (int) $row['review_revision'] + 1;
+            $withdrawn = $row['rights_status'] === 'permitted';
+            $db->prepare("UPDATE hadith_reviews SET target_current = 0, checked_revision = ?, review_revision = ?, updated_at = ?,
+                rights_status = CASE WHEN rights_status = 'permitted' THEN 'pending' ELSE rights_status END,
+                rights_basis = CASE WHEN rights_status = 'permitted' THEN NULL ELSE rights_basis END WHERE id = ?")->execute([$revision, $next, time(), $row['id']]);
+            hadithReviewHistoryAdd($db, (string) $row['id'], $next, 'target_changed', 'system:stale-detector', (string) $row['status'], (string) $row['status'],
+                ['targetCurrent' => true, 'rightsStatus' => $row['rights_status']], ['targetCurrent' => false, 'rightsStatus' => $withdrawn ? 'pending' : $row['rights_status']],
+                'the content this review was about changed after it was decided; it no longer counts for the current text' . ($withdrawn ? '; the permission for the suggested wording is withdrawn' : ''));
+        } elseif ((int) $row['target_current'] !== ($current ? 1 : 0) || (int) $row['checked_revision'] !== $revision) {
             $db->prepare('UPDATE hadith_reviews SET target_current = ?, checked_revision = ? WHERE id = ?')->execute([$current ? 1 : 0, $revision, $row['id']]);
-            if (!$current && (int) $row['target_current'] === 1 && $row['status'] === 'resolved') {
-                hadithReviewHistoryAdd($db, (string) $row['id'], (int) $row['review_revision'], 'target_changed', 'system:stale-detector', 'resolved', 'resolved', null, null,
-                    'the content this review was about changed after it was resolved; it no longer counts for the current text');
-            }
         }
     }
     $i = $db->prepare('SELECT field_path, content_hash, current, hadith_revision FROM hadith_review_inspections WHERE hadith_id = ?');
