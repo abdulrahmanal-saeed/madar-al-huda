@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_content_store.dart';
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
+import 'package:madar_al_huda/features/hadith/domain/quran_verse_counts.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fixtures.dart';
@@ -71,6 +72,27 @@ void main() {
       expect(parsed.chapters.single.quranRefs, isEmpty);
     });
 
+    test(
+      'the last verse of a surah is accepted, and the table is the Quran',
+      () {
+        expect(verseCounts.length, 114);
+        expect(verseCounts.fold<int>(0, (a, b) => a + b), 6236);
+        for (final (surah, last) in [(1, 7), (2, 286), (9, 129), (114, 6)]) {
+          final parsed = HadithPackage.parse(
+            withChapters([
+              chapter(
+                'c1',
+                refs: [
+                  {'surah': surah, 'from': last, 'to': last},
+                ],
+              ),
+            ]),
+          );
+          expect(parsed.chapters.single.quranRefs.single.to, last);
+        }
+      },
+    );
+
     test('an end that is missing means a single verse', () {
       final parsed = HadithPackage.parse(
         withChapters([
@@ -104,6 +126,19 @@ void main() {
         ],
         [
           for (var i = 0; i < 51; i++) {'surah': 2, 'from': i + 1},
+        ],
+        // A verse beyond the end of the surah.
+        [
+          {'surah': 1, 'from': 8},
+        ],
+        [
+          {'surah': 1, 'from': 1, 'to': 8},
+        ],
+        [
+          {'surah': 114, 'from': 7},
+        ],
+        [
+          {'surah': 2, 'from': 287},
         ],
         'not a list',
       ]) {
