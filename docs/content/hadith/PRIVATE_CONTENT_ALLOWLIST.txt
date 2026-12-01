@@ -1,0 +1,5 @@
+# Files with real religious content that are in the public repository because they were committed before the
+# separation (PR #129, commit b4caf9d, merged 2026-11-30). They stay until the owner approves removal AFTER a
+# verified private backup (see docs/hadith/PRIVATE_CONTENT.md). Nothing new may be added to this list.
+docs/content/hadith/nawawi40/nawawi40.import.json
+docs/content/hadith/nawawi40/nawawi40.source.json

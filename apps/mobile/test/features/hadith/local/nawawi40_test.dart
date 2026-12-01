@@ -13,17 +13,114 @@ import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
 
 import 'fixtures.dart';
 
-const _dir = '../../docs/content/hadith/nawawi40';
+// Ids by number: identifiers, not content (see docs/content/hadith/nawawi40/build_payload.py).
+const _ids = [
+  66511, 4563, 66512, 66513, 66514, 66515, 66516, 4211, 66517, 66518, 66519,
+  65255, 66520, 4714, 5437, 4709, 66521, 4302, 66522, 66523, 66524, 66525,
+  66526, 4810, 4558, 66527, 66540, 66529, 66530, 66510, 4307, 66531, 66532,
+  65001, 4706, 4801, 66533, 66534, 4216, 4704, 66535, 5456, //
+];
 
-Map<String, Object?> _read(String name) =>
-    jsonDecode(File('$_dir/$name').readAsStringSync()) as Map<String, Object?>;
+/// Real private files when MADAR_PRIVATE_HADITH_DIR points at them; otherwise
+/// synthetic placeholders with the same shape, so CI never needs the content.
+({Map<String, Object?> payload, Map<String, Object?> source, bool real})
+_inputs() {
+  final dir = Platform.environment['MADAR_PRIVATE_HADITH_DIR'];
+  if (dir != null &&
+      File('$dir/nawawi40.import.json').existsSync() &&
+      File('$dir/nawawi40.source.json').existsSync()) {
+    Map<String, Object?> read(String name) =>
+        jsonDecode(File('$dir/$name').readAsStringSync())
+            as Map<String, Object?>;
+    return (
+      payload: read('nawawi40.import.json'),
+      source: read('nawawi40.source.json'),
+      real: true,
+    );
+  }
+  return (
+    payload: {
+      'schemaVersion': 1,
+      'items': [
+        {
+          'kind': 'book',
+          'operation': 'upsert',
+          'record': {
+            'id': 'nawawi-40',
+            'title': {'ar': 'الأربعون النووية', 'en': "Al-Nawawi's Forty"},
+            'author': {'ar': 'الإمام النووي', 'en': 'Imam al-Nawawi'},
+            'sortOrder': 1,
+          },
+        },
+        for (final (i, id) in _ids.indexed)
+          {
+            'kind': 'hadith',
+            'operation': 'upsert',
+            'record': {
+              'stableId': 'hadeethenc:$id',
+              'legacyId': '$id',
+              'title': {'ar': 'عنوان اختبار ${i + 1}', 'en': 'Title ${i + 1}'},
+              'text': {
+                'ar': 'نص اختبار رقم ${i + 1} كلمة${i + 1}',
+                'en': 'Placeholder text ${i + 1} item${i + 1}',
+              },
+              'narrator': {'ar': 'راوي اختبار', 'en': 'Test narrator'},
+              'explanation': {
+                'ar': 'شرح اختبار ${i + 1}',
+                'en': 'Placeholder explanation ${i + 1}',
+              },
+              'takhrij': {'ar': 'تخريج اختبار', 'en': 'Placeholder takhrij'},
+              'sources': {
+                'text': 'hadeethenc',
+                'translation': 'hadeethenc',
+                'explanation': 'hadeethenc',
+              },
+              'sourceVersion': 'ar 1.8.0 · en 1.25.0',
+              'references': <Object?>[],
+              'gradings': [
+                {
+                  'grade': {'ar': 'صحيح', 'en': 'Authentic'},
+                  'sourceId': 'hadeethenc',
+                },
+              ],
+              'benefits': <Object?>[],
+              'words': <Object?>[],
+              'topics': <Object?>[],
+              'entries': [
+                {
+                  'bookId': 'nawawi-40',
+                  'chapterId': null,
+                  'number': '${i + 1}',
+                  'order': i + 1,
+                  'edition': '',
+                },
+              ],
+            },
+          },
+      ],
+    },
+    source: {
+      'id': 'hadeethenc',
+      'name': {'ar': 'مصدر اختبار', 'en': 'Synthetic source'},
+      'publisher': 'Synthetic',
+      'version': 'ar 1.8.0 · en 1.25.0',
+      'redistribution': 'allowed',
+      'modification': 'forbidden',
+      'credit': {'ar': 'مصدر اختبار', 'en': 'Synthetic source'},
+    },
+    real: false,
+  );
+}
 
 void main() {
   late List<Map<String, Object?>> records;
   late Map<String, Object?> package;
+  var real = false;
 
   setUpAll(() {
-    final payload = _read('nawawi40.import.json');
+    final inputs = _inputs();
+    real = inputs.real;
+    final payload = inputs.payload;
     final items = (payload['items']! as List).cast<Map<String, Object?>>();
     final book = Map<String, Object?>.of(
       items.first['record']! as Map<String, Object?>,
@@ -39,7 +136,7 @@ void main() {
         'version': '1.0.0',
         'titles': book['title'],
       },
-      'sources': [_read('nawawi40.source.json')],
+      'sources': [inputs.source],
       'books': [book],
       'hadiths': [
         for (final r in records)
@@ -89,12 +186,15 @@ void main() {
     );
     expect(first.sources.single.id, 'hadeethenc');
 
-    // Arabic without tashkeel, and English.
+    // Arabic without tashkeel, and English (the real wording only with the
+    // private files; the synthetic words otherwise).
     final arabic = await store.search(
-      const HadithQuery('انما الاعمال بالنيات'),
+      HadithQuery(real ? 'انما الاعمال بالنيات' : 'نص اختبار رقم 1 كلمة1'),
     );
     expect(arabic.hits.first.stableId, 'hadeethenc:66511');
-    final english = await store.search(const HadithQuery('intentions'));
+    final english = await store.search(
+      HadithQuery(real ? 'intentions' : 'item1'),
+    );
     expect(english.total, greaterThan(0));
 
     // Every hadith has its Arabic text, translation, explanation and grade.
