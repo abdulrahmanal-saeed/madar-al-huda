@@ -236,4 +236,57 @@ hcheck(count(array_filter($r['preview']['results'][0]['conflicts'] ?? [], fn (st
 $importMulti($edText('صيغة أخرى للطبعة نفسها'), 'update');
 hcheck(hadithLatestBody($db, 'hadith', 'mh:multi-1')['entries'][0]['text']['ar'] === 'صيغة أخرى للطبعة نفسها', 'a person\'s explicit update may change it');
 
+// --- Final integrity: a part is judged by ITS OWN source; versions belong to the text source -----------------------------------
+hadithSave($db, 'source', hsource('source-c', 'allowed', 'allowed'), 0, 'user:1');      // allows changes: it supplies a translation
+$rev3 = static fn (string $id): int => (int) hadithItem($db, 'hadith', $id)['revision'];
+$mk = static fn (string $version, string $translation, string $translationSource, string $explanation = 'شرح أ') => hhadith('mh:multi-3', [
+    'entries' => [$entry('one', 'a', '800', 800)], 'sourceVersion' => $version,
+    'sources' => ['text' => 'source-a', 'translation' => $translationSource, 'explanation' => 'source-a'],
+    'text' => ['ar' => 'نص الاختبار النهائي', 'en' => $translation], 'explanation' => ['ar' => $explanation, 'en' => '']]);
+$imp3 = static function (array $record, string $op = 'upsert') use ($db, $rev3): array {
+    $item = ['kind' => 'hadith', 'operation' => $op, 'record' => $record] + ($op === 'update' ? ['expectedRevision' => $rev3('mh:multi-3')] : []);
+    $payload = ['schemaVersion' => 1, 'items' => [$item]];
+    $preview = hadithImportRun($db, $payload, 'user:1');
+    return $preview['confirmation'] === null ? $preview : hadithImportRun($db, $payload, 'user:1', $preview['confirmation']) + ['preview' => $preview];
+};
+$now3 = static fn (): array => hadithLatestBody($db, 'hadith', 'mh:multi-3');
+$imp3($mk('ar 1.8.0', 'Translation by C', 'source-c'));
+hcheck($now3()['text']['en'] === 'Translation by C' && $now3()['sources']['translation'] === 'source-c', 'the translation is created from its own source');
+
+// A newer version of the TEXT source (A) does not let A's import replace the translation that source C wrote.
+$imp3($mk('ar 1.9.0', 'Translation by A', 'source-a'));
+hcheck($now3()['text']['en'] === 'Translation by C' && $now3()['sources']['translation'] === 'source-c', 'a newer text version never replaces a translation from another source');
+hcheck($now3()['sourceVersion'] === 'ar 1.9.0', 'while the text source\'s own version is recorded');
+
+// The translation's own source (C, which allows changes) may restate it, whatever the text version label says.
+$r = $imp3($mk('ar 1.9.0', 'Translation by C, revised', 'source-c'));
+hcheck($now3()['text']['en'] === 'Translation by C, revised', 'the translation\'s own source restates its translation');
+
+// An OLDER text version never replaces newer data, even though source C allows modification and the part is C's.
+$imp3($mk('ar 1.2.0', 'Translation by C, from an old file', 'source-c', 'شرح قديم'));
+hcheck($now3()['explanation']['ar'] === 'شرح أ' && $now3()['sourceVersion'] === 'ar 1.9.0', 'an older version does not replace the newer explanation or lower the recorded version');
+$r = $imp3($mk('ar 1.2.0', 'Translation by C, from an old file', 'source-c', 'شرح قديم'));
+hcheck(count(array_filter($r['preview']['results'][0]['conflicts'] ?? [], fn (string $c): bool => str_starts_with($c, 'explanation.ar'))) === 1, 'and the preview shows the difference as a conflict');
+
+// A download date is not a scientific edition: a later snapshot proves nothing.
+hadithSave($db, 'source', hsource('source-s', 'allowed', 'forbidden'), 0, 'user:1');
+$snap = static fn (string $label, string $explanation) => hhadith('mh:multi-4', ['entries' => [$entry('one', 'a', '810', 810)], 'sourceVersion' => $label,
+    'sources' => ['text' => 'source-s', 'translation' => 'source-s', 'explanation' => 'source-s'], 'text' => ['ar' => 'نص لقطة', 'en' => 'Snapshot text'],
+    'explanation' => ['ar' => $explanation, 'en' => '']]);
+$run4 = static function (array $record) use ($db): void {
+    $payload = ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'upsert', 'record' => $record]]];
+    $preview = hadithImportRun($db, $payload, 'user:1');
+    if ($preview['confirmation'] !== null) hadithImportRun($db, $payload, 'user:1', $preview['confirmation']);
+};
+$run4($snap('API snapshot 2026-12-01; 100 records', 'شرح اللقطة الأولى'));
+$run4($snap('API snapshot 2027-01-15; 100 records', 'شرح اللقطة الثانية'));
+hcheck(hadithLatestBody($db, 'hadith', 'mh:multi-4')['explanation']['ar'] === 'شرح اللقطة الأولى', 'a later download date is not proof of a newer edition');
+hcheck(hadithVersionOrder('API snapshot 2026-12-01', 'API snapshot 2027-01-15') === 'unknown' && hadithVersionOrder('ar 1.8.0', 'ar 1.9.0') === 'newer', 'snapshot labels are incomparable, release numbers are not');
+
+// An explicit update by a person may change a value of the part's own source, but never take a part over from another source.
+$imp3($mk('ar 1.9.0', 'Translation by C, edited by a person', 'source-c'), 'update');
+hcheck($now3()['text']['en'] === 'Translation by C, edited by a person', 'an explicit update changes the translation of its own source');
+$imp3($mk('ar 1.9.0', 'Translation by A over C', 'source-a'), 'update');
+hcheck($now3()['text']['en'] === 'Translation by C, edited by a person' && $now3()['sources']['translation'] === 'source-c', 'even an explicit update does not hand C\'s translation to source A');
+
 echo "hadith_merge_test passed\n";

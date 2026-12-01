@@ -82,4 +82,59 @@ void main() {
       );
     },
   );
+
+  test(
+    'a changed displayed number keeps the record and the reader\'s data',
+    () async {
+      final hadiths = [
+        testHadith('mh:test-1', legacyId: '9001'),
+        testHadith('mh:test-2', legacyId: '9002'),
+      ];
+      await store.install(
+        HadithPackage.parse(testPackage(hadiths: hadiths)),
+        sha256: 'a',
+        bytes: 1,
+      );
+      await user.setFavorite('mh:test-2', value: true);
+      await user.setReadingPosition('book-a', 'mh:test-2', entryId: 'book-a:2');
+      await user.setMemorization('mh:test-2', HadithMemorization.memorized);
+
+      // Version 2: the source renumbered, a record was added in front. The stable id of each record is unchanged.
+      final v2 = [
+        testHadith('mh:test-0', legacyId: '9000'),
+        ...hadiths.map((h) => {...h, 'revision': 2}),
+      ];
+      await store.install(
+        HadithPackage.parse(
+          testPackage(
+            version: '1.1.0',
+            hadiths: v2,
+            entries: [
+              for (final (i, h) in v2.indexed)
+                {
+                  'id': 'book-a:${i + 1}',
+                  'hadithId': h['stableId'],
+                  'bookId': 'book-a',
+                  'chapterId': 'book-a-ch1',
+                  'number': '${i + 1}',
+                  'order': i + 1,
+                },
+            ],
+          ),
+        ),
+        sha256: 'b',
+        bytes: 1,
+      );
+
+      final moved = (await store.hadith('mh:test-2'))!;
+      expect(moved.entries.single.number, '3');
+      expect((await user.favorites()).single.stableId, 'mh:test-2');
+      expect((await user.readingPosition('book-a'))?.stableId, 'mh:test-2');
+      expect(
+        (await user.progress('mh:test-2')).memorization,
+        HadithMemorization.memorized,
+      );
+      expect((await store.byLegacyId('9002'))!.stableId, 'mh:test-2');
+    },
+  );
 }

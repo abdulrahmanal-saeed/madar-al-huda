@@ -62,3 +62,8 @@ A narration repeated in several chapters becomes one record with one entry per a
 - **Each appearance keeps its own wording and translation** in its entry when they differ from the record's.
 - **Verses in `quranRefs` may not exceed the surah's verse count** (`quran_verse_counts.py`; the same table is in the PHP and Dart code and `docs/content/hadith/collections/check_quran_verse_tables.py` compares them).
 
+## Permanent identity (final closure)
+- An entry may carry **`recordKey`**: the source's own identity for that record (for SunnahSource `sunnahsource:<book>:<record id>`). A new record's stable id is made from the record key (`mh:<book>-<local part>`), **never from the displayed number**; the number is only a label.
+- The registry (`ids.json`, written into every run) now also holds `records`: `recordKey → {stableId, number}`. With `--ids`, a known record keeps **its id and the number it was shown with**: if the source renumbers, the old label stays and the report counts `numbersKept.renumberedBySource`; a new record may not take a label already shown (the edition builder avoids them). Records an earlier run had and this edition no longer offers stay in the registry, so an id is never reused.
+- **`--ids` is mandatory when the book was built before**: if the private folder already holds a run of this book, `build` refuses without it. A book with no record keys (the first books) still uses the number-keyed registry as before.
+
