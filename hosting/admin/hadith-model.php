@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/hadith-quran.php';
+
 /*
  * Hadith encyclopedia: the canonical records, their validation and the
  * publication gates. Nothing here invents content: a missing field stays
@@ -127,13 +129,29 @@ function hadithValidate(string $kind, array $body): array
             if (!in_array($body['visibility'] ?? 'visible', ['visible', 'hidden'], true)) $errors[] = 'visibility: invalid';
             break;
         case 'chapter':
-            $add(hadithKeysError($body, ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder'], 'chapter'));
+            $add(hadithKeysError($body, ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder', 'quranRefs'], 'chapter'));
             if (!hadithId($body['bookId'] ?? null)) $errors[] = 'bookId: invalid or missing';
             if (($body['parentId'] ?? null) !== null && !hadithId($body['parentId'])) $errors[] = 'parentId: invalid';
             $add(hadithBilingualError($body['title'] ?? null, 'title', true));
             $add(hadithBilingualError($body['description'] ?? null, 'description'));
             $add(hadithBilingualError($body['intro'] ?? null, 'intro'));
             $int($body['sortOrder'] ?? null, 'sortOrder');
+            // Verses a chapter's introduction refers to: [{surah 1–114, from, to}].
+            if (isset($body['quranRefs'])) {
+                if (!is_array($body['quranRefs']) || !array_is_list($body['quranRefs']) || count($body['quranRefs']) > 50) {
+                    $errors[] = 'quranRefs: a list of at most 50 verse ranges';
+                } else {
+                    foreach ($body['quranRefs'] as $i => $ref) {
+                        $ok = is_array($ref) && array_diff(array_keys($ref), ['surah', 'from', 'to']) === [] && is_int($ref['surah'] ?? null)
+                            && is_int($ref['from'] ?? null) && ($ref['surah'] >= 1 && $ref['surah'] <= 114) && $ref['from'] >= 1
+                            && (!isset($ref['to']) || (is_int($ref['to']) && $ref['to'] >= $ref['from']));
+                        if (!$ok) $errors[] = 'quranRefs[' . $i . ']: {surah 1–114, from, to} with whole numbers';
+                        elseif (($ref['to'] ?? $ref['from']) > hadithVerseCount($ref['surah'])) {
+                            $errors[] = 'quranRefs[' . $i . ']: surah ' . $ref['surah'] . ' has ' . hadithVerseCount($ref['surah']) . ' verses, not ' . ($ref['to'] ?? $ref['from']);
+                        }
+                    }
+                }
+            }
             break;
         case 'topic':
             $add(hadithKeysError($body, ['id', 'parentId', 'title', 'sortOrder'], 'topic'));
@@ -294,7 +312,9 @@ function hadithNormalize(string $kind, array $body): array
         case 'chapter':
             return ['id' => $body['id'], 'bookId' => $body['bookId'], 'parentId' => $body['parentId'] ?? null,
                 'title' => $bilingual($body['title'] ?? null), 'description' => $bilingual($body['description'] ?? null),
-                'intro' => $bilingual($body['intro'] ?? null), 'sortOrder' => (int) ($body['sortOrder'] ?? 0)];
+                'intro' => $bilingual($body['intro'] ?? null), 'sortOrder' => (int) ($body['sortOrder'] ?? 0),
+                'quranRefs' => array_map(static fn (array $r): array => ['surah' => $r['surah'], 'from' => $r['from'], 'to' => $r['to'] ?? $r['from']],
+                    $body['quranRefs'] ?? [])];
         case 'topic':
             return ['id' => $body['id'], 'parentId' => $body['parentId'] ?? null, 'title' => $bilingual($body['title'] ?? null),
                 'sortOrder' => (int) ($body['sortOrder'] ?? 0)];
@@ -366,29 +386,37 @@ function hadithProtectedChanges(array $old, array $new, array $sources, bool $ne
     $oldSources = hadithFieldSources($old);
     $newSources = hadithFieldSources($new);
     $errors = [];
-    $check = static function (string $label, ?string $oldSource, ?string $newSource, bool $same) use ($locked, $newSourceVersion, &$errors): void {
-        if ($same) return;
+    // Filling in what is still empty completes a record; it does not modify anything the source published.
+    $blank = static fn (mixed ...$values): bool => array_reduce($values, static fn (bool $all, mixed $v): bool => $all
+        && (is_array($v) ? trim(implode('', array_map('strval', array_filter($v, 'is_scalar')))) === '' : trim((string) $v) === ''), true);
+    $check = static function (string $label, ?string $oldSource, ?string $newSource, bool $same, bool $oldEmpty = false) use ($locked, $newSourceVersion, &$errors): void {
+        if ($same || $oldEmpty) return;
         if ($locked($oldSource) || $locked($newSource)) {
             if (!$newSourceVersion) $errors[] = $label . ' is imported from a source that forbids modification; change it only by importing the source\'s newer version';
         }
     };
     $check('text', $oldSources['text'], $newSources['text'],
         ($old['text']['ar'] ?? '') === ($new['text']['ar'] ?? '') && ($old['intro']['ar'] ?? '') === ($new['intro']['ar'] ?? '')
-        && ($old['narrator'] ?? null) === ($new['narrator'] ?? null) && ($old['isnad'] ?? '') === ($new['isnad'] ?? ''));
+        && ($old['narrator'] ?? null) === ($new['narrator'] ?? null) && ($old['isnad'] ?? '') === ($new['isnad'] ?? ''),
+        $blank($old['text']['ar'] ?? '', $old['intro']['ar'] ?? '', $old['narrator']['ar'] ?? '', $old['isnad'] ?? ''));
     $check('translation', $oldSources['translation'], $newSources['translation'],
-        ($old['text']['en'] ?? '') === ($new['text']['en'] ?? '') && ($old['intro']['en'] ?? '') === ($new['intro']['en'] ?? ''));
+        ($old['text']['en'] ?? '') === ($new['text']['en'] ?? '') && ($old['intro']['en'] ?? '') === ($new['intro']['en'] ?? ''),
+        $blank($old['text']['en'] ?? '', $old['intro']['en'] ?? ''));
     $check('explanation', $oldSources['explanation'], $newSources['explanation'],
-        ($old['explanation'] ?? null) === ($new['explanation'] ?? null));
+        ($old['explanation'] ?? null) === ($new['explanation'] ?? null), $blank($old['explanation']['ar'] ?? '', $old['explanation']['en'] ?? ''));
     foreach (['benefits' => 'benefits', 'words' => 'word meanings'] as $key => $label) {
         $oldRows = $old[$key] ?? [];
         $newRows = $new[$key] ?? [];
-        if ($oldRows === $newRows) continue;
+        if ($oldRows === $newRows || $oldRows === []) continue;
         $sourceIds = array_unique(array_filter([...array_column($oldRows, 'sourceId'), ...array_column($newRows, 'sourceId')]));
         foreach ($sourceIds as $sourceId) {
-            if ($locked($sourceId) && !$newSourceVersion) {
-                $errors[] = $label . ' come from a source that forbids modification; change them only by importing the source\'s newer version';
-                break;
-            }
+            if (!$locked($sourceId) || $newSourceVersion) continue;
+            // Only the protected source's own items count: other sources may add theirs.
+            $ofSource = static fn (array $rows): array => array_values(array_filter($rows, static fn (array $r): bool => ($r['sourceId'] ?? null) === $sourceId));
+            $before = $ofSource($oldRows);
+            if ($before === [] || $before === $ofSource($newRows)) continue;
+            $errors[] = $label . ' come from a source that forbids modification; change them only by importing the source\'s newer version';
+            break;
         }
     }
     return array_values(array_unique($errors));

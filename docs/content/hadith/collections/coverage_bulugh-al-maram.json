@@ -1,0 +1,63 @@
+{
+  "files": {
+    "arabic": {
+      "version": "1.8.0",
+      "updated": "2026-10-14 00:00:55",
+      "sha256": "81d58b15f67efe56a8e12dd274953019ad643e13b28500978c33bd6ecdcfed74"
+    },
+    "english": {
+      "version": "1.25.0",
+      "updated": "2026-05-10 17:43:35",
+      "sha256": "a65e73317685f69cee26e56d2376516e375557b2e48a1d109a7eff5a6f07f48a"
+    }
+  },
+  "book": "bulugh-al-maram",
+  "title": {
+    "ar": "بلوغ المرام من أدلة الأحكام",
+    "en": "Bulugh al-Maram"
+  },
+  "referenceEdition": null,
+  "expectedCount": null,
+  "importable": false,
+  "counts": {
+    "expectedPerReferenceEdition": null,
+    "available": 0,
+    "matchedToEditionText": 0,
+    "needMatching": 0,
+    "missing": null,
+    "candidatesNotMatched": 0,
+    "recordsThatNameTheBook": 0
+  },
+  "coverage": {
+    "arabicText": 0,
+    "englishTranslation": 0,
+    "explanationAndBenefits": 0,
+    "wordMeanings": 0,
+    "takhrijGradeNarrator": 0
+  },
+  "candidateIds": [],
+  "recordsThatNameTheBook": [],
+  "needs": "chapters and numbering of a named printed edition, with the text and the author's own grading remark of each hadith in that edition",
+  "sources": [
+    {
+      "name": "HadeethEnc",
+      "status": "approved-but-unstructured",
+      "why": "topic-based entries; no book, chapter or number"
+    },
+    {
+      "name": "Sunnah.com, Dorar, Shamela",
+      "status": "not-evaluated",
+      "why": "their terms pages could not be read from this environment (HTTP 403); the owner must evaluate them"
+    }
+  ],
+  "review": {
+    "scholarly": "not started",
+    "language": "not started"
+  },
+  "blockers": [
+    "No reference edition has been chosen. The owner and the reviewer must name the edition (publisher, editor, numbering) first.",
+    "HadeethEnc's files have no book, chapter or number columns, so the book's order, chapters and numbering cannot be taken from them.",
+    "No authorized source with the book's structure and text is available to this project yet.",
+    "None of HadeethEnc's records names this book, so there is no basis to link any record to it."
+  ]
+}

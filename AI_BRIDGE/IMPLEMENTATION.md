@@ -1,5 +1,19 @@
 # Implementation log
 
+## 2026-11-30 — PR 7b several books: safety and scale (P05H-12)
+- Branch `ccr-1ed39e4a-7x39w5-multibook`, stacked on PR 7a (#131).
+- **Bug fixed** (`hosting/admin/hadith-import.php`, `hadithMergeEntries`): importing a second book that named an existing hadith replaced the whole entry list, which would have removed its link to Nawawi's Forty. Imports now keep the entries of every book they do not name.
+- **Tests:** `hadith_multibook_test.php`, `hadith_scale_test.php` (10,000 records, 3 books), `hadith_multibook_test.dart`; wired into both workflows.
+- **Docs:** IMPORT_GUIDE (several books, publishing order, 200-item files), QA_REPORT, MIGRATION unchanged. `match_book.py` now writes files of at most 200 items.
+- No book was imported (none is importable; see PR 7a).
+
+## 2026-11-30 — PR 7a remaining collections: source analysis (P05H-04)
+- PR #130 was merged to `main` first (CI green on head 799cf72).
+- **Finding:** HadeethEnc's official files and API are topic-based. No book, chapter or number column; no record names Riyad as-Salihin, Umdat al-Ahkam or Bulugh al-Maram; no Qudsi category. So none of the five books can be built from them, and matching by opening words would be guessing. The independent Riyad encyclopedia stays blocked; Sunnah.com, Dorar and Shamela terms pages returned HTTP 403 from this environment (not worked around).
+- **Built:** `docs/content/hadith/collections/` — `analyze_sources.py` (aggregate reports only, no wording), per-book coverage reports, `match_book.py` (for a privately held, authorized edition: whole-text equality only; same opening → "needs matching", never linked; structure only from the edition), unit tests (CI step), `.gitignore` for `docs/content/hadith/_private/`.
+- **Decision (P05H-01b):** the repository is public and the HadeethEnc approval is only known to cover offline packaging in the app, so no new content files are added to the repository. Only code, synthetic tests and aggregate reports.
+- **Not done, on purpose:** no import of any of the five books; no invented numbers, chapters or hadiths.
+
 ## 2026-11-30 — PR 6 approved for merge (ChatGPT re-review of head f78387c)
 - Decision: **APPROVED FOR MERGE**. CI passed on that head; the five fixes were reviewed and the day-of-the-hadith logic was re-tested independently over 10,000 cycles with no errors.
 - New tracker tasks: `P05H-12d` (Web build and generator check on a browser), `P05H-12e` (notifications when the prayer place's zone differs from the phone), `P05H-12f` (UTC in the review-date migration near midnight), `P05H-01a` (the repository is public, fix the docs), `P05H-01b` (confirm HadeethEnc's approval allows content files in a public repository; otherwise use private storage).

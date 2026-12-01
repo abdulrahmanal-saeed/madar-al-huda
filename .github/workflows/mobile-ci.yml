@@ -48,6 +48,12 @@ jobs:
       - name: Verify brand source assets and native icons
         run: python3 design/brand/check_assets.py
 
+      - name: Hadith collection tools (synthetic data only)
+        working-directory: docs/content/hadith/collections
+        run: |
+          python3 -m unittest -v test_match_book
+          python3 check_quran_verse_tables.py
+
       - name: No real religious content in the public repository
         run: |
           python3 tool/check_private_content.py
@@ -94,6 +100,11 @@ jobs:
           php hosting/tests/hadith_agent_test.php
           php hosting/tests/hadith_admin_test.php
           php hosting/tests/hadith_nawawi_test.php
+          php hosting/tests/hadith_multibook_test.php
+          php hosting/tests/hadith_merge_test.php
+          php hosting/tests/hadith_quran_test.php
+          php hosting/tests/hadith_matcher_e2e_test.php
+          php hosting/tests/hadith_scale_test.php
           php -l hosting/fiqh-stage.php
           php hosting/tests/fiqh_stage_test.php
           php -l hosting/fiqh-production.php

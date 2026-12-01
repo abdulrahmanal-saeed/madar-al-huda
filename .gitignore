@@ -30,3 +30,7 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Hadith content kept out of the public repository (see docs/content/hadith/collections/README.md)
+docs/content/hadith/_private/
+__pycache__/

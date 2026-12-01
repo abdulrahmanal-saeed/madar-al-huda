@@ -46,6 +46,34 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 7b — several books, scale (2026-11-30)
+Environment: PHP 8.3 (SQLite in memory), Flutter 3.50.0 with the FFI SQLite, host only.
+
+| Check | Result |
+|---|---|
+| `hadith_multibook_test.php` | Passed: a second and third book import the same hadiths and **no earlier link is lost**; nothing deleted or duplicated; numbering indexed once per book; the revision users receive is unchanged and still needs a new review; book A's package is byte-identical; editors cannot approve, publish or build; repeating either import changes nothing; an explicit update naming one book changes nothing else; a used number is refused; same wording stays a separate record with a warning; imported wording cannot be changed by another book; an AI import keeps links and leaves drafts |
+| `hadith_scale_test.php` | Passed: 10,000 records in 3 books (1,000 in all three): import 4.9 s, review 2.6 s, 3 packages 1.5 s, coverage 0.24 s, deep page 0.01 s |
+| `hadith_multibook_test.dart` | Passed (10): one record per shared hadith, listed in each book, found once; installing a book keeps earlier links; updating one book leaves the other; removing a book removes only its links; re-installing makes no duplicates; different narrations stay different; a draft hadith or a source not cleared is refused and earlier books stay; favorites, bookmarks, read status, memorization, review date and reading position survive install, update and removal; 5 overlapping books (9,500 rows) install in about 5 s, searches and a deep page in about 30 ms |
+| Existing 20,000-record app test | Unchanged |
+| Python `test_match_book` | 7 passed (adds: a big book is split in files of at most 200 items) |
+
+Real bug found and fixed: importing a second book that named an existing hadith replaced its whole entry list, so the first book's link (for example Nawawi's Forty) would have been dropped. The import now merges entries by book.
+
+Not covered: a real import of any of the five books (none is importable, see PR 7a), a device, and the live server.
+
+## PR 7a — remaining collections: source analysis (2026-11-30)
+Environment: Python 3.13 on host; official CSV files Arabic v1.8.0 and English v1.25.0 (SHA-256 in the reports).
+
+| Check | Result |
+|---|---|
+| `analyze_sources.py` on the official files | 5 coverage reports + structure analysis, aggregate only (no wording) |
+| `python3 -m unittest test_match_book` (synthetic text) | 6 passed: whole-text match links; same opening is "needs matching" and not linked; duplicate text needs matching; wording copied unchanged; benefits never paired by count; reports hold no wording |
+| Existing Flutter, PHP and policy checks | Unchanged by this PR (no app or server code) |
+
+Findings: no book, chapter or number column; no record names Riyad as-Salihin, Umdat al-Ahkam or Bulugh al-Maram; no Qudsi category; 35 Qudsi candidates and 1,354 «agreed upon» records are not matched to any edition. Result: 0 of 5 books importable.
+
+Not covered: any import (nothing to import), and Sunnah.com / Dorar / Shamela terms (pages unreadable from this environment).
+
 ## PR 6 review fixes (2026-11-30)
 Review by ChatGPT of PR #130: changes requested. Environment: Flutter 3.50.0, PHP 8.3, host only.
 

@@ -123,7 +123,7 @@ function hadithAdminImportPreview(PDO $db, array $user): array
         if (in_array($extension, ['json', 'csv', 'zip'], true)) $format = $extension;
     }
     $payload = hadithParseImport($content, $format);
-    return hadithImportRun($db, $payload, hadithActor($user)) + ['payload' => $payload];
+    return hadithImportRun($db, $payload, hadithActor($user), null, ['allowRemovals' => in_array($user['role'] ?? '', HADITH_ROLES_REVIEW, true)]) + ['payload' => $payload];
 }
 
 function hadithAdminCommit(PDO $db, array $user): string
@@ -131,7 +131,7 @@ function hadithAdminCommit(PDO $db, array $user): string
     hadithAssertHuman($user, HADITH_ROLES_EDIT);
     hadithMigrate($db);
     $payload = hadithAdminJson(field('import_payload'));
-    $result = hadithImportRun($db, $payload, hadithActor($user), field('confirmation'));
+    $result = hadithImportRun($db, $payload, hadithActor($user), field('confirmation'), ['allowRemovals' => in_array($user['role'] ?? '', HADITH_ROLES_REVIEW, true)]);
     return 'حُفظت ' . ($result['summary']['created'] + $result['summary']['updated']) . ' مسودة (دون تغيير ' . $result['summary']['unchanged'] . '). لم يُنشر شيء.';
 }
 
