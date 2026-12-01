@@ -12,11 +12,13 @@
 | Blocker | Owner | Tracker |
 |---|---|---|
 | Scholarly and language review of the Forty (16 wordings to match with a printed edition; reference edition; cut-off takhrij) | reviewer | `P05H-04a`–`f` |
-| An authorized, structured source and a reference edition for the five other books | owner | `P05H-04h`–`l` |
-| Proof of HadeethEnc's approval kept privately; confirmation that it covers content files in a public repository | owner | `P05H-04g`, `P05H-01b` |
-| Checks on a real device: airplane mode, notifications, RTL/LTR, light/dark, TalkBack, a real upgrade with favorites | owner / QA | `P05H-12a`–`f` |
-| Web build check of the day generator | engineering | `P05H-12d` |
-| Companions' stories link, links inside articles and lessons, reviewed quizzes | later | `P05H-11a`, `11b`, `10a` |
+| Scholarly and language review of Riyad as-Salihin (1,892 drafts), its repeat candidates, the 35 HadeethEnc candidates, the numbers absent from the source | reviewer | `P05H-04h`, `04m`–`04o` |
+| Written scope of the Riyad approval (public-repository question, English text, credit wording) and filing it privately | owner | `B-RS-1`, `P05H-04g` |
+| HadeethEnc's approval kept privately; whether it covers content files in a public repository; the Forty files already in public history (backup, removal, history and visibility decisions) | owner | `P05H-04g`, `P05H-01b`, `P05H-14` |
+| Umdat al-Ahkam and Bulugh al-Maram: edition and authorized structured source | owner | `P05H-04i`, `04j` |
+| The two editorial collections: the reviewer's choices, criteria, order and description | reviewer | `P05H-04k`, `04l` |
+| Checks on a real device: airplane mode with the real package, notifications, RTL/LTR, light/dark, TalkBack, a real upgrade with favorites | owner / QA | `P05H-12a`, `12b`, `12c`, `12e` |
+| Companions' stories link (needs a stable-id module), links inside articles and lessons, reviewed quizzes, cover upload | later | `P05H-11a`, `11b`, `11c`, `10a`, `15a` |
 
 ## Steps to release (all human)
 1. The owner registers the source and imports the Forty drafts (see `docs/content/hadith/nawawi40/README.md`).

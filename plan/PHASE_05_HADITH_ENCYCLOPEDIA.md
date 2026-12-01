@@ -25,8 +25,14 @@
 | PR 4 | Mobile encyclopedia & search | P05H-07, P05H-08 | `REVIEW` |
 | PR 5 | First collection (Nawawi 40) | P05H-04 | `REVIEW` (drafts ready; scholarly review pending) |
 | PR 6 | Learning & integrations | P05H-10, P05H-11 | `REVIEW` (companions link and quizzes not done) |
-| PR 7a | Remaining collections: source analysis, coverage reports, private matcher | P05H-04 | `REVIEW` (no book importable: no edition or structured authorized source) |
-| PR 7b | Multi-book safety, performance and release readiness | P05H-12, P05H-13 | `IN_PROGRESS` |
+| PR 7a (#131) | Remaining collections: source analysis, coverage reports, strict matcher with chapters, repeats, limits, provenance | P05H-04 | `REVIEW` (fixes after review) |
+| PR 7b (#132) | Additive merge by entry identity, metadata preserved, multi-book tests, scale, release readiness | P05H-12, P05H-13 | `REVIEW` (fixes after review) |
+| PR 7c (#133) | Real content kept out of the public repository | P05H-14 | `REVIEW` (owner approvals pending) |
+| PR 7d (#134) | Riyad as-Salihin extraction engine and first full run | P05H-04h | `REVIEW` |
+| PR 7e (#135) | Riyad as-Salihin offline support in the app | P05H-04h, P05H-12f | `REVIEW` |
+| PR 7f (#136) | Structured editor, content filters, MCP read tools | P05H-15 | `REVIEW` |
+| PR 7g (#137) | Source evaluation and editorial collection worksheets | P05H-04i–l | `REVIEW` |
+| PR 7h | Final readiness: docs, QA, tracker | P05H-12, P05H-13 | `REVIEW` |
 
 ## Detailed tasks & acceptance criteria
 
