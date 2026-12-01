@@ -70,6 +70,32 @@ def toc_structure(toc: dict):
     return headings
 
 
+def chapter_text(page: dict) -> str:
+    """The sections that come before the first hadith (guidance and words of the verses, notes), as the page shows them."""
+    return "\n".join(s["label"] + ("\n" + "\n".join(s["items"]) if s["items"] else "") for s in page["chapterSections"])
+
+
+def repair_numbers(pages: dict, label: str, anomalies: list) -> None:
+    """The site's own numbering is continuous. Where a printed number breaks it by one typographical slip
+    (a number repeated, or one digit lost) and the numbers on both sides leave exactly one place free, the
+    place's number is used and the slip is recorded; the printed number is kept in `printedNumber`.
+    Anything else is left as printed and listed as unresolved."""
+    sequence = [(page, h) for page in sorted(pages) for h in pages[page]["hadiths"]]
+    previous = None
+    for i, (page, h) in enumerate(sequence):
+        printed = h["number"]
+        h["printedNumber"] = printed
+        following = sequence[i + 1][1]["number"] if i + 1 < len(sequence) else None
+        if previous is not None and printed != previous + 1:
+            if following is not None and following == previous + 2:
+                anomalies.append({"lang": label, "page": page, "printed": printed, "used": previous + 1, "resolved": True})
+                h["number"] = previous + 1
+            else:
+                gap = list(range(previous + 1, printed)) if printed > previous + 1 else []
+                anomalies.append({"lang": label, "page": page, "printed": printed, "used": printed, "resolved": False, "numbersAbsentBefore": gap})
+        previous = h["number"]
+
+
 def items_text(items):
     return "\n".join(items)
 
@@ -104,8 +130,14 @@ def hadith_entry(a, e, chapter_id, shared_ar, shared_en):
             benefits.append({lang: section["label"] + "\n" + "\n".join(section["items"]) if section["items"] else section["label"]})
     if benefits:
         entry["benefits"] = [{"ar": b.get("ar", ""), "en": b.get("en", "")} for b in benefits]
+    notes = []
     if shared_ar or shared_en:
-        entry["editorNote"] = SHARED_NOTE
+        notes.append(SHARED_NOTE)
+    if a.get("printedNumber") != a["number"]:
+        notes.append({"ar": f"الرقم المطبوع في المصدر لهذا الحديث «{a['printedNumber']}»، وهو خطأ مطبعي ظاهر بالنظر إلى تسلسل الأرقام قبله وبعده؛ رُقِّم هنا {a['number']}.",
+                      "en": f"The number printed in the source for this hadith is «{a['printedNumber']}», an evident typographical slip given the numbers before and after it; it is numbered {a['number']} here."})
+    if notes:
+        entry["editorNote"] = {"ar": " ".join(n["ar"] for n in notes), "en": " ".join(n["en"] for n in notes)}
     return entry
 
 
@@ -113,6 +145,9 @@ def build(work: Path, provenance_path: Path):
     toc = json.loads((work / "toc.json").read_text(encoding="utf-8"))
     ar, en = load_pages(work, "ar"), load_pages(work, "en")
     prov = json.loads(provenance_path.read_text(encoding="utf-8"))
+    number_anomalies = []
+    repair_numbers(ar, "ar", number_anomalies)
+    repair_numbers(en, "en", number_anomalies)
     sha = corpus_sha(work)
     extracted = max((json.loads((work / "checkpoint.json").read_text(encoding="utf-8"))["pages"][k]["fetchedAt"]
                      for k in json.loads((work / "checkpoint.json").read_text(encoding="utf-8"))["pages"]), default="")[:10]
@@ -123,7 +158,7 @@ def build(work: Path, provenance_path: Path):
     headings = toc_structure(toc)
     page_of_heading = {h["page"]: h for h in headings}
     chapters, entries = [], []
-    alignment = {"chapterPages": len(chapter_pages), "alignedPages": 0, "englishMissingPages": [], "countMismatch": [], "numberMismatch": [],
+    alignment = {"numberAnomalies": number_anomalies, "chapterPages": len(chapter_pages), "alignedPages": 0, "englishMissingPages": [], "countMismatch": [], "numberMismatch": [],
                  "chapterNumberMismatch": [], "wordItemsUnpaired": 0, "sharedSections": 0, "variants": 0, "hadithsWithoutTakhrij": 0}
     order, top_sort = 0, 0
     current_book = None
@@ -153,8 +188,8 @@ def build(work: Path, provenance_path: Path):
         intro_ar, intro_en = items_text(d["intro"]), items_text(e["intro"]) if e else ""
         if intro_ar or intro_en:
             node["intro"] = {"ar": intro_ar, "en": intro_en}
-        verse_ar = "\n".join(s["label"] + "\n" + "\n".join(s["items"]) for s in d["guidanceVerses"])
-        verse_en = "\n".join(s["label"] + "\n" + "\n".join(s["items"]) for s in e["guidanceVerses"]) if e else ""
+        verse_ar = chapter_text(d)
+        verse_en = chapter_text(e) if e else ""
         if verse_ar or verse_en:
             node["description"] = {"ar": verse_ar, "en": verse_en}
         if d["quranRefs"]:

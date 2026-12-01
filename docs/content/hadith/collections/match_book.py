@@ -455,6 +455,7 @@ def chapter_items(ed):
 
 
 def source_records(ed):
+    """One source record per source id. Parts with identical facts are listed together, so the notes stay short."""
     out = {}
     for part, row in ed["provenance"].items():
         sid = row["sourceId"]
@@ -462,11 +463,13 @@ def source_records(ed):
         entry = out.setdefault(sid, {"id": sid, "name": row.get("name") or {"ar": sid, "en": sid}, "publisher": row["publisher"],
                                      "url": row["url"], "license": row["licence"], "version": row["dataVersion"],
                                      "redistribution": row["redistribution"], "modification": row["modification"],
-                                     "credit": row.get("credit") or row.get("name") or {"ar": sid, "en": sid}, "notes": "", "parts": []})
-        entry["parts"].append(part)
-        entry["notes"] += (("\n" if entry["notes"] else "") + f"[{part}] " + notes)
+                                     "credit": row.get("credit") or row.get("name") or {"ar": sid, "en": sid}, "_groups": {}})
+        entry["_groups"].setdefault(notes, []).append(part)
     for entry in out.values():
-        entry["notes"] = entry["notes"] + "\nparts: " + ", ".join(entry.pop("parts"))
+        groups = entry.pop("_groups")
+        entry["notes"] = "\n".join(f"[{', '.join(parts)}] {notes}" for notes, parts in groups.items())
+        if len(entry["notes"]) > 1900:
+            raise EditionError(f"the provenance notes of source {entry['id']} are too long for a source record; shorten the values")
     return list(out.values())
 
 
@@ -545,6 +548,18 @@ def assert_no_wording(report_text: str, ed):
             raise EditionError("the report would contain edition wording; refusing to write it")
 
 
+def repeat_candidates(ed, key=None):
+    """Appearances whose QUOTED wording is identical but whose whole text differs (a different narrator formula,
+    variants or takhrij around the same words). They may be one narration repeated in another chapter, but only a
+    reviewer can say so: they are listed by number and never grouped automatically."""
+    groups = {}
+    for entry in ed["entries"]:
+        quoted = (key or strict_key)(entry.get("matchText", ""))
+        if quoted:
+            groups.setdefault(quoted, []).append(str(entry["number"]))
+    return [numbers for numbers in groups.values() if len(numbers) > 1]
+
+
 def coverage(ed, records, per_entry, ar, en):
     def n(pred):
         return sum(1 for r in records if pred(r))
@@ -562,6 +577,8 @@ def coverage(ed, records, per_entry, ar, en):
         "narrator": n(lambda r: r["narrator"]["ar"] or r["narrator"]["en"]), "isnad": n(lambda r: r["isnad"]),
         "chaptersWithIntro": sum(1 for c in ed["chapters"] if c.get("intro")),
         "chaptersWithQuranRefs": sum(1 for c in ed["chapters"] if c.get("quranRefs")),
+        "repeatCandidates": repeat_candidates(ed),
+        "repeatCandidatesIgnoringFormatting": repeat_candidates(ed, formatting_key),
         "matching": status,
         "notLinkedForReview": [{"number": p["number"], "status": p["status"], "candidateId": p["candidateId"]} for p in per_entry
                                if p["status"] in (FORMATTING, SIMILAR, REVIEW)],

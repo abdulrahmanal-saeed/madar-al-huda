@@ -248,6 +248,17 @@ class Appearances(Base):
         self.assertEqual(len(record["words"]), 1)
         self.assertEqual(len(record["entries"]), 2)
 
+    def test_same_quoted_words_in_different_surroundings_are_listed_not_grouped(self):
+        matn = "نص حديث يتكرر بصياغة مختلفة حوله"
+        ed = edition(entries=[
+            {"number": "1", "chapterId": "c1a", "order": 1, "text": "وعن أنس رضي الله عنه: «" + matn + "». رواه مسلم.", "matchText": matn},
+            {"number": "2", "chapterId": "c2", "order": 2, "text": "عن أنس قال: «" + matn + "». متفق عليه.", "matchText": matn},
+        ])
+        items, report, _ = self.build(ed)
+        self.assertEqual(len([i for i in items if i["kind"] == "hadith"]), 2)
+        self.assertEqual(report["coverage"]["repeatCandidates"], [["1", "2"]])
+        self.assertEqual(report["coverage"]["repeatedHadiths"], 0)
+
     def test_the_editor_note_travels(self):
         ed = edition(entries=[{"number": "1", "chapterId": "c2", "order": 1, "text": "نص بملاحظة تحريرية", "editorNote": {"ar": "ملاحظة", "en": "Note"}}])
         items, _, _ = self.build(ed)
@@ -346,7 +357,7 @@ class Provenance(Base):
         notes = sources["test-edition"]["notes"]
         for needle in ("author:", "editor:", "publisher:", "edition:", "year:", "numbering:", "url:", "dataVersion:", "sha256:", "extractedAt:"):
             self.assertIn(needle, notes)
-        self.assertIn("parts: text, structure", notes)
+        self.assertIn("[text, structure]", notes)
         self.assertEqual(sources["test-edition"]["redistribution"], "allowed")
         self.assertEqual(sources["test-edition"]["modification"], "forbidden")
 
