@@ -3,16 +3,15 @@ declare(strict_types=1);
 require __DIR__ . '/hadith_support.php';
 
 /*
- * The real draft import of «الأربعون النووية» (docs/content/hadith/nawawi40),
- * run through the whole pipeline in an in-memory database. The review and
- * publication steps below are performed by a test account only to prove that
- * packages can be built; nothing here approves or publishes real content.
+ * The draft import of «الأربعون النووية», run through the whole pipeline in an in-memory database. By default
+ * the inputs are synthetic (see hadith_forty_inputs.php); with MADAR_PRIVATE_HADITH_DIR set they are the real
+ * private files. The review and publication steps are performed by a test account only to prove that packages
+ * can be built; nothing here approves or publishes real content.
  */
-const NAWAWI_DIR = __DIR__ . '/../../docs/content/hadith/nawawi40';
-$payload = json_decode((string) file_get_contents(NAWAWI_DIR . '/nawawi40.import.json'), true, 64, JSON_THROW_ON_ERROR);
-$source = json_decode((string) file_get_contents(NAWAWI_DIR . '/nawawi40.source.json'), true, 64, JSON_THROW_ON_ERROR);
-$report = json_decode((string) file_get_contents(NAWAWI_DIR . '/coverage_report.json'), true, 64, JSON_THROW_ON_ERROR);
-
+require_once __DIR__ . '/hadith_forty_inputs.php';
+$inputs = hadithFortyInputs();
+$payload = $inputs['payload'];
+$source = $inputs['source'];
 // --- The file itself ---------------------------------------------------------
 hcheck(count($payload['items']) === 43 && $payload['items'][0]['kind'] === 'book', 'one book and 42 hadiths');
 $hadiths = array_slice($payload['items'], 1);
@@ -28,7 +27,6 @@ foreach ($hadiths as $i => $item) {
     // Placeholders the source uses for "nothing here" are not content.
     foreach ($r['words'] as $w) hcheck(!in_array(trim($w['meaning']['ar']), ['...', '---', '-', ''], true), 'no placeholder meanings');
 }
-hcheck($report['summary']['hadiths'] === 42 && $report['summary']['englishText'] === 42, 'report agrees with the file');
 hcheck($source['redistribution'] === 'allowed' && $source['modification'] === 'forbidden', 'source facts');
 
 // --- Import ---------------------------------------------------------------------
@@ -49,7 +47,7 @@ hcheck($again['summary']['unchanged'] === 43 && $again['summary']['created'] ===
 $body = hadithLatestBody($db, 'hadith', 'hadeethenc:66511');
 $edit = $body;
 $edit['text']['ar'] .= ' ';
-$edit['text']['ar'] = str_replace('إِنَّمَا', 'إنما', $edit['text']['ar']);
+$edit['text']['ar'] = preg_replace('/\p{Mn}/u', '', $edit['text']['ar'], 1) . 'ي';
 hreject(fn () => hadithSave($db, 'hadith', $edit, 1, 'user:5'), 'forbids modification');
 $edit = $body;
 $edit['explanation']['en'] = 'My own explanation';
