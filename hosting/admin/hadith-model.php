@@ -396,7 +396,9 @@ function hadithProtectedChanges(array $old, array $new, array $sources, bool $ne
     // Every independent field is judged on its own, against the source that stands behind it: a protected value that exists must not change
     // (and must not be blanked), but a field that is still empty may be completed, whatever its neighbours hold. Adding a narrator or an isnad
     // to a record whose Arabic text is already there is completing it, not modifying the text.
-    $text = static fn (array $record, string $group, string $key): string => trim((string) (($record[$group] ?? [])[$key] ?? ''));
+    // Values are compared LITERALLY (===): a leading or trailing space or line break in protected wording is a change like any other.
+    // trim() only decides whether the OLD field counts as empty (so a field holding nothing but whitespace may be completed).
+    $text = static fn (array $record, string $group, string $key): string => (string) (($record[$group] ?? [])[$key] ?? '');
     $independent = [
         ['text', 'text.ar', 'text', 'ar'], ['text', 'intro.ar', 'intro', 'ar'],
         ['text', 'narrator.ar', 'narrator', 'ar'], ['text', 'narrator.en', 'narrator', 'en'], ['text', 'narrator.id', 'narrator', 'id'],
@@ -406,9 +408,9 @@ function hadithProtectedChanges(array $old, array $new, array $sources, bool $ne
     foreach ($independent as [$part, , $group, $key]) {
         $before = $text($old, $group, $key);
         $after = $text($new, $group, $key);
-        $check($part, $oldSources[$part], $newSources[$part], $before === $after, $before === '');
+        $check($part, $oldSources[$part], $newSources[$part], $before === $after, trim($before) === '');
     }
-    $check('text', $oldSources['text'], $newSources['text'], trim((string) ($old['isnad'] ?? '')) === trim((string) ($new['isnad'] ?? '')), trim((string) ($old['isnad'] ?? '')) === '');
+    $check('text', $oldSources['text'], $newSources['text'], (string) ($old['isnad'] ?? '') === (string) ($new['isnad'] ?? ''), trim((string) ($old['isnad'] ?? '')) === '');
     foreach (['benefits' => 'benefits', 'words' => 'word meanings'] as $key => $label) {
         $oldRows = $old[$key] ?? [];
         $newRows = $new[$key] ?? [];

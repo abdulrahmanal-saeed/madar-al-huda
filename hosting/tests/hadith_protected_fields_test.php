@@ -58,6 +58,40 @@ $mixed = ['sources' => ['text' => 'locked-src', 'translation' => 'open-src', 'ex
 hcheck(hadithProtectedChanges($mixed, ['text' => ['ar' => 'نص أصلي محمي', 'en' => 'Edited translation']] + $mixed, $locked, false) === [], 'the translation of an open source may change while the protected text stays');
 hcheck(hadithProtectedChanges($mixed, ['text' => ['ar' => 'نص مختلف', 'en' => 'Protected text']] + $mixed, $locked, false) !== [], 'and the protected text still may not');
 
+
+// --- Whitespace is wording: spaces and line breaks at the start or end of protected text count as changes -------------------------------
+$spaced = $base(['text' => ['ar' => 'نص أصلي محمي', 'en' => 'Protected text'], 'narrator' => ['id' => null, 'ar' => 'أبو هريرة', 'en' => 'Abu Hurayra'], 'isnad' => 'إسناد موثق',
+    'explanation' => ['ar' => 'شرح موثق', 'en' => 'Explanation'], 'intro' => ['ar' => 'مقدمة', 'en' => 'Introduction']]);
+foreach (["  ", "\n", " \n", "\t", "\r\n"] as $space) {
+    foreach (['text.ar' => ['text', 'ar'], 'text.en' => ['text', 'en'], 'narrator.ar' => ['narrator', 'ar'], 'narrator.en' => ['narrator', 'en'],
+              'explanation.ar' => ['explanation', 'ar'], 'explanation.en' => ['explanation', 'en'], 'intro.ar' => ['intro', 'ar'], 'intro.en' => ['intro', 'en']] as $label => [$group, $key]) {
+        foreach ([$space . $spaced[$group][$key], $spaced[$group][$key] . $space] as $changed) {
+            $new = $spaced;
+            $new[$group][$key] = $changed;
+            $e = $errors($spaced, $new);
+            hcheck(count($e) >= 1 && str_contains($e[0], 'forbids modification'), "refused: whitespace added to $label (" . json_encode($space) . ')');
+        }
+    }
+    foreach ([$space . $spaced['isnad'], $spaced['isnad'] . $space] as $changed) {
+        hcheck($errors($spaced, ['isnad' => $changed] + $spaced) !== [], 'refused: whitespace added to the isnad (' . json_encode($space) . ')');
+    }
+    // Removing whitespace that was part of the stored value is a change too.
+    $stored = $spaced;
+    $stored['text']['ar'] = $space . 'نص أصلي محمي' . $space;
+    hcheck($errors($stored, ['text' => ['ar' => 'نص أصلي محمي', 'en' => 'Protected text']] + $stored) !== [], 'refused: whitespace removed from the Arabic text (' . json_encode($space) . ')');
+    $stored = ['isnad' => $space . 'إسناد موثق' . $space] + $spaced;
+    hcheck($errors($stored, ['isnad' => 'إسناد موثق'] + $stored) !== [], 'refused: whitespace removed from the isnad');
+}
+hcheck($errors($spaced, $spaced) === [], 'an identical record changes nothing');
+// A field holding nothing but whitespace counts as empty and may be completed; the text beside it stays untouched.
+$blanks = $base(['narrator' => ['id' => null, 'ar' => '  ', 'en' => "\n"], 'isnad' => " \n ", 'explanation' => ['ar' => "\t", 'en' => '']]);
+hcheck($errors($blanks, ['narrator' => ['id' => null, 'ar' => 'أبو هريرة', 'en' => 'Abu Hurayra'], 'isnad' => 'إسناد موثق', 'explanation' => ['ar' => 'شرح موثق', 'en' => '']] + $blanks) === [],
+    'a field with only whitespace may be completed with the narrator, the isnad and the explanation');
+hcheck($errors($blanks, ['text' => ['ar' => "نص أصلي محمي\n", 'en' => '']] + $blanks) !== [], 'while a trailing line break on the Arabic text is still a change');
+// The old text stays exactly as stored even when the narrator is completed in the same save.
+hcheck($errors($base(), ['narrator' => ['id' => null, 'ar' => 'أبو هريرة', 'en' => ''], 'text' => ['ar' => ' نص أصلي محمي', 'en' => '']] + $base()) !== [],
+    'completing the narrator does not allow a space to slip into the text in the same save');
+
 // --- Through the importer and the MCP connector -------------------------------------------------------------------------------
 $db = hdb();
 hadithSave($db, 'source', hsource('locked-src', 'allowed', 'forbidden'), 0, 'owner:dashboard');
@@ -107,6 +141,13 @@ $explicit = $viaMcp(['kind' => 'hadith', 'operation' => 'update', 'expectedRevis
 $stored3 = hadithLatestBody($db, 'hadith', 'mh:protected-1');
 hcheck($stored3['narrator']['ar'] === 'أبو هريرة' || ($explicit['summary']['error'] ?? 0) === 1, 'even an explicit update through MCP does not replace a protected narrator');
 hcheck($stored3['text']['ar'] === 'نص أصلي محمي من الاستيراد', 'the Arabic text is still exactly as imported');
+
+// Whitespace through the same door: a trailing line break on the text is a different wording, a padded narrator does not replace the stored one.
+$padded = $viaMcp(['kind' => 'hadith', 'operation' => 'upsert', 'record' => $record(['text' => ['ar' => "نص أصلي محمي من الاستيراد\n", 'en' => 'Protected translation']])]);
+hcheck(($padded['summary']['error'] ?? 0) === 1, 'a trailing line break on the Arabic text is refused through MCP');
+$paddedNarrator = $viaMcp(['kind' => 'hadith', 'operation' => 'upsert', 'record' => $record(['narrator' => ['id' => 'narrator:abu-hurayra', 'ar' => 'أبو هريرة ', 'en' => 'Abu Hurayra'], 'isnad' => $stored['isnad'], 'references' => $stored['references'],
+    'sources' => ['text' => 'locked-src', 'translation' => 'locked-src', 'explanation' => 'locked-src'], 'explanation' => ['ar' => 'شرح موثق', 'en' => '']])]);
+hcheck(hadithLatestBody($db, 'hadith', 'mh:protected-1')['narrator']['ar'] === 'أبو هريرة', 'a narrator padded with a space does not replace the stored one');
 
 // Through the dashboard's own save path (a person's edit): completing is allowed, changing is not.
 $body = hadithLatestBody($db, 'hadith', 'mh:protected-1');
