@@ -206,9 +206,11 @@ def validate_edition(ed) -> list:
         parents[ch["id"]] = ch.get("parentId")
         if not isinstance(ch.get("title"), dict) or not (_text(ch["title"].get("ar")) or _text(ch["title"].get("en"))):
             errors.append(f"{where}.title: {{ar, en}} with at least one language")
-        if not isinstance(ch.get("sortOrder"), int) or ch["sortOrder"] in orders and ch.get("parentId") is None:
+        # Unique among siblings at the top level only: a child's order counts from 1 under its own parent.
+        if not isinstance(ch.get("sortOrder"), int) or (ch.get("parentId") is None and ch["sortOrder"] in orders):
             errors.append(f"{where}.sortOrder: an integer, unique among the top-level chapters")
-        orders.add(ch.get("sortOrder"))
+        if ch.get("parentId") is None:
+            orders.add(ch.get("sortOrder"))
         if ch.get("intro") is not None and not isinstance(ch["intro"], dict):
             errors.append(f"{where}.intro: {{ar, en}}")
         errors += validate_quran_refs(ch.get("quranRefs", []), f"{where}.quranRefs")
