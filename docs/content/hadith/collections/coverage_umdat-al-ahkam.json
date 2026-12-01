@@ -19,6 +19,7 @@
   "referenceEdition": null,
   "expectedCount": null,
   "importable": false,
+  "extraction": null,
   "counts": {
     "expectedPerReferenceEdition": null,
     "available": 0,
