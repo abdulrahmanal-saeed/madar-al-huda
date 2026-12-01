@@ -1,0 +1,63 @@
+{
+  "note": "Facts about the five books to import after the Nawawi collection. No expected counts are written here: a count is only meaningful for a named edition, and the edition has to be chosen and documented by the owner and the reviewer. Nothing in this file is hadith wording.",
+  "books": [
+    {
+      "id": "riyad-as-salihin",
+      "title": {"ar": "رياض الصالحين", "en": "Riyad as-Salihin"},
+      "author": {"ar": "الإمام النووي", "en": "Imam al-Nawawi"},
+      "order": 1,
+      "needs": "chapters and numbering of a named printed edition, with the text of each hadith in that edition",
+      "names": {"ar": ["رياض الصالحين"], "en": ["Riyad as-Salihin", "Riyad al-Salihin", "Riyadh as-Salihin", "Gardens of the Righteous"]},
+      "sources": [
+        {"name": "riyadh.islamenc.com (IslamHouse)", "status": "blocked", "why": "no published terms; see docs/hadith/SOURCES_AND_LICENSES.md. Not used, as instructed."},
+        {"name": "HadeethEnc", "status": "approved-but-unstructured", "why": "topic-based entries; no book, chapter or number"}
+      ]
+    },
+    {
+      "id": "umdat-al-ahkam",
+      "title": {"ar": "عمدة الأحكام", "en": "Umdat al-Ahkam"},
+      "author": {"ar": "عبد الغني المقدسي", "en": "Abd al-Ghani al-Maqdisi"},
+      "order": 2,
+      "needs": "chapters and numbering of a named printed edition, with the text of each hadith in that edition",
+      "names": {"ar": ["عمدة الأحكام"], "en": ["Umdat al-Ahkam", "Umdah al-Ahkam", "Umdat al-Ahkaam"]},
+      "sources": [
+        {"name": "HadeethEnc", "status": "approved-but-unstructured", "why": "topic-based entries; no book, chapter or number"},
+        {"name": "Sunnah.com, Dorar, Shamela", "status": "not-evaluated", "why": "their terms pages could not be read from this environment (HTTP 403); the owner must evaluate them"}
+      ]
+    },
+    {
+      "id": "bulugh-al-maram",
+      "title": {"ar": "بلوغ المرام من أدلة الأحكام", "en": "Bulugh al-Maram"},
+      "author": {"ar": "ابن حجر العسقلاني", "en": "Ibn Hajar al-Asqalani"},
+      "order": 3,
+      "needs": "chapters and numbering of a named printed edition, with the text and the author's own grading remark of each hadith in that edition",
+      "names": {"ar": ["بلوغ المرام"], "en": ["Bulugh al-Maram", "Bulugh al-Maraam", "Attainment of the Objective"]},
+      "sources": [
+        {"name": "HadeethEnc", "status": "approved-but-unstructured", "why": "topic-based entries; no book, chapter or number"},
+        {"name": "Sunnah.com, Dorar, Shamela", "status": "not-evaluated", "why": "their terms pages could not be read from this environment (HTTP 403); the owner must evaluate them"}
+      ]
+    },
+    {
+      "id": "sahihayn-selected",
+      "title": {"ar": "مختارات من الصحيحين", "en": "Selected hadiths from al-Bukhari and Muslim"},
+      "author": {"ar": "", "en": ""},
+      "order": 4,
+      "needs": "a named, published selection (its compiler, edition, chapters and numbering). A selection made by us from HadeethEnc's «agreed upon» entries would be a new book with no editor, so it is not created.",
+      "names": {"ar": ["اللؤلؤ والمرجان", "الجمع بين الصحيحين", "مختارات من الصحيحين"], "en": ["Selected Hadiths from al-Bukhari and Muslim"]},
+      "sources": [
+        {"name": "HadeethEnc", "status": "approved-but-unstructured", "why": "has entries whose takhrij is «متفق عليه», but they are not an edition of any selection"}
+      ]
+    },
+    {
+      "id": "qudsi",
+      "title": {"ar": "الأحاديث القدسية", "en": "Qudsi (sacred) hadiths"},
+      "author": {"ar": "", "en": ""},
+      "order": 5,
+      "needs": "a named published collection of Qudsi hadiths (its compiler, edition and numbering); which narrations count as Qudsi is a scholarly decision",
+      "names": {"ar": ["الأحاديث القدسية", "حديث قدسي", "الحديث القدسي"], "en": ["Qudsi", "Hadith Qudsi", "Sacred Hadith", "Divine Hadith"]},
+      "sources": [
+        {"name": "HadeethEnc", "status": "approved-but-unstructured", "why": "no Qudsi category; narrations with a divine-speech formula can be listed as candidates only"}
+      ]
+    }
+  ]
+}

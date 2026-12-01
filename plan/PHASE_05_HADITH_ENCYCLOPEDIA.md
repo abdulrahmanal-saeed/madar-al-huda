@@ -25,7 +25,8 @@
 | PR 4 | Mobile encyclopedia & search | P05H-07, P05H-08 | `REVIEW` |
 | PR 5 | First collection (Nawawi 40) | P05H-04 | `REVIEW` (drafts ready; scholarly review pending) |
 | PR 6 | Learning & integrations | P05H-10, P05H-11 | `REVIEW` (companions link and quizzes not done) |
-| PR 7 | Remaining collections & release readiness | P05H-04, P05H-12, P05H-13 | `TODO` |
+| PR 7a | Remaining collections: source analysis, coverage reports, private matcher | P05H-04 | `REVIEW` (no book importable: no edition or structured authorized source) |
+| PR 7b | Multi-book safety, performance and release readiness | P05H-12, P05H-13 | `IN_PROGRESS` |
 
 ## Detailed tasks & acceptance criteria
 

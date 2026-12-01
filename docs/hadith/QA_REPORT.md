@@ -46,6 +46,19 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 7a — remaining collections: source analysis (2026-11-30)
+Environment: Python 3.13 on host; official CSV files Arabic v1.8.0 and English v1.25.0 (SHA-256 in the reports).
+
+| Check | Result |
+|---|---|
+| `analyze_sources.py` on the official files | 5 coverage reports + structure analysis, aggregate only (no wording) |
+| `python3 -m unittest test_match_book` (synthetic text) | 6 passed: whole-text match links; same opening is "needs matching" and not linked; duplicate text needs matching; wording copied unchanged; benefits never paired by count; reports hold no wording |
+| Existing Flutter, PHP and policy checks | Unchanged by this PR (no app or server code) |
+
+Findings: no book, chapter or number column; no record names Riyad as-Salihin, Umdat al-Ahkam or Bulugh al-Maram; no Qudsi category; 35 Qudsi candidates and 1,354 «agreed upon» records are not matched to any edition. Result: 0 of 5 books importable.
+
+Not covered: any import (nothing to import), and Sunnah.com / Dorar / Shamela terms (pages unreadable from this environment).
+
 ## PR 6 review fixes (2026-11-30)
 Review by ChatGPT of PR #130: changes requested. Environment: Flutter 3.50.0, PHP 8.3, host only.
 

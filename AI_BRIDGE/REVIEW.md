@@ -1,5 +1,18 @@
 # Independent review
 
+## P05H-04 review checklist (remaining collections, PR 7a)
+
+Status: **open**. Analysis only.
+
+### Must verify
+- [ ] `docs/content/hadith/collections/structure_analysis.md` is right: HadeethEnc's files give no book order, chapters or numbering for the five books.
+- [ ] `match_book.py` links on whole-text equality only; nothing is linked by opening words or similarity.
+- [ ] No hadith wording was added to the public repository (`P05H-01b`).
+
+### Owner decisions needed
+- [ ] The reference edition for each book, and an authorized structured source for it (`P05H-04h`–`P05H-04l`).
+- [ ] Written confirmation of whether HadeethEnc's approval allows content files in a public repository (`P05H-01b`).
+
 ## P05H-10 / P05H-11 review checklist (learning and integrations, PR 6)
 
 Status: **approved for merge** (ChatGPT, head f78387c, 2026-11-30); device and scholarly checks stay open.
