@@ -69,13 +69,15 @@ class Base(unittest.TestCase):
 
     def build(self, ed, ar=True, expect=0):
         (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
-        argv = ["build", "--edition", str(self.dir / "ed.json"), "--private-dir", str(self.dir / "private"), "--report-dir", str(self.dir / "report")]
+        self.builds = getattr(self, "builds", 0) + 1
+        self.private = self.dir / ("private" if self.builds == 1 else f"private-{self.builds}")       # a book is never rebuilt into a folder that holds an earlier run
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--private-dir", str(self.private), "--report-dir", str(self.dir / "report")]
         if ar:
             argv += ["--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv")]
         self.assertEqual(mb.main(argv), expect)
         if expect:
             return None, None
-        run = sorted((self.dir / "private" / ed["book"]["id"]).iterdir())[-1]
+        run = sorted((self.private / ed["book"]["id"]).iterdir())[-1]
         items = []
         for name in json.loads((run / "manifest.json").read_text())["importOrder"]:
             items += json.loads((run / name).read_text(encoding="utf-8"))["items"]
@@ -306,6 +308,88 @@ class ChapterOrder(Base):
         errors = mb.validate_edition(edition(chapters=chapters, entries=entries))
         self.assertEqual(len(errors), 1)
         self.assertIn("unique among the top-level", errors[0])
+
+
+class PermanentIdentity(Base):
+    """The source's own record key decides a record's stable id; the displayed number is only a label that, once shown, stays."""
+
+    def keyed(self, numbers, texts=None):
+        texts = texts or {}
+        return edition(entries=[{"number": n, "recordKey": f"src:book:{k}", "chapterId": "c2", "order": i, "text": texts.get(k, f"نص تجريبي مستقل رقم {k} بكلمات كافية")}
+                                for i, (k, n) in enumerate(numbers, start=1)])
+
+    def build_with(self, ed, ids=None, expect=0, tag="x"):
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        self.n = getattr(self, "n", 0) + 1
+        private = self.dir / f"p{self.n}"
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--private-dir", str(private), "--report-dir", str(self.dir / f"r{self.n}")]
+        if ids:
+            argv += ["--ids", str(ids)]
+        self.assertEqual(mb.main(argv), expect)
+        if expect:
+            return None, None
+        run = sorted((private / ed["book"]["id"]).iterdir())[-1]
+        items = []
+        for name in json.loads((run / "manifest.json").read_text())["importOrder"]:
+            items += json.loads((run / name).read_text(encoding="utf-8"))["items"]
+        report = json.loads((self.dir / f"r{self.n}" / "match_test-book.json").read_text(encoding="utf-8"))
+        return {i["record"]["entries"][0]["number"]: i["record"] for i in items if i["kind"] == "hadith"}, (run, report)
+
+    def test_ids_come_from_the_record_key_not_the_displayed_number(self):
+        records, (run, _) = self.build_with(self.keyed([("101", "1"), ("102", "2")]), tag="a")
+        self.assertEqual({n: r["stableId"] for n, r in records.items()}, {"1": "mh:test-book-101", "2": "mh:test-book-102"})
+        registry = json.loads((run / "ids.json").read_text())
+        self.assertEqual(registry["records"]["src:book:101"], {"stableId": "mh:test-book-101", "number": "1"})
+
+    def test_the_source_renumbering_or_adding_records_changes_nothing(self):
+        _, (run, _) = self.build_with(self.keyed([("101", "1"), ("102", "2")]))
+        # The source now inserts a new record that takes the number 2 and renumbers record 102 as 3. A number already shown stays with its record,
+        # so a new record may not take it: the edition must offer another label (the SunnahSource builder does).
+        self.build_with(self.keyed([("101", "1"), ("103", "2"), ("102", "3")]), ids=run, expect=2)
+        second, (run2, report) = self.build_with(self.keyed([("101", "1"), ("103", "4"), ("102", "3")]), ids=run)
+        by_key = {r["stableId"]: r["entries"][0]["number"] for r in second.values()}
+        self.assertEqual(by_key["mh:test-book-101"], "1")
+        self.assertEqual(by_key["mh:test-book-102"], "2")                               # the number shown before stays with the record
+        self.assertEqual(report["numbersKept"]["renumberedBySource"], 1)
+        self.assertEqual(report["stableIds"]["changed"], 0)
+        self.assertEqual(by_key["mh:test-book-103"], "4")                               # the new record gets its own id and label
+
+    def test_a_rebuild_without_the_registry_is_refused(self):
+        ed = self.keyed([("101", "1")])
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--private-dir", str(self.dir / "same"), "--report-dir", str(self.dir / "rep")]
+        self.assertEqual(mb.main(argv), 0)
+        self.assertEqual(mb.main(argv), 2)                                              # a second build of the same book: needs --ids
+        run = sorted((self.dir / "same" / "test-book").iterdir())[-1]
+        self.assertEqual(mb.main(argv + ["--ids", str(run)]), 0)
+
+    def test_a_new_explanation_source_and_a_new_number_keep_the_id(self):
+        _, (run, _) = self.build_with(self.keyed([("1", "1")], {"1": "نصُّ حديثٍ تجريبي أول طويل بما يكفي"}))
+        ed = self.keyed([("1", "9")], {"1": "نصُّ حديثٍ تجريبي أول طويل بما يكفي"})
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv"), "--ids", str(run),
+                "--private-dir", str(self.dir / "pz"), "--report-dir", str(self.dir / "rz")]
+        self.assertEqual(mb.main(argv), 0)
+        run2 = sorted((self.dir / "pz" / "test-book").iterdir())[-1]
+        items = [i["record"] for n in json.loads((run2 / "manifest.json").read_text())["importOrder"]
+                 for i in json.loads((run2 / n).read_text(encoding="utf-8"))["items"] if i["kind"] == "hadith"]
+        self.assertEqual(items[0]["stableId"], "mh:test-book-1")
+        self.assertEqual(items[0]["entries"][0]["number"], "1")
+        self.assertEqual(items[0]["legacyId"], "1")
+        self.assertEqual(items[0]["sources"]["explanation"], "hadeethenc")
+
+    def test_two_entries_may_not_share_a_record_key(self):
+        ed = self.keyed([("101", "1"), ("102", "2")])
+        ed["entries"][1]["recordKey"] = ed["entries"][0]["recordKey"]
+        self.assertTrue(any("used twice" in e for e in mb.validate_edition(ed)))
+
+    def test_existing_ids_of_a_book_built_without_keys_are_kept(self):
+        _, (run, _) = self.build_with(edition())                                           # numbers only, as the first books were built
+        ed = edition()
+        for i, e in enumerate(ed["entries"], start=1):
+            e["recordKey"] = f"src:book:{i}"
+        records, _ = self.build_with(ed, ids=run)
+        self.assertEqual({n: r["stableId"] for n, r in records.items()}, {"1": "mh:test-book-1", "2": "mh:test-book-2"})
 
 
 class QuranRefs(Base):
