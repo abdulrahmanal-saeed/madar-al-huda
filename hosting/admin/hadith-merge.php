@@ -30,6 +30,8 @@ function hadithVersionOrder(string $old, string $new): string
     $old = trim($old);
     $new = trim($new);
     if ($old === $new) return 'same';
+    // A label that records WHEN data was downloaded (a snapshot, a fetch, an extraction) says nothing about which edition is newer.
+    if (preg_match('/snapshot|download|fetched|retrieved|extracted|crawl/i', $old . ' ' . $new)) return 'unknown';
     $tokens = static function (string $v): array {
         preg_match_all('/\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)*/', $v, $m);
         return $m[0];
@@ -160,12 +162,19 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
         foreach ($fields as [$f, $l]) if (trim((string) ($record[$f][$l] ?? '')) !== '') return false;
         return true;
     };
-    // Whether the same source may restate a value: its newer version, or a source that allows changes.
-    $mayRestate = static function (?string $partSource) use ($sources, $oldSource, $newSource, $newer, $explicit): bool {
-        if ($explicit) return true;
+    // Whether a value may be restated. The version label belongs to the TEXT source only, so:
+    //  - an older version of the text source never replaces anything of its own by an import, not even when the source allows changes
+    //    (only an explicit `update`, which a person sends against the revision they have just seen, may);
+    //  - a newer text version may restate only what the text source itself wrote, never a part written by another source (a translation
+    //    or explanation from elsewhere), whose version is not known here;
+    //  - a part from another source is restated only by that same source when it allows modification, or by an explicit update.
+    $mayRestate = static function (?string $partSource) use ($sources, $newSource, $newer, $explicit, $sameText, $order): bool {
         if ($partSource === null) return false;
+        $isText = $partSource === ($newSource['text'] ?? null);
+        if ($explicit) return true;
+        if ($isText && $sameText && $order === 'older') return false;
         $source = $sources[$partSource] ?? null;
-        return $newer || ($source !== null && ($source['modification'] ?? 'unknown') === 'allowed');
+        return ($isText && $newer) || ($source !== null && ($source['modification'] ?? 'unknown') === 'allowed');
     };
     $out = $old;
 
@@ -194,8 +203,10 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
                 }
                 continue;
             }
-            $partSource = $part === null ? ($newSource['text'] ?? null) : ($newSource[$part] ?? null);
-            $same = $part === null ? $sameText : (($oldSource[$part] ?? null) === ($newSource[$part] ?? null) && ($newSource[$part] ?? null) !== null);
+            // The source of THIS value: the translation for text.en, the explanation for explanation.*, the text source otherwise.
+            $sourcePart = $attributed ?? 'text';
+            $partSource = $newSource[$sourcePart] ?? null;
+            $same = ($oldSource[$sourcePart] ?? null) !== null && ($oldSource[$sourcePart] ?? null) === $partSource;
             if ($same && $mayRestate($partSource)) {
                 $out[$field][$language] = $b;
                 $notes[] = $field . '.' . $language . ' restated by the same source';
@@ -271,7 +282,9 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
                 $out[$name][] = $item;
                 $index[$k] = count($out[$name]) - 1;
             } elseif ($stored[$index[$k]] !== $item) {
-                if ($explicit || ($replaceSource !== null && ($item['sourceId'] ?? null) === $replaceSource)) $out[$name][$index[$k]] = $item;
+                $olderBlock = !$explicit && $sameText && $order === 'older' && ($item['sourceId'] ?? null) === ($newSource['text'] ?? null);
+                if ($olderBlock) $conflicts[] = $name . ': "' . $k . '" differs but comes from an older version of the same source; stored item kept';
+                elseif ($explicit || ($replaceSource !== null && ($item['sourceId'] ?? null) === $replaceSource)) $out[$name][$index[$k]] = $item;
                 elseif ($name === 'gradings' || $name === 'words') $conflicts[] = $name . ': "' . $k . '" differs; stored item kept';
                 else $out[$name][] = $item;
             }
