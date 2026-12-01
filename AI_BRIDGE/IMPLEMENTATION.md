@@ -1,5 +1,12 @@
 # Implementation log
 
+## 2026-11-30 — PR 7b several books: safety and scale (P05H-12)
+- Branch `ccr-1ed39e4a-7x39w5-multibook`, stacked on PR 7a (#131).
+- **Bug fixed** (`hosting/admin/hadith-import.php`, `hadithMergeEntries`): importing a second book that named an existing hadith replaced the whole entry list, which would have removed its link to Nawawi's Forty. Imports now keep the entries of every book they do not name.
+- **Tests:** `hadith_multibook_test.php`, `hadith_scale_test.php` (10,000 records, 3 books), `hadith_multibook_test.dart`; wired into both workflows.
+- **Docs:** IMPORT_GUIDE (several books, publishing order, 200-item files), QA_REPORT, MIGRATION unchanged. `match_book.py` now writes files of at most 200 items.
+- No book was imported (none is importable; see PR 7a).
+
 ## 2026-11-30 — PR 7a remaining collections: source analysis (P05H-04)
 - PR #130 was merged to `main` first (CI green on head 799cf72).
 - **Finding:** HadeethEnc's official files and API are topic-based. No book, chapter or number column; no record names Riyad as-Salihin, Umdat al-Ahkam or Bulugh al-Maram; no Qudsi category. So none of the five books can be built from them, and matching by opening words would be guessing. The independent Riyad encyclopedia stays blocked; Sunnah.com, Dorar and Shamela terms pages returned HTTP 403 from this environment (not worked around).

@@ -60,7 +60,7 @@ A narration repeated in several chapters becomes one record with one entry per a
 - **A stable id never changes by itself.** Every build writes `ids.json` (number → stable id) into its run folder. Rebuilding with `--ids <earlier run folder or ids.json>` keeps every id already given: a later HadeethEnc match for a record that began as `mh:…` is kept as its `legacyId` and as the source of what it supplies, but the id stays, because favourites, memorisation and reading progress hang on it. If a kept `hadeethenc:` id would now match a different HadeethEnc record the build stops. The report counts ids `kept`, `new` and `changed`.
 - **`groupId` joins appearances into one narration.** When the members already read as one narration (same text, narrator, isnad, takhrij) nothing more is needed. When they differ, **every member needs `groupEvidence`**: who verified they are one narration. Without it the edition is refused.
 - **Each appearance keeps its own wording and translation** in its entry when they differ from the record's.
-- **Verses in `quranRefs` may not exceed the surah's verse count** (`quran_verse_counts.py`; the same table is in the PHP and Dart code and `tool/check_quran_verse_tables.py` compares them).
+- **Verses in `quranRefs` may not exceed the surah's verse count** (`quran_verse_counts.py`; the same table is in the PHP and Dart code and `docs/content/hadith/collections/check_quran_verse_tables.py` compares them).
 
 ## Permanent identity (final closure)
 - An entry may carry **`recordKey`**: the source's own identity for that record (for SunnahSource `sunnahsource:<book>:<record id>`). A new record's stable id is made from the record key (`mh:<book>-<local part>`), **never from the displayed number**; the number is only a label.
