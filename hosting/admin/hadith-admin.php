@@ -26,6 +26,51 @@ function hadithAdminKind(string $kind): string
     return $kind;
 }
 
+/**
+ * The text fields a person edits in the form, applied onto the latest saved record. Lists (gradings,
+ * benefits, words, references, topics, entries) are not touched by the form, so editing a title cannot
+ * lose them; they stay editable in the JSON box. Wording from a protected source is still refused by
+ * the storage layer.
+ *
+ * @return array<string, mixed>
+ */
+function hadithApplyForm(PDO $db, string $kind, string $id, int $expected): array
+{
+    $bilingual = static fn (string $name): array => ['ar' => field($name . '_ar'), 'en' => field($name . '_en')];
+    $latest = $id === '' || $expected === 0 ? null : hadithLatestBody($db, $kind, $id);
+    if ($expected > 0 && $latest === null) throw new InvalidArgumentException('السجل غير موجود.');
+    $body = $latest ?? ['id' => $id, 'stableId' => $id];
+    $apply = static function (array $names) use (&$body, $bilingual): void {
+        foreach ($names as $name) $body[$name] = $bilingual($name);
+    };
+    switch ($kind) {
+        case 'hadith':
+            $apply(['title', 'text', 'intro', 'explanation', 'takhrij', 'editorNote']);
+            $body['narrator'] = ['id' => field('narrator_id') === '' ? ($body['narrator']['id'] ?? null) : field('narrator_id'),
+                'ar' => field('narrator_ar'), 'en' => field('narrator_en')];
+            $body['isnad'] = field('isnad');
+            $body += ['legacyId' => null, 'sources' => [], 'sourceVersion' => '', 'references' => [], 'gradings' => [], 'benefits' => [],
+                'words' => [], 'topics' => [], 'entries' => []];
+            break;
+        case 'chapter':
+            $apply(['title', 'description', 'intro']);
+            $body += ['bookId' => field('book_id'), 'parentId' => null, 'sortOrder' => 0];
+            if ($expected === 0) {
+                $body['bookId'] = field('book_id');
+                $body['parentId'] = field('parent_id') === '' ? null : field('parent_id');
+                $body['sortOrder'] = integer(field('sort_order') === '' ? '0' : field('sort_order'), 0, 100000);
+            }
+            break;
+        case 'book':
+            $apply(['title', 'author', 'description']);
+            $body['edition'] = field('edition');
+            $body['coverUrl'] = field('cover_url');
+            $body += ['sortOrder' => 0];
+            break;
+    }
+    return $body;
+}
+
 /** "kind|id|revision" rows ticked in a list. */
 function hadithAdminBulkItems(mixed $posted): array
 {
@@ -57,6 +102,12 @@ function hadithAdminChange(PDO $db, array $user, string $action): string
             if ($kind === 'source') throw new InvalidArgumentException('Sources are saved from the sources tab');
             $saved = hadithSave($db, $kind, hadithAdminJson(field('record')), $revision(), $actor);
             return $saved['changed'] ? 'تم حفظ المسودة (الإصدار ' . $saved['revision'] . '). لم يُنشر شيء.' : 'لا تغيير في المحتوى.';
+        case 'hadith_save_form':
+            hadithAssertHuman($user, HADITH_ROLES_EDIT);
+            $kind = hadithAdminKind(field('kind'));
+            if (!in_array($kind, ['hadith', 'chapter', 'book'], true)) throw new InvalidArgumentException('Form editing is for hadiths, chapters and books');
+            $saved = hadithSave($db, $kind, hadithApplyForm($db, $kind, field('id'), $revision()), $revision(), $actor);
+            return $saved['changed'] ? 'تم حفظ المسودة من النموذج (الإصدار ' . $saved['revision'] . '). لم يُنشر شيء.' : 'لا تغيير في المحتوى.';
         case 'hadith_source_save':
             hadithAssertHuman($user, HADITH_ROLES_REVIEW);
             $saved = hadithSave($db, 'source', hadithAdminJson(field('record')), $revision(), $actor);

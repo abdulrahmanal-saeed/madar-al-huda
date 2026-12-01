@@ -11,8 +11,8 @@ $call = static fn (string $tool, array $args = []): array => hadithAgentCall($db
 // --- The tool list is exactly the allowed set --------------------------------
 $names = array_column(hadithAgentTools(), 'name');
 sort($names);
-hcheck($names === ['hadith_commit_import', 'hadith_export_drafts', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item',
-    'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_sources',
+hcheck($names === ['hadith_commit_import', 'hadith_export_drafts', 'hadith_find_hadiths', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item',
+    'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_revisions', 'hadith_list_sources',
     'hadith_preview_import'], 'the tool set');
 foreach ($names as $name) {
     hcheck(!preg_match('/(^|_)(approve|publish|review|reject|archive|rollback|build|create|save|delete)(_|$)/', $name), $name . ' must not review or publish');
@@ -95,5 +95,21 @@ hadithImportRun($db2, ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'o
 $after = hadithItem($db2, 'hadith', 'hadeethenc:9001');
 hcheck($after['status'] === 'draft' && (int) $after['published_revision'] === $rev, 'an AI edit becomes an unapproved draft; the live revision stays');
 hcheck(hadithPublishedBody($db2, 'hadith', 'hadeethenc:9001')['title']['ar'] === 'عنوان اختبار', 'users still get the reviewed wording');
+
+// --- Finding records by what is inside them, and reading their history --------------------------------
+$found = $call('hadith_find_hadiths', ['missing' => 'translation']);
+hcheck(isset($found['total'], $found['items']), 'find by a missing field');
+$found = $call('hadith_find_hadiths', ['source' => 'test-source']);
+hcheck($found['total'] >= 1 && $found['items'][0]['kind'] === 'hadith', 'find by source');
+hcheck($call('hadith_find_hadiths', ['topic' => 'topic-1', 'limit' => 1])['items'] !== null, 'find by topic with paging');
+hcheck($call('hadith_find_hadiths', ['missing' => 'nonsense'])['total'] === 0, 'an unknown field name matches nothing');
+hreject(fn () => $call('hadith_find_hadiths', ['surprise' => 'x']), 'Unexpected');
+$history = $call('hadith_list_revisions', ['kind' => 'hadith', 'id' => 'mh:test-1']);
+hcheck(count($history['revisions']) >= 1 && $history['revisions'][0]['actor'] !== '' && in_array('mcp-key:7', array_column($history['revisions'], 'actor'), true) && strlen($history['revisions'][0]['contentHash']) === 12, 'revision history lists who saved each revision');
+hreject(fn () => $call('hadith_list_revisions', ['kind' => 'hadith', 'id' => 'mh:none']), 'not found');
+// An AI cannot ask for a link to be removed: the batch schema does not allow it, and the importer refuses it.
+$removal = $call('hadith_preview_import', ['payload' => ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'update', 'expectedRevision' => (int) hadithItem($db, 'hadith', 'mh:test-1')['revision'],
+    'record' => hhadith('mh:test-1'), 'removeEntries' => [['bookId' => 'test-book', 'edition' => '', 'number' => '1']]]]]]);
+hcheck($removal['errors'] === 1 && $removal['confirmation'] === null && str_contains($removal['results'][0]['errors'][0], 'owner or reviewer'), 'a connector cannot remove a link to a book');
 
 echo "Hadith MCP checks passed\n";

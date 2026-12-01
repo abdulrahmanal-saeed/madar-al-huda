@@ -129,4 +129,60 @@ hcheck(str_contains(hrender($db, $reviewer, 'packages'), 'test-book v1.0.0'), 'p
 $html = hrender($db, $reviewer, 'hadiths', ['id' => 'mh:test-1', 'status' => 'published', 'q' => "x'<script>"]);
 hcheck(!str_contains($html, '<script>'), 'filters are escaped');
 
+// --- The structured editor (form) ---------------------------------------------------------------
+foreach ([$owner, $reviewer, $editor] as $who) hcheck(allowedAction($who, 'hadith_save_form', 'hadith_editor'), $who['role'] . ' may use the form');
+$before = hadithLatestBody($db, 'hadith', 'mh:test-2');
+$rev = (int) hadithItem($db, 'hadith', 'mh:test-2')['revision'];
+$form = ['kind' => 'hadith', 'id' => 'mh:test-2', 'revision' => (string) $rev,
+    'title_ar' => 'عنوان معدل من النموذج', 'title_en' => '', 'text_ar' => $before['text']['ar'], 'text_en' => $before['text']['en'], 'intro_ar' => '', 'intro_en' => '',
+    'narrator_ar' => $before['narrator']['ar'], 'narrator_en' => $before['narrator']['en'], 'narrator_id' => '', 'isnad' => '', 'takhrij_ar' => 'تخريج من النموذج', 'takhrij_en' => '',
+    'explanation_ar' => $before['explanation']['ar'], 'explanation_en' => '', 'editorNote_ar' => 'ملاحظة النموذج', 'editorNote_en' => ''];
+$notice = hact($db, $editor, 'hadith_save_form', $form);
+hcheck(str_contains($notice, 'من النموذج'), 'the form saves a draft');
+$after = hadithLatestBody($db, 'hadith', 'mh:test-2');
+hcheck($after['title']['ar'] === 'عنوان معدل من النموذج' && $after['narrator'] === $before['narrator'] && $after['editorNote']['ar'] === 'ملاحظة النموذج', 'the fields were applied');
+foreach (['entries', 'references', 'gradings', 'benefits', 'words', 'topics', 'sources', 'sourceVersion', 'legacyId'] as $kept) {
+    hcheck($after[$kept] === $before[$kept], "the form leaves $kept alone");
+}
+$itemNow = hadithItem($db, 'hadith', 'mh:test-2');
+hcheck((int) $itemNow['revision'] === $rev + 1 && $itemNow['status'] === 'draft', 'a new draft revision: ' . json_encode([$rev, $itemNow['revision'], $itemNow['status']]));
+// A stale form, protected wording and wrong kinds are refused.
+hreject(fn () => hact($db, $editor, 'hadith_save_form', $form), 'conflict');
+$stale = $form;
+$stale['revision'] = (string) ($rev + 1);
+$stale['text_ar'] = 'نص مختلف تماما';
+hreject(fn () => hact($db, $editor, 'hadith_save_form', $stale), 'forbids modification');
+hreject(fn () => hact($db, $editor, 'hadith_save_form', ['kind' => 'topic', 'id' => 'topic-1', 'revision' => '1']), 'Form editing');
+hreject(fn () => hact($db, $editor, 'hadith_save_form', ['kind' => 'hadith', 'id' => 'mh:nope', 'revision' => '3'] + $form), 'غير موجود');
+// A chapter and a book through their forms.
+$notice = hact($db, $editor, 'hadith_save_form', ['kind' => 'chapter', 'id' => 'test-book-ch1', 'revision' => (string) hadithItem($db, 'chapter', 'test-book-ch1')['revision'],
+    'title_ar' => 'باب بعنوان جديد', 'title_en' => '', 'intro_ar' => 'مقدمة الباب', 'intro_en' => '', 'description_ar' => '', 'description_en' => '']);
+$chapter = hadithLatestBody($db, 'chapter', 'test-book-ch1');
+hcheck($chapter['title']['ar'] === 'باب بعنوان جديد' && $chapter['intro']['ar'] === 'مقدمة الباب' && $chapter['bookId'] === 'test-book' && $chapter['quranRefs'] === [], 'chapter form');
+hact($db, $editor, 'hadith_save_form', ['kind' => 'book', 'id' => 'test-book', 'revision' => (string) hadithItem($db, 'book', 'test-book')['revision'],
+    'title_ar' => 'كتاب بعنوان جديد', 'title_en' => 'New', 'author_ar' => '', 'author_en' => '', 'description_ar' => 'وصف', 'description_en' => '', 'edition' => 'الطبعة', 'cover_url' => 'https://example.test/c.png']);
+$book = hadithLatestBody($db, 'book', 'test-book');
+hcheck($book['edition'] === 'الطبعة' && $book['coverUrl'] === 'https://example.test/c.png' && $book['expectedCount'] === 2, 'book form keeps what it does not show');
+hreject(fn () => hact($db, $editor, 'hadith_save_form', ['kind' => 'book', 'id' => 'test-book', 'revision' => (string) hadithItem($db, 'book', 'test-book')['revision'],
+    'title_ar' => 'x', 'title_en' => '', 'author_ar' => '', 'author_en' => '', 'description_ar' => '', 'description_en' => '', 'edition' => '', 'cover_url' => 'http://insecure.test/c.png']), 'https');
+$html = hrender($db, $editor, 'hadiths', ['id' => 'mh:test-2']);
+hcheck(str_contains($html, 'name="takhrij_ar"') && str_contains($html, 'نموذج التحرير') && str_contains($html, 'name="record"'), 'the page offers the form and the JSON box');
+hcheck(str_contains(hrender($db, $editor, 'books', ['id' => 'test-book']), 'name="cover_url"'), 'the book page offers its form');
+
+// --- Filters that look inside a record -----------------------------------------------------------------------
+$byNarrator = hadithList($db, 'hadith', ['narrator' => 'راو من'], 50, 0)['total'];
+hcheck($byNarrator === 0, 'no hadith has that narrator');
+$list = hadithList($db, 'hadith', ['text' => 'نص اختبار'], 50, 0);
+hcheck($list['total'] >= 1, 'a text filter finds hadiths by their wording');
+hcheck(hadithList($db, 'hadith', ['source' => 'test-source'], 50, 0)['total'] === hadithList($db, 'hadith', [], 50, 0)['total'], 'all test hadiths use test-source');
+hcheck(hadithList($db, 'hadith', ['source' => 'other'], 50, 0)['total'] === 0, 'another source finds none');
+hcheck(hadithList($db, 'hadith', ['topic' => 'topic-1'], 50, 0)['total'] >= 1 && hadithList($db, 'hadith', ['topic' => 'topic-9'], 50, 0)['total'] === 0, 'topic filter');
+hcheck(hadithList($db, 'hadith', ['chapter' => 'test-book-ch1'], 50, 0)['total'] >= 1, 'chapter filter');
+hcheck(hadithList($db, 'hadith', ['missing' => 'translation'], 50, 0)['total'] >= 1, 'a hadith without an English text is listed as missing it');
+hcheck(!in_array('mh:test-2', array_column(hadithList($db, 'hadith', ['missing' => 'takhrij'], 50, 0)['rows'], 'id'), true), 'a hadith that has a takhrij is not listed as missing it');
+hcheck(hadithList($db, 'hadith', ['missing' => 'nonsense'], 50, 0)['total'] === 0, 'an unknown "missing" value matches nothing');
+hcheck(hadithList($db, 'hadith', ['narrator' => 'راوي', 'status' => 'draft'], 1, 0)['total'] >= 0, 'filters combine with the status');
+$html = hrender($db, $reviewer, 'hadiths', ['narrator' => 'راوي', 'missing' => 'translation', 'text' => "x'<script>"]);
+hcheck(str_contains($html, 'name="narrator"') && str_contains($html, 'name="missing"') && !str_contains($html, '<script>'), 'filter inputs render and are escaped');
+
 echo "Hadith dashboard checks passed\n";
