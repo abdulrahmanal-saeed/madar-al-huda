@@ -16,6 +16,7 @@ This register records what each source's own published terms say. It is **not** 
 |---|---|---|---|
 | HadeethEnc (موسوعة الأحاديث النبوية) | Hadith text, translations, explanation, benefits, word meanings, grade, takhrij | **Approved** (2026-11-30, owner-reported written approval) | Yes: unmodified, with the publisher and version named, as drafts that need scholarly review before publication. |
 | Riyad as-Salihin Encyclopedia (riyadh.islamenc.com) | Riyad as-Salihin text, chapters, explanation, guidance, benefits (Arabic and English) | **Approved** (2026-12-01, owner-reported; scope questions open) | Yes, extracted from the official site into private storage, as drafts needing review. |
+| SunnahSource API (sunnahsource.org) | 18 collections (Arabic + English text, books, chapters, numbering; some gradings) | **Verified live; owner-approved for private download; terms unpublished** (2026-12-01) | Private storage, comparison and coverage reports only. **No import** until the vendor's written terms are recorded (`P05H-16a`). |
 | Sunnah.com | Collections, numbering, English translations | **Not evaluated** (API needs a key and acceptance of terms; see `P03-01`; its terms page returned HTTP 403 from the build environment on 2026-11-30, so it could not be read) | No |
 | الدرر السنية (dorar.net) | Gradings index, takhrij | **Not evaluated** (its pages returned HTTP 403 from the build environment on 2026-11-30) | No |
 | المكتبة الشاملة (shamela.ws) | Classical books | **Not evaluated** | No |
@@ -95,6 +96,30 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 | Data version | The site publishes none. Each extraction records a snapshot: the date and the SHA-256 of every page fetched. |
 | Status | **Approved for the use above; imported content is draft only** |
 | Conduct of the extraction | One request at a time at least 1.5 s apart, an identifying User-Agent, `robots.txt` obeyed, timeouts and back-off, and a hard stop on HTTP 401/403/429/451 with no attempt to get around a restriction. Pages are kept byte for byte in private storage. |
+
+## SunnahSource API — SunnahSource.org
+
+| Field | Value |
+|---|---|
+| Official URLs | https://sunnahsource.org · API: `https://sunnahsource.org/hadithapis/api/` (public sample file `…/data/json/hadith-22-books.json`, 21 books) |
+| Operator | The public pages name **Hafiz Developers** as the operator of the commercial API. The owner reported that access came from "the Sunnah team" through contact on GitHub; **whether these are the same party is not established** (`P05H-16a`). |
+| Access | Per-book API keys (18 books) held privately by the owner; the endpoint, the `X-API-Key` header, `book`/`page`/`per_page` (max 50) and the response schema were **verified live on 2026-12-01** ([API_VERIFIED](../content/hadith/sunnahsource/API_VERIFIED.md)). |
+| Published terms | **none found** on permanent storage, caching, offline redistribution, translations, gradings, rate limits or attribution. |
+| What was done with the keys | Read-only requests (about 1,000, one at a time, 1.5 s apart, no restriction met) downloading all 18 collections into **private storage outside the repository** for verification, comparison and coverage reports, on the owner's explicit instruction. Nothing was committed or imported; the repository holds counts and numbers only. |
+| Verified books | All 18 counts equal the vendor panel (bukhari 7278, muslim 7459, abudawud 5276, tirmidhi 4053, nasai 5768, ibnmajah 4345, malik 1985, ahmad 1374, riyadussalihin 1896, adab 1326, bulugh 1767, mishkat 5319, shamail 402, hisn 268, nawawi40 42, qudsi40 40, shahwaliullah40 40, virtues 93). Bulugh al-Maram **is available** (1,767 hadiths, 16 books). Ahmad's 1,374 differs from the 28,000 of the public sample: this key serves a part of the Musnad (the vendor is asked). |
+| Umdat al-Ahkam | Not among the 18 keys nor the public sample's list; availability is asked of the vendor (`P05H-16d`). |
+| What a key means | **A key is a credential, not a licence.** It authorises requests, not storage in our database, redistribution as offline packages, or reuse of its translations and gradings. |
+| Local storage / redistribution | **Approved (owner-reported, 2026-12-01):** the owner reported that SunnahSource granted API access and approved **storage and redistribution** (request: https://github.com/sunnah-com/api/issues/4501). The vendor's text was not seen by the assistant and is to be filed privately by the owner; it is referred to by `SUNNAHSOURCE_TERMS_REF`, the gate for building import files, which the owner's instruction opened on 2026-12-01. The open scope questions (translations, gradings, attribution, rate limits) stay in `P05H-16a`. |
+| Translation / modification | Unknown; treated as **not permitted** (`modification: forbidden`). |
+| Data version | The API publishes none; each fetch records the date, the record count and the SHA-256 of every page. |
+| Grades | Present only for Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Shama'il, Mishkat, Ahmad (and 2 hadiths each in Bulugh and Virtues), with the grader inside the grade text; empty elsewhere and left empty. |
+| Status | **Approved (owner-reported) for download, storage, comparison and import as drafts.** Imported content is draft only: nothing is reviewed, approved or published. |
+
+**Role among the three approved sources:** SunnahSource — texts, books, chapters, numbering and translations; HadeethEnc — explanations, benefits, word meanings and gradings, joined only after a documented strict match; Riyadh Islamic Encyclopedia — the detailed Riyad content. SunnahSource never replaces the encyclopedia's Riyad content or the Hisn al-Muslim data already in the app (comparison only, never a second copy), and is compared with our 42 Nawawi drafts before any edit.
+
+**Questions for the vendor (to be answered in writing):** (1) permanent storage in our own database, (2) redistribution inside the free app as offline, updatable packages without an APK release, (3) rights over each translation, (4) rights over gradings and their scholars, (5) rate limits and per-book key scope, (6) attribution wording, (7) the data versions and editions behind each book's numbering, (8) whether Umdat al-Ahkam is available, (9) who the operator is, (10) why Ahmad has 1,374 records, and the duplicate/empty sunnah.com numbers (Bulugh, Tirmidhi, Malik, Mishkat) and the 126 records without Arabic text (Malik 125, Bukhari 1).
+
+**Safeguards in the repository:** `.env.example` holds names only; keys live in a private env file outside the repository; the CI guard fails on key-shaped text; raw responses only in a private folder (owner-only permissions); no redirect is followed; the adapter stops on HTTP 401/403/429/451; checkpoints are SHA-256 verified; the edition and the import need `SUNNAHSOURCE_TERMS_REF`. Keys pasted into a chat should be rotated if the chat may be shared.
 
 ## Sunnah.com
 

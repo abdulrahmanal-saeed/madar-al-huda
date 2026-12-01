@@ -1,0 +1,20 @@
+{
+ "absentNumbers": {
+  "total": 4,
+  "inSunnahSource": 4,
+  "positionConsistentWithNeighbours": 4,
+  "numbers": [
+   1208,
+   1569,
+   1613,
+   1793
+  ]
+ },
+ "englishTranslations": {
+  "total": 17,
+  "candidates": 15,
+  "noCandidate": 2,
+  "foundUnderAnotherNumber": 5
+ },
+ "appliedToDrafts": 0
+}

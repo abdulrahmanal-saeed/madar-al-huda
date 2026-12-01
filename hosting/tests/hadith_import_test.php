@@ -127,4 +127,16 @@ hcheck($r['summary']['unchanged'] === count($export['items']) && $r['errors'] ==
 hcheck(str_contains(hadithExportCsv($db), 'mh:csv-1'), 'CSV export');
 hcheck(count(hadithParseImport(hadithExportCsv($db), 'csv')['items']) === count($export['items']), 'CSV export re-imports');
 
+// A chapter id belongs to one book: a second book may not take it over.
+$chapterOwner = ['kind' => 'chapter', 'operation' => 'upsert', 'record' => ['id' => 'shared-k1', 'bookId' => 'book-one', 'title' => ['ar' => 'باب', 'en' => 'One'], 'sortOrder' => 1]];
+$run = static function (array $item) use ($db): array {
+    $payload = ['schemaVersion' => 1, 'items' => [$item]];
+    $preview = hadithImportRun($db, $payload, 'user:1');
+    return $preview['confirmation'] === null ? $preview : hadithImportRun($db, $payload, 'user:1', $preview['confirmation']);
+};
+hcheck($run($chapterOwner)['summary']['created'] === 1, 'a chapter is created for the first book');
+$taken = $run(['kind' => 'chapter', 'operation' => 'upsert', 'record' => ['bookId' => 'book-two'] + $chapterOwner['record']]);
+hcheck($taken['summary']['error'] === 1 && str_contains($taken['results'][0]['errors'][0], 'already belongs to book "book-one"'), 'another book may not take a chapter id over');
+hcheck(hadithLatestBody($db, 'chapter', 'shared-k1')['bookId'] === 'book-one', 'and the chapter stays with its book');
+hcheck($run($chapterOwner)['summary']['unchanged'] === 1, 'the owner can import it again unchanged');
 echo "Hadith import and export checks passed\n";

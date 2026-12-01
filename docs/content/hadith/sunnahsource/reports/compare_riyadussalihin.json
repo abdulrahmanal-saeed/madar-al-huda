@@ -1,0 +1,463 @@
+{
+ "book": "riyadussalihin",
+ "bookId": "riyad-as-salihin",
+ "verify": {
+  "book": "riyadussalihin",
+  "received": 1896,
+  "reportedByPanel": 1896,
+  "reportedByApi": 1896,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 0,
+  "duplicateNumbers": [],
+  "duplicateCount": 0,
+  "numberGapsCount": 0,
+  "numberGapsFirst": [],
+  "highestNumber": 1896,
+  "emptyArabic": 0,
+  "emptyEnglish": 0,
+  "withGrade": 0,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 1885,
+  "kitabs": 20,
+  "withoutKitab": 0,
+  "withHeading": 1896,
+  "chapterIdEqualsKitabNumber": 1896,
+  "withSunnahRef": 1896,
+  "withInBookRef": 1896,
+  "compareOnly": false
+ },
+ "comparison": {
+  "counts": {
+   "exact": 0,
+   "formatting_only": 98,
+   "similar": 9,
+   "ours_inside_theirs": 554,
+   "theirs_inside_ours": 19,
+   "different": 1212,
+   "missing_in_source": 0,
+   "only_in_source": 4
+  },
+  "bands": {
+   "minor_wording_differences": 1209,
+   "notable_differences": 291,
+   "major_difference_check_numbering_or_text": 392
+  },
+  "majorDifferenceNumbers": [
+   "65",
+   "123",
+   "132",
+   "145",
+   "318",
+   "340",
+   "432",
+   "456",
+   "457",
+   "458",
+   "459",
+   "460",
+   "461",
+   "462",
+   "463",
+   "464",
+   "465",
+   "466",
+   "467",
+   "468",
+   "469",
+   "470",
+   "471",
+   "472",
+   "473",
+   "474",
+   "475",
+   "476",
+   "477",
+   "478",
+   "479",
+   "480",
+   "481",
+   "482",
+   "483",
+   "484",
+   "485",
+   "486",
+   "487",
+   "488",
+   "489",
+   "490",
+   "491",
+   "492",
+   "493",
+   "494",
+   "495",
+   "496",
+   "497",
+   "498",
+   "499",
+   "500",
+   "501",
+   "502",
+   "503",
+   "504",
+   "505",
+   "506",
+   "507",
+   "508",
+   "509",
+   "510",
+   "511",
+   "513",
+   "514",
+   "515",
+   "516",
+   "517",
+   "518",
+   "519",
+   "520",
+   "521",
+   "522",
+   "523",
+   "524",
+   "525",
+   "526",
+   "527",
+   "528",
+   "529",
+   "530",
+   "531",
+   "532",
+   "533",
+   "534",
+   "535",
+   "536",
+   "537",
+   "538",
+   "540",
+   "542",
+   "543",
+   "544",
+   "545",
+   "547",
+   "548",
+   "549",
+   "550",
+   "551",
+   "552"
+  ],
+  "missingInSource": [],
+  "onlyInSource": [
+   "1208",
+   "1569",
+   "1613",
+   "1793"
+  ]
+ },
+ "numberingOffsets": {
+  "byOffset": {
+   "0": 1456,
+   "None": 46,
+   "-1": 387,
+   "1": 3
+  },
+  "runsOfNineOrMore": [
+   {
+    "from": 1,
+    "to": 98,
+    "offset": 0,
+    "count": 98
+   },
+   {
+    "from": 102,
+    "to": 122,
+    "offset": 0,
+    "count": 21
+   },
+   {
+    "from": 133,
+    "to": 165,
+    "offset": 0,
+    "count": 33
+   },
+   {
+    "from": 167,
+    "to": 251,
+    "offset": 0,
+    "count": 85
+   },
+   {
+    "from": 253,
+    "to": 262,
+    "offset": 0,
+    "count": 10
+   },
+   {
+    "from": 272,
+    "to": 308,
+    "offset": 0,
+    "count": 37
+   },
+   {
+    "from": 310,
+    "to": 336,
+    "offset": 0,
+    "count": 27
+   },
+   {
+    "from": 338,
+    "to": 348,
+    "offset": 0,
+    "count": 11
+   },
+   {
+    "from": 350,
+    "to": 455,
+    "offset": 0,
+    "count": 106
+   },
+   {
+    "from": 457,
+    "to": 470,
+    "offset": -1,
+    "count": 14
+   },
+   {
+    "from": 472,
+    "to": 558,
+    "offset": -1,
+    "count": 87
+   },
+   {
+    "from": 560,
+    "to": 573,
+    "offset": -1,
+    "count": 14
+   },
+   {
+    "from": 582,
+    "to": 672,
+    "offset": -1,
+    "count": 91
+   },
+   {
+    "from": 674,
+    "to": 682,
+    "offset": -1,
+    "count": 9
+   },
+   {
+    "from": 684,
+    "to": 693,
+    "offset": -1,
+    "count": 10
+   },
+   {
+    "from": 695,
+    "to": 718,
+    "offset": -1,
+    "count": 24
+   },
+   {
+    "from": 720,
+    "to": 746,
+    "offset": -1,
+    "count": 27
+   },
+   {
+    "from": 748,
+    "to": 763,
+    "offset": -1,
+    "count": 16
+   },
+   {
+    "from": 765,
+    "to": 774,
+    "offset": -1,
+    "count": 10
+   },
+   {
+    "from": 776,
+    "to": 785,
+    "offset": -1,
+    "count": 10
+   },
+   {
+    "from": 788,
+    "to": 855,
+    "offset": -1,
+    "count": 68
+   },
+   {
+    "from": 856,
+    "to": 864,
+    "offset": 0,
+    "count": 9
+   },
+   {
+    "from": 866,
+    "to": 942,
+    "offset": 0,
+    "count": 77
+   },
+   {
+    "from": 954,
+    "to": 1030,
+    "offset": 0,
+    "count": 77
+   },
+   {
+    "from": 1032,
+    "to": 1040,
+    "offset": 0,
+    "count": 9
+   },
+   {
+    "from": 1042,
+    "to": 1138,
+    "offset": 0,
+    "count": 97
+   },
+   {
+    "from": 1140,
+    "to": 1308,
+    "offset": 0,
+    "count": 169
+   },
+   {
+    "from": 1310,
+    "to": 1341,
+    "offset": 0,
+    "count": 32
+   },
+   {
+    "from": 1347,
+    "to": 1463,
+    "offset": 0,
+    "count": 117
+   },
+   {
+    "from": 1468,
+    "to": 1490,
+    "offset": 0,
+    "count": 23
+   },
+   {
+    "from": 1492,
+    "to": 1510,
+    "offset": 0,
+    "count": 19
+   },
+   {
+    "from": 1512,
+    "to": 1531,
+    "offset": 0,
+    "count": 20
+   },
+   {
+    "from": 1539,
+    "to": 1635,
+    "offset": 0,
+    "count": 97
+   },
+   {
+    "from": 1647,
+    "to": 1799,
+    "offset": 0,
+    "count": 153
+   },
+   {
+    "from": 1801,
+    "to": 1828,
+    "offset": 0,
+    "count": 28
+   },
+   {
+    "from": 1830,
+    "to": 1839,
+    "offset": 0,
+    "count": 10
+   },
+   {
+    "from": 1841,
+    "to": 1896,
+    "offset": 0,
+    "count": 56
+   }
+  ],
+  "nonZeroRuns": [
+   {
+    "from": 457,
+    "to": 470,
+    "offset": -1,
+    "count": 14
+   },
+   {
+    "from": 472,
+    "to": 558,
+    "offset": -1,
+    "count": 87
+   },
+   {
+    "from": 560,
+    "to": 573,
+    "offset": -1,
+    "count": 14
+   },
+   {
+    "from": 582,
+    "to": 672,
+    "offset": -1,
+    "count": 91
+   },
+   {
+    "from": 674,
+    "to": 682,
+    "offset": -1,
+    "count": 9
+   },
+   {
+    "from": 684,
+    "to": 693,
+    "offset": -1,
+    "count": 10
+   },
+   {
+    "from": 695,
+    "to": 718,
+    "offset": -1,
+    "count": 24
+   },
+   {
+    "from": 720,
+    "to": 746,
+    "offset": -1,
+    "count": 27
+   },
+   {
+    "from": 748,
+    "to": 763,
+    "offset": -1,
+    "count": 16
+   },
+   {
+    "from": 765,
+    "to": 774,
+    "offset": -1,
+    "count": 10
+   },
+   {
+    "from": 776,
+    "to": 785,
+    "offset": -1,
+    "count": 10
+   },
+   {
+    "from": 788,
+    "to": 855,
+    "offset": -1,
+    "count": 68
+   }
+  ]
+ }
+}

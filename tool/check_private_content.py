@@ -8,7 +8,8 @@ Fails when:
     appeared in history before the separation, until the owner decides what to do
     with them). Tests and synthetic fixtures are exempt;
   * .gitignore does not ignore docs/content/hadith/_private/;
-  * a workflow uploads an artifact from, or prints, hadith content paths.
+  * a workflow uploads an artifact from, or prints, hadith content paths;
+  * a tracked text file contains something shaped like a SunnahSource API key (the file is named, the text never printed).
 
 Run: python3 tool/check_private_content.py   (from the repository root)
 """
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONTENT_PATTERNS = ["*.import.json", "*.import.[0-9][0-9][0-9].json", "*.sources.json", "*.source.json", "manifest.json"]
 SAFE_DIRS = ("hosting/tests/", "apps/mobile/test/", "docs/content/hadith/collections/test_")
 ALLOWLIST = ROOT / "docs/content/hadith/PRIVATE_CONTENT_ALLOWLIST.txt"
+API_KEY_SHAPE = re.compile(r"hapi_[0-9a-fA-F]{16,}")
 HADITH_PATH = re.compile(r"docs/content/hadith|_private|\.import\.|MADAR_PRIVATE_HADITH_DIR")
 
 
@@ -47,6 +49,16 @@ def main() -> int:
             continue
         if any(fnmatch.fnmatch(name, pattern) for pattern in CONTENT_PATTERNS) and path not in allowed:
             problems.append(f"{path}: content/import file is not on the allow-list (keep real content in private storage)")
+    for path in tracked():
+        file = ROOT / path
+        try:
+            if not file.is_file() or file.stat().st_size > 8 * 1024 * 1024:
+                continue
+            text = file.read_bytes().decode("utf-8", errors="ignore")
+        except OSError:
+            continue
+        if API_KEY_SHAPE.search(text):
+            problems.append(f"{path}: contains text shaped like an API key (remove it and rotate the key; the text is not printed)")
     for path in sorted(allowed):
         if not (ROOT / path).exists():
             problems.append(f"allow-list names a file that no longer exists: {path} (remove the line)")

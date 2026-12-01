@@ -1,0 +1,61 @@
+{
+ "book": "ibnmajah",
+ "downloaded": true,
+ "verify": {
+  "book": "ibnmajah",
+  "received": 4345,
+  "reportedByPanel": 4345,
+  "reportedByApi": 4345,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 2,
+  "duplicateNumbers": [
+   "1928",
+   "1955",
+   "2464",
+   "2476",
+   "2477",
+   "2490",
+   "2497",
+   "2528"
+  ],
+  "duplicateCount": 8,
+  "numberGapsCount": 6,
+  "numberGapsFirst": [
+   1929,
+   1965,
+   2064,
+   2076,
+   2077,
+   2435
+  ],
+  "highestNumber": 4341,
+  "emptyArabic": 0,
+  "emptyEnglish": 0,
+  "withGrade": 4184,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 4164,
+  "kitabs": 38,
+  "withoutKitab": 0,
+  "withHeading": 4345,
+  "chapterIdEqualsKitabNumber": 4345,
+  "withSunnahRef": 4345,
+  "withInBookRef": 4345,
+  "compareOnly": false
+ },
+ "structure": {
+  "bookId": "sunan-ibn-majah",
+  "skippedWithoutArabic": 0,
+  "skippedIds": [],
+  "numbersMadeUnique": 16,
+  "valid": true,
+  "problems": 0,
+  "firstProblem": null,
+  "kitabs": 38,
+  "babs": 1536,
+  "hadithsInBabs": 4345,
+  "hadithsDirectlyUnderKitab": 0,
+  "entries": 4345
+ }
+}

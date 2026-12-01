@@ -119,6 +119,14 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                 }
                 $record = $row['record'];
                 $newVersion = false;
+                // A chapter id belongs to ONE book: a book importing a chapter with an id another book already uses would silently move the
+                // other book's chapter (and every hadith filed in it). Chapter ids must carry their book (for example "<book>-k1").
+                if ($kind === 'chapter' && $existing !== null) {
+                    $oldChapter = hadithLatestBody($db, 'chapter', $id) ?? [];
+                    if (($oldChapter['bookId'] ?? null) !== null && ($record['bookId'] ?? null) !== $oldChapter['bookId']) {
+                        throw new InvalidArgumentException('Chapter "' . $id . '" already belongs to book "' . $oldChapter['bookId'] . '"; a chapter id may not be reused by another book');
+                    }
+                }
                 if ($kind === 'hadith' && $existing !== null) {
                     $old = hadithLatestBody($db, 'hadith', $id) ?? [];
                     $invalid = hadithValidate('hadith', $record);
@@ -140,7 +148,8 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                         }
                         // Only the same source speaking again with a newer version may change protected wording.
                         $newVersion = ($old['sources']['text'] ?? null) !== null && ($old['sources']['text'] ?? null) === ($incoming['sources']['text'] ?? null)
-                            && (string) ($incoming['sourceVersion'] ?? '') !== '' && (string) ($incoming['sourceVersion'] ?? '') !== (string) ($old['sourceVersion'] ?? '');
+                            && (string) ($incoming['sourceVersion'] ?? '') !== ''
+                            && hadithVersionOrder((string) ($old['sourceVersion'] ?? ''), (string) $incoming['sourceVersion']) === 'newer';
                     }
                 }
                 $saved = hadithSave($db, $kind, $record, (int) $expected, $actor, ['newSourceVersion' => $newVersion]);

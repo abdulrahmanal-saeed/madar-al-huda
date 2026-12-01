@@ -66,6 +66,17 @@ class Guard(unittest.TestCase):
         self.assertIn("uploads an artifact", result.stdout)
         self.assertIn("prints hadith content", result.stdout)
 
+    def test_a_key_shaped_string_in_a_tracked_file_fails_without_printing_it(self):
+        repo = self.repo()
+        secret = "hapi_" + "0123456789abcdef" * 2
+        (repo / "notes.txt").write_text("key: " + secret + "\n", encoding="utf-8")
+        git(repo, "add", "-A")
+        result = self.check(repo)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("notes.txt", result.stdout)
+        self.assertNotIn(secret, result.stdout + result.stderr)
+        self.assertNotIn("hapi_", result.stdout + result.stderr)
+
     def test_the_backup_refuses_a_tracked_destination_and_verifies_a_good_one(self):
         repo = self.repo()
         for rel in ("docs/content/hadith/nawawi40/nawawi40.import.json", "docs/content/hadith/nawawi40/nawawi40.source.json",

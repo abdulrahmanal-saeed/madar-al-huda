@@ -1,0 +1,27 @@
+{
+ "records": 1896,
+ "highestNumber": 1896,
+ "absentNumbers": {
+  "1208": {
+   "inSunnahSource": true,
+   "hasEnglish": true
+  },
+  "1569": {
+   "inSunnahSource": true,
+   "hasEnglish": true
+  },
+  "1613": {
+   "inSunnahSource": true,
+   "hasEnglish": true
+  },
+  "1793": {
+   "inSunnahSource": true,
+   "hasEnglish": true
+  }
+ },
+ "missingEnglish": {
+  "hadiths": 17,
+  "sunnahSourceHasEnglish": 17,
+  "sunnahSourceLacksIt": 0
+ }
+}

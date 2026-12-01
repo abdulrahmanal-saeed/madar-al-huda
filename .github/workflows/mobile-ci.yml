@@ -58,10 +58,14 @@ jobs:
         working-directory: docs/content/hadith/riyad
         run: python3 -m unittest -v test_riyad
 
+      - name: SunnahSource import adapter (invented server, no key, no network)
+        working-directory: docs/content/hadith/sunnahsource
+        run: python3 -m unittest -v test_sunnahsource
+
       - name: No real religious content in the public repository
         run: |
           python3 tool/check_private_content.py
-          python3 -m unittest tool.test_private_content
+          python3 -m unittest tool.test_private_content tool.test_private_archive
 
       - name: Verify RLS architecture blueprint (static contract only)
         run: python3 docs/architecture/check_schema_contract.py

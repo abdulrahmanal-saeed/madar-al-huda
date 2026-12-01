@@ -84,6 +84,63 @@ Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihi
 
 **Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
 
+## Real-data import test (2026-12-01, after the owner's approval of storage and redistribution)
+The 15 new books were built from the private SunnahSource download with `prepare_import.py` (strict HadeethEnc matching, SHA-256 verified run per book, ids kept from the registry) and imported through preview and commit into an **isolated temporary database** together with the REAL drafts of Al-Nawawi's Forty and Riyad as-Salihin.
+| Check | Result |
+|---|---|
+| Size | **48,300 hadiths in 17 books** (the 15 new books hold 46,366 records / 46,399 appearances; a narration repeated in a book is one record with several appearances) |
+| Time | new books 43.1 s (0.93 ms per hadith); unchanged re-import 36.0 s; coverage 2.0 s; database file 239 MB |
+| Chapters and links | every chapter and every appearance imported once, per book |
+| Previous content | every stored Nawawi and Riyad record is byte-identical after the import |
+| Duplicates | no book duplicated; one Nawawi and one Riyad book |
+| Re-import | nothing created or updated, no conflict, no error |
+| Stable ids | 46,399 kept, 0 changed on a rebuild; numbers already shown kept |
+| HadeethEnc strict matching | exact 0 for every new book (a few formatting-only candidates: Qudsi 1, Mishkat 2, Virtues 4+1); the sources word the texts differently, so nothing is linked automatically |
+**A real defect found by this test and fixed:** chapter ids (`k1`, …) were shared between books, so the second book silently took the first book's chapter over. Chapter ids now carry the book's id, and the importer refuses a chapter id that belongs to another book (test added). Also fixed: a version label counts as newer only when provably so (import), the report guard no longer mistakes a one-chapter book's title or a word such as "Introduction" for wording, and a book whose edition was built but never imported no longer blocks its first build.
+A time-of-day flake unrelated to this work (`navigation_test`: the prayer card shows the iqama label for some minutes after each adhan) failed CI on main-equivalent code during the Asr iqama window and passed outside it; it is recorded in `P05H-12`.
+
+## Final closure (2026-12-01)
+| Check | Result |
+|---|---|
+| `hadith_merge_test.php` (new final-integrity section) | pass: the translation is judged by the translation source; a newer text version does not replace another source's translation or explanation; an older version never replaces newer data even when the source allows modification; a snapshot date is not a newer edition; an explicit update changes only its own source's value and never hands a part to another source |
+| `test_match_book` (+ permanent identity) | 38 pass: ids from the record key, a shown number stays when the source renumbers or adds a record, a new record may not take a shown label, a rebuild without `--ids` is refused, ids kept from a registry-less run |
+| `test_sunnahsource` | 44 pass: only checkpoint-listed pages are read (extra, missing or modified files refused), nothing is built from half a book, total and ids checked, record keys and frozen labels, edition command needs `--ids` after the first build, Riyad candidates by text, `prepare_import` refuses without an approval reference |
+| Flutter | `analyze` 0 issues; hadith tests pass incl. renumbered display keeps favourite, memorisation and reading position |
+| `tool/test_private_archive.py` | 5 pass; the real archive (6 groups, 2,588 files) verified file by file |
+| `hadith_full_scale_test.php` (isolated temporary database, invented text, real counts and shape) | **48,033 hadiths in 17 books**: new books import 34.5 s (0.74 ms per hadith), unchanged re-import 33.0 s (nothing created or updated), 2,000 reviewed in 48 s, packages 1.1 s, coverage 1.7 s, database file 89.4 MB. Existing Nawawi (42) and Riyad (1,892, 400 published) unchanged byte for byte; no book duplicated; shared narrations keep every book's link; a different wording under a used id is refused; Malik shows 1,860 of 1,985 and Ahmad 1,374; Hisn is absent |
+| Riyad candidates from SunnahSource | the 4 absent numbers exist and their neighbours match ours by text; 15 of the 17 missing English texts have a candidate (5 under another number); nothing applied |
+
+Not done: import of the real new-book files (needs the recorded approval; `prepare_import.py` then runs the same test on them), devices, reviews.
+
+## PR 8 — SunnahSource adapter on the real API, and the review fixes (2026-12-01)
+Environment: Linux container, Python 3.13, PHP 8, Flutter 3.50.0.
+
+### Live API (about 1,000 read-only requests, 1.5 s apart, no restriction met; keys never printed)
+| Check | Result |
+|---|---|
+| Bukhari hadith 1, Muslim hadith 1 | HTTP 200, schema as described in API_VERIFIED |
+| Nawawi 40 sample, two consecutive Bukhari pages, `per_page` 5/20/50/100 | `per_page` is the size parameter; capped at 50; `totalPages` follows the size; a page past the end is 200 with no hadiths |
+| Structure across the 18 collections | same fields in all; differences in grades, headings, numbers (API_VERIFIED) |
+| Full download of the 18 collections into private storage | all 18 totals equal the vendor panel; checkpoints and pages SHA-256 verified |
+| `report-all` (verify + the existing pipeline's edition validator, licence marked pending) | 15 new books valid (0 problems); Nawawi 40, Riyad and Hisn are compared, not built |
+| Real quirks found and handled without inventing | non-unique sunnah.com numbers (made unique from the source's own references), empty numbers, 126 records without Arabic (listed, not imported), an id that is a key not a position |
+| Riyad: absent numbers | 1208, 1569, 1613, 1793 exist in SunnahSource (Arabic + English); English exists for all 17 hadiths the encyclopedia lacks |
+| Riyad numbering | our numbers 457–855 are +1 against SunnahSource (≈390 hadiths): no link by number |
+| Nawawi 40 | numbering 1–42 equal; none identical; 28 minor, 13 notable, 1 major difference; the 16: 11 minor, 5 notable |
+
+### Tests
+| Check | Result |
+|---|---|
+| `python3 -m unittest -v test_sunnahsource` (invented server shaped like the real API) | 37 pass: header key, no redirect, final host, spacing, stops, backoff, key never in errors, tampered checkpoint/page refused, page size mismatch refused, sample never mixes with the full download, repeated/short pages stop the run, ids are keys, hierarchy without invented chapters, unique numbers, edition validated by the real validator and built by `match_book`, offsets found by text |
+| `collections` unit tests (`test_match_book`) | 36 pass: stable ids kept by `--ids` (also from a run without a registry), group evidence, per-appearance translation, verse limits, top-level chapter order |
+| `riyad` unit tests | 40 pass: ambiguous sections attached to no hadith, unattached blocks located, worksheets |
+| PHP hadith tests (11 files, incl. `hadith_merge_test`, `hadith_quran_test`) | pass: several sources and attribution, older/newer/unknown versions, protected edition wording, verse limits |
+| Flutter `analyze --fatal-infos`, `dart format`, `flutter test test/features/hadith` | 0 issues, 0 changed, 236 pass (includes: a new explanation source keeps the stable id, favourite, memorisation and reading position; a verse chip opens the Quran at that verse and back returns; a verse beyond the surah is refused) |
+| `check_quran_verse_tables.py` | the Python, PHP and Dart tables agree (114 surahs, 6,236 verses) |
+| `tool/check_private_content.py` + its tests | pass; key-shaped text in tracked files fails without being printed; public coverage files contain no Arabic text and no key |
+
+Not covered: importing any SunnahSource book (blocked on the written terms), HadeethEnc matching of the new books, scholarly/language review, devices.
+
 ## PR 7b — several books, scale (2026-11-30)
 Environment: PHP 8.3 (SQLite in memory), Flutter 3.50.0 with the FFI SQLite, host only.
 

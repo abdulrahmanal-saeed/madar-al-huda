@@ -1,0 +1,49 @@
+{
+ "book": "adab",
+ "downloaded": true,
+ "verify": {
+  "book": "adab",
+  "received": 1326,
+  "reportedByPanel": 1326,
+  "reportedByApi": 1326,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 4,
+  "duplicateNumbers": [
+   "270"
+  ],
+  "duplicateCount": 1,
+  "numberGapsCount": 1,
+  "numberGapsFirst": [
+   348
+  ],
+  "highestNumber": 1322,
+  "emptyArabic": 0,
+  "emptyEnglish": 6,
+  "withGrade": 0,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 110,
+  "kitabs": 57,
+  "withoutKitab": 0,
+  "withHeading": 1185,
+  "chapterIdEqualsKitabNumber": 1326,
+  "withSunnahRef": 1326,
+  "withInBookRef": 1276,
+  "compareOnly": false
+ },
+ "structure": {
+  "bookId": "al-adab-al-mufrad",
+  "skippedWithoutArabic": 0,
+  "skippedIds": [],
+  "numbersMadeUnique": 2,
+  "valid": true,
+  "problems": 0,
+  "firstProblem": null,
+  "kitabs": 57,
+  "babs": 575,
+  "hadithsInBabs": 1185,
+  "hadithsDirectlyUnderKitab": 141,
+  "entries": 1326
+ }
+}
