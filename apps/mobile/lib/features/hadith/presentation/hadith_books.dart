@@ -467,7 +467,8 @@ class _ChapterHeader extends ConsumerWidget {
                               : '${digits.format(ref.from)}–${digits.format(ref.to)}',
                         ),
                       ),
-                      onPressed: () => context.go(
+                      // Pushed, not replaced: the reader comes back to this chapter.
+                      onPressed: () => context.push(
                         Uri(
                           path: AppRoutes.quran,
                           queryParameters: {

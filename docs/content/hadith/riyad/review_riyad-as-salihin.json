@@ -1,0 +1,120 @@
+{
+ "book": "riyad-as-salihin",
+ "note": "counts and numbers only; the worksheets with context are private",
+ "hadiths": 1892,
+ "highestPrintedNumber": 1896,
+ "missingNumbers": [
+  1208,
+  1569,
+  1613,
+  1793
+ ],
+ "englishMissing": {
+  "count": 17,
+  "numbers": [
+   76,
+   288,
+   536,
+   719,
+   747,
+   800,
+   1134,
+   1278,
+   1529,
+   1642,
+   1643,
+   1644,
+   1645,
+   1760,
+   1761,
+   1762,
+   1763
+  ]
+ },
+ "chapterNumberMismatch": [
+  300,
+  349
+ ],
+ "numberRepairs": [
+  {
+   "lang": "ar",
+   "page": 44,
+   "printed": 321,
+   "used": 326
+  },
+  {
+   "lang": "ar",
+   "page": 209,
+   "printed": 134,
+   "used": 1134
+  },
+  {
+   "lang": "en",
+   "page": 6,
+   "printed": 11,
+   "used": 23
+  },
+  {
+   "lang": "en",
+   "page": 33,
+   "printed": 224,
+   "used": 244
+  },
+  {
+   "lang": "en",
+   "page": 40,
+   "printed": 292,
+   "used": 291
+  },
+  {
+   "lang": "en",
+   "page": 44,
+   "printed": 297,
+   "used": 320
+  },
+  {
+   "lang": "en",
+   "page": 44,
+   "printed": 321,
+   "used": 326
+  },
+  {
+   "lang": "en",
+   "page": 103,
+   "printed": 1,
+   "used": 721
+  },
+  {
+   "lang": "en",
+   "page": 104,
+   "printed": 679,
+   "used": 729
+  },
+  {
+   "lang": "en",
+   "page": 246,
+   "printed": 4,
+   "used": 1396
+  }
+ ],
+ "numberAnomaliesUnresolved": 17,
+ "ambiguousSections": {
+  "total": 249,
+  "byLanguage": {
+   "ar": 132,
+   "en": 117
+  },
+  "bySection": {
+   "words": 235,
+   "guidance": 14
+  },
+  "keptOutOfEveryHadith": true
+ },
+ "unattachedBlocks": {
+  "total": 14,
+  "byLanguage": {
+   "ar": 7,
+   "en": 7
+  }
+ }
+}

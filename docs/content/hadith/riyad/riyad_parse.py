@@ -165,7 +165,7 @@ def parse_page(lang: str, page: int, html_text: str) -> dict:
     labels = {fold_label(k, lang): v for k, v in SECTIONS[lang].items()}
     out = {"page": page, "lang": lang, "title": "", "chapterNumber": None, "front": [], "intro": [], "introSpans": [],
            "chapterSections": [], "hadiths": [], "unmappedHeadings": [], "markers": 0, "oddWordItems": [], "unattached": [],
-           "unreadRefs": [], "unknownTags": parsed["unknownTags"], "blocks": len(parsed["blocks"]), "sharedSections": 0,
+           "unreadRefs": [], "unattachedAt": [], "unknownTags": parsed["unknownTags"], "blocks": len(parsed["blocks"]), "sharedSections": 0,
            "ambiguousScope": 0, "quranRefs": []}
     run, section, run_closed, current = [], None, False, None
     for block in parsed["blocks"]:
@@ -198,10 +198,14 @@ def parse_page(lang: str, page: int, html_text: str) -> dict:
                 if len(run) > 1 and not plural and kind in ("words", "guidance"):
                     out["ambiguousScope"] += 1  # a singular label after a run: the last hadith is taken
                 section["owners"] = owners
+                # A singular label after a run: which hadith it belongs to is a guess. It is kept apart for a reviewer.
+                section["ambiguous"] = bool(len(run) > 1 and not plural and kind in ("words", "guidance"))
+                section["candidates"] = len(run)
                 if len(owners) > 1:
                     out["sharedSections"] += 1
                 if not owners:
                     out["unattached"].append(f"section '{text}' before any hadith")
+                    out["unattachedAt"].append({"after": 0, "kind": "section"})
                 for hadith in owners:
                     hadith["sections"].append(section)
             run_closed, current = True, None
@@ -225,8 +229,10 @@ def parse_page(lang: str, page: int, html_text: str) -> dict:
                 out["introSpans"].extend(block["spans"])
             else:
                 out["unattached"].append(text[:40])
+                out["unattachedAt"].append({"after": len(out["hadiths"]), "kind": "text"})
             continue
         out["unattached"].append(tag)
+        out["unattachedAt"].append({"after": len(out["hadiths"]), "kind": tag})
     refs, unread = quran_refs(out.pop("introSpans"))
     out["quranRefs"], out["unreadRefs"] = refs, unread
     return finalize(out)
@@ -258,9 +264,13 @@ def finalize(out: dict) -> dict:
     orient(out)
     out["chapterSections"] = [{"kind": s["kind"], "label": s["label"], "items": s["items"]} for s in out["chapterSections"]]
     for h in out["hadiths"]:
-        h["words"], h["guidance"], h["benefits"], h["otherSections"] = [], [], [], []
+        h["words"], h["guidance"], h["benefits"], h["otherSections"], h["unassigned"] = [], [], [], [], []
         for s in h.pop("sections"):
             shared = len(s["owners"]) > 1
+            if s.get("ambiguous"):
+                # Not attributed to this hadith: the section could belong to any hadith of the run before it.
+                h["unassigned"].append({"kind": s["kind"], "label": s["label"], "items": s["items"], "candidatesInRun": s["candidates"]})
+                continue
             if s["kind"] == "words":
                 words, odd = parse_words(s["items"])
                 h["words"] += words

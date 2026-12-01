@@ -11,9 +11,43 @@ declare(strict_types=1);
  *   - anything else that differs is a CONFLICT: the stored value is kept and the conflict is reported in the
  *     import preview. Different wording under the same stable id blocks the import (a different narration
  *     needs a different id, and narrations are never merged);
+ *   - what source stands behind a value is kept true: a value from another source is added only to a part (text,
+ *     translation, explanation) that has no content yet, which is then attributed to the new source; it is never
+ *     mixed into content that another source wrote;
+ *   - a source version counts as NEWER only when it can be shown to be (comparable and larger); merely being
+ *     different proves nothing, and an older version is never applied;
  *   - editorial notes are never touched by an import;
  *   - links to books (entries) are merged by identity (book, edition, number), see hadithMergeEntries().
  */
+
+/**
+ * How two source version labels compare: 'newer', 'older', 'same' or 'unknown'. Only numbers (1.8.0, 2026-12-01) are
+ * compared, label by label; a label that cannot be compared, or numbers that disagree about which is larger, is
+ * 'unknown'. A different label alone is never evidence of a newer version.
+ */
+function hadithVersionOrder(string $old, string $new): string
+{
+    $old = trim($old);
+    $new = trim($new);
+    if ($old === $new) return 'same';
+    $tokens = static function (string $v): array {
+        preg_match_all('/\d{4}-\d{2}-\d{2}|\d+(?:\.\d+)*/', $v, $m);
+        return $m[0];
+    };
+    $a = $tokens($old);
+    $b = $tokens($new);
+    if ($a === [] || count($a) !== count($b)) return 'unknown';
+    $ups = $downs = 0;
+    foreach ($a as $i => $x) {
+        $y = $b[$i];
+        $order = str_contains($x, '-') || str_contains($y, '-') ? strcmp($x, $y) : version_compare($x, $y);
+        if ($order < 0) $ups++;
+        elseif ($order > 0) $downs++;
+    }
+    if ($ups > 0 && $downs === 0) return 'newer';
+    if ($downs > 0 && $ups === 0) return 'older';
+    return $ups === 0 && $downs === 0 ? 'same' : 'unknown';
+}
 
 /** The identity of one link between a hadith and a book. Numbers are unique per book and edition. */
 function hadithEntryKey(array $entry): string
@@ -30,7 +64,7 @@ function hadithEntryKey(array $entry): string
  * @param list<array<string, mixed>> $incoming
  * @return array{entries: list<array<string, mixed>>, conflicts: list<string>}
  */
-function hadithMergeEntries(array $old, array $incoming): array
+function hadithMergeEntries(array $old, array $incoming, bool $explicit = false): array
 {
     $byKey = [];
     foreach ($incoming as $entry) $byKey[hadithEntryKey($entry)] = $entry;
@@ -41,10 +75,19 @@ function hadithMergeEntries(array $old, array $incoming): array
         $key = hadithEntryKey($entry);
         if (isset($byKey[$key])) {
             $new = $byKey[$key];
-            // A blank incoming wording never replaces the stored collection-specific wording.
+            // The wording of one appearance in one edition belongs to that edition: a blank incoming wording never replaces it,
+            // and a different one is kept out (shown as a conflict) unless a person asks for the change with `update`.
             foreach (['ar', 'en'] as $language) {
-                if (trim((string) ($new['text'][$language] ?? '')) === '') $new['text'][$language] = (string) ($entry['text'][$language] ?? '');
+                $stored = (string) ($entry['text'][$language] ?? '');
+                $given = (string) ($new['text'][$language] ?? '');
+                if (trim($given) === '') {
+                    $new['text'][$language] = $stored;
+                } elseif (trim($stored) !== '' && $stored !== $given && !$explicit) {
+                    $new['text'][$language] = $stored;
+                    $conflicts[] = 'entries ' . (string) ($entry['number'] ?? '') . ' (' . (string) ($entry['bookId'] ?? '') . '): the stored ' . $language . ' wording of this edition was kept; the import offers a different one';
+                }
             }
+            // Where the appearance sits (chapter, order) may be corrected by a new import: that is structure, and the preview shows it.
             if (($new['chapterId'] ?? null) === null) $new['chapterId'] = $entry['chapterId'] ?? null;
             if ((int) ($new['order'] ?? 0) === 0) $new['order'] = $entry['order'] ?? 0;
             $merged[] = $new;
@@ -104,7 +147,19 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
     $oldSource = $old['sources'] ?? [];
     $newSource = $new['sources'] ?? [];
     $sameText = ($oldSource['text'] ?? null) !== null && ($oldSource['text'] ?? null) === ($newSource['text'] ?? null);
-    $newer = $sameText && (string) ($new['sourceVersion'] ?? '') !== '' && (string) ($new['sourceVersion'] ?? '') !== (string) ($old['sourceVersion'] ?? '');
+    $order = (string) ($new['sourceVersion'] ?? '') === '' ? 'unknown' : hadithVersionOrder((string) ($old['sourceVersion'] ?? ''), (string) $new['sourceVersion']);
+    $newer = $sameText && $order === 'newer';
+    if ($sameText && $order === 'older') $notes[] = 'the import carries an older source version (' . (string) $new['sourceVersion'] . ' < ' . (string) ($old['sourceVersion'] ?? '') . '); its differences are not applied';
+    elseif ($sameText && $order === 'unknown' && (string) ($new['sourceVersion'] ?? '') !== '' && (string) ($new['sourceVersion'] ?? '') !== (string) ($old['sourceVersion'] ?? '')) {
+        $notes[] = 'the source version label differs (' . (string) ($old['sourceVersion'] ?? '') . ' → ' . (string) $new['sourceVersion'] . ') but is not provably newer, so it does not replace stored wording';
+    }
+    // Parts that were empty before this import and are filled by it: their attribution moves to the incoming source.
+    $filledPart = [];
+    $partEmpty = static function (array $record, string $part): bool {
+        $fields = ['text' => [['text', 'ar']], 'translation' => [['text', 'en']], 'explanation' => [['explanation', 'ar'], ['explanation', 'en']]][$part] ?? [];
+        foreach ($fields as [$f, $l]) if (trim((string) ($record[$f][$l] ?? '')) !== '') return false;
+        return true;
+    };
     // Whether the same source may restate a value: its newer version, or a source that allows changes.
     $mayRestate = static function (?string $partSource) use ($sources, $oldSource, $newSource, $newer, $explicit): bool {
         if ($explicit) return true;
@@ -122,7 +177,23 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
             $a = (string) ($old[$field][$language] ?? '');
             $b = (string) ($new[$field][$language] ?? '');
             if (trim($b) === '' || $a === $b) continue;
-            if (trim($a) === '') { $out[$field][$language] = $b; continue; }
+            // The English of `text` is the translation: it has its own source.
+            $attributed = $field === 'text' && $language === 'en' ? 'translation' : $part;
+            if (trim($a) === '') {
+                if ($attributed === null) { $out[$field][$language] = $b; continue; }
+                $storedSource = $oldSource[$attributed] ?? null;
+                $givenSource = $newSource[$attributed] ?? null;
+                if ($storedSource === null || $storedSource === $givenSource) {
+                    $out[$field][$language] = $b;
+                } elseif ($partEmpty($old, $attributed) && $givenSource !== null) {
+                    $out[$field][$language] = $b;          // nothing of that part was written yet: it now belongs to the new source
+                    $filledPart[$attributed] = true;
+                } else {
+                    $conflicts[] = $field . '.' . $language . ': not added; this ' . $attributed . ' is attributed to source "' . $storedSource . '" and the import offers a value from '
+                        . ($givenSource === null ? 'an unnamed source' : 'source "' . $givenSource . '"') . ' (the two are never mixed under one attribution)';
+                }
+                continue;
+            }
             $partSource = $part === null ? ($newSource['text'] ?? null) : ($newSource[$part] ?? null);
             $same = $part === null ? $sameText : (($oldSource[$part] ?? null) === ($newSource[$part] ?? null) && ($newSource[$part] ?? null) !== null);
             if ($same && $mayRestate($partSource)) {
@@ -164,8 +235,12 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
         $a = $oldSource[$part] ?? null;
         $b = $newSource[$part] ?? null;
         if ($b === null || $a === $b) continue;
-        if ($a === null) $out['sources'][$part] = $b;
-        else $conflicts[] = 'sources.' . $part . ': stored source "' . $a . '" kept; the import names "' . $b . '"';
+        if ($a === null || isset($filledPart[$part])) $out['sources'][$part] = $b;
+        elseif (!$partEmpty($old, $part) || $partEmpty($out, $part)) {
+            // Nothing of this part is stored or added: the label is free to follow the new source only if the part was empty.
+            if ($partEmpty($old, $part) && $partEmpty($out, $part)) $out['sources'][$part] = $b;
+            else $conflicts[] = 'sources.' . $part . ': stored source "' . $a . '" kept; the import names "' . $b . '"';
+        } else $conflicts[] = 'sources.' . $part . ': stored source "' . $a . '" kept; the import names "' . $b . '"';
     }
     if ((string) ($old['sourceVersion'] ?? '') === '' || $newer) $out['sourceVersion'] = (string) ($new['sourceVersion'] ?? $old['sourceVersion'] ?? '');
 
@@ -204,7 +279,8 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
     }
     $out['topics'] = array_values(array_unique(array_merge($old['topics'] ?? [], $new['topics'] ?? [])));
 
-    $entries = hadithMergeEntries($old, $new['entries'] ?? []);
+    $entries = hadithMergeEntries($old, $new['entries'] ?? [], $explicit);
+    foreach ($entries['conflicts'] as $c) $conflicts[] = $c;
     $out['entries'] = $entries['entries'];
     return ['record' => $out, 'conflicts' => array_values(array_unique($conflicts)), 'blocking' => array_values(array_unique($blocking)), 'notes' => $notes];
 }
