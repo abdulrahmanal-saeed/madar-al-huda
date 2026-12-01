@@ -752,6 +752,11 @@ function serveMcp(PDO $db, string $secret): never
     register_shutdown_function(static function () use ($db, $slot): void { agentInflightRelease($db, $slot); });
     $request = json_decode($body, true);
     $method = is_array($request) ? (string) ($request['method'] ?? '') : '';
+    // The id is echoed in every answer and counted in its size, so it must be a short string or an integer (nothing is spent on a refusal).
+    if (is_array($request) && !agentRequestIdValid($request['id'] ?? null)) {
+        $refuse(400, -32600, 'Invalid request: the JSON-RPC id must be a string or an integer of at most ' . AGENT_ID_MAX_BYTES . ' bytes.', 0, ['maxIdBytes' => AGENT_ID_MAX_BYTES]);
+    }
+    agentRequestId(is_array($request) && isset($request['id']) ? $request['id'] : null);
     $reservation = null;
     if ($method === 'tools/call') {
         // The call is taken from the allowance now, atomically, before the tool runs; the numbers below include it.

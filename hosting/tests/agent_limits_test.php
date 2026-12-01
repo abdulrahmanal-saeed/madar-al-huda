@@ -295,6 +295,45 @@ foreach ([65536, 20000, 262144, 1048576] as $cap) {
     hcheck(in_array('mh:wire-small', $returned, true) && ($cap >= 1048576 ? in_array('mh:wire-long', $returned, true) : $large === ['mh:wire-long']), 'the large record is returned only when it fits, otherwise reported: ' . $cap);
 }
 
+// Edge cases of hadith_get_items over HTTP: long ids that do not exist, a long JSON-RPC id, small caps. Whatever happens, the whole
+// response is within maxBytes and no requested id is lost silently.
+$manyMissing = array_map(static fn (int $i): string => 'mh:' . str_pad((string) $i, 64, 'z', STR_PAD_LEFT), range(1, 50));
+$rpcId = static fn (mixed $id, string $method, array $params): string => json_encode(['jsonrpc' => '2.0', 'id' => $id, 'method' => $method, 'params' => $params]);
+$call50 = static fn (array $ids, int $cap, mixed $id = 40): array => $post($bigSecret, $rpcId($id, 'tools/call', ['name' => 'hadith_get_items', 'arguments' => ['ids' => $ids, 'maxBytes' => $cap]]));
+$r = $call50($manyMissing, 4096);
+hcheck($r['status'] === 200 && ($r['json']['result']['isError'] ?? false) === true && strlen($r['raw']) <= 4096
+    && str_contains($r['json']['result']['content'][0]['text'] ?? '', 'maxBytes 4096 is too small') && str_contains($r['json']['result']['content'][0]['text'] ?? '', '50 missing'), '50 long unknown ids with maxBytes 4096: a small clear error, within the cap (' . strlen($r['raw']) . ' bytes)');
+$r = $call50($manyMissing, 65536);
+hcheck(($r['json']['result']['isError'] ?? true) === false && ($r['json']['result']['structuredContent']['missing'] ?? []) === $manyMissing && strlen($r['raw']) <= 65536, 'the same ids with room are all reported');
+$longId = str_repeat('i', 126);   // 128 bytes once encoded: the longest id accepted
+$ids = array_merge(['mh:wire-long', 'mh:wire-small'], array_slice($manyMissing, 0, 40));
+foreach ([4096, 5000, 8000, 12000, 20000, 33000, 65536, 262144, 1048576] as $cap) {
+    foreach ([40, $longId] as $reqId) {
+        $r = $call50($ids, $cap, $reqId);
+        hcheck($r['status'] === 200 && strlen($r['raw']) <= $cap, 'cap ' . $cap . ', id of ' . strlen((string) $reqId) . ': ' . strlen($r['raw']) . ' bytes');
+        hcheck(($r['json']['id'] ?? null) === $reqId, 'the id is echoed unchanged');
+        $d = $r['json']['result']['structuredContent'] ?? null;
+        if (($r['json']['result']['isError'] ?? false) === true) {
+            hcheck(str_contains($r['json']['result']['content'][0]['text'], 'maxBytes'), 'an error at ' . $cap . ' says what to change');
+            continue;
+        }
+        $seenIds = array_merge(array_column($d['items'], 'id'), $d['missing'], $d['notReturned'], array_column($d['tooLarge'], 'id'));
+        sort($seenIds);
+        $want = $ids;
+        sort($want);
+        hcheck($seenIds === $want, 'cap ' . $cap . ': every requested id is accounted for exactly once');
+    }
+}
+// A request id that could not be echoed within the budget is refused up front, and nothing is spent on it.
+$spentBefore = (int) $http->query('SELECT COUNT(*) FROM agent_log')->fetchColumn();
+foreach ([str_repeat('i', 127), [1], 1.5, true] as $badId) {
+    $r = $post($bigSecret, $rpcId($badId, 'tools/call', ['name' => 'hadith_get_coverage', 'arguments' => new stdClass()]));
+    hcheck($r['status'] === 400 && ($r['json']['error']['code'] ?? 0) === -32600 && ($r['json']['error']['data']['maxIdBytes'] ?? 0) === 128, 'an unacceptable request id is refused: ' . substr($r['raw'], 0, 120));
+}
+hcheck((int) $http->query('SELECT COUNT(*) FROM agent_log')->fetchColumn() === $spentBefore, 'and it costs no call from the allowance');
+$r = $post($bigSecret, $rpcId(9007199254740991, 'tools/call', ['name' => 'hadith_get_coverage', 'arguments' => new stdClass()]));
+hcheck($r['status'] === 200 && ($r['json']['id'] ?? null) === 9007199254740991, 'a large integer id is fine');
+
 // Wrong address: still a plain 404.
 hcheck($post(str_repeat('0', 64), $rpc('tools/list'))['status'] === 404, 'an unknown key is not found');
 

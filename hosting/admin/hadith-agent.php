@@ -73,7 +73,7 @@ function hadithAgentTools(): array
 
 /**
  * Several records in one answer, within a hard size budget. `maxBytes` is the size of the whole JSON-RPC response (the envelope, the text
- * copy and the structured copy of the data all count, for a request id up to AGENT_ID_HEADROOM bytes), measured on the real encoding, not
+ * copy and the structured copy of the data all count, with the id of the request being served), measured on the real encoding, not
  * guessed. A record that cannot fit even alone is never cut and never forced in: it is listed in `tooLarge` with the size the caller would
  * need (`requiredMaxBytes`, or null when even the largest budget is too small: read that one with hadith_get_item). Records that fit but
  * not together are listed in `notReturned`, in order, for the next call.
@@ -111,7 +111,13 @@ function hadithGetItems(PDO $db, string $kind, array $ids, int $budget): array
         array_unshift($notReturned, $dropped['id']);
     }
     $out = $shell($items, $missing, $notReturned, $tooLarge);
-    $out['responseBytes'] = agentToolResponseBytes($out);
+    $size = agentToolResponseBytes($out);
+    if ($size > $budget) {
+        // Even without a single record, the lists of ids (missing, not returned, too large) do not fit. Say so in a few words and lose nothing.
+        throw new InvalidArgumentException('maxBytes ' . $budget . ' is too small to list the ' . count($missing) . ' missing, ' . count($notReturned) . ' not returned and '
+            . count($tooLarge) . ' too large ids (about ' . $size . ' bytes are needed for that alone). Raise maxBytes (up to ' . HADITH_GET_ITEMS_MAX_BYTES . ') or ask for fewer ids.');
+    }
+    $out['responseBytes'] = $size;
     return $out;
 }
 

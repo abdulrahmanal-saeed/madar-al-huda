@@ -130,6 +130,20 @@ hcheck(array_column($mixed['tooLarge'], 'id') === ['mh:long'] && array_column($m
 $whole = $bulkCall('hadith_get_items', ['ids' => ['mh:long'], 'maxBytes' => 1048576]);
 hcheck(count($whole['items']) === 1 && $sizeOf($whole) <= 1048576, 'and it can be read whole with a larger budget');
 hcheck($bulkCall('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:long'])['record']['explanation']['ar'] === $long['explanation']['ar'], 'hadith_get_item still reads one record without a cap');
+// The lists of ids alone can exceed a small cap: a small clear error, never a silent loss and never an over-cap answer.
+$manyMissing = array_map(static fn (int $i): string => 'mh:' . str_pad((string) $i, 64, 'z', STR_PAD_LEFT), range(1, 50));
+hreject(fn () => $call('hadith_get_items', ['ids' => $manyMissing, 'maxBytes' => 4096]), 'maxBytes 4096 is too small');
+$fits = $call('hadith_get_items', ['ids' => $manyMissing, 'maxBytes' => 65536]);
+hcheck($fits['missing'] === $manyMissing && $fits['items'] === [] && agentToolResponseBytes($fits) <= 65536, 'with room, all fifty ids are reported as missing');
+hcheck(agentToolResponseBytes($fits) > 4096, 'and they really do not fit in 4096 bytes: ' . agentToolResponseBytes($fits));
+// The request id of the call is counted in the size (a short one leaves more room than the longest allowed one).
+$withDefault = agentToolResponseBytes($fits);
+agentRequestId(7);
+$withShort = agentToolResponseBytes($fits);
+agentRequestId(null);
+hcheck($withShort < $withDefault && $withDefault - $withShort >= 100, 'the size uses the real request id when one is set (' . $withShort . ' < ' . $withDefault . ')');
+hcheck(agentRequestIdValid(1) && agentRequestIdValid('a') && agentRequestIdValid(null) && agentRequestIdValid(str_repeat('a', 126))
+    && !agentRequestIdValid(str_repeat('a', 127)) && !agentRequestIdValid([1]) && !agentRequestIdValid(1.5) && !agentRequestIdValid(true), 'request id validity');
 hcheck($call('hadith_get_items', ['kind' => 'book', 'ids' => ['test-book']])['items'][0]['record']['id'] === 'test-book', 'other kinds work too');
 $sources = $call('hadith_list_sources')['sources'];
 hcheck(count($sources) === 2 && !isset($sources[0]['notes']), 'sources are listed with their licence facts');

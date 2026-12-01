@@ -127,7 +127,27 @@ function agentLogFinish(PDO $db, int $reservation, string $tool, bool $ok, strin
     }
 }
 
-const AGENT_ID_HEADROOM = 128; // room kept for the JSON-RPC request id in a response, which the client chooses
+const AGENT_ID_MAX_BYTES = 128; // the longest JSON-RPC request id (as encoded) the connector accepts; the client chooses it and it is echoed in the answer
+
+/**
+ * The JSON-RPC id of the request being served, so the size of an answer is measured with the real id. serveMcp sets it before a tool runs;
+ * without one (a direct call) the longest id the connector accepts is assumed, so a measured size is never too small.
+ */
+function agentRequestId(string|int|null|false $set = false): string|int
+{
+    static $id = null;
+    if ($set !== false) $id = $set;
+    return $id ?? str_repeat('x', AGENT_ID_MAX_BYTES - 2);
+}
+
+/** Whether a request id may be echoed: a string or an integer whose encoding is at most AGENT_ID_MAX_BYTES (absent is fine). */
+function agentRequestIdValid(mixed $id): bool
+{
+    if ($id === null) return true;
+    if (!is_string($id) && !is_int($id)) return false;
+    $encoded = json_encode($id, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return $encoded !== false && strlen($encoded) <= AGENT_ID_MAX_BYTES;
+}
 
 /** What a tool's answer looks like on the wire: the text copy and the structured copy of the same data. */
 function agentToolResult(array $out): array
@@ -135,10 +155,10 @@ function agentToolResult(array $out): array
     return ['content' => [['type' => 'text', 'text' => json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)]], 'structuredContent' => $out, 'isError' => false];
 }
 
-/** The exact size of the whole JSON-RPC response for a tool answer, both copies and the envelope included (for a request id up to AGENT_ID_HEADROOM bytes). */
+/** The exact size of the whole JSON-RPC response for a tool answer, both copies and the envelope included (with the id of the request being served, see agentRequestId). */
 function agentToolResponseBytes(array $out): int
 {
-    $json = json_encode(['jsonrpc' => '2.0', 'id' => str_repeat('x', AGENT_ID_HEADROOM)] + ['result' => agentToolResult($out)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode(['jsonrpc' => '2.0', 'id' => agentRequestId()] + ['result' => agentToolResult($out)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return $json === false ? PHP_INT_MAX : strlen($json);
 }
 
