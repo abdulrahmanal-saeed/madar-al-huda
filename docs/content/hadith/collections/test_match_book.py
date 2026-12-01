@@ -290,6 +290,23 @@ class Appearances(Base):
         self.assertTrue(record["stableId"].startswith("mh:"))
 
 
+class ChapterOrder(Base):
+    def test_children_may_reuse_the_numbers_of_other_chapters_but_top_level_may_not(self):
+        chapters = [
+            {"id": "k1", "title": {"ar": "كتاب", "en": ""}, "sortOrder": 1},
+            {"id": "k1-b1", "parentId": "k1", "title": {"ar": "باب", "en": ""}, "sortOrder": 1},
+            {"id": "k1-b2", "parentId": "k1", "title": {"ar": "باب 2", "en": ""}, "sortOrder": 2},
+            {"id": "k2", "title": {"ar": "كتاب 2", "en": ""}, "sortOrder": 2},
+            {"id": "k2-b1", "parentId": "k2", "title": {"ar": "باب", "en": ""}, "sortOrder": 1},
+        ]
+        entries = [{"number": "1", "chapterId": "k1-b1", "order": 1, "text": "نص تجريبي طويل بما يكفي"}]
+        self.assertEqual(mb.validate_edition(edition(chapters=chapters, entries=entries)), [])
+        chapters[3]["sortOrder"] = 1
+        errors = mb.validate_edition(edition(chapters=chapters, entries=entries))
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unique among the top-level", errors[0])
+
+
 class QuranRefs(Base):
     def test_a_verse_beyond_the_surah_is_refused(self):
         def chapters(refs):
