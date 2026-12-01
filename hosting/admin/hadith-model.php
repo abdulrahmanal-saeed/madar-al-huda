@@ -127,13 +127,26 @@ function hadithValidate(string $kind, array $body): array
             if (!in_array($body['visibility'] ?? 'visible', ['visible', 'hidden'], true)) $errors[] = 'visibility: invalid';
             break;
         case 'chapter':
-            $add(hadithKeysError($body, ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder'], 'chapter'));
+            $add(hadithKeysError($body, ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder', 'quranRefs'], 'chapter'));
             if (!hadithId($body['bookId'] ?? null)) $errors[] = 'bookId: invalid or missing';
             if (($body['parentId'] ?? null) !== null && !hadithId($body['parentId'])) $errors[] = 'parentId: invalid';
             $add(hadithBilingualError($body['title'] ?? null, 'title', true));
             $add(hadithBilingualError($body['description'] ?? null, 'description'));
             $add(hadithBilingualError($body['intro'] ?? null, 'intro'));
             $int($body['sortOrder'] ?? null, 'sortOrder');
+            // Verses a chapter's introduction refers to: [{surah 1–114, from, to}].
+            if (isset($body['quranRefs'])) {
+                if (!is_array($body['quranRefs']) || !array_is_list($body['quranRefs']) || count($body['quranRefs']) > 50) {
+                    $errors[] = 'quranRefs: a list of at most 50 verse ranges';
+                } else {
+                    foreach ($body['quranRefs'] as $i => $ref) {
+                        $ok = is_array($ref) && array_diff(array_keys($ref), ['surah', 'from', 'to']) === [] && is_int($ref['surah'] ?? null)
+                            && is_int($ref['from'] ?? null) && ($ref['surah'] >= 1 && $ref['surah'] <= 114) && $ref['from'] >= 1
+                            && (!isset($ref['to']) || (is_int($ref['to']) && $ref['to'] >= $ref['from']));
+                        if (!$ok) $errors[] = 'quranRefs[' . $i . ']: {surah 1–114, from, to} with whole numbers';
+                    }
+                }
+            }
             break;
         case 'topic':
             $add(hadithKeysError($body, ['id', 'parentId', 'title', 'sortOrder'], 'topic'));
@@ -294,7 +307,9 @@ function hadithNormalize(string $kind, array $body): array
         case 'chapter':
             return ['id' => $body['id'], 'bookId' => $body['bookId'], 'parentId' => $body['parentId'] ?? null,
                 'title' => $bilingual($body['title'] ?? null), 'description' => $bilingual($body['description'] ?? null),
-                'intro' => $bilingual($body['intro'] ?? null), 'sortOrder' => (int) ($body['sortOrder'] ?? 0)];
+                'intro' => $bilingual($body['intro'] ?? null), 'sortOrder' => (int) ($body['sortOrder'] ?? 0),
+                'quranRefs' => array_map(static fn (array $r): array => ['surah' => $r['surah'], 'from' => $r['from'], 'to' => $r['to'] ?? $r['from']],
+                    $body['quranRefs'] ?? [])];
         case 'topic':
             return ['id' => $body['id'], 'parentId' => $body['parentId'] ?? null, 'title' => $bilingual($body['title'] ?? null),
                 'sortOrder' => (int) ($body['sortOrder'] ?? 0)];

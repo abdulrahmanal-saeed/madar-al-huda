@@ -95,6 +95,7 @@ jobs:
           php hosting/tests/hadith_nawawi_test.php
           php hosting/tests/hadith_multibook_test.php
           php hosting/tests/hadith_merge_test.php
+          php hosting/tests/hadith_matcher_e2e_test.php
           php hosting/tests/hadith_scale_test.php
           php -l hosting/fiqh-stage.php
           php hosting/tests/fiqh_stage_test.php

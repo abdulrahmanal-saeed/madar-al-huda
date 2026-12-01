@@ -31,7 +31,7 @@ function hadithImportContract(): array
             'gradings[{grade, scholar, reference, notes, reviewedAt, sourceId}]', 'benefits[]', 'words[]', 'topics[ids]',
             'entries[{bookId, chapterId, number, order, edition, text}]'],
         'bookFields' => ['id', 'slug', 'title', 'author', 'description', 'edition', 'coverUrl', 'sortOrder', 'expectedCount', 'visibility'],
-        'chapterFields' => ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder'],
+        'chapterFields' => ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder', 'quranRefs[{surah, from, to}]'],
         'topicFields' => ['id', 'parentId', 'title', 'sortOrder'],
         'rules' => [
             'Drafts only. Review, approval and publication are separate human steps in the dashboard.',
