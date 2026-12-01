@@ -11,6 +11,8 @@ require_once __DIR__ . '/hadith-storage.php';
  * are matched by stable id, and unchanged content saves nothing.
  */
 
+require_once __DIR__ . '/hadith-merge.php';
+
 const HADITH_IMPORT_KINDS = ['hadith', 'book', 'chapter', 'topic'];
 const HADITH_IMPORT_MAX_ITEMS = 200;
 const HADITH_IMPORT_MAX_BYTES = 4 * 1024 * 1024;
@@ -54,7 +56,7 @@ function hadithImportItems(array $payload): array
     $seen = [];
     foreach ($payload['items'] as $i => $row) {
         $where = 'item ' . ($i + 1);
-        if (!is_array($row) || array_diff(array_keys($row), ['kind', 'operation', 'expectedRevision', 'record']) !== []
+        if (!is_array($row) || array_diff(array_keys($row), ['kind', 'operation', 'expectedRevision', 'record', 'removeEntries']) !== []
             || !in_array($row['kind'] ?? '', HADITH_IMPORT_KINDS, true) || !is_array($row['record'] ?? null)
             || !in_array($row['operation'] ?? '', ['create', 'update', 'upsert'], true)) {
             throw new InvalidArgumentException('Invalid ' . $where . ' (kind, operation and record are required; sources are not importable)');
@@ -65,11 +67,25 @@ function hadithImportItems(array $payload): array
         if ($row['operation'] === 'update' && ($expected === null || $expected < 1)) {
             throw new InvalidArgumentException('update needs the exact latest revision at ' . $where);
         }
+        $removals = $row['removeEntries'] ?? [];
+        if ($removals !== []) {
+            if ($row['kind'] !== 'hadith' || $row['operation'] !== 'update' || !is_array($removals) || !array_is_list($removals)
+                || count($removals) > 50) {
+                throw new InvalidArgumentException('removeEntries is only for a hadith with operation "update" (at most 50) at ' . $where);
+            }
+            foreach ($removals as $removal) {
+                if (!is_array($removal) || array_diff(array_keys($removal), ['bookId', 'edition', 'number']) !== []
+                    || !hadithId($removal['bookId'] ?? null) || trim((string) ($removal['number'] ?? '')) === '') {
+                    throw new InvalidArgumentException('Invalid removeEntries at ' . $where . ' (bookId, edition, number)');
+                }
+            }
+        }
         $id = hadithItemId($row['kind'], $row['record']);
         if ($id === null || !hadithIdValid($row['kind'], $id)) throw new InvalidArgumentException('Missing or invalid id at ' . $where);
         if (isset($seen[$row['kind'] . "\0" . $id])) throw new InvalidArgumentException('Duplicate ' . $row['kind'] . ' "' . $id . '" in the batch');
         $seen[$row['kind'] . "\0" . $id] = true;
-        $items[] = ['kind' => $row['kind'], 'operation' => $row['operation'], 'expectedRevision' => $expected, 'record' => $row['record']];
+        $items[] = ['kind' => $row['kind'], 'operation' => $row['operation'], 'expectedRevision' => $expected, 'record' => $row['record'],
+            'removeEntries' => $removals];
     }
     return $items;
 }
@@ -79,19 +95,20 @@ function hadithImportItems(array $payload): array
  * write path; a preview rolls back. The token binds a commit to the batch,
  * the actor and the results the preview showed.
  */
-function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confirmation = null): array
+function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confirmation = null, array $options = []): array
 {
     $items = hadithImportItems($payload);
     if (trim($actor) === '' || ($confirmation !== null && preg_match('/^[a-f0-9]{64}$/D', $confirmation) !== 1)) {
         throw new InvalidArgumentException('Invalid import actor or confirmation');
     }
-    return hadithTx($db, function () use ($db, $items, $payload, $actor, $confirmation): array {
+    $allowRemovals = (bool) ($options['allowRemovals'] ?? false);
+    return hadithTx($db, function () use ($db, $items, $payload, $actor, $confirmation, $allowRemovals): array {
         $results = [];
         foreach ($items as $i => $row) {
             $kind = $row['kind'];
             $id = (string) hadithItemId($kind, $row['record']);
             $result = ['kind' => $kind, 'id' => $id, 'operation' => $row['operation'], 'status' => 'error', 'revision' => null,
-                'errors' => [], 'warnings' => []];
+                'errors' => [], 'warnings' => [], 'conflicts' => []];
             try {
                 $existing = hadithItem($db, $kind, $id);
                 $expected = $row['expectedRevision'];
@@ -100,17 +117,31 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                 } elseif ($row['operation'] === 'create') {
                     $expected = 0;
                 }
+                $record = $row['record'];
                 $newVersion = false;
                 if ($kind === 'hadith' && $existing !== null) {
-                    $old = hadithLatestBody($db, 'hadith', $id);
-                    $incoming = (string) ($row['record']['sourceVersion'] ?? '');
-                    $newVersion = $incoming !== '' && $incoming !== ($old['sourceVersion'] ?? '');
-                }
-                $record = $row['record'];
-                if ($kind === 'hadith' && $existing !== null && $row['operation'] !== 'create') {
-                    // An import adds or updates the links of the books it names and never drops a link to another book:
-                    // a hadith already in Nawawi's Forty stays there when another collection imports it.
-                    $record['entries'] = hadithMergeEntries(hadithLatestBody($db, 'hadith', $id) ?? [], $record['entries'] ?? []);
+                    $old = hadithLatestBody($db, 'hadith', $id) ?? [];
+                    $invalid = hadithValidate('hadith', $record);
+                    if ($invalid === []) {
+                        $incoming = hadithNormalize('hadith', $record);
+                        if ($row['operation'] !== 'create') {
+                            // Additive merge: nothing documented is blanked, dropped or silently replaced.
+                            $merge = hadithMergeRecord($old, $incoming, hadithSources($db), $row['operation']);
+                            if ($row['removeEntries'] !== []) {
+                                if (!$allowRemovals) throw new InvalidArgumentException('Removing a link to a book needs a signed-in owner or reviewer; this channel cannot do it');
+                                $merge['record']['entries'] = hadithRemoveEntries($merge['record']['entries'], $row['removeEntries']);
+                                $result['warnings'][] = 'removes ' . count($row['removeEntries']) . ' link(s) to books';
+                            }
+                            if ($merge['blocking'] !== []) throw new InvalidArgumentException(implode('; ', $merge['blocking']));
+                            $record = $merge['record'];
+                            $result['conflicts'] = $merge['conflicts'];
+                            foreach ($merge['conflicts'] as $conflict) $result['warnings'][] = 'conflict: ' . $conflict;
+                            foreach ($merge['notes'] as $note) $result['warnings'][] = $note;
+                        }
+                        // Only the same source speaking again with a newer version may change protected wording.
+                        $newVersion = ($old['sources']['text'] ?? null) !== null && ($old['sources']['text'] ?? null) === ($incoming['sources']['text'] ?? null)
+                            && (string) ($incoming['sourceVersion'] ?? '') !== '' && (string) ($incoming['sourceVersion'] ?? '') !== (string) ($old['sourceVersion'] ?? '');
+                    }
                 }
                 $saved = hadithSave($db, $kind, $record, (int) $expected, $actor, ['newSourceVersion' => $newVersion]);
                 $result['status'] = !$saved['changed'] ? 'unchanged' : ($saved['created'] ? 'created' : 'updated');
@@ -145,35 +176,6 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
         return ['saved' => true, 'published' => false, 'confirmation' => null, 'errors' => 0, 'results' => $results,
             'summary' => hadithImportSummary($results)];
     });
-}
-
-/**
- * Entries after an import: the incoming entries of the books it names, and every existing entry of a book it
- * does not mention. Existing order is kept, so repeating an import gives identical content ("unchanged").
- *
- * @param array<string, mixed> $old the latest body of the hadith
- * @param list<array<string, mixed>> $incoming
- * @return list<array<string, mixed>>
- */
-function hadithMergeEntries(array $old, array $incoming): array
-{
-    $byBook = [];
-    foreach ($incoming as $entry) $byBook[(string) ($entry['bookId'] ?? '')][] = $entry;
-    $merged = [];
-    $emitted = [];
-    foreach ($old['entries'] ?? [] as $entry) {
-        $book = (string) ($entry['bookId'] ?? '');
-        if (!isset($byBook[$book])) {
-            $merged[] = $entry;
-        } elseif (!isset($emitted[$book])) {
-            foreach ($byBook[$book] as $replacement) $merged[] = $replacement;
-            $emitted[$book] = true;
-        }
-    }
-    foreach ($byBook as $book => $entries) {
-        if (!isset($emitted[$book])) foreach ($entries as $entry) $merged[] = $entry;
-    }
-    return $merged;
 }
 
 function hadithImportSummary(array $results): array

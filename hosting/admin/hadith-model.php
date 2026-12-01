@@ -366,29 +366,37 @@ function hadithProtectedChanges(array $old, array $new, array $sources, bool $ne
     $oldSources = hadithFieldSources($old);
     $newSources = hadithFieldSources($new);
     $errors = [];
-    $check = static function (string $label, ?string $oldSource, ?string $newSource, bool $same) use ($locked, $newSourceVersion, &$errors): void {
-        if ($same) return;
+    // Filling in what is still empty completes a record; it does not modify anything the source published.
+    $blank = static fn (mixed ...$values): bool => array_reduce($values, static fn (bool $all, mixed $v): bool => $all
+        && (is_array($v) ? trim(implode('', array_map('strval', array_filter($v, 'is_scalar')))) === '' : trim((string) $v) === ''), true);
+    $check = static function (string $label, ?string $oldSource, ?string $newSource, bool $same, bool $oldEmpty = false) use ($locked, $newSourceVersion, &$errors): void {
+        if ($same || $oldEmpty) return;
         if ($locked($oldSource) || $locked($newSource)) {
             if (!$newSourceVersion) $errors[] = $label . ' is imported from a source that forbids modification; change it only by importing the source\'s newer version';
         }
     };
     $check('text', $oldSources['text'], $newSources['text'],
         ($old['text']['ar'] ?? '') === ($new['text']['ar'] ?? '') && ($old['intro']['ar'] ?? '') === ($new['intro']['ar'] ?? '')
-        && ($old['narrator'] ?? null) === ($new['narrator'] ?? null) && ($old['isnad'] ?? '') === ($new['isnad'] ?? ''));
+        && ($old['narrator'] ?? null) === ($new['narrator'] ?? null) && ($old['isnad'] ?? '') === ($new['isnad'] ?? ''),
+        $blank($old['text']['ar'] ?? '', $old['intro']['ar'] ?? '', $old['narrator']['ar'] ?? '', $old['isnad'] ?? ''));
     $check('translation', $oldSources['translation'], $newSources['translation'],
-        ($old['text']['en'] ?? '') === ($new['text']['en'] ?? '') && ($old['intro']['en'] ?? '') === ($new['intro']['en'] ?? ''));
+        ($old['text']['en'] ?? '') === ($new['text']['en'] ?? '') && ($old['intro']['en'] ?? '') === ($new['intro']['en'] ?? ''),
+        $blank($old['text']['en'] ?? '', $old['intro']['en'] ?? ''));
     $check('explanation', $oldSources['explanation'], $newSources['explanation'],
-        ($old['explanation'] ?? null) === ($new['explanation'] ?? null));
+        ($old['explanation'] ?? null) === ($new['explanation'] ?? null), $blank($old['explanation']['ar'] ?? '', $old['explanation']['en'] ?? ''));
     foreach (['benefits' => 'benefits', 'words' => 'word meanings'] as $key => $label) {
         $oldRows = $old[$key] ?? [];
         $newRows = $new[$key] ?? [];
-        if ($oldRows === $newRows) continue;
+        if ($oldRows === $newRows || $oldRows === []) continue;
         $sourceIds = array_unique(array_filter([...array_column($oldRows, 'sourceId'), ...array_column($newRows, 'sourceId')]));
         foreach ($sourceIds as $sourceId) {
-            if ($locked($sourceId) && !$newSourceVersion) {
-                $errors[] = $label . ' come from a source that forbids modification; change them only by importing the source\'s newer version';
-                break;
-            }
+            if (!$locked($sourceId) || $newSourceVersion) continue;
+            // Only the protected source's own items count: other sources may add theirs.
+            $ofSource = static fn (array $rows): array => array_values(array_filter($rows, static fn (array $r): bool => ($r['sourceId'] ?? null) === $sourceId));
+            $before = $ofSource($oldRows);
+            if ($before === [] || $before === $ofSource($newRows)) continue;
+            $errors[] = $label . ' come from a source that forbids modification; change them only by importing the source\'s newer version';
+            break;
         }
     }
     return array_values(array_unique($errors));
