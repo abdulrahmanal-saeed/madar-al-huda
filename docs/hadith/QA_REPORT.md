@@ -99,6 +99,15 @@ The 15 new books were built from the private SunnahSource download with `prepare
 **A real defect found by this test and fixed:** chapter ids (`k1`, …) were shared between books, so the second book silently took the first book's chapter over. Chapter ids now carry the book's id, and the importer refuses a chapter id that belongs to another book (test added). Also fixed: a version label counts as newer only when provably so (import), the report guard no longer mistakes a one-chapter book's title or a word such as "Introduction" for wording, and a book whose edition was built but never imported no longer blocks its first build.
 A time-of-day flake unrelated to this work (`navigation_test`: the prayer card shows the iqama label for some minutes after each adhan) failed CI on main-equivalent code during the Asr iqama window and passed outside it; it is recorded in `P05H-12`.
 
+## Protected fields judged one by one (2026-12-01, after ChatGPT's finding on the Forty)
+| Check | Result |
+|---|---|
+| The defect | adding a narrator to an empty `narrator` field was refused because the text, introduction, narrator and isnad were judged as one block (references alone worked) |
+| `hadith_protected_fields_test.php` | pass: completing an empty narrator (ar, en, id), isnad, English text, explanation or introduction is allowed, also next to filled neighbours; changing or blanking a stored text, translation, narrator, isnad or explanation is still refused; a newer version of the same source still replaces its own wording; a source that allows modification is not protected; through the importer and MCP (narrator + isnad completed, text and source unchanged, a different narrator kept out with a conflict, an explicit update does not replace a protected narrator, a different text refused) and through the dashboard save |
+| The test against the old rule | fails ("completing an empty field is allowed: a narrator in Arabic"); passes on the fix |
+| Other PHP hadith tests | pass |
+| Source rights, production database | not touched |
+
 ## Final closure (2026-12-01)
 | Check | Result |
 |---|---|
