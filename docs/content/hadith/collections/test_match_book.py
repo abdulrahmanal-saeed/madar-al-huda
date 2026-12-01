@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 import analyze_sources
+import editorial_candidates as ec
 import match_book as mb
 
 HEADER = "# Translated Prophetic Hadiths (hadeethenc.com)\n# Last update: 2026-01-01 00:00:00 (v9.9.9)\n"
@@ -561,6 +562,46 @@ class Provenance(Base):
         self.assertEqual(set(report["provenance"]), {"text", "structure", "translation"})
         self.assertEqual(report["files"]["ar"]["version"], "9.9.9")
         self.assertEqual(len(report["files"]["ar"]["sha256"]), 64)
+
+
+class Editorial(unittest.TestCase):
+    def test_worksheets_list_candidates_for_review_and_choose_nothing(self):
+        d = Path(tempfile.mkdtemp())
+        same = "نص مكرر تماما بين سجلين مختلفين"
+        write_csv(d / "ar.csv", AR_COLS, [
+            ["1", "t", "نص أول طويل", "شرح", "", "", "صحيح", "متفق عليه", ""],
+            ["2", "t", same, "", "", "", "صحيح", "رواه البخاري ومسلم", ""],
+            ["3", "t", same, "", "", "", "صحيح", "رواه مسلم", ""],
+            ["4", "t", "يقول الله تعالى كلام تجريبي", "هذا حديث قدسي", "", "", "صحيح", "رواه مسلم", ""],
+            ["5", "t", "قال الله تعالى نص آخر", "", "", "", "حسن", "رواه أحمد", ""],
+            ["6", "t", "نص عادي", "", "", "", "صحيح", "رواه أبو داود", ""],
+        ])
+        write_csv(d / "en.csv", EN_COLS, [["1", "t", "English one", "", "", "g", "k"]])
+        report = ec.build(d / "ar.csv", d / "en.csv", d / "private", d / "report")
+        self.assertEqual(report["sahihayn"]["candidates"], 2)
+        self.assertEqual(report["sahihayn"]["byAttribution"], {"agreed_upon": 1, "both_named": 1})
+        self.assertEqual(report["qudsi"]["candidates"], 2)
+        self.assertEqual((report["qudsi"]["namedByPublisher"], report["qudsi"]["formulaOnly"]), (1, 1))
+        self.assertEqual(report["chosen"], 0)
+        self.assertEqual(report["reviewStatus"], {"scholarly": "not started", "language": "not started"})
+        # The public report holds ids and counts, never wording; the private worksheet has the wording and empty decisions.
+        public = (d / "report" / "editorial_candidates.json").read_text(encoding="utf-8")
+        self.assertNotIn("نص أول", public)
+        self.assertNotIn("كلام تجريبي", public)
+        rows = list(csv.DictReader(io.StringIO((d / "private" / "sahihayn-candidates.csv").read_text(encoding="utf-8"))))
+        self.assertEqual([r["id"] for r in rows], ["1", "2"])
+        self.assertTrue(all(r["decision"] == "" for r in rows))
+        self.assertIn("نص أول", rows[0]["text"])
+
+    def test_identical_wording_is_marked_as_a_duplicate_group_not_merged(self):
+        d = Path(tempfile.mkdtemp())
+        same = "نص مكرر تماما بين سجلين مختلفين"
+        write_csv(d / "ar.csv", AR_COLS, [["1", "t", same, "", "", "", "صحيح", "متفق عليه", ""], ["2", "t", same, "", "", "", "صحيح", "متفق عليه", ""]])
+        write_csv(d / "en.csv", EN_COLS, [])
+        report = ec.build(d / "ar.csv", d / "en.csv", d / "private", d / "report")
+        self.assertEqual(report["sahihayn"]["candidates"], 2)
+        self.assertEqual(report["sahihayn"]["inDuplicateGroups"], 2)
+        self.assertEqual(report["sahihayn"]["duplicateGroups"], 1)
 
 
 class Analyze(unittest.TestCase):
