@@ -307,7 +307,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_normalise_keeps_the_api_fields_and_the_whole_arabic_text(self):
         ss.fetch_book(client(FakeServer(total=3, grade="Sahih (Invented)")), "bulugh", self.out)
-        records = ss.normalise(ss.load_raw(self.out, "bulugh"))
+        records = ss.normalise(ss.load_raw(self.out, "bulugh"), "bulugh")
         r = records[0]
         self.assertEqual((r["number"], r["arabic"], r["english"], r["grading"]), ("1", "نص اختبار 1", "Invented text 1", "Sahih (Invented)"))
         self.assertEqual((r["sunnahRef"], r["inBookRef"], r["gradeArabic"]), ("Invented 1", "Book 1, Hadith 1", ""))
@@ -331,7 +331,7 @@ class PipelineTests(unittest.TestCase):
         def heading(i):
             return {1: "باب الماء", 2: "باب الماء", 4: "باب الطهارة", 5: "باب الطهارة"}.get(i, "")
         ss.fetch_book(client(FakeServer(total=8, heading=heading)), "bulugh", self.out)
-        records = ss.normalise(ss.load_raw(self.out, "bulugh"))
+        records = ss.normalise(ss.load_raw(self.out, "bulugh"), "bulugh")
         chapters, per_entry = ss.build_structure("bulugh-x", records)
         kitabs = [c for c in chapters if c["parentId"] is None]
         babs = [c for c in chapters if c["parentId"]]
@@ -350,7 +350,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_edition_needs_the_terms_and_never_duplicates_or_imports_hisn(self):
         ss.fetch_book(client(FakeServer(total=8, heading=lambda i: "باب" if i < 3 else "", grade="Sahih (Invented)")), "bulugh", self.out)
-        records = ss.normalise(ss.load_raw(self.out, "bulugh"))
+        records = ss.normalise(ss.load_raw(self.out, "bulugh"), "bulugh")
         info = {"name": "Invented Book", "arabicName": "كتاب اختبار"}
         with self.assertRaises(cfg.ConfigError):
             ss.to_edition("bulugh", records, cfg.Settings(env()), info)
@@ -383,7 +383,7 @@ class PipelineTests(unittest.TestCase):
     def test_the_edition_builds_records_with_the_existing_matcher(self):
         import match_book as mb
         ss.fetch_book(client(FakeServer(total=6, heading=lambda i: "باب" if i <= 3 else "")), "bulugh", self.out)
-        records = ss.normalise(ss.load_raw(self.out, "bulugh"))
+        records = ss.normalise(ss.load_raw(self.out, "bulugh"), "bulugh")
         edition = ss.to_edition("bulugh", records, cfg.Settings(env(SUNNAHSOURCE_TERMS_REF="invented-confirmation-1")), {})
         built, _ = mb.build_records(edition, None, None)
         self.assertEqual(len(built), 6)
@@ -419,7 +419,7 @@ class PipelineTests(unittest.TestCase):
         review.mkdir()
         (review / "missingNumbers.json").write_text(json.dumps([{"number": 3}, {"number": 99}]))
         (review / "englishMissing.json").write_text(json.dumps([{"number": 1}, {"number": 2}]))
-        records = ss.normalise([invented_hadith(i) for i in range(1, 6)])
+        records = ss.normalise([invented_hadith(i) for i in range(1, 6)], "bulugh")
         records[1]["english"] = ""
         result = ss.check_worksheets(records, review)
         self.assertEqual(result["absentNumbers"], {"3": {"inSunnahSource": True, "hasEnglish": True}, "99": {"inSunnahSource": False, "hasEnglish": False}})
@@ -427,7 +427,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_structure_validation_runs_the_existing_validator_and_counts(self):
         ss.fetch_book(client(FakeServer(total=8, heading=lambda i: "باب" if i < 3 else "")), "bulugh", self.out)
-        records = ss.normalise(ss.load_raw(self.out, "bulugh"))
+        records = ss.normalise(ss.load_raw(self.out, "bulugh"), "bulugh")
         result = ss.validate_structure("bulugh", records, cfg.Settings(env()), {})
         self.assertTrue(result["valid"])
         self.assertEqual((result["entries"], result["hadithsInBabs"] + result["hadithsDirectlyUnderKitab"]), (8, 8))
@@ -437,7 +437,7 @@ class PipelineTests(unittest.TestCase):
         raw[1]["hadithNumber"] = raw[0]["hadithNumber"]                                   # two records share one sunnah.com number
         raw[3]["hadithNumber"] = ""                                                       # a record without a number
         raw[4]["arabic"]["hadith"] = ""                                                   # a record without its Arabic text
-        records = ss.normalise(raw)
+        records = ss.normalise(raw, "bulugh")
         kept, skipped = ss.importable(records)
         self.assertEqual((len(kept), skipped), (5, [5]))
         numbers = ss.entry_numbers(kept)
@@ -456,6 +456,116 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(mb.validate_edition(edition), [])
         self.assertEqual(len(edition["entries"]), 5)
         self.assertIn("SunnahSource record id 1", json.dumps(edition["entries"][0]["references"]))
+
+    def test_only_the_pages_the_checkpoint_lists_are_read_and_nothing_is_built_from_half_a_book(self):
+        ss.fetch_book(client(FakeServer(total=120)), "nawawi40", self.out, max_pages=2)
+        with self.assertRaises(ss.Stop) as caught:
+            ss.load_raw(self.out, "nawawi40", require_done=True)
+        self.assertIn("not finished", str(caught.exception))
+        self.assertEqual(len(ss.load_raw(self.out, "nawawi40")), 100)                         # reading what exists is allowed, building is not
+        stray = self.out / "nawawi40" / "raw" / "page-00003.json"
+        stray.write_text(json.dumps({"hadiths": [invented_hadith(101)]}))                      # a file the checkpoint does not list
+        with self.assertRaises(ss.Stop) as caught:
+            ss.load_raw(self.out, "nawawi40")
+        self.assertIn("does not list", str(caught.exception))
+        with self.assertRaises(ss.Stop):
+            ss.fetch_book(client(FakeServer(total=120)), "nawawi40", self.out)                  # and a run does not resume over it
+        stray.unlink()
+        ss.fetch_book(client(FakeServer(total=120)), "nawawi40", self.out)
+        self.assertEqual(len(ss.load_raw(self.out, "nawawi40", require_done=True)), 120)
+        page = self.out / "nawawi40" / "raw" / "page-00002.json"
+        page.write_bytes(page.read_bytes().replace(b"Invented text 60", b"Invented text XX"))
+        with self.assertRaises(ss.Stop):
+            ss.load_raw(self.out, "nawawi40", require_done=True)                                # a modified page
+
+    def test_the_total_and_the_ids_are_checked_before_anything_is_built(self):
+        ss.fetch_book(client(FakeServer(total=60)), "bulugh", self.out)
+        cp = self.out / "bulugh" / "checkpoint.json"
+        data = json.loads(cp.read_text())
+        data["total"] = 61
+        ss.save_checkpoint(self.out / "bulugh", data)                                           # re-sealed, but the figures disagree
+        with self.assertRaises(ss.Stop):
+            ss.load_raw(self.out, "bulugh", require_done=True)
+
+    def test_identity_is_the_record_key_and_a_shown_number_stays(self):
+        import match_book as mb
+        raw = [invented_hadith(i) for i in range(1, 4)]
+        first = ss.normalise(raw, "bulugh")
+        self.assertEqual(first[0]["recordKey"], "sunnahsource:bulugh:1")
+        s = cfg.Settings(env(SUNNAHSOURCE_TERMS_REF="x-1"))
+        ed1 = ss.to_edition("bulugh", first, s, {"name": "N", "arabicName": "ن", "hadithCount": 3})
+        self.assertEqual(ed1["book"]["expectedCount"], 3)
+        self.assertEqual([e["recordKey"] for e in ed1["entries"]], ["sunnahsource:bulugh:1", "sunnahsource:bulugh:2", "sunnahsource:bulugh:3"])
+        out = self.out / "run1"
+        # build the import files, then rebuild after the source renumbered a record and added one that wants a number already shown
+        (self.out / "ed1.json").write_text(json.dumps(ed1, ensure_ascii=False))
+        self.assertEqual(mb.main(["build", "--edition", str(self.out / "ed1.json"), "--private-dir", str(out), "--report-dir", str(self.out / "rep1")]), 0)
+        run = sorted((out / "bulugh-al-maram").iterdir())[-1]
+        registry = mb.load_ids(run)
+        raw2 = [invented_hadith(i) for i in range(1, 4)]
+        raw2[1]["hadithNumber"] = "9"                                                           # the source renumbers record 2
+        new = invented_hadith(4)
+        new["hadithNumber"] = "2"                                                               # a new record takes the old number 2
+        second = ss.normalise(raw2 + [new], "bulugh")
+        ed2 = ss.to_edition("bulugh", second, s, {"name": "N", "arabicName": "ن", "hadithCount": 4}, registry=registry)
+        numbers = {e["recordKey"].rsplit(":", 1)[1]: e["number"] for e in ed2["entries"]}
+        self.assertEqual(numbers["2"], "2")                                                     # record 2 keeps the label it was shown with
+        self.assertNotEqual(numbers["4"], "2")                                                  # the new record may not take it
+        self.assertEqual(len(set(numbers.values())), 4)
+        (self.out / "ed2.json").write_text(json.dumps(ed2, ensure_ascii=False))
+        argv = ["build", "--edition", str(self.out / "ed2.json"), "--private-dir", str(out), "--report-dir", str(self.out / "rep2")]
+        self.assertEqual(mb.main(argv), 2)                                                      # a rebuild without the registry is refused
+        self.assertEqual(mb.main(argv + ["--ids", str(run)]), 0)
+        report = json.loads((self.out / "rep2" / "match_bulugh-al-maram.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["stableIds"], {"kept": 3, "new": 1, "changed": 0})
+
+    def test_the_edition_command_needs_ids_for_a_book_built_before(self):
+        keys = env(SUNNAHSOURCE_TERMS_REF="x-1", SUNNAHSOURCE_PRIVATE_USE="owner")
+        os.environ.update(keys)
+        try:
+            ss.fetch_book(client(FakeServer(total=6)), "bulugh", self.out)
+            edition_file = self.out / "ed" / "bulugh.json"
+            args = ["edition", "--book", "bulugh", "--out", str(self.out), "--edition-file", str(edition_file)]
+            self.assertEqual(ss.main(args), 0)
+            self.assertEqual(ss.main(args), 2)                                                  # built before: --ids is mandatory
+            import match_book as mb
+            private = self.out / "private"
+            self.assertEqual(mb.main(["build", "--edition", str(edition_file), "--private-dir", str(private), "--report-dir", str(self.out / "rep")]), 0)
+            run = sorted((private / "bulugh-al-maram").iterdir())[-1]
+            self.assertEqual(ss.main(args + ["--ids", str(run)]), 0)
+        finally:
+            for k in keys:
+                os.environ.pop(k, None)
+
+    def test_the_four_books_that_exist_keep_their_ids(self):
+        for book in ("nawawi40", "riyadussalihin", "hisn"):
+            with self.assertRaises(cfg.ConfigError):
+                ss.to_edition(book, ss.normalise([invented_hadith(1)], book), cfg.Settings(env(SUNNAHSOURCE_TERMS_REF="x")), {})
+
+    def test_riyad_candidates_are_found_by_text_and_never_applied(self):
+        words = ["الصلاة", "الزكاة", "الصيام", "الحج", "البر", "الصدق", "الصبر", "الشكر", "التوبة", "الذكر", "العلم", "الرحمة"]
+        theirs_raw = []
+        for i in range(1, 13):
+            h = invented_hadith(i)
+            h["arabic"]["hadith"] = f"حديث عن {words[i - 1]} رقم فريد {i * 7919} وكلمات تطول بما يكفي للمقارنة {words[(i + 3) % 12]}"
+            h["english"]["hadith"] = f"English of {i}"
+            h["hadithNumber"] = str(i)                                                                 # (the invented 7 is "7a" otherwise)
+            theirs_raw.append(h)
+        records = ss.normalise(theirs_raw, "riyadussalihin")
+        ours = {str(i): theirs_raw[i - 1]["arabic"]["hadith"] for i in range(1, 13) if i != 6}        # we lack 6
+        ours = {str(int(n) + (1 if int(n) > 8 else 0)): t for n, t in ours.items()}                    # and our numbers are +1 from 9 on
+        review = self.out / "review"
+        review.mkdir()
+        (review / "missingNumbers.json").write_text(json.dumps([{"number": 6, "previousNumber": 5, "nextNumber": 7}]))
+        (review / "englishMissing.json").write_text(json.dumps([{"number": 10, "page": 3, "reason": "x"}, {"number": 99, "page": 4, "reason": "y"}]))
+        private, public = ss.riyad_candidates(ours, records, review)
+        absent = private["absentNumbers"][0]
+        self.assertEqual((absent["number"], absent["status"], absent["inSunnahSource"], absent["positionConsistent"]), (6, "needs_review", True, True))
+        english = {t["ourNumber"]: t for t in private["englishTranslations"]}
+        self.assertEqual((english[10]["status"], english[10]["theirNumber"], english[10]["numberDiffers"]), ("needs_review", "9", True))   # found by text, not by number
+        self.assertEqual(english[99]["status"], "no_candidate")
+        self.assertEqual(public["appliedToDrafts"], 0)
+        self.assertNotIn("حديث", json.dumps(public, ensure_ascii=False))
 
     def test_cli_needs_an_instruction_for_a_full_download_and_the_terms_for_an_edition(self):
         keys = env()

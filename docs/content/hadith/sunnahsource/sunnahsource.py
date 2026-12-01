@@ -179,6 +179,10 @@ def load_checkpoint(folder: Path, book: str) -> dict:
         file = folder / "raw" / f"page-{int(number):05d}.json"
         if not file.exists() or hashlib.sha256(file.read_bytes()).hexdigest() != page["sha256"]:
             raise Stop(f"{book}: page {number} does not match its recorded SHA-256; not resuming")
+    expected = {f"page-{int(n):05d}.json" for n in stored["pages"]}
+    present = {f.name for f in (folder / "raw").glob("*")} if (folder / "raw").exists() else set()
+    if present - expected:
+        raise Stop(f"{book}: files in raw/ that the checkpoint does not list ({len(present - expected)}); not resuming")
     return stored
 
 
@@ -257,10 +261,33 @@ def fetch_sample(client: Client, book: str, out: Path, count: int) -> dict:
     return {"book": book, "items": len(data["hadiths"]), "reportedTotal": data.get("total")}
 
 
-def load_raw(out: Path, book: str) -> list:
+def load_raw(out: Path, book: str, require_done: bool = False) -> list:
+    """The records of the pages the checkpoint lists, and only those: the checkpoint itself and every page are verified first (SHA-256),
+    extra, missing or modified files are refused. With `require_done` an incomplete download is refused too, and the total number of
+    records and the uniqueness of their ids are checked, so nothing is built from half a book."""
+    folder = Path(out) / book
+    if not (folder / "checkpoint.json").exists():
+        if require_done:
+            raise Stop(f"{book}: nothing was downloaded")
+        return []
+    state = load_checkpoint(folder, book)
+    if require_done:
+        if not state["done"] or state["total"] is None:
+            raise Stop(f"{book}: the download is not finished ({state['items']} of {state['total']} records); nothing is built from an incomplete book")
+        if sorted(int(n) for n in state["pages"]) != list(range(1, state["totalPages"] + 1)):
+            raise Stop(f"{book}: pages are missing from the checkpoint")
     items = []
-    for page in sorted((Path(out) / book / "raw").glob("page-*.json")):
-        items += json.loads(page.read_text(encoding="utf-8")).get("hadiths", [])
+    for number in sorted(state["pages"], key=int):
+        page = json.loads((folder / "raw" / f"page-{int(number):05d}.json").read_text(encoding="utf-8"))
+        rows = page.get("hadiths", [])
+        if len(rows) != state["pages"][number]["items"]:
+            raise Stop(f"{book}: page {number} holds {len(rows)} records, the checkpoint says {state['pages'][number]['items']}")
+        items += rows
+    ids = [h.get("id") for h in items]
+    if len(set(ids)) != len(ids):
+        raise Stop(f"{book}: record ids are not unique")
+    if require_done and len(items) != state["total"]:
+        raise Stop(f"{book}: {len(items)} records read, the API reported {state['total']}")
     return items
 
 
@@ -270,13 +297,14 @@ def text_of(value) -> str:
     return value if isinstance(value, str) else ""
 
 
-def normalise(items: list) -> list:
+def normalise(items: list, book: str = "") -> list:
     """The API's own fields, unchanged. The Arabic text keeps its isnad and matn together: neither is guessed at."""
     records = []
     for index, item in enumerate(items, start=1):
         chapter, arabic, english = item.get("chapter") or {}, item.get("arabic") or {}, item.get("english") or {}
         records.append({
-            "id": item.get("id"), "number": str(item.get("hadithNumber", "")).strip(), "order": index,
+            "id": item.get("id"), "recordKey": f"sunnahsource:{book}:{item.get('id')}" if book else "",
+            "number": str(item.get("hadithNumber", "")).strip(), "order": index,
             "chapterId": str(item.get("chapterId", "")).strip(),
             "kitab": {"number": str(chapter.get("number", "")).strip(), "ar": text_of(chapter.get("arabic")).strip(), "en": text_of(chapter.get("english")).strip()},
             "heading": {"ar": text_of(arabic.get("heading")).strip(), "en": text_of(english.get("heading")).strip()},
@@ -398,6 +426,9 @@ def _numkey(number: str):
 # --------------------------------------------------------------------------- edition for match_book
 
 SOURCE_ID = "sunnahsource"
+# A book the source serves only in part is not described as complete.
+PARTIAL = {"ahmad": {"ar": "جزء من المسند كما تقدمه المصدر (1374 رواية)، وليس المسند كاملًا.",
+                     "en": "Part of the Musnad as the source serves it (1,374 records), not the complete Musnad."}}
 
 
 def provenance_part(book: str, records: list, settings: Settings, api_info: dict, placeholder: bool = False) -> dict:
@@ -454,10 +485,12 @@ def build_structure(book_id: str, records: list):
     return chapters, entries_chapter
 
 
-def entry_numbers(records: list) -> list:
-    """One unique number per record, from what the source gives and nothing else. The sunnah.com reference number is used as it is when
-    it identifies one record; when several records share it (or it is empty) every one of them gets it together with the source's own
-    in-book reference, else its sunnah reference, else its record id, so no record is favoured and none is invented."""
+def entry_numbers(records: list, frozen=None) -> list:
+    """The label shown for each record. Separate from its identity (the record key): a label, once shown, is kept in the id registry and
+    never changes, even if the source renumbers or adds records. A record gets, from what the source gives and nothing else:
+    its sunnah.com number when that identifies one record; else the number together with the source's in-book reference, else its sunnah
+    reference, else its record id. A new label never takes one already shown to another record."""
+    frozen = frozen or {}
     count = {}
     for r in records:
         count[r["number"]] = count.get(r["number"], 0) + 1
@@ -465,16 +498,24 @@ def entry_numbers(records: list) -> list:
     for r in records:
         in_book[r["inBookRef"]] = in_book.get(r["inBookRef"], 0) + 1
         sunnah[r["sunnahRef"]] = sunnah.get(r["sunnahRef"], 0) + 1
+    taken = {frozen[r["recordKey"]] for r in records if r.get("recordKey") in frozen}
     out = []
     for r in records:
-        if r["number"] and count[r["number"]] == 1:
-            out.append(r["number"])
+        if r.get("recordKey") in frozen:
+            out.append(frozen[r["recordKey"]])
             continue
-        extra = (r["inBookRef"] if r["inBookRef"] and in_book[r["inBookRef"]] == 1 else
-                 r["sunnahRef"] if r["sunnahRef"] and sunnah[r["sunnahRef"]] == 1 and r["sunnahRef"] != r["number"] else f"id {r['id']}")
-        out.append(f"{r['number']} · {extra}" if r["number"] else extra)
-    if len(set(out)) != len(out):
-        out = [f"{r['number']} · id {r['id']}" if r["number"] else f"id {r['id']}" for r in records]
+        if r["number"] and count[r["number"]] == 1:
+            label = r["number"]
+        else:
+            extra = (r["inBookRef"] if r["inBookRef"] and in_book[r["inBookRef"]] == 1 else
+                     r["sunnahRef"] if r["sunnahRef"] and sunnah[r["sunnahRef"]] == 1 and r["sunnahRef"] != r["number"] else f"id {r['id']}")
+            label = f"{r['number']} · {extra}" if r["number"] else extra
+        if label in taken:
+            label = f"{r['number']} · id {r['id']}" if r["number"] else f"id {r['id']}"
+        if label in taken:
+            label = f"id {r['id']}"
+        taken.add(label)
+        out.append(label)
     return out
 
 
@@ -483,7 +524,7 @@ def importable(records: list) -> tuple:
     return [r for r in records if r["arabic"]], [r["id"] for r in records if not r["arabic"]]
 
 
-def to_edition(book: str, records: list, settings: Settings, api_info: dict, validate_only: bool = False) -> dict:
+def to_edition(book: str, records: list, settings: Settings, api_info: dict, validate_only: bool = False, registry=None) -> dict:
     """The private edition file for match_book.py. Needs the vendor's written confirmation (SUNNAHSOURCE_TERMS_REF);
     `validate_only` builds it with the licence marked 'pending' so the structure can be checked, and the result is not importable."""
     if book in COMPARE_ONLY:
@@ -497,8 +538,11 @@ def to_edition(book: str, records: list, settings: Settings, api_info: dict, val
     all_records, records = records, importable(records)[0]
     chapters, per_entry = build_structure(NEW_BOOK_IDS[book], records)
     entries = []
-    for r, chapter_id, number in zip(records, per_entry, entry_numbers(records)):
+    frozen = {k: v["number"] for k, v in (registry or {}).get("records", {}).items()}
+    for r, chapter_id, number in zip(records, per_entry, entry_numbers(records, frozen)):
         entry = {"number": number, "chapterId": chapter_id, "order": r["order"], "text": r["arabic"]}
+        if r.get("recordKey"):
+            entry["recordKey"] = r["recordKey"]
         if r["english"]:
             entry["translation"] = r["english"]
         if r["narratorEn"]:
@@ -520,9 +564,13 @@ def to_edition(book: str, records: list, settings: Settings, api_info: dict, val
     provenance = {"text": part, "structure": part, "translation": part}
     if any(r["grading"] or r["gradeArabic"] for r in records):
         provenance["gradings"] = part
-    return {"provenance": provenance,
-            "book": {"id": NEW_BOOK_IDS[book], "title": book_title, "author": {"ar": author[0], "en": author[1]}, "edition": part["edition"],
-                     "sortOrder": 100 + PRIORITY.index(book)},
+    book_record = {"id": NEW_BOOK_IDS[book], "title": book_title, "author": {"ar": author[0], "en": author[1]}, "edition": part["edition"],
+                   "sortOrder": 100 + PRIORITY.index(book)}
+    if isinstance(api_info.get("hadithCount"), int):
+        book_record["expectedCount"] = api_info["hadithCount"]            # what the source says it has: a gap shows in the coverage
+    if book in PARTIAL:
+        book_record["description"] = PARTIAL[book]
+    return {"provenance": provenance, "book": book_record,
             "chapters": chapters, "entries": entries}
 
 
@@ -553,6 +601,64 @@ def check_worksheets(records: list, review_dir: Path) -> dict:
             "missingEnglish": {"hadiths": len(english),
                                "sunnahSourceHasEnglish": sum(1 for x in english if by_number.get(str(x["number"]), {}).get("english")),
                                "sunnahSourceLacksIt": sum(1 for x in english if not by_number.get(str(x["number"]), {}).get("english"))}}
+
+
+def best_neighbour(text: str, theirs_folded: dict, number: int, window: int = 3, prefix: int = 300):
+    """(their number, ratio) of the record whose start best matches `text` among their numbers around `number`; never by number alone."""
+    import match_book as mb
+    from difflib import SequenceMatcher
+    mine = mb.search_key(text)[:prefix]
+    best = (None, 0.0)
+    for d in [0] + [x for k in range(1, window + 1) for x in (-k, k)]:
+        other = theirs_folded.get(str(number + d))
+        if other is not None:
+            ratio = SequenceMatcher(None, mine, other, autojunk=False).ratio()
+            if ratio > best[1]:
+                best = (str(number + d), ratio)
+    return best
+
+
+def riyad_candidates(ours: dict, records: list, review_dir: Path, floor: float = 0.75) -> tuple:
+    """Candidates for the reviewer, never applied:
+    - for each number the encyclopedia lacks: SunnahSource's record of that number, offered only as a candidate, with the evidence of its
+      position (do the records before and after it read as our hadiths just before and after?);
+    - for each hadith the encyclopedia lacks in English: SunnahSource's English, found by the TEXT of our Arabic among nearby numbers
+      (the two numberings differ in places, so the number alone is never used).
+    Returns (private candidates, public counts)."""
+    import match_book as mb
+    by_number = {r["number"]: r for r in records}
+    folded = {n: mb.search_key(r["arabic"])[:300] for n, r in by_number.items()}
+    missing = json.loads((Path(review_dir) / "missingNumbers.json").read_text(encoding="utf-8"))
+    english = json.loads((Path(review_dir) / "englishMissing.json").read_text(encoding="utf-8"))
+    absent, translations = [], []
+    for m in missing:
+        n = int(m["number"])
+        record = by_number.get(str(n))
+        around = []
+        for side, ours_n in (("before", m["previousNumber"]), ("after", m["nextNumber"])):
+            their, ratio = best_neighbour(ours.get(str(ours_n), ""), folded, ours_n) if ours.get(str(ours_n)) else (None, 0.0)
+            around.append({"side": side, "ourNumber": ours_n, "theirNumber": their, "ratio": round(ratio, 2)})
+        absent.append({"number": n, "status": "needs_review", "inSunnahSource": record is not None, "arabic": record["arabic"] if record else "",
+                       "english": record["english"] if record else "", "sunnahSourceId": record["id"] if record else None,
+                       "positionEvidence": around, "positionConsistent": all(a["theirNumber"] is not None and a["ratio"] >= floor for a in around)
+                       and around[0]["theirNumber"] is not None and around[1]["theirNumber"] is not None
+                       and int(around[0]["theirNumber"]) < n < int(around[1]["theirNumber"])})
+    for x in english:
+        n = int(x["number"])
+        text = ours.get(str(n), "")
+        their, ratio = best_neighbour(text, folded, n) if text else (None, 0.0)
+        ok = their is not None and ratio >= floor and bool(by_number[their]["english"])
+        translations.append({"ourNumber": n, "page": x.get("page"), "reason": x.get("reason"), "status": "needs_review" if ok else "no_candidate",
+                             "theirNumber": their if ok else None, "ratio": round(ratio, 2), "sunnahSourceId": by_number[their]["id"] if ok else None,
+                             "english": by_number[their]["english"] if ok else "", "numberDiffers": ok and their != str(n)})
+    private = {"note": "Candidates for a reviewer. Nothing here is applied to any draft.", "absentNumbers": absent, "englishTranslations": translations}
+    public = {"absentNumbers": {"total": len(absent), "inSunnahSource": sum(1 for a in absent if a["inSunnahSource"]),
+                                "positionConsistentWithNeighbours": sum(1 for a in absent if a["positionConsistent"]), "numbers": [a["number"] for a in absent]},
+              "englishTranslations": {"total": len(translations), "candidates": sum(1 for t in translations if t["status"] == "needs_review"),
+                                      "noCandidate": sum(1 for t in translations if t["status"] == "no_candidate"),
+                                      "foundUnderAnotherNumber": sum(1 for t in translations if t["numberDiffers"])},
+              "appliedToDrafts": 0}
+    return private, public
 
 
 def existing_texts(path: Path) -> dict:
@@ -602,6 +708,7 @@ def main(argv) -> int:
     e.add_argument("--out", required=True, type=Path)
     e.add_argument("--edition-file", type=Path)
     e.add_argument("--validate-only", action="store_true")
+    e.add_argument("--ids", type=Path, help="the ids.json (or run folder) of the last build of this book: mandatory when the book was built before")
     c = sub.add_parser("compare", help="compare with our own private drafts, by number; writes counts only")
     c.add_argument("--book", required=True, choices=sorted(BOOKS))
     c.add_argument("--out", required=True, type=Path)
@@ -613,6 +720,12 @@ def main(argv) -> int:
     w.add_argument("--out", required=True, type=Path)
     w.add_argument("--review-dir", required=True, type=Path)
     w.add_argument("--report", type=Path)
+    rc = sub.add_parser("riyad-candidates", help="candidates for the reviewer: the 4 absent Riyad numbers and the missing English texts (nothing is applied)")
+    rc.add_argument("--out", required=True, type=Path)
+    rc.add_argument("--existing", required=True, type=Path, help="our private Riyad edition")
+    rc.add_argument("--review-dir", required=True, type=Path)
+    rc.add_argument("--candidates-file", required=True, type=Path, help="private output")
+    rc.add_argument("--report", type=Path, help="public counts")
     r = sub.add_parser("report-all", help="verify (and validate the structure of) every downloaded book; writes one counts-only file per book")
     r.add_argument("--out", required=True, type=Path)
     r.add_argument("--report-dir", required=True, type=Path)
@@ -644,7 +757,7 @@ def main(argv) -> int:
                     summary[book] = {"downloaded": False}
                     continue
                 st = load_checkpoint(out / book, book)
-                recs = normalise(load_raw(out, book))
+                recs = normalise(load_raw(out, book), book)
                 entry = {"downloaded": st["done"], "verify": verify_records(book, recs, st.get("total"))}
                 if st["done"] and book not in COMPARE_ONLY and book not in EXISTING_BOOK_IDS:
                     entry["structure"] = validate_structure(book, recs, s, st.get("bookInfo", {}))
@@ -653,13 +766,26 @@ def main(argv) -> int:
                 (a.report_dir / f"coverage_{book}.json").write_text(json.dumps({"book": book, **entry}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
             print(json.dumps({b: ({"records": v["verify"]["received"], "matchesPanel": v["verify"]["matchesPanel"], "valid": v.get("structure", {}).get("valid")} if v.get("downloaded") else v) for b, v in summary.items()}))
             return 0
+        if a.cmd == "riyad-candidates":
+            private, public = riyad_candidates(existing_texts(a.existing), normalise(load_raw(out, "riyadussalihin", require_done=True), "riyadussalihin"), a.review_dir)
+            ensure_private_output(a.candidates_file.parent, create=True)
+            write_private(a.candidates_file, (json.dumps(private, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+            text = json.dumps(public, ensure_ascii=False, indent=1)
+            if a.report:
+                a.report.write_text(text + "\n", encoding="utf-8")
+            print(text)
+            return 0
         state = load_checkpoint(out / a.book, a.book)
-        records = normalise(load_raw(out, a.book))
+        records = normalise(load_raw(out, a.book, require_done=a.cmd != "verify"), a.book)
         if not state["done"] and a.cmd != "verify":
             raise ConfigError(f"{a.book}: the download is not finished; this step needs the whole book")
         if a.cmd == "edition":
-            edition = to_edition(a.book, records, s, state.get("bookInfo", {}), a.validate_only)
             import match_book as mb
+            lock = out / a.book / "edition.lock.json"
+            registry = mb.load_ids(a.ids) if a.ids else None
+            if lock.exists() and registry is None and not a.validate_only:
+                raise ConfigError(f"{a.book}: an edition was built before ({lock.name}); pass --ids <the last build's run folder or ids.json> so every stable id and displayed number is kept")
+            edition = to_edition(a.book, records, s, state.get("bookInfo", {}), a.validate_only, registry)
             errors = [x for x in mb.validate_edition(edition) if not (a.validate_only and x.endswith("redistribution: must be 'allowed' (a source that is not cleared is not imported)"))]
             if errors:
                 raise ConfigError(f"{a.book}: the edition is not valid ({len(errors)} problems); first: {errors[0][:160]}")
@@ -667,7 +793,10 @@ def main(argv) -> int:
                 if not a.edition_file:
                     raise ConfigError("--edition-file is required unless --validate-only")
                 ensure_private_output(a.edition_file.parent)
-                write_private(a.edition_file, (json.dumps(edition, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+                data = (json.dumps(edition, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+                write_private(a.edition_file, data)
+                write_private(lock, (json.dumps({"book": a.book, "builtAt": now(), "entries": len(edition["entries"]), "editionSha256": hashlib.sha256(data).hexdigest(),
+                                                 "usedIds": bool(registry)}, indent=1) + "\n").encode())
             print(json.dumps({"book": a.book, "entries": len(edition["entries"]), "chapters": len(edition["chapters"]),
                               "babs": sum(1 for c in edition["chapters"] if c["parentId"]), "directlyUnderKitab": sum(1 for x in edition["entries"] if "-b-" not in x["chapterId"]),
                               "valid": True, "written": bool(not a.validate_only)}))
