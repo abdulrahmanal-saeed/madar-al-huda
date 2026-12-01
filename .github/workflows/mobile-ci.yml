@@ -60,7 +60,7 @@ jobs:
 
       - name: SunnahSource import adapter (invented server, no key, no network)
         working-directory: docs/content/hadith/sunnahsource
-        run: python3 -m unittest -v test_sunnahsource
+        run: python3 -m unittest -v test_sunnahsource test_make_import_pack
 
       - name: No real religious content in the public repository
         run: |
@@ -111,6 +111,7 @@ jobs:
           php hosting/tests/hadith_multibook_test.php
           php hosting/tests/hadith_merge_test.php
           php hosting/tests/hadith_quran_test.php
+          php hosting/tests/hadith_bulk_import_test.php
           php hosting/tests/hadith_matcher_e2e_test.php
           php hosting/tests/hadith_scale_test.php
           php -l hosting/fiqh-stage.php

@@ -84,6 +84,17 @@ Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihi
 
 **Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
 
+## Production draft import tooling (2026-12-01, after #140)
+| Check | Result |
+|---|---|
+| #140 merged; CI on main | green (5 checks) |
+| Why a CLI | the dashboard takes 200 items per request, the MCP connector 200 items and 256 KiB (and 300 calls an hour): 329 files could not be sent by either |
+| `make_import_pack.py` on the real runs | 329 files, 17 books, 48,300 hadith records; SHA-256 of every file checked against its manifest; latest run per book; Hisn refused |
+| `hadith-bulk-import.php` on the real pack, simulated empty production (3 sources) | `check` integrity ok; `sources` ok; `backup` ok (integrity ok, SHA-256 sidecar); `rehearse` 70 s, 63,997 items created, 0 errors, 0 conflicts, second pass 63,997 unchanged, 0 published, live database untouched; `commit` without a name refused, with a name and backup and rehearsal 50 s, drafts only; `verify` green |
+| `hadith_bulk_import_test.php` | pass: sources must be registered first and match the pack; a changed file, a damaged backup, a missing rehearsal or name are refused; drafts only and named after the owner; a second import changes nothing; Hisn flagged |
+| `test_make_import_pack.py` | 3 pass |
+| Not possible from this session | any step on the real production database (no credentials): backup, source registration, rehearsal, commit |
+
 ## Real-data import test (2026-12-01, after the owner's approval of storage and redistribution)
 The 15 new books were built from the private SunnahSource download with `prepare_import.py` (strict HadeethEnc matching, SHA-256 verified run per book, ids kept from the registry) and imported through preview and commit into an **isolated temporary database** together with the REAL drafts of Al-Nawawi's Forty and Riyad as-Salihin.
 | Check | Result |
