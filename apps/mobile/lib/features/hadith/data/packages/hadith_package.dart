@@ -8,6 +8,7 @@
 library;
 
 import '../../domain/hadith_records.dart';
+import '../../domain/quran_verse_counts.dart';
 
 const hadithPackageSchemaVersion = 1;
 
@@ -66,6 +67,9 @@ List<HadithQuranRef> _quranRefs(Object? value, String where) {
         }
         if (surah < 1 || surah > 114 || from < 1 || to < from) {
           _fail('$where[$i]: out of range');
+        }
+        if (to > verseCountOf(surah)) {
+          _fail('$where[$i]: surah $surah has ${verseCountOf(surah)} verses');
         }
         return HadithQuranRef(surah: surah, from: from, to: to);
       }(),
