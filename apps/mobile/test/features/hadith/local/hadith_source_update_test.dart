@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_content_store.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
-import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
 
 import 'fixtures.dart';
 
