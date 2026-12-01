@@ -387,23 +387,30 @@ function hadithProtectedChanges(array $old, array $new, array $sources, bool $ne
     $newSources = hadithFieldSources($new);
     $errors = [];
     // Filling in what is still empty completes a record; it does not modify anything the source published.
-    $blank = static fn (mixed ...$values): bool => array_reduce($values, static fn (bool $all, mixed $v): bool => $all
-        && (is_array($v) ? trim(implode('', array_map('strval', array_filter($v, 'is_scalar')))) === '' : trim((string) $v) === ''), true);
     $check = static function (string $label, ?string $oldSource, ?string $newSource, bool $same, bool $oldEmpty = false) use ($locked, $newSourceVersion, &$errors): void {
         if ($same || $oldEmpty) return;
         if ($locked($oldSource) || $locked($newSource)) {
             if (!$newSourceVersion) $errors[] = $label . ' is imported from a source that forbids modification; change it only by importing the source\'s newer version';
         }
     };
-    $check('text', $oldSources['text'], $newSources['text'],
-        ($old['text']['ar'] ?? '') === ($new['text']['ar'] ?? '') && ($old['intro']['ar'] ?? '') === ($new['intro']['ar'] ?? '')
-        && ($old['narrator'] ?? null) === ($new['narrator'] ?? null) && ($old['isnad'] ?? '') === ($new['isnad'] ?? ''),
-        $blank($old['text']['ar'] ?? '', $old['intro']['ar'] ?? '', $old['narrator']['ar'] ?? '', $old['isnad'] ?? ''));
-    $check('translation', $oldSources['translation'], $newSources['translation'],
-        ($old['text']['en'] ?? '') === ($new['text']['en'] ?? '') && ($old['intro']['en'] ?? '') === ($new['intro']['en'] ?? ''),
-        $blank($old['text']['en'] ?? '', $old['intro']['en'] ?? ''));
-    $check('explanation', $oldSources['explanation'], $newSources['explanation'],
-        ($old['explanation'] ?? null) === ($new['explanation'] ?? null), $blank($old['explanation']['ar'] ?? '', $old['explanation']['en'] ?? ''));
+    // Every independent field is judged on its own, against the source that stands behind it: a protected value that exists must not change
+    // (and must not be blanked), but a field that is still empty may be completed, whatever its neighbours hold. Adding a narrator or an isnad
+    // to a record whose Arabic text is already there is completing it, not modifying the text.
+    // Values are compared LITERALLY (===): a leading or trailing space or line break in protected wording is a change like any other.
+    // trim() only decides whether the OLD field counts as empty (so a field holding nothing but whitespace may be completed).
+    $text = static fn (array $record, string $group, string $key): string => (string) (($record[$group] ?? [])[$key] ?? '');
+    $independent = [
+        ['text', 'text.ar', 'text', 'ar'], ['text', 'intro.ar', 'intro', 'ar'],
+        ['text', 'narrator.ar', 'narrator', 'ar'], ['text', 'narrator.en', 'narrator', 'en'], ['text', 'narrator.id', 'narrator', 'id'],
+        ['translation', 'text.en', 'text', 'en'], ['translation', 'intro.en', 'intro', 'en'],
+        ['explanation', 'explanation.ar', 'explanation', 'ar'], ['explanation', 'explanation.en', 'explanation', 'en'],
+    ];
+    foreach ($independent as [$part, , $group, $key]) {
+        $before = $text($old, $group, $key);
+        $after = $text($new, $group, $key);
+        $check($part, $oldSources[$part], $newSources[$part], $before === $after, trim($before) === '');
+    }
+    $check('text', $oldSources['text'], $newSources['text'], (string) ($old['isnad'] ?? '') === (string) ($new['isnad'] ?? ''), trim((string) ($old['isnad'] ?? '')) === '');
     foreach (['benefits' => 'benefits', 'words' => 'word meanings'] as $key => $label) {
         $oldRows = $old[$key] ?? [];
         $newRows = $new[$key] ?? [];

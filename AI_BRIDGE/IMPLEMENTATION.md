@@ -1,5 +1,8 @@
 # Implementation log
 
+## 2026-12-01 — Protected fields judged field by field (P05H-21)
+- ChatGPT, managing the Forty through MCP, found that adding a narrator to an empty `narrator` field was refused by `hadithProtectedChanges` (text, introduction, narrator and isnad were one block). Fixed: every independent field is judged against its own source; empty fields may be completed, existing protected values may not change or be blanked. Tests added (storage rule, importer, MCP, dashboard save). No source rights and no production data were changed. **The fix reaches production only after the PR is merged and the admin deploy runs.**
+
 ## 2026-12-01 — Final engineering closure and content handoff (P05H-17, P05H-18)
 - **Merge integrity (#132):** each value is compared and restated by its own source (the translation by the translation source); the version label belongs to the text source; older versions never replace; download dates are not versions; explicit updates tested.
 - **Permanent identity (#131, #139):** `recordKey` = the source's record id decides the stable id; displayed numbers are frozen in `ids.json` (`records`); `--ids` is mandatory for a book built before (match_book and the edition command); Nawawi and Riyad keep their ids.
