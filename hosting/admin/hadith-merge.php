@@ -16,7 +16,8 @@ declare(strict_types=1);
  *     mixed into content that another source wrote;
  *   - a source version counts as NEWER only when it can be shown to be (comparable and larger); merely being
  *     different proves nothing, and an older version is never applied;
- *   - editorial notes are never touched by an import;
+ *   - editorial notes: only an explicit `update` may fill an EMPTY one (per language); a stored note is never replaced or deleted, and a
+ *     general `upsert` never writes one; whatever is not applied is reported;
  *   - links to books (entries) are merged by identity (book, edition, number), see hadithMergeEntries().
  */
 
@@ -138,13 +139,14 @@ function hadithBlank(mixed $value): bool
  * @param array<string, mixed> $new normalised incoming body
  * @param array<string, array<string, mixed>> $sources source records by id
  * @param string $operation create|update|upsert
- * @return array{record: array<string, mixed>, conflicts: list<string>, blocking: list<string>, notes: list<string>}
+ * @return array{record: array<string, mixed>, conflicts: list<string>, blocking: list<string>, notes: list<string>, ignored: list<string>}
  */
 function hadithMergeRecord(array $old, array $new, array $sources, string $operation): array
 {
     $conflicts = [];
     $blocking = [];
     $notes = [];
+    $ignored = [];
     $explicit = $operation === 'update';
     $oldSource = $old['sources'] ?? [];
     $newSource = $new['sources'] ?? [];
@@ -242,8 +244,26 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
         if (trim($oldIsnad) === '' || ($sameText && $mayRestate($newSource['text'] ?? null))) $out['isnad'] = $newIsnad;
         else $conflicts[] = 'isnad: stored value kept';
     }
-    // Editorial notes belong to editors; an import never touches them.
-    $out['editorNote'] = $old['editorNote'] ?? $new['editorNote'];
+    // Editorial notes belong to editors. An explicit `update` (a person's intent, previewed and approved like any batch) may FILL an empty
+    // note, per language; nothing else ever writes one: a general `upsert` never does, and a stored note is never replaced or deleted. What
+    // is not applied is reported (warning and `ignored`), never passed off as "unchanged".
+    foreach (['ar', 'en'] as $language) {
+        $stored = (string) ($old['editorNote'][$language] ?? '');
+        $given = (string) ($new['editorNote'][$language] ?? '');
+        $out['editorNote'][$language] = $stored;
+        if (trim($given) === '' || $given === $stored) continue;
+        $name = 'editorNote.' . $language;
+        if (trim($stored) !== '') {
+            $conflicts[] = $name . ': the stored editorial note was kept; an import never replaces or deletes a note (edit it in the dashboard)';
+            $ignored[] = $name;
+        } elseif ($explicit) {
+            $out['editorNote'][$language] = $given;
+            $notes[] = $name . ': empty note filled by this update';
+        } else {
+            $notes[] = $name . ': ignored; a general import (upsert) never writes editorial notes. Send an explicit "update" with expectedRevision to fill an empty note';
+            $ignored[] = $name;
+        }
+    }
 
     // Which source stands behind each part: filled when missing, never swapped.
     foreach (['text', 'translation', 'explanation'] as $part) {
@@ -299,5 +319,5 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
     $entries = hadithMergeEntries($old, $new['entries'] ?? [], $explicit);
     foreach ($entries['conflicts'] as $c) $conflicts[] = $c;
     $out['entries'] = $entries['entries'];
-    return ['record' => $out, 'conflicts' => array_values(array_unique($conflicts)), 'blocking' => array_values(array_unique($blocking)), 'notes' => $notes];
+    return ['record' => $out, 'conflicts' => array_values(array_unique($conflicts)), 'blocking' => array_values(array_unique($blocking)), 'notes' => $notes, 'ignored' => $ignored];
 }

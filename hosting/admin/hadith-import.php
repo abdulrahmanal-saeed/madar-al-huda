@@ -39,6 +39,7 @@ function hadithImportContract(): array
             'Imported wording from a source that forbids modification is kept verbatim; it can change only by importing the source\'s newer sourceVersion.',
             'A hadith may appear in several books through entries; each entry keeps that book\'s own number and wording. Similar wording is never merged.',
             'Sources and licences are managed by the owner in the dashboard; reference them by id in sources.* and sourceId.',
+            'Editorial notes (editorNote.ar / editorNote.en): an explicit update, with expectedRevision, fills an EMPTY note only; a stored note is never replaced or deleted, and a general upsert never writes one. What is not applied is listed in the preview (warnings, ignored), never reported as plain unchanged.',
         ],
     ];
 }
@@ -145,6 +146,8 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                             $result['conflicts'] = $merge['conflicts'];
                             foreach ($merge['conflicts'] as $conflict) $result['warnings'][] = 'conflict: ' . $conflict;
                             foreach ($merge['notes'] as $note) $result['warnings'][] = $note;
+                            // Edits that were NOT applied (an editorial note an import may not write) are named, so they are never mistaken for "unchanged".
+                            if ($merge['ignored'] !== []) $result['ignored'] = $merge['ignored'];
                         }
                         // Only the same source speaking again with a newer version may change protected wording.
                         $newVersion = ($old['sources']['text'] ?? null) !== null && ($old['sources']['text'] ?? null) === ($incoming['sources']['text'] ?? null)
