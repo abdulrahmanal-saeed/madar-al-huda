@@ -309,7 +309,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('city-292223')));
     await tester.pumpAndSettle();
-    expect(find.textContaining(l10n.nextPrayer), findsOneWidget);
+    // The ring says «Next prayer», or «Iqama at» during the minutes between an adhan and its iqama (the screen then also lists the
+    // iqama rows): either proves the city feeds the card, and the test must not depend on the time of day it runs.
+    final next = find.textContaining(l10n.nextPrayer).evaluate().length;
+    final iqama = find
+        .textContaining(l10n.iqamaAt('').trim())
+        .evaluate()
+        .length;
+    expect(next == 1 || (next == 0 && iqama >= 1), isTrue);
     expect(
       store.getString(WorshipLocationController.placeKey),
       contains('Asia/Dubai'),
