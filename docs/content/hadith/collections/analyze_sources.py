@@ -116,38 +116,54 @@ def mentions(ar, en, names):
 
 
 def book_report(book, general, ar, en):
+    extraction = None
+    if book.get("extractionReport"):
+        path = Path(__file__).resolve().parent / book["extractionReport"]
+        if path.exists():
+            extraction = json.loads(path.read_text(encoding="utf-8"))
     named = mentions(ar, en, book["names"])
     # For Qudsi: records whose own fields call them Qudsi, plus narrations that
     # open with a divine-speech formula. Candidates for a reviewer, nothing more.
     divine = sorted(set(general["divineSpeechFormula"]) | set(named)) if book["id"] == "qudsi" else []
     agreed = general["agreedUpon"] if book["id"] == "sahihayn-selected" else []
+    importable = extraction is not None
+    h = extraction["hadiths"] if extraction else {}
     return {
         "book": book["id"],
         "title": book["title"],
-        "referenceEdition": None,
+        "referenceEdition": extraction["source"]["url"] if extraction else None,
         "expectedCount": None,
-        "importable": False,
+        "importable": importable,
+        "extraction": ({"report": book["extractionReport"], "hadiths": h["extracted"], "chapters": extraction["structure"]["chapters"],
+                        "mainBookHeadings": extraction["structure"]["mainBookHeadings"], "arabicText": h["arabicText"],
+                        "englishTranslation": h["englishTranslation"]} if extraction else None),
         "counts": {
             "expectedPerReferenceEdition": None,
-            "available": 0,
+            "available": h.get("extracted", 0),
             "matchedToEditionText": 0,
-            "needMatching": 0,
+            "needMatching": extraction["shared"]["candidatesInHadeethEncNotLinked"] if extraction else 0,
             "missing": None,
-            "candidatesNotMatched": len(divine) or len(agreed),
+            "candidatesNotMatched": len(divine) or len(agreed) or (extraction["shared"]["candidatesInHadeethEncNotLinked"] if extraction else 0),
             "recordsThatNameTheBook": len(named),
         },
-        "coverage": {"arabicText": 0, "englishTranslation": 0, "explanationAndBenefits": 0,
-                     "wordMeanings": 0, "takhrijGradeNarrator": 0},
+        "coverage": {"arabicText": h.get("arabicText", 0), "englishTranslation": h.get("englishTranslation", 0),
+                     "explanationAndBenefits": h.get("withBenefitsOrGuidance", 0), "wordMeanings": h.get("withWordMeanings", 0),
+                     "takhrijGradeNarrator": h.get("takhrijArabic", 0)},
         "candidateIds": divine or agreed,
         "recordsThatNameTheBook": named,
         "needs": book["needs"],
         "sources": book["sources"],
         "review": {"scholarly": "not started", "language": "not started"},
-        "blockers": blockers(book, named, divine, agreed),
+        "blockers": blockers(book, named, divine, agreed, extraction),
     }
 
 
-def blockers(book, named, divine, agreed):
+def blockers(book, named, divine, agreed, extraction=None):
+    if extraction is not None:
+        return ["Drafts only: the scholarly and language review has not started.",
+                "The encyclopedia's approval scope has open questions (B-RS-1) and its correspondence must be filed privately.",
+                "The site's own numbering has four numbers absent from its Arabic text, and nine hadiths have no English counterpart: see the report.",
+                "HadeethEnc candidates and repeated narrations are listed for a reviewer and not linked or grouped."]
     out = [
         "No reference edition has been chosen. The owner and the reviewer must name the edition (publisher, editor, numbering) first.",
         "HadeethEnc's files have no book, chapter or number columns, so the book's order, chapters and numbering cannot be taken from them.",
@@ -200,6 +216,14 @@ def md_general(general, ar, en):
 def md_book(rep):
     c = rep["counts"]
     t = rep["title"]
+    if rep.get("extraction"):
+        x = rep["extraction"]
+        return "\n".join([
+            f"# {t['ar']} — {t['en']}: coverage report", "",
+            f"**Status:** extracted from the encyclopedia as **drafts**: {x['hadiths']} hadiths in {x['chapters']} chapters under {x['mainBookHeadings']} main-book headings; Arabic text {x['arabicText']}, English translation {x['englishTranslation']}. Nothing is approved or published.", "",
+            f"Full report (structure, numbering, alignment, sharing, review): [{x['report']}]({x['report'].replace('.json', '.md')}).", "",
+            "## Sources and licences"] + [f"- **{s['name']}**: {s['status']} — {s['why']}" for s in rep["sources"]] + ["", "## Blockers"] + [f"- {b}" for b in rep["blockers"]] + [
+            "", "## Review", "Scholarly review: not started. Language review: not started.", ""])
     lines = [
         f"# {t['ar']} — {t['en']}: coverage report",
         "",
@@ -259,7 +283,7 @@ def main(argv):
         rep = book_report(book, general, ar, en)
         (out / f"coverage_{book['id']}.json").write_text(json.dumps({"files": meta, **rep}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         (out / f"coverage_{book['id']}.md").write_text(md_book(rep), encoding="utf-8")
-        summary.append(f"| [{book['title']['ar']} — {book['title']['en']}](coverage_{book['id']}.md) | no | 0 | {rep['counts']['candidatesNotMatched']} | no edition and no structured authorized source |")
+        summary.append(f"| [{book['title']['ar']} — {book['title']['en']}](coverage_{book['id']}.md) | {'drafts, not published' if rep['importable'] else 'no'} | {rep['counts']['available']} | {rep['counts']['candidatesNotMatched']} | {'review pending' if rep['importable'] else 'no edition and no structured authorized source'} |")
     summary += ["", "See [structure_analysis.md](structure_analysis.md) for what HadeethEnc's files contain.", ""]
     (out / "coverage_summary.md").write_text("\n".join(summary), encoding="utf-8")
     print(f"wrote reports for {len(books)} books to {out}")
