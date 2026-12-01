@@ -16,38 +16,46 @@
     "ar": "رياض الصالحين",
     "en": "Riyad as-Salihin"
   },
-  "referenceEdition": null,
+  "referenceEdition": "https://riyadh.islamenc.com/ar",
   "expectedCount": null,
-  "importable": false,
+  "importable": true,
+  "extraction": {
+    "report": "../riyad/coverage_riyad-as-salihin.json",
+    "hadiths": 1892,
+    "chapters": 372,
+    "mainBookHeadings": 13,
+    "arabicText": 1892,
+    "englishTranslation": 1875
+  },
   "counts": {
     "expectedPerReferenceEdition": null,
-    "available": 0,
+    "available": 1892,
     "matchedToEditionText": 0,
-    "needMatching": 0,
+    "needMatching": 35,
     "missing": null,
-    "candidatesNotMatched": 0,
+    "candidatesNotMatched": 35,
     "recordsThatNameTheBook": 0
   },
   "coverage": {
-    "arabicText": 0,
-    "englishTranslation": 0,
-    "explanationAndBenefits": 0,
-    "wordMeanings": 0,
-    "takhrijGradeNarrator": 0
+    "arabicText": 1892,
+    "englishTranslation": 1875,
+    "explanationAndBenefits": 1883,
+    "wordMeanings": 699,
+    "takhrijGradeNarrator": 1410
   },
   "candidateIds": [],
   "recordsThatNameTheBook": [],
-  "needs": "chapters and numbering of a named printed edition, with the text of each hadith in that edition",
+  "needs": "chapters and numbering of a named printed edition, with the text of each hadith in that edition (the encyclopedia's own numbering is used for the extraction)",
   "sources": [
     {
-      "name": "riyadh.islamenc.com (IslamHouse)",
-      "status": "blocked",
-      "why": "no published terms; see docs/hadith/SOURCES_AND_LICENSES.md. Not used, as instructed."
+      "name": "Riyad as-Salihin Encyclopedia (riyadh.islamenc.com, IslamHouse)",
+      "status": "approved",
+      "why": "management's approval reported by the owner (2026-12-01); extracted into private storage as drafts: see docs/content/hadith/riyad/coverage_riyad-as-salihin.md"
     },
     {
       "name": "HadeethEnc",
       "status": "approved-but-unstructured",
-      "why": "topic-based entries; no book, chapter or number"
+      "why": "topic-based entries; 35 records are candidates for a reviewer, none is linked"
     }
   ],
   "review": {
@@ -55,10 +63,9 @@
     "language": "not started"
   },
   "blockers": [
-    "No reference edition has been chosen. The owner and the reviewer must name the edition (publisher, editor, numbering) first.",
-    "HadeethEnc's files have no book, chapter or number columns, so the book's order, chapters and numbering cannot be taken from them.",
-    "No authorized source with the book's structure and text is available to this project yet.",
-    "None of HadeethEnc's records names this book, so there is no basis to link any record to it.",
-    "The independent Riyad as-Salihin encyclopedia (riyadh.islamenc.com) has no published terms and is not used."
+    "Drafts only: the scholarly and language review has not started.",
+    "The encyclopedia's approval scope has open questions (B-RS-1) and its correspondence must be filed privately.",
+    "The site's own numbering has four numbers absent from its Arabic text, and nine hadiths have no English counterpart: see the report.",
+    "HadeethEnc candidates and repeated narrations are listed for a reviewer and not linked or grouped."
   ]
 }

@@ -54,6 +54,10 @@ jobs:
           python3 -m unittest -v test_match_book
           python3 check_quran_verse_tables.py
 
+      - name: Riyad as-Salihin extraction engine (invented pages only)
+        working-directory: docs/content/hadith/riyad
+        run: python3 -m unittest -v test_riyad
+
       - name: No real religious content in the public repository
         run: |
           python3 tool/check_private_content.py

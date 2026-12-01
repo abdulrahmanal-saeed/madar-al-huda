@@ -15,7 +15,7 @@ This register records what each source's own published terms say. It is **not** 
 | Source | Content | Status | Import allowed now |
 |---|---|---|---|
 | HadeethEnc (موسوعة الأحاديث النبوية) | Hadith text, translations, explanation, benefits, word meanings, grade, takhrij | **Approved** (2026-11-30, owner-reported written approval) | Yes: unmodified, with the publisher and version named, as drafts that need scholarly review before publication. |
-| Riyad as-Salihin Encyclopedia (riyadh.islamenc.com) | Riyad as-Salihin text, chapters, explanation | **Blocked** | No |
+| Riyad as-Salihin Encyclopedia (riyadh.islamenc.com) | Riyad as-Salihin text, chapters, explanation, guidance, benefits (Arabic and English) | **Approved** (2026-12-01, owner-reported; scope questions open) | Yes, extracted from the official site into private storage, as drafts needing review. |
 | Sunnah.com | Collections, numbering, English translations | **Not evaluated** (API needs a key and acceptance of terms; see `P03-01`; its terms page returned HTTP 403 from the build environment on 2026-11-30, so it could not be read) | No |
 | الدرر السنية (dorar.net) | Gradings index, takhrij | **Not evaluated** (its pages returned HTTP 403 from the build environment on 2026-11-30) | No |
 | المكتبة الشاملة (shamela.ws) | Classical books | **Not evaluated** | No |
@@ -84,17 +84,17 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 
 | Field | Value |
 |---|---|
-| Official URL | https://riyadh.islamenc.com/ar |
-| Rights holder | Footer: "By IslamHouse.com - IslamEnc.com". No copyright statement. |
-| Content type | Chapter index (372 chapters seen), hadith text, explanation and translations. |
-| Licence / terms | **None published** on the site; no terms link in the footer. |
-| Local storage / redistribution / modification | Unknown |
-| Data version | Unknown |
-| Verified on | 2026-11-30 |
-| Status | **Blocked** |
-| Restrictions | Do not import or link content until IslamHouse/IslamEnc publishes or confirms terms in writing. The book structure (کتب وأبواب) may be modelled generically; no text is copied. |
-
----
+| Official URLs | https://riyadh.islamenc.com/ar · https://riyadh.islamenc.com/en (first chapter: `/ar/page/5`) |
+| Title of the work | «رَوْحٌ وَرَيَاحِينُ شَرْح رِيَاضِ الصَّالحِينَ» / "Rawh wa Rayāhīn Sharh Riyād Al-Sālihīn": Riyad as-Salihin with an explanation of unfamiliar words, guidance and benefits |
+| Rights holder | Footer: "By IslamHouse.com - IslamEnc.com". No copyright statement on the pages. The commentary's authors and any editor are **not named** in the pages that were read. |
+| Published terms | none on the site (`robots.txt` allows everything) |
+| **Written approval** | **Approved (owner-reported, 2026-12-01).** The owner reported that the encyclopedia's management approved the requested use and that data may be taken directly from the official site within the approval, so a database file is not required. |
+| Scope used by the tools | Reading the official pages (Arabic and English) politely and storing the extracted text in **private** storage for offline use inside the free Madar Al-Huda app, shown unmodified with the encyclopedia credited and the snapshot date recorded. |
+| Evidence | The correspondence is held by the owner and is **not in this repository**. Its date, sender and exact wording were not seen by the assistant that prepared this change. The owner files it privately and records date, sender and scope here (`P05H-04g`). If it limits languages, fields, versions or duration, this register and the tools must be narrowed to match. |
+| Open scope questions (`B-RS-1`) | whether the approval covers (a) publishing extracted files in a public repository (assumed **no**: files stay private, as for HadeethEnc), (b) re-extraction after the site changes, (c) the English text and the explanation/guidance/benefits as well as the hadith text, (d) any required credit wording. Until answered, every part is treated as `redistribution: allowed` (in the app only) and `modification: forbidden`. |
+| Data version | The site publishes none. Each extraction records a snapshot: the date and the SHA-256 of every page fetched. |
+| Status | **Approved for the use above; imported content is draft only** |
+| Conduct of the extraction | One request at a time at least 1.5 s apart, an identifying User-Agent, `robots.txt` obeyed, timeouts and back-off, and a hard stop on HTTP 401/403/429/451 with no attempt to get around a restriction. Pages are kept byte for byte in private storage. |
 
 ## Sunnah.com
 

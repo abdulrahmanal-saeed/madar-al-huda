@@ -1,0 +1,17 @@
+{
+  "note": "Facts about the source and how it is used. No hadith wording. 'not stated by the source' means the pages that were read do not say; it is never guessed.",
+  "sourceId": "riyad-islamenc",
+  "name": {"ar": "موسوعة رياض الصالحين (رَوْحٌ وَرَيَاحِينُ شَرْح رِيَاضِ الصَّالحِينَ) — IslamHouse", "en": "Riyad as-Salihin Encyclopedia (Rawh wa Rayahin) — IslamHouse"},
+  "credit": {"ar": "موسوعة رياض الصالحين (riyadh.islamenc.com) — IslamHouse.com", "en": "Riyad as-Salihin Encyclopedia (riyadh.islamenc.com) — IslamHouse.com"},
+  "author": "الإمام يحيى بن شرف النووي (631–676 هـ) مصنف رياض الصالحين؛ الشرح والفوائد والهدايات من إعداد القائمين على الموسوعة (الاسم غير مذكور في الصفحات المقروءة)",
+  "editor": "not stated by the source",
+  "publisher": "IslamHouse.com / IslamEnc.com",
+  "edition": "النسخة الإلكترونية على riyadh.islamenc.com (روح وريحان شرح رياض الصالحين)",
+  "year": "not stated by the source",
+  "numbering": "ترقيم متصل للأحاديث في الكتاب كله؛ يظهر في كل باب بصيغة «رقم داخل الباب/الرقم العام»",
+  "url": "https://riyadh.islamenc.com/ar",
+  "licence": "موافقة إدارة الموسوعة على الاستخدام المطلوب (الحفظ دون إنترنت داخل التطبيق المجاني) كما أبلغ بها المالك؛ الإثبات محفوظ خارج المستودع العام. النطاق الدقيق مسجل في docs/hadith/SOURCES_AND_LICENSES.md",
+  "dataVersion": "snapshot of the site (the site publishes no version number)",
+  "redistribution": "allowed",
+  "modification": "forbidden"
+}

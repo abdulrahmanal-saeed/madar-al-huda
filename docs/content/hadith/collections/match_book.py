@@ -384,6 +384,13 @@ def build_records(ed, ar, en, prior=None, notes=None):
         notes["renumbered"], notes["entries"] = renumbered, entries_in_order
     for entry in sorted(ed["entries"], key=lambda e: e["order"]):
         status, hid, reasons = compare(entry, rows, index_strict, index_format, index_search)
+        if status == MISSING and entry.get("matchText"):
+            # The edition's text adds the narrator and the takhrij around the quoted words. The quoted
+            # words alone can show a candidate, never a link: a reviewer decides if it is the same narration.
+            probe = dict(entry, text=entry["matchText"])
+            probe_status, probe_id, _ = compare(probe, rows, index_strict, index_format, index_search)
+            if probe_status in (EXACT, FORMATTING) and probe_id:
+                status, hid, reasons = REVIEW, probe_id, ["the quoted words equal a HadeethEnc record; the edition adds more around them, so a reviewer confirms it is the same narration"]
         supplement = None
         if status == EXACT:
             diffs = metadata_differs(entry, rows[hid], en_rows.get(hid, {}))
@@ -459,14 +466,25 @@ def build_records(ed, ar, en, prior=None, notes=None):
                      "sourceId": prov.get("gradings", {}).get("sourceId", text_src)} for g in first.get("gradings", [])]
         if a and not gradings and (clean(a.get("grade")) or clean(b.get("grade"))):
             gradings = [{"grade": {"ar": clean(a.get("grade")), "en": clean(b.get("grade"))}, "sourceId": "hadeethenc"}]
+        # Several appearances of one narration: every appearance's own benefits and words are kept (union, in order).
+        def union(field):
+            seen_items, merged_items = set(), []
+            for appearance in group["entries"]:
+                for item in appearance.get(field, []):
+                    key = json.dumps(item, sort_keys=True, ensure_ascii=False)
+                    if key not in seen_items:
+                        seen_items.add(key)
+                        merged_items.append(item)
+            return merged_items
+
         benefits = [{"text": {"ar": clean(x.get("ar")), "en": clean(x.get("en"))}, "sourceId": prov.get("benefits", {}).get("sourceId", text_src)}
-                    for x in first.get("benefits", [])]
+                    for x in union("benefits")]
         if a and not benefits:
             # One item per line and per language: equal counts do not prove the lines correspond.
             benefits = ([{"text": {"ar": x, "en": ""}, "sourceId": "hadeethenc"} for x in lines(a.get("benefits"))]
                         + [{"text": {"ar": "", "en": y}, "sourceId": "hadeethenc"} for y in lines(b.get("benefits"))])
         words = [{"word": w["word"], "meaning": {"ar": clean(w.get("meaning", {}).get("ar")), "en": clean(w.get("meaning", {}).get("en"))},
-                  "sourceId": prov.get("explanation", {}).get("sourceId", text_src)} for w in first.get("words", [])]
+                  "sourceId": prov.get("explanation", {}).get("sourceId", text_src)} for w in union("words")]
         if a and not words:
             for line in lines(a.get("word_meanings")):
                 head, sep, tail = line.partition(":")
@@ -493,6 +511,9 @@ def build_records(ed, ar, en, prior=None, notes=None):
                                   "en": clean(e.get("translation")) if clean(e.get("translation")) and strict_key(clean(e.get("translation"))) != strict_key(text_en) else ""}}
                         for e in group["entries"]],
         }
+        note = next((e["editorNote"] for e in group["entries"] if e.get("editorNote")), None)
+        if note:
+            record["editorNote"] = {"ar": clean(note.get("ar")), "en": clean(note.get("en"))}
         if not record["narrator"]["id"]:
             del record["narrator"]["id"]
             record["narrator"]["id"] = None
@@ -528,6 +549,7 @@ def chapter_items(ed):
 
 
 def source_records(ed):
+    """One source record per source id. Parts with identical facts are listed together, so the notes stay short."""
     out = {}
     for part, row in ed["provenance"].items():
         sid = row["sourceId"]
@@ -535,11 +557,13 @@ def source_records(ed):
         entry = out.setdefault(sid, {"id": sid, "name": row.get("name") or {"ar": sid, "en": sid}, "publisher": row["publisher"],
                                      "url": row["url"], "license": row["licence"], "version": row["dataVersion"],
                                      "redistribution": row["redistribution"], "modification": row["modification"],
-                                     "credit": row.get("credit") or row.get("name") or {"ar": sid, "en": sid}, "notes": "", "parts": []})
-        entry["parts"].append(part)
-        entry["notes"] += (("\n" if entry["notes"] else "") + f"[{part}] " + notes)
+                                     "credit": row.get("credit") or row.get("name") or {"ar": sid, "en": sid}, "_groups": {}})
+        entry["_groups"].setdefault(notes, []).append(part)
     for entry in out.values():
-        entry["notes"] = entry["notes"] + "\nparts: " + ", ".join(entry.pop("parts"))
+        groups = entry.pop("_groups")
+        entry["notes"] = "\n".join(f"[{', '.join(parts)}] {notes}" for notes, parts in groups.items())
+        if len(entry["notes"]) > 1900:
+            raise EditionError(f"the provenance notes of source {entry['id']} are too long for a source record; shorten the values")
     return list(out.values())
 
 
@@ -618,6 +642,18 @@ def assert_no_wording(report_text: str, ed):
             raise EditionError("the report would contain edition wording; refusing to write it")
 
 
+def repeat_candidates(ed, key=None):
+    """Appearances whose QUOTED wording is identical but whose whole text differs (a different narrator formula,
+    variants or takhrij around the same words). They may be one narration repeated in another chapter, but only a
+    reviewer can say so: they are listed by number and never grouped automatically."""
+    groups = {}
+    for entry in ed["entries"]:
+        quoted = (key or strict_key)(entry.get("matchText", ""))
+        if quoted:
+            groups.setdefault(quoted, []).append(str(entry["number"]))
+    return [numbers for numbers in groups.values() if len(numbers) > 1]
+
+
 def coverage(ed, records, per_entry, ar, en):
     def n(pred):
         return sum(1 for r in records if pred(r))
@@ -635,6 +671,8 @@ def coverage(ed, records, per_entry, ar, en):
         "narrator": n(lambda r: r["narrator"]["ar"] or r["narrator"]["en"]), "isnad": n(lambda r: r["isnad"]),
         "chaptersWithIntro": sum(1 for c in ed["chapters"] if c.get("intro")),
         "chaptersWithQuranRefs": sum(1 for c in ed["chapters"] if c.get("quranRefs")),
+        "repeatCandidates": repeat_candidates(ed),
+        "repeatCandidatesIgnoringFormatting": repeat_candidates(ed, formatting_key),
         "matching": status,
         "notLinkedForReview": [{"number": p["number"], "status": p["status"], "candidateId": p["candidateId"]} for p in per_entry
                                if p["status"] in (FORMATTING, SIMILAR, REVIEW)],
