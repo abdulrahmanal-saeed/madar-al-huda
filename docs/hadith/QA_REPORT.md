@@ -84,6 +84,21 @@ Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihi
 
 **Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
 
+## Real-data import test (2026-12-01, after the owner's approval of storage and redistribution)
+The 15 new books were built from the private SunnahSource download with `prepare_import.py` (strict HadeethEnc matching, SHA-256 verified run per book, ids kept from the registry) and imported through preview and commit into an **isolated temporary database** together with the REAL drafts of Al-Nawawi's Forty and Riyad as-Salihin.
+| Check | Result |
+|---|---|
+| Size | **48,300 hadiths in 17 books** (the 15 new books hold 46,366 records / 46,399 appearances; a narration repeated in a book is one record with several appearances) |
+| Time | new books 43.1 s (0.93 ms per hadith); unchanged re-import 36.0 s; coverage 2.0 s; database file 239 MB |
+| Chapters and links | every chapter and every appearance imported once, per book |
+| Previous content | every stored Nawawi and Riyad record is byte-identical after the import |
+| Duplicates | no book duplicated; one Nawawi and one Riyad book |
+| Re-import | nothing created or updated, no conflict, no error |
+| Stable ids | 46,399 kept, 0 changed on a rebuild; numbers already shown kept |
+| HadeethEnc strict matching | exact 0 for every new book (a few formatting-only candidates: Qudsi 1, Mishkat 2, Virtues 4+1); the sources word the texts differently, so nothing is linked automatically |
+**A real defect found by this test and fixed:** chapter ids (`k1`, …) were shared between books, so the second book silently took the first book's chapter over. Chapter ids now carry the book's id, and the importer refuses a chapter id that belongs to another book (test added). Also fixed: a version label counts as newer only when provably so (import), the report guard no longer mistakes a one-chapter book's title or a word such as "Introduction" for wording, and a book whose edition was built but never imported no longer blocks its first build.
+A time-of-day flake unrelated to this work (`navigation_test`: the prayer card shows the iqama label for some minutes after each adhan) failed CI on main-equivalent code during the Asr iqama window and passed outside it; it is recorded in `P05H-12`.
+
 ## Final closure (2026-12-01)
 | Check | Result |
 |---|---|

@@ -293,6 +293,25 @@ class Appearances(Base):
         self.assertTrue(record["stableId"].startswith("mh:"))
 
 
+class ReportGuard(Base):
+    def test_a_chapter_named_like_the_book_is_not_wording(self):
+        ed = edition(chapters=[{"id": "all", "title": {"ar": "كتاب", "en": "Test Book Title Long"}, "sortOrder": 1}],
+                     entries=[{"number": "1", "chapterId": "all", "order": 1, "text": "نص تجريبي طويل بما يكفي للمقارنة"}])
+        ed["book"]["title"]["en"] = "Test Book Title Long"
+        self.build(ed, ar=False)
+
+    def test_a_common_word_as_a_chapter_title_is_not_a_leak_but_a_whole_value_is(self):
+        ed = edition(chapters=[{"id": "intro", "title": {"ar": "مقدمة الكتاب", "en": "Introduction"}, "sortOrder": 1}],
+                     entries=[{"number": "1", "chapterId": "intro", "order": 1, "text": "نص تجريبي طويل بما يكفي للمقارنة"}])
+        mb.assert_no_wording('{"chaptersWithIntro": 0}', ed)
+        with self.assertRaises(mb.EditionError):
+            mb.assert_no_wording('{"title": "Introduction"}', ed)
+
+    def test_real_wording_in_a_report_is_still_refused(self):
+        with self.assertRaises(mb.EditionError):
+            mb.assert_no_wording("... نص تجريبي طويل بما يكفي للمقارنة ...", edition(entries=[{"number": "1", "chapterId": "c2", "order": 1, "text": "نص تجريبي طويل بما يكفي للمقارنة"}]))
+
+
 class ChapterOrder(Base):
     def test_children_may_reuse_the_numbers_of_other_chapters_but_top_level_may_not(self):
         chapters = [

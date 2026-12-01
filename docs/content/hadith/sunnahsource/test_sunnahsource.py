@@ -576,6 +576,13 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("SUNNAHSOURCE_TERMS_REF", r.stderr)
         self.assertFalse((self.out / "i").exists())
 
+    def test_chapter_ids_carry_their_book_so_two_books_never_share_one(self):
+        records = ss.normalise([invented_hadith(i) for i in range(1, 8)], "bulugh")
+        a, _ = ss.build_structure("book-a", records)
+        b, _ = ss.build_structure("book-b", records)
+        self.assertFalse({c["id"] for c in a} & {c["id"] for c in b})
+        self.assertTrue(all(c["id"].startswith("book-a-") for c in a))
+
     def test_cli_needs_an_instruction_for_a_full_download_and_the_terms_for_an_edition(self):
         keys = env()
         os.environ.update(keys)

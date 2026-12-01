@@ -168,12 +168,16 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
     //  - a newer text version may restate only what the text source itself wrote, never a part written by another source (a translation
     //    or explanation from elsewhere), whose version is not known here;
     //  - a part from another source is restated only by that same source when it allows modification, or by an explicit update.
-    $mayRestate = static function (?string $partSource) use ($sources, $newSource, $newer, $explicit, $sameText, $order): bool {
+    $mayRestate = static function (?string $partSource, bool $protectedField = true) use ($sources, $newSource, $newer, $explicit, $sameText, $order): bool {
         if ($partSource === null) return false;
         $isText = $partSource === ($newSource['text'] ?? null);
-        if ($explicit) return true;
-        if ($isText && $sameText && $order === 'older') return false;
+        $older = $isText && $sameText && $order === 'older';
         $source = $sources[$partSource] ?? null;
+        $locked = $source === null || ($source['modification'] ?? 'unknown') !== 'allowed';
+        // Wording a source forbids modifying is never restated from an older version, even by a person's explicit update; fields the storage does
+        // not protect (title, takhrij) may be.
+        if ($explicit) return !($older && $protectedField && $locked);
+        if ($older) return false;
         return ($isText && $newer) || ($source !== null && ($source['modification'] ?? 'unknown') === 'allowed');
     };
     $out = $old;
@@ -207,7 +211,7 @@ function hadithMergeRecord(array $old, array $new, array $sources, string $opera
             $sourcePart = $attributed ?? 'text';
             $partSource = $newSource[$sourcePart] ?? null;
             $same = ($oldSource[$sourcePart] ?? null) !== null && ($oldSource[$sourcePart] ?? null) === $partSource;
-            if ($same && $mayRestate($partSource)) {
+            if ($same && $mayRestate($partSource, in_array($field, ['text', 'intro', 'explanation'], true))) {
                 $out[$field][$language] = $b;
                 $notes[] = $field . '.' . $language . ' restated by the same source';
             } elseif ($field === 'text' && $language === 'ar') {

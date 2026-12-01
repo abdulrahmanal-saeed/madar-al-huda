@@ -18,6 +18,12 @@ foreach ($names as $name) {
     hcheck(!preg_match('/(^|_)(approve|publish|review|reject|archive|rollback|build|create|save|delete)(_|$)/', $name), $name . ' must not review or publish');
 }
 hcheck(in_array('hadith_get_coverage', array_column(agentTools('chat'), 'name'), true), 'registered with the connector');
+// The connector's own dispatcher (what tools/call reaches) routes all 13 tools to the hadith module and nothing else can reach it.
+$connector = array_values(array_filter(array_column(agentTools('chat'), 'name'), fn (string $n): bool => str_starts_with($n, 'hadith_')));
+sort($connector);
+hcheck($connector === $names, 'the connector lists exactly the 13 hadith tools: ' . count($connector));
+hcheck(isset(agentCall($db, $key, 'hadith_get_coverage', [])['hadiths']), 'agentCall reaches the hadith module');
+hcheck(isset(agentCall($db, $key, 'hadith_import_contract', [])['schemaVersion']), 'and the contract');
 hcheck(in_array('hadith_preview_import', array_column(agentTools('dashboard'), 'name'), true), 'registered in dashboard mode too');
 foreach (['hadith_approve', 'hadith_publish', 'hadith_review', 'hadith_create_source', 'hadith_build_packages', 'hadith_rollback'] as $tool) {
     hreject(fn () => $call($tool), 'Unknown hadith tool');

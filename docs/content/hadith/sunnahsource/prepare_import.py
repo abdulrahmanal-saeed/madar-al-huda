@@ -52,6 +52,9 @@ def main(argv) -> int:
         runs = sorted((a.import_dir / "runs" / c.NEW_BOOK_IDS[book]).glob("*/ids.json"))
         if runs:
             command += ["--ids", str(runs[-1].parent)]
+        else:
+            # An edition that never became a run has no ids to keep: its lock (written with the edition) must not block the first real build.
+            (a.ss / book / "edition.lock.json").unlink(missing_ok=True)
         code, out = run(command)
         if code:
             report[book] = {"error": out[-300:]}
@@ -63,6 +66,16 @@ def main(argv) -> int:
             build += ["--ids", str(runs[-1].parent)]
         code, out = run(build)
         report[book] = {"built": code == 0, "summary": (out.splitlines() or [""])[-1][:240]}
+        if code == 0:
+            # The files must be exactly what the manifest says, made from exactly these inputs (SHA-256), before anything uses them.
+            newest = sorted((a.import_dir / "runs" / c.NEW_BOOK_IDS[book]).iterdir())[-1]
+            vcode, vout = run([sys.executable, "-I", str(HERE.parent / "collections" / "match_book.py"), "verify", "--run-dir", str(newest), "--edition", str(edition),
+                               "--ar", str(a.he / "ar.csv"), "--en", str(a.he / "en.csv")])
+            report[book]["verified"] = vcode == 0
+            report[book]["run"] = newest.name
+            if vcode:
+                report[book]["built"] = False
+                report[book]["error"] = vout[-200:]
         print(f"{book}: {report[book]['summary'] if code == 0 else 'BUILD FAILED: ' + out[-200:]}")
     (a.import_dir / "prepare_report.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
     if a.skip_test or any("error" in v or not v.get("built") for v in report.values()):

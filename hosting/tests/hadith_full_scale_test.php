@@ -23,7 +23,10 @@ $t = microtime(true);
 $lap = static function () use (&$t): float { $d = microtime(true) - $t; $t = microtime(true); return $d; };
 
 $sourceSet = ['sunnahsource', 'hadeethenc', 'riyad-islamenc'];
-foreach ($sourceSet as $id) hadithSave($db, 'source', hsource($id, 'allowed', 'forbidden'), 0, 'user:1');
+$saveSource = static function (array $source) use ($db): void {
+    if (hadithItem($db, 'source', (string) $source['id']) === null) hadithSave($db, 'source', $source, 0, 'user:1');
+};
+if (!($real !== '' || getenv('MADAR_PRIVATE_RIYAD_RUN'))) foreach ($sourceSet as $id) $saveSource(hsource($id, 'allowed', 'forbidden'));
 
 /** Imports payload items in chunks of 200 (the limit) through preview and commit. Returns the summed summaries. */
 $importAll = static function (array $items) use ($db): array {
@@ -47,24 +50,42 @@ $hadith = static function (string $stable, string $book, string $chapter, string
 };
 
 // ---- What is already there ---------------------------------------------------------------------------------------------------
-$existing = [['kind' => 'book', 'operation' => 'upsert', 'record' => hbook('nawawi-40', ['sortOrder' => 1, 'expectedCount' => 42])],
-             ['kind' => 'chapter', 'operation' => 'upsert', 'record' => ['id' => 'nawawi-all', 'bookId' => 'nawawi-40', 'title' => ['ar' => 'الكل', 'en' => 'All'], 'sortOrder' => 1]],
-             ['kind' => 'book', 'operation' => 'upsert', 'record' => hbook('riyad-as-salihin', ['sortOrder' => 2, 'expectedCount' => 1896])],
-             ['kind' => 'chapter', 'operation' => 'upsert', 'record' => ['id' => 'riyad-all', 'bookId' => 'riyad-as-salihin', 'title' => ['ar' => 'الكل', 'en' => 'All'], 'sortOrder' => 1]]];
-for ($i = 1; $i <= 42; $i++) $existing[] = ['kind' => 'hadith', 'operation' => 'upsert', 'record' => $hadith('hadeethenc:' . (66510 + $i), 'nawawi-40', 'nawawi-all', (string) $i, $i, 'نص نووي ' . $i, 'Nawawi ' . $i, 'hadeethenc')];
-for ($i = 1; $i <= 1896; $i++) {
-    if (in_array($i, [1208, 1569, 1613, 1793], true)) continue;                       // absent from the encyclopedia, as in reality
-    $existing[] = ['kind' => 'hadith', 'operation' => 'upsert', 'record' => $hadith('mh:riyad-' . $i, 'riyad-as-salihin', 'riyad-all', (string) $i, $i, 'نص رياض ' . $i, 'Riyad ' . $i, 'riyad-islamenc')];
-}
-$r = $importAll($existing);
-hcheck($r['errors'] === [], 'the existing books import');
+// With MADAR_PRIVATE_RIYAD_RUN (a match_book run folder) the REAL drafts of Riyad as-Salihin and of Al-Nawawi's Forty (from the repository) are
+// loaded first; otherwise invented ones of the same size.
+$riyadRun = getenv('MADAR_PRIVATE_RIYAD_RUN') ?: '';
+$realExisting = $riyadRun !== '';
 $publishItem = static function (string $kind, string $id) use ($db, $reviewer): void {
     foreach (['submit', 'approve', 'publish'] as $step) hadithTransition($db, $reviewer, $kind, $id, $step, (int) hadithItem($db, $kind, $id)['revision']);
 };
-foreach (['nawawi-40', 'riyad-as-salihin'] as $b) $publishItem('book', $b);
-foreach (['nawawi-all', 'riyad-all'] as $c) $publishItem('chapter', $c);
+if ($realExisting) {
+    $existing = [];
+    $nawawi = json_decode((string) file_get_contents(__DIR__ . '/../../docs/content/hadith/nawawi40/nawawi40.import.json'), true);
+    $saveSource(json_decode((string) file_get_contents(__DIR__ . '/../../docs/content/hadith/nawawi40/nawawi40.source.json'), true));
+    $existing = array_merge($existing, $nawawi['items']);
+    $info = json_decode((string) file_get_contents($riyadRun . '/manifest.json'), true);
+    foreach (json_decode((string) file_get_contents($riyadRun . '/' . $info['sources']), true) as $source) $saveSource($source);
+    foreach ($info['importOrder'] as $name) $existing = array_merge($existing, json_decode((string) file_get_contents($riyadRun . '/' . $name), true)['items']);
+    $r = $importAll($existing);
+    hcheck($r['errors'] === [], 'the real existing drafts import: ' . json_encode(array_slice($r['errors'], 0, 2), JSON_UNESCAPED_UNICODE));
+    hcheck(count(array_filter($existing, fn ($i) => $i['kind'] === 'book')) === 2, 'two existing books');
+    $publishedBefore = 0;
+} else {
+    $existing = [['kind' => 'book', 'operation' => 'upsert', 'record' => hbook('nawawi-40', ['sortOrder' => 1, 'expectedCount' => 42])],
+                 ['kind' => 'chapter', 'operation' => 'upsert', 'record' => ['id' => 'nawawi-all', 'bookId' => 'nawawi-40', 'title' => ['ar' => 'الكل', 'en' => 'All'], 'sortOrder' => 1]],
+                 ['kind' => 'book', 'operation' => 'upsert', 'record' => hbook('riyad-as-salihin', ['sortOrder' => 2, 'expectedCount' => 1896])],
+                 ['kind' => 'chapter', 'operation' => 'upsert', 'record' => ['id' => 'riyad-all', 'bookId' => 'riyad-as-salihin', 'title' => ['ar' => 'الكل', 'en' => 'All'], 'sortOrder' => 1]]];
+    for ($i = 1; $i <= 42; $i++) $existing[] = ['kind' => 'hadith', 'operation' => 'upsert', 'record' => $hadith('hadeethenc:' . (66510 + $i), 'nawawi-40', 'nawawi-all', (string) $i, $i, 'نص نووي ' . $i, 'Nawawi ' . $i, 'hadeethenc')];
+    for ($i = 1; $i <= 1896; $i++) {
+        if (in_array($i, [1208, 1569, 1613, 1793], true)) continue;                       // absent from the encyclopedia, as in reality
+        $existing[] = ['kind' => 'hadith', 'operation' => 'upsert', 'record' => $hadith('mh:riyad-' . $i, 'riyad-as-salihin', 'riyad-all', (string) $i, $i, 'نص رياض ' . $i, 'Riyad ' . $i, 'riyad-islamenc')];
+    }
+    $r = $importAll($existing);
+    hcheck($r['errors'] === [], 'the existing books import');
+    foreach (['nawawi-40', 'riyad-as-salihin'] as $b) $publishItem('book', $b);
+    foreach (['nawawi-all', 'riyad-all'] as $c) $publishItem('chapter', $c);
+}
 $ids0 = $db->query("SELECT id FROM hadith_items WHERE kind='hadith' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
-foreach (array_slice($ids0, 0, 400) as $id) $publishItem('hadith', (string) $id);
+if (!$realExisting) foreach (array_slice($ids0, 0, 400) as $id) $publishItem('hadith', (string) $id);
 $before = [];
 foreach ($ids0 as $id) $before[$id] = hash('sha256', json_encode(hadithLatestBody($db, 'hadith', (string) $id), JSON_UNESCAPED_UNICODE));
 $publishedBefore = (int) $db->query("SELECT COUNT(*) FROM hadith_items WHERE kind='hadith' AND status='published'")->fetchColumn();
@@ -102,18 +123,24 @@ foreach ($plan as $book => [$count, $kitabs, $babs, $skipped]) {
         }
         $items[] = ['kind' => 'hadith', 'operation' => 'upsert', 'record' => $hadith($stable, $book, $chapter, $number, $i, $ar, "English $book $i")];
     }
-    $perBook[$book] = ['items' => $items, 'hadiths' => $present, 'chapters' => count($chapters), 'declared' => $count];
+    $perBook[$book] = ['items' => $items, 'hadiths' => $present, 'entries' => $present, 'chapters' => count($chapters), 'declared' => $count];
 }
 if ($real !== '') {
     // The real files: every run folder in the private import folder, in the order the manifests give.
     $perBook = [];
+    // The latest valid run of each book (a run folder is named by its UTC time; older runs of the same book are ignored).
+    $latest = [];
     foreach (glob($real . '/*/*/manifest.json') as $manifest) {
+        $latest[basename(dirname($manifest, 2))] = $manifest;      // glob returns them sorted, so the last one of a book wins
+    }
+    foreach ($latest as $manifest) {
         $run = dirname($manifest);
         $info = json_decode((string) file_get_contents($manifest), true);
         $items = [];
         foreach ($info['importOrder'] as $name) $items = array_merge($items, json_decode((string) file_get_contents($run . '/' . $name), true)['items']);
-        foreach (json_decode((string) file_get_contents($run . '/' . $info['sources']), true) as $source) hadithSave($db, 'source', $source, 0, 'user:1');
-        $perBook[$info['book']] = ['items' => $items, 'hadiths' => count(array_filter($items, fn ($i) => $i['kind'] === 'hadith')), 'chapters' => count(array_filter($items, fn ($i) => $i['kind'] === 'chapter')),
+        foreach (json_decode((string) file_get_contents($run . '/' . $info['sources']), true) as $source) $saveSource($source);
+        $perBook[$info['book']] = ['items' => $items, 'hadiths' => count(array_filter($items, fn ($i) => $i['kind'] === 'hadith')),
+                                   'entries' => array_sum(array_map(fn ($i) => $i['kind'] === 'hadith' ? count($i['record']['entries']) : 0, $items)), 'chapters' => count(array_filter($items, fn ($i) => $i['kind'] === 'chapter')),
                                    'declared' => null];
     }
     hcheck($perBook !== [], 'real import files found in ' . $real);
@@ -129,7 +156,7 @@ foreach ($perBook as $book => $info) {
     hcheck($r['errors'] === [], $book . ' has no import errors: ' . json_encode(array_slice($r['errors'], 0, 2), JSON_UNESCAPED_UNICODE));
     $linked = (int) $db->query("SELECT COUNT(*) FROM hadith_entry_index WHERE book_id=" . $db->quote($book))->fetchColumn();
     $chapters = (int) $db->query("SELECT COUNT(*) FROM hadith_items i JOIN hadith_revisions r ON r.kind=i.kind AND r.id=i.id AND r.revision=i.revision WHERE i.kind='chapter' AND json_extract(r.body, '$.bookId')=" . $db->quote($book))->fetchColumn();
-    hcheck($linked === $info['hadiths'], "$book: every imported hadith is linked once ($linked of {$info['hadiths']})");
+    hcheck($linked === $info['entries'], "$book: every appearance is linked once ($linked of {$info['entries']}; {$info['hadiths']} records, a repeated narration is one record)");
     hcheck($chapters === $info['chapters'], "$book: every chapter was imported ($chapters of {$info['chapters']})");
     $totalNew += $info['hadiths'];
     $perBook[$book]['seconds'] = round($seconds, 1);
@@ -144,9 +171,9 @@ foreach ($before as $id => $hash) {
 hcheck($changed === [], 'no stored hadith of Nawawi or Riyad changed (' . count($changed) . ' did)');
 hcheck((int) $db->query("SELECT COUNT(*) FROM hadith_items WHERE kind='hadith' AND status='published'")->fetchColumn() === $publishedBefore, 'what was published is still published');
 $bookIds = $db->query("SELECT id FROM hadith_items WHERE kind='book' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
-hcheck(count($bookIds) === count(array_unique($bookIds)) && count($bookIds) === 2 + count($perBook), 'no book is duplicated: ' . count($bookIds) . ' books');
+hcheck(count($bookIds) === count(array_unique($bookIds)) && count($bookIds) === 2 + count($perBook), 'no book is duplicated: ' . count($bookIds) . ' books (' . implode(', ', $bookIds) . ')');
 hcheck(count(array_filter($bookIds, fn ($b) => str_contains((string) $b, 'nawawi') || str_contains((string) $b, 'riyad'))) === 2, 'one Nawawi and one Riyad book');
-foreach (array_keys($shared) as $id) {
+foreach ($real === '' ? array_keys($shared) : [] as $id) {
     $books = array_unique(array_column(hadithLatestBody($db, 'hadith', $id)['entries'], 'bookId'));
     hcheck(count(array_filter($books, fn ($b) => in_array($b, ['sahih-al-bukhari', 'sahih-muslim'], true))) >= 1, 'a shared narration keeps the links of the books that share it');
 }

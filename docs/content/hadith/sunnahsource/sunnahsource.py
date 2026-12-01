@@ -463,9 +463,10 @@ def build_structure(book_id: str, records: list):
         if not any(key[1:]) and not key[0]:
             raise ConfigError(f"record {r['number']} has no kitab information; a chapter is not invented for it")
         if key not in kitab_ids:
-            kid = slug_id("k", key[0] or len(kitab_ids) + 1)
+            # A chapter id belongs to ONE book (the server refuses an id another book uses), so it carries the book's id.
+            kid = slug_id(book_id, "k", key[0] or len(kitab_ids) + 1)
             if any(c["id"] == kid for c in chapters):
-                kid = slug_id("k", key[0], len(kitab_ids) + 1)
+                kid = slug_id(book_id, "k", key[0], len(kitab_ids) + 1)
             kitab_ids[key] = kid
             chapters.append({"id": kid, "parentId": None, "title": {"ar": key[1], "en": key[2]}, "sortOrder": len(kitab_ids)})
         kid = kitab_ids[key]

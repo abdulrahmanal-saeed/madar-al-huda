@@ -634,12 +634,29 @@ def assert_no_wording(report_text: str, ed):
             pieces.append(str(e.get(key, "")))
         for sub in ("explanation", "takhrij", "narrator", "title"):
             pieces += [str(v) for v in (e.get(sub) or {}).values()] if isinstance(e.get(sub), dict) else []
+    # A chapter's title or introduction is the book's table of contents, not its text; a short common word such as "Introduction" may
+    # also be part of a report key. They count as wording only when the report carries them as a whole value.
+    structure = []
     for ch in ed["chapters"]:
-        pieces += [str(v) for v in (ch.get("title") or {}).values()] + [str(v) for v in (ch.get("intro") or {}).values()]
+        structure += [str(v) for v in (ch.get("title") or {}).values()] + [str(v) for v in (ch.get("intro") or {}).values()]
+    # The book's own title and edition name are metadata the report is meant to carry; a chapter named like the book (a book with one chapter)
+    # is not wording of the text.
+    metadata = {str(v).strip() for v in (ed["book"].get("title") or {}).values()} | {str(ed["book"].get("edition", "")).strip()}
+    for row in ed["provenance"].values():
+        metadata |= {str(row.get(k, "")).strip() for k in ("edition", "numbering", "publisher", "author", "licence", "dataVersion", "url")}
+    metadata.discard("")
     for piece in pieces:
         piece = piece.strip()
+        if piece in metadata:
+            continue
         if len(piece) >= 8 and piece in report_text:
             raise EditionError("the report would contain edition wording; refusing to write it")
+    for piece in structure:
+        piece = piece.strip()
+        if piece in metadata:
+            continue
+        if len(piece) >= 8 and json.dumps(piece, ensure_ascii=False) in report_text:
+            raise EditionError("the report would contain a chapter title; refusing to write it")
 
 
 def repeat_candidates(ed, key=None):
