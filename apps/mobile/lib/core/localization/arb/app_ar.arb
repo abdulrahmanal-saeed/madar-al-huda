@@ -665,7 +665,7 @@
   "hadithBooksTitle": "كتب الحديث",
   "hadithContinueReading": "متابعة القراءة",
   "hadithChapterVerses": "الآيات المذكورة",
-  "hadithVerseRef": "{surah} {range}",
+  "hadithVerseRef": "{count, plural, =1{{surah}، الآية {range}} other{{surah}، الآيات {range}}}",
   "hadithChaptersTitle": "الأبواب",
   "hadithAllHadiths": "كل الأحاديث",
   "hadithChapterCount": "{count, plural, =1{باب واحد} other{{countText} أبواب}}",

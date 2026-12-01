@@ -4022,11 +4022,11 @@ abstract class AppLocalizations {
   /// **'Verses mentioned'**
   String get hadithChapterVerses;
 
-  /// A verse range, e.g. Al-Baqarah 255.
+  /// A verse range, e.g. Al-Baqarah 255 or 255-257. The count is the number of verses.
   ///
   /// In en, this message translates to:
-  /// **'{surah} {range}'**
-  String hadithVerseRef(String surah, String range);
+  /// **'{count, plural, =1{{surah} {range}} other{{surah} {range}}}'**
+  String hadithVerseRef(int count, String surah, String range);
 
   /// Heading for a book's chapters.
   ///

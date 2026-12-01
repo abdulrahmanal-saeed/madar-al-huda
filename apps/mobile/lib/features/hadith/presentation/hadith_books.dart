@@ -458,6 +458,7 @@ class _ChapterHeader extends ConsumerWidget {
                       key: Key('hadith-verse-${ref.surah}-${ref.from}'),
                       label: Text(
                         l10n.hadithVerseRef(
+                          ref.to - ref.from + 1,
                           edition != null && ref.surah <= edition.surahs.length
                               ? edition.surahs[ref.surah - 1].name(language)
                               : digits.format(ref.surah),
