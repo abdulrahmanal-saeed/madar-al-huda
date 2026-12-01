@@ -194,8 +194,9 @@ void main() {
       return path;
     }
 
+    // The migration counts days on the device's calendar, like the review screens.
     String day(int plusDays) {
-      final now = DateTime.now().toUtc();
+      final now = DateTime.now();
       return DateTime.utc(
         now.year,
         now.month,

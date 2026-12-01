@@ -56,17 +56,20 @@ Future<void> _userV2(DatabaseExecutor db) async {
     'ALTER TABLE hadith_user_progress '
     'ADD COLUMN review_level INTEGER NOT NULL DEFAULT 0',
   );
-  const day = "strftime('%Y-%m-%dT00:00:00.000Z', 'now', '+1 day')";
-  const week = "strftime('%Y-%m-%dT00:00:00.000Z', 'now', '+7 days')";
-  await db.execute(
-    'UPDATE hadith_user_progress SET review_level = 0, review_at = $day '
-    "WHERE memorization_status = 'learning' "
-    "AND (review_at IS NULL OR review_at = '')",
+  // The same calendar day the review screens use (the device's date), not the date in UTC,
+  // so a hadith is never due a day early or late near midnight.
+  final today = DateTime.now();
+  final tomorrow = dueAfter(0, today).toIso8601String();
+  final inAWeek = dueAfter(2, today).toIso8601String();
+  await db.update(
+    'hadith_user_progress',
+    {'review_level': 0, 'review_at': tomorrow},
+    where: "memorization_status = 'learning' AND (review_at IS NULL OR review_at = '')",
   );
-  await db.execute(
-    'UPDATE hadith_user_progress SET review_level = 2, review_at = $week '
-    "WHERE memorization_status = 'memorized' "
-    "AND (review_at IS NULL OR review_at = '')",
+  await db.update(
+    'hadith_user_progress',
+    {'review_level': 2, 'review_at': inAWeek},
+    where: "memorization_status = 'memorized' AND (review_at IS NULL OR review_at = '')",
   );
 }
 
