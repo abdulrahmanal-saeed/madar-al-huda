@@ -47,17 +47,24 @@ The confirmation is tied to the key, the operation, the exact payload and what t
 
 **The owner's yes saves drafts. It is not a scholarly approval and not a rights decision.**
 
+## One batch, one write per review
+Inside a batch, a review is created or updated **once**. Two updates of the same id (even with the same `expectedReviewRevision`), a create and an update of one id, an update that would equal another review the batch writes, or one field inspected twice with different notes are **conflicts** (`conflict`, with the item that already holds the id). A batch with a conflict or an error has no confirmation and saves nothing, not even its valid items. Identical repeats are `duplicate`. The commit also refuses, as an internal error, to write one record twice.
+
 ## Updating
 `update` needs the review's `id` and `expectedReviewRevision`. Over MCP only a **draft**, a review that **needs changes** or a **stale** one can be updated; it returns to draft. A stale review is brought back by an update that carries the current `originalHash` (that is the "compare again").
 
 ## Review lifecycle (people, in the dashboard)
 `draft → in_review → approved → resolved`; also `needs_changes`, `rejected`, `stale`. Allowed moves only (`HADITH_REVIEW_TRANSITIONS`); sending for review is an editor's step, deciding is the reviewer's and the owner's. Rejecting or asking for changes needs a note; **resolving needs a note on how the issue was dealt with**. Approval is the approval of the *observation*: it does not publish, and it does not apply the suggestion. Every step is in the history with who, when and the old and new values.
 
-## Stale reviews
+## Stale reviews (and what counts as covered or approved)
 When a hadith is saved (any path: dashboard, import, MCP), the reviews of that hadith whose **own** target changed become `stale` (history entry by `system:stale-detector`); a change to another field does not. They are kept. Staleness is also checked at preview, at commit and at approval, so a change that bypassed the hook is still noticed. A stale review cannot be approved or resolved until it is compared again and updated.
 
+A **resolved** review whose target changes later stays resolved (it is a record of what was done) but is marked as no longer about the current text (history entry `target_changed`); it is **not** counted as an approval of the current content. A stale or changed **inspection** is likewise kept but not counted as coverage of the current content.
+
 ## Source rights
-- `rightsStatus`: `pending` (default), `permitted`, `restricted`. MCP can send `pending` or `restricted`, never `permitted`; the **owner** sets `permitted` in the dashboard, with a note on what it rests on. A `restricted` review cannot be approved or resolved. New suggested wording returns rights to `pending`.
+- `rightsStatus`: `pending` (default), `permitted`, `restricted`. **No create or update can send `permitted`** (from MCP, the dashboard form or the owner's own edit) **or release `restricted`**; both are the owner's rights action in the dashboard, with a mandatory note on what it rests on, recorded in the history. A `restricted` review cannot be approved or resolved.
+- A permission holds only while **what it rests on** is unchanged: the suggested wording, the source and the sources named in the references (with their licence facts: redistribution, modification, licence, version), the reviewed content and the alignment (a hash of these is stored with the grant). A change returns the rights to `pending` with a history entry: an update (even a human's), a change of the reviewed content (the review also goes stale), a save of a source record that changes its licence facts (by `system:rights-validator`), and, if a change slipped past those, at the next approval or resolution.
+- References that name a `sourceId` must name a registered source. Reviews never change a source or its rights; the original hadith sources are untouched.
 - The owner's approval to save a batch is **not evidence of the right to use third-party wording**. Re-wording a protected text is not assumed to be free to use.
 - A suggestion for wording from a source whose `modification` is not `allowed` stays a note (warned in the preview); `sourceId` must be a registered source; a source that does not allow redistribution is warned about.
 - Reviews are staff-only: not in `?feed=hadith-manifest`, not in packages, not in the app, not in `hadith_get_item`. A future "alternative translation" display is a separate phase after rights and approval are checked.
@@ -77,12 +84,20 @@ Benefits have no stable id and often differ between languages (for example 5 Ara
 Group related observations with `groupId`. The suggestion is a separate bilingual proposal; approving it does not publish it.
 
 ## Coverage (`hadith_review_coverage`, and the dashboard)
-Three things are counted **apart**: *observations* (reviews; by status, category, language, severity; unresolved critical; stale; rights pending), *inspection* (fields recorded as looked at, with or without a finding), and *human approval* (hadiths with an approved or resolved review). A hadith with one review is **not** review-complete.
+Three things are counted **apart**: *observations* (reviews; by status, category, language, severity; unresolved critical; stale; rights pending), *inspection* (fields recorded as looked at, with or without a finding) and *human approval* (hadiths with an approved or resolved review).
+
+- **Inspection** is recorded for the content that was looked at (one row per field and content hash). `fieldsInspected` counts only looks at content that is still current; `fieldsStale` counts earlier looks at content that has since changed; `recordsKept` is every record (nothing is overwritten). Changing one field does not cancel the inspection of another; if content goes back, the look at it counts again.
+- **Human approval** counts a hadith only while an approved or resolved review's target is still the reviewed content (`approvedOrResolvedButTargetChanged` says how many are not).
+- A hadith with one review is **not** review-complete. A hadith listed several times in a book (editions) is counted once; reviews are never multiplied by a join.
+- **Cost**: the counts come from flags kept current whenever a hadith is saved, so a request does not reread the hadiths. A row whose hadith has a newer revision than its flag (a change that bypassed the detector) is checked against the hadith itself, up to 2000 rows per call (`unverified` reports any beyond).
 
 To record a field was inspected with no issue: `{"op":"inspect","hadithId":"…","fieldPath":"text.en","note":"…"}` (a whole field, list or `context`; saved with the same preview and confirmation).
 
 ## Dashboard (`المراجعات التحريرية | Editorial Reviews`, a tab of the hadith editor)
 Statistics; filters by book, hadith number, id, text, language, category, issue type, severity, status and rights; pages of 25 with "next"; a review shows the current text and the suggestion side by side with the differences marked (display only), the reason, references, alignment, hadith revision and review revision, a clear warning when stale, and its history. Editors create and submit; reviewers and the owner decide; only the owner sets rights. Reviewers and the owner export a page of up to 1000 reviews as JSON or CSV (`?hadith_review_export=json|csv&after=<cursor>`; spreadsheet formulas are neutralised). All output is HTML-escaped; every action is a POST with the CSRF token and is audited.
+
+## Measured at volume
+`hosting/tests/hadith_review_scale_test.php` (in CI): 20,000 hadiths in 17 books, 100,000 reviews, 40,000 inspections. Median of three runs on the review machine (no ANALYZE): first page 0.2 ms; deep page 0.2 ms; one hadith 0 ms; one book 3 ms; category + severity + status 8 ms; language + issue 33 ms; text search 35 ms (full scan 33 ms); statistics 43 ms (one book 58 ms); coverage 385 ms (one book 160 ms); one review with history 0.1 ms; export page of 1000 5 ms; preview of 200 reviews 32 ms; commit of 200 81 ms; saving a hadith that has reviews 3.5 ms. The test fails if any call exceeds a generous bound.
 
 ## Limits (reused from the connector)
 200 items and 4 MiB per batch; texts 8000 characters, excerpt 500; list pages 50; per-key rate limit, concurrency, `Retry-After` and request-size rules as in [ADMIN_MCP_HANDOFF](ADMIN_MCP_HANDOFF.md). Nothing is cut silently.

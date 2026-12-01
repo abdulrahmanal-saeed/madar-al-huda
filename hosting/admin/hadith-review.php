@@ -95,6 +95,7 @@ function hadithReviewMigrate(PDO $db): void
                         refs TEXT NOT NULL DEFAULT '[]', source_id TEXT, source_revision INTEGER NOT NULL, review_revision INTEGER NOT NULL,
                         status TEXT NOT NULL, group_id TEXT, alignment TEXT, rights_status TEXT NOT NULL DEFAULT 'pending',
                         resolution_note TEXT NOT NULL DEFAULT '', dedupe_key TEXT NOT NULL UNIQUE,
+                        rights_basis TEXT, target_current INTEGER NOT NULL DEFAULT 1, checked_revision INTEGER NOT NULL DEFAULT 0,
                         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, created_by TEXT NOT NULL,
                         reviewed_at INTEGER, reviewed_by TEXT)",
                     'CREATE INDEX hadith_reviews_hadith ON hadith_reviews(hadith_id, seq)',
@@ -105,6 +106,7 @@ function hadithReviewMigrate(PDO $db): void
                     'CREATE INDEX hadith_reviews_group ON hadith_reviews(group_id) WHERE group_id IS NOT NULL',
                     'CREATE INDEX hadith_reviews_rights ON hadith_reviews(rights_status, status)',
                     'CREATE INDEX hadith_reviews_updated ON hadith_reviews(updated_at)',
+                    'CREATE INDEX hadith_reviews_approval ON hadith_reviews(status, target_current, hadith_id)',
                     "CREATE TABLE hadith_review_history(
                         id INTEGER PRIMARY KEY AUTOINCREMENT, review_id TEXT NOT NULL, review_revision INTEGER NOT NULL, event TEXT NOT NULL,
                         actor TEXT NOT NULL, at INTEGER NOT NULL, from_status TEXT, to_status TEXT, before TEXT, after TEXT, note TEXT NOT NULL DEFAULT '')",
@@ -113,10 +115,12 @@ function hadithReviewMigrate(PDO $db): void
                         BEGIN SELECT RAISE(ABORT, 'review history is immutable'); END",
                     "CREATE TRIGGER hadith_review_history_no_delete BEFORE DELETE ON hadith_review_history
                         BEGIN SELECT RAISE(ABORT, 'review history is immutable'); END",
+                    // One row per (field, content it was looked at): a later look at changed content adds a row, the earlier one is kept for the record.
                     "CREATE TABLE hadith_review_inspections(
                         hadith_id TEXT NOT NULL, field_path TEXT NOT NULL, content_hash TEXT NOT NULL, hadith_revision INTEGER NOT NULL,
-                        checked_by TEXT NOT NULL, checked_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
-                        PRIMARY KEY(hadith_id, field_path))",
+                        checked_by TEXT NOT NULL, checked_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', current INTEGER NOT NULL DEFAULT 1,
+                        PRIMARY KEY(hadith_id, field_path, content_hash))",
+                    'CREATE INDEX hadith_review_inspections_current ON hadith_review_inspections(current, hadith_id)',
                 ] as $statement) {
                     $db->exec($statement);
                 }
@@ -274,6 +278,26 @@ function hadithReviewAuthored(array $row): array
         'rightsStatus' => $row['rights_status']];
 }
 
+/**
+ * What a "permitted" rights decision rests on: the suggested wording, the source named for it and the sources named in its references (with
+ * the licence facts they carry), the content it is about and the alignment. If any of these changes, the decision no longer describes this
+ * review and the rights go back to pending (see hadithReviewRightsRevalidate).
+ *
+ * @param array<string, array<string, mixed>> $sources registered sources by id
+ */
+function hadithReviewRightsBasis(array $authored, array $sources): string
+{
+    $ids = array_values(array_filter(array_unique(array_merge([$authored['sourceId'] ?? null], array_column($authored['references'] ?? [], 'sourceId')))));
+    sort($ids);
+    $facts = [];
+    foreach ($ids as $id) {
+        $facts[$id] = isset($sources[$id]) ? [$sources[$id]['redistribution'] ?? '', $sources[$id]['modification'] ?? '', $sources[$id]['license'] ?? '', $sources[$id]['version'] ?? ''] : null;
+    }
+    $targets = array_map(static fn (array $t): string => (string) $t['hash'], $authored['alignment']['targets'] ?? []);
+    sort($targets);
+    return hadithHash([$authored['hadithId'], $authored['fieldPath'], $authored['originalHash'], $targets, $authored['suggestedText'], $authored['sourceId'] ?? null, $authored['references'] ?? [], $facts]);
+}
+
 function hadithReviewDedupeKey(array $r): string
 {
     $hashes = [$r['originalHash']];
@@ -371,7 +395,10 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
                 if ($error !== null) $errors[] = $error;
             }
             if (($ref['url'] ?? '') !== '' && !hadithHttpsUrl($ref['url'])) $errors[] = $where . '.url: https required';
-            if (($ref['sourceId'] ?? null) !== null && !hadithId($ref['sourceId'])) $errors[] = $where . '.sourceId: invalid id';
+            if (($ref['sourceId'] ?? null) !== null) {
+                if (!hadithId($ref['sourceId'])) $errors[] = $where . '.sourceId: invalid id';
+                elseif (!isset($sources[$ref['sourceId']])) $errors[] = $where . '.sourceId: source "' . $ref['sourceId'] . '" is not registered';
+            }
             if (trim((string) ($ref['title'] ?? '')) === '' && trim((string) ($ref['url'] ?? '')) === '') $errors[] = $where . ': needs a title or a url';
             $cleanRefs[] = ['title' => (string) ($ref['title'] ?? ''), 'locator' => (string) ($ref['locator'] ?? ''), 'url' => (string) ($ref['url'] ?? ''),
                 'sourceId' => $ref['sourceId'] ?? null];
@@ -389,16 +416,18 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
     }
     $groupId = array_key_exists('groupId', $item) ? $item['groupId'] : ($existing['group_id'] ?? null);
     if ($groupId !== null && !hadithId($groupId)) $errors[] = 'groupId: a lowercase id';
+    // Rights are the owner's decision, made in the dashboard with a noted basis (hadithReviewSetRights). No create or update, from any channel,
+    // can grant "permitted" or lift "restricted"; wording that changes returns to pending.
     $rights = array_key_exists('rightsStatus', $item) ? $item['rightsStatus'] : ($existing['rights_status'] ?? 'pending');
+    $rightsExplicit = array_key_exists('rightsStatus', $item);
     if (!in_array($rights, HADITH_REVIEW_RIGHTS, true)) {
-        $errors[] = 'rightsStatus: pending, permitted or restricted';
-    } elseif ($channel === 'mcp' && array_key_exists('rightsStatus', $item) && $rights === 'permitted') {
-        $errors[] = 'rightsStatus: "permitted" is a human decision in the dashboard; send pending or restricted';
-    } elseif ($existing !== null && !array_key_exists('rightsStatus', $item) && $rights === 'permitted'
-        && ($suggested['ar'] !== $existing['suggested_ar'] || $suggested['en'] !== $existing['suggested_en'])) {
-        // Rights were verified for the wording that was there; new wording starts again from pending.
-        $rights = 'pending';
-        $warnings[] = 'the suggested wording changed, so its rights return to pending until a person verifies them again';
+        $errors[] = 'rightsStatus: pending or restricted';
+    } elseif ($rightsExplicit && $rights === 'permitted') {
+        $errors[] = 'rightsStatus: "permitted" is granted only by the owner in the dashboard, with the basis noted; it cannot be sent in a review';
+    } elseif ($rightsExplicit && $existing !== null && $existing['rights_status'] === 'restricted' && $rights !== 'restricted') {
+        $errors[] = 'rightsStatus: a restricted review can be released only by the owner in the dashboard';
+    } elseif ($rightsExplicit && $existing !== null && $existing['rights_status'] === 'permitted' && $rights === 'pending') {
+        $warnings[] = 'the rights are returned to pending as asked';
     }
     if ($errors !== [] && ($hadith === null || $parsed === null)) return $out();
 
@@ -458,10 +487,19 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
         $warnings[] = 'the hadith is now at revision ' . $hadith['revision'] . ' (reviewed at ' . $sourceRevision . '); the reviewed content itself is unchanged';
     }
     if ($errors !== []) return $out(null, $resolved, $body, $hadith);
+    $recordBasisInput = null;
     $record = ['hadithId' => (string) $hadithId, 'fieldPath' => (string) $path, 'language' => (string) $language, 'category' => (string) $category, 'issueType' => (string) $issue,
         'severity' => (string) $severity, 'originalExcerpt' => $excerpt, 'originalHash' => (string) $resolved['hash'], 'suggestedText' => $suggested, 'reason' => $reason,
         'references' => $cleanRefs, 'sourceId' => $sourceId, 'sourceRevision' => $sourceRevision, 'groupId' => $groupId, 'alignment' => $cleanAlignment,
         'rightsStatus' => (string) $rights];
+    // A permitted decision holds only while what it rests on is unchanged: the wording, the source and its licence facts, the references,
+    // the content it is about. Anything else, even an owner's own edit, sends it back to pending; only the owner's rights action grants it again.
+    if ($existing !== null && $record['rightsStatus'] === 'permitted') {
+        if (($existing['rights_basis'] ?? null) !== hadithReviewRightsBasis($record, $sources)) {
+            $record['rightsStatus'] = 'pending';
+            $warnings[] = 'what the permission rested on changed (wording, source, references or content), so the rights return to pending until the owner confirms them again';
+        }
+    }
     return $out($record, $resolved, $body, $hadith);
 }
 
@@ -551,21 +589,24 @@ function hadithReviewHistory(PDO $db, string $id, int $limit = 100): array
 function hadithReviewWrite(PDO $db, ?array $existing, array $record, string $actor, string $id, string $dedupe): int
 {
     $now = time();
+    $hadithRevision = (int) (hadithItem($db, 'hadith', $record['hadithId'])['revision'] ?? 0);
+    $basis = $record['rightsStatus'] === 'permitted' ? ($existing['rights_basis'] ?? null) : null;
     $params = [$record['hadithId'], $record['fieldPath'], $record['language'], $record['category'], $record['issueType'], $record['severity'], $record['originalExcerpt'],
         $record['originalHash'], $record['suggestedText']['ar'], $record['suggestedText']['en'], $record['reason']['ar'], $record['reason']['en'],
         hadithJson($record['references']), $record['sourceId'], $record['sourceRevision'], $record['groupId'],
         $record['alignment'] === null ? null : hadithJson($record['alignment']), $record['rightsStatus'], $dedupe];
     if ($existing === null) {
         $db->prepare("INSERT INTO hadith_reviews(hadith_id, field_path, language, category, issue_type, severity, original_excerpt, original_hash, suggested_ar, suggested_en,
-            reason_ar, reason_en, refs, source_id, source_revision, group_id, alignment, rights_status, dedupe_key, id, review_revision, status, created_at, updated_at, created_by)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'draft',?,?,?)")->execute([...$params, $id, $now, $now, $actor]);
+            reason_ar, reason_en, refs, source_id, source_revision, group_id, alignment, rights_status, dedupe_key, id, review_revision, status, rights_basis, target_current,
+            checked_revision, created_at, updated_at, created_by)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,'draft',NULL,1,?,?,?,?)")->execute([...$params, $id, $hadithRevision, $now, $now, $actor]);
         hadithReviewHistoryAdd($db, $id, 1, 'created', $actor, null, 'draft', null, $record);
         return 1;
     }
     $revision = (int) $existing['review_revision'] + 1;
     $db->prepare("UPDATE hadith_reviews SET hadith_id=?, field_path=?, language=?, category=?, issue_type=?, severity=?, original_excerpt=?, original_hash=?, suggested_ar=?, suggested_en=?,
         reason_ar=?, reason_en=?, refs=?, source_id=?, source_revision=?, group_id=?, alignment=?, rights_status=?, dedupe_key=?, review_revision=?, status='draft', updated_at=?,
-        reviewed_at=NULL, reviewed_by=NULL, resolution_note='' WHERE id=?")->execute([...$params, $revision, $now, $id]);
+        reviewed_at=NULL, reviewed_by=NULL, resolution_note='', rights_basis=?, target_current=1, checked_revision=? WHERE id=?")->execute([...$params, $revision, $now, $basis, $hadithRevision, $id]);
     hadithReviewHistoryAdd($db, $id, $revision, 'updated', $actor, (string) $existing['status'], 'draft', hadithReviewAuthored($existing), $record);
     return $revision;
 }
@@ -600,13 +641,14 @@ function hadithReviewPlan(PDO $db, array $items, string $channel): array
     $writes = [];
     $batchKeys = [];
     $batchIds = [];
+    $batchInspect = [];
     foreach ($items as $index => $item) {
         $result = ['index' => $index, 'op' => $item['op'], 'status' => 'error', 'id' => null, 'hadithId' => is_string($item['hadithId'] ?? null) ? $item['hadithId'] : null,
             'fieldPath' => is_string($item['fieldPath'] ?? null) ? $item['fieldPath'] : null, 'reviewRevision' => null, 'targetHash' => null,
             'errors' => [], 'warnings' => []];
         try {
             if ($item['op'] === 'inspect') {
-                $result = hadithReviewPlanInspect($db, $item, $result, $writes);
+                $result = hadithReviewPlanInspect($db, $item, $result, $writes, $batchInspect);
             } else {
                 $result = hadithReviewPlanOne($db, $item, $result, $writes, $sources, $channel, $batchKeys, $batchIds);
             }
@@ -622,7 +664,7 @@ function hadithReviewPlan(PDO $db, array $items, string $channel): array
     return ['results' => $results, 'writes' => $writes];
 }
 
-function hadithReviewPlanInspect(PDO $db, array $item, array $result, array &$writes): array
+function hadithReviewPlanInspect(PDO $db, array $item, array $result, array &$writes, array &$batchInspect): array
 {
     if (array_diff(array_keys($item), ['op', 'hadithId', 'fieldPath', 'originalHash', 'note']) !== []) {
         $result['errors'][] = 'inspect takes hadithId, fieldPath, originalHash and note only';
@@ -650,12 +692,26 @@ function hadithReviewPlanInspect(PDO $db, array $item, array $result, array &$wr
         $result['errors'][] = 'note: text of at most 500 characters';
         return $result;
     }
-    $q = $db->prepare('SELECT content_hash, note FROM hadith_review_inspections WHERE hadith_id = ? AND field_path = ?');
-    $q->execute([$item['hadithId'], $path]);
-    $old = $q->fetch(PDO::FETCH_ASSOC);
     $result['targetHash'] = $resolved['hash'];
     $result['id'] = $item['hadithId'] . '#' . $path;
-    if ($old !== false && $old['content_hash'] === $resolved['hash'] && $old['note'] === $note) {
+    // The same field twice in one batch: the same look is a duplicate; a different note for it is a conflict, never a silent last-one-wins.
+    $batchKey = $item['hadithId'] . "\0" . $path;
+    if (isset($batchInspect[$batchKey])) {
+        if ($batchInspect[$batchKey] === $note) {
+            $result['status'] = 'duplicate';
+            $result['warnings'][] = 'the same inspection appears earlier in this batch';
+        } else {
+            $result['status'] = 'conflict';
+            $result['errors'][] = 'this field is inspected twice in the batch with different notes';
+        }
+        return $result;
+    }
+    $batchInspect[$batchKey] = $note;
+    // A look is recorded for the content it was made on; looking again at the same content is unchanged, at changed content adds a record.
+    $q = $db->prepare('SELECT note, current FROM hadith_review_inspections WHERE hadith_id = ? AND field_path = ? AND content_hash = ?');
+    $q->execute([$item['hadithId'], $path, $resolved['hash']]);
+    $old = $q->fetch(PDO::FETCH_ASSOC);
+    if ($old !== false && $old['note'] === $note && (int) $old['current'] === 1) {
         $result['status'] = 'unchanged';
         return $result;
     }
@@ -672,9 +728,17 @@ function hadithReviewPlanOne(PDO $db, array $item, array $result, array &$writes
         $id = $item['id'] ?? null;
         if (!is_string($id) || preg_match('/^rv-[a-z0-9][a-z0-9-]{2,60}$/D', $id) !== 1) { $result['errors'][] = 'id: the review id (rv-…) is required for update'; return $result; }
         if (!is_int($item['expectedReviewRevision'] ?? null) || $item['expectedReviewRevision'] < 1) { $result['errors'][] = 'expectedReviewRevision: the review\'s current revision is required for update'; return $result; }
+        $result['id'] = $id;
+        // Whatever an earlier item of this batch writes or reads under this id, a second item cannot also change it: both would start from the
+        // same revision, and one of them would be lost.
+        if (isset($batchIds[$id])) {
+            $result['status'] = 'conflict';
+            $result['errors'][] = 'review "' . $id . '" is already created or updated by item ' . ($batchIds[$id] + 1) . ' of this batch; send one update per review';
+            return $result;
+        }
         $existing = hadithReviewRow($db, $id);
         if ($existing === null) { $result['errors'][] = 'id: review "' . $id . '" does not exist'; return $result; }
-        $result['id'] = $id;
+        $batchIds[$id] = $result['index'];
         $result['hadithId'] = $existing['hadith_id'];
         if ((int) $existing['review_revision'] !== $item['expectedReviewRevision']) {
             $result['status'] = 'conflict';
@@ -702,6 +766,11 @@ function hadithReviewPlanOne(PDO $db, array $item, array $result, array &$writes
     $record = $norm['record'];
     $dedupe = hadithReviewDedupeKey($record);
     if (isset($batchKeys[$dedupe]) && !($isUpdate && $batchKeys[$dedupe] === $existing['id'])) {
+        if ($isUpdate) {
+            $result['status'] = 'conflict';
+            $result['errors'][] = 'the updated review would be identical to "' . $batchKeys[$dedupe] . '", which this batch also writes';
+            return $result;
+        }
         $result['status'] = 'duplicate';
         $result['id'] = $batchKeys[$dedupe];
         $result['warnings'][] = 'the same review appears earlier in this batch';
@@ -732,8 +801,8 @@ function hadithReviewPlanOne(PDO $db, array $item, array $result, array &$writes
         $result['status'] = 'created';
         $result['reviewRevision'] = 1;
         $batchKeys[$dedupe] = $id;
-        $batchIds[$id] = true;
-        $writes[] = ['type' => 'review', 'index' => $result['index'], 'existing' => null, 'record' => $record, 'id' => $id, 'dedupe' => $dedupe, 'revision' => 1];
+        $batchIds[$id] = $result['index'];
+        $writes[] = ['type' => 'review', 'index' => $result['index'], 'existing' => null, 'record' => $record, 'id' => $id, 'dedupe' => $dedupe, 'revision' => 1, 'basis' => hadithReviewRightsBasis($record, $sources)];
         return $result;
     }
     if ($same !== false && $same['id'] !== $existing['id']) {
@@ -752,7 +821,8 @@ function hadithReviewPlanOne(PDO $db, array $item, array $result, array &$writes
     $result['reviewRevision'] = (int) $existing['review_revision'] + 1;
     if ($existing['status'] === 'stale') $result['warnings'][] = 're-anchored to the current content; it returns to draft';
     $batchKeys[$dedupe] = $existing['id'];
-    $writes[] = ['type' => 'review', 'index' => $result['index'], 'existing' => $existing, 'record' => $record, 'id' => $existing['id'], 'dedupe' => $dedupe, 'revision' => $result['reviewRevision']];
+    $writes[] = ['type' => 'review', 'index' => $result['index'], 'existing' => $existing, 'record' => $record, 'id' => $existing['id'], 'dedupe' => $dedupe, 'revision' => $result['reviewRevision'],
+        'basis' => hadithReviewRightsBasis($record, $sources)];
     return $result;
 }
 
@@ -770,9 +840,19 @@ function hadithReviewToken(string $secret, string $actor, string $payloadHash, s
     return 'rt1.' . $expires . '.' . substr($payloadHash, 0, 8) . '.' . substr($resultsHash, 0, 8) . '.' . $mac;
 }
 
-function hadithReviewResultsHash(array $results): string
+/**
+ * What a confirmation vouches for: every decision (status, id, revision, target hash, errors AND warnings) and every record that would be
+ * written, exactly as it would be stored, with what the rights decision rests on (the licence facts of the sources named). If any of it
+ * differs at commit, the preview is stale.
+ */
+function hadithReviewResultsHash(array $results, array $writes = []): string
 {
-    return hadithHash(array_map(static fn (array $r): array => [$r['index'], $r['op'], $r['status'], $r['id'], $r['reviewRevision'], $r['targetHash'], $r['errors']], $results));
+    $decisions = array_map(static fn (array $r): array => [$r['index'], $r['op'], $r['status'], $r['id'], $r['reviewRevision'], $r['targetHash'], $r['errors'], $r['warnings']], $results);
+    $records = array_map(static fn (array $w): array => $w['type'] === 'inspect'
+        ? ['inspect', $w['index'], $w['hadithId'], $w['path'], $w['hash'], $w['revision'], $w['note']]
+        : ['review', $w['index'], $w['id'], $w['dedupe'], $w['record'], (int) ($w['existing']['review_revision'] ?? 0), (string) ($w['existing']['status'] ?? ''),
+            (string) ($w['existing']['rights_status'] ?? ''), $w['basis']], $writes);
+    return hadithHash(['decisions' => $decisions, 'writes' => $records]);
 }
 
 /**
@@ -800,7 +880,7 @@ function hadithReviewRun(PDO $db, array $payload, array $ctx, ?string $token = n
         $guard($plan['results']);
         $failed = array_filter($plan['results'], static fn (array $r): bool => $r['status'] === 'error' || $r['status'] === 'conflict');
         $expires = time() + HADITH_REVIEW_TOKEN_TTL;
-        return ['saved' => false, 'confirmation' => $failed === [] ? hadithReviewToken($secret, $actor, $payloadHash, hadithReviewResultsHash($plan['results']), $expires) : null,
+        return ['saved' => false, 'confirmation' => $failed === [] ? hadithReviewToken($secret, $actor, $payloadHash, hadithReviewResultsHash($plan['results'], $plan['writes']), $expires) : null,
             'expiresAt' => $failed === [] ? $expires : null, 'errors' => count($failed), 'results' => $plan['results'], 'summary' => hadithReviewSummary($plan['results'])];
     }
     if (($ctx['ownerConfirmed'] ?? false) !== true) throw new InvalidArgumentException('The owner\'s explicit confirmation is required');
@@ -812,17 +892,21 @@ function hadithReviewRun(PDO $db, array $payload, array $ctx, ?string $token = n
         // Decided again under the write lock, from the content and reviews as they are now.
         $plan = hadithReviewPlan($db, $items, $ctx['channel']);
         $guard($plan['results']);
-        $resultsHash = hadithReviewResultsHash($plan['results']);
+        // The lifetime is checked again now that the lock is held: a wait for it must not carry an old confirmation through.
+        if ((int) $m[1] < time()) throw new InvalidArgumentException('The confirmation has expired; preview the batch again');
+        $resultsHash = hadithReviewResultsHash($plan['results'], $plan['writes']);
         if ($m[3] !== substr($resultsHash, 0, 8)) throw new InvalidArgumentException('The preview is stale: the hadith or its reviews changed since; preview again');
         if (!hash_equals(hadithReviewToken($secret, $actor, $payloadHash, $resultsHash, (int) $m[1]), $token)) throw new InvalidArgumentException('Invalid confirmation token');
         $failed = array_filter($plan['results'], static fn (array $r): bool => $r['status'] === 'error' || $r['status'] === 'conflict');
         if ($failed !== []) throw new InvalidArgumentException('The batch has errors; nothing was saved');
+        $written = [];
         foreach ($plan['writes'] as $write) {
+            $unit = $write['type'] === 'inspect' ? 'inspect:' . $write['hadithId'] . "\0" . $write['path'] : 'review:' . $write['id'];
+            // The plan never lets one batch write the same review (or look twice at the same field); if it ever did, stop rather than lose an update.
+            if (isset($written[$unit])) throw new RuntimeException('Internal error: a batch wrote the same record twice; nothing was saved');
+            $written[$unit] = true;
             if ($write['type'] === 'inspect') {
-                $db->prepare('INSERT INTO hadith_review_inspections(hadith_id, field_path, content_hash, hadith_revision, checked_by, checked_at, note) VALUES (?,?,?,?,?,?,?)
-                    ON CONFLICT(hadith_id, field_path) DO UPDATE SET content_hash = excluded.content_hash, hadith_revision = excluded.hadith_revision,
-                    checked_by = excluded.checked_by, checked_at = excluded.checked_at, note = excluded.note')
-                    ->execute([$write['hadithId'], $write['path'], $write['hash'], $write['revision'], $actor, time(), $write['note']]);
+                hadithReviewInspectWrite($db, $write, $actor);
                 continue;
             }
             hadithReviewWrite($db, $write['existing'], $write['record'], $actor, $write['id'], $write['dedupe']);
@@ -831,12 +915,21 @@ function hadithReviewRun(PDO $db, array $payload, array $ctx, ?string $token = n
     });
 }
 
+/** Records that a field was looked at as it is now. Earlier looks at other content of the same field are kept, no longer current. */
+function hadithReviewInspectWrite(PDO $db, array $write, string $actor): void
+{
+    $db->prepare('UPDATE hadith_review_inspections SET current = 0 WHERE hadith_id = ? AND field_path = ? AND content_hash <> ?')->execute([$write['hadithId'], $write['path'], $write['hash']]);
+    $db->prepare('INSERT INTO hadith_review_inspections(hadith_id, field_path, content_hash, hadith_revision, checked_by, checked_at, note, current) VALUES (?,?,?,?,?,?,?,1)
+        ON CONFLICT(hadith_id, field_path, content_hash) DO UPDATE SET hadith_revision = excluded.hadith_revision, checked_by = excluded.checked_by,
+        checked_at = excluded.checked_at, note = excluded.note, current = 1')
+        ->execute([$write['hadithId'], $write['path'], $write['hash'], $write['revision'], $actor, time(), $write['note']]);
+}
+
 /** One review saved from the dashboard (create or update), under the same rules and the same write lock. */
 function hadithReviewSave(PDO $db, array $user, array $item): array
 {
     hadithAssertHuman($user, HADITH_ROLES_EDIT);
     hadithReviewMigrate($db);
-    if (($item['rightsStatus'] ?? null) === 'permitted' && ($user['role'] ?? '') !== 'owner') throw new InvalidArgumentException('Only the owner grants rights');
     return hadithTx($db, function () use ($db, $user, $item): array {
         $plan = hadithReviewPlan($db, [$item], 'admin');
         $result = $plan['results'][0];
@@ -878,6 +971,8 @@ function hadithReviewTransition(PDO $db, array $user, string $id, string $to, in
         if ((int) $row['review_revision'] !== $expectedRevision) throw new RuntimeException('Review revision conflict: "' . $id . '" is now at revision ' . $row['review_revision']);
         $from = (string) $row['status'];
         if (!in_array($to, HADITH_REVIEW_TRANSITIONS[$from] ?? [], true)) throw new InvalidArgumentException('A review that is ' . $from . ' cannot become ' . $to);
+        // A permission that no longer matches what it rested on is withdrawn here too, before anything is decided on the strength of it.
+        $row = hadithReviewRightsRevalidate($db, $row, hadithSources($db), 'system:rights-validator', 'what the permission rested on changed');
         $needsNote = in_array($to, ['rejected', 'needs_changes', 'resolved'], true);
         if ($needsNote && trim($note) === '') throw new InvalidArgumentException($to === 'resolved' ? 'Say how the issue was dealt with' : 'A note is required');
         if (mb_strlen($note) > 1000) throw new InvalidArgumentException('The note is at most 1000 characters');
@@ -918,40 +1013,109 @@ function hadithReviewSetRights(PDO $db, array $user, string $id, string $rights,
     return hadithTx($db, function () use ($db, $id, $rights, $expectedRevision, $note, $actor): array {
         $row = hadithReviewRow($db, $id) ?? throw new InvalidArgumentException('Review "' . $id . '" not found');
         if ((int) $row['review_revision'] !== $expectedRevision) throw new RuntimeException('Review revision conflict: "' . $id . '" is now at revision ' . $row['review_revision']);
-        if ($row['rights_status'] === $rights) return ['id' => $id, 'rightsStatus' => $rights, 'reviewRevision' => (int) $row['review_revision']];
+        if ($rights === 'permitted') {
+            if (!in_array($row['status'], ['draft', 'in_review', 'needs_changes', 'approved', 'resolved'], true)) throw new InvalidArgumentException('Rights cannot be granted to a review that is ' . $row['status']);
+            if (!hadithReviewTargetCurrent($db, $row)['current']) throw new InvalidArgumentException('The reviewed content changed: compare the review again before granting rights');
+        }
+        $basis = $rights === 'permitted' ? hadithReviewRightsBasis(hadithReviewAuthored($row), hadithSources($db)) : null;
+        if ($row['rights_status'] === $rights && ($rights !== 'permitted' || $row['rights_basis'] === $basis)) {
+            return ['id' => $id, 'rightsStatus' => $rights, 'reviewRevision' => (int) $row['review_revision']];
+        }
         $revision = (int) $row['review_revision'] + 1;
-        $db->prepare('UPDATE hadith_reviews SET rights_status = ?, review_revision = ?, updated_at = ? WHERE id = ?')->execute([$rights, $revision, time(), $id]);
+        $db->prepare('UPDATE hadith_reviews SET rights_status = ?, rights_basis = ?, review_revision = ?, updated_at = ? WHERE id = ?')->execute([$rights, $basis, $revision, time(), $id]);
         hadithReviewHistoryAdd($db, $id, $revision, 'rights', $actor, (string) $row['status'], (string) $row['status'], ['rightsStatus' => $row['rights_status']], ['rightsStatus' => $rights], $note);
         return ['id' => $id, 'rightsStatus' => $rights, 'reviewRevision' => $revision];
     });
 }
 
-/** Marks one live review stale (its target changed), keeping it and its history. */
-function hadithReviewMarkStale(PDO $db, array $row, string $actor): void
+/**
+ * Withdraws a "permitted" decision whose basis no longer matches the review (its wording, source, references, content, or the licence facts of
+ * the sources it names), recording it in the history. Returns the row as it is afterwards.
+ *
+ * @param array<string, array<string, mixed>> $sources registered sources by id
+ */
+function hadithReviewRightsRevalidate(PDO $db, array $row, array $sources, string $actor, string $why): array
+{
+    if ($row['rights_status'] !== 'permitted' || $row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), $sources)) return $row;
+    $revision = (int) $row['review_revision'] + 1;
+    $db->prepare("UPDATE hadith_reviews SET rights_status = 'pending', rights_basis = NULL, review_revision = ?, updated_at = ? WHERE id = ?")->execute([$revision, time(), $row['id']]);
+    hadithReviewHistoryAdd($db, (string) $row['id'], $revision, 'rights', $actor, (string) $row['status'], (string) $row['status'], ['rightsStatus' => 'permitted'], ['rightsStatus' => 'pending'], $why);
+    return hadithReviewRow($db, (string) $row['id']) ?? $row;
+}
+
+/** Marks one live review stale (its target changed), keeping it and its history. A permission it held is withdrawn: it was for other content. */
+function hadithReviewMarkStale(PDO $db, array $row, string $actor, ?int $hadithRevision = null): void
 {
     if (!in_array($row['status'], HADITH_REVIEW_LIVE, true)) return;
     $revision = (int) $row['review_revision'] + 1;
-    $db->prepare("UPDATE hadith_reviews SET status = 'stale', review_revision = ?, updated_at = ?, reviewed_at = NULL, reviewed_by = NULL WHERE id = ?")->execute([$revision, time(), $row['id']]);
-    hadithReviewHistoryAdd($db, (string) $row['id'], $revision, 'stale', $actor, (string) $row['status'], 'stale', ['status' => $row['status']], ['status' => 'stale'],
-        'the reviewed content changed');
+    $withdrawn = $row['rights_status'] === 'permitted';
+    $db->prepare("UPDATE hadith_reviews SET status = 'stale', review_revision = ?, updated_at = ?, reviewed_at = NULL, reviewed_by = NULL, target_current = 0,
+        checked_revision = COALESCE(?, checked_revision), rights_status = CASE WHEN rights_status = 'permitted' THEN 'pending' ELSE rights_status END,
+        rights_basis = CASE WHEN rights_status = 'permitted' THEN NULL ELSE rights_basis END WHERE id = ?")->execute([$revision, time(), $hadithRevision, $row['id']]);
+    hadithReviewHistoryAdd($db, (string) $row['id'], $revision, 'stale', $actor, (string) $row['status'], 'stale',
+        ['status' => $row['status'], 'rightsStatus' => $row['rights_status']], ['status' => 'stale', 'rightsStatus' => $withdrawn ? 'pending' : $row['rights_status']],
+        'the reviewed content changed' . ($withdrawn ? '; the permission for the suggested wording is withdrawn' : ''));
+}
+
+/** Whether a review's target (and any aligned items) still hold the content it was written about, in a given body. */
+function hadithReviewTargetsCurrent(array $row, array $body): bool
+{
+    $current = hadithReviewResolve($body, (string) $row['field_path'], (string) $row['original_hash'])['ok'];
+    foreach (($row['alignment'] === null ? [] : (json_decode((string) $row['alignment'], true)['targets'] ?? [])) as $target) {
+        if (!hadithReviewResolve($body, (string) $target['path'], (string) $target['hash'])['ok']) $current = false;
+    }
+    return $current;
 }
 
 /**
- * Called when a hadith is saved (inside its transaction): reviews whose own target changed become stale; reviews about other fields
- * are left alone. A review is never deleted.
+ * Called when a hadith is saved (inside its transaction), whatever the path:
+ *   - a live review whose own target changed becomes stale; reviews about other fields are left alone;
+ *   - a resolved review whose target changed is kept as it is but marked as no longer about the current content (history entry), so it is
+ *     never counted as an approval of the current text;
+ *   - each recorded inspection is marked current or not by the content it was made on (the records are kept either way).
+ * A review is never deleted.
  */
-function hadithReviewOnHadithSaved(PDO $db, string $hadithId, array $body): void
+function hadithReviewOnHadithSaved(PDO $db, string $hadithId, array $body, int $revision = 0): void
 {
     if (!hadithReviewTablesReady($db)) return;
-    $q = $db->prepare("SELECT * FROM hadith_reviews WHERE hadith_id = ? AND status IN ('draft','in_review','needs_changes','approved')");
+    $q = $db->prepare('SELECT * FROM hadith_reviews WHERE hadith_id = ?');
     $q->execute([$hadithId]);
     foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $current = hadithReviewResolve($body, (string) $row['field_path'], (string) $row['original_hash'])['ok'];
-        foreach (($row['alignment'] === null ? [] : (json_decode((string) $row['alignment'], true)['targets'] ?? [])) as $target) {
-            if (!hadithReviewResolve($body, (string) $target['path'], (string) $target['hash'])['ok']) $current = false;
+        $current = hadithReviewTargetsCurrent($row, $body);
+        if (!$current && in_array($row['status'], HADITH_REVIEW_LIVE, true)) {
+            hadithReviewMarkStale($db, $row, 'system:stale-detector', $revision);
+            continue;
         }
-        if (!$current) hadithReviewMarkStale($db, $row, 'system:stale-detector');
+        if ((int) $row['target_current'] !== ($current ? 1 : 0) || (int) $row['checked_revision'] !== $revision) {
+            $db->prepare('UPDATE hadith_reviews SET target_current = ?, checked_revision = ? WHERE id = ?')->execute([$current ? 1 : 0, $revision, $row['id']]);
+            if (!$current && (int) $row['target_current'] === 1 && $row['status'] === 'resolved') {
+                hadithReviewHistoryAdd($db, (string) $row['id'], (int) $row['review_revision'], 'target_changed', 'system:stale-detector', 'resolved', 'resolved', null, null,
+                    'the content this review was about changed after it was resolved; it no longer counts for the current text');
+            }
+        }
     }
+    $i = $db->prepare('SELECT field_path, content_hash, current, hadith_revision FROM hadith_review_inspections WHERE hadith_id = ?');
+    $i->execute([$hadithId]);
+    foreach ($i->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $resolved = hadithReviewResolve($body, (string) $row['field_path'], null);
+        $current = $resolved['ok'] && $resolved['hash'] === $row['content_hash'];
+        if ((int) $row['current'] !== ($current ? 1 : 0) || (int) $row['hadith_revision'] !== $revision) {
+            $db->prepare('UPDATE hadith_review_inspections SET current = ?, hadith_revision = ? WHERE hadith_id = ? AND field_path = ? AND content_hash = ?')
+                ->execute([$current ? 1 : 0, $revision, $hadithId, $row['field_path'], $row['content_hash']]);
+        }
+    }
+}
+
+/** Called when a source record is saved: permissions that rested on its licence facts are withdrawn if those facts changed. */
+function hadithReviewOnSourceSaved(PDO $db, string $sourceId): void
+{
+    if (!hadithReviewTablesReady($db)) return;
+    $q = $db->prepare("SELECT * FROM hadith_reviews WHERE rights_status = 'permitted' AND (source_id = ? OR refs LIKE ?)");
+    $q->execute([$sourceId, '%"sourceId":"' . $sourceId . '"%']);
+    $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+    if ($rows === []) return;
+    $sources = hadithSources($db);
+    foreach ($rows as $row) hadithReviewRightsRevalidate($db, $row, $sources, 'system:rights-validator', 'the licence facts of source "' . $sourceId . '" changed');
 }
 
 require_once __DIR__ . '/hadith-review-query.php';

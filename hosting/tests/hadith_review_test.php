@@ -101,7 +101,8 @@ hreject(fn () => hadithReviewRun($db, $p2, ['actor' => 'mcp-key:8', 'secret' => 
 hreject(fn () => hadithReviewRun($db, $p2, ['secret' => $otherKey['key_hash']] + $ctx + ['ownerConfirmed' => true], $pv2['confirmation']), 'Invalid confirmation');
 hreject(fn () => hadithReviewRun($db, $p2, ['actor' => 'mcp-key:8'] + $ctx + ['ownerConfirmed' => true], $pv2['confirmation']), 'Invalid confirmation');
 $parts = explode('.', $pv2['confirmation']);
-$expired = hadithReviewToken($key['key_hash'], 'mcp-key:7', hadithHash($p2), hadithReviewResultsHash($pv2['results']), time() - 5);
+$planP2 = hadithReviewPlan($db, $p2['items'], 'mcp');
+$expired = hadithReviewToken($key['key_hash'], 'mcp-key:7', hadithHash($p2), hadithReviewResultsHash($planP2['results'], $planP2['writes']), time() - 5);
 hreject(fn () => hadithReviewRun($db, $p2, $ctx + ['ownerConfirmed' => true], $expired), 'expired');
 hreject(fn () => hadithReviewRun($db, $p2, $ctx + ['ownerConfirmed' => true], implode('.', [$parts[0], $parts[1], $parts[2], $parts[3], str_repeat('0', 64)])), 'Invalid confirmation');
 hcheck($reviews() === 1, 'none of those saved anything');
@@ -274,13 +275,13 @@ foreach (['hadith_approve_review', 'hadith_resolve_review', 'hadith_update_revie
 }
 hreject(fn () => $call('hadith_commit_reviews', ['payload' => $payload($item('mh:rv-1', ['rightsStatus' => 'permitted'])), 'confirmation' => 'rt1.1.a.b.c', 'ownerConfirmed' => true]), 'Invalid');
 $r = $preview($payload($item('mh:rv-2', ['rightsStatus' => 'permitted'])))['results'][0];
-hcheck($r['status'] === 'error' && str_contains(implode(' ', $r['errors']), 'human decision'), 'an MCP key cannot send rights "permitted"');
+hcheck($r['status'] === 'error' && str_contains(implode(' ', $r['errors']), 'granted only by the owner'), 'an MCP key cannot send rights "permitted"');
 hreject(fn () => $preview($payload($item('mh:rv-2', ['op' => 'approve']))), 'op');
 hcheck(!isset($item('mh:rv-2')['status']), 'a draft is the only thing an item can ask for');
 $restrictedMcp = $commit($payload($item('mh:rv-2', ['rightsStatus' => 'restricted', 'suggestedText' => ['ar' => '', 'en' => 'Restricted idea.']])));
 hcheck(hadithReviewRow($db, $restrictedMcp['results'][0]['id'])['rights_status'] === 'restricted', 'it may mark a suggestion restricted');
-$r = $commit($payload($item('mh:rv-2', ['id' => $restrictedMcp['results'][0]['id'], 'op' => 'update', 'expectedReviewRevision' => 1, 'rightsStatus' => 'pending', 'suggestedText' => ['ar' => '', 'en' => 'Restricted idea.']])));
-hcheck(hadithReviewRow($db, $restrictedMcp['results'][0]['id'])['rights_status'] === 'pending', 'and pending again');
+$r = $preview($payload($item('mh:rv-2', ['id' => $restrictedMcp['results'][0]['id'], 'op' => 'update', 'expectedReviewRevision' => 1, 'rightsStatus' => 'pending', 'suggestedText' => ['ar' => '', 'en' => 'Restricted idea.']])))['results'][0];
+hcheck($r['status'] === 'error' && str_contains(implode(' ', $r['errors']), 'released only by the owner') && hadithReviewRow($db, $restrictedMcp['results'][0]['id'])['rights_status'] === 'restricted', 'but cannot release a restriction: that is the owner\'s');
 
 // --- 11-12. Stale reviews: only when the reviewed content changes ---------------------------------------------------------------------
 // A hadith whose text may be changed (open source), so its text can be edited here.
@@ -458,7 +459,7 @@ hcheck($cov['observations']['reviews'] === 5 && $cov['observations']['draft'] ==
 hcheck($cov['observations']['byCategory'] === ['text' => 5] && $cov['observations']['byLanguage'] === ['ar' => 1, 'en' => 4] && $cov['observations']['bySeverity'] === ['critical' => 2, 'medium' => 3], 'by category, language and severity');
 hcheck($cov['observations']['unresolvedCritical'] === 1, 'unresolved critical: the approved one counts, the rejected one does not');
 hcheck($cov['observations']['rightsPending'] === 3, 'rights pending: not the permitted one, not the rejected one (a stale one still counts): ' . $cov['observations']['rightsPending']);
-hcheck($cov['inspection'] === ['hadithsInspected' => 2, 'fieldsInspected' => 3] && $cov['humanApproval']['hadithsWithApprovedReviews'] === 1, 'inspection and human approval are counted apart from the reviews');
+hcheck($cov['inspection'] === ['hadithsInspected' => 2, 'fieldsInspected' => 3, 'fieldsStale' => 0, 'recordsKept' => 3, 'unverified' => 0] && $cov['humanApproval']['hadithsWithApprovedReviews'] === 1, 'inspection and human approval are counted apart from the reviews');
 hcheck(str_contains($cov['note'], 'not review-complete') && count($cov['perBook']) === 2 && $cov['perBook'][0]['hadiths'] === 10 && $cov['perBook'][0]['hadithsWithReviews'] === 3 && $cov['perBook'][1]['reviews'] === 1, 'one review does not make a hadith complete; per book figures');
 $covA = hadithReviewCoverage($db3, 'cov-a');
 hcheck($covA['hadiths'] === ['total' => 10, 'withReviews' => 3, 'withoutReviews' => 7] && $covA['observations']['reviews'] === 4 && $covA['inspection']['fieldsInspected'] === 3 && !isset($covA['perBook']), 'a book scope');
@@ -594,7 +595,8 @@ hcheck($commit($batch)['summary']['created'] === 3, 'and the same batch then sav
 $withError = $payload($item('mh:rv-1', ['suggestedText' => ['ar' => '', 'en' => 'Partial?']]), $item('mh:rv-404'));
 $pvE = $preview($withError);
 hcheck($pvE['confirmation'] === null && $pvE['errors'] === 1, 'a batch with an error offers no confirmation');
-hreject(fn () => hadithReviewRun($db, $withError, $ctx + ['ownerConfirmed' => true], hadithReviewToken($key['key_hash'], 'mcp-key:7', hadithHash($withError), hadithReviewResultsHash($pvE['results']), time() + 100)), 'errors');
+$planE = hadithReviewPlan($db, $withError['items'], 'mcp');
+hreject(fn () => hadithReviewRun($db, $withError, $ctx + ['ownerConfirmed' => true], hadithReviewToken($key['key_hash'], 'mcp-key:7', hadithHash($withError), hadithReviewResultsHash($planE['results'], $planE['writes']), time() + 100)), 'errors');
 hcheck($db->query("SELECT COUNT(*) FROM hadith_reviews WHERE suggested_en = 'Partial?'")->fetchColumn() == 0, 'even with a forged token, nothing of it is saved');
 
 // --- 17. Who may do what in the dashboard -------------------------------------------------------------------------------------------------------------
@@ -824,5 +826,328 @@ foreach ($out as $line) if (str_starts_with($line, 'saved ')) $updated += json_d
 $finalRow = $rd->query("SELECT severity, review_revision FROM hadith_reviews WHERE id = " . $rd->quote($rid2))->fetch();
 hcheck($updated === 1 && (int) $finalRow['review_revision'] === 2 && in_array($finalRow['severity'], ['high', 'critical'], true), 'six processes updating the same revision: exactly one wins, the others are refused (' . implode(' | ', $out) . ')');
 hcheck((int) $rd->query('SELECT COUNT(*) FROM hadith_review_history WHERE review_id = ' . $rd->quote($rid2))->fetchColumn() === 2, 'and the history records one change');
+
+// ================================================================================================================================================
+// Review round 1 on #149: conflicting writes in one batch, inspection and approval counted only while current, rights that lapse, confirmations
+// bound to the final records, duplicate book entries, identical list elements.
+// ================================================================================================================================================
+$sourceState = static fn (): string => hadithHash($db->query("SELECT * FROM hadith_revisions WHERE kind = 'source' ORDER BY id, revision")->fetchAll(PDO::FETCH_NUM));
+$sourcesBefore = $sourceState();
+$reviewState = static fn (): string => hadithHash([$db->query('SELECT * FROM hadith_reviews ORDER BY seq')->fetchAll(PDO::FETCH_NUM), $db->query('SELECT * FROM hadith_review_history ORDER BY id')->fetchAll(PDO::FETCH_NUM),
+    $db->query('SELECT * FROM hadith_review_inspections ORDER BY 1, 2, 3')->fetchAll(PDO::FETCH_NUM)]);
+$forged = static function (array $p) use ($db, $key): string {
+    $plan = hadithReviewPlan($db, $p['items'], 'mcp');
+    return hadithReviewToken($key['key_hash'], 'mcp-key:7', hadithHash($p), hadithReviewResultsHash($plan['results'], $plan['writes']), time() + 300);
+};
+
+// --- 1. One batch cannot write the same review twice -----------------------------------------------------------------------------------------------
+$save($make(70));
+$B = $commit($payload($item('mh:rv-70', ['suggestedText' => ['ar' => '', 'en' => 'Batch base.']])))['results'][0]['id'];
+$bRev = $rev($B);
+$upd70 = static fn (array $over): array => $item('mh:rv-70', $over + ['op' => 'update', 'id' => $B, 'expectedReviewRevision' => $bRev, 'suggestedText' => ['ar' => '', 'en' => 'Batch base.']]);
+$stateBefore = $reviewState();
+$two = $payload($upd70(['severity' => 'high']), $upd70(['severity' => 'critical']));
+$pv = $preview($two);
+hcheck($pv['results'][0]['status'] === 'updated' && $pv['results'][1]['status'] === 'conflict' && $pv['confirmation'] === null && $pv['errors'] === 1
+    && str_contains(implode(' ', $pv['results'][1]['errors']), 'already created or updated by item 1'), 'two updates of one review in a batch: the second is a conflict, and there is nothing to confirm: ' . json_encode($pv['results'][1]));
+hreject(fn () => hadithReviewRun($db, $two, $ctx + ['ownerConfirmed' => true], $forged($two)), 'errors');
+hcheck($reviewState() === $stateBefore && $rev($B) === $bRev, 'nothing of it was saved: no lost update, no second revision');
+$same = $payload($upd70([]), $upd70(['severity' => 'high']));
+$pv = $preview($same);
+hcheck($pv['results'][0]['status'] === 'unchanged' && $pv['results'][1]['status'] === 'conflict', 'an unchanged update followed by a changing one is still a conflict (one update per review)');
+$createUpdate = $payload($item('mh:rv-70', ['id' => 'rv-batch-fixed', 'suggestedText' => ['ar' => '', 'en' => 'Fixed id.']]), $item('mh:rv-70', ['op' => 'update', 'id' => 'rv-batch-fixed', 'expectedReviewRevision' => 1, 'suggestedText' => ['ar' => '', 'en' => 'Fixed id, again.']]));
+$pv = $preview($createUpdate);
+hcheck($pv['results'][0]['status'] === 'created' && $pv['results'][1]['status'] === 'conflict' && $pv['confirmation'] === null, 'a create and an update of the same id in one batch conflict');
+$updateCreate = $payload($upd70(['severity' => 'high']), $item('mh:rv-70', ['id' => $B, 'suggestedText' => ['ar' => '', 'en' => 'Takes the id.']]));
+$pv = $preview($updateCreate);
+hcheck($pv['results'][0]['status'] === 'updated' && $pv['results'][1]['status'] === 'conflict', 'a create cannot take an id an update of the batch holds');
+$updateDuplicate = $payload($upd70(['suggestedText' => ['ar' => '', 'en' => 'Moved to a new wording.']]), $item('mh:rv-70', ['suggestedText' => ['ar' => '', 'en' => 'Moved to a new wording.']]));
+$pv = $preview($updateDuplicate);
+hcheck($pv['results'][0]['status'] === 'updated' && $pv['results'][1]['status'] === 'duplicate', 'a create identical to what an update of the batch writes is a duplicate of it');
+$other70 = $commit($payload($item('mh:rv-70', ['suggestedText' => ['ar' => '', 'en' => 'Second one.']])))['results'][0]['id'];
+$collide = $payload($upd70(['suggestedText' => ['ar' => '', 'en' => 'Second one.']]));
+hcheck($preview($collide)['results'][0]['status'] === 'conflict', 'an update that would equal another stored review is a conflict');
+$bothUpdate = $payload($upd70(['severity' => 'low']), $item('mh:rv-70', ['op' => 'update', 'id' => $other70, 'expectedReviewRevision' => 1, 'suggestedText' => ['ar' => '', 'en' => 'Second one.'], 'severity' => 'high']));
+hcheck($commit($bothUpdate)['summary']['updated'] === 2, 'updates of different reviews in one batch are fine');
+$hist = $db->query("SELECT review_revision, COUNT(*) FROM hadith_review_history WHERE review_id = " . $db->quote($B) . " GROUP BY review_revision HAVING COUNT(*) > 1")->fetchAll();
+hcheck($hist === [], 'a review never has two history rows for one revision');
+// Part valid, part conflicting: all or nothing.
+$beforeMixed = $reviewState();
+$mixed = $payload($item('mh:rv-70', ['suggestedText' => ['ar' => '', 'en' => 'A fine new one.']]), $upd70(['severity' => 'critical', 'expectedReviewRevision' => $rev($B)]), $upd70(['severity' => 'high', 'expectedReviewRevision' => $rev($B)]));
+$pv = $preview($mixed);
+hcheck($pv['summary']['created'] === 1 && $pv['summary']['conflict'] === 1 && $pv['confirmation'] === null, 'a batch with one conflict has no confirmation');
+hreject(fn () => hadithReviewRun($db, $mixed, $ctx + ['ownerConfirmed' => true], $forged($mixed)), 'errors');
+hcheck($reviewState() === $beforeMixed, 'and none of it, not even the valid item, is saved');
+// Inspecting the same field twice.
+$ins = static fn (array $over = []): array => ['op' => 'inspect', 'hadithId' => 'mh:rv-70', 'fieldPath' => 'takhrij.en'] + $over;
+$pv = $preview($payload($ins(['note' => 'once']), $ins(['note' => 'once'])));
+hcheck($pv['results'][0]['status'] === 'created' && $pv['results'][1]['status'] === 'duplicate' && $pv['confirmation'] !== null, 'the same inspection twice is created once and the second reported as a duplicate');
+$pv = $preview($payload($ins(['note' => 'one note']), $ins(['note' => 'another note'])));
+hcheck($pv['results'][1]['status'] === 'conflict' && str_contains(implode(' ', $pv['results'][1]['errors']), 'different notes') && $pv['confirmation'] === null, 'with different notes it is a conflict, never last-one-wins');
+$commit($payload($ins(['note' => 'once']), $ins(['note' => 'once'])));
+hcheck((int) $db->query("SELECT COUNT(*) FROM hadith_review_inspections WHERE hadith_id = 'mh:rv-70' AND field_path = 'takhrij.en'")->fetchColumn() === 1, 'one record is written');
+
+// --- 2. Inspection counts only while the content is the one that was looked at --------------------------------------------------------------------
+$db4 = hdb();
+hadithSave($db4, 'source', hsource('open-source', 'allowed', 'allowed'), 0, 'user:1');
+hadithSave($db4, 'source', hsource(), 0, 'user:1');
+$k4 = ['actor' => 'mcp-key:7', 'channel' => 'mcp', 'secret' => $key['key_hash']];
+$mk4 = static fn (int $n, array $x = []): array => hhadith('mh:insp-' . $n, $x + ['legacyId' => null, 'sources' => ['text' => 'open-source', 'translation' => 'open-source', 'explanation' => 'open-source'],
+    'takhrij' => ['ar' => 'تخريج', 'en' => 'Takhrij original'], 'explanation' => ['ar' => 'شرح', 'en' => 'Explanation original'], 'text' => ['ar' => 'نص ' . $n, 'en' => 'Sentence ' . $n],
+    'entries' => [['bookId' => 'insp-book', 'chapterId' => null, 'number' => (string) $n, 'order' => $n, 'edition' => '']]]);
+hadithSave($db4, 'hadith', $mk4(1), 0, 'user:1');
+hadithSave($db4, 'hadith', $mk4(2), 0, 'user:1');
+$cm4 = static function (array $items) use ($db4, $k4): array {
+    $p = ['schemaVersion' => 1, 'items' => $items];
+    $pv = hadithReviewRun($db4, $p, $k4);
+    if ($pv['confirmation'] === null) throw new RuntimeException('FAILED: ' . json_encode($pv['results']));
+    return hadithReviewRun($db4, $p, $k4 + ['ownerConfirmed' => true], $pv['confirmation']);
+};
+$look = static fn (string $h, string $path, string $note = 'no finding'): array => ['op' => 'inspect', 'hadithId' => $h, 'fieldPath' => $path, 'note' => $note];
+$cm4([$look('mh:insp-1', 'takhrij.en'), $look('mh:insp-1', 'explanation.en'), $look('mh:insp-1', 'text.ar'), $look('mh:insp-2', 'text.ar')]);
+$i4 = static fn (): array => hadithReviewCoverage($db4)['inspection'];
+hcheck($i4() === ['hadithsInspected' => 2, 'fieldsInspected' => 4, 'fieldsStale' => 0, 'recordsKept' => 4, 'unverified' => 0], 'four fields inspected, all current: ' . json_encode($i4()));
+$edit4 = static function (string $id, callable $change) use ($db4): void {
+    $b = hadithLatestBody($db4, 'hadith', $id);
+    $change($b);
+    hadithSave($db4, 'hadith', $b, (int) hadithItem($db4, 'hadith', $id)['revision'], 'user:5');
+};
+$edit4('mh:insp-1', static function (array &$b): void { $b['takhrij']['en'] = 'Takhrij edited'; });
+hcheck($i4() === ['hadithsInspected' => 2, 'fieldsInspected' => 3, 'fieldsStale' => 1, 'recordsKept' => 4, 'unverified' => 0], 'changing one field stales only that inspection; the other three still count: ' . json_encode($i4()));
+$edit4('mh:insp-1', static function (array &$b): void { $b['title'] = ['ar' => 'عنوان', 'en' => 'A title']; });
+hcheck($i4()['fieldsInspected'] === 3, 'changing a field nobody inspected changes nothing');
+$cm4([$look('mh:insp-1', 'takhrij.en', 'looked again')]);
+hcheck($i4() === ['hadithsInspected' => 2, 'fieldsInspected' => 4, 'fieldsStale' => 1, 'recordsKept' => 5, 'unverified' => 0], 'looking again at the changed content adds a record; the earlier one is kept as stale: ' . json_encode($i4()));
+$edit4('mh:insp-1', static function (array &$b): void { $b['takhrij']['en'] = 'Takhrij original'; });
+hcheck($i4() === ['hadithsInspected' => 2, 'fieldsInspected' => 4, 'fieldsStale' => 1, 'recordsKept' => 5, 'unverified' => 0], 'if the content goes back, the first look counts again and the look at the edited content no longer does: ' . json_encode($i4()));
+// A change that bypassed the detector (another process, an import) is still found when coverage is read.
+$silent = static function (string $id, callable $change) use ($db4): void {
+    $b = hadithLatestBody($db4, 'hadith', $id);
+    $change($b);
+    $n = (int) hadithItem($db4, 'hadith', $id)['revision'] + 1;
+    $db4->prepare('INSERT INTO hadith_revisions(kind,id,revision,body,content_hash,actor,created_at) VALUES (?,?,?,?,?,?,?)')->execute(['hadith', $id, $n, hadithJson($b), hadithHash($b), 'import', time()]);
+    $db4->prepare("UPDATE hadith_items SET revision = ?, content_hash = ? WHERE kind = 'hadith' AND id = ?")->execute([$n, hadithHash($b), $id]);
+};
+$beforeSilent = $i4();
+$silent('mh:insp-2', static function (array &$b): void { $b['text']['ar'] = 'نص مغير بصمت'; });
+$after = $i4();
+hcheck($after['fieldsInspected'] === $beforeSilent['fieldsInspected'] - 1 && $after['fieldsStale'] === $beforeSilent['fieldsStale'] + 1 && $after['hadithsInspected'] === 1, 'a change the detector never saw is found by checking the rows of hadiths that moved on: ' . json_encode($after));
+$silent('mh:insp-1', static function (array &$b): void { $b['explanation']['ar'] = 'شرح مغير بصمت'; });
+hcheck($i4()['fieldsInspected'] === $after['fieldsInspected'], 'and an unrelated silent change does not cancel the other inspections');
+$cov4 = hadithReviewCoverage($db4, 'insp-book');
+hcheck($cov4['inspection']['fieldsInspected'] === $after['fieldsInspected'], 'in a book scope too');
+
+// --- 2b. Approvals count only while the reviewed content is current -------------------------------------------------------------------------------
+$r4 = $cm4([['op' => 'create', 'hadithId' => 'mh:insp-1', 'fieldPath' => 'explanation.en', 'language' => 'en', 'category' => 'explanation', 'issueType' => 'terminology', 'severity' => 'low', 'originalExcerpt' => 'Explanation original',
+    'suggestedText' => ['ar' => '', 'en' => 'Better explanation.'], 'reason' => ['ar' => '', 'en' => 'Because.']],
+    ['op' => 'create', 'hadithId' => 'mh:insp-2', 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text', 'issueType' => 'terminology', 'severity' => 'low', 'originalExcerpt' => 'Sentence',
+    'suggestedText' => ['ar' => '', 'en' => 'Better sentence.'], 'reason' => ['ar' => '', 'en' => 'Because.']]]);
+[$e1, $e2] = array_column($r4['results'], 'id');
+foreach ([$e1, $e2] as $id) {
+    hadithReviewTransition($db4, $editor, $id, 'in_review', 1);
+    hadithReviewTransition($db4, $reviewer, $id, 'approved', 2);
+}
+hadithReviewTransition($db4, $reviewer, $e1, 'resolved', 3, 'Applied.');
+$h4 = static fn (): array => hadithReviewCoverage($db4)['humanApproval'];
+hcheck($h4() === ['hadithsWithApprovedReviews' => 2, 'approvedOrResolvedButTargetChanged' => 0, 'unverified' => 0], 'an approved and a resolved review on current content count: ' . json_encode($h4()));
+$edit4('mh:insp-1', static function (array &$b): void { $b['explanation']['en'] = 'Explanation, now different'; });
+$row = hadithReviewRow($db4, $e1);
+hcheck($row['status'] === 'resolved' && (int) $row['target_current'] === 0, 'a resolved review whose target then changed stays resolved, marked as no longer about the current text');
+hcheck(hadithReviewHistory($db4, $e1)[0]['event'] === 'target_changed' && hadithReviewDetail($db4, $e1)['targetChangedSinceDecision'] === true && hadithReviewDetail($db4, $e1)['stale'] === false, 'with an entry in its history, and reported');
+hcheck($h4() === ['hadithsWithApprovedReviews' => 1, 'approvedOrResolvedButTargetChanged' => 1, 'unverified' => 0], 'it no longer counts as approval of the current content: ' . json_encode($h4()));
+$silent('mh:insp-2', static function (array &$b): void { $b['text']['en'] = 'Sentence changed silently'; });
+hcheck($h4()['hadithsWithApprovedReviews'] === 0 && $h4()['approvedOrResolvedButTargetChanged'] === 2, 'neither does an approval whose target changed without the detector seeing it');
+hcheck(hadithReviewCoverage($db4)['observations']['approved'] === 1, 'the approved review itself is still listed as it was (its stale marking comes with the next detection)');
+
+// --- 3. Rights lapse with what they rested on --------------------------------------------------------------------------------------------------------------------
+$db5 = hdb();
+hadithSave($db5, 'source', hsource('open-source', 'allowed', 'allowed'), 0, 'user:1');
+hadithSave($db5, 'source', hsource('ref-source', 'allowed', 'forbidden'), 0, 'user:1');
+hadithSave($db5, 'source', hsource('other-source', 'allowed', 'allowed'), 0, 'user:1');
+$mk5 = static fn (int $n): array => hhadith('mh:rt-' . $n, ['legacyId' => null, 'sources' => ['text' => 'open-source', 'translation' => 'open-source', 'explanation' => 'open-source'],
+    'text' => ['ar' => 'نص', 'en' => 'Rights sentence ' . $n], 'entries' => [['bookId' => 'rt-book', 'chapterId' => null, 'number' => (string) $n, 'order' => $n, 'edition' => '']]]);
+for ($n = 1; $n <= 6; $n++) hadithSave($db5, 'hadith', $mk5($n), 0, 'user:1');
+$k5 = ['actor' => 'mcp-key:7', 'channel' => 'mcp', 'secret' => $key['key_hash']];
+$new5 = static function (int $n, array $over = []): string {
+    global $db5, $k5;
+    $it = $over + ['op' => 'create', 'hadithId' => 'mh:rt-' . $n, 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text', 'issueType' => 'terminology', 'severity' => 'low', 'originalExcerpt' => 'Rights',
+        'suggestedText' => ['ar' => '', 'en' => 'Rights wording ' . $n], 'reason' => ['ar' => '', 'en' => 'Because.']];
+    $p = ['schemaVersion' => 1, 'items' => [$it]];
+    $pv = hadithReviewRun($db5, $p, $k5);
+    if ($pv['confirmation'] === null) throw new RuntimeException('FAILED: ' . json_encode($pv['results']));
+    return hadithReviewRun($db5, $p, $k5 + ['ownerConfirmed' => true], $pv['confirmation'])['results'][0]['id'];
+};
+$grant = static function (string $id, string $note = 'the right-holder agreed in writing') use ($db5, $owner): void {
+    hadithReviewSetRights($db5, $owner, $id, 'permitted', (int) hadithReviewRow($db5, $id)['review_revision'], $note);
+};
+$rights5 = static fn (string $id): string => (string) hadithReviewRow($db5, $id)['rights_status'];
+$upd5 = static function (string $id, int $n, array $over = []) use ($db5, $k5): array {
+    $row = hadithReviewRow($db5, $id);
+    $it = $over + ['op' => 'update', 'id' => $id, 'expectedReviewRevision' => (int) $row['review_revision'], 'hadithId' => 'mh:rt-' . $n, 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text',
+        'issueType' => 'terminology', 'severity' => $row['severity'], 'originalExcerpt' => 'Rights', 'suggestedText' => ['ar' => $row['suggested_ar'], 'en' => $row['suggested_en']], 'reason' => ['ar' => '', 'en' => 'Because.']];
+    $p = ['schemaVersion' => 1, 'items' => [$it]];
+    $pv = hadithReviewRun($db5, $p, $k5);
+    if ($pv['confirmation'] === null) throw new RuntimeException('FAILED: ' . json_encode($pv['results']));
+    return hadithReviewRun($db5, $p, $k5 + ['ownerConfirmed' => true], $pv['confirmation']);
+};
+// Granting needs the owner and a noted basis, and a review that is current.
+$a = $new5(1);
+hreject(fn () => hadithReviewSetRights($db5, $reviewer, $a, 'permitted', 1, 'x'), 'role');
+hreject(fn () => hadithReviewSetRights($db5, $owner, $a, 'permitted', 1, '  '), 'basis');
+$grant($a);
+hcheck($rights5($a) === 'permitted' && hadithReviewRow($db5, $a)['rights_basis'] !== null, 'the owner grants rights with a basis, which is recorded');
+hcheck(hadithReviewDetail($db5, $a)['rightsBasisCurrent'] === true, 'and it is current');
+$upd5($a, 1, ['severity' => 'high']);
+hcheck($rights5($a) === 'permitted', 'a change that the permission does not rest on (severity) leaves it');
+$upd5($a, 1, ['suggestedText' => ['ar' => '', 'en' => 'Rights wording, changed']]);
+hcheck($rights5($a) === 'pending' && hadithReviewRow($db5, $a)['rights_basis'] === null, 'new wording returns the rights to pending');
+$b = $new5(2); $grant($b);
+$upd5($b, 2, ['sourceId' => 'other-source']);
+hcheck($rights5($b) === 'pending', 'naming another source returns them to pending');
+$c = $new5(3); $grant($c);
+$upd5($c, 3, ['references' => [['title' => 'A book', 'locator' => 'p. 9', 'url' => '', 'sourceId' => 'ref-source']]]);
+hcheck($rights5($c) === 'pending', 'so does a change of references');
+$d = $new5(4); $grant($d);
+$body5 = hadithLatestBody($db5, 'hadith', 'mh:rt-4');
+$body5['text']['en'] = 'Rights sentence 4, edited';
+hadithSave($db5, 'hadith', $body5, 1, 'user:5');
+hcheck(hadithReviewRow($db5, $d)['status'] === 'stale' && $rights5($d) === 'pending', 'and a change of the content the review is about: the review is stale and the permission is withdrawn');
+$hd = hadithReviewHistory($db5, $d)[0];
+hcheck($hd['event'] === 'stale' && $hd['before']['rightsStatus'] === 'permitted' && $hd['after']['rightsStatus'] === 'pending' && str_contains($hd['note'], 'withdrawn'), 'the history says so');
+hreject(fn () => hadithReviewSetRights($db5, $owner, $d, 'permitted', (int) hadithReviewRow($db5, $d)['review_revision'], 'again'), 'Rights cannot be granted');
+$e = $new5(5, ['sourceId' => 'ref-source']); $grant($e);
+$f = $new5(6, ['sourceId' => 'other-source']); $grant($f);
+$srcRev = (int) hadithItem($db5, 'source', 'ref-source')['revision'];
+$changedSource = hsource('ref-source', 'restricted', 'forbidden');
+hadithSave($db5, 'source', $changedSource, $srcRev, 'user:1');
+hcheck($rights5($e) === 'pending' && $rights5($f) === 'permitted', 'when the licence facts of the source a permission names change, that permission is withdrawn, and only that one');
+$he = hadithReviewHistory($db5, $e)[0];
+hcheck($he['event'] === 'rights' && $he['actor'] === 'system:rights-validator' && $he['before'] === ['rightsStatus' => 'permitted'] && $he['after'] === ['rightsStatus' => 'pending'], 'with who and why in the history');
+hadithSave($db5, 'source', hsource('other-source', 'allowed', 'allowed') + ['notes' => 'only a note changed'], (int) hadithItem($db5, 'source', 'other-source')['revision'], 'user:1');
+hcheck($rights5($f) === 'permitted', 'an edit that leaves the licence facts alone changes nothing');
+// A change nobody told the validator about is still caught when a person acts on the review.
+$g = $new5(1, ['suggestedText' => ['ar' => '', 'en' => 'Second wording for one'], 'sourceId' => 'other-source']);
+$grant($g);
+$srcRev2 = (int) hadithItem($db5, 'source', 'other-source')['revision'];
+$silentSource = hsource('other-source', 'restricted', 'forbidden');
+$db5->prepare('INSERT INTO hadith_revisions(kind,id,revision,body,content_hash,actor,created_at) VALUES (?,?,?,?,?,?,?)')->execute(['source', 'other-source', $srcRev2 + 1, hadithJson(hadithNormalize('source', $silentSource)), hadithHash(hadithNormalize('source', $silentSource)), 'x', time()]);
+$db5->prepare("UPDATE hadith_items SET revision = ?, content_hash = ? WHERE kind = 'source' AND id = 'other-source'")->execute([$srcRev2 + 1, hadithHash(hadithNormalize('source', $silentSource))]);
+hcheck($rights5($g) === 'permitted' && hadithReviewDetail($db5, $g)['rightsBasisCurrent'] === false, 'it still says permitted, but the detail reports that its basis is no longer current');
+hadithReviewTransition($db5, $editor, $g, 'in_review', (int) hadithReviewRow($db5, $g)['review_revision']);
+hadithReviewTransition($db5, $reviewer, $g, 'approved', (int) hadithReviewRow($db5, $g)['review_revision']);
+hcheck($rights5($g) === 'pending', 'and approving it withdraws the permission first');
+// No route lets an item or a form grant or release rights.
+hreject(fn () => hadithReviewSave($db5, $owner, ['op' => 'create', 'hadithId' => 'mh:rt-1', 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text', 'issueType' => 'grammar', 'severity' => 'low',
+    'originalExcerpt' => 'Rights', 'suggestedText' => ['ar' => '', 'en' => 'Owner tries'], 'reason' => ['ar' => '', 'en' => 'x'], 'rightsStatus' => 'permitted']), 'granted only by the owner');
+$h = $new5(2, ['suggestedText' => ['ar' => '', 'en' => 'Restricted by the owner']]);
+hadithReviewSetRights($db5, $owner, $h, 'restricted', 1, 'derived from a restricted translation');
+hreject(fn () => hadithReviewSave($db5, $owner, ['op' => 'update', 'id' => $h, 'expectedReviewRevision' => 2, 'rightsStatus' => 'pending', 'hadithId' => 'mh:rt-2', 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text',
+    'issueType' => 'terminology', 'severity' => 'low', 'originalExcerpt' => 'Rights', 'suggestedText' => ['ar' => '', 'en' => 'Restricted by the owner'], 'reason' => ['ar' => '', 'en' => 'Because.']]), 'released only by the owner');
+hadithReviewSetRights($db5, $owner, $h, 'pending', 2, 'the translator confirmed the wording is original');
+hcheck($rights5($h) === 'pending', 'only the owner action releases a restriction');
+$events = array_column(hadithReviewHistory($db5, $h), 'event');
+hcheck(array_count_values($events)['rights'] === 2, 'every rights change is in the history');
+// References name registered sources only.
+$pvR = hadithReviewRun($db5, ['schemaVersion' => 1, 'items' => [['op' => 'create', 'hadithId' => 'mh:rt-3', 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text', 'issueType' => 'grammar', 'severity' => 'low',
+    'originalExcerpt' => 'Rights', 'suggestedText' => ['ar' => '', 'en' => 'Ref check'], 'reason' => ['ar' => '', 'en' => 'x'], 'references' => [['title' => 'A book', 'sourceId' => 'not-registered']]]]], $k5);
+hcheck($pvR['results'][0]['status'] === 'error' && str_contains(implode(' ', $pvR['results'][0]['errors']), 'references[0].sourceId: source "not-registered" is not registered'), 'a reference that names an unregistered source is refused');
+$pvR = hadithReviewRun($db5, ['schemaVersion' => 1, 'items' => [['op' => 'create', 'hadithId' => 'mh:rt-3', 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text', 'issueType' => 'grammar', 'severity' => 'low',
+    'originalExcerpt' => 'Rights', 'suggestedText' => ['ar' => '', 'en' => 'Ref check'], 'reason' => ['ar' => '', 'en' => 'x'], 'references' => [['title' => 'A book', 'sourceId' => 'open-source']]]]], $k5);
+hcheck($pvR['results'][0]['status'] === 'created', 'and one that names a registered source is accepted');
+hcheck($sourceState() === $sourcesBefore, 'no review operation touched the rights or any record of the original sources (db 1)');
+
+// --- 4. A confirmation vouches for the final records, the warnings and the rights facts ------------------------------------------------------------------
+$db6 = hdb();
+hadithSave($db6, 'source', hsource('open-source', 'allowed', 'allowed'), 0, 'user:1');
+hadithSave($db6, 'hadith', hhadith('mh:cf-1', ['legacyId' => null, 'sources' => ['text' => 'open-source', 'translation' => 'open-source', 'explanation' => 'open-source'], 'text' => ['ar' => 'نص', 'en' => 'Confirmation sentence'],
+    'entries' => [['bookId' => 'cf-book', 'chapterId' => null, 'number' => '1', 'order' => 1, 'edition' => '']]]), 0, 'user:1');
+$k6 = ['actor' => 'mcp-key:7', 'channel' => 'mcp', 'secret' => $key['key_hash']];
+$cfItem = ['op' => 'create', 'hadithId' => 'mh:cf-1', 'fieldPath' => 'text.en', 'language' => 'en', 'category' => 'text', 'issueType' => 'grammar', 'severity' => 'low', 'originalExcerpt' => 'Confirmation',
+    'suggestedText' => ['ar' => '', 'en' => 'Confirmed sentence'], 'reason' => ['ar' => '', 'en' => 'x'], 'sourceId' => 'open-source'];
+$cfPayload = ['schemaVersion' => 1, 'items' => [$cfItem]];
+$pvA = hadithReviewRun($db6, $cfPayload, $k6);
+$pvB = hadithReviewRun($db6, $cfPayload, $k6);
+hcheck($pvA['confirmation'] !== null && explode('.', $pvA['confirmation'])[3] === explode('.', $pvB['confirmation'])[3], 'the same preview twice gives the same decision hash');
+hcheck($pvA['results'][0]['warnings'] === [], 'no warning while the source allows redistribution');
+hadithSave($db6, 'source', hsource('open-source', 'restricted', 'allowed'), (int) hadithItem($db6, 'source', 'open-source')['revision'], 'user:1');
+hreject(fn () => hadithReviewRun($db6, $cfPayload, $k6 + ['ownerConfirmed' => true], $pvA['confirmation']), 'stale');
+$pvC = hadithReviewRun($db6, $cfPayload, $k6);
+hcheck(str_contains(implode(' ', $pvC['results'][0]['warnings']), 'does not allow redistribution') && $pvC['confirmation'] !== $pvA['confirmation'], 'a change of the source\'s rights between preview and commit makes the preview stale: a new preview carries the new warning');
+hcheck(hadithReviewRun($db6, $cfPayload, $k6 + ['ownerConfirmed' => true], $pvC['confirmation'])['saved'] === true, 'and the new one saves');
+// A review's own state changing between preview and commit.
+$cfId = hadithReviewRow($db6, (string) $db6->query('SELECT id FROM hadith_reviews LIMIT 1')->fetchColumn())['id'];
+$cfUpdate = ['schemaVersion' => 1, 'items' => [['op' => 'update', 'id' => $cfId, 'expectedReviewRevision' => 1] + array_diff_key($cfItem, ['op' => 1]) + ['severity' => 'high']]];
+$cfUpdate['items'][0]['severity'] = 'high';
+$pvU = hadithReviewRun($db6, $cfUpdate, $k6);
+hcheck($pvU['results'][0]['status'] === 'updated', 'an update previews');
+hadithReviewTransition($db6, $editor, $cfId, 'in_review', 1);
+hreject(fn () => hadithReviewRun($db6, $cfUpdate, $k6 + ['ownerConfirmed' => true], $pvU['confirmation']), 'stale');
+hcheck((int) hadithReviewRow($db6, $cfId)['review_revision'] === 2 && hadithReviewRow($db6, $cfId)['severity'] === 'low', 'a decision taken by a person in between wins: nothing is overwritten');
+// A rights change in between: the final record (rights) differs.
+$cf2 = ['schemaVersion' => 1, 'items' => [array_replace($cfItem, ['suggestedText' => ['ar' => '', 'en' => 'Second confirmed'], 'severity' => 'medium'])]];
+$pv2 = hadithReviewRun($db6, $cf2, $k6);
+$cf2id = hadithReviewRun($db6, $cf2, $k6 + ['ownerConfirmed' => true], $pv2['confirmation'])['results'][0]['id'];
+$cf2u = ['schemaVersion' => 1, 'items' => [array_replace($cfItem, ['op' => 'update', 'id' => $cf2id, 'expectedReviewRevision' => 1, 'suggestedText' => ['ar' => '', 'en' => 'Second confirmed'], 'severity' => 'high'])]];
+$pvq = hadithReviewRun($db6, $cf2u, $k6);
+hadithReviewSetRights($db6, $owner, $cf2id, 'restricted', 1, 'now restricted');
+hreject(fn () => hadithReviewRun($db6, $cf2u, $k6 + ['ownerConfirmed' => true], $pvq['confirmation']), 'stale');
+hcheck(hadithReviewRow($db6, $cf2id)['rights_status'] === 'restricted', 'a rights decision in between is not overwritten by an older preview');
+$soon = hadithReviewToken($key['key_hash'], 'mcp-key:7', hadithHash($cfPayload), hadithReviewResultsHash(hadithReviewPlan($db6, $cfPayload['items'], 'mcp')['results']), time() + 1);
+sleep(2);
+hreject(fn () => hadithReviewRun($db6, $cfPayload, $k6 + ['ownerConfirmed' => true], $soon), 'expired');
+
+// --- 5. A hadith that sits in a book more than once is counted once ---------------------------------------------------------------------------------------------
+$dupBody = $make(80, ['entries' => [['bookId' => 'dup-book', 'chapterId' => null, 'number' => '1', 'order' => 1, 'edition' => 'a'], ['bookId' => 'dup-book', 'chapterId' => null, 'number' => '1', 'order' => 1, 'edition' => 'b'],
+    ['bookId' => 'dup-book', 'chapterId' => null, 'number' => '9', 'order' => 2, 'edition' => 'b']]]);
+$save($dupBody);
+$save($make(81, ['entries' => [['bookId' => 'dup-book', 'chapterId' => null, 'number' => '2', 'order' => 3, 'edition' => 'a']]]));
+$beforeDup = hadithReviewCoverage($db, 'dup-book');
+hcheck($beforeDup['hadiths']['total'] === 2 && $beforeDup['observations']['reviews'] === 0, 'two hadiths in the book (one of them listed three times in its entries)');
+$commit($payload($item('mh:rv-80', ['suggestedText' => ['ar' => '', 'en' => 'Dup one.']]), $item('mh:rv-80', ['suggestedText' => ['ar' => '', 'en' => 'Dup two.']]), $item('mh:rv-81', ['suggestedText' => ['ar' => '', 'en' => 'Dup three.']])));
+$dup = hadithReviewCoverage($db, 'dup-book');
+hcheck($dup['hadiths'] === ['total' => 2, 'withReviews' => 2, 'withoutReviews' => 0] && $dup['observations']['reviews'] === 3 && $dup['observations']['byStatus'] === ['draft' => 3]
+    && array_sum($dup['observations']['byCategory']) === 3 && array_sum($dup['observations']['byLanguage']) === 3 && array_sum($dup['observations']['bySeverity']) === 3, 'three reviews are three, not nine: ' . json_encode($dup['observations']));
+$perBook = array_values(array_filter(hadithReviewCoverage($db)['perBook'] ?? [], static fn (array $b): bool => $b['bookId'] === 'dup-book'));
+hcheck(hadithReviewList($db, ['bookId' => 'dup-book'], 50, 0)['items'] !== [] && count(hadithReviewList($db, ['bookId' => 'dup-book'], 50, 0)['items']) === 3, 'the list by book shows each review once');
+hcheck(count(hadithReviewList($db, ['bookId' => 'dup-book', 'hadithNumber' => '1'], 50, 0)['items']) === 2, 'also when filtered by the number that appears twice');
+hcheck(count(hadithReviewExportPage($db, ['bookId' => 'dup-book'], 0, 100)['rows']) === 3, 'and the export');
+hcheck(hadithReviewStats($db, ['bookId' => 'dup-book'])['total'] === 3, 'and the statistics');
+$db7 = hdb();
+hadithSave($db7, 'source', hsource(), 0, 'user:1');
+hadithSave($db7, 'book', hbook('dup-book'), 0, 'user:1');
+hadithSave($db7, 'hadith', array_replace($dupBody, ['stableId' => 'mh:rv-80']), 0, 'user:1');
+$k7 = ['actor' => 'mcp-key:7', 'channel' => 'mcp', 'secret' => $key['key_hash']];
+$p7 = ['schemaVersion' => 1, 'items' => [$item('mh:rv-80', ['suggestedText' => ['ar' => '', 'en' => 'Per book.']])]];
+$p7['items'][0]['originalExcerpt'] = 'brotherhood';
+$pv7 = hadithReviewRun($db7, $p7, $k7);
+hadithReviewRun($db7, $p7, $k7 + ['ownerConfirmed' => true], $pv7['confirmation']);
+$pb = hadithReviewCoverage($db7)['perBook'];
+hcheck($pb === [['bookId' => 'dup-book', 'hadiths' => 1, 'hadithsWithReviews' => 1, 'reviews' => 1]], 'the per-book figures count it once too: ' . json_encode($pb));
+
+// --- 5b. Identical list elements and reordering ----------------------------------------------------------------------------------------------------------------------------
+$twinA = ['text' => ['ar' => 'فائدة مكررة', 'en' => ''], 'sourceId' => 'open-source'];
+$twinB = ['text' => ['ar' => 'فائدة أخرى', 'en' => ''], 'sourceId' => 'open-source'];
+$save($open(90, ['benefits' => [$twinA, $twinA, $twinB]]));
+$tw = static fn (int $i, array $over = []): array => $item('mh:rv-90', $over + ['fieldPath' => 'benefits[' . $i . ']', 'category' => 'benefits', 'language' => 'ar', 'issueType' => 'duplicate', 'originalExcerpt' => '',
+    'suggestedText' => ['ar' => '', 'en' => ''], 'reason' => ['ar' => '', 'en' => 'Two identical benefits.']]);
+$tid = $commit($payload($tw(0)))['results'][0]['id'];
+$edit('mh:rv-90', static function (array &$b): void { $b['benefits'] = array_reverse($b['benefits']); });          // [B, A, A]
+hcheck($state($tid) === 'stale', 'a review of one of two identical items, after a reorder that leaves its index on another item and two identical candidates, is stale: it is not guessed');
+$tid2 = $commit($payload($tw(2)))['results'][0]['id'];
+$edit('mh:rv-90', static function (array &$b): void { $b['benefits'] = [$b['benefits'][0], $b['benefits'][1]]; });   // [B, A]: one A left
+hcheck($state($tid2) === 'draft' && hadithReviewDetail($db, $tid2)['target']['path'] === 'benefits[1]', 'if only one identical item is left, the review finds it');
+$edit('mh:rv-90', static function (array &$b): void { $b['benefits'] = array_reverse($b['benefits']); });           // [A, B]
+hcheck($state($tid2) === 'draft' && hadithReviewDetail($db, $tid2)['target']['moved'] === true && hadithReviewDetail($db, $tid2)['target']['path'] === 'benefits[0]', 'and follows it when it moves');
+$edit('mh:rv-90', static function (array &$b): void { $b['benefits'][0]['text']['ar'] = 'فائدة معدلة'; });
+hcheck($state($tid2) === 'stale', 'but not once it changed');
+$swapped = $open(91, ['benefits' => [$twinA, $twinA]]);
+$save($swapped);
+$sid = $commit($payload($item('mh:rv-91', ['fieldPath' => 'benefits[0]', 'category' => 'benefits', 'language' => 'ar', 'issueType' => 'duplicate', 'originalExcerpt' => '', 'suggestedText' => ['ar' => '', 'en' => ''],
+    'reason' => ['ar' => '', 'en' => 'Identical pair.']])))['results'][0]['id'];
+$edit('mh:rv-91', static function (array &$b): void { $b['benefits'] = array_reverse($b['benefits']); });
+hcheck($state($sid) === 'draft', 'two identical items that swap places change nothing: the review still points at an identical item');
+$pvT = $preview($payload($item('mh:rv-90', ['fieldPath' => 'benefits[0]', 'category' => 'benefits', 'language' => 'ar', 'issueType' => 'duplicate', 'originalExcerpt' => '', 'suggestedText' => ['ar' => '', 'en' => ''],
+    'reason' => ['ar' => '', 'en' => 'x'], 'originalHash' => $hashOf('mh:rv-91', 'benefits[0]')])))['results'][0];
+hcheck($pvT['status'] === 'conflict', 'a hash that is not the item at that place is a conflict');
 
 echo "hadith_review_test passed\n";

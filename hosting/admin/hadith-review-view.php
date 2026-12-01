@@ -123,6 +123,12 @@ if ($rvDetail !== null):
   <?php if ($rvDetail['stale']): ?>
     <p class="notice error"><strong>تنبيه:</strong> تغيّر المحتوى الذي كُتبت عنه هذه المراجعة بعد كتابتها. لا تُعتمد ولا تُعالج قبل إعادة مقابلتها بالنص الحالي وتحديثها.</p>
   <?php endif; ?>
+  <?php if (!$rvDetail['stale'] && $rvDetail['targetChangedSinceDecision']): ?>
+    <p class="notice error"><strong>تنبيه:</strong> تغيّر المحتوى بعد معالجة هذه المراجعة، فلا تُحتسب اعتمادًا للنص الحالي.</p>
+  <?php endif; ?>
+  <?php if (!$rvDetail['rightsBasisCurrent']): ?>
+    <p class="notice error"><strong>تنبيه:</strong> تغيّر ما استندت إليه موافقة الحقوق؛ ستعود إلى «قيد التحقق» ولا يُعتمد بها حتى يؤكدها المالك من جديد.</p>
+  <?php endif; ?>
   <div class="row"><span>الحديث</span><strong><bdi><?= e($rvDetail['hadithId']) ?></bdi> (الإصدار الحالي <bdi><?= e($rvDetail['hadith']['revision']) ?></bdi> · روجع عند <bdi><?= e($rvDetail['sourceRevision']) ?></bdi>)</strong></div>
   <div class="row"><span>الحقل</span><strong><bdi><?= e($rvDetail['fieldPath']) ?></bdi> · <?= e($rvDetail['category']) ?> · <?= e($rvDetail['language']) ?></strong></div>
   <div class="row"><span>النوع</span><strong><bdi><?= e($rvDetail['issueType']) ?></bdi> (<?= e($rvDetail['nature']) ?>) · <?= e(hadithReviewSeverityLabel($rvDetail['severity'])) ?></strong></div>

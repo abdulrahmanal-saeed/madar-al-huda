@@ -45,7 +45,8 @@ function hadithReviewWhere(array $f, ?int $after = null, array $skip = []): arra
         }
     }
     if (isset($f['bookId']) || isset($f['hadithNumber'])) {
-        $sql = 'EXISTS (SELECT 1 FROM hadith_entry_index e WHERE e.stable_id = r.hadith_id';
+        // A hadith may sit in a book more than once (editions); IN keeps every review once and starts from the book's index.
+        $sql = 'r.hadith_id IN (SELECT e.stable_id FROM hadith_entry_index e WHERE 1 = 1';
         if (isset($f['bookId'])) { $sql .= ' AND e.book_id = ?'; $params[] = $f['bookId']; }
         if (isset($f['hadithNumber'])) { $sql .= ' AND e.number = ?'; $params[] = $f['hadithNumber']; }
         $where[] = $sql . ')';
@@ -130,6 +131,8 @@ function hadithReviewDetail(PDO $db, string $id, int $historyLimit = 30, bool $h
         'hadith' => ['revision' => $hadith === null ? null : (int) $hadith['revision'], 'status' => $hadith['status'] ?? null],
         'target' => ['current' => $state['current'], 'currentHash' => $state['resolved']['hash'], 'path' => $state['resolved']['path'], 'moved' => $state['resolved']['moved']],
         'stale' => $row['status'] === 'stale' || (!$state['current'] && in_array($row['status'], HADITH_REVIEW_LIVE, true)),
+        'targetChangedSinceDecision' => !$state['current'] && in_array($row['status'], ['approved', 'resolved', 'stale'], true),
+        'rightsBasisCurrent' => $row['rights_status'] !== 'permitted' || $row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), hadithSources($db)),
         'history' => array_map(static function (array $h) use ($historyValues): array {
             if ($historyValues) return $h;
             // Without the stored values (a compact answer): which authored fields differ is still said.
@@ -140,31 +143,87 @@ function hadithReviewDetail(PDO $db, string $id, int $historyLimit = 30, bool $h
     ];
 }
 
+/** A condition limiting a column of hadith ids to the hadiths of one book (each once, however many editions of it the book holds). */
+function hadithReviewBookCondition(PDO $db, string $column, ?string $bookId): string
+{
+    return $bookId === null ? '' : ' AND ' . $column . ' IN (SELECT DISTINCT stable_id FROM hadith_entry_index WHERE book_id = ' . $db->quote($bookId) . ')';
+}
+
+/** How many rows whose stored flag cannot be trusted (the hadith moved on without the detector) are checked precisely in one coverage call. */
+const HADITH_REVIEW_DRIFT_CHECK = 2000;
+
 /**
  * How much of the encyclopedia has been looked at, kept apart on purpose:
  *   observations  - reviews that exist (a hadith with one review is NOT "reviewed");
- *   inspection    - fields recorded as inspected, with or without a finding;
- *   humanApproval - hadiths with a review a person approved or resolved.
+ *   inspection    - fields recorded as inspected, counted only while the content is still the one that was looked at (an earlier look at
+ *                   content that has since changed is kept but reported as stale, and one field changing does not cancel another);
+ *   humanApproval - hadiths with a review a person approved or resolved, counted only while its target is still the reviewed content.
+ *
+ * Counts come from flags kept up to date whenever a hadith is saved, so a request never rereads the hadiths. A row whose hadith has a newer
+ * revision than the one the flag was set for (a change that bypassed the detector) is checked against the hadith itself, up to a bound.
  */
 function hadithReviewCoverage(PDO $db, ?string $bookId = null): array
 {
     hadithReviewMigrate($db);
     if ($bookId !== null && !hadithId($bookId)) throw new InvalidArgumentException('bookId: invalid id');
-    $join = $bookId === null ? '' : ' JOIN hadith_entry_index e ON e.stable_id = r.hadith_id AND e.book_id = ' . $db->quote($bookId);
     $scalar = static fn (string $sql): int => (int) $db->query($sql)->fetchColumn();
+    $inBook = static fn (string $column): string => hadithReviewBookCondition($db, $column, $bookId);
     $total = $bookId === null ? $scalar("SELECT COUNT(*) FROM hadith_items WHERE kind = 'hadith'")
         : $scalar('SELECT COUNT(DISTINCT stable_id) FROM hadith_entry_index WHERE book_id = ' . $db->quote($bookId));
-    $with = $scalar('SELECT COUNT(DISTINCT r.hadith_id) FROM hadith_reviews r' . $join);
-    $group = static function (string $column, string $extra = '') use ($db, $join): array {
+    $with = $scalar('SELECT COUNT(DISTINCT r.hadith_id) FROM hadith_reviews r WHERE 1 = 1' . $inBook('r.hadith_id'));
+    $group = static function (string $column) use ($db, $inBook): array {
         $out = [];
-        foreach ($db->query('SELECT r.' . $column . ' AS k, COUNT(*) AS n FROM hadith_reviews r' . $join . ($extra !== '' ? ' WHERE ' . $extra : '') . ' GROUP BY k ORDER BY k')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        foreach ($db->query('SELECT r.' . $column . ' AS k, COUNT(*) AS n FROM hadith_reviews r WHERE 1 = 1' . $inBook('r.hadith_id') . ' GROUP BY k ORDER BY k')->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $out[(string) $row['k']] = (int) $row['n'];
         }
         return $out;
     };
-    $count = static fn (string $where): int => $scalar('SELECT COUNT(*) FROM hadith_reviews r' . $join . ' WHERE ' . $where);
-    $inspJoin = $bookId === null ? '' : ' JOIN hadith_entry_index e ON e.stable_id = i.hadith_id AND e.book_id = ' . $db->quote($bookId);
+    $count = static fn (string $where): int => $scalar('SELECT COUNT(*) FROM hadith_reviews r WHERE ' . $where . $inBook('r.hadith_id'));
     $status = $group('status');
+
+    // Inspection: current by the flag, stale by the flag, and rows to check against the hadith.
+    $ins = "FROM hadith_review_inspections i JOIN hadith_items hi ON hi.kind = 'hadith' AND hi.id = i.hadith_id WHERE 1 = 1" . $inBook('i.hadith_id');
+    $fieldsCurrent = $scalar('SELECT COUNT(*) ' . $ins . ' AND i.current = 1 AND i.hadith_revision = hi.revision');
+    $hadithsCurrent = $scalar('SELECT COUNT(DISTINCT i.hadith_id) ' . $ins . ' AND i.current = 1 AND i.hadith_revision = hi.revision');
+    $fieldsStale = $scalar('SELECT COUNT(*) ' . $ins . ' AND i.current = 0');
+    $records = $scalar('SELECT COUNT(*) ' . $ins);
+    $bodies = [];
+    $body = static function (string $id) use ($db, &$bodies): array {
+        return $bodies[$id] ??= (hadithLatestBody($db, 'hadith', $id) ?? []);
+    };
+    $drift = $db->query('SELECT i.hadith_id, i.field_path, i.content_hash ' . $ins . ' AND i.current = 1 AND i.hadith_revision <> hi.revision LIMIT ' . (HADITH_REVIEW_DRIFT_CHECK + 1))->fetchAll(PDO::FETCH_ASSOC);
+    $unverified = max(0, count($drift) - HADITH_REVIEW_DRIFT_CHECK);
+    $driftCurrent = [];
+    foreach (array_slice($drift, 0, HADITH_REVIEW_DRIFT_CHECK) as $row) {
+        $resolved = hadithReviewResolve($body($row['hadith_id']), (string) $row['field_path'], null);
+        if ($resolved['ok'] && $resolved['hash'] === $row['content_hash']) {
+            $fieldsCurrent++;
+            $driftCurrent[$row['hadith_id']] = true;
+        } else {
+            $fieldsStale++;
+        }
+    }
+    $already = [];
+    if ($driftCurrent !== []) {
+        $marks = implode(',', array_fill(0, count($driftCurrent), '?'));
+        $q = $db->prepare('SELECT DISTINCT i.hadith_id ' . $ins . ' AND i.current = 1 AND i.hadith_revision = hi.revision AND i.hadith_id IN (' . $marks . ')');
+        $q->execute(array_keys($driftCurrent));
+        $already = array_flip($q->fetchAll(PDO::FETCH_COLUMN));
+    }
+    $hadithsInspected = $hadithsCurrent + count(array_diff_key($driftCurrent, $already));
+
+    // Human approval: only while the reviewed content is still the current content.
+    $appr = "FROM hadith_reviews r JOIN hadith_items hi ON hi.kind = 'hadith' AND hi.id = r.hadith_id WHERE r.status IN ('approved','resolved')" . $inBook('r.hadith_id');
+    $approvedHadiths = [];
+    foreach ($db->query('SELECT DISTINCT r.hadith_id ' . $appr . ' AND r.target_current = 1 AND r.checked_revision = hi.revision')->fetchAll(PDO::FETCH_COLUMN) as $id) $approvedHadiths[$id] = true;
+    $changed = $scalar('SELECT COUNT(*) ' . $appr . ' AND r.target_current = 0 AND r.checked_revision = hi.revision');
+    $driftReviews = $db->query('SELECT r.* ' . $appr . ' AND r.checked_revision <> hi.revision LIMIT ' . (HADITH_REVIEW_DRIFT_CHECK + 1))->fetchAll(PDO::FETCH_ASSOC);
+    $unverifiedReviews = max(0, count($driftReviews) - HADITH_REVIEW_DRIFT_CHECK);
+    foreach (array_slice($driftReviews, 0, HADITH_REVIEW_DRIFT_CHECK) as $row) {
+        if (hadithReviewTargetsCurrent($row, $body((string) $row['hadith_id']))) $approvedHadiths[$row['hadith_id']] = true;
+        else $changed++;
+    }
+
     $out = [
         'scope' => $bookId === null ? 'all' : 'book:' . $bookId,
         'hadiths' => ['total' => $total, 'withReviews' => $with, 'withoutReviews' => max(0, $total - $with)],
@@ -172,15 +231,14 @@ function hadithReviewCoverage(PDO $db, ?string $bookId = null): array
             'bySeverity' => $group('severity'), 'draft' => $status['draft'] ?? 0, 'approved' => $status['approved'] ?? 0, 'rejected' => $status['rejected'] ?? 0,
             'stale' => $status['stale'] ?? 0, 'unresolvedCritical' => $count("r.severity = 'critical' AND r.status NOT IN ('resolved','rejected')"),
             'rightsPending' => $count("r.rights_status = 'pending' AND r.status NOT IN ('resolved','rejected')")],
-        'inspection' => ['hadithsInspected' => $scalar('SELECT COUNT(DISTINCT i.hadith_id) FROM hadith_review_inspections i' . $inspJoin),
-            'fieldsInspected' => $scalar('SELECT COUNT(*) FROM hadith_review_inspections i' . $inspJoin)],
-        'humanApproval' => ['hadithsWithApprovedReviews' => $scalar("SELECT COUNT(DISTINCT r.hadith_id) FROM hadith_reviews r" . $join . " WHERE r.status IN ('approved','resolved')")],
-        'note' => 'A hadith with a review is not review-complete. Observations, inspection (fields looked at) and human approval are counted separately; stale reviews no longer describe the current text.',
+        'inspection' => ['hadithsInspected' => $hadithsInspected, 'fieldsInspected' => $fieldsCurrent, 'fieldsStale' => $fieldsStale, 'recordsKept' => $records, 'unverified' => $unverified],
+        'humanApproval' => ['hadithsWithApprovedReviews' => count($approvedHadiths), 'approvedOrResolvedButTargetChanged' => $changed, 'unverified' => $unverifiedReviews],
+        'note' => 'A hadith with a review is not review-complete. Observations, inspection (fields looked at, counted while the content is still the one that was looked at) and human approval (counted while the reviewed content is still current) are separate; stale reviews and inspections no longer describe the current text and are kept for the record.',
     ];
     if ($bookId === null) {
         $out['perBook'] = [];
         foreach ($db->query("SELECT id FROM hadith_items WHERE kind = 'book' ORDER BY sort_order, id LIMIT 200")->fetchAll(PDO::FETCH_COLUMN) as $id) {
-            $q = $db->prepare('SELECT COUNT(*) AS reviews, COUNT(DISTINCT r.hadith_id) AS hadiths FROM hadith_reviews r JOIN hadith_entry_index e ON e.stable_id = r.hadith_id AND e.book_id = ?');
+            $q = $db->prepare('SELECT COUNT(*) AS reviews, COUNT(DISTINCT r.hadith_id) AS hadiths FROM hadith_reviews r WHERE r.hadith_id IN (SELECT DISTINCT stable_id FROM hadith_entry_index WHERE book_id = ?)');
             $q->execute([$id]);
             $row = $q->fetch(PDO::FETCH_ASSOC);
             $hadiths = $db->prepare('SELECT COUNT(DISTINCT stable_id) FROM hadith_entry_index WHERE book_id = ?');
@@ -288,14 +346,16 @@ function hadithReviewContract(): array
         'lifecycle' => ['statuses' => HADITH_REVIEW_STATUSES, 'transitions' => HADITH_REVIEW_TRANSITIONS,
             'mcp' => 'MCP creates reviews as draft and may update drafts; every other step (in_review, approved, needs_changes, rejected, resolved, rights) is a person in the dashboard.',
             'stale' => 'A review becomes stale when the content it is about changes; a change to another field does not make it stale. It is kept with its history. Approving or resolving needs the content to be as reviewed. Resolving needs a note on how the issue was dealt with.'],
-        'rights' => ['values' => HADITH_REVIEW_RIGHTS, 'rules' => ['New reviews are pending. MCP can send pending or restricted, never permitted.',
-            'permitted is set by the owner in the dashboard, with a note. A restricted review cannot be approved or resolved.',
-            'Changing the suggested wording returns rights to pending.',
+        'rights' => ['values' => HADITH_REVIEW_RIGHTS, 'rules' => ['New reviews are pending. No create or update can send "permitted" (not even by the owner) or release a restriction.',
+            'permitted is granted only by the owner\'s rights action in the dashboard, with a mandatory note on what it rests on. A restricted review cannot be approved or resolved.',
+            'A permission holds only while what it rested on is unchanged: the suggested wording, the source and the sources in the references (and their licence facts), the reviewed content, the alignment. Any change returns the rights to pending, and every change of rights is in the history.',
+            'References that name a sourceId must name a registered source. Reviews never change a source or its rights.',
             'The owner\'s approval to save a batch is not evidence of the right to use third-party wording, and approval of a review is not publication.']],
         'protection' => 'Imported Arabic text, translations, explanations, benefits, word meanings, grades, references and editorial notes are never changed by a review, whatever the source allows. A suggestion for wording from a source that forbids modification stays a note. Reviews are staff-only: not in the public API, the offline packages or the app.',
         'limits' => ['itemsPerBatch' => HADITH_REVIEW_MAX_BATCH, 'payloadBytes' => HADITH_REVIEW_MAX_BYTES, 'textCharacters' => HADITH_REVIEW_MAX_TEXT, 'excerptCharacters' => HADITH_REVIEW_MAX_EXCERPT,
             'listPageMax' => HADITH_REVIEW_LIST_MAX, 'responseBytes' => HADITH_REVIEW_RESPONSE_MAX, 'confirmationSeconds' => HADITH_REVIEW_TOKEN_TTL,
             'note' => 'An answer that would not fit is refused with a request to send fewer items; results are never cut.'],
+        'batches' => 'In one batch a review is created or updated once: two updates of one id, a create and an update of one id, or one field inspected twice with different notes are conflicts, and a batch with any conflict or error offers no confirmation and saves nothing.',
         'workflow' => ['1. hadith_review_contract', '2. read the hadith (hadith_get_item) and copy exact excerpts', '3. hadith_preview_reviews (nothing is saved)', '4. show the owner the preview',
             '5. after the owner\'s explicit yes: hadith_commit_reviews with the same payload, the confirmation and ownerConfirmed: true',
             'The confirmation is bound to this key, this payload and what the preview decided; it expires, and a changed hadith or review makes it stale. Sending the same batch again creates nothing twice.'],

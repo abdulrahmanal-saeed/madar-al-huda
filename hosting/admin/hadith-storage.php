@@ -265,7 +265,8 @@ function hadithSave(PDO $db, string $kind, array $body, int $expected, string $a
         }
         hadithEvent($db, $kind, $id, $revision, 'draft_saved', $actor);
         // Editorial reviews about content that just changed become stale (reviews of other fields are left alone).
-        if ($kind === 'hadith') hadithReviewOnHadithSaved($db, $id, $body);
+        if ($kind === 'hadith') hadithReviewOnHadithSaved($db, $id, $body, $revision);
+        if ($kind === 'source') hadithReviewOnSourceSaved($db, $id);
         return ['id' => $id, 'kind' => $kind, 'revision' => $revision, 'created' => $item === null, 'changed' => true];
     });
 }
