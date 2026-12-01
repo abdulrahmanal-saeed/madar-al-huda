@@ -8,7 +8,8 @@
 | 1. Discover | `riyad_fetch.py discover --out <private>` | the table of contents in both languages; the number of pages is **read from it**, never fixed in code |
 | 2. Fetch | `riyad_fetch.py fetch --out <private> --pages 5,120,370` (three different chapters first), then `--all` | `raw/<lang>/page-N.html` byte for byte, `checkpoint.json` (SHA-256, time), `failures.jsonl` |
 | 3. Parse | `riyad_parse.py --work <private>` | `parsed/<lang>/page-N.json` and `structure_report.json` (counts and labels only) |
-| 4. Edition | `riyad_edition.py --work <private> --out <private>/riyad-edition.json --report alignment_report.json` | the edition file for `collections/match_book.py`, and an alignment report (numbers only) |
+| 4. Edition | `riyad_edition.py --work <private> --out <private>/riyad-edition.json --report <private>/alignment_report.json` | the edition file for `collections/match_book.py`, and an alignment report (numbers only) |
+| 4b. Public report | `riyad_report.py --edition … --alignment … --match … --structure … --out .` | `coverage_riyad-as-salihin.md/.json` (counts only; refuses to write wording) |
 | 5. Import files | `collections/match_book.py build --edition … --private-dir <private>` | files of ≤ 200 items and ≤ 4 MiB, a manifest, source records |
 | 6. Import | the dashboard («موسوعة الحديث النبوي» → import): preview, then save as drafts | drafts; review and publication are separate human steps |
 
@@ -27,6 +28,9 @@ A chapter page holds, in order: the chapter title (`h1.title`, «N ــ باب �
 - **Shared sections**: a plural label («هداية الأحاديث») after a run of hadiths is attached to every hadith of the run, with a labelled editorial note; a singular label after a run goes to the last hadith and is counted as ambiguous in the report.
 - **Arabic ↔ English alignment** is by the printed global number, checked: a different chapter number or count, an English number not in the Arabic page, or an Arabic number without an English counterpart is **listed and the English of that hadith is left out**, never paired by position.
 - **HadeethEnc**: only the quoted words are compared with HadeethEnc's records, and a match makes a *candidate for the reviewer* (`needs_review`), never a link or a merge.
+
+## What the first full run found (2026-12-01; counts only, see [coverage_riyad-as-salihin.md](coverage_riyad-as-salihin.md))
+The table of contents lists 376 pages in each language (372 chapters, 13 main-book headings, 4 front-matter pages). All 752 pages were fetched with no failure and no restriction. The tool read **1,892 hadiths**; the site's own numbering runs to 1,896 and four numbers (1208, 1569, 1613, 1793) are absent from the site's Arabic text itself, so they are not extracted and not invented. Two printed numbers are evident slips (321 for 326, 134 for 1134) and were numbered by their place in the sequence with a labelled editorial note. English: nine hadiths have no English counterpart, two chapter numbers differ between the languages, and eight English numbers were repaired. 1,875 hadiths have an English text. Quran references (356) were all read and validated. Nothing is graded and nothing is linked to HadeethEnc automatically (35 candidates are listed for a reviewer).
 
 ## Tests
 `python3 -m unittest -v test_riyad` (from this folder; invented pages only): block parser, section and label handling, numbering in both orders, narrator and takhrij rules, references, polite fetching (retry, restrictions, robots, spacing, resume, private path), table-of-contents reading in both languages, alignment, book headings, provenance.

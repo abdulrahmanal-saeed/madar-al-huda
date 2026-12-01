@@ -10,3 +10,7 @@ _spec.loader.exec_module(_module)
 
 def validate(edition):
     return _module.validate_edition(edition)
+
+
+def assert_no_wording(text, edition):
+    return _module.assert_no_wording(text, edition)

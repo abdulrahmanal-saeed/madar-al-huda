@@ -12,6 +12,7 @@ import riyad_blocks as rb
 import riyad_edition as ed
 import riyad_fetch as fetch
 import riyad_parse as parse
+import riyad_report as report_tool
 
 sys_path_fix = None
 
@@ -88,8 +89,8 @@ class Parse(unittest.TestCase):
         self.assertEqual(len(h["variants"]), 1)
         self.assertEqual(h["words"], [{"word": "كلمة1", "meaning": "معنى 1."}])
         self.assertEqual(out["quranRefs"], [{"surah": 98, "from": 5, "to": 5}])
-        self.assertEqual(out["guidanceVerses"][0]["items"], ["1) فائدة من الآية."])
-        self.assertEqual(out["unknownLabels"], [])
+        self.assertEqual([(s["kind"], s["items"]) for s in out["chapterSections"]], [("guidance_verses", ["1) فائدة من الآية."])])
+        self.assertEqual(out["unmappedHeadings"], [])
 
     def test_local_and_global_numbers_in_both_orders(self):
         ar = parse.parse_page("ar", 120, chapter_ar(number=116, first_global=774, hadiths=3))
@@ -118,12 +119,29 @@ class Parse(unittest.TestCase):
         self.assertEqual(h["takhrij"], "")
         self.assertIn("القربة", h["text"])
 
-    def test_unknown_labels_and_unread_references_are_reported(self):
-        html = page([row("h1", "1 ــ باب", "title"), row("h2", "قسم جديد:"),
+    def test_unmapped_headings_are_kept_as_benefit_sections_and_reported(self):
+        html = page([row("h1", "1 ــ باب", "title"), row("p", "1/1ــ وعن أنس رضي الله عنه: <span class=\"c3\">«نص»</span>. رواه مسلم."),
+                     row("h3", "فائدة نفيسة:"), row("p", "نص الفائدة.")])
+        out = parse.parse_page("ar", 5, html)
+        self.assertEqual(out["unmappedHeadings"], ["فائدة نفيسة:"])
+        self.assertEqual(out["hadiths"][0]["benefits"], [{"label": "فائدة نفيسة:", "items": ["نص الفائدة."], "shared": False}])
+
+    def test_headings_before_the_first_hadith_belong_to_the_chapter(self):
+        html = page([row("h1", "1 ــ باب", "title"), row("h2", "غريب الآيات:"), row("p", "كلمة: معنى."), row("h3", "الظلم نوعان:"), row("p", "أول وثان.")])
+        out = parse.parse_page("ar", 5, html)
+        self.assertEqual([(s["kind"], s["label"]) for s in out["chapterSections"]], [("verse_words", "غريب الآيات:"), ("benefit", "الظلم نوعان:")])
+
+    def test_transition_headings_are_markers_not_content(self):
+        html = page([row("h1", "1 ــ باب", "title"), row("h2", "وأما الأحاديث:"), row("p", "1/1ــ وعن أنس رضي الله عنه: <span class=\"c3\">«نص»</span>. رواه مسلم.")])
+        out = parse.parse_page("ar", 5, html)
+        self.assertEqual((out["markers"], out["unmappedHeadings"], len(out["hadiths"])), (1, [], 1))
+
+    def test_unread_references_are_reported(self):
+        html = page([row("h1", "1 ــ باب", "title"),
                      row("p", "", inner='<span class="c5">[سورة وهمية: 5]</span> <span class="c5">[البقرة: 999]</span>')])
         out = parse.parse_page("ar", 5, html)
-        self.assertEqual(out["unknownLabels"], ["قسم جديد:"])
         self.assertEqual(out["quranRefs"], [])
+        self.assertEqual(len(out["unreadRefs"]), 2)
 
     def test_surah_names_come_from_the_repository_list(self):
         self.assertEqual(parse.surah_number("آل عمران"), 3)
@@ -133,8 +151,46 @@ class Parse(unittest.TestCase):
     def test_empty_marker_headings_are_ignored(self):
         html = page([row("h1", "1- Chapter", "title"), row("p", "1/1- A (may Allah be pleased with him) said: “t”"), row("h2", "--"), row("p", "--")])
         out = parse.parse_page("en", 5, html)
-        self.assertEqual(out["unknownLabels"], [])
+        self.assertEqual(out["unmappedHeadings"], [])
         self.assertEqual(out["hadiths"][0]["words"], [])
+
+
+class Numbering(unittest.TestCase):
+    def pages(self, numbers_by_page):
+        return {p: {"hadiths": [{"number": n} for n in nums]} for p, nums in numbers_by_page.items()}
+
+    def test_a_printed_slip_between_two_consistent_numbers_is_repaired_and_recorded(self):
+        pages = self.pages({1: [10, 11, 12], 2: [13, 11, 15, 16]})
+        anomalies = []
+        ed.repair_numbers(pages, "ar", anomalies)
+        self.assertEqual([h["number"] for h in pages[2]["hadiths"]], [13, 14, 15, 16])
+        self.assertEqual(pages[2]["hadiths"][1]["printedNumber"], 11)
+        self.assertEqual(anomalies, [{"lang": "ar", "page": 2, "printed": 11, "used": 14, "resolved": True}])
+
+    def test_a_lost_digit_is_repaired(self):
+        pages = self.pages({1: [1132, 1133, 134, 1135]})
+        ed.repair_numbers(pages, "ar", [])
+        self.assertEqual([h["number"] for h in pages[1]["hadiths"]], [1132, 1133, 1134, 1135])
+
+    def test_a_real_gap_or_an_unclear_break_is_left_as_printed_and_listed(self):
+        pages = self.pages({1: [1, 2, 7, 8]})
+        anomalies = []
+        ed.repair_numbers(pages, "en", anomalies)
+        self.assertEqual([h["number"] for h in pages[1]["hadiths"]], [1, 2, 7, 8])
+        self.assertEqual(anomalies, [{"lang": "en", "page": 1, "printed": 7, "used": 7, "resolved": False, "numbersAbsentBefore": [3, 4, 5, 6]}])
+
+    def test_clean_numbering_changes_nothing(self):
+        pages = self.pages({1: [1, 2, 3], 2: [4, 5]})
+        anomalies = []
+        ed.repair_numbers(pages, "ar", anomalies)
+        self.assertEqual(anomalies, [])
+        self.assertTrue(all(h["printedNumber"] == h["number"] for p in pages.values() for h in p["hadiths"]))
+
+    def test_a_repaired_number_gets_a_labelled_editor_note(self):
+        a = {"number": 2, "printedNumber": 9, "text": "x", "variants": [], "narrator": "", "takhrij": "", "notes": [], "words": [], "guidance": [], "benefits": []}
+        entry = ed.hadith_entry(a, None, "c", False, False)
+        self.assertIn("«9»", entry["editorNote"]["ar"])
+        self.assertIn("«9»", entry["editorNote"]["en"])
 
 
 class Fetch(unittest.TestCase):
@@ -323,6 +379,29 @@ class Edition(unittest.TestCase):
             self.assertTrue(text[key])
         self.assertEqual(text["editor"], "not stated by the source")
         self.assertEqual(text["extractedAt"], "2026-12-01")
+
+
+class Report(unittest.TestCase):
+    def test_the_public_report_has_counts_and_never_wording(self):
+        work = Edition().work({5: chapter_ar(1, 1, 3, shared=True), 6: chapter_ar(2, 4, 2, with_verse=False)}, {5: chapter_en(1, 1, 3), 6: chapter_en(2, 4, 2)})
+        edition, alignment = ed.build(work, ed.HERE / "riyad_provenance.json")
+        edition["chapters"] = [dict(c, id=c["id"]) for c in edition["chapters"]]
+        match = {"coverage": {"repeatedHadiths": 0, "repeatCandidates": [["1", "2"]], "repeatCandidatesIgnoringFormatting": [["1", "2"], ["3", "4"]],
+                              "notLinkedForReview": [], "sharedWithHadeethenc": 0}}
+        structure = {"pages": {"ar": {"variants": 2, "unmappedHeadings": 0, "ambiguousScope": 1}}, "oddWordItems": 0, "unattached": 0, "unknownTags": {}}
+        data = report_tool.build(edition, alignment, match, structure)
+        self.assertEqual(data["hadiths"]["extracted"], 5)
+        self.assertEqual(data["hadiths"]["expectedCount"], None)
+        self.assertEqual(data["structure"]["chapters"], 2)
+        self.assertEqual(data["shared"]["repeatCandidatesIgnoringDiacritics"], 2)
+        self.assertEqual(data["review"]["status"], "drafts only: nothing approved or published")
+        text = json.dumps(data, ensure_ascii=False) + report_tool.markdown(data)
+        for entry in edition["entries"]:
+            self.assertNotIn(entry["text"][:12], text)
+        self.assertNotIn("باب اختبار", text)
+        import match_book_loader
+        with self.assertRaises(Exception):
+            match_book_loader.assert_no_wording(text + edition["entries"][0]["text"], {"entries": edition["entries"], "chapters": edition["chapters"]})
 
 
 if __name__ == "__main__":

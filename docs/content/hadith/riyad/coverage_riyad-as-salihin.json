@@ -1,0 +1,220 @@
+{
+ "book": "riyad-as-salihin",
+ "source": {
+  "id": "riyad-islamenc",
+  "url": "https://riyadh.islamenc.com/ar",
+  "dataVersion": "snapshot of the site (the site publishes no version number)",
+  "extractedAt": "2026-12-01",
+  "corpusSha256": "bf3f76b5cd8deae69d7e3a11fec6fb0411fb6606e17255b6db7f8550311ad578",
+  "licence": "موافقة إدارة الموسوعة على الاستخدام المطلوب (الحفظ دون إنترنت داخل التطبيق المجاني) كما أبلغ بها المالك؛ الإثبات محفوظ خارج المستودع العام. النطاق الدقيق مسجل في docs/hadith/SOURCES_AND_LICENSES.md",
+  "redistribution": "allowed",
+  "modification": "forbidden"
+ },
+ "structure": {
+  "mainBookHeadings": 13,
+  "chapters": 372,
+  "chaptersUnderAHeading": 289,
+  "chaptersWithIntroduction": 184,
+  "chaptersWithQuranReferences": 145,
+  "quranReferences": 356,
+  "chaptersWithVerseGuidanceOrNotes": 147
+ },
+ "hadiths": {
+  "extracted": 1892,
+  "highestPrintedNumber": 1896,
+  "numbersAbsentFromTheSourceArabic": [
+   1208,
+   1569,
+   1613,
+   1793
+  ],
+  "numbersAbsentFromTheSourceEnglish": 13,
+  "printedNumbersRepaired": {
+   "ar": [
+    {
+     "page": 44,
+     "printed": 321,
+     "used": 326
+    },
+    {
+     "page": 209,
+     "printed": 134,
+     "used": 1134
+    }
+   ],
+   "en": [
+    {
+     "page": 6,
+     "printed": 11,
+     "used": 23
+    },
+    {
+     "page": 33,
+     "printed": 224,
+     "used": 244
+    },
+    {
+     "page": 40,
+     "printed": 292,
+     "used": 291
+    },
+    {
+     "page": 44,
+     "printed": 297,
+     "used": 320
+    },
+    {
+     "page": 44,
+     "printed": 321,
+     "used": 326
+    },
+    {
+     "page": 103,
+     "printed": 1,
+     "used": 721
+    },
+    {
+     "page": 104,
+     "printed": 679,
+     "used": 729
+    },
+    {
+     "page": 246,
+     "printed": 4,
+     "used": 1396
+    }
+   ]
+  },
+  "expectedCount": null,
+  "note": "No count is imposed. The numbering printed by the site runs to the highest number above; the listed numbers are absent from the site's Arabic text itself.",
+  "arabicText": 1892,
+  "englishTranslation": 1875,
+  "narratorArabic": 1544,
+  "narratorEnglish": 1657,
+  "takhrijArabic": 1410,
+  "takhrijEnglish": 1629,
+  "withExplanationNotes": 549,
+  "withWordMeanings": 699,
+  "withBenefitsOrGuidance": 1883,
+  "withVariantWordings": 535,
+  "structuredGradings": 0,
+  "gradingStatementsStayInTakhrij": true
+ },
+ "shared": {
+  "repeatedAppearancesGrouped": 0,
+  "repeatCandidatesForReview": 4,
+  "repeatCandidatesIgnoringDiacritics": 81,
+  "appearancesInRepeatCandidatesIgnoringDiacritics": 166,
+  "appearancesInRepeatCandidates": 9,
+  "candidatesInHadeethEncNotLinked": 35,
+  "linkedToHadeethEnc": 0,
+  "sectionsSharedByARunOfHadiths": 603
+ },
+ "alignment": {
+  "alignedChapterPages": 361,
+  "chapterPages": 372,
+  "pagesWhereEnglishHasFewerHadiths": [
+   {
+    "page": 11,
+    "ar": 11,
+    "en": 10
+   },
+   {
+    "page": 39,
+    "ar": 8,
+    "en": 7
+   },
+   {
+    "page": 61,
+    "ar": 16,
+    "en": 15
+   },
+   {
+    "page": 102,
+    "ar": 2,
+    "en": 1
+   },
+   {
+    "page": 112,
+    "ar": 2,
+    "en": 1
+   },
+   {
+    "page": 123,
+    "ar": 12,
+    "en": 11
+   },
+   {
+    "page": 209,
+    "ar": 7,
+    "en": 6
+   },
+   {
+    "page": 237,
+    "ar": 14,
+    "en": 13
+   },
+   {
+    "page": 259,
+    "ar": 3,
+    "en": 2
+   }
+  ],
+  "chapterNumberMismatch": [
+   300,
+   349
+  ],
+  "hadithsWithoutAnEnglishCounterpart": 9,
+  "numberMismatchDetails": [
+   {
+    "page": 11,
+    "arabicNumberWithoutEnglish": 76
+   },
+   {
+    "page": 39,
+    "arabicNumberWithoutEnglish": 288
+   },
+   {
+    "page": 61,
+    "arabicNumberWithoutEnglish": 536
+   },
+   {
+    "page": 102,
+    "arabicNumberWithoutEnglish": 719
+   },
+   {
+    "page": 112,
+    "arabicNumberWithoutEnglish": 747
+   },
+   {
+    "page": 123,
+    "arabicNumberWithoutEnglish": 800
+   },
+   {
+    "page": 209,
+    "arabicNumberWithoutEnglish": 1134
+   },
+   {
+    "page": 237,
+    "arabicNumberWithoutEnglish": 1278
+   },
+   {
+    "page": 259,
+    "arabicNumberWithoutEnglish": 1529
+   }
+  ],
+  "wordListsOfDifferentLength": 594
+ },
+ "structureReport": {
+  "unmappedHeadingsKeptAsBenefitSections": 33,
+  "ambiguousSectionScopes": 132,
+  "oddWordItems": 49,
+  "unattachedBlocks": 14,
+  "unknownHtmlTags": {}
+ },
+ "review": {
+  "scholarly": "not started",
+  "language": "not started",
+  "status": "drafts only: nothing approved or published"
+ }
+}
