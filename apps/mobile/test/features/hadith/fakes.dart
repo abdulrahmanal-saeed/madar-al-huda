@@ -34,6 +34,18 @@ const testChapters = [
     bookId: 'test-book',
     parentId: 'ch1',
     title: LocalizedText(ar: 'باب فرعي', en: 'Sub chapter'),
+    intro: LocalizedText(
+      ar: 'مقدمة الباب الفرعي',
+      en: 'Intro of the sub chapter',
+    ),
+    description: LocalizedText(
+      ar: 'هداية الآيات',
+      en: 'Guidance from the verses',
+    ),
+    quranRefs: [
+      HadithQuranRef(surah: 2, from: 255),
+      HadithQuranRef(surah: 1, from: 1, to: 7),
+    ],
     sortOrder: 2,
   ),
 ];

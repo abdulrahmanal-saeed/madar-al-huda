@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../quran/data/mushaf_edition.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
@@ -366,8 +369,13 @@ class HadithEntriesScreen extends ConsumerWidget {
         error: (_, _) => Center(child: Text(l10n.hadithUnavailable)),
         data: (rows) => ListView.builder(
           padding: const EdgeInsets.all(AppSpacing.lg),
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
+          itemCount: rows.length + (chapter == null ? 0 : 1),
+          itemBuilder: (context, position) {
+            final header = chapter;
+            if (header != null && position == 0) {
+              return _ChapterHeader(chapter: header);
+            }
+            final index = header == null ? position : position - 1;
             final entry = rows[index];
             final label = entry.title.pick(language).isNotEmpty
                 ? entry.title.pick(language)
@@ -398,6 +406,88 @@ class HadithEntriesScreen extends ConsumerWidget {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// A chapter's introduction (often Quran verses), the verses it refers to with a way
+/// into the Quran reader, and the source's guidance from those verses. Only what the
+/// source has is drawn.
+class _ChapterHeader extends ConsumerWidget {
+  const _ChapterHeader({required this.chapter});
+
+  final HadithChapterInfo chapter;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = _language(context);
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final intro = chapter.intro.pick(language);
+    final guidance = chapter.description.pick(language);
+    if (intro.isEmpty && guidance.isEmpty && chapter.quranRefs.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final edition = ref.watch(mushafEditionProvider).asData?.value;
+    final digits = decimalFormat(language);
+    return Card(
+      key: const Key('hadith-chapter-header'),
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (intro.isNotEmpty)
+              Text(
+                intro,
+                key: const Key('hadith-chapter-intro'),
+                style: theme.textTheme.bodyLarge?.copyWith(height: 1.8),
+              ),
+            if (chapter.quranRefs.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(l10n.hadithChapterVerses, style: theme.textTheme.labelLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.sm,
+                children: [
+                  for (final ref in chapter.quranRefs)
+                    ActionChip(
+                      key: Key('hadith-verse-${ref.surah}-${ref.from}'),
+                      label: Text(
+                        l10n.hadithVerseRef(
+                          edition != null && ref.surah <= edition.surahs.length
+                              ? edition.surahs[ref.surah - 1].name(language)
+                              : digits.format(ref.surah),
+                          ref.from == ref.to
+                              ? digits.format(ref.from)
+                              : '${digits.format(ref.from)}–${digits.format(ref.to)}',
+                        ),
+                      ),
+                      onPressed: () => context.go(
+                        Uri(
+                          path: AppRoutes.quran,
+                          queryParameters: {
+                            'surah': '${ref.surah}',
+                            'ayah': '${ref.from}',
+                          },
+                        ).toString(),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (guidance.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                guidance,
+                key: const Key('hadith-chapter-guidance'),
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.7),
+              ),
+            ],
+          ],
         ),
       ),
     );

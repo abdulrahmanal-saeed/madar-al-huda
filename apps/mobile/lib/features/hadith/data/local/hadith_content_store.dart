@@ -6,6 +6,8 @@
 /// rebuilt from the package files at any time. See docs/hadith/DATA_SCHEMA.md.
 library;
 
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../../domain/hadith_grade.dart';
@@ -13,13 +15,35 @@ import '../../domain/hadith_records.dart';
 import '../../domain/hadith_search_text.dart';
 import '../packages/hadith_package.dart';
 
+List<HadithQuranRef> _readQuranRefs(Object? stored) {
+  if (stored is! String || stored.isEmpty) return const [];
+  try {
+    return [
+      for (final item in jsonDecode(stored) as List)
+        HadithQuranRef(
+          surah: (item as Map)['surah']! as int,
+          from: item['from']! as int,
+          to: item['to']! as int,
+        ),
+    ];
+  } on Object {
+    return const [];
+  }
+}
+
 /// Content schema steps. Index `i` upgrades from version `i` to `i + 1`.
 /// Content can always be re-imported, so a step may rebuild tables.
 final List<Future<void> Function(DatabaseExecutor)> hadithContentMigrations = [
   _contentV1,
+  _contentV2,
 ];
 
 int get hadithContentSchemaVersion => hadithContentMigrations.length;
+
+/// Chapters can name the verses their introduction refers to (a JSON list).
+Future<void> _contentV2(DatabaseExecutor db) => db.execute(
+  "ALTER TABLE hadith_chapters ADD COLUMN quran_refs TEXT NOT NULL DEFAULT ''",
+);
 
 Future<void> _contentV1(DatabaseExecutor db) async {
   for (final statement in const [
@@ -405,6 +429,12 @@ class HadithContentStore {
         'description_en': c.description.en,
         'intro_ar': c.intro.ar,
         'intro_en': c.intro.en,
+        'quran_refs': c.quranRefs.isEmpty
+            ? ''
+            : jsonEncode([
+                for (final r in c.quranRefs)
+                  {'surah': r.surah, 'from': r.from, 'to': r.to},
+              ]),
         'sort_order': c.sortOrder,
       });
     }
@@ -726,6 +756,7 @@ class HadithContentStore {
         title: _text(row, 'title'),
         description: _text(row, 'description'),
         intro: _text(row, 'intro'),
+        quranRefs: _readQuranRefs(row['quran_refs']),
         sortOrder: row['sort_order']! as int,
       ),
   ];

@@ -107,6 +107,33 @@ void main() {
       // A hadith without a title shows the start of its text.
       expect(find.text('نص مختصر'), findsOneWidget);
     });
+
+    testWidgets('a chapter shows its introduction, verses and guidance', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-chapter-ch2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-chapter-header')), findsOneWidget);
+      expect(find.text('Intro of the sub chapter'), findsOneWidget);
+      expect(find.text('Verses mentioned'), findsOneWidget);
+      expect(find.byKey(const Key('hadith-verse-2-255')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-verse-1-1')), findsOneWidget);
+      expect(find.text('Guidance from the verses'), findsOneWidget);
+      // The hadiths still follow the header.
+      expect(find.byKey(const Key('hadith-entry-3')), findsOneWidget);
+    });
+
+    testWidgets('a chapter without an introduction has no header', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-chapter-ch1')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-chapter-header')), findsNothing);
+    });
   });
 
   group('the hadith page', () {
