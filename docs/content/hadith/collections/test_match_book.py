@@ -223,6 +223,21 @@ class Repeats(Base):
         items, _, _ = self.build(ed)
         self.assertEqual(len([i for i in items if i["kind"] == "hadith"]), 2)
 
+    def test_a_group_of_different_narrations_needs_documented_verification(self):
+        different = [
+            {"number": "1", "chapterId": "c2", "order": 1, "text": "رواية أولى طويلة نسبيا", "groupId": "g1"},
+            {"number": "2", "chapterId": "c2", "order": 2, "text": "رواية ثانية بلفظ آخر تماما", "groupId": "g1"},
+        ]
+        self.build(edition(entries=copy.deepcopy(different)), expect=2)                     # refused, nothing written
+        for e in different:
+            e["groupEvidence"] = "قارنها المراجع فلان بالنسخة المطبوعة (اختبار)"
+        items, _, _ = self.build(edition(entries=different))
+        self.assertEqual(len([i for i in items if i["kind"] == "hadith"]), 1)
+        # A different narrator under the same text is also a different narration: the same rule.
+        narr = [{"number": "1", "chapterId": "c2", "order": 1, "text": "نص واحد", "narrator": {"ar": "أ"}, "groupId": "g"},
+                {"number": "2", "chapterId": "c2", "order": 2, "text": "نص واحد", "narrator": {"ar": "ب"}, "groupId": "g"}]
+        self.build(edition(entries=narr), expect=2)
+
     def test_an_explicit_group_id_joins_appearances(self):
         ed = edition(entries=[
             {"number": "1", "chapterId": "c2", "order": 1, "text": "رواية أولى طويلة نسبيا", "groupId": "g1"},
@@ -273,6 +288,80 @@ class Appearances(Base):
         self.assertEqual(entry["candidateId"], "1")
         record = [i["record"] for i in items if i["kind"] == "hadith"][0]
         self.assertTrue(record["stableId"].startswith("mh:"))
+
+
+class QuranRefs(Base):
+    def test_a_verse_beyond_the_surah_is_refused(self):
+        def chapters(refs):
+            return [{"id": "c1", "title": {"ar": "باب", "en": "One"}, "sortOrder": 1, "quranRefs": refs}]
+        ed = edition(chapters=chapters([{"surah": 1, "from": 1, "to": 7}]), entries=[{"number": "1", "chapterId": "c1", "order": 1, "text": "نص تجريبي طويل بما يكفي"}])
+        self.assertEqual(mb.validate_edition(ed), [])
+        for bad in ([{"surah": 1, "from": 8}], [{"surah": 1, "from": 1, "to": 8}], [{"surah": 114, "from": 7}], [{"surah": 2, "from": 287}]):
+            ed["chapters"] = chapters(bad)
+            errors = mb.validate_edition(ed)
+            self.assertEqual(len(errors), 1, bad)
+            self.assertIn("verses", errors[0])
+        ed["chapters"] = chapters([{"surah": 2, "from": 286}, {"surah": 114, "from": 6}, {"surah": 9, "from": 129}])
+        self.assertEqual(mb.validate_edition(ed), [])
+
+    def test_the_table_is_the_whole_quran(self):
+        from quran_verse_counts import VERSE_COUNTS
+        self.assertEqual((len(VERSE_COUNTS), sum(VERSE_COUNTS)), (114, 6236))
+
+
+class StableIds(Base):
+    def hadiths(self, items):
+        return {h["entries"][0]["number"]: h for h in (i["record"] for i in items if i["kind"] == "hadith")}
+
+    def test_a_new_explanation_source_never_changes_a_stable_id(self):
+        ed = edition()
+        first_items, _, run = self.build(ed, ar=False)                                      # no publisher files: nothing matched
+        self.assertEqual({n: h["stableId"] for n, h in self.hadiths(first_items).items()}, {"1": "mh:test-book-1", "2": "mh:test-book-2"})
+        # Later the publisher's files are added and entry 1 is found to be the same narration. Without the registry the id would follow
+        # the match; with the earlier run's registry it does not.
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv"),
+                "--private-dir", str(self.dir / "private2"), "--report-dir", str(self.dir / "report2")]
+        self.assertEqual(mb.main(argv + ["--ids", str(run)]), 0)
+        run2 = sorted((self.dir / "private2" / "test-book").iterdir())[-1]
+        items = []
+        for name in json.loads((run2 / "manifest.json").read_text())["importOrder"]:
+            items += json.loads((run2 / name).read_text(encoding="utf-8"))["items"]
+        kept = self.hadiths(items)
+        self.assertEqual({n: h["stableId"] for n, h in kept.items()}, {"1": "mh:test-book-1", "2": "mh:test-book-2"})
+        self.assertEqual(kept["1"]["legacyId"], "1")                                        # the match is kept as the legacy id
+        self.assertEqual(kept["1"]["sources"]["explanation"], "hadeethenc")                 # and as the source of what it supplies
+        self.assertEqual(kept["1"]["sources"]["text"], "test-edition")
+        report = json.loads((self.dir / "report2" / "match_test-book.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["stableIds"], {"kept": 2, "new": 0, "changed": 0})
+        # The first build with the same files and no registry follows the match (documented behaviour for a NEW record).
+        self.assertEqual(mb.main(argv[:-4] + ["--private-dir", str(self.dir / "private3"), "--report-dir", str(self.dir / "report3")]), 0)
+        run3 = sorted((self.dir / "private3" / "test-book").iterdir())[-1]
+        ids3 = json.loads((run3 / "ids.json").read_text())["ids"]
+        self.assertEqual(ids3["1"], "hadeethenc:1")
+
+    def test_a_registry_that_disagrees_with_a_new_match_stops_the_build(self):
+        ed = edition()
+        (self.dir / "ids.json").write_text(json.dumps({"book": "test-book", "ids": {"1": "hadeethenc:2", "2": "mh:test-book-2"}}), encoding="utf-8")
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv"), "--ids", str(self.dir / "ids.json"),
+                "--private-dir", str(self.dir / "private"), "--report-dir", str(self.dir / "report")]
+        self.assertEqual(mb.main(argv), 2)
+        self.assertFalse((self.dir / "private").exists() and any((self.dir / "private").rglob("*.json")))
+        (self.dir / "ids.json").write_text(json.dumps({"book": "other-book", "ids": {}}), encoding="utf-8")
+        self.assertEqual(mb.main(argv), 2)
+
+    def test_each_appearance_keeps_its_own_wording_and_translation(self):
+        same = "نص حديث يتكرر في بابين من الكتاب نفسه"
+        ed = edition(entries=[
+            {"number": "5", "chapterId": "c1a", "order": 5, "text": same, "translation": "First translation"},
+            {"number": "9", "chapterId": "c2", "order": 9, "text": same, "translation": "Another translation of it"},
+            {"number": "10", "chapterId": "c2", "order": 10, "text": same, "translation": "First translation"},
+        ])
+        items, _, _ = self.build(ed, ar=False)
+        record = [i["record"] for i in items if i["kind"] == "hadith"][0]
+        self.assertEqual(record["text"]["en"], "First translation")
+        self.assertEqual([e["text"]["en"] for e in record["entries"]], ["", "Another translation of it", ""])
 
 
 class Limits(Base):

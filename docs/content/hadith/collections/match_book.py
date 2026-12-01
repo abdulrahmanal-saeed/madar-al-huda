@@ -45,6 +45,9 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # python3 -I does not put the script's folder on the path
+from quran_verse_counts import verse_count  # noqa: E402
+
 TOOL_VERSION = "2.0"
 IMPORT_MAX_ITEMS = 200
 IMPORT_MAX_BYTES = 4 * 1024 * 1024 - 4096  # the server's limit is 4 MiB; keep a margin
@@ -169,6 +172,8 @@ def validate_quran_refs(refs, where) -> list:
         ok = ok and 1 <= ref["surah"] <= 114 and ref["from"] >= 1 and ref.get("to", ref["from"]) >= ref["from"]
         if not ok:
             errors.append(f"{where}[{i}]: {{surah 1-114, from, to}} with integers")
+        elif ref.get("to", ref["from"]) > verse_count(ref["surah"]):
+            errors.append(f"{where}[{i}]: surah {ref['surah']} has {verse_count(ref['surah'])} verses, not {ref.get('to', ref['from'])}")
     return errors
 
 
@@ -241,6 +246,18 @@ def validate_edition(ed) -> list:
             errors.append(f"{where}.chapterId: '{e.get('chapterId')}' is not a chapter of this edition")
         if not _text(e.get("text")):
             errors.append(f"{where}.text: the Arabic text is required")
+    # An explicit group joins appearances into ONE narration. When its members do not already read as one narration (same text,
+    # narrator, isnad and takhrij), every member needs documented verification, or two different narrations would be merged.
+    members = {}
+    for i, e in enumerate(entries):
+        if isinstance(e, dict) and e.get("groupId"):
+            members.setdefault(e["groupId"], []).append((i, e))
+    for gid, rows in members.items():
+        if len({narration_key(e) for _, e in rows if _text(e.get("text"))}) > 1:
+            for i, e in rows:
+                if not (_text(e.get("groupEvidence")) and len(e["groupEvidence"].strip()) >= 10):
+                    errors.append(f"entries[{i}].groupEvidence: group '{gid}' joins appearances that differ in wording, narrator, isnad or takhrij; "
+                                  "document who verified they are one narration, or remove the groupId")
     return errors
 
 
@@ -292,8 +309,24 @@ def narration_key(entry) -> tuple:
             strict_key((entry.get("takhrij") or {}).get("ar", "")))
 
 
-def build_records(ed, ar, en):
+def load_ids(path) -> dict:
+    """Stable ids given in earlier runs: {number: stableId}. Either a registry file (ids.json of a run) or a run folder.
+    An id that was given to a number is never changed by a later build, whatever is matched afterwards."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / "ids.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    ids = data.get("ids")
+    if not isinstance(ids, dict) or not all(isinstance(k, str) and STABLE.match(str(v)) for k, v in ids.items()):
+        raise EditionError(f"{path}: not an id registry")
+    return {"book": data.get("book"), "ids": ids}
+
+
+def build_records(ed, ar, en, prior=None):
     book = ed["book"]["id"]
+    prior_ids = (prior or {}).get("ids", {})
+    if prior and prior.get("book") not in (None, book):
+        raise EditionError(f"the id registry belongs to book '{prior['book']}', not '{book}'")
     prov = ed["provenance"]
     text_src = prov["text"]["sourceId"]
     rows = ar["rows"] if ar else {}
@@ -345,6 +378,16 @@ def build_records(ed, ar, en):
         hid = group["supplement"]
         stable = f"hadeethenc:{hid}" if hid else f"mh:{book}-{first['number']}"
         stable = re.sub(r"[^A-Za-z0-9_.:-]", "-", stable)
+        # A stable id, once given, stays: a newly found match never turns mh:… into hadeethenc:… (favourites, memorisation and
+        # reading progress hang on the id). The match is kept as the legacy id and as the source of what it supplies.
+        earlier = {prior_ids[str(e["number"])] for e in group["entries"] if str(e["number"]) in prior_ids}
+        if len(earlier) > 1:
+            raise EditionError(f"entries {[e['number'] for e in group['entries']]} had different stable ids in the earlier run: {sorted(earlier)}")
+        if earlier:
+            kept = next(iter(earlier))
+            if kept.startswith("hadeethenc:") and hid and kept != f"hadeethenc:{hid}":
+                raise EditionError(f"entry {first['number']} had stable id {kept} but now matches HadeethEnc {hid}; a reviewer must resolve it")
+            stable = kept
         if not STABLE.match(stable):
             raise EditionError(f"cannot form a stable id for entry {first['number']}")
         if stable in used_ids:
@@ -414,7 +457,8 @@ def build_records(ed, ar, en):
             "entries": [{"bookId": book, "chapterId": e["chapterId"], "number": str(e["number"]), "order": e["order"],
                          "edition": ed["book"]["edition"],
                          # Wording of this appearance when it is not the record's own (collection-specific wording).
-                         "text": {"ar": e["text"].strip() if strict_key(e["text"]) != strict_key(first["text"]) else "", "en": ""}}
+                         "text": {"ar": e["text"].strip() if strict_key(e["text"]) != strict_key(first["text"]) else "",
+                                  "en": clean(e.get("translation")) if clean(e.get("translation")) and strict_key(clean(e.get("translation"))) != strict_key(text_en) else ""}}
                         for e in group["entries"]],
         }
         note = next((e["editorNote"] for e in group["entries"] if e.get("editorNote")), None)
@@ -593,7 +637,8 @@ def build(args):
     ar = load_csv(Path(args.ar)) if args.ar else None
     en = load_csv(Path(args.en)) if args.en else None
     book = ed["book"]
-    records, per_entry = build_records(ed, ar, en)
+    prior = load_ids(args.ids) if getattr(args, "ids", None) else None
+    records, per_entry = build_records(ed, ar, en, prior)
     book_record = {"id": book["id"], "title": {"ar": clean(book["title"].get("ar")), "en": clean(book["title"].get("en"))},
                    "author": {"ar": clean((book.get("author") or {}).get("ar")), "en": clean((book.get("author") or {}).get("en"))},
                    "description": {"ar": clean((book.get("description") or {}).get("ar")), "en": clean((book.get("description") or {}).get("en"))},
@@ -624,14 +669,19 @@ def build(args):
         name = f"{book['id']}.import.{number:03d}.json"
         (run / name).write_bytes(dump(envelope) + b"\n")
         names.append(name)
+    registry = {"book": book["id"], "ids": {str(e["number"]): r["stableId"] for r in records for e in r["entries"]}}
+    (run / "ids.json").write_text(json.dumps(registry, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     (run / f"{book['id']}.sources.json").write_text(json.dumps(source_records(ed), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     inputs = {"edition": sha256_file(Path(args.edition)), "ar": ar["sha256"] if ar else None, "en": en["sha256"] if en else None}
     manifest = {"tool": TOOL_VERSION, "book": book["id"], "runId": run_id, "createdAt": datetime.now(timezone.utc).isoformat(),
                 "inputs": inputs, "importOrder": names, "sources": f"{book['id']}.sources.json",
-                "files": {n: sha256_file(run / n) for n in names + [f"{book['id']}.sources.json"]}}
+                "files": {n: sha256_file(run / n) for n in names + [f"{book['id']}.sources.json", "ids.json"]}}
     (run / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     Path(args.report_dir).mkdir(parents=True, exist_ok=True)
     report["runId"] = run_id
+    prior_ids = (prior or {}).get("ids", {})
+    report["stableIds"] = {"kept": sum(1 for n, v in registry["ids"].items() if prior_ids.get(n) == v), "new": sum(1 for n in registry["ids"] if n not in prior_ids),
+                           "changed": sum(1 for n, v in registry["ids"].items() if n in prior_ids and prior_ids[n] != v)}
     out = Path(args.report_dir) / f"match_{book['id']}.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     c = report["coverage"]
@@ -666,6 +716,7 @@ def main(argv):
     b.add_argument("--edition", required=True)
     b.add_argument("--ar")
     b.add_argument("--en")
+    b.add_argument("--ids", help="the ids.json (or run folder) of an earlier build of this book: ids already given are kept")
     b.add_argument("--private-dir", required=True)
     b.add_argument("--report-dir", required=True)
     v = sub.add_parser("verify")

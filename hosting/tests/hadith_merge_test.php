@@ -165,4 +165,75 @@ hcheck($r['errors'] === 0, 'explicit update: ' . json_encode($r['results'][0]['e
 $now = hadithLatestBody($db, 'hadith', 'hadeethenc:901');
 hcheck($now['title']['ar'] === 'عنوان معدل' && $now['title']['en'] === $body['title']['en'], 'an update changes a value and keeps the other language');
 
+// --- Several sources: every value keeps the right attribution ---------------------------------------------------------
+hadithSave($db, 'source', hsource('source-a', 'allowed', 'forbidden'), 0, 'user:1');
+hadithSave($db, 'source', hsource('source-b', 'allowed', 'forbidden'), 0, 'user:1');
+$multi = static fn (array $extra = []): array => hhadith('mh:multi-1', $extra + ['entries' => [$entry('one', 'a', '700', 700)],
+    'sources' => ['text' => 'source-a', 'translation' => 'source-a', 'explanation' => 'source-a'], 'sourceVersion' => 'ar 1.8.0 · en 1.25.0',
+    'explanation' => ['ar' => 'شرح المصدر أ', 'en' => ''], 'text' => ['ar' => 'نص متعدد المصادر', 'en' => 'Translation by A']]);
+$importMulti = static function (array $record, string $op = 'upsert') use ($db): array {
+    $item = ['kind' => 'hadith', 'operation' => $op, 'record' => $record];
+    if ($op === 'update') $item['expectedRevision'] = (int) hadithItem($db, 'hadith', 'mh:multi-1')['revision'];
+    $payload = ['schemaVersion' => 1, 'items' => [$item]];
+    $preview = hadithImportRun($db, $payload, 'user:1');
+    return $preview['confirmation'] === null ? $preview : hadithImportRun($db, $payload, 'user:1', $preview['confirmation']) + ['preview' => $preview];
+};
+$r = $importMulti($multi());
+hcheck($r['summary']['created'] === 1, 'the multi-source hadith is created from source A');
+
+// B offers the English explanation that A did not give. It is NOT added under A's name, and the preview says so.
+$fromB = $multi(['sources' => ['text' => 'source-a', 'translation' => 'source-a', 'explanation' => 'source-b'], 'explanation' => ['ar' => '', 'en' => 'Explanation by B']]);
+$r = $importMulti($fromB);
+$stored = hadithLatestBody($db, 'hadith', 'mh:multi-1');
+hcheck($stored['explanation']['en'] === '' && $stored['sources']['explanation'] === 'source-a', 'a value from source B is not mixed into an explanation attributed to source A');
+hcheck(count(array_filter($r['preview']['results'][0]['conflicts'] ?? [], fn (string $c): bool => str_starts_with($c, 'explanation.en'))) === 1, 'and the import preview shows the conflict');
+
+// A part that nothing wrote yet passes to the source that fills it, and its label follows.
+$bare = $multi(['sources' => ['text' => 'source-a', 'translation' => 'source-a', 'explanation' => null], 'explanation' => ['ar' => '', 'en' => ''], 'entries' => [$entry('one', 'a', '701', 701)]]);
+hadithSave($db, 'hadith', ['stableId' => 'mh:multi-2'] + hhadith('mh:multi-2', ['text' => ['ar' => 'نص ثان متعدد', 'en' => ''], 'explanation' => ['ar' => '', 'en' => ''],
+    'sources' => ['text' => 'source-a', 'translation' => null, 'explanation' => null], 'entries' => [$entry('one', 'a', '702', 702)], 'gradings' => [], 'benefits' => [], 'words' => []]), 0, 'user:1');
+$second = hhadith('mh:multi-2', ['text' => ['ar' => 'نص ثان متعدد', 'en' => 'Translation by B'], 'explanation' => ['ar' => 'شرح من ب', 'en' => ''],
+    'sources' => ['text' => 'source-a', 'translation' => 'source-b', 'explanation' => 'source-b'], 'entries' => [$entry('one', 'a', '702', 702)], 'gradings' => [], 'benefits' => [], 'words' => []]);
+$payload = ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'upsert', 'record' => $second]]];
+$preview = hadithImportRun($db, $payload, 'user:1');
+hadithImportRun($db, $payload, 'user:1', $preview['confirmation']);
+$stored2 = hadithLatestBody($db, 'hadith', 'mh:multi-2');
+hcheck($stored2['text']['en'] === 'Translation by B' && $stored2['sources']['translation'] === 'source-b' && $stored2['sources']['text'] === 'source-a', 'an empty translation filled by source B is attributed to B, the Arabic text stays A\'s');
+hcheck($stored2['explanation']['ar'] === 'شرح من ب' && $stored2['sources']['explanation'] === 'source-b', 'and so is an explanation nobody had written');
+
+// A different translation from another source is kept out (even through an explicit update, because source A forbids modification).
+$otherTranslation = $multi(['sources' => ['text' => 'source-a', 'translation' => 'source-b', 'explanation' => 'source-a'], 'text' => ['ar' => 'نص متعدد المصادر', 'en' => 'Translation by B']]);
+foreach (['upsert', 'update'] as $op) {
+    $importMulti($otherTranslation, $op);
+    $stored = hadithLatestBody($db, 'hadith', 'mh:multi-1');
+    hcheck($stored['text']['en'] === 'Translation by A' && $stored['sources']['translation'] === 'source-a', 'protected data of source A is not replaced by source B (' . $op . ')');
+}
+
+// --- Source versions: only a provably newer one restates wording ----------------------------------------------------
+$versions = static function (string $label, string $explanation) use ($multi, $importMulti, $db): array {
+    $r = $importMulti($multi(['sourceVersion' => $label, 'explanation' => ['ar' => $explanation, 'en' => '']]));
+    return [hadithLatestBody($db, 'hadith', 'mh:multi-1'), $r];
+};
+[$s1, ] = $versions('ar 1.7.0 · en 1.25.0', 'شرح من إصدار أقدم');
+hcheck($s1['explanation']['ar'] === 'شرح المصدر أ' && $s1['sourceVersion'] === 'ar 1.8.0 · en 1.25.0', 'an older version never replaces stored wording or the recorded version');
+[$s2, $r2] = $versions('snapshot-december', 'شرح من وسم لا يقارن');
+hcheck($s2['explanation']['ar'] === 'شرح المصدر أ' && $s2['sourceVersion'] === 'ar 1.8.0 · en 1.25.0', 'a different label is not proof of a newer version');
+hcheck(count(array_filter($r2['preview']['results'][0]['conflicts'] ?? [], fn (string $c): bool => str_starts_with($c, 'explanation.ar'))) === 1, 'and the difference is shown as a conflict');
+[$s3, ] = $versions('ar 1.9.0 · en 1.25.0', 'شرح من إصدار أحدث');
+hcheck($s3['explanation']['ar'] === 'شرح من إصدار أحدث' && $s3['sourceVersion'] === 'ar 1.9.0 · en 1.25.0', 'a provably newer version of the same source restates its wording');
+[$s4, ] = $versions('ar 1.10.0 · en 1.2.0', 'شرح من إصدار مختلط الاتجاه');
+hcheck($s4['explanation']['ar'] === 'شرح من إصدار أحدث', 'versions that move in opposite directions are not comparable, so nothing is restated');
+hcheck(hadithVersionOrder('1.9.0', '1.10.0') === 'newer' && hadithVersionOrder('2026-12-01', '2026-11-30') === 'older' && hadithVersionOrder('a', 'b') === 'unknown' && hadithVersionOrder('1.0', '1.0') === 'same', 'version order is numeric, not alphabetical');
+
+// --- The wording of one edition's appearance is protected ---------------------------------------------------------------
+$edText = static fn (string $text): array => $multi(['sourceVersion' => 'ar 1.9.0 · en 1.25.0', 'explanation' => ['ar' => 'شرح من إصدار أحدث', 'en' => ''],
+    'entries' => [['bookId' => 'book-one', 'chapterId' => 'book-one-ch-a', 'number' => '700', 'order' => 700, 'edition' => 'ed1', 'text' => ['ar' => $text, 'en' => '']]]]);
+$importMulti($edText('صيغة هذه الطبعة'));
+$r = $importMulti($edText('صيغة أخرى للطبعة نفسها'));
+$stored = hadithLatestBody($db, 'hadith', 'mh:multi-1');
+hcheck($stored['entries'][0]['text']['ar'] === 'صيغة هذه الطبعة', 'a different wording of the same edition\'s appearance is not accepted by an import');
+hcheck(count(array_filter($r['preview']['results'][0]['conflicts'] ?? [], fn (string $c): bool => str_starts_with($c, 'entries 700'))) === 1, 'and the preview shows it');
+$importMulti($edText('صيغة أخرى للطبعة نفسها'), 'update');
+hcheck(hadithLatestBody($db, 'hadith', 'mh:multi-1')['entries'][0]['text']['ar'] === 'صيغة أخرى للطبعة نفسها', 'a person\'s explicit update may change it');
+
 echo "hadith_merge_test passed\n";
