@@ -312,6 +312,19 @@ def load_ids(path) -> dict:
     """Stable ids given in earlier runs: {number: stableId}. Either a registry file (ids.json of a run) or a run folder.
     An id that was given to a number is never changed by a later build, whatever is matched afterwards."""
     path = Path(path)
+    if path.is_dir() and not (path / "ids.json").exists():
+        # A run made before registries existed: its ids are read from its import files.
+        ids, book_id = {}, None
+        for file in sorted(path.glob("*.import.*.json")):
+            for item in json.loads(file.read_text(encoding="utf-8")).get("items", []):
+                if item.get("kind") == "book":
+                    book_id = item["record"]["id"]
+                if item.get("kind") == "hadith":
+                    for e in item["record"].get("entries", []):
+                        ids[str(e["number"])] = item["record"]["stableId"]
+        if not ids:
+            raise EditionError(f"{path}: no ids.json and no import files to read ids from")
+        return {"book": book_id, "ids": ids}
     if path.is_dir():
         path = path / "ids.json"
     data = json.loads(path.read_text(encoding="utf-8"))
