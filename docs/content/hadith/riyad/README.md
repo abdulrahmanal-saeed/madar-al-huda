@@ -34,3 +34,13 @@ The table of contents lists 376 pages in each language (372 chapters, 13 main-bo
 
 ## Tests
 `python3 -m unittest -v test_riyad` (from this folder; invented pages only): block parser, section and label handling, numbering in both orders, narrator and takhrij rules, references, polite fetching (retry, restrictions, robots, spacing, resume, private path), table-of-contents reading in both languages, alignment, book headings, provenance.
+
+## Review worksheets (after the ChatGPT review of #134)
+`riyad_review.py --work <private> --out <private review dir> --public .` re-reads the parsed pages (no network, nothing re-fetched) and writes **private** worksheets plus the public counts-only `review_riyad-as-salihin.json`:
+- **missing numbers** (1208, 1569, 1613, 1793): with the numbers on both sides and their pages — not extracted, not invented; `sunnahsource.py check-worksheets` asks SunnahSource whether it has them;
+- **missing English** (17 hadiths: 9 pages whose English side has fewer hadiths, 2 pages whose chapter number differs between the languages): listed, never paired by position;
+- **repaired numbers** (2 Arabic, 8 English printed slips, each with printed → used);
+- **ambiguous sections** (132 Arabic, 117 English: a singular «غريب الحديث»/«هداية الحديث» label after a run of several hadiths): **no longer attached to any hadith** — they are kept apart with the run's size and candidate numbers until a reviewer assigns them, so no benefit or word meaning is attributed to a hadith by guesswork;
+- **unattached blocks** (14: 7 Arabic, 7 English), placed by the hadith before them.
+The original pages stay untouched in the private raw folder; a copy of the parsed state from before this change is kept privately. Rebuilding with `match_book.py --ids <earlier run>` kept all 1,892 stable ids.
+

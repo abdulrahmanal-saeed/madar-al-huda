@@ -94,8 +94,8 @@
   "takhrijArabic": 1410,
   "takhrijEnglish": 1629,
   "withExplanationNotes": 549,
-  "withWordMeanings": 699,
-  "withBenefitsOrGuidance": 1883,
+  "withWordMeanings": 574,
+  "withBenefitsOrGuidance": 1876,
   "withVariantWordings": 535,
   "structuredGradings": 0,
   "gradingStatementsStayInTakhrij": true
@@ -203,12 +203,12 @@
     "arabicNumberWithoutEnglish": 1529
    }
   ],
-  "wordListsOfDifferentLength": 594
+  "wordListsOfDifferentLength": 488
  },
  "structureReport": {
   "unmappedHeadingsKeptAsBenefitSections": 33,
   "ambiguousSectionScopes": 132,
-  "oddWordItems": 49,
+  "oddWordItems": 41,
   "unattachedBlocks": 14,
   "unknownHtmlTags": {}
  },
