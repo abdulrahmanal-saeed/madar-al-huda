@@ -409,6 +409,13 @@ class Report(unittest.TestCase):
 
 
 
+class ReportWording(unittest.TestCase):
+    def test_the_coverage_report_does_not_say_ambiguous_sections_were_attached(self):
+        source = (Path(__file__).parent / "riyad_report.py").read_text(encoding="utf-8")
+        self.assertNotIn("was attached to the last one", source)
+        self.assertIn("attached to **no** hadith", source)
+
+
 class ReviewWorksheets(unittest.TestCase):
     def pages(self):
         ar = {9: parse.parse_page("ar", 9, chapter_ar(number=3, first_global=1, hadiths=3, shared=True, with_verse=False)),

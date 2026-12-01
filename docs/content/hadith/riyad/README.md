@@ -25,7 +25,7 @@ A chapter page holds, in order: the chapter title (`h1.title`, «N ــ باب �
 - **Grades**: not read out of free text. Statements such as «إسناده صحيح» stay in the takhrij; structured gradings stay empty until a reviewer adds them.
 - **Quran references**: read from the site's markers and checked against the surah list and verse counts of the repository's Quran data (`surahs.json`, from `hosting/admin/quran-surahs.php`). One that cannot be read is reported, not guessed.
 - **Words**: «word: meaning» lines; Arabic and English items are kept as **separate items** because their counts and order differ.
-- **Shared sections**: a plural label («هداية الأحاديث») after a run of hadiths is attached to every hadith of the run, with a labelled editorial note; a singular label after a run goes to the last hadith and is counted as ambiguous in the report.
+- **Shared sections**: a plural label («هداية الأحاديث») after a run of hadiths is attached to every hadith of the run, with a labelled editorial note; a singular label after a run could belong to any hadith of it, so it is attached to **none**: it is counted as ambiguous in the report and kept apart (with the run's size and candidate numbers) for a reviewer.
 - **Arabic ↔ English alignment** is by the printed global number, checked: a different chapter number or count, an English number not in the Arabic page, or an Arabic number without an English counterpart is **listed and the English of that hadith is left out**, never paired by position.
 - **HadeethEnc**: only the quoted words are compared with HadeethEnc's records, and a match makes a *candidate for the reviewer* (`needs_review`), never a link or a merge.
 
