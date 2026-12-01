@@ -84,16 +84,34 @@ Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihi
 
 **Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
 
-## PR 8 — SunnahSource import adapter (2026-12-01)
-Environment: Linux container, Python 3.13. **No call was made to the real API** (its endpoint, authentication and schema were never published or supplied), so the real data structure has **not** been studied.
+## PR 8 — SunnahSource adapter on the real API, and the review fixes (2026-12-01)
+Environment: Linux container, Python 3.13, PHP 8, Flutter 3.50.0.
 
+### Live API (about 1,000 read-only requests, 1.5 s apart, no restriction met; keys never printed)
 | Check | Result |
 |---|---|
-| `python3 -m unittest -v test_sunnahsource` (invented in-memory server) | 23 tests pass: key scope per book, three authentication styles, request spacing, stop on 401/403/429/451 without retry, one honoured `Retry-After`, back-off for 5xx/network errors, keys redacted from errors/checkpoints/raw files, host allow-list and https only, env-file permission and in-repository refusal, pagination + checkpoint + resume, wrong mapping reported, `verify` counts/gaps/duplicates (no wording), full download refused without `SUNNAHSOURCE_TERMS_REF`, edition refused without terms and for `hisn`, comparison statuses |
-| `python3 tool/check_private_content.py` and `python3 -m unittest tool.test_private_content` | pass; the guard now also fails on key-shaped text in tracked files and never prints it (new test) |
-| Scan of the working tree for key-shaped text | none |
+| Bukhari hadith 1, Muslim hadith 1 | HTTP 200, schema as described in API_VERIFIED |
+| Nawawi 40 sample, two consecutive Bukhari pages, `per_page` 5/20/50/100 | `per_page` is the size parameter; capped at 50; `totalPages` follows the size; a page past the end is 200 with no hadiths |
+| Structure across the 18 collections | same fields in all; differences in grades, headings, numbers (API_VERIFIED) |
+| Full download of the 18 collections into private storage | all 18 totals equal the vendor panel; checkpoints and pages SHA-256 verified |
+| `report-all` (verify + the existing pipeline's edition validator, licence marked pending) | 15 new books valid (0 problems); Nawawi 40, Riyad and Hisn are compared, not built |
+| Real quirks found and handled without inventing | non-unique sunnah.com numbers (made unique from the source's own references), empty numbers, 126 records without Arabic (listed, not imported), an id that is a key not a position |
+| Riyad: absent numbers | 1208, 1569, 1613, 1793 exist in SunnahSource (Arabic + English); English exists for all 17 hadiths the encyclopedia lacks |
+| Riyad numbering | our numbers 457–855 are +1 against SunnahSource (≈390 hadiths): no link by number |
+| Nawawi 40 | numbering 1–42 equal; none identical; 28 minor, 13 notable, 1 major difference; the 16: 11 minor, 5 notable |
 
-Not covered: any real response (mapping is an **assumption** until the vendor's documentation arrives), rate limits, the vendor's terms, per-book counts against the panel, Umdat al-Ahkam availability, comparison with real Nawawi/Riyad/Hisn text.
+### Tests
+| Check | Result |
+|---|---|
+| `python3 -m unittest -v test_sunnahsource` (invented server shaped like the real API) | 37 pass: header key, no redirect, final host, spacing, stops, backoff, key never in errors, tampered checkpoint/page refused, page size mismatch refused, sample never mixes with the full download, repeated/short pages stop the run, ids are keys, hierarchy without invented chapters, unique numbers, edition validated by the real validator and built by `match_book`, offsets found by text |
+| `collections` unit tests (`test_match_book`) | 36 pass: stable ids kept by `--ids` (also from a run without a registry), group evidence, per-appearance translation, verse limits, top-level chapter order |
+| `riyad` unit tests | 40 pass: ambiguous sections attached to no hadith, unattached blocks located, worksheets |
+| PHP hadith tests (11 files, incl. `hadith_merge_test`, `hadith_quran_test`) | pass: several sources and attribution, older/newer/unknown versions, protected edition wording, verse limits |
+| Flutter `analyze --fatal-infos`, `dart format`, `flutter test test/features/hadith` | 0 issues, 0 changed, 236 pass (includes: a new explanation source keeps the stable id, favourite, memorisation and reading position; a verse chip opens the Quran at that verse and back returns; a verse beyond the surah is refused) |
+| `check_quran_verse_tables.py` | the Python, PHP and Dart tables agree (114 surahs, 6,236 verses) |
+| `tool/check_private_content.py` + its tests | pass; key-shaped text in tracked files fails without being printed; public coverage files contain no Arabic text and no key |
+
+Not covered: importing any SunnahSource book (blocked on the written terms), HadeethEnc matching of the new books, scholarly/language review, devices.
 
 ## PR 7b — several books, scale (2026-11-30)
 Environment: PHP 8.3 (SQLite in memory), Flutter 3.50.0 with the FFI SQLite, host only.

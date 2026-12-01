@@ -1,0 +1,54 @@
+{
+ "book": "nasai",
+ "downloaded": true,
+ "verify": {
+  "book": "nasai",
+  "received": 5768,
+  "reportedByPanel": 5768,
+  "reportedByApi": 5768,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 11,
+  "duplicateNumbers": [
+   "1368",
+   "1369",
+   "1372"
+  ],
+  "duplicateCount": 3,
+  "numberGapsCount": 4,
+  "numberGapsFirst": [
+   352,
+   353,
+   4938,
+   4939
+  ],
+  "highestNumber": 5758,
+  "emptyArabic": 0,
+  "emptyEnglish": 0,
+  "withGrade": 5405,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 5633,
+  "kitabs": 52,
+  "withoutKitab": 0,
+  "withHeading": 5768,
+  "chapterIdEqualsKitabNumber": 5768,
+  "withSunnahRef": 5768,
+  "withInBookRef": 5768,
+  "compareOnly": false
+ },
+ "structure": {
+  "bookId": "sunan-an-nasai",
+  "skippedWithoutArabic": 0,
+  "skippedIds": [],
+  "numbersMadeUnique": 6,
+  "valid": true,
+  "problems": 0,
+  "firstProblem": null,
+  "kitabs": 52,
+  "babs": 2507,
+  "hadithsInBabs": 5768,
+  "hadithsDirectlyUnderKitab": 0,
+  "entries": 5768
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "book": "nawawi40",
+ "downloaded": true,
+ "verify": {
+  "book": "nawawi40",
+  "received": 42,
+  "reportedByPanel": 42,
+  "reportedByApi": 42,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 0,
+  "duplicateNumbers": [],
+  "duplicateCount": 0,
+  "numberGapsCount": 0,
+  "numberGapsFirst": [],
+  "highestNumber": 42,
+  "emptyArabic": 0,
+  "emptyEnglish": 0,
+  "withGrade": 0,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 42,
+  "kitabs": 1,
+  "withoutKitab": 0,
+  "withHeading": 0,
+  "chapterIdEqualsKitabNumber": 42,
+  "withSunnahRef": 42,
+  "withInBookRef": 0,
+  "compareOnly": false
+ }
+}

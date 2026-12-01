@@ -33,7 +33,7 @@
 | PR 7f (#136) | Structured editor, content filters, MCP read tools | P05H-15 | `REVIEW` |
 | PR 7g (#137) | Source evaluation and editorial collection worksheets | P05H-04i–l | `REVIEW` |
 | PR 7h | Final readiness: docs, QA, tracker | P05H-12, P05H-13 | `REVIEW` |
-| PR 8 | SunnahSource import adapter (server-side only), `.env.example`, key hygiene guard, comparison tools | P05H-16, P05H-16a–g | `REVIEW` (blocked on written terms and API documentation) |
+| PR 8 (#139) | SunnahSource adapter on the real API, private download of 18 collections, coverage and comparison reports, review fixes for #131–#138 | P05H-16, P05H-16a–h, P05H-17 | `REVIEW` (import blocked on the vendor's written terms) |
 
 ## Detailed tasks & acceptance criteria
 

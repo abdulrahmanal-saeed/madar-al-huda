@@ -1,20 +1,20 @@
 # Independent review
 
-## P05H-16 review checklist (SunnahSource adapter, PR 8)
+## P05H-16 / P05H-17 review checklist (SunnahSource, PR 8; review fixes)
 
 Status: **open**. Drafts only; nothing imported, approved or published.
 
 ### Must verify (engineering)
-- [ ] No key or key-shaped text in any tracked file, commit, workflow or log; `.env.example` has names only; `tool/check_private_content.py` fails on a key-shaped string without printing it.
-- [ ] Each book uses its own key; a key is sent only over HTTPS to an allowed host; errors/checkpoints/raw files never contain it.
-- [ ] 401/403/429/451 stop the run; requests are spaced; checkpoints resume; a wrong mapping fails instead of importing partial data.
-- [ ] A full download and an importable edition are impossible without `SUNNAHSOURCE_TERMS_REF`; `hisn` never produces an edition.
-- [ ] Reports contain counts and numbers only, never wording; raw data is written only outside tracked folders.
+- [ ] No key or key-shaped text in any tracked file, commit, workflow or log; `.env.example` has names only; the guard fails on key-shaped text without printing it; public coverage files contain counts and numbers only.
+- [ ] The key travels only in `X-API-Key`, to an allowed https host; a redirect stops the run; the answer's final address is checked; data files are owner-only.
+- [ ] 401/403/429/451 stop the run; requests are spaced; a checkpoint with a wrong SHA-256, another page size or a changed book size is refused; a sample never mixes with a full download.
+- [ ] No chapter is invented; a hadith without a heading sits under its book; Nawawi 40 / Riyad use their existing ids and are only compared; `hisn` never produces an edition; an edition and an import are impossible without `SUNNAHSOURCE_TERMS_REF`.
+- [ ] Stable ids never change (`--ids`); merge keeps attribution and wording of an edition; versions are compared numerically; verse numbers are bounded by the surah.
 
 ### Must verify (owner / scholarly)
-- [ ] The vendor's written terms (storage, offline redistribution, translations, gradings, rate limits, attribution) are recorded privately and summarised in SOURCES_AND_LICENSES.
-- [ ] The vendor's API documentation is supplied so the mapping can be written from the real structure; the operator (Hafiz Developers vs "Sunnah team") is clarified.
-- [ ] Panel counts are checked against received data; the Ahmad 28,000 vs 1,374 difference is explained; Umdat al-Ahkam availability is answered.
+- [ ] The vendor's written terms are recorded privately and `SUNNAHSOURCE_TERMS_REF` is set only then; the operator is clarified; Umdat al-Ahkam availability; why Ahmad has 1,374 records.
+- [ ] Which Riyad numbering matches the printed book (the encyclopedia's 457–855 are +1 against SunnahSource); the 4 absent numbers and 17 missing English texts taken from SunnahSource only after review.
+- [ ] The Nawawi 40 wording differences (the 16 first); the 132 ambiguous Riyad sections assigned by a reviewer; the 14 unattached blocks.
 - [ ] The keys pasted in a chat are rotated if that chat may be shared.
 
 ## P05H-04h review checklist (Riyad as-Salihin; PRs #131–#137)

@@ -366,7 +366,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(edition["provenance"]["text"]["author"], "not stated by the source")
         self.assertEqual(edition["book"]["author"]["en"], "Ibn Hajar al-Asqalani")           # editorial, from AUTHORS, never from the title
         self.assertEqual(edition["entries"][0]["gradings"][0]["grade"]["en"], "Sahih (Invented)")
-        self.assertEqual(edition["entries"][0]["references"][0]["edition"], "sunnahRef: Invented 1")
+        self.assertEqual(edition["entries"][0]["references"][1]["edition"], "sunnahRef: Invented 1")
         self.assertEqual(len(edition["entries"]), 8)
         self.assertNotIn("hapi_", json.dumps(edition))
         pending = ss.to_edition("bulugh", records, cfg.Settings(env()), info, validate_only=True)
@@ -402,6 +402,60 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("نص", json.dumps(result["counts"]) + json.dumps(result["bands"]))
         report = ss.coverage_report("nawawi40", [], {"received": 0}, result)
         self.assertNotIn("نص", json.dumps(report, ensure_ascii=False))
+
+    def test_a_shifted_numbering_is_found_by_the_text_not_the_number(self):
+        words = ["الصلاة", "الزكاة", "الصيام", "الحج", "البر", "الصدق", "الصبر", "الشكر", "التوبة", "الذكر", "العلم", "الرحمة", "العدل", "الحياء", "الأمانة", "الجهاد"]
+        theirs = {str(i): f"حديث عن {words[(i - 1) % 16]} رقم فريد {i * 7919} وكلمات تطول بما يكفي للمقارنة {words[i % 16]}" for i in range(1, 33)}
+        ours = {str(i): theirs[str(i)] for i in range(1, 11)}
+        ours.update({str(i + 1): theirs[str(i)] for i in range(11, 31)})             # from 12 on, our number is one more than theirs
+        result = ss.offset_runs(ours, theirs)
+        shifted = [r for r in result["nonZeroRuns"]]
+        self.assertEqual(len(shifted), 1)
+        self.assertEqual((shifted[0]["from"], shifted[0]["to"], shifted[0]["offset"]), (12, 31, -1))
+        self.assertNotIn("حديث", json.dumps(result, ensure_ascii=False))
+
+    def test_the_worksheets_are_checked_by_number_and_english(self):
+        review = self.out / "review"
+        review.mkdir()
+        (review / "missingNumbers.json").write_text(json.dumps([{"number": 3}, {"number": 99}]))
+        (review / "englishMissing.json").write_text(json.dumps([{"number": 1}, {"number": 2}]))
+        records = ss.normalise([invented_hadith(i) for i in range(1, 6)])
+        records[1]["english"] = ""
+        result = ss.check_worksheets(records, review)
+        self.assertEqual(result["absentNumbers"], {"3": {"inSunnahSource": True, "hasEnglish": True}, "99": {"inSunnahSource": False, "hasEnglish": False}})
+        self.assertEqual(result["missingEnglish"], {"hadiths": 2, "sunnahSourceHasEnglish": 1, "sunnahSourceLacksIt": 1})
+
+    def test_structure_validation_runs_the_existing_validator_and_counts(self):
+        ss.fetch_book(client(FakeServer(total=8, heading=lambda i: "باب" if i < 3 else "")), "bulugh", self.out)
+        records = ss.normalise(ss.load_raw(self.out, "bulugh"))
+        result = ss.validate_structure("bulugh", records, cfg.Settings(env()), {})
+        self.assertTrue(result["valid"])
+        self.assertEqual((result["entries"], result["hadithsInBabs"] + result["hadithsDirectlyUnderKitab"]), (8, 8))
+
+    def test_real_data_quirks_numbers_shared_by_records_and_texts_missing(self):
+        raw = [invented_hadith(i) for i in range(1, 7)]
+        raw[1]["hadithNumber"] = raw[0]["hadithNumber"]                                   # two records share one sunnah.com number
+        raw[3]["hadithNumber"] = ""                                                       # a record without a number
+        raw[4]["arabic"]["hadith"] = ""                                                   # a record without its Arabic text
+        records = ss.normalise(raw)
+        kept, skipped = ss.importable(records)
+        self.assertEqual((len(kept), skipped), (5, [5]))
+        numbers = ss.entry_numbers(kept)
+        self.assertEqual(len(set(numbers)), 5)
+        self.assertEqual(numbers[0], "1 · Book 1, Hadith 1")                              # the shared number carries each record's own in-book reference
+        self.assertEqual(numbers[1], "1 · Book 1, Hadith 2")
+        self.assertEqual(numbers[2], "3")                                                 # a unique number is kept as it is
+        self.assertEqual(numbers[3], "Book 1, Hadith 4")                                  # no number: the source's own reference, nothing invented
+        for r in kept:
+            r["inBookRef"] = ""
+            r["sunnahRef"] = ""
+        self.assertEqual(ss.entry_numbers(kept)[0], "1 · id 1")                          # last resort: the record id
+        info = {"name": "Invented", "arabicName": "اختبار"}
+        edition = ss.to_edition("bulugh", records, cfg.Settings(env(SUNNAHSOURCE_TERMS_REF="x-1")), info)
+        import match_book as mb
+        self.assertEqual(mb.validate_edition(edition), [])
+        self.assertEqual(len(edition["entries"]), 5)
+        self.assertIn("SunnahSource record id 1", json.dumps(edition["entries"][0]["references"]))
 
     def test_cli_needs_an_instruction_for_a_full_download_and_the_terms_for_an_edition(self):
         keys = env()

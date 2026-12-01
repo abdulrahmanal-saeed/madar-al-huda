@@ -1,0 +1,31 @@
+{
+ "book": "riyadussalihin",
+ "downloaded": true,
+ "verify": {
+  "book": "riyadussalihin",
+  "received": 1896,
+  "reportedByPanel": 1896,
+  "reportedByApi": 1896,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 0,
+  "duplicateNumbers": [],
+  "duplicateCount": 0,
+  "numberGapsCount": 0,
+  "numberGapsFirst": [],
+  "highestNumber": 1896,
+  "emptyArabic": 0,
+  "emptyEnglish": 0,
+  "withGrade": 0,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 1885,
+  "kitabs": 20,
+  "withoutKitab": 0,
+  "withHeading": 1896,
+  "chapterIdEqualsKitabNumber": 1896,
+  "withSunnahRef": 1896,
+  "withInBookRef": 1896,
+  "compareOnly": false
+ }
+}

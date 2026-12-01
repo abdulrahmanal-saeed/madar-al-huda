@@ -1,0 +1,31 @@
+{
+ "book": "hisn",
+ "downloaded": true,
+ "verify": {
+  "book": "hisn",
+  "received": 268,
+  "reportedByPanel": 268,
+  "reportedByApi": 268,
+  "matchesPanel": true,
+  "matchesApiTotal": true,
+  "emptyNumber": 0,
+  "nonNumericNumbers": 1,
+  "duplicateNumbers": [],
+  "duplicateCount": 0,
+  "numberGapsCount": 0,
+  "numberGapsFirst": [],
+  "highestNumber": 267,
+  "emptyArabic": 0,
+  "emptyEnglish": 0,
+  "withGrade": 0,
+  "withArabicGrade": 0,
+  "withEnglishNarratorLine": 60,
+  "kitabs": 1,
+  "withoutKitab": 0,
+  "withHeading": 268,
+  "chapterIdEqualsKitabNumber": 268,
+  "withSunnahRef": 268,
+  "withInBookRef": 0,
+  "compareOnly": true
+ }
+}
