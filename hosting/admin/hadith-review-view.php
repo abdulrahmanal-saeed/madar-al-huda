@@ -134,7 +134,7 @@ if ($rvDetail !== null):
     <label>الاقتراح<textarea rows="6" readonly dir="auto"><?= e($rvSuggested) ?></textarea></label>
   </div>
   <?php if (is_string($rvCurrent) && $rvSuggested !== ''): ?>
-    <p><strong>الفروق:</strong> <span dir="auto" class="diff"><?= hadithReviewDiffHtml($rvCurrentText, $rvSuggested) ?></span></p>
+    <p><strong>الفروق:</strong> <span dir="auto" class="rv-diff"><?= hadithReviewDiffHtml($rvCurrentText, $rvSuggested) ?></span></p>
   <?php endif; ?>
   <?php if ($rvDetail['originalExcerpt'] !== ''): ?><p>المقتطف: <q dir="auto"><?= e($rvDetail['originalExcerpt']) ?></q></p><?php endif; ?>
   <div class="row"><span>السبب</span><strong><span lang="ar" dir="rtl"><?= e($rvDetail['reason']['ar']) ?></span> <span lang="en" dir="ltr"><?= e($rvDetail['reason']['en']) ?></span></strong></div>
