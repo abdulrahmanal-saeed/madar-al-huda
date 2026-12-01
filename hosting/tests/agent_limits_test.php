@@ -52,6 +52,36 @@ $six = ['rate_limit' => 6] + $five;
 $s = agentRateStatus($db, $six, $now);
 hcheck($s['remaining'] === 1 && $s['retryAfter'] === 0, 'raising the limit gives room at once');
 
+// --- A limit lowered below the current usage ----------------------------------------------------------
+$lowered = ['id' => 4242, 'rate_limit' => 4, 'max_concurrent' => 4, 'allow_large' => 0];
+foreach ([-3500, -3300, -3000, -2500, -2000, -1500, -1000, -600, -300, -100] as $age) $log->execute([4242, $now + $age, 'hadith_get_items', '']);
+$s = agentRateStatus($db, $lowered, $now);
+hcheck($s['used'] === 10 && $s['remaining'] === 0 && $s['over'] === 6, 'ten calls in the window against a limit of four: six over');
+// The key is under its limit again only when SEVEN calls have left the window (10 - 4 + 1), not just the oldest.
+hcheck($s['resetAt'] === $now - 1000 + 3600 && $s['retryAfter'] === 2600, 'resetAt is when the seventh oldest call leaves: ' . json_encode($s));
+$at = agentRateStatus($db, $lowered, $s['resetAt'] - 1);
+hcheck($at['remaining'] === 0 && $at['resetAt'] === $s['resetAt'], 'a second before it there is still nothing');
+$at = agentRateStatus($db, $lowered, $s['resetAt']);
+hcheck($at['used'] === 3 && $at['remaining'] === 1 && $at['retryAfter'] === 0, 'at that moment one call is available');
+$r = agentRateReserve($db, $lowered, 'x', $now);
+hcheck($r['reservation'] === null && $r['retryAfter'] === 2600, 'the reservation is refused with the same retry time');
+
+// --- Reservation: the call is counted once, before the tool runs ---------------------------------------
+$res = ['id' => 4343, 'rate_limit' => 3, 'max_concurrent' => 4, 'allow_large' => 0];
+$a = agentRateReserve($db, $res, 'hadith_get_items', $now);
+hcheck($a['reservation'] !== null && $a['used'] === 1 && $a['remaining'] === 2, 'remaining reflects the call being served');
+$b = agentRateReserve($db, $res, 'hadith_get_items', $now);
+$c = agentRateReserve($db, $res, 'hadith_get_items', $now);
+hcheck($c['remaining'] === 0 && $c['reservation'] !== null && $c['resetAt'] === $now + 3600 && $c['retryAfter'] === 3600, 'the last call leaves nothing and says when more is available');
+$d = agentRateReserve($db, $res, 'hadith_get_items', $now);
+hcheck($d['reservation'] === null && $d['used'] === 3, 'the fourth is refused and writes nothing');
+$rows = static fn (int $keyId): int => (int) $db->query('SELECT COUNT(*) FROM agent_log WHERE key_id = ' . $keyId)->fetchColumn();
+hcheck($rows(4343) === 3, 'one log row per call');
+agentLogFinish($db, $a['reservation'], 'hadith_get_items', true, 'done');
+agentLogFinish($db, $b['reservation'], 'hadith_get_items', false, 'failed');
+hcheck($rows(4343) === 3 && (int) $db->query('SELECT ok FROM agent_log WHERE id = ' . $a['reservation'])->fetchColumn() === 1
+    && (string) $db->query('SELECT detail FROM agent_log WHERE id = ' . $b['reservation'])->fetchColumn() === 'failed', 'finishing a call updates its row; it is not counted twice');
+
 // --- Concurrency -------------------------------------------------------------------------------------
 $two = ['id' => 501, 'max_concurrent' => 2] + $five;
 $a = agentInflightAcquire($db, $two, $now);
@@ -72,6 +102,74 @@ agentInflightRelease($db, null);
 $permissions = file_get_contents(__DIR__ . '/../admin/governance.php');
 hcheck(preg_match("/'agent_key_limits'\\s*=>\\s*\\['owner'\\]/", $permissions) === 1, 'only the owner changes limits');
 
+// --- Upgrading a database made before the limits existed --------------------------------------------
+$legacy = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$legacy->exec('CREATE TABLE agent_keys (id INTEGER PRIMARY KEY, label TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, last_used_at INTEGER, use_count INTEGER NOT NULL DEFAULT 0, revoked_at INTEGER)');
+$legacy->exec('CREATE TABLE agent_log (id INTEGER PRIMARY KEY, key_id INTEGER NOT NULL, at INTEGER NOT NULL, tool TEXT NOT NULL, ok INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT \'\')');
+$legacy->exec("INSERT INTO agent_keys (id, label, key_hash, created_at, revoked_at) VALUES (1, 'old', '" . hash('sha256', 'a') . "', 1, NULL), (2, 'revoked', '" . hash('sha256', 'b') . "', 1, 5)");
+$legacy->exec('INSERT INTO agent_log (key_id, at, tool, ok, detail) VALUES (1, ' . (time() - 60) . ", 'list_sections', 1, ''), (1, " . (time() - 7200) . ", 'old', 1, '')");
+agentTables($legacy);
+$cols = array_column($legacy->query('PRAGMA table_info(agent_keys)')->fetchAll(), 'name');
+hcheck(count(array_intersect(['rate_limit', 'max_concurrent', 'allow_large'], $cols)) === 3, 'the new columns are added to an old database');
+hcheck($legacy->query("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('agent_log_key_at', 'agent_inflight')")->fetchColumn() == 2, 'and the index and the slots table');
+$oldRow = $legacy->query('SELECT * FROM agent_keys WHERE id = 1')->fetch();
+hcheck(agentKeyLimits($oldRow) === ['rate' => 300, 'concurrent' => 4, 'large' => false, 'bytes' => 262144], 'existing keys keep 300 per hour, 256 KiB and 4 at once');
+hcheck(agentRateStatus($legacy, $oldRow)['used'] === 1 && (int) $legacy->query('SELECT COUNT(*) FROM agent_keys')->fetchColumn() === 2 && (int) $legacy->query('SELECT COUNT(*) FROM agent_log')->fetchColumn() === 2, 'nothing was lost and the old log still counts');
+agentLimitsMigrate($legacy);
+agentTables($legacy);
+hcheck(agentInflightAcquire($legacy, $oldRow) !== null && count(array_keys(array_column($legacy->query('PRAGMA table_info(agent_keys)')->fetchAll(), 'name'), 'rate_limit', true)) === 1, 'running the upgrade again is a no-op');
+
+// --- Several PHP processes at once -----------------------------------------------------------------------
+$spawn = static function (array $args) {
+    $proc = proc_open([PHP_BINARY, __DIR__ . '/agent_limits_worker.php', ...$args], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    return [$proc, $pipes];
+};
+$collect = static function (array $jobs): array {
+    $out = [];
+    foreach ($jobs as [$proc, $pipes]) {
+        $stdout = trim((string) stream_get_contents($pipes[1]));
+        $stderr = trim((string) stream_get_contents($pipes[2]));
+        fclose($pipes[1]); fclose($pipes[2]);
+        $code = proc_close($proc);
+        if ($code !== 0) throw new RuntimeException('FAILED: a worker process ended with ' . $code . ': ' . $stderr . $stdout);
+        $out[] = $stdout;
+    }
+    return $out;
+};
+$mp = tempnam(sys_get_temp_dir(), 'agentmp') ?: throw new RuntimeException('tempnam');
+register_shutdown_function(static function () use ($mp): void { @unlink($mp); });
+$m = new PDO('sqlite:' . $mp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$m->exec('PRAGMA busy_timeout = 10000');
+agentTables($m);
+$m->prepare('INSERT INTO agent_keys (id, label, key_hash, created_at, rate_limit, max_concurrent, allow_large) VALUES (1, ?, ?, 1, 5, 16, 0)')->execute(['mp', hash('sha256', 'mp')]);
+$ins = $m->prepare('INSERT INTO agent_log (key_id, at, tool, ok, detail) VALUES (1, ?, ?, 1, ?)');
+for ($i = 0; $i < 3; $i++) $ins->execute([time() - 100 - $i, 'earlier', '']);
+$start = microtime(true) + 1.5;
+$jobs = [];
+for ($i = 0; $i < 16; $i++) $jobs[] = $spawn(['reserve', $mp, '1', (string) $start]);
+$results = $collect($jobs);
+$granted = count(array_filter($results, static fn (string $r): bool => str_starts_with($r, 'ok')));
+hcheck($granted === 2, 'sixteen processes at once, two calls left: exactly two get them (' . $granted . ': ' . implode(' | ', $results) . ')');
+hcheck((int) $m->query('SELECT COUNT(*) FROM agent_log WHERE key_id = 1')->fetchColumn() === 5, 'and the log holds exactly the limit, never more');
+$reservations = array_map(static fn (string $r): string => explode(' ', $r)[1], array_values(array_filter($results, static fn (string $r): bool => str_starts_with($r, 'ok'))));
+hcheck(count(array_unique($reservations)) === 2, 'each of them has its own log row');
+
+// The same upgrade run by many processes at once on an old database.
+$old = tempnam(sys_get_temp_dir(), 'agentold') ?: throw new RuntimeException('tempnam');
+register_shutdown_function(static function () use ($old): void { @unlink($old); });
+$o = new PDO('sqlite:' . $old, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$o->exec('CREATE TABLE agent_keys (id INTEGER PRIMARY KEY, label TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, last_used_at INTEGER, use_count INTEGER NOT NULL DEFAULT 0, revoked_at INTEGER)');
+$o->exec('CREATE TABLE agent_log (id INTEGER PRIMARY KEY, key_id INTEGER NOT NULL, at INTEGER NOT NULL, tool TEXT NOT NULL, ok INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT \'\')');
+$o->exec("INSERT INTO agent_keys (id, label, key_hash, created_at) VALUES (1, 'old', 'h', 1)");
+$start = microtime(true) + 1.5;
+$jobs = [];
+for ($i = 0; $i < 12; $i++) $jobs[] = $spawn(['migrate', $old, (string) $start]);
+$results = $collect($jobs);
+hcheck(count(array_filter($results, static fn (string $r): bool => $r === 'ok')) === 12, 'twelve processes upgrading one old database together all succeed');
+$cols = array_column($o->query('PRAGMA table_info(agent_keys)')->fetchAll(), 'name');
+hcheck(count(array_keys($cols, 'rate_limit', true)) === 1 && in_array('max_concurrent', $cols, true) && in_array('allow_large', $cols, true), 'each column exists exactly once');
+hcheck((int) $o->query('SELECT COUNT(*) FROM agent_keys')->fetchColumn() === 1, 'and the key is still there');
+
 // --- Real HTTP: serveMcp behind php -S -------------------------------------------------------------
 $file = tempnam(sys_get_temp_dir(), 'agentlimits') ?: throw new RuntimeException('tempnam');
 $http = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
@@ -81,8 +179,8 @@ auditTable($http);
 $secret = agentKeyCreate($http, 'http', ['rate' => 60, 'concurrent' => 2, 'large' => false]);
 $bigSecret = agentKeyCreate($http, 'http large', ['rate' => 3000, 'concurrent' => 2, 'large' => true]);
 $port = random_int(20000, 40000);
-$cmd = sprintf('AGENT_TEST_DB=%s %s -S 127.0.0.1:%d %s', escapeshellarg($file), escapeshellarg(PHP_BINARY), $port, escapeshellarg(__DIR__ . '/agent_limits_router.php'));
-$proc = proc_open($cmd . ' >/dev/null 2>&1', [], $pipes);
+$cmd = sprintf('PHP_CLI_SERVER_WORKERS=8 AGENT_TEST_DB=%s %s -S 127.0.0.1:%d %s', escapeshellarg($file), escapeshellarg(PHP_BINARY), $port, escapeshellarg(__DIR__ . '/agent_limits_router.php'));
+$proc = proc_open($cmd . ' >' . escapeshellarg(getenv('AGENT_TEST_LOG') ?: '/dev/null') . ' 2>&1', [], $pipes);
 register_shutdown_function(static function () use ($proc, $file): void {
     if (is_resource($proc)) { $st = proc_get_status($proc); proc_terminate($proc); if (!empty($st['pid'])) { @exec('pkill -P ' . (int) $st['pid'] . ' 2>/dev/null'); } }
     @unlink($file);
@@ -158,6 +256,45 @@ hcheck($post($secret, $rpc('tools/list', [], 11))['status'] === 200, 'listing to
 agentLimitsSave($http, (int) $keyRow['id'], ['rate' => '3000', 'concurrent' => '2', 'large' => false]);
 $r = $post($secret, $rpc('tools/call', ['name' => 'hadith_get_coverage', 'arguments' => new stdClass()], 12));
 hcheck($r['status'] === 200 && ($r['headers']['x-ratelimit-limit'] ?? '') === '3000', 'raising the limit in the dashboard takes effect at once');
+// The remaining count includes the call being served; a call is one log row, finished in place.
+$hdr = agentKeyCreate($http, 'hdr', ['rate' => 60, 'concurrent' => 4, 'large' => false]);
+$hdrKey = agentKeyVerify($http, $hdr);
+$r = $post($hdr, $rpc('tools/call', ['name' => 'hadith_get_coverage', 'arguments' => new stdClass()], 20));
+hcheck($r['status'] === 200 && ($r['headers']['x-ratelimit-remaining'] ?? '') === '59', 'the first call leaves 59, not 60: ' . json_encode($r['headers']));
+$r = $post($hdr, $rpc('tools/call', ['name' => 'hadith_get_coverage', 'arguments' => new stdClass()], 21));
+hcheck(($r['headers']['x-ratelimit-remaining'] ?? '') === '58', 'the second leaves 58');
+$rows = $http->query('SELECT tool, ok, detail FROM agent_log WHERE key_id = ' . (int) $hdrKey['id'])->fetchAll();
+hcheck(count($rows) === 2 && $rows[0]['tool'] === 'hadith_get_coverage' && (int) $rows[0]['ok'] === 1 && $rows[0]['detail'] !== 'pending', 'two calls are two finished log rows');
+hcheck(agentRateStatus($http, $hdrKey)['used'] === 2, 'and the dashboard counts two');
+
+// Real concurrent requests (the server runs 8 worker processes): exactly the remaining allowance is granted, never more.
+$race = agentKeyCreate($http, 'race', ['rate' => 60, 'concurrent' => 16, 'large' => false]);
+$raceKey = agentKeyVerify($http, $race);
+$fill = $http->prepare('INSERT INTO agent_log (key_id, at, tool, ok, detail) VALUES (?, ?, ?, 1, ?)');
+for ($i = 0; $i < 52; $i++) $fill->execute([$raceKey['id'], time() - 600 + $i, 'hadith_get_coverage', '']);
+$start = microtime(true) + 1.5;
+$jobs = [];
+for ($i = 0; $i < 16; $i++) $jobs[] = $spawn(['http', (string) $port, $race, (string) $start]);
+$answers = $collect($jobs);
+$ok = array_filter($answers, static fn (string $a): bool => str_starts_with($a, '200'));
+$limited = array_filter($answers, static fn (string $a): bool => str_starts_with($a, '429 ') && (int) substr($a, 4) > 0);
+hcheck(count($ok) === 8 && count($limited) === 8, 'sixteen simultaneous calls, eight left: eight answered, eight told 429 with Retry-After (' . implode(' | ', $answers) . ')');
+hcheck((int) $http->query('SELECT COUNT(*) FROM agent_log WHERE key_id = ' . (int) $raceKey['id'])->fetchColumn() === 60, 'and the key used exactly its 60');
+hcheck((int) $http->query('SELECT COUNT(*) FROM agent_inflight')->fetchColumn() === 0, 'no slot is left behind');
+
+// hadith_get_items: maxBytes bounds the real response on the wire (both copies of the data and the envelope).
+hadithSave($http, 'source', hsource(), 0, 'user:1');
+hadithSave($http, 'hadith', hhadith('mh:wire-long', ['entries' => [['bookId' => 'b', 'chapterId' => 'c', 'number' => '1', 'order' => 1, 'edition' => '']], 'explanation' => ['ar' => str_repeat('شرح طويل ', 12000), 'en' => '']]), 0, 'user:1');
+hadithSave($http, 'hadith', hhadith('mh:wire-small', ['entries' => [['bookId' => 'b', 'chapterId' => 'c', 'number' => '2', 'order' => 2, 'edition' => '']]]), 0, 'user:1');
+foreach ([65536, 20000, 262144, 1048576] as $cap) {
+    $r = $post($bigSecret, $rpc('tools/call', ['name' => 'hadith_get_items', 'arguments' => ['ids' => ['mh:wire-long', 'mh:wire-small'], 'maxBytes' => $cap]], 30));
+    $data = $r['json']['result']['structuredContent'] ?? null;
+    hcheck($r['status'] === 200 && is_array($data) && strlen($r['raw']) <= $cap, 'the whole response (' . strlen($r['raw']) . ' bytes) is within maxBytes ' . $cap);
+    $returned = array_column($data['items'], 'id');
+    $large = array_column($data['tooLarge'], 'id');
+    hcheck(in_array('mh:wire-small', $returned, true) && ($cap >= 1048576 ? in_array('mh:wire-long', $returned, true) : $large === ['mh:wire-long']), 'the large record is returned only when it fits, otherwise reported: ' . $cap);
+}
+
 // Wrong address: still a plain 404.
 hcheck($post(str_repeat('0', 64), $rpc('tools/list'))['status'] === 404, 'an unknown key is not found');
 

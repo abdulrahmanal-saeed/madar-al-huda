@@ -100,9 +100,36 @@ for ($i = 1; $i <= 6; $i++) {
 }
 $all = $bulkCall('hadith_get_items', ['ids' => $ids]);
 hcheck(count($all['items']) === 6 && $all['truncated'] === false && array_column($all['items'], 'id') === $ids, 'six records come back in the requested order');
-$tight = $bulkCall('hadith_get_items', ['ids' => $ids, 'maxBytes' => 4096]);
-hcheck($tight['truncated'] === true && count($tight['items']) >= 1 && count($tight['items']) < 6
-    && array_merge(array_column($tight['items'], 'id'), $tight['notReturned']) === $ids && $tight['returnedBytes'] <= 4096 + $one, 'a small budget returns whole records and lists the rest in notReturned');
+// maxBytes is a hard cap on the WHOLE JSON-RPC response (envelope, text copy and structured copy), measured on the real encoding.
+$sizeOf = static fn (array $out): int => agentToolResponseBytes($out);
+hcheck($sizeOf($all) <= 262144 && $all['responseBytes'] >= $sizeOf($all) && $all['responseBytes'] - $sizeOf($all) < 64, 'responseBytes is an upper bound within a few bytes of the real size');
+$oneBytes = $bulkCall('hadith_get_items', ['ids' => [$ids[0]]])['responseBytes'];
+hcheck($oneBytes > 4096, 'one record, both copies counted, is larger than the smallest budget: ' . $oneBytes);
+$tooSmall = $bulkCall('hadith_get_items', ['ids' => $ids, 'maxBytes' => 4096]);
+hcheck($tooSmall['items'] === [] && count($tooSmall['tooLarge']) === 6 && $tooSmall['truncated'] === true && $sizeOf($tooSmall) <= 4096, 'a record that cannot fit alone is never forced in');
+hcheck($tooSmall['tooLarge'][0]['id'] === $ids[0] && $tooSmall['tooLarge'][0]['requiredMaxBytes'] > 4096 && $tooSmall['tooLarge'][0]['requiredMaxBytes'] <= 1048576, 'and says what budget it needs');
+$need = $tooSmall['tooLarge'][0]['requiredMaxBytes'];
+$retry = $bulkCall('hadith_get_items', ['ids' => [$ids[0]], 'maxBytes' => max(4096, $need)]);
+hcheck(count($retry['items']) === 1 && $retry['tooLarge'] === [] && $sizeOf($retry) <= $need, 'asking again with that budget returns it, within the budget: ' . json_encode([$need, $sizeOf($retry), $retry['tooLarge'], count($retry['items'])]));
+// A budget for about two and a half records: whole records, in order, the rest listed; the real size never exceeds the cap.
+$cap = (int) ($oneBytes * 2.5);
+$part = $bulkCall('hadith_get_items', ['ids' => $ids, 'maxBytes' => $cap]);
+hcheck($part['truncated'] === true && count($part['items']) >= 1 && count($part['items']) < 6 && $part['tooLarge'] === []
+    && array_merge(array_column($part['items'], 'id'), $part['notReturned']) === $ids && $sizeOf($part) <= $cap, 'records that fit together are returned whole, the rest are listed, and the response is within the cap');
+for ($n = 1; $n <= 6; $n++) {
+    $cap = 4096 + $n * 997;
+    $r = $bulkCall('hadith_get_items', ['ids' => $ids, 'maxBytes' => $cap]);
+    hcheck($sizeOf($r) <= $cap, 'never over the cap (' . $cap . '): ' . $sizeOf($r));
+}
+// A genuinely large record (a long explanation) is handled the same way, and a small one after it still comes back.
+$long = hhadith('mh:long', ['entries' => [['bookId' => 'test-book', 'chapterId' => 'test-book-ch1', 'number' => '90', 'order' => 90, 'edition' => '']],
+    'explanation' => ['ar' => str_repeat('شرح طويل ', 20000), 'en' => '']]);
+hadithSave($bulkDb, 'hadith', $long, 0, 'user:1');
+$mixed = $bulkCall('hadith_get_items', ['ids' => ['mh:long', $ids[0]], 'maxBytes' => 65536]);
+hcheck(array_column($mixed['tooLarge'], 'id') === ['mh:long'] && array_column($mixed['items'], 'id') === [$ids[0]] && $sizeOf($mixed) <= 65536, 'a large record is reported, not forced in, and does not block the others');
+$whole = $bulkCall('hadith_get_items', ['ids' => ['mh:long'], 'maxBytes' => 1048576]);
+hcheck(count($whole['items']) === 1 && $sizeOf($whole) <= 1048576, 'and it can be read whole with a larger budget');
+hcheck($bulkCall('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:long'])['record']['explanation']['ar'] === $long['explanation']['ar'], 'hadith_get_item still reads one record without a cap');
 hcheck($call('hadith_get_items', ['kind' => 'book', 'ids' => ['test-book']])['items'][0]['record']['id'] === 'test-book', 'other kinds work too');
 $sources = $call('hadith_list_sources')['sources'];
 hcheck(count($sources) === 2 && !isset($sources[0]['notes']), 'sources are listed with their licence facts');

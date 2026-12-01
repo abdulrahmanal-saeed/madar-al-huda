@@ -161,6 +161,8 @@ function agentKeyVerify(PDO $db, string $raw): ?array
     $query = $db->prepare('SELECT * FROM agent_keys WHERE key_hash = ? AND revoked_at IS NULL');
     $query->execute([hash('sha256', strtolower($raw))]);
     $key = $query->fetch();
+    // Finish the read before writing: an open read statement keeps its lock, and requests arriving together would wait for each other ("database is locked").
+    $query->closeCursor();
     if ($key === false || !hash_equals((string) $key['key_hash'], hash('sha256', strtolower($raw)))) {
         return null;
     }
@@ -750,9 +752,18 @@ function serveMcp(PDO $db, string $secret): never
     register_shutdown_function(static function () use ($db, $slot): void { agentInflightRelease($db, $slot); });
     $request = json_decode($body, true);
     $method = is_array($request) ? (string) ($request['method'] ?? '') : '';
-    if ($method === 'tools/call' && $status['remaining'] < 1) {
-        $refuse(429, -32000, 'RATE_LIMITED: this connector allows ' . $status['limit'] . ' tool calls per hour; the next is available in ' . $status['retryAfter'] . ' seconds.',
-            max(1, $status['retryAfter']), ['limit' => $status['limit'], 'used' => $status['used'], 'remaining' => 0, 'resetAt' => $status['resetAt']]);
+    $reservation = null;
+    if ($method === 'tools/call') {
+        // The call is taken from the allowance now, atomically, before the tool runs; the numbers below include it.
+        $tool = is_array($request['params'] ?? null) ? (string) ($request['params']['name'] ?? '') : '';
+        $status = agentRateReserve($db, $key, $tool);
+        header('X-RateLimit-Remaining: ' . $status['remaining']);
+        header('X-RateLimit-Reset: ' . $status['resetAt']);
+        if ($status['reservation'] === null) {
+            $refuse(429, -32000, 'RATE_LIMITED: this connector allows ' . $status['limit'] . ' tool calls per hour; the next is available in ' . max(1, $status['retryAfter']) . ' seconds.',
+                max(1, $status['retryAfter']), ['limit' => $status['limit'], 'used' => $status['used'], 'remaining' => 0, 'resetAt' => $status['resetAt']]);
+        }
+        $reservation = $status['reservation'];
     }
     if (!is_array($request)) {
         $reply(null, ['error' => ['code' => -32700, 'message' => 'Parse error']]);
@@ -786,20 +797,16 @@ function serveMcp(PDO $db, string $secret): never
             $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
             try {
                 $out = agentCall($db, $key, $tool, $args);
-                agentLog($db, $key, $tool, true, (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
+                agentLogFinish($db, (int) $reservation, $tool, true, (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
             } catch (AgentError $failure) {
-                agentLog($db, $key, $tool, false, $failure->getMessage());
+                agentLogFinish($db, (int) $reservation, $tool, false, $failure->getMessage());
                 $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => $failure->getMessage()]], 'isError' => true]]);
             } catch (Throwable $failure) {
                 error_log('Madar MCP ' . $tool . ': ' . $failure->getMessage());
-                agentLog($db, $key, $tool, false, 'server error');
+                agentLogFinish($db, (int) $reservation, $tool, false, 'server error');
                 $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => 'Something went wrong on the server.']], 'isError' => true]]);
             }
-            $reply($id, ['result' => [
-                'content' => [['type' => 'text', 'text' => json_encode($out, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)]],
-                'structuredContent' => $out,
-                'isError' => false,
-            ]]);
+            $reply($id, ['result' => agentToolResult($out)]);
         default:
             $reply($id, ['error' => ['code' => -32601, 'message' => 'Method not found: ' . $method]]);
     }
