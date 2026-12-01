@@ -40,12 +40,17 @@ Header columns (any subset, `stableId` required): `stableId, legacyId, bookId, n
 ## Export
 Up to 50 records of a kind as an envelope with revision tokens (re-importable unchanged), and the hadith CSV. Dashboard buttons or `hadith_export_drafts`.
 
-## A hadith in several books
-- A hadith belongs to many books through its `entries` (one per book, each with its own number, order and edition). Importing a book that names an existing hadith **adds or updates that book's entry and keeps the entries of every other book**; an import never removes a link to a book it does not name (`hadithMergeEntries`). Only a deliberate edit in the dashboard removes a link.
-- The saved revision is a new draft. The revision users already receive does not change until a reviewer approves and publishes the new one, and a published book's package stays byte-identical meanwhile.
-- A hadith can only be published after every book it links to is published. Publish the book before its hadiths; if a later collection was imported first, publish that book too or import it after.
-- Same wording is never merged automatically: two records with the same text are reported as such and stay separate. Equal opening words, or an equal count of Arabic and English benefits, prove nothing and are never used to link or pair records.
-- An import file holds at most 200 items. A large book is imported as several files in order (the first file carries the book). `match_book.py` writes them that way.
+## A hadith in several books, and imports in batches
+- **Entries merge by identity.** An entry is identified by (book, edition, number). An import updates the entry with the same identity in place, adds entries with new identities after the existing ones, and **never drops** an entry it does not mention: not another book's, and not another chapter's in the same book (so a large book can be imported in several files, and a hadith repeated in two chapters keeps both appearances). Repeating an import changes nothing. A number already used in a book by another hadith is an error.
+- **Removing a link is explicit.** Only an `update` item with `removeEntries: [{bookId, edition, number}]` (at most 50) removes links, and only when the signed-in user is an owner or reviewer; the MCP connector and editors cannot. The preview says how many links would be removed.
+- **Documented data is not lost.** For an existing hadith the import never blanks a stored value or list; an empty incoming value or list changes nothing. New references, gradings, benefits and topics are added; editorial notes are never touched; the stored value is kept when the import offers a different one and the conflict is listed in the preview (`conflicts`). A stored value is replaced only by the same source's newer `sourceVersion` or a source that allows changes, or by an explicit `update`. A different Arabic wording under the same stable id is refused: a different narration needs its own stable id and narrations are never merged. A protected source's own items (its wording, benefits, word meanings) change only through its newer version; filling an empty field is allowed (this is how a second source completes a record).
+- **Review is not bypassed.** The saved revision is a new draft. The revision users already receive does not change until a reviewer approves and publishes the new one, and a published book's package stays byte-identical meanwhile.
+- A hadith can only be published after every book and chapter it links to is published. Publish the book and its chapters first.
+- Same wording is never merged automatically: two records with the same text are reported and stay separate. Equal opening words, or an equal count of Arabic and English benefits, prove nothing and are never used to link or pair records.
+- **Limits:** at most 200 items and 4 MiB per file. A large book is imported as several files in order: the book, then its chapters (parents first), then the hadiths. `collections/match_book.py` writes them that way, with a manifest, and `verify` rejects stale or edited files.
+
+## Riyad as-Salihin (and other sources with their own structure)
+`docs/content/hadith/riyad/` extracts the encyclopedia politely into private storage; `collections/match_book.py` turns the edition file into the import files above. The real files stay out of the public repository (see PRIVATE_CONTENT.md).
 
 ## Rules for imported data
 - Keep imported text exactly as published. Wording from a source whose licence forbids modification can change only when the file carries a newer `sourceVersion`.

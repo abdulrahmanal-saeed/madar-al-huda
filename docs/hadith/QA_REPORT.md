@@ -46,6 +46,44 @@ Same environment. Host tests use `sqflite_common_ffi` with the system SQLite 3.4
 
 Install runs off the UI thread on devices (sqflite runs queries on a background thread; package decoding runs in a separate isolate). Search is capped at ranking 500 matches.
 
+## PR 7 round 2 — review fixes, content separation, Riyad as-Salihin, tools (2026-12-01)
+Environment: Flutter 3.50.0, PHP 8.3, Python 3.13, Chromium (web platform), all on host. Reviews by ChatGPT: #131 and #132 changes requested (all items fixed); #129, #130 merged earlier.
+
+| Check | Result |
+|---|---|
+| `dart format lib test`, `flutter gen-l10n` | no changes |
+| `flutter analyze --fatal-infos` | no issues |
+| `flutter test` | see the CI run on the final head (count in the PR); hadith, reminders and localization tests also run under other time zones |
+| Day generator on the **web platform** (`flutter test --platform chrome`, Chromium) | 28 passed, including the pinned values (P05H-12d) |
+| `flutter build web --release` (managed release) | see the final PR's CI |
+| Every `hosting/tests/*_test.php` (33 files) | passed |
+| `test_match_book` (collections, 30), `test_riyad` (37), `tool.test_private_content` (6) | passed |
+| `tool/check_private_content.py`, `tool/policy_checks.sh` | passed |
+
+Regression evidence per review item:
+| Item | Test |
+|---|---|
+| FIX 01 chapters | `test_match_book` Structure (book, nested chapters with intro and Quran references, parents first, every reference resolved, 13 invalid-edition cases write nothing) and `hadith_matcher_e2e_test.php` (the tool's output through the real import, review and package build) |
+| FIX 02 strict matching | `Matching`: diacritics only = formatting-only, ة/ه and ى/ي = not exact, same opening = missing, identical text with another takhrij/narrator = needs review, quoted words alone = candidate never link |
+| FIX 03 repeats | `Repeats`, `Appearances`: one record with entries per appearance, same text with another narrator not grouped, explicit `groupId`, union of benefits and words |
+| FIX 04 limits and validation | `Limits` (200 items, 4 MiB, an oversize item), `Safety` (git-tracked path refused, stale and hand-edited files detected, report without wording) |
+| FIX 05 provenance | `Provenance` (each part has author, editor, publisher, edition, year, numbering, URL, licence, data version, SHA-256, extraction date) |
+| FIX 06 additive merge | `hadith_merge_test.php`: a hadith repeated in two chapters imported in separate batches keeps both; another book adds without touching the first; matching identity updates in place; explicit removal only by an owner or reviewer; a connector cannot |
+| FIX 07 metadata preserved | `hadith_merge_test.php`: reviewed records keep narrator, isnad, explanation, takhrij, grades, references, benefits, words, topics, editorial notes, sources and the published revision; conflicts shown in the preview; different wording refused; same-source newer version restates but never blanks |
+
+Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihin.md`):
+| Measure | Result |
+|---|---|
+| First three chapters (5, 120, 370), both languages | parsed and aligned before the full run |
+| Full run | 376 pages × 2 languages, 752 fetches, 0 failures, 0 restrictions |
+| Extracted | 372 chapters, 13 main-book headings, **1,892 hadiths**; numbering printed to 1,896; 4 numbers absent from the source itself |
+| Quran references | 356, all valid against the surah list |
+| English | 1,875 translations; 9 hadiths without a counterpart; 2 chapter numbers differ |
+| Import into an empty database next to the Forty (local, real private files) | 2,278 drafts created in 0.9 s, 0 conflicts, repeat changes nothing, nothing published, the Forty byte-identical |
+| Offline (app store, Riyad-sized synthetic book) | install ≈ 1.2 s, four searches ≈ 25 ms; update and removal keep favorites, reading position, memorization |
+
+**Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
+
 ## PR 7b — several books, scale (2026-11-30)
 Environment: PHP 8.3 (SQLite in memory), Flutter 3.50.0 with the FFI SQLite, host only.
 

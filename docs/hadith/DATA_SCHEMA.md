@@ -32,7 +32,7 @@ There are two shapes of the same model:
 `package_id, id, slug, title_ar, title_en, author_ar, author_en, description_ar, description_en, edition, cover_url, sort_order`. Visibility and publication status live on the server; a book only reaches the device when published.
 
 ### `hadith_chapters`
-`package_id, id, book_id, parent_id, title_ar, title_en, description_ar, description_en, sort_order`. Nested chapters (كتاب → باب) use `parent_id`. Introductory Quran verses of a chapter (Riyad as-Salihin) are stored as `intro_ar`, `intro_en` only when a licensed source provides them.
+`package_id, id, book_id, parent_id, title_ar, title_en, description_ar, description_en, intro_ar, intro_en, quran_refs (TEXT, JSON list of {surah, from, to}; content schema 2), sort_order`. Nested chapters (كتاب → باب) use `parent_id`; siblings keep the source's order in `sort_order`. The introduction (often Quran verses) is `intro_*`; the verses it refers to are `quran_refs`, validated (surah 1–114, from ≤ to, at most 50 ranges) and shown as links into the Quran reader; the source's guidance from those verses and other chapter-level notes go in `description_*`. All of them only when a licensed source provides them.
 
 ### `hadiths`
 | Column | Notes |
@@ -55,7 +55,7 @@ There are two shapes of the same model:
 | updated_at | ISO-8601 UTC |
 
 ### `hadith_book_entries`
-`package_id, id, hadith_id, book_id, chapter_id, number (TEXT, original numbering, e.g. "1", "12a"), sort_order (INTEGER, original order), edition, text_ar, text_en` (collection-specific wording when it differs from the hadith record). The same hadith may appear in several books with different numbers and wording.
+`package_id, id, hadith_id, book_id, chapter_id, number (TEXT, original numbering, e.g. "1", "12a"), sort_order (INTEGER, original order), edition, text_ar, text_en` (collection-specific wording when it differs from the hadith record). The same hadith may appear in several books with different numbers and wording, and several times in one book (each appearance has its own number, chapter, order and wording). The identity of an entry is (book, edition, number); numbers are unique per book and edition. On the server an import merges entries by that identity (see IMPORT_GUIDE).
 
 ### `hadith_references`
 `package_id, id, hadith_id, book_ar, book_en, author_ar, author_en, chapter, number, volume, page, edition, url, sort_order`. Shown under «المصدر / التخريج».

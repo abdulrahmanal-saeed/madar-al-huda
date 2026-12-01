@@ -1,5 +1,15 @@
 # Implementation log
 
+## 2026-12-01 — PR 7 round 2: review fixes, content separation, Riyad as-Salihin, tools
+- **#131 (FIX 01–05):** `match_book.py` v2: chapters (nested, ordered, with introductions and Quran references), strict matching (five outcomes, only exact is linked), repeats as entries of one record, 200 items / 4 MiB, validation before writing, private-path refusal, run manifest with `verify`, no wording in reports, per-part provenance.
+- **#132 (FIX 06–07):** `hadithMergeEntries` by identity, `removeEntries` (owner/reviewer only), `hadith-merge.php` (never blank, conflicts shown, different wording refused, editorial notes untouched), protected-source rules refined (filling empty fields allowed), chapter `quranRefs` in the model, end-to-end test of the matcher through the real import.
+- **#133:** real content kept out of the public repository: guard in CI, private backup tool, synthetic tests by default (`MADAR_PRIVATE_HADITH_DIR` for the real files), `docs/hadith/PRIVATE_CONTENT.md`. Nothing deleted; no history rewrite; no visibility change.
+- **#134:** Riyad extraction engine (polite fetcher, parser, edition builder, report) and the first full run: 372 chapters, 13 main-book headings, 1,892 hadiths, 356 validated Quran references; four numbers absent from the source itself; imported as drafts into a test database (2,278 records, 0 conflicts). The real data is only in private storage.
+- **#135:** chapter introductions and Quran references in the app (migration, parser, header, links), Riyad-sized offline test, review migration on the device's calendar day.
+- **#136:** structured editor, content filters, MCP read tools (`hadith_find_hadiths`, `hadith_list_revisions`). **#137:** source evaluation and editorial worksheets.
+- **Decisions:** printed numbering slips are repaired only between two consistent numbers and labelled; repeated narrations are candidates, never grouped by wording of the quote; HadeethEnc is a supplement, never the book's structure; a blocked source never stops the others.
+- **Not done:** device checks; Umdat al-Ahkam and Bulugh al-Maram (no authorized source); editorial collections (reviewer's choices); companions link; article/lesson links; quizzes; cover upload.
+
 ## 2026-11-30 — PR 7b several books: safety and scale (P05H-12)
 - Branch `ccr-1ed39e4a-7x39w5-multibook`, stacked on PR 7a (#131).
 - **Bug fixed** (`hosting/admin/hadith-import.php`, `hadithMergeEntries`): importing a second book that named an existing hadith replaced the whole entry list, which would have removed its link to Nawawi's Forty. Imports now keep the entries of every book they do not name.

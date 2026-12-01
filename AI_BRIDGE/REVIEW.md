@@ -1,5 +1,23 @@
 # Independent review
 
+## P05H-04h review checklist (Riyad as-Salihin; PRs #131–#137)
+
+Status: **open**. Drafts only; nothing approved or published.
+
+### Must verify (engineering)
+- [ ] `match_book.py` links only identical text with no narrator/takhrij difference; a formatting-only or similar text is never linked.
+- [ ] `hadithMergeEntries`/`hadithMergeRecord`: no import drops another book's or another chapter's link, blanks documented data, or changes a protected wording; removal needs an owner or reviewer.
+- [ ] No real content in the public repository (`tool/check_private_content.py`); the files already in history are on the allow-list pending the owner's decisions.
+- [ ] The extractor stops on 401/403/429/451 and never works around a restriction.
+
+### Must verify (scholarly reviewer)
+- [ ] Each Riyad hadith's text, narrator and takhrij against a printed edition; the numbers absent from the site (1208, 1569, 1613, 1793) and the two repaired printed slips (326, 1134).
+- [ ] The 81 repeat-candidate groups; the 35 HadeethEnc candidates; shared guidance sections attached to every hadith of a run.
+- [ ] Explanations, word meanings and benefits (Arabic and English); the 9 hadiths without English; chapters 300 and 349 (differing chapter numbers).
+
+### Must verify (owner)
+- [ ] Riyad approval scope (`B-RS-1`) and its private filing; HadeethEnc scope for a public repository (`P05H-01b`); backup, removal and history/visibility decisions for the Forty files (`P05H-14`).
+
 ## P05H-04 review checklist (remaining collections, PR 7a)
 
 Status: **open**. Analysis only.

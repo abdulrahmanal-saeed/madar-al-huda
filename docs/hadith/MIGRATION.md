@@ -28,7 +28,11 @@
 ## User schema 2 (review schedule)
 - Adds `review_level`. Version 1 could save a hadith as learning or memorized with no `review_at`; such a hadith would never come up for review. The migration schedules those rows once: learning → level 0, due tomorrow; memorized → level 2, due in 7 days (so a long list does not all fall due together).
 - Existing review dates, favorites, bookmarks, read status, memorization status and reading positions are not changed. Planned and plain-favorite rows are not scheduled. Re-opening the file changes nothing.
+- The migration counts "tomorrow" and "in a week" on the device's calendar day, like the review screens (it first used the UTC date, which could be a day early or late near midnight; fixed, `P05H-12f`).
 - A review date is a calendar day stored as midnight UTC. It is shown by its year/month/day, never converted to local time (which would show the previous day west of Greenwich).
+
+## Content schema 2 (chapter Quran references)
+- Adds `quran_refs` to `hadith_chapters` (`ALTER TABLE … ADD COLUMN`, default empty). Existing chapters keep every value; packages written before the field existed install unchanged (no references). The content database can in any case be rebuilt from the stored package files. Tests: `hadith_chapters_test.dart` (parsing, store, upgrade of a version-1 database).
 
 ## Rollback
 - **Content:** an install that fails leaves the previous package rows in place (single transaction). The previous package file is deleted only after the new one is committed.
