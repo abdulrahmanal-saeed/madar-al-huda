@@ -52,6 +52,7 @@ IMPORT_MAX_ITEMS = 200
 IMPORT_MAX_BYTES = 4 * 1024 * 1024 - 4096  # the server's limit is 4 MiB; keep a margin
 PLACEHOLDERS = {"", "...", "…", "---", "-", "—"}
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+RECORD_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}$")
 STABLE = re.compile(r"^[a-z][a-z0-9]{1,15}:[A-Za-z0-9_.-]{1,64}$")
 HEX64 = re.compile(r"^[a-f0-9]{64}$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
@@ -229,12 +230,19 @@ def validate_edition(ed) -> list:
     if not isinstance(entries, list) or not entries:
         errors.append("entries: a non-empty list is required")
         entries = []
-    numbers, orders = set(), set()
+    numbers, orders, keys = set(), set(), set()
     for i, e in enumerate(entries):
         where = f"entries[{i}]"
         if not isinstance(e, dict):
             errors.append(f"{where}: object")
             continue
+        if e.get("recordKey") is not None:
+            # The source's own identity of this record. It, not the displayed number, decides the record's permanent stable id.
+            if not RECORD_KEY.match(str(e["recordKey"])):
+                errors.append(f"{where}.recordKey: letters, digits and . _ : - (max 100)")
+            elif e["recordKey"] in keys:
+                errors.append(f"{where}.recordKey: '{e['recordKey']}' is used twice")
+            keys.add(e.get("recordKey"))
         if not _text(str(e.get("number", ""))):
             errors.append(f"{where}.number: required")
         elif e["number"] in numbers:
@@ -326,19 +334,23 @@ def load_ids(path) -> dict:
                         ids[str(e["number"])] = item["record"]["stableId"]
         if not ids:
             raise EditionError(f"{path}: no ids.json and no import files to read ids from")
-        return {"book": book_id, "ids": ids}
+        return {"book": book_id, "ids": ids, "records": {}}
     if path.is_dir():
         path = path / "ids.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     ids = data.get("ids")
     if not isinstance(ids, dict) or not all(isinstance(k, str) and STABLE.match(str(v)) for k, v in ids.items()):
         raise EditionError(f"{path}: not an id registry")
-    return {"book": data.get("book"), "ids": ids}
+    records = data.get("records", {})
+    if not isinstance(records, dict) or not all(isinstance(v, dict) and STABLE.match(str(v.get("stableId", ""))) and str(v.get("number", "")) != "" for v in records.values()):
+        raise EditionError(f"{path}: not an id registry (records)")
+    return {"book": data.get("book"), "ids": ids, "records": records}
 
 
-def build_records(ed, ar, en, prior=None):
+def build_records(ed, ar, en, prior=None, notes=None):
     book = ed["book"]["id"]
     prior_ids = (prior or {}).get("ids", {})
+    prior_records = (prior or {}).get("records", {})
     if prior and prior.get("book") not in (None, book):
         raise EditionError(f"the id registry belongs to book '{prior['book']}', not '{book}'")
     prov = ed["provenance"]
@@ -354,6 +366,21 @@ def build_records(ed, ar, en, prior=None):
             index_search.setdefault(search_key(t), []).append(hid)
 
     groups, order, per_entry = {}, [], []
+    # A number once shown for a record stays: the source may renumber or add duplicates later, the record keeps its label and its id.
+    renumbered = []
+    entries_in_order = []
+    for entry in ed["entries"]:
+        known = prior_records.get(entry.get("recordKey"))
+        if known and str(entry["number"]) != str(known["number"]):
+            renumbered.append({"recordKey": entry["recordKey"], "kept": known["number"], "offered": str(entry["number"])})
+            entry = dict(entry, number=known["number"])
+        entries_in_order.append(entry)
+    shown = [str(e["number"]) for e in entries_in_order]
+    if len(set(shown)) != len(shown):
+        raise EditionError("keeping the numbers already shown would give two entries the same number; the edition must avoid the numbers in the id registry")
+    ed = dict(ed, entries=entries_in_order)
+    if notes is not None:
+        notes["renumbered"], notes["entries"] = renumbered, entries_in_order
     for entry in sorted(ed["entries"], key=lambda e: e["order"]):
         status, hid, reasons = compare(entry, rows, index_strict, index_format, index_search)
         supplement = None
@@ -383,11 +410,19 @@ def build_records(ed, ar, en, prior=None):
         group = groups[key]
         first = group["first"]
         hid = group["supplement"]
-        stable = f"hadeethenc:{hid}" if hid else f"mh:{book}-{first['number']}"
+        # New record: the id comes from the source's record key when there is one (never from the displayed number).
+        local = str(first["recordKey"]).rsplit(":", 1)[-1] if first.get("recordKey") else first["number"]
+        stable = f"hadeethenc:{hid}" if hid else f"mh:{book}-{local}"
         stable = re.sub(r"[^A-Za-z0-9_.:-]", "-", stable)
         # A stable id, once given, stays: a newly found match never turns mh:… into hadeethenc:… (favourites, memorisation and
         # reading progress hang on the id). The match is kept as the legacy id and as the source of what it supplies.
-        earlier = {prior_ids[str(e["number"])] for e in group["entries"] if str(e["number"]) in prior_ids}
+        earlier = set()
+        for e in group["entries"]:
+            if e.get("recordKey"):
+                if e["recordKey"] in prior_records:
+                    earlier.add(prior_records[e["recordKey"]]["stableId"])      # the source's own record identity decides
+            elif str(e["number"]) in prior_ids:
+                earlier.add(prior_ids[str(e["number"])])                          # an edition without record keys: by number, as before
         if len(earlier) > 1:
             raise EditionError(f"entries {[e['number'] for e in group['entries']]} had different stable ids in the earlier run: {sorted(earlier)}")
         if earlier:
@@ -614,7 +649,13 @@ def build(args):
     en = load_csv(Path(args.en)) if args.en else None
     book = ed["book"]
     prior = load_ids(args.ids) if getattr(args, "ids", None) else None
-    records, per_entry = build_records(ed, ar, en, prior)
+    # Stable ids are permanent: a book that was built before MUST be built again with its registry, or its records could get new ids.
+    earlier_runs = [p for p in (Path(args.private_dir) / ed["book"]["id"]).glob("*/ids.json")] if (Path(args.private_dir) / ed["book"]["id"]).exists() else []
+    if earlier_runs and prior is None:
+        raise EditionError(f"book '{ed['book']['id']}' was built before ({len(earlier_runs)} earlier run(s) in the private folder): pass --ids <earlier run> so every stable id is kept")
+    notes = {}
+    records, per_entry = build_records(ed, ar, en, prior, notes)
+    ed = dict(ed, entries=notes["entries"])
     book_record = {"id": book["id"], "title": {"ar": clean(book["title"].get("ar")), "en": clean(book["title"].get("en"))},
                    "author": {"ar": clean((book.get("author") or {}).get("ar")), "en": clean((book.get("author") or {}).get("en"))},
                    "description": {"ar": clean((book.get("description") or {}).get("ar")), "en": clean((book.get("description") or {}).get("en"))},
@@ -645,7 +686,17 @@ def build(args):
         name = f"{book['id']}.import.{number:03d}.json"
         (run / name).write_bytes(dump(envelope) + b"\n")
         names.append(name)
-    registry = {"book": book["id"], "ids": {str(e["number"]): r["stableId"] for r in records for e in r["entries"]}}
+    registry_records = {}
+    by_number_key = {str(e["number"]): e.get("recordKey") for e in ed["entries"]}
+    for r in records:
+        for e in r["entries"]:
+            key_of = by_number_key.get(str(e["number"]))
+            if key_of:
+                registry_records[key_of] = {"stableId": r["stableId"], "number": str(e["number"])}
+    # Records of earlier runs that this edition no longer offers stay in the registry: an id is never reused for another record.
+    for key_of, row in (prior or {}).get("records", {}).items():
+        registry_records.setdefault(key_of, row)
+    registry = {"version": 2, "book": book["id"], "ids": {str(e["number"]): r["stableId"] for r in records for e in r["entries"]}, "records": registry_records}
     (run / "ids.json").write_text(json.dumps(registry, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     (run / f"{book['id']}.sources.json").write_text(json.dumps(source_records(ed), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     inputs = {"edition": sha256_file(Path(args.edition)), "ar": ar["sha256"] if ar else None, "en": en["sha256"] if en else None}
@@ -656,6 +707,7 @@ def build(args):
     Path(args.report_dir).mkdir(parents=True, exist_ok=True)
     report["runId"] = run_id
     prior_ids = (prior or {}).get("ids", {})
+    report["numbersKept"] = {"renumberedBySource": len(notes["renumbered"]), "recordKeys": [x["recordKey"] for x in notes["renumbered"]][:100]}
     report["stableIds"] = {"kept": sum(1 for n, v in registry["ids"].items() if prior_ids.get(n) == v), "new": sum(1 for n in registry["ids"] if n not in prior_ids),
                            "changed": sum(1 for n, v in registry["ids"].items() if n in prior_ids and prior_ids[n] != v)}
     out = Path(args.report_dir) / f"match_{book['id']}.json"
