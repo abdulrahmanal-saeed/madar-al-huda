@@ -19,17 +19,39 @@ Reports (counts and ids only, no wording): [coverage_summary.md](coverage_summar
 |---|---|
 | `books.json` | Facts about the five books: names, what each needs, the status of each source. No counts and no wording. |
 | `analyze_sources.py` | Reads the official CSVs and writes the aggregate reports above. |
-| `match_book.py` | For when the owner has an authorized, structured edition of a book **kept privately**. Links an edition hadith to a HadeethEnc record only when the whole normalised Arabic text is equal; "same opening" or "very similar" is reported as *needs matching* and is never linked. Structure (chapters, numbers, order, edition) comes from the edition file only. Writes the import envelope to a private, git-ignored folder and an aggregate report here. |
-| `test_match_book.py` | Unit tests on invented text. Run: `cd docs/content/hadith/collections && python3 -m unittest -v test_match_book`. |
+| `match_book.py` | Builds import files from an **authorized, structured edition kept privately** (see below). Validates the edition completely first; writes the book, then its chapters (nested, in order, with introductions and Quran references), then the hadiths; one record per narration with one entry per appearance; strict matching against HadeethEnc; files of at most 200 items and 4 MiB in a run folder with a manifest; `verify` detects stale or edited files. |
+| `test_match_book.py` | Unit tests on invented text. Run: `cd docs/content/hadith/collections && python3 -m unittest -v test_match_book` (24 tests). |
+
+## The edition file (private, never committed)
+```
+{ "provenance": { "text": {...}, "structure": {...}, "translation": {...}, "explanation": {...}, "benefits": {...}, "gradings": {...} },
+  "book":     { "id", "title": {ar,en}, "author", "description", "edition", "sortOrder", "expectedCount"? },
+  "chapters": [ { "id", "title": {ar,en}, "parentId"?, "sortOrder", "intro": {ar,en}?, "quranRefs": [ {surah, from, to} ]? } ],
+  "entries":  [ { "number", "chapterId", "order", "text" (Arabic), "translation"?, "title"?, "narrator"?, "isnad"?, "takhrij"?,
+                  "explanation"?, "benefits"?, "words"?, "gradings"?, "references"?, "groupId"? } ] }
+```
+Each provenance part (`text` and `structure` are required) records: `sourceId`, `author`, `editor`, `publisher`, `edition`, `year`, `numbering`, `url`, `licence`, `dataVersion`, `sha256`, `extractedAt`, `redistribution` (must be `allowed`), `modification`. The text of the book, its structure, the translation, the explanation, the benefits and the gradings are documented separately; each becomes a source record in `<book>.sources.json` for the owner to register.
+
+## How matching decides (strict)
+| Status | Meaning | Linked to HadeethEnc? |
+|---|---|---|
+| `exact` | the same letters and diacritics, and the narrator and takhrij do not differ | yes: translation, explanation, benefits, words, grade, takhrij complete the record |
+| `formatting_only` | the same letters; only spacing, tatweel, brackets, punctuation or diacritics differ | no: a reviewer confirms first |
+| `similar` | the folded wording is equal (ة/ه, ى/ي, hamza differ) | no: may be another narration |
+| `needs_review` | identical text but the narrator, isnad or takhrij differ, or several records have this text | no |
+| `missing` | nothing found | no |
+A narration repeated in several chapters becomes one record with one entry per appearance (number, chapter, order, edition and that appearance's wording). Same text with a different narrator is **not** grouped unless the edition says so with `groupId`.
 
 ## Rules these tools follow
-- No hadith wording is committed to this public repository (`P05H-01b`): the import files go to `docs/content/hadith/_private/` (ignored by git) or to storage the owner chooses.
+- No hadith wording is committed to this public repository (`P05H-01b`): output goes to a private folder outside the repository (or an ignored one); the tool refuses a git-tracked path.
+- Reports hold counts and ids only; the tool refuses to write one that would contain edition wording.
 - Copies are verbatim; nothing is invented; missing fields stay empty.
-- Equal count of Arabic and English benefits is not treated as correspondence: every line stays its own item.
-- A hadith that already belongs to another book (for example Nawawi's Forty) keeps that link: a second book's import adds its own entry and keeps the others (PR 7b).
+- Equal counts of Arabic and English benefits are never treated as correspondence: every line is its own item.
+- A hadith already in another book (for example Nawawi's Forty) keeps that link: an import merges entries by identity and never drops other links (PR 7b).
 - Output is drafts only. Review, approval and publication are human steps in the dashboard.
 
-## What the owner needs to provide, per book
-1. The reference edition (publisher, editor, numbering) and its licence terms in writing.
-2. A structured file of that edition (chapters, numbers, Arabic text), kept privately.
-3. Then: `python3 -I match_book.py --edition <file> --ar ar.csv --en en.csv --private-dir ../_private --report-dir .`, review the report, import the private envelope in the dashboard, and send it to the scholarly reviewer.
+## Using it
+1. Owner supplies the edition file (and, if wanted, HadeethEnc's official CSVs) outside the repository.
+2. `python3 -I match_book.py build --edition ed.json --ar ar.csv --en en.csv --private-dir <private> --report-dir .`
+3. `python3 -I match_book.py verify --run-dir <private>/<book>/<run> --edition ed.json --ar ar.csv --en en.csv`
+4. Register the sources in `<book>.sources.json`, then import the files in the order of `manifest.json` (preview, then save as drafts).

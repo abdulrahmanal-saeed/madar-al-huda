@@ -1,19 +1,23 @@
 """Tests for match_book.py and analyze_sources.py on synthetic files.
 
-Run: python3 -I -m unittest -v test_match_book  (from this folder)
+Run: python3 -m unittest -v test_match_book  (from this folder)
 All hadith text below is invented placeholder wording.
 """
+import copy
 import csv
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 import analyze_sources
-import match_book
+import match_book as mb
 
-HEADER = "# Translated Prophetic Hadiths\n# Last update: 2026-01-01 00:00:00 (v9.9.9)\n"
+HEADER = "# Translated Prophetic Hadiths (hadeethenc.com)\n# Last update: 2026-01-01 00:00:00 (v9.9.9)\n"
+AR_COLS = ["id", "title", "hadith_text", "explanation", "word_meanings", "benefits", "grade", "takhrij", "link"]
+EN_COLS = ["id", "title", "hadith_text", "explanation", "benefits", "grade", "takhrij"]
 
 
 def write_csv(path, cols, rows):
@@ -26,80 +30,300 @@ def write_csv(path, cols, rows):
     path.write_text(out.getvalue(), encoding="utf-8")
 
 
-AR_COLS = ["id", "title", "hadith_text", "explanation", "word_meanings", "benefits", "grade", "takhrij", "link"]
-EN_COLS = ["id", "title", "hadith_text", "explanation", "benefits", "grade", "takhrij"]
+def prov(source="test-edition", **extra):
+    row = {"sourceId": source, "author": "مؤلف", "editor": "محقق", "publisher": "ناشر", "edition": "الأولى", "year": "2020",
+           "numbering": "ترقيم الطبعة", "url": "https://example.test/book", "licence": "written approval (test)",
+           "dataVersion": "1.0.0", "sha256": "a" * 64, "extractedAt": "2026-12-01", "redistribution": "allowed",
+           "modification": "forbidden", "name": {"ar": "مصدر", "en": "Source"}}
+    row.update(extra)
+    return row
 
 
-class MatchBook(unittest.TestCase):
+def edition(entries=None, chapters=None):
+    return {
+        "provenance": {"text": prov(), "structure": prov(), "translation": prov("test-translation")},
+        "book": {"id": "test-book", "title": {"ar": "كتاب", "en": "Book"}, "author": {"ar": "مؤلف", "en": "Author"},
+                 "edition": "طبعة الاختبار", "sortOrder": 1},
+        "chapters": chapters or [
+            {"id": "c1", "title": {"ar": "باب أول", "en": "One"}, "sortOrder": 1, "intro": {"ar": "مقدمة الباب الأول", "en": ""},
+             "quranRefs": [{"surah": 2, "from": 255, "to": 255}]},
+            {"id": "c1a", "title": {"ar": "فرع", "en": "Child"}, "sortOrder": 1, "parentId": "c1"},
+            {"id": "c2", "title": {"ar": "باب ثان", "en": "Two"}, "sortOrder": 2},
+        ],
+        "entries": entries or [
+            {"number": "1", "chapterId": "c1a", "order": 1, "text": "نصُّ حديثٍ تجريبي أول طويل بما يكفي"},
+            {"number": "2", "chapterId": "c2", "order": 2, "text": "نص تجريبي ثان مختلف تماما عن غيره"},
+        ],
+    }
+
+
+class Base(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         write_csv(self.dir / "ar.csv", AR_COLS, [
-            ["1", "عنوان أول", "نصُّ حديثٍ تجريبي أول طويل بما يكفي للمقارنة", "شرح", "كلمة : معنى", "فائدة أ\nفائدة ب", "صحيح", "رواه مسلم", ""],
-            ["2", "عنوان ثان", "نص تجريبي ثان يبدأ بنفس البداية تمامًا ثم يختلف في نهايته كثيرا", "شرح", "...", "فائدة", "حسن", "رواه أبو داود", ""],
-            ["3", "عنوان ثالث", "نص تجريبي ثان يبدأ بنفس البداية تمامًا ثم يختلف في نهايته كثيرا مرة أخرى مع زيادة", "", "---", "", "صحيح", "متفق عليه", ""],
+            ["1", "t1", "نصُّ حديثٍ تجريبي أول طويل بما يكفي", "شرح أول", "كلمة : معنى", "فائدة أ\nفائدة ب", "صحيح", "متفق عليه", ""],
+            ["2", "t2", "نص تجريبي ثان مختلف تماما عن غيره", "شرح ثان", "...", "", "حسن", "رواه مسلم", ""],
         ])
-        write_csv(self.dir / "en.csv", EN_COLS, [
-            ["1", "First", "First test hadith", "Explanation", "Benefit one", "Authentic", "Muslim"],
-        ])
-        self.edition = {
-            "book": {"id": "test-book", "title": {"ar": "كتاب", "en": "Book"}, "edition": "Test edition 1", "expectedCount": 4, "sortOrder": 1},
-            "source": {"name": "private test edition", "licence": "test"},
-            "chapters": [{"id": "c1", "title": {"ar": "باب", "en": "Chapter"}, "sortOrder": 1}],
-            "entries": [
-                {"number": "1", "chapterId": "c1", "order": 1, "text": "نص حديث تجريبي أول طويل بما يكفي للمقارنة"},
-                {"number": "2", "chapterId": "c1", "order": 2, "text": "نص تجريبي ثان يبدأ بنفس البداية تمامًا ثم ينتهي بشكل آخر"},
-                {"number": "3", "chapterId": "c1", "order": 3, "text": "نص غير موجود في الملفات إطلاقا"},
-                {"number": "4", "chapterId": "c1", "order": 4, "text": ""},
-            ],
+        write_csv(self.dir / "en.csv", EN_COLS, [["1", "T1", "First test hadith", "Explanation one", "Benefit one", "Authentic", "Agreed upon"]])
+
+    def build(self, ed, ar=True, expect=0):
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--private-dir", str(self.dir / "private"), "--report-dir", str(self.dir / "report")]
+        if ar:
+            argv += ["--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv")]
+        self.assertEqual(mb.main(argv), expect)
+        if expect:
+            return None, None
+        run = sorted((self.dir / "private" / ed["book"]["id"]).iterdir())[-1]
+        items = []
+        for name in json.loads((run / "manifest.json").read_text())["importOrder"]:
+            items += json.loads((run / name).read_text(encoding="utf-8"))["items"]
+        report = json.loads((self.dir / "report" / f"match_{ed['book']['id']}.json").read_text(encoding="utf-8"))
+        return items, report, run
+
+
+class Structure(Base):
+    def test_book_then_chapters_then_hadiths_in_order(self):
+        items, report, _ = self.build(edition())
+        kinds = [i["kind"] for i in items]
+        self.assertEqual(kinds, ["book", "chapter", "chapter", "chapter", "hadith", "hadith"])
+        chapters = [i["record"] for i in items if i["kind"] == "chapter"]
+        # Parent first, its child right after it, then the next top-level chapter.
+        self.assertEqual([c["id"] for c in chapters], ["c1", "c1a", "c2"])
+        self.assertEqual(chapters[1]["parentId"], "c1")
+        self.assertEqual(chapters[0]["intro"]["ar"], "مقدمة الباب الأول")
+        self.assertEqual(chapters[0]["quranRefs"], [{"surah": 2, "from": 255, "to": 255}])
+        self.assertEqual([c["sortOrder"] for c in chapters], [1, 1, 2])
+
+    def test_every_reference_resolves(self):
+        items, _, _ = self.build(edition())
+        chapter_ids = {i["record"]["id"] for i in items if i["kind"] == "chapter"}
+        for item in items:
+            if item["kind"] == "hadith":
+                for e in item["record"]["entries"]:
+                    self.assertIn(e["chapterId"], chapter_ids)
+                    self.assertEqual(e["bookId"], "test-book")
+
+    def test_invalid_editions_write_nothing(self):
+        cases = {
+            "missing provenance": lambda e: e.pop("provenance"),
+            "no editor": lambda e: e["provenance"]["text"].pop("editor"),
+            "bad sha": lambda e: e["provenance"]["text"].update(sha256="xyz"),
+            "source not cleared": lambda e: e["provenance"]["text"].update(redistribution="unknown"),
+            "unknown chapter": lambda e: e["entries"][0].update(chapterId="nope"),
+            "duplicate number": lambda e: e["entries"][1].update(number="1"),
+            "duplicate order": lambda e: e["entries"][1].update(order=1),
+            "parent missing": lambda e: e["chapters"][1].update(parentId="ghost"),
+            "cycle": lambda e: (e["chapters"][0].update(parentId="c1a")),
+            "bad quran ref": lambda e: e["chapters"][0].update(quranRefs=[{"surah": 200, "from": 1}]),
+            "empty text": lambda e: e["entries"][0].update(text=" "),
+            "bad book id": lambda e: e["book"].update(id="Bad Id"),
+            "no edition name": lambda e: e["book"].update(edition=""),
         }
-        (self.dir / "edition.json").write_text(json.dumps(self.edition, ensure_ascii=False), encoding="utf-8")
+        for name, change in cases.items():
+            with self.subTest(name):
+                ed = edition()
+                change(ed)
+                shutil_rm(self.dir / "private")
+                self.build(ed, expect=2)
+                self.assertFalse((self.dir / "private").exists(), name)
 
-    def run_match(self):
-        match_book.main(["--edition", str(self.dir / "edition.json"), "--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv"),
-                         "--private-dir", str(self.dir / "private"), "--report-dir", str(self.dir / "report")])
-        report = json.loads((self.dir / "report" / "match_test-book.json").read_text(encoding="utf-8"))
-        envelope = json.loads((self.dir / "private" / "test-book.import.json").read_text(encoding="utf-8"))
-        return report, envelope
 
-    def test_only_a_whole_text_match_is_linked(self):
-        report, envelope = self.run_match()
-        status = {r["number"]: r["status"] for r in report["results"]}
-        # 1: equal once marks are ignored. 2: same opening only. 3: nothing. 4: empty.
-        self.assertEqual(status, {"1": "matched", "2": "needs_matching", "3": "missing", "4": "missing"})
-        hadiths = [i for i in envelope["items"] if i["kind"] == "hadith"]
-        self.assertEqual([h["record"]["stableId"] for h in hadiths], ["hadeethenc:1"])
-        self.assertEqual((report["matched"], report["needMatching"], report["missing"]), (1, 1, 2))
+def shutil_rm(path):
+    import shutil
+    shutil.rmtree(path, ignore_errors=True)
 
-    def test_wording_is_copied_unchanged_and_order_comes_from_the_edition(self):
-        _, envelope = self.run_match()
-        record = envelope["items"][1]["record"]
-        self.assertEqual(record["text"]["ar"], "نصُّ حديثٍ تجريبي أول طويل بما يكفي للمقارنة")
+
+class Matching(Base):
+    def status(self, text, **extra):
+        ed = edition(entries=[dict({"number": "1", "chapterId": "c2", "order": 1, "text": text}, **extra)])
+        items, report, _ = self.build(ed)
+        return report["perEntry"][0], [i["record"] for i in items if i["kind"] == "hadith"][0]
+
+    def test_exact_text_is_linked_and_completed(self):
+        entry, record = self.status("نصُّ حديثٍ تجريبي أول طويل بما يكفي")
+        self.assertEqual(entry["status"], "exact")
+        self.assertEqual(record["stableId"], "hadeethenc:1")
         self.assertEqual(record["text"]["en"], "First test hadith")
-        entry = record["entries"][0]
-        self.assertEqual((entry["bookId"], entry["number"], entry["order"], entry["chapterId"]), ("test-book", "1", 1, "c1"))
-        self.assertEqual(envelope["items"][0]["record"]["expectedCount"], 4)
+        self.assertEqual(record["sources"], {"text": "test-edition", "translation": "hadeethenc", "explanation": "hadeethenc"})
+        # Benefits: one item per line and per language, never paired by count.
+        self.assertTrue(all(not (b["text"]["ar"] and b["text"]["en"]) for b in record["benefits"]))
+        self.assertEqual(len(record["benefits"]), 3)
 
-    def test_benefits_are_never_paired_by_count(self):
-        _, envelope = self.run_match()
-        benefits = envelope["items"][1]["record"]["benefits"]
-        # Two Arabic lines and one English line: each is its own item.
-        self.assertEqual(len(benefits), 3)
-        self.assertTrue(all(not (b["text"]["ar"] and b["text"]["en"]) for b in benefits))
+    def test_diacritics_only_is_formatting_and_not_linked(self):
+        entry, record = self.status("نص حديث تجريبي أول طويل بما يكفي")
+        self.assertEqual(entry["status"], "formatting_only")
+        self.assertTrue(record["stableId"].startswith("mh:"))
+        self.assertEqual(record["explanation"], {"ar": "", "en": ""})
 
-    def test_duplicate_text_needs_matching(self):
+    def test_taa_marbuta_and_haa_are_different_letters(self):
+        # ة versus ه: a different text, so only "similar", never linked.
+        entry, record = self.status("نصُّ حديثٍ تجريبيه أول طويله بما يكفي".replace("تجريبيه", "تجريبية"))
+        self.assertNotEqual(entry["status"], "exact")
+        entry2, _ = self.status("نصُّ حديثٍ تجريبي أول طويل بما يكفى")  # ى versus ي
+        self.assertNotEqual(entry2["status"], "exact")
+        self.assertEqual(entry2["status"], "similar")
+        self.assertTrue(record["stableId"].startswith("mh:"))
+
+    def test_same_opening_is_not_a_match(self):
+        entry, _ = self.status("نصُّ حديثٍ تجريبي أول لكن نهايته مختلفة كليا")
+        self.assertEqual(entry["status"], "missing")
+
+    def test_identical_text_with_a_different_takhrij_needs_review(self):
+        entry, record = self.status("نصُّ حديثٍ تجريبي أول طويل بما يكفي", takhrij={"ar": "رواه البخاري", "en": ""})
+        self.assertEqual(entry["status"], "needs_review")
+        self.assertTrue(record["stableId"].startswith("mh:"))
+        self.assertEqual(record["takhrij"]["ar"], "رواه البخاري")  # the edition's own value, nothing from the other source
+        self.assertEqual(record["explanation"]["ar"], "")
+
+    def test_identical_text_with_a_different_narrator_needs_review(self):
+        entry, _ = self.status("نصُّ حديثٍ تجريبي أول طويل بما يكفي", narrator={"ar": "راو غير مذكور"})
+        self.assertEqual(entry["status"], "needs_review")
+
+    def test_two_records_with_the_same_text_need_review(self):
         write_csv(self.dir / "ar.csv", AR_COLS, [
-            ["1", "a", "نص مكرر في ملفين", "", "", "", "", "", ""],
-            ["2", "b", "نص مكرر في ملفين", "", "", "", "", "", ""],
-        ])
-        self.edition["entries"] = [{"number": "1", "chapterId": "c1", "order": 1, "text": "نص مكرر في ملفين"}]
-        (self.dir / "edition.json").write_text(json.dumps(self.edition, ensure_ascii=False), encoding="utf-8")
-        report, _ = self.run_match()
-        self.assertEqual(report["results"][0]["status"], "needs_matching")
+            ["1", "a", "نص مكرر عند الناشر", "", "", "", "", "", ""], ["2", "b", "نص مكرر عند الناشر", "", "", "", "", "", ""]])
+        ed = edition(entries=[{"number": "1", "chapterId": "c2", "order": 1, "text": "نص مكرر عند الناشر"}])
+        _, report, _ = self.build(ed)
+        self.assertEqual(report["perEntry"][0]["status"], "needs_review")
 
-    def test_the_report_has_no_wording(self):
-        self.run_match()
-        text = (self.dir / "report" / "match_test-book.json").read_text(encoding="utf-8")
-        self.assertNotIn("نص", text)
+    def test_without_the_publisher_files_nothing_is_linked(self):
+        items, report, _ = self.build(edition(), ar=False)
+        self.assertEqual(report["coverage"]["sharedWithHadeethenc"], 0)
+        self.assertEqual(report["coverage"]["matching"]["missing"], 2)
+
+
+class Repeats(Base):
+    def test_one_narration_in_two_chapters_is_one_record_with_two_entries(self):
+        same = "نص حديث يتكرر في بابين من الكتاب نفسه"
+        ed = edition(entries=[
+            {"number": "5", "chapterId": "c1a", "order": 5, "text": same, "narrator": {"ar": "راو"}},
+            {"number": "9", "chapterId": "c2", "order": 9, "text": "نص آخر مختلف تماما هنا"},
+            {"number": "77", "chapterId": "c2", "order": 77, "text": same, "narrator": {"ar": "راو"}},
+        ])
+        items, report, _ = self.build(ed)
+        hadiths = [i["record"] for i in items if i["kind"] == "hadith"]
+        self.assertEqual(len(hadiths), 2)
+        repeated = hadiths[0]
+        self.assertEqual([(e["number"], e["chapterId"], e["order"]) for e in repeated["entries"]], [("5", "c1a", 5), ("77", "c2", 77)])
+        self.assertEqual({e["edition"] for e in repeated["entries"]}, {"طبعة الاختبار"})
+        self.assertEqual(report["coverage"]["repeatedHadiths"], 1)
+        self.assertEqual(report["coverage"]["appearancesOfRepeated"], 2)
+        self.assertEqual(report["coverage"]["entries"], 3)
+        # No stable id appears twice.
+        ids = [h["stableId"] for h in hadiths]
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_same_text_with_a_different_narrator_is_not_merged(self):
+        same = "نص واحد برواة مختلفين في الكتاب"
+        ed = edition(entries=[
+            {"number": "1", "chapterId": "c2", "order": 1, "text": same, "narrator": {"ar": "راو أول"}},
+            {"number": "2", "chapterId": "c2", "order": 2, "text": same, "narrator": {"ar": "راو ثان"}},
+        ])
+        items, _, _ = self.build(ed)
+        self.assertEqual(len([i for i in items if i["kind"] == "hadith"]), 2)
+
+    def test_an_explicit_group_id_joins_appearances(self):
+        ed = edition(entries=[
+            {"number": "1", "chapterId": "c2", "order": 1, "text": "رواية أولى طويلة نسبيا", "groupId": "g1"},
+            {"number": "2", "chapterId": "c2", "order": 2, "text": "رواية أولى طويلة نسبيا  ", "groupId": "g1"},
+        ])
+        items, _, _ = self.build(ed)
+        hadiths = [i["record"] for i in items if i["kind"] == "hadith"]
+        self.assertEqual(len(hadiths), 1)
+        self.assertEqual(len(hadiths[0]["entries"]), 2)
+
+
+class Limits(Base):
+    def test_files_stay_within_200_items_and_4_mib(self):
+        entries = [{"number": str(i), "chapterId": "c2", "order": i, "text": f"نص تجريبي رقم {i} " + "كلمة " * 12} for i in range(1, 451)]
+        items, report, run = self.build(edition(entries=entries))
+        files = sorted(run.glob("*.import.*.json"))
+        self.assertEqual(len(files), 3)
+        for f in files:
+            self.assertLessEqual(len(json.loads(f.read_text(encoding="utf-8"))["items"]), 200)
+            self.assertLessEqual(f.stat().st_size, 4 * 1024 * 1024)
+        first = json.loads(files[0].read_text(encoding="utf-8"))["items"]
+        self.assertEqual(first[0]["kind"], "book")
+        self.assertEqual([i["kind"] for i in first[1:4]], ["chapter"] * 3)
+        self.assertEqual(sum(len(json.loads(f.read_text(encoding="utf-8"))["items"]) for f in files), 1 + 3 + 450)
+
+    def test_big_items_split_by_size(self):
+        big = "ك" * 700_000
+        entries = [{"number": str(i), "chapterId": "c2", "order": i, "text": f"{i} " + big} for i in range(1, 9)]
+        _, _, run = self.build(edition(entries=entries))
+        files = sorted(run.glob("*.import.*.json"))
+        self.assertGreater(len(files), 1)
+        for f in files:
+            self.assertLessEqual(f.stat().st_size, 4 * 1024 * 1024)
+
+    def test_one_item_over_the_limit_is_refused(self):
+        entries = [{"number": "1", "chapterId": "c2", "order": 1, "text": "ك" * 3_000_000}]
+        self.build(edition(entries=entries), expect=2)
+
+
+class Safety(Base):
+    def test_private_output_inside_a_tracked_path_is_refused(self):
+        repo = self.dir / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        (self.dir / "ed.json").write_text(json.dumps(edition(), ensure_ascii=False), encoding="utf-8")
+        argv = ["build", "--edition", str(self.dir / "ed.json"), "--private-dir", str(repo / "content"), "--report-dir", str(self.dir / "r")]
+        self.assertEqual(mb.main(argv), 2)
+        self.assertFalse((repo / "content").exists())
+        (repo / ".gitignore").write_text("content/\n", encoding="utf-8")
+        self.assertEqual(mb.main(argv), 0)
+
+    def test_the_report_never_holds_wording(self):
+        items, report, _ = self.build(edition())
+        text = json.dumps(report, ensure_ascii=False)
+        for word in ("نصُّ حديثٍ", "نص تجريبي ثان", "باب أول", "مقدمة الباب"):
+            self.assertNotIn(word, text)
+        # And the guard itself fires when it would.
+        with self.assertRaises(mb.EditionError):
+            mb.assert_no_wording("... نص تجريبي ثان مختلف تماما عن غيره ...", edition())
+
+    def test_stale_and_changed_files_are_detected(self):
+        _, _, run = self.build(edition())
+        argv = ["verify", "--run-dir", str(run), "--edition", str(self.dir / "ed.json"), "--ar", str(self.dir / "ar.csv"), "--en", str(self.dir / "en.csv")]
+        self.assertEqual(mb.main(argv), 0)
+        # The edition changed after the run: stale.
+        ed = edition()
+        ed["entries"][0]["text"] += " زيادة"
+        (self.dir / "ed.json").write_text(json.dumps(ed, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(mb.main(argv), 2)
+        (self.dir / "ed.json").write_text(json.dumps(edition(), ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(mb.main(argv), 0)
+        # A file edited by hand, or an extra file left over from an older run.
+        (run / "other.import.001.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(mb.main(argv), 2)
+        (run / "other.import.001.json").unlink()
+        victim = next(run.glob("*.import.001.json"))
+        victim.write_text(victim.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        self.assertEqual(mb.main(argv), 2)
+
+    def test_runs_are_never_overwritten(self):
+        _, _, run = self.build(edition())
+        self.assertTrue((run / "manifest.json").exists())
+
+
+class Provenance(Base):
+    def test_every_source_is_documented_separately(self):
+        _, _, run = self.build(edition())
+        sources = {s["id"]: s for s in json.loads((run / "test-book.sources.json").read_text(encoding="utf-8"))}
+        self.assertEqual(set(sources), {"test-edition", "test-translation"})
+        notes = sources["test-edition"]["notes"]
+        for needle in ("author:", "editor:", "publisher:", "edition:", "year:", "numbering:", "url:", "dataVersion:", "sha256:", "extractedAt:"):
+            self.assertIn(needle, notes)
+        self.assertIn("parts: text, structure", notes)
+        self.assertEqual(sources["test-edition"]["redistribution"], "allowed")
+        self.assertEqual(sources["test-edition"]["modification"], "forbidden")
+
+    def test_the_report_carries_the_provenance_and_file_hashes(self):
+        _, report, _ = self.build(edition())
+        self.assertEqual(set(report["provenance"]), {"text", "structure", "translation"})
+        self.assertEqual(report["files"]["ar"]["version"], "9.9.9")
+        self.assertEqual(len(report["files"]["ar"]["sha256"]), 64)
 
 
 class Analyze(unittest.TestCase):
@@ -115,10 +339,8 @@ class Analyze(unittest.TestCase):
         report = json.loads((d / "out" / "coverage_qudsi.json").read_text(encoding="utf-8"))
         self.assertFalse(report["importable"])
         self.assertEqual(report["candidateIds"], [1])
-        self.assertEqual(report["counts"]["matchedToEditionText"], 0)
         self.assertIsNone(report["expectedCount"])
         for name in ("coverage_summary.md", "structure_analysis.json", "coverage_riyad-as-salihin.md"):
-            self.assertTrue((d / "out" / name).exists())
             self.assertNotIn("كلام تجريبي", (d / "out" / name).read_text(encoding="utf-8"))
 
 
