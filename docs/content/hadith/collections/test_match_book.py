@@ -340,6 +340,12 @@ class StableIds(Base):
         ids3 = json.loads((run3 / "ids.json").read_text())["ids"]
         self.assertEqual(ids3["1"], "hadeethenc:1")
 
+    def test_ids_are_read_from_a_run_made_before_registries_existed(self):
+        items, _, run = self.build(edition(), ar=False)
+        (run / "ids.json").unlink()
+        self.assertEqual(mb.load_ids(run)["ids"], {"1": "mh:test-book-1", "2": "mh:test-book-2"})
+        self.assertEqual(mb.load_ids(run)["book"], "test-book")
+
     def test_a_registry_that_disagrees_with_a_new_match_stops_the_build(self):
         ed = edition()
         (self.dir / "ids.json").write_text(json.dumps({"book": "test-book", "ids": {"1": "hadeethenc:2", "2": "mh:test-book-2"}}), encoding="utf-8")
