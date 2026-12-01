@@ -432,3 +432,10 @@ Visual check: screens were rendered through a temporary golden test with the rea
 
 - ChatGPT compared 16 hadiths of the Forty Nawawi with the Dar al-Minhaj edition; `hadith_preview_import` answered `unchanged: 16` because `hadithMergeRecord` always kept the stored (empty) `editorNote`.
 - Now an explicit `update` fills an empty `editorNote.ar` / `editorNote.en` (per language); a stored note is never replaced or deleted; a general `upsert` never writes one; the preview names every note it did not apply (`warnings`, `ignored`). `expectedRevision`, preview token and owner confirmation are unchanged; no production data, wording, grades or publication are touched.
+
+### 2026-12-01 — Hadith Editorial & Linguistic Review System (P05H-24)
+
+- Reviews are observations kept apart from the hadith: `hadith_reviews`, `hadith_review_history` (immutable), `hadith_review_inspections`; created in migration 2 under one write lock. Creating or updating a review never changes a hadith, its revision, editorNote or publication.
+- Files: `hosting/admin/hadith-review.php` (model, validation, plan/commit, lifecycle, stale detection), `hadith-review-query.php` (lists, stats, coverage, export, diff, contract), `hadith-review-admin.php` + `hadith-review-view.php` (dashboard tab and actions), six tools in `hadith-agent.php`, permissions in `governance.php`, a stale hook in `hadithSave`.
+- MCP: `hadith_review_contract`, `hadith_list_reviews`, `hadith_get_review`, `hadith_preview_reviews`, `hadith_commit_reviews`, `hadith_review_coverage`. Commit needs a key- and payload-bound confirmation (15 min), `ownerConfirmed`, and re-decides under the write lock; drafts only; rights `permitted` and every status step are people in the dashboard.
+- Review focus: the stale rules (`hadithReviewResolve`, `hadithReviewOnHadithSaved`), the confirmation token (`hadithReviewToken`), the rights rules, and that no public module refers to reviews (a test scans for it).

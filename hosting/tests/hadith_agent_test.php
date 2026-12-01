@@ -11,17 +11,21 @@ $call = static fn (string $tool, array $args = []): array => hadithAgentCall($db
 // --- The tool list is exactly the allowed set --------------------------------
 $names = array_column(hadithAgentTools(), 'name');
 sort($names);
-hcheck($names === ['hadith_commit_import', 'hadith_export_drafts', 'hadith_find_hadiths', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item', 'hadith_get_items',
-    'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_revisions', 'hadith_list_sources',
-    'hadith_preview_import'], 'the tool set');
+hcheck($names === ['hadith_commit_import', 'hadith_commit_reviews', 'hadith_export_drafts', 'hadith_find_hadiths', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item', 'hadith_get_items',
+    'hadith_get_review', 'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_reviews', 'hadith_list_revisions', 'hadith_list_sources',
+    'hadith_preview_import', 'hadith_preview_reviews', 'hadith_review_contract', 'hadith_review_coverage'], 'the tool set');
+// The editorial review tools read or save DRAFT reviews; the word "review" in them names the subject, not an action. Nothing else may carry it.
+$reviewTools = ['hadith_commit_reviews', 'hadith_get_review', 'hadith_list_reviews', 'hadith_preview_reviews', 'hadith_review_contract', 'hadith_review_coverage'];
 foreach ($names as $name) {
-    hcheck(!preg_match('/(^|_)(approve|publish|review|reject|archive|rollback|build|create|save|delete)(_|$)/', $name), $name . ' must not review or publish');
+    $pattern = in_array($name, $reviewTools, true) ? '/(^|_)(approve|publish|reject|archive|rollback|build|create|save|delete|resolve|rights|transition)(_|$)/'
+        : '/(^|_)(approve|publish|review|reject|archive|rollback|build|create|save|delete)(_|$)/';
+    hcheck(!preg_match($pattern, $name), $name . ' must not review or publish');
 }
 hcheck(in_array('hadith_get_coverage', array_column(agentTools('chat'), 'name'), true), 'registered with the connector');
-// The connector's own dispatcher (what tools/call reaches) routes all 14 tools to the hadith module and nothing else can reach it.
+// The connector's own dispatcher (what tools/call reaches) routes all 20 tools to the hadith module and nothing else can reach it.
 $connector = array_values(array_filter(array_column(agentTools('chat'), 'name'), fn (string $n): bool => str_starts_with($n, 'hadith_')));
 sort($connector);
-hcheck($connector === $names, 'the connector lists exactly the 14 hadith tools: ' . count($connector));
+hcheck($connector === $names, 'the connector lists exactly the 20 hadith tools: ' . count($connector));
 hcheck(isset(agentCall($db, $key, 'hadith_get_coverage', [])['hadiths']), 'agentCall reaches the hadith module');
 hcheck(isset(agentCall($db, $key, 'hadith_import_contract', [])['schemaVersion']), 'and the contract');
 hcheck(in_array('hadith_preview_import', array_column(agentTools('dashboard'), 'name'), true), 'registered in dashboard mode too');

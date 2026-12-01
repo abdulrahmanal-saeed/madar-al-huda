@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/hadith-package.php';
 require_once __DIR__ . '/hadith-import.php';
+require_once __DIR__ . '/hadith-review-admin.php';
 
 /*
  * Dashboard actions for the hadith encyclopedia. Roles are checked twice:
@@ -90,6 +91,7 @@ function hadithAdminBulkItems(mixed $posted): array
 function hadithAdminChange(PDO $db, array $user, string $action): string
 {
     hadithMigrate($db);
+    if (str_starts_with($action, 'hadith_review_')) return hadithReviewAdminChange($db, $user, $action);
     $actor = hadithActor($user);
     $needConfirm = static function (): void {
         if (field('hadith_confirm') !== 'yes') throw new InvalidArgumentException('أكّد الإجراء أولًا.');

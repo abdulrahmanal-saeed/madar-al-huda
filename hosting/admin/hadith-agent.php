@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/hadith-import.php';
 require_once __DIR__ . '/agent-limits.php';
+require_once __DIR__ . '/hadith-review.php';
 
 /*
  * MCP tools for the hadith encyclopedia. They read, propose and save DRAFTS.
@@ -33,6 +34,19 @@ function hadithAgentTools(): array
                 'record' => ['type' => 'object', 'description' => 'Canonical record. Read hadith_import_contract. No status, review or publication fields.'],
             ]]],
     ]];
+    $reviewPayload = ['type' => 'object', 'required' => ['schemaVersion', 'items'], 'additionalProperties' => false, 'properties' => [
+        'schemaVersion' => ['type' => 'integer', 'enum' => [1]],
+        'items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_REVIEW_MAX_BATCH, 'items' => [
+            'type' => 'object', 'required' => ['op'], 'additionalProperties' => false, 'properties' => [
+                'op' => ['type' => 'string', 'enum' => HADITH_REVIEW_OPS], 'id' => ['type' => 'string', 'maxLength' => 64], 'expectedReviewRevision' => ['type' => 'integer', 'minimum' => 1],
+                'hadithId' => $itemId, 'fieldPath' => ['type' => 'string', 'maxLength' => 60], 'language' => ['type' => 'string', 'enum' => HADITH_REVIEW_LANGUAGES],
+                'category' => ['type' => 'string', 'enum' => HADITH_REVIEW_CATEGORIES], 'issueType' => ['type' => 'string', 'enum' => HADITH_REVIEW_ISSUES],
+                'severity' => ['type' => 'string', 'enum' => HADITH_REVIEW_SEVERITIES], 'originalExcerpt' => ['type' => 'string', 'maxLength' => HADITH_REVIEW_MAX_EXCERPT],
+                'originalHash' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'suggestedText' => ['type' => 'object'], 'reason' => ['type' => 'object'],
+                'references' => ['type' => 'array', 'maxItems' => 10], 'sourceId' => $id, 'sourceRevision' => ['type' => 'integer', 'minimum' => 1], 'groupId' => $id,
+                'alignment' => ['type' => 'object'], 'rightsStatus' => ['type' => 'string', 'enum' => ['pending', 'restricted']], 'note' => ['type' => 'string', 'maxLength' => 500],
+            ]]],
+    ]];
     return [
         ['name' => 'hadith_import_contract', 'description' => 'Read the hadith import contract: record shapes, operations and rules. Start here.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
@@ -57,6 +71,23 @@ function hadithAgentTools(): array
         ['name' => 'hadith_get_items', 'description' => 'Read up to 50 records of one kind in one call (default kind: hadith), each with revision token, status and publication blockers. maxBytes is a hard cap on the whole response (default 262144, max 1048576; the text and structured copies both count). Records that do not fit together are listed in notReturned (ask again); a record that cannot fit alone is listed in tooLarge with requiredMaxBytes, never cut. Unknown ids are listed in missing.',
             'inputSchema' => $schema(['kind' => $kind, 'ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_GET_ITEMS_MAX, 'uniqueItems' => true, 'items' => $itemId],
                 'maxBytes' => ['type' => 'integer', 'minimum' => 4096, 'maximum' => HADITH_GET_ITEMS_MAX_BYTES]], ['ids']), 'annotations' => $read],
+        ['name' => 'hadith_review_contract', 'description' => 'The editorial review contract: allowed fields and paths, issue types, languages, lifecycle, rights rules, limits, and the preview and commit requirements. Start here for reviews.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'hadith_list_reviews', 'description' => 'List editorial reviews (observations about hadith fields), oldest first, up to 50 per page; follow nextCursor. Filters: bookId, hadithId, hadithNumber, category, language, issueType, severity, status, rightsStatus, groupId, query. Also returns counts for the filters. Reviews are staff-only.',
+            'inputSchema' => $schema(['bookId' => $id, 'hadithId' => $itemId, 'hadithNumber' => ['type' => 'string', 'maxLength' => 40], 'category' => ['type' => 'string', 'enum' => HADITH_REVIEW_CATEGORIES],
+                'language' => ['type' => 'string', 'enum' => HADITH_REVIEW_LANGUAGES], 'issueType' => ['type' => 'string', 'enum' => HADITH_REVIEW_ISSUES],
+                'severity' => ['type' => 'string', 'enum' => HADITH_REVIEW_SEVERITIES], 'status' => ['type' => 'string', 'enum' => HADITH_REVIEW_STATUSES],
+                'rightsStatus' => ['type' => 'string', 'enum' => HADITH_REVIEW_RIGHTS], 'groupId' => $id, 'query' => ['type' => 'string', 'maxLength' => 100],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => HADITH_REVIEW_LIST_MAX], 'cursor' => ['type' => 'integer', 'minimum' => 0]], []), 'annotations' => $read],
+        ['name' => 'hadith_get_review', 'description' => 'One editorial review in full: classification, original excerpt and hash, suggestion, reason, references, rights, alignment, review revision, status, whether it is stale now, and its history.',
+            'inputSchema' => $schema(['id' => ['type' => 'string', 'pattern' => '^rv-[a-z0-9][a-z0-9-]{2,60}$']], ['id']), 'annotations' => $read],
+        ['name' => 'hadith_preview_reviews', 'description' => 'Validate and preview up to 200 review items (create, update, inspect). Nothing is saved. Checks the hadith, the allowed field path, that the excerpt is really in the current text, the content hash, the source, duplicates and review revisions. Returns created/updated/unchanged/duplicate/conflict/error, warnings and a confirmation token. Show the owner the preview before asking for approval.',
+            'inputSchema' => $schema(['payload' => $reviewPayload], ['payload']), 'annotations' => $read],
+        ['name' => 'hadith_commit_reviews', 'description' => 'Save exactly the previewed batch as DRAFT reviews, all or nothing. Needs the preview token (bound to this key and this payload, valid 15 minutes), the owner\'s explicit approval, and the content to be as previewed. It does not approve, resolve, publish or change any hadith; the owner\'s approval to save is not a scholarly or rights approval.',
+            'inputSchema' => $schema(['payload' => $reviewPayload, 'confirmation' => ['type' => 'string', 'pattern' => '^rt1\\.[0-9]{9,11}\\.[a-f0-9]{8}\\.[a-f0-9]{8}\\.[a-f0-9]{64}$'],
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+        ['name' => 'hadith_review_coverage', 'description' => 'How much has been looked at, kept apart: hadiths with and without reviews, reviews by status/category/language/severity, unresolved critical, stale, rights pending, fields inspected, and hadiths with a human-approved review. A hadith with one review is not review-complete.',
+            'inputSchema' => $schema(['bookId' => $id], []), 'annotations' => $read],
         ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
         ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Show the owner the proposed records, errors and warnings before asking for approval.',
@@ -209,6 +240,31 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                     $seen[$one] = true;
                 }
                 return hadithGetItems($db, $kind, $ids, $budget);
+            case 'hadith_review_contract':
+                return hadithReviewContract();
+            case 'hadith_list_reviews':
+                $filters = hadithReviewFilters(array_diff_key($args, ['limit' => 1, 'cursor' => 1]));
+                $page = hadithReviewList($db, $filters, (int) ($args['limit'] ?? 20), (int) ($args['cursor'] ?? 0));
+                $out = ['items' => $page['items'], 'nextCursor' => $page['nextCursor'], 'counts' => hadithReviewStats($db, $filters)];
+                if (agentToolResponseBytes($out) > 262144) throw new InvalidArgumentException('This page is too large; ask for a smaller limit');
+                return $out;
+            case 'hadith_get_review':
+                if (!is_string($args['id']) || preg_match('/^rv-[a-z0-9][a-z0-9-]{2,60}$/D', $args['id']) !== 1) throw new InvalidArgumentException('Invalid review id');
+                $out = ['review' => hadithReviewDetail($db, (string) $args['id'], 10, false)];
+                if (agentToolResponseBytes($out) > 262144) throw new InvalidArgumentException('This review is too large to return at once');
+                return $out;
+            case 'hadith_review_coverage':
+                return hadithReviewCoverage($db, $args['bookId'] ?? null);
+            case 'hadith_preview_reviews':
+            case 'hadith_commit_reviews':
+                if (!is_array($args['payload'])) throw new InvalidArgumentException('Payload object required');
+                $secret = (string) ($key['key_hash'] ?? '');
+                $context = ['actor' => $actor, 'channel' => 'mcp', 'secret' => $secret, 'ownerConfirmed' => ($args['ownerConfirmed'] ?? null) === true];
+                if ($tool === 'hadith_preview_reviews') return hadithReviewRun($db, $args['payload'], $context);
+                if (($args['ownerConfirmed'] ?? null) !== true || !is_string($args['confirmation']) || $args['confirmation'] === '') {
+                    throw new InvalidArgumentException('Explicit owner confirmation and the preview token are required');
+                }
+                return hadithReviewRun($db, $args['payload'], $context, $args['confirmation']);
             case 'hadith_list_sources':
                 $out = [];
                 foreach (hadithSources($db) as $id => $source) {

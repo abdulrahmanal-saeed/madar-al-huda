@@ -95,6 +95,9 @@ Topics: `package_id, id, parent_id, title_ar, title_en, sort_order`. Links: `pac
 ### `hadith_user_meta`
 `key PK, value` — e.g. the legacy favorites import marker.
 
+## Editorial reviews (server only, migration 2)
+`hadith_reviews`, `hadith_review_history` and `hadith_review_inspections` live in the dashboard database next to the hadith tables and are **not** part of any package or of the device databases. See [EDITORIAL_REVIEWS](EDITORIAL_REVIEWS.md).
+
 ## Schema versioning
 - Each database uses `PRAGMA user_version`.
 - Migrations are an ordered list; each step runs in its own transaction and is tested from every earlier version.

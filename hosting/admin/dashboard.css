@@ -237,3 +237,8 @@ label.check { display: flex; align-items: center; gap: .4rem; }
 .promo-slot .inline { margin: 0; gap: .35rem; }
 .promo-slot .inline button { min-height: 2.25rem; padding: .25rem .65rem; background: var(--line); color: inherit; }
 .promo-form details.panel { margin: .5rem 0; }
+
+/* Hadith editorial reviews: the difference between the current text and a suggestion (display only). */
+.diff del{background:#fdd;color:#7a1212;text-decoration:line-through}
+.diff ins{background:#dfd;color:#0b5a1c;text-decoration:none}
+@media (prefers-color-scheme: dark){.diff del{background:#4a1b1b;color:#ffb4b4}.diff ins{background:#17391f;color:#a7e8b4}}
