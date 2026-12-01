@@ -398,8 +398,41 @@ function hadithRevisions(PDO $db, string $kind, string $id): array
         $rows->fetchAll(PDO::FETCH_ASSOC));
 }
 
+/** Whether a hadith body passes the filters that look inside a record. */
+function hadithMatchesAdvanced(array $body, array $f): bool
+{
+    $has = static fn (mixed $v): bool => is_array($v) ? trim(implode('', array_filter($v, 'is_scalar'))) !== '' : trim((string) $v) !== '';
+    if (isset($f['narrator'])) {
+        $needle = mb_strtolower($f['narrator']);
+        $n = $body['narrator'] ?? [];
+        $hay = mb_strtolower(implode(' ', [(string) ($n['id'] ?? ''), (string) ($n['ar'] ?? ''), (string) ($n['en'] ?? '')]));
+        if (!str_contains($hay, $needle)) return false;
+    }
+    if (isset($f['source']) && !in_array($f['source'], array_values($body['sources'] ?? []), true)) {
+        $items = array_merge($body['benefits'] ?? [], $body['words'] ?? [], $body['gradings'] ?? []);
+        if (!in_array($f['source'], array_column($items, 'sourceId'), true)) return false;
+    }
+    if (isset($f['topic']) && !in_array($f['topic'], $body['topics'] ?? [], true)) return false;
+    if (isset($f['chapter']) && !in_array($f['chapter'], array_column($body['entries'] ?? [], 'chapterId'), true)) return false;
+    if (isset($f['text'])) {
+        $hay = mb_strtolower(hadithText($body['text'] ?? [], 'ar') . ' ' . hadithText($body['text'] ?? [], 'en') . ' ' . hadithText($body['title'] ?? [], 'ar') . ' ' . hadithText($body['title'] ?? [], 'en'));
+        if (!str_contains($hay, mb_strtolower($f['text']))) return false;
+    }
+    if (isset($f['missing'])) {
+        $missing = match ($f['missing']) {
+            'translation' => !$has($body['text']['en'] ?? ''), 'explanation' => !$has($body['explanation'] ?? []), 'takhrij' => !$has($body['takhrij'] ?? []),
+            'grading' => ($body['gradings'] ?? []) === [], 'narrator' => !$has($body['narrator']['ar'] ?? '') && !$has($body['narrator']['en'] ?? ''),
+            'benefits' => ($body['benefits'] ?? []) === [], 'words' => ($body['words'] ?? []) === [], 'reference' => ($body['references'] ?? []) === [],
+            default => false,
+        };
+        if (!$missing) return false;
+    }
+    return true;
+}
+
 /**
- * Items of one kind, newest first by id order. Filters: status, bookId, query (id prefix).
+ * Items of one kind in their order. Filters: status, bookId, query (id prefix), and, for hadiths, what is inside
+ * a record: narrator, source, topic, chapter, text, missing (see hadithMatchesAdvanced).
  *
  * @return array{rows: array<int, array>, total: int}
  */
@@ -418,6 +451,22 @@ function hadithList(PDO $db, string $kind, array $filters = [], int $limit = 50,
     if (isset($filters['query']) && is_string($filters['query']) && $filters['query'] !== '') {
         $where[] = "i.id LIKE :query ESCAPE '\\'";
         $params[':query'] = addcslashes(mb_substr($filters['query'], 0, 64), '%_\\') . '%';
+    }
+    $advanced = array_filter(array_intersect_key($filters, array_flip(['narrator', 'source', 'topic', 'chapter', 'text', 'missing'])),
+        static fn (mixed $v): bool => is_string($v) && $v !== '');
+    if ($advanced !== [] && $kind === 'hadith') {
+        // Filters on what is inside a record (narrator, source, topic, chapter, wording, missing fields) read the
+        // latest revision of every record that passed the cheap filters above.
+        $all = $db->prepare('SELECT i.*, r.body AS body FROM hadith_items i JOIN hadith_revisions r ON r.kind = i.kind AND r.id = i.id AND r.revision = i.revision
+            WHERE ' . implode(' AND ', $where) . ' ORDER BY i.sort_order, i.id');
+        $all->execute($params);
+        $hits = [];
+        foreach ($all->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $body = json_decode((string) $row['body'], true) ?: [];
+            unset($row['body']);
+            if (hadithMatchesAdvanced($body, $advanced)) $hits[] = $row;
+        }
+        return ['rows' => array_slice($hits, max(0, $offset), max(1, min(200, $limit))), 'total' => count($hits)];
     }
     $count = $db->prepare('SELECT COUNT(*) FROM hadith_items i WHERE ' . implode(' AND ', $where));
     $count->execute($params);

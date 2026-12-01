@@ -40,6 +40,13 @@ function hadithAgentTools(): array
         ['name' => 'hadith_list_items', 'description' => 'List up to 50 records of one kind with status and revision, optionally by status, book or id prefix.',
             'inputSchema' => $schema(['kind' => $kind, 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES], 'bookId' => $id,
                 'query' => ['type' => 'string', 'maxLength' => 64]] + $paging, ['kind']), 'annotations' => $read],
+        ['name' => 'hadith_find_hadiths', 'description' => 'Find hadiths by what is inside them: narrator (name or id), source id, topic id, chapter id, wording, or a missing field (translation, explanation, takhrij, grading, narrator, benefits, words, reference). Up to 50 per page.',
+            'inputSchema' => $schema(['narrator' => ['type' => 'string', 'maxLength' => 100], 'source' => $id, 'topic' => $id, 'chapter' => $id,
+                'text' => ['type' => 'string', 'maxLength' => 100], 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES], 'bookId' => $id,
+                'missing' => ['type' => 'string', 'enum' => ['translation', 'explanation', 'takhrij', 'grading', 'narrator', 'benefits', 'words', 'reference']]] + $paging, []),
+            'annotations' => $read],
+        ['name' => 'hadith_list_revisions', 'description' => 'The saved revisions of one record (who saved each, when, a short content hash), newest first. Read-only; rolling back is a human step.',
+            'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
         ['name' => 'hadith_get_item', 'description' => 'Read one record with its revision token, status, what blocks its publication, and recent history.',
             'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
         ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
@@ -107,6 +114,17 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $page = hadithList($db, (string) $args['kind'], ['status' => $args['status'] ?? null, 'bookId' => $args['bookId'] ?? null,
                     'query' => $args['query'] ?? null], $limit, $offset);
                 return ['items' => array_map(static fn (array $row): array => $summary($db, $row), $page['rows']), 'total' => $page['total']];
+            case 'hadith_find_hadiths':
+                $filters = array_intersect_key($args, array_flip(['narrator', 'source', 'topic', 'chapter', 'text', 'status', 'bookId', 'missing']));
+                $page = hadithList($db, 'hadith', $filters, $limit, $offset);
+                return ['items' => array_map(static fn (array $row): array => $summary($db, $row), $page['rows']), 'total' => $page['total']];
+            case 'hadith_list_revisions':
+                $kind = (string) $args['kind'];
+                if (!hadithIdValid($kind, $args['id'])) throw new InvalidArgumentException('Invalid id');
+                hadithItem($db, $kind, (string) $args['id']) ?? throw new InvalidArgumentException('Record not found');
+                return ['revisions' => array_map(static fn (array $r): array => ['revision' => (int) $r['revision'], 'actor' => $r['actor'],
+                    'at' => (int) $r['created_at'], 'contentHash' => substr((string) $r['content_hash'], 0, 12)],
+                    array_slice(hadithRevisions($db, $kind, (string) $args['id']), 0, 50))];
             case 'hadith_get_item':
                 $kind = (string) $args['kind'];
                 if (!hadithIdValid($kind, $args['id'])) throw new InvalidArgumentException('Invalid id');
