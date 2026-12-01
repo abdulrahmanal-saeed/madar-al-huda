@@ -567,6 +567,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(public["appliedToDrafts"], 0)
         self.assertNotIn("حديث", json.dumps(public, ensure_ascii=False))
 
+    def test_prepare_import_refuses_without_a_recorded_approval(self):
+        import subprocess
+        import sys as _sys
+        r = subprocess.run([_sys.executable, str(Path(__file__).parent / "prepare_import.py"), "--ss", str(self.out), "--he", str(self.out), "--import-dir", str(self.out / "i")],
+                           capture_output=True, text=True, env={"PATH": os.environ.get("PATH", "")})
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("SUNNAHSOURCE_TERMS_REF", r.stderr)
+        self.assertFalse((self.out / "i").exists())
+
     def test_cli_needs_an_instruction_for_a_full_download_and_the_terms_for_an_edition(self):
         keys = env()
         os.environ.update(keys)

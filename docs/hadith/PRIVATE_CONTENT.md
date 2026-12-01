@@ -38,3 +38,9 @@ Whether HadeethEnc's approval covers publishing these files in a public reposito
 
 ## For every new source
 Put the import files in the private folder (`match_book.py --private-dir`), register the source and import through the dashboard, keep the approval correspondence privately, and commit only: the tool changes, synthetic tests, the aggregate coverage report and checksums.
+
+## The permanent private archive (final closure)
+The session's scratch folder can disappear, so the working data is archived with `tool/private_archive.py` (`create` and `verify`): one zip per group and a manifest with the SHA-256 of every file and every archive. It refuses a destination inside a git checkout, env files and any file holding key-shaped text, and `verify` re-reads every file. Groups made on 2026-12-01 (the owner received them and keeps them outside the repository; the keys are in none of them):
+`sunnahsource-raw` (the 18 collections page by page with their checkpoints), `hadeethenc-official` (the official CSV files v1.8.0 / v1.25.0), `riyad-source` (the 752 pages, parsed pages, checkpoint, table of contents), `riyad-drafts-and-worksheets` (editions, the import runs with their `ids.json`, the review worksheets and the candidates from SunnahSource), `reports-and-id-registries`, `nawawi40-drafts`.
+**Id registries are permanent**: a book built before can only be rebuilt with `--ids <last run>`; displayed numbers once shown stay with their record.
+

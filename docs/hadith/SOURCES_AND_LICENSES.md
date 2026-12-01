@@ -113,7 +113,7 @@ Arabic: «يتاح تنزيل محتوى الترجمات وإعادة نشره�
 | Translation / modification | Unknown; treated as **not permitted** (`modification: forbidden`). |
 | Data version | The API publishes none; each fetch records the date, the record count and the SHA-256 of every page. |
 | Grades | Present only for Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah, Shama'il, Mishkat, Ahmad (and 2 hadiths each in Bulugh and Virtues), with the grader inside the grade text; empty elsewhere and left empty. |
-| Status | **Approved by the owner for private download and comparison; blocked for import until the written terms are recorded.** |
+| Status | **Approved by the owner (reported in the conversation, 2026-12-01) for private download and comparison; the scope of the approval is not recorded, so import is blocked until the owner records it and sets `SUNNAHSOURCE_TERMS_REF`.** The tools never set that reference themselves. |
 
 **Role among the three approved sources:** SunnahSource — texts, books, chapters, numbering and translations; HadeethEnc — explanations, benefits, word meanings and gradings, joined only after a documented strict match; Riyadh Islamic Encyclopedia — the detailed Riyad content. SunnahSource never replaces the encyclopedia's Riyad content or the Hisn al-Muslim data already in the app (comparison only, never a second copy), and is compared with our 42 Nawawi drafts before any edit.
 

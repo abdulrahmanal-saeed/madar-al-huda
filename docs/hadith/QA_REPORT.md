@@ -84,6 +84,19 @@ Riyad as-Salihin (details in `docs/content/hadith/riyad/coverage_riyad-as-salihi
 
 **Pending (not done, not claimed):** a real device in airplane mode with the real package; notification arrival (`P05H-12a/b/e`); RTL/LTR, light/dark, TalkBack, large text (`P05H-12c`); Android release build on a device; the Riyad scholarly and language review; scope questions `B-RS-1` and `P05H-01b`.
 
+## Final closure (2026-12-01)
+| Check | Result |
+|---|---|
+| `hadith_merge_test.php` (new final-integrity section) | pass: the translation is judged by the translation source; a newer text version does not replace another source's translation or explanation; an older version never replaces newer data even when the source allows modification; a snapshot date is not a newer edition; an explicit update changes only its own source's value and never hands a part to another source |
+| `test_match_book` (+ permanent identity) | 38 pass: ids from the record key, a shown number stays when the source renumbers or adds a record, a new record may not take a shown label, a rebuild without `--ids` is refused, ids kept from a registry-less run |
+| `test_sunnahsource` | 44 pass: only checkpoint-listed pages are read (extra, missing or modified files refused), nothing is built from half a book, total and ids checked, record keys and frozen labels, edition command needs `--ids` after the first build, Riyad candidates by text, `prepare_import` refuses without an approval reference |
+| Flutter | `analyze` 0 issues; hadith tests pass incl. renumbered display keeps favourite, memorisation and reading position |
+| `tool/test_private_archive.py` | 5 pass; the real archive (6 groups, 2,588 files) verified file by file |
+| `hadith_full_scale_test.php` (isolated temporary database, invented text, real counts and shape) | **48,033 hadiths in 17 books**: new books import 34.5 s (0.74 ms per hadith), unchanged re-import 33.0 s (nothing created or updated), 2,000 reviewed in 48 s, packages 1.1 s, coverage 1.7 s, database file 89.4 MB. Existing Nawawi (42) and Riyad (1,892, 400 published) unchanged byte for byte; no book duplicated; shared narrations keep every book's link; a different wording under a used id is refused; Malik shows 1,860 of 1,985 and Ahmad 1,374; Hisn is absent |
+| Riyad candidates from SunnahSource | the 4 absent numbers exist and their neighbours match ours by text; 15 of the 17 missing English texts have a candidate (5 under another number); nothing applied |
+
+Not done: import of the real new-book files (needs the recorded approval; `prepare_import.py` then runs the same test on them), devices, reviews.
+
 ## PR 8 — SunnahSource adapter on the real API, and the review fixes (2026-12-01)
 Environment: Linux container, Python 3.13, PHP 8, Flutter 3.50.0.
 
