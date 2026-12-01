@@ -41,17 +41,25 @@ NARRATOR_EN = re.compile(r"^(.+?)\s*\(\s*may Allah be pleased with [^)]*\)", re.
 # Section labels, by language, after removing diacritics, colons and spaces.
 SECTIONS = {
     "ar": {
-        "هداية الايات": ("guidance_verses", False), "غريب الحديث": ("words", False), "هداية الحديث": ("guidance", False),
+        "هداية الايات": ("guidance_verses", False), "هداية الآية": ("guidance_verses", False), "فوائد الآية": ("guidance_verses", False),
+        "غريب الايات": ("verse_words", False), "غريب الآيات": ("verse_words", False), "غريب الآية": ("verse_words", False),
+        "غريب الحديث": ("words", False), "هداية الحديث": ("guidance", False),
         "هداية الاحاديث": ("guidance", True), "غريب الاحاديث": ("words", True),
         "فائده": ("benefit", False), "فوائد": ("benefit", False), "تنبيه": ("benefit", False), "تنبيهات": ("benefit", False),
     },
     "en": {
-        "guidance from the verses": ("guidance_verses", False), "words in the hadith": ("words", False),
+        "guidance from the verses": ("guidance_verses", False), "guidance from the verse": ("guidance_verses", False),
+        "words in the verses": ("verse_words", False), "words in the verse": ("verse_words", False),
+        "words in the hadith": ("words", False),
         "guidance from the hadith": ("guidance", False), "guidance from the hadiths": ("guidance", True),
+        "guidance from the hadiiths": ("guidance", True), "guidance of the hadith": ("guidance", False),
         "words in the hadiths": ("words", True), "benefit": ("benefit", False), "benefits": ("benefit", False),
         "note": ("benefit", False), "notes": ("benefit", False), "warning": ("benefit", False),
     },
 }
+# Headings that only introduce the hadiths that follow; they carry no content of their own.
+MARKERS_AR = ("واما الاحاديث", "وفي الباب احاديث", "اما بعد")
+MARKERS_EN = ("as for the relevant hadith", "as for the hadith", "hadiths in this regard", "there are many other hadith", "the relevant hadiths include", "to proceed")
 VARIANT_AR = ("وفي رواية", "وفي لفظ", "وفي روايةٍ", "ولمسلم", "ورواه", "وروي", "وفي رواية", "وفي لفظٍ")
 VARIANT_EN = ("in another narration", "in a narration", "in one narration", "in another version", "in a version", "another narration", "in a wording", "in another wording")
 
@@ -156,7 +164,7 @@ def parse_page(lang: str, page: int, html_text: str) -> dict:
     parsed = parse_blocks(html_text)
     labels = {fold_label(k, lang): v for k, v in SECTIONS[lang].items()}
     out = {"page": page, "lang": lang, "title": "", "chapterNumber": None, "front": [], "intro": [], "introSpans": [],
-           "guidanceVerses": [], "hadiths": [], "unknownLabels": [], "oddWordItems": [], "unattached": [],
+           "chapterSections": [], "hadiths": [], "unmappedHeadings": [], "markers": 0, "oddWordItems": [], "unattached": [],
            "unreadRefs": [], "unknownTags": parsed["unknownTags"], "blocks": len(parsed["blocks"]), "sharedSections": 0,
            "ambiguousScope": 0, "quranRefs": []}
     run, section, run_closed, current = [], None, False, None
@@ -174,16 +182,21 @@ def parse_page(lang: str, page: int, html_text: str) -> dict:
             key = fold_label(text, lang)
             if key in ("", "--", "-"):
                 continue  # the site's empty marker
-            kind, plural = labels.get(key, ("unknown", False))
-            if kind == "unknown":
-                out["unknownLabels"].append(text)
+            if any(key.startswith(fold_label(m, lang)) for m in (MARKERS_AR if lang == "ar" else MARKERS_EN)):
+                out["markers"] += 1
+                continue
+            kind, plural = labels.get(key, ("unmapped", False))
+            if kind == "unmapped":
+                # Any other heading opens a benefit section; its own wording is kept as the section's first line.
+                out["unmappedHeadings"].append(text)
+                kind = "benefit"
             section = {"kind": kind, "plural": plural, "label": text, "items": [], "owners": []}
-            if kind == "guidance_verses":
-                out["guidanceVerses"].append(section)
+            if kind in ("guidance_verses", "verse_words") or (kind == "benefit" and not out["hadiths"]):
+                out["chapterSections"].append(section)  # before the first hadith: about the chapter or its verses
             else:
                 owners = run if (plural and run) else run[-1:]
                 if len(run) > 1 and not plural and kind in ("words", "guidance"):
-                    out["ambiguousScope"] += 1  # a singular label after several hadiths: the last one is taken
+                    out["ambiguousScope"] += 1  # a singular label after a run: the last hadith is taken
                 section["owners"] = owners
                 if len(owners) > 1:
                     out["sharedSections"] += 1
@@ -243,7 +256,7 @@ def orient(out: dict) -> None:
 def finalize(out: dict) -> dict:
     """Plain JSON: the sections of each hadith become lists; chapter-level verse guidance is gathered."""
     orient(out)
-    out["guidanceVerses"] = [{"label": s["label"], "items": s["items"]} for s in out["guidanceVerses"]]
+    out["chapterSections"] = [{"kind": s["kind"], "label": s["label"], "items": s["items"]} for s in out["chapterSections"]]
     for h in out["hadiths"]:
         h["words"], h["guidance"], h["benefits"], h["otherSections"] = [], [], [], []
         for s in h.pop("sections"):
@@ -263,7 +276,7 @@ def finalize(out: dict) -> dict:
 
 def parse_all(work: Path, langs=("ar", "en")) -> dict:
     """Parses every downloaded page and writes the structure report (counts and labels only)."""
-    report = {"pages": {}, "labels": {}, "unknownLabels": Counter(), "unknownTags": Counter(), "oddWordItems": 0, "unattached": 0}
+    report = {"pages": {}, "unmappedHeadings": Counter(), "unknownTags": Counter(), "oddWordItems": 0, "unattached": 0}
     for lang in langs:
         folder = work / "raw" / lang
         (work / "parsed" / lang).mkdir(parents=True, exist_ok=True)
@@ -283,14 +296,17 @@ def parse_all(work: Path, langs=("ar", "en")) -> dict:
             stats["ambiguousScope"] += result["ambiguousScope"]
             stats["unreadQuranRefs"] += len(result["unreadRefs"])
             stats["numberingIrregular"] += 1 if result["numberingIrregular"] else 0
-            for label in result["unknownLabels"]:
-                report["unknownLabels"][f"{lang}:{label}"] += 1
+            stats["unmappedHeadings"] += len(result["unmappedHeadings"])
+            stats["markers"] += result["markers"]
+            stats["chapterSections"] += len(result["chapterSections"])
+            for label in result["unmappedHeadings"]:
+                report["unmappedHeadings"][f"{lang}:{label[:30]}"] += 1
             for tag in result["unknownTags"]:
                 report["unknownTags"][f"{lang}:{tag}"] += 1
             report["oddWordItems"] += len(result["oddWordItems"])
             report["unattached"] += len(result["unattached"])
         report["pages"][lang] = dict(stats)
-    report["unknownLabels"] = dict(report["unknownLabels"])
+    report["unmappedHeadings"] = dict(report["unmappedHeadings"])
     report["unknownTags"] = dict(report["unknownTags"])
     (work / "structure_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return report
