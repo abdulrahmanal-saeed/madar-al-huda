@@ -31,7 +31,7 @@ require __DIR__ . '/fiqh-public.php';
 require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
-require __DIR__ . '/hadith-feed.php';
+require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/episode-texts.php';
 
 try {
