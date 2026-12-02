@@ -122,7 +122,7 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging:26.0.0")
     // In-app updates for the Google Play build.
     implementation("com.google.android.play:app-update:2.1.0")
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // FileProvider for sharing verse images; same version the plugins use.
     implementation("androidx.core:core:1.19.0")
 }
