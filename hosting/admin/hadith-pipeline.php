@@ -99,8 +99,7 @@ function hadithPackagePlan(PDO $db): array
             $plan[] = ['book' => (string) $id, 'action' => 'blocked', 'reasons' => $draft['errors'], 'hadiths' => count($draft['package']['hadiths'] ?? [])];
             continue;
         }
-        $hash = hadithHash(['hadiths' => $draft['package']['hadiths'], 'chapters' => $draft['package']['chapters'], 'entries' => $draft['package']['entries'], 'sources' => $draft['package']['sources'],
-            'topics' => $draft['package']['topics'], 'books' => $draft['package']['books'], 'titles' => $draft['package']['package']['titles']]);
+        $hash = hadithPackageContentHash($draft['package']);
         $last = $db->prepare('SELECT content_hash FROM hadith_packages WHERE id = ? AND valid = 1 ORDER BY rowid DESC LIMIT 1');
         $last->execute([(string) $id]);
         $plan[] = ['book' => (string) $id, 'action' => $last->fetchColumn() === $hash ? 'unchanged' : 'build', 'reasons' => [], 'hadiths' => count($draft['package']['hadiths'])];

@@ -103,7 +103,13 @@ function hadithAdminChange(PDO $db, array $user, string $action): string
             hadithAssertHuman($user, HADITH_ROLES_EDIT);
             $kind = hadithAdminKind(field('kind'));
             if ($kind === 'source') throw new InvalidArgumentException('Sources are saved from the sources tab');
-            $saved = hadithSave($db, $kind, hadithAdminJson(field('record')), $revision(), $actor);
+            $record = hadithAdminJson(field('record'));
+            // The id of a relationship is derived from what it links, so the form fills it in (a wrong one is still refused).
+            if ($kind === 'relationship' && !isset($record['id']) && is_string($record['sourceHadithId'] ?? null) && is_string($record['targetType'] ?? null) && is_string($record['relationType'] ?? null)
+                && in_array($record['targetType'], HADITH_REL_TARGETS, true) && ($target = hadithRelationshipTargetId($record['targetType'], $record['targetId'] ?? null)) !== null) {
+                $record['id'] = hadithRelationshipId($record['sourceHadithId'], $record['targetType'], $target, $record['relationType']);
+            }
+            $saved = hadithSave($db, $kind, $record, $revision(), $actor);
             return $saved['changed'] ? 'تم حفظ المسودة (الإصدار ' . $saved['revision'] . '). لم يُنشر شيء.' : 'لا تغيير في المحتوى.';
         case 'hadith_save_form':
             hadithAssertHuman($user, HADITH_ROLES_EDIT);

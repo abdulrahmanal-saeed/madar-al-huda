@@ -12,7 +12,8 @@
         "counts": {
             "hadiths": 2,
             "entries": 2,
-            "chapters": 1
+            "chapters": 1,
+            "relationships": 0
         }
     },
     "sources": [
@@ -314,5 +315,6 @@
                 "en": ""
             }
         }
-    ]
+    ],
+    "relationships": []
 }

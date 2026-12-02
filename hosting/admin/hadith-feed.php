@@ -229,7 +229,8 @@ function hadithFeedRecord(PDO $db, string $stableId): ?array
             'title' => $body['title'], 'text' => $body['text'], 'intro' => $body['intro'], 'narrator' => $body['narrator'], 'isnad' => $body['isnad'], 'explanation' => $body['explanation'],
             'editorNote' => $body['editorNote'], 'takhrij' => $body['takhrij'], 'sources' => $body['sources'], 'sourceVersion' => $body['sourceVersion'], 'references' => $body['references'],
             'gradings' => $body['gradings'], 'benefits' => $body['benefits'], 'words' => $body['words'], 'topics' => $body['topics']]],
-        'entries' => $entries];
+        'entries' => $entries,
+        'relationships' => array_map(static fn (array $r): array => ['hadithId' => $stableId] + $r, hadithPublishedRelationships($db, [$stableId])[$stableId] ?? [])];
 }
 
 /**

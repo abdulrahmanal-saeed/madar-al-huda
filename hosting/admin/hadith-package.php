@@ -162,15 +162,28 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
     }
     usort($entries, static fn (array $a, array $b): int => [$a['order'], $a['id']] <=> [$b['order'], $b['id']]);
     ksort($topics, SORT_STRING);
+    // Approved and published relationships of these hadiths whose target is also published: nothing a person has not approved.
+    $relationships = [];
+    foreach (hadithPublishedRelationships($db, array_column($hadiths, 'stableId')) as $hadithId => $list) {
+        foreach ($list as $one) $relationships[] = ['hadithId' => $hadithId] + $one;
+    }
+    usort($relationships, static fn (array $a, array $b): int => [$a['hadithId'], $a['id']] <=> [$b['hadithId'], $b['id']]);
     $package = ['schemaVersion' => HADITH_PACKAGE_SCHEMA, 'kind' => 'hadith_package',
         'package' => ['id' => $bookId, 'version' => $version, 'kind' => 'full', 'titles' => $book['title'],
-            'counts' => ['hadiths' => count($hadiths), 'entries' => count($entries), 'chapters' => count($chapters)]],
+            'counts' => ['hadiths' => count($hadiths), 'entries' => count($entries), 'chapters' => count($chapters), 'relationships' => count($relationships)]],
         'sources' => $sources,
         'books' => [array_diff_key($book, ['expectedCount' => true, 'visibility' => true])],
         'chapters' => array_values($chapters),
         'topics' => array_values($topics),
-        'hadiths' => $hadiths, 'entries' => $entries];
+        'hadiths' => $hadiths, 'entries' => $entries, 'relationships' => $relationships];
     return ['package' => $package, 'errors' => $errors];
+}
+
+/** What makes two builds of a book the same: its content, never its version or build time. */
+function hadithPackageContentHash(array $package): string
+{
+    return hadithHash(['hadiths' => $package['hadiths'], 'chapters' => $package['chapters'], 'entries' => $package['entries'], 'sources' => $package['sources'],
+        'topics' => $package['topics'], 'books' => $package['books'], 'titles' => $package['package']['titles'], 'relationships' => $package['relationships'] ?? []]);
 }
 
 function hadithNextVersion(?string $last): string
@@ -201,9 +214,7 @@ function hadithBuildPackages(PDO $db, array $user): array
         $draft = hadithAssemble($db, $bookId);
         if ($draft['package'] === null) continue;
         if ($draft['errors'] !== []) { $errors[$bookId] = $draft['errors']; continue; }
-        $contentHash = hadithHash(['hadiths' => $draft['package']['hadiths'], 'chapters' => $draft['package']['chapters'],
-            'entries' => $draft['package']['entries'], 'sources' => $draft['package']['sources'], 'topics' => $draft['package']['topics'],
-            'books' => $draft['package']['books'], 'titles' => $draft['package']['package']['titles']]);
+        $contentHash = hadithPackageContentHash($draft['package']);
         $last = $db->prepare('SELECT version, content_hash FROM hadith_packages WHERE id = ? ORDER BY built_at DESC, rowid DESC LIMIT 1');
         $last->execute([$bookId]);
         $previous = $last->fetch(PDO::FETCH_ASSOC) ?: null;
