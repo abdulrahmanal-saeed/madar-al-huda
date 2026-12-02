@@ -6,9 +6,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:madar_al_huda/features/hadith/data/hadith_entry_list.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_content_store.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
@@ -93,6 +95,18 @@ HadithManifestEntry _entry(
 
 http.StreamedResponse _ok(List<int> bytes) =>
     http.StreamedResponse(Stream.value(bytes), 200);
+
+class _Assets extends CachingAssetBundle {
+  _Assets(this.files);
+  final Map<String, List<int>> files;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final bytes = files[key];
+    if (bytes == null) throw StateError('missing $key');
+    return ByteData.sublistView(Uint8List.fromList(bytes));
+  }
+}
 
 void main() {
   late Directory folder;
@@ -287,6 +301,37 @@ void main() {
       },
     );
 
+    test(
+      'an installed collection of 5,200 hadiths is paged to its last entry',
+      () async {
+        final bytes = publish('1.0.0', _package(count: 5200));
+        await manager().update(_entry(bytes, hadiths: 5200));
+        final repo = LocalFirstHadithRepository(
+          local: content,
+          legacy: OfflineHadeethEnc(),
+        );
+        expect(await repo.entryCount(_id), 5200);
+        expect(await repo.entryIndex(_id, 'mh:nawawi-5000'), 4999);
+        expect(await repo.entryIndex(_id, 'mh:nawawi-5200'), 5199);
+        expect(await repo.entryIndex(_id, 'mh:missing'), isNull);
+        final list = HadithEntryList(
+          total: await repo.entryCount(_id),
+          fetch: (offset, limit) =>
+              repo.entries(_id, offset: offset, limit: limit),
+        );
+        final last = await list.at(5199);
+        expect(last?.hadithId, 'mh:nawawi-5200');
+        expect(list.isLoaded(5199), isTrue);
+        expect(
+          list.isLoaded(0),
+          isFalse,
+          reason: 'only the page that was asked for is read',
+        );
+        expect(await list.at(5200), isNull);
+        expect((await list.at(5000))?.number, '5001');
+      },
+    );
+
     test('an empty package is refused whatever the server listed', () async {
       final empty = _package(count: 0);
       final bytes = publish('1.0.0', empty);
@@ -447,6 +492,107 @@ void main() {
       expect(await content.hadithCountOf(_id), 42);
       expect((await content.hadith('mh:nawawi-42'))?.stableId, 'mh:nawawi-42');
     });
+  });
+
+  group('withdrawn content', () {
+    HadithManifest manifest({
+      bool listed = false,
+      String reason = 'hadith_withdrawn',
+    }) => HadithManifest.parse({
+      'schemaVersion': 1,
+      'kind': 'hadith_packages',
+      'packages': [
+        if (listed)
+          {
+            'id': _id,
+            'version': '1.0.1',
+            'bytes': 1000,
+            'sha256': 'a' * 64,
+            'url': '/p',
+            'hadithCount': 42,
+          },
+      ],
+      'withdrawn': [
+        if (!listed) {'id': _id, 'version': '1.0.0', 'reason': reason},
+      ],
+    }, Uri.parse('https://packages.test/admin/'));
+
+    test('the manifest says which packages were withdrawn', () {
+      final m = manifest(reason: 'rights_changed');
+      expect(m.withdrawn.single.id, _id);
+      expect(m.withdrawn.single.reason, 'rights_changed');
+      expect(m.packages, isEmpty);
+    });
+
+    test(
+      'an installed book the server withdrew is removed; progress stays',
+      () async {
+        final v1 = publish('1.0.0', _package());
+        final m = manager();
+        await m.update(_entry(v1));
+        await user.setFavorite('mh:nawawi-5', value: true);
+        await user.setReadingPosition(_id, 'mh:nawawi-7', entryId: '7');
+        final removed = await m.applyWithdrawals(manifest());
+        expect(removed.single.en, 'Test package');
+        expect(await content.installed(_id), isNull);
+        expect(await content.books(), isEmpty);
+        expect(
+          Directory('${folder.path}/packages/$_id').existsSync(),
+          isFalse,
+          reason: 'the withdrawn files are deleted too',
+        );
+        expect((await user.progress('mh:nawawi-5')).favorite, isTrue);
+        expect((await user.readingPosition(_id))?.stableId, 'mh:nawawi-7');
+      },
+    );
+
+    test('offline nothing is removed (nothing can be known), and a book that is listed again is not', () async {
+      final v1 = publish('1.0.0', _package());
+      final m = manager();
+      await m.update(_entry(v1));
+      // No manifest arrives while offline: nothing calls applyWithdrawals.
+      expect(await content.hadithCountOf(_id), 42);
+      // The server lists the book again with a valid package: it stays.
+      expect(await m.applyWithdrawals(manifest(listed: true)), isEmpty);
+      expect(await content.hadithCountOf(_id), 42);
+    });
+
+    test(
+      'a withdrawn bundled book does not come back at the next start',
+      () async {
+        final bytes = gzipJson(_package());
+        final assets = _Assets({
+          'assets/hadith/packages/index.json': utf8.encode(
+            jsonEncode({
+              'schemaVersion': 1,
+              'packages': [
+                {
+                  'id': _id,
+                  'version': '1.0.0',
+                  'file': 'n.pkg',
+                  'sha256': sha256Hex(bytes),
+                },
+              ],
+            }),
+          ),
+          'assets/hadith/packages/n.pkg': bytes,
+        });
+        final m = manager();
+        await m.installBundled(assets);
+        expect(await content.hadithCountOf(_id), 42);
+        await m.applyWithdrawals(manifest());
+        expect(await content.installed(_id), isNull);
+        await m.installBundled(assets);
+        expect(
+          await content.installed(_id),
+          isNull,
+          reason: 'withdrawn stays withdrawn until the server lists it again',
+        );
+        await m.applyWithdrawals(manifest(listed: true));
+        await m.installBundled(assets);
+        expect(await content.hadithCountOf(_id), 42);
+      },
+    );
   });
 
   group('the reader\'s own data', () {

@@ -2712,4 +2712,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String hadithRelationEvidence(String text) {
     return 'الدليل: $text';
   }
+
+  @override
+  String get hadithRelationNotOnDevice =>
+      'هذا المحتوى غير متاح على هذا الجهاز الآن.';
+
+  @override
+  String hadithWithdrawnNotice(String titles) {
+    return 'سُحب «$titles» من قِبل الناشر وأُزيل من هذا الجهاز. تبقى مفضلتك وتقدمك كما هما.';
+  }
+
+  @override
+  String get hadithWithdrawnDismiss => 'إخفاء';
 }

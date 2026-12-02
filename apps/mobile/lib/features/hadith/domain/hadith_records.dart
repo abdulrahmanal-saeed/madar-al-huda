@@ -303,6 +303,7 @@ final class HadithRelationship {
     this.description = LocalizedText.empty,
     this.evidence = const [],
     this.targetLabel = LocalizedText.empty,
+    this.locator = const {},
     this.revision = 1,
   });
 
@@ -317,6 +318,10 @@ final class HadithRelationship {
 
   /// The target's title when the server knew it; may be empty.
   final LocalizedText targetLabel;
+
+  /// Extra facts the app needs to open the exact item (for a library episode:
+  /// its `season` id and `episode` number). Empty for most targets.
+  final Map<String, String> locator;
   final int revision;
 }
 

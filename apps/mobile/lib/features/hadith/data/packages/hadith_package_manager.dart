@@ -16,6 +16,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show AssetBundle;
 import 'package:http/http.dart' as http;
 
+import '../../domain/hadith_records.dart';
 import '../local/hadith_content_store.dart';
 import 'hadith_package.dart';
 
@@ -342,6 +343,49 @@ class HadithPackageManager {
     }
   }
 
+  File get _withdrawnFile => File('${root.path}/withdrawn.json');
+
+  Future<Set<String>> _withdrawnIds() async {
+    try {
+      final data = jsonDecode(await _withdrawnFile.readAsString());
+      return data is List ? {for (final id in data) '$id'} : {};
+    } on Object {
+      return {};
+    }
+  }
+
+  /// The policy for content the publisher withdrew (a hadith unpublished, a
+  /// book hidden, a source that stopped allowing redistribution): the next
+  /// time the app reaches the server and the manifest names an installed
+  /// package as withdrawn, that package is removed from the device. Favorites,
+  /// progress and reading positions are kept (they live in `user.sqlite`).
+  /// A book the manifest lists again is cleared. Offline, nothing can be
+  /// known, so an installed book stays readable until the next check. Returns
+  /// the titles removed.
+  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest) async {
+    final withdrawn = await _withdrawnIds();
+    final listed = {for (final p in manifest.packages) p.id};
+    final before = withdrawn.length;
+    withdrawn.removeAll(listed);
+    final removed = <LocalizedText>[];
+    for (final item in manifest.withdrawn) {
+      if (listed.contains(item.id)) continue;
+      withdrawn.add(item.id);
+      final installed = await content.installed(item.id);
+      if (installed == null) continue;
+      await remove(item.id);
+      removed.add(installed.title);
+    }
+    if (withdrawn.length != before || removed.isNotEmpty) {
+      try {
+        await _withdrawnFile.writeAsString(jsonEncode(withdrawn.toList()));
+      } on Object {
+        // The list only stops a withdrawn bundled book from coming back.
+      }
+    }
+    return removed;
+  }
+
   /// Removes an installed package that holds no hadiths, with its stored
   /// files, so a book left empty by an earlier faulty package is offered for
   /// download again instead of showing nothing to read. User progress is in
@@ -378,6 +422,7 @@ class HadithPackageManager {
     if (index is! Map || index['schemaVersion'] != 1) return;
     final packages = index['packages'];
     if (packages is! List) return;
+    final withdrawn = await _withdrawnIds();
     for (final item in packages) {
       if (item is! Map) continue;
       final file = item['file'];
@@ -385,7 +430,7 @@ class HadithPackageManager {
       final id = item['id'];
       final version = item['version'];
       if (file is! String || sha is! String || id is! String) continue;
-      if (version is! String) continue;
+      if (version is! String || withdrawn.contains(id)) continue;
       final installed = await content.installed(id);
       if (installed != null &&
           (compareHadithVersions(installed.version, version) >= 0 ||

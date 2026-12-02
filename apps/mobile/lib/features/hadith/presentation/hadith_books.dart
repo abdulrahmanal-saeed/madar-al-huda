@@ -9,6 +9,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../data/hadith_app_data.dart';
+import '../data/hadith_entry_list.dart';
+import '../data/hadith_repository.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
 import '../domain/hadith_share.dart';
@@ -99,6 +101,25 @@ class HadithBooksTab extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  if (ref.watch(hadithWithdrawalNoticeProvider)
+                      case final notice when notice.isNotEmpty)
+                    Card(
+                      key: const Key('hadith-withdrawn-notice'),
+                      child: ListTile(
+                        leading: const Icon(Icons.info_outline),
+                        title: Text(
+                          l10n.hadithWithdrawnNotice(
+                            notice.map((t) => t.pick(language)).join('، '),
+                          ),
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => ref
+                              .read(hadithWithdrawalNoticeProvider.notifier)
+                              .dismiss(),
+                          child: Text(l10n.hadithWithdrawnDismiss),
+                        ),
+                      ),
+                    ),
                   if (offline)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -159,25 +180,26 @@ class HadithBooksTab extends ConsumerWidget {
   }
 }
 
-/// Opens the reader at [position], with the whole book as its list.
+/// Opens the reader at [position], with the whole book as its list. The list
+/// is paged, so a collection of any size opens at the right hadith without
+/// loading the ones before it.
 Future<void> _continueReading(
   BuildContext context,
   WidgetRef ref,
   HadithBookInfo book,
   HadithReadingPosition position,
 ) async {
-  final entries = await ref.read(
-    hadithEntriesProvider((bookId: book.id, chapterId: null)).future,
+  final repository = await ref.read(hadithRepositoryProvider.future);
+  final index = await repository.entryIndex(book.id, position.stableId);
+  final list = await ref.read(
+    hadithEntryListProvider((bookId: book.id, chapterId: null)).future,
   );
-  if (!context.mounted || entries.isEmpty) return;
-  final index = entries.indexWhere((e) => e.hadithId == position.stableId);
+  if (!context.mounted || list.total == 0) return;
   _push(
     context,
     HadithRecordReaderScreen(
-      items: [
-        for (final e in entries) (stableId: e.hadithId, number: e.number),
-      ],
-      initialIndex: index < 0 ? 0 : index,
+      source: HadithEntryListSource(list),
+      initialIndex: index ?? 0,
       bookId: book.id,
     ),
   );
@@ -693,7 +715,7 @@ class HadithEntriesScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final language = _language(context);
     final entries = ref.watch(
-      hadithEntriesProvider((bookId: book.id, chapterId: chapter?.id)),
+      hadithEntryListProvider((bookId: book.id, chapterId: chapter?.id)),
     );
     return Scaffold(
       appBar: AppBar(
@@ -702,43 +724,23 @@ class HadithEntriesScreen extends ConsumerWidget {
       body: entries.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(child: Text(l10n.hadithUnavailable)),
-        data: (rows) => ListView.builder(
+        data: (list) => ListView.builder(
+          key: const Key('hadith-entries-list'),
           padding: const EdgeInsets.all(AppSpacing.lg),
-          itemCount: rows.length + (chapter == null ? 0 : 1),
+          // Rows are built as they scroll into view, and each reads its page
+          // of 100 once: a book of any size is reachable to its last entry.
+          itemCount: list.total + (chapter == null ? 0 : 1),
           itemBuilder: (context, position) {
             final header = chapter;
             if (header != null && position == 0) {
               return _ChapterHeader(chapter: header);
             }
             final index = header == null ? position : position - 1;
-            final entry = rows[index];
-            final label = entry.title.pick(language).isNotEmpty
-                ? entry.title.pick(language)
-                : entry.preview.pick(language);
-            return Card(
-              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: ListTile(
-                key: Key('hadith-entry-${entry.number}'),
-                leading: CircleAvatar(
-                  child: Text(localizedDigits(entry.number, language)),
-                ),
-                title: Text(
-                  label,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => _push(
-                  context,
-                  HadithRecordReaderScreen(
-                    items: [
-                      for (final e in rows)
-                        (stableId: e.hadithId, number: e.number),
-                    ],
-                    initialIndex: index,
-                    bookId: book.id,
-                  ),
-                ),
-              ),
+            return _EntryRow(
+              key: ValueKey('hadith-entry-row-$index'),
+              list: list,
+              index: index,
+              bookId: book.id,
             );
           },
         ),
@@ -747,9 +749,61 @@ class HadithEntriesScreen extends ConsumerWidget {
   }
 }
 
-/// A chapter's introduction (often Quran verses), the verses it refers to with a way
-/// into the Quran reader, and the source's guidance from those verses. Only what the
-/// source has is drawn.
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.list,
+    required this.index,
+    required this.bookId,
+    super.key,
+  });
+
+  final HadithEntryList list;
+  final int index;
+  final String bookId;
+
+  @override
+  Widget build(BuildContext context) {
+    final language = _language(context);
+    return FutureBuilder<HadithEntry?>(
+      future: list.at(index),
+      builder: (context, snapshot) {
+        final entry = snapshot.data;
+        if (entry == null) {
+          return Card(
+            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: ListTile(
+              title: snapshot.connectionState == ConnectionState.done
+                  ? Text(context.l10n.hadithUnavailable)
+                  : const LinearProgressIndicator(),
+            ),
+          );
+        }
+        final label = entry.title.pick(language).isNotEmpty
+            ? entry.title.pick(language)
+            : entry.preview.pick(language);
+        return Card(
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: ListTile(
+            key: Key('hadith-entry-${entry.number}'),
+            leading: CircleAvatar(
+              child: Text(localizedDigits(entry.number, language)),
+            ),
+            title: Text(label, maxLines: 3, overflow: TextOverflow.ellipsis),
+            onTap: () => _push(
+              context,
+              HadithRecordReaderScreen(
+                source: HadithEntryListSource(list),
+                initialIndex: index,
+                bookId: bookId,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _ChapterHeader extends ConsumerWidget {
   const _ChapterHeader({required this.chapter});
 

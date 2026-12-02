@@ -11,9 +11,13 @@ import 'adhkar_widgets.dart';
 import 'dhikr_content.dart';
 
 class HisnScreen extends ConsumerStatefulWidget {
-  const HisnScreen({required this.catalog, super.key});
+  const HisnScreen({required this.catalog, this.initialTopic, super.key});
 
   final AdhkarCatalog catalog;
+
+  /// The topic to open expanded and scrolled into view (its index in the
+  /// catalog), when the screen is reached from a link to that exact topic.
+  final int? initialTopic;
 
   @override
   ConsumerState<HisnScreen> createState() => _HisnScreenState();
@@ -22,6 +26,23 @@ class HisnScreen extends ConsumerStatefulWidget {
 class _HisnScreenState extends ConsumerState<HisnScreen> {
   String _query = '';
   bool _favorites = false;
+  final _target = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialTopic != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final context = _target.currentContext;
+        if (context != null) {
+          Scrollable.ensureVisible(
+            context,
+            duration: const Duration(milliseconds: 250),
+          );
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +115,8 @@ class _HisnScreenState extends ConsumerState<HisnScreen> {
     }
 
     final tiles = <Widget>[];
-    for (final topic in catalog.hisnTopics) {
+    for (final (index, topic) in catalog.hisnTopics.indexed) {
+      final isTarget = index == widget.initialTopic;
       final chapters = topic.chapters
           .where(
             (id) =>
@@ -112,12 +134,13 @@ class _HisnScreenState extends ConsumerState<HisnScreen> {
       if (chapters.isEmpty && owned.isEmpty) continue;
       tiles.add(
         Padding(
+          key: isTarget ? _target : null,
           padding: const EdgeInsets.only(bottom: 8),
           child: Card(
             child: ExpansionTile(
               key: ValueKey((topic.title.en, _query.isNotEmpty, _favorites)),
               title: Text(topic.title.inLanguage(language)),
-              initiallyExpanded: _query.isNotEmpty || _favorites,
+              initiallyExpanded: _query.isNotEmpty || _favorites || isTarget,
               children: [
                 for (final entry in owned) own(entry),
                 for (final id in chapters) chapter(id),

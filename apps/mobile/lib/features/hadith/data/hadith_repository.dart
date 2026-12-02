@@ -45,6 +45,13 @@ abstract interface class HadithRepository {
   });
   Future<HadithRecord?> hadith(String stableId);
 
+  /// How many hadiths a book (or one chapter) lists, for lazy reading of
+  /// collections of any size.
+  Future<int> entryCount(String bookId, {String? chapterId});
+
+  /// The zero-based position of a hadith in that list, or null.
+  Future<int?> entryIndex(String bookId, String stableId, {String? chapterId});
+
   /// Stable ids of a book's hadiths in the edition's order.
   Future<List<String>> bookHadithIds(String bookId);
   Future<List<({String stableId, LocalizedText title})>> related(
@@ -73,9 +80,6 @@ class LocalFirstHadithRepository implements HadithRepository {
   /// The published feeds, for reading a book that is not installed. Null
   /// when there is no connection layer (tests, or a build without it).
   final HadithOnlineSource? online;
-
-  /// The most hadiths listed online for one book in one go.
-  static const _onlineWindow = 5000;
 
   @override
   Future<List<HadithBookInfo>> books() async => await local?.books() ?? [];
@@ -144,13 +148,35 @@ class LocalFirstHadithRepository implements HadithRepository {
   }
 
   @override
-  Future<List<String>> bookHadithIds(String bookId) async {
-    if (await _installed(bookId)) return await local!.bookHadithIds(bookId);
-    final entries = await this.entries(bookId, limit: _onlineWindow);
-    return [
-      for (final id in {for (final e in entries) e.hadithId}) id,
-    ];
+  Future<int> entryCount(String bookId, {String? chapterId}) async {
+    if (await _installed(bookId)) {
+      return local!.entryCount(bookId, chapterId: chapterId);
+    }
+    final page = await online?.entries(bookId, chapterId: chapterId, limit: 1);
+    return page?.total ?? 0;
   }
+
+  @override
+  Future<int?> entryIndex(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    if (await _installed(bookId)) {
+      return local!.entryIndex(bookId, stableId, chapterId: chapterId);
+    }
+    return (await online?.position(
+      bookId,
+      stableId,
+      chapterId: chapterId,
+    ))?.index;
+  }
+
+  /// Every hadith id of a book, in order. Only used for installed books (read
+  /// on the device); a book read online is never listed this way, it is paged.
+  @override
+  Future<List<String>> bookHadithIds(String bookId) async =>
+      await _installed(bookId) ? await local!.bookHadithIds(bookId) : [];
 
   @override
   Future<List<({String stableId, LocalizedText title})>> related(

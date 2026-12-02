@@ -10,6 +10,7 @@ import '../../feedback/feedback_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../fiqh/presentation/fiqh_screen.dart';
 import '../data/hadith_app_data.dart';
+import '../data/hadith_entry_list.dart';
 import '../data/hadith_favorites.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_grade.dart';
@@ -25,15 +26,53 @@ String _language(BuildContext context) =>
     Localizations.localeOf(context).languageCode;
 
 /// Reads installed hadiths one page at a time, with previous and next.
+/// The hadiths a reader pages through: a fixed list, or a book's paged list
+/// (any size), where the entry at an index is read when its page is shown.
+abstract interface class HadithReaderSource {
+  int get length;
+  Future<HadithReaderItem?> itemAt(int index);
+}
+
+class _FixedSource implements HadithReaderSource {
+  _FixedSource(this.items);
+  final List<HadithReaderItem> items;
+
+  @override
+  int get length => items.length;
+
+  @override
+  Future<HadithReaderItem?> itemAt(int index) async =>
+      index >= 0 && index < items.length ? items[index] : null;
+}
+
+/// A reader source over a [HadithEntryList].
+class HadithEntryListSource implements HadithReaderSource {
+  HadithEntryListSource(this.list);
+  final HadithEntryList list;
+
+  @override
+  int get length => list.total;
+
+  @override
+  Future<HadithReaderItem?> itemAt(int index) async {
+    final entry = await list.at(index);
+    return entry == null
+        ? null
+        : (stableId: entry.hadithId, number: entry.number);
+  }
+}
+
 class HadithRecordReaderScreen extends ConsumerStatefulWidget {
-  const HadithRecordReaderScreen({
-    required this.items,
+  HadithRecordReaderScreen({
+    List<HadithReaderItem>? items,
+    HadithReaderSource? source,
     this.initialIndex = 0,
     this.bookId,
     super.key,
-  });
+  }) : assert((items == null) != (source == null), 'items or source'),
+       source = source ?? _FixedSource(items!);
 
-  final List<HadithReaderItem> items;
+  final HadithReaderSource source;
   final int initialIndex;
 
   /// The book being read; its reading position follows the page.
@@ -49,6 +88,11 @@ class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
     initialPage: widget.initialIndex,
   );
   late int _index = widget.initialIndex;
+  final _items = <int, Future<HadithReaderItem?>>{};
+  String? _currentId;
+
+  Future<HadithReaderItem?> _item(int index) =>
+      _items[index] ??= widget.source.itemAt(index);
 
   @override
   void initState() {
@@ -63,14 +107,17 @@ class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
   }
 
   Future<void> _remember(int index) async {
+    final item = await _item(index);
+    if (item == null) return;
+    if (mounted) setState(() => _currentId = item.stableId);
     final book = widget.bookId;
     if (book == null) return;
     try {
       final store = await ref.read(hadithProgressStoreProvider.future);
       await store?.setReadingPosition(
         book,
-        widget.items[index].stableId,
-        entryId: widget.items[index].number,
+        item.stableId,
+        entryId: item.number,
       );
       ref.read(hadithProgressVersionProvider.notifier).bump();
     } on Object {
@@ -89,7 +136,7 @@ class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
     final l10n = context.l10n;
     final language = _language(context);
     final digits = decimalFormat(language);
-    final total = widget.items.length;
+    final total = widget.source.length;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -106,15 +153,15 @@ class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
           ),
           IconButton(
             tooltip: l10n.hadithReportError,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => FeedbackScreen(
-                  initialMessage: l10n.hadithReportPrefill(
-                    widget.items[_index].stableId,
+            onPressed: _currentId == null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => FeedbackScreen(
+                        initialMessage: l10n.hadithReportPrefill(_currentId!),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
             icon: const Icon(Icons.flag_outlined),
           ),
         ],
@@ -129,10 +176,24 @@ class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
                 setState(() => _index = index);
                 _remember(index);
               },
-              itemBuilder: (_, index) => HadithRecordView(
-                key: ValueKey(widget.items[index].stableId),
-                stableId: widget.items[index].stableId,
-                number: widget.items[index].number,
+              itemBuilder: (_, index) => FutureBuilder<HadithReaderItem?>(
+                key: ValueKey('hadith-page-$index'),
+                future: _item(index),
+                builder: (context, snapshot) {
+                  final item = snapshot.data;
+                  if (item == null) {
+                    return Center(
+                      child: snapshot.connectionState == ConnectionState.done
+                          ? Text(l10n.hadithUnavailable)
+                          : const CircularProgressIndicator(),
+                    );
+                  }
+                  return HadithRecordView(
+                    key: ValueKey(item.stableId),
+                    stableId: item.stableId,
+                    number: item.number,
+                  );
+                },
               ),
             ),
           ),

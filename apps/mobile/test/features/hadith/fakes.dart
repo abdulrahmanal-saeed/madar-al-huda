@@ -235,6 +235,26 @@ class FakeHadithRepository implements HadithRepository {
   Future<HadithRecord?> hadith(String stableId) async => testRecords[stableId];
 
   @override
+  Future<int> entryCount(String bookId, {String? chapterId}) async => [
+    for (final e in testEntries)
+      if (chapterId == null || e.chapterId == chapterId) e,
+  ].length;
+
+  @override
+  Future<int?> entryIndex(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    final rows = [
+      for (final e in testEntries)
+        if (chapterId == null || e.chapterId == chapterId) e,
+    ];
+    final index = rows.indexWhere((e) => e.hadithId == stableId);
+    return index < 0 ? null : index;
+  }
+
+  @override
   Future<List<String>> bookHadithIds(String bookId) async => [
     for (final e in testEntries) e.hadithId,
   ];
@@ -445,8 +465,12 @@ class FakePackages implements HadithPackages {
     this.listed = const [],
     this.failList = false,
     this.failInstall = false,
+    this.withdrawnByServer = const [],
     Map<String, String>? installed,
   }) : versions = {...?installed};
+
+  /// Packages the pretend server lists as withdrawn.
+  final List<HadithWithdrawal> withdrawnByServer;
 
   List<HadithManifestEntry> listed;
   bool failList;
@@ -458,7 +482,7 @@ class FakePackages implements HadithPackages {
   @override
   Future<HadithManifest> manifest() async {
     if (failList) throw StateError('offline');
-    return HadithManifest(listed);
+    return HadithManifest(listed, withdrawn: withdrawnByServer);
   }
 
   @override
@@ -485,6 +509,21 @@ class FakePackages implements HadithPackages {
     if (failInstall) throw StateError('offline');
     installs.add(entry.id);
     versions[entry.id] = entry.version;
+  }
+
+  /// Packages the pretend server withdrew; they are removed on the next check.
+  final withdrawn = <String>{};
+
+  @override
+  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest) async {
+    final removed = <LocalizedText>[];
+    for (final item in manifest.withdrawn) {
+      if (versions.remove(item.id) != null) {
+        removals.add(item.id);
+        removed.add(const LocalizedText(ar: 'كتاب اختبار', en: 'Test Book'));
+      }
+    }
+    return removed;
   }
 
   @override

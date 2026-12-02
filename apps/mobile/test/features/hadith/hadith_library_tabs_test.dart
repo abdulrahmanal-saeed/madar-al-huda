@@ -114,6 +114,17 @@ class _FakeOnline extends HadithOnlineSource {
   }
 
   @override
+  Future<({int index, int total})?> position(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    final n = int.tryParse(stableId.split('-').last);
+    if (n == null || n < 1 || n > published) return null;
+    return (index: n - 1, total: published);
+  }
+
+  @override
   Future<HadithRecord?> record(String stableId) async {
     reads.add(stableId);
     if (failing) throw StateError('offline');
@@ -313,6 +324,39 @@ void main() {
       expect(find.text('Read online'), findsOneWidget);
     });
 
+    testWidgets('a withdrawn book is removed from the device with a notice', (
+      tester,
+    ) async {
+      final packages = FakePackages(
+        installed: {'test-book': '1.0.0'},
+        withdrawnByServer: const [
+          HadithWithdrawal(
+            id: 'test-book',
+            version: '1.0.0',
+            reason: 'rights_changed',
+          ),
+        ],
+      );
+      await _pump(
+        tester,
+        online: _FakeOnline(published: 0),
+        repository: FakeHadithRepository(installed: false),
+        packages: packages,
+      );
+      expect(packages.removals, ['test-book']);
+      expect(packages.versions, isEmpty);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-withdrawn-notice')), findsOneWidget);
+      expect(find.textContaining('removed from this device'), findsOneWidget);
+      expect(
+        find.textContaining('favorites and progress are kept'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-withdrawn-notice')), findsNothing);
+    });
+
     testWidgets('a failed install shows a clear localized reason', (
       tester,
     ) async {
@@ -387,6 +431,60 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Fixture text 2'), findsOneWidget);
+    });
+
+    testWidgets('a collection of 5,200 hadiths can be read to its last entry', (
+      tester,
+    ) async {
+      await _pump(tester, online: _FakeOnline(published: 5200));
+      expect(find.textContaining('5,200 hadiths'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('hadith-book-$_bookId')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All hadiths'));
+      await tester.pumpAndSettle();
+      // Rows are read a page at a time as the list scrolls: no ceiling.
+      final last = find.byKey(const Key('hadith-entry-5200'));
+      await tester.scrollUntilVisible(
+        last,
+        40000,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('hadith-entries-list')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        maxScrolls: 400,
+      );
+      await tester.pumpAndSettle();
+      expect(last, findsOneWidget);
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(find.text('Fixture text 5200'), findsOneWidget);
+      expect(find.text('5,200 of 5,200'), findsOneWidget);
+      // Going back one page of the reader reaches hadith 5199 (read on demand).
+      await tester.tap(find.text('Previous hadith'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fixture text 5199'), findsOneWidget);
+    });
+
+    testWidgets('continue reading opens a position beyond 5,000 directly', (
+      tester,
+    ) async {
+      final progress = FakeProgressStore();
+      await progress.setReadingPosition(
+        _bookId,
+        'mh:nawawi-5100',
+        entryId: '5100',
+      );
+      progress.latestBook = _bookId;
+      final online = _FakeOnline(published: 5200);
+      await _pump(tester, online: online, progress: progress);
+      await tester.tap(find.byKey(const Key('hadith-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Fixture text 5100'), findsOneWidget);
+      expect(find.text('5,100 of 5,200'), findsOneWidget);
+      // Only the page that holds it and the hadith itself were read.
+      expect(online.reads, ['mh:nawawi-5100']);
     });
 
     testWidgets('a hadith that is not published cannot be opened', (

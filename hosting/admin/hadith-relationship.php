@@ -176,7 +176,13 @@ function hadithRelationshipResolver(PDO $db): callable
                 if ($type === null) continue;
                 foreach ($section['seasons'] ?? [] as $season) {
                     foreach (is_array($season) ? ($season['episodes'] ?? []) : [] as $episode) {
-                        if (is_array($episode) && is_string($episode['id'] ?? null)) $out[$type][$section['id'] . '/' . $episode['id']] = $label($episode['title'] ?? null);
+                        if (is_array($episode) && is_string($episode['id'] ?? null)) {
+                            $out[$type][$section['id'] . '/' . $episode['id']] = $label($episode['title'] ?? null);
+                            // How the app opens it: the season and the episode's number inside the series.
+                            if (is_string($season['id'] ?? null) && is_int($episode['number'] ?? null)) {
+                                $out['locator'][$type][$section['id'] . '/' . $episode['id']] = ['season' => $season['id'], 'episode' => (string) $episode['number']];
+                            }
+                        }
                     }
                 }
             }
@@ -185,7 +191,7 @@ function hadithRelationshipResolver(PDO $db): callable
         return ['draft' => $index($row === false ? [] : $decode($row['draft']), false), 'published' => $index($row === false ? [] : $decode($row['published']), true)];
     };
     return static function (string $type, string $id) use ($db, &$catalog, &$fiqh, $load): array {
-        $none = ['exists' => false, 'published' => false, 'label' => null];
+        $none = ['exists' => false, 'published' => false, 'label' => null, 'locator' => null];
         switch ($type) {
             case 'quran_verse':
                 $ok = hadithRelationshipTargetId($type, $id) !== null;
@@ -221,7 +227,8 @@ function hadithRelationshipResolver(PDO $db): callable
                 $inDraft = array_key_exists($id, $catalog['draft'][$type] ?? []);
                 $inPublished = array_key_exists($id, $catalog['published'][$type] ?? []);
                 // The label comes from the published library only (a draft title is never shown with a published link).
-                return ['exists' => $inDraft || $inPublished, 'published' => $inPublished, 'label' => $catalog['published'][$type][$id] ?? null];
+                return ['exists' => $inDraft || $inPublished, 'published' => $inPublished, 'label' => $catalog['published'][$type][$id] ?? null,
+                    'locator' => $catalog['published']['locator'][$type][$id] ?? null];
         }
     };
 }
@@ -293,7 +300,7 @@ function hadithPublishedRelationships(PDO $db, ?array $hadithIds = null): array
         foreach ($body['evidence'] as $e) if (($e['sourceId'] ?? null) !== null && ($sources[$e['sourceId']]['redistribution'] ?? 'unknown') !== 'allowed') $blocked = true;
         if ($blocked) continue;
         $out[$body['sourceHadithId']][] = ['id' => $body['id'], 'revision' => (int) $row['published_revision'], 'targetType' => $body['targetType'], 'targetId' => $body['targetId'],
-            'targetLabel' => $target['label'], 'relationType' => $body['relationType'], 'description' => $body['description'],
+            'targetLabel' => $target['label'], 'targetLocator' => $target['locator'] ?? null, 'relationType' => $body['relationType'], 'description' => $body['description'],
             'evidence' => array_map(static fn (array $e): array => ['sourceId' => $e['sourceId'], 'reference' => $e['reference'], 'note' => $e['note']], $body['evidence'])];
     }
     return $out;

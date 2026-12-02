@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../domain/hadith_day.dart';
 import '../domain/hadith_records.dart';
+import 'hadith_entry_list.dart';
 import 'hadith_repository.dart';
 import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
@@ -81,6 +82,14 @@ final hadithLibraryProvider = FutureProvider.autoDispose<HadithLibrary>((
   ref,
 ) async {
   ref.watch(hadithContentVersionProvider);
+  // Ask the server what is still allowed first: a withdrawn book is removed
+  // before the list is built. Offline this simply fails and the installed
+  // books are listed as they are.
+  try {
+    await ref.watch(hadithManifestProvider.future);
+  } on Object {
+    // Offline: nothing can be withdrawn or updated now.
+  }
   final repository = await ref.watch(hadithRepositoryProvider.future);
   final installed = {for (final b in await repository.books()) b.id: b};
   final packages = {
@@ -130,19 +139,27 @@ final hadithChaptersProvider = FutureProvider.autoDispose
           .chapters(bookId);
     });
 
-/// A book's entries, whole chapter or whole book (up to [hadithEntryWindow]).
-const hadithEntryWindow = 2000;
-
-final hadithEntriesProvider = FutureProvider.autoDispose
-    .family<List<HadithEntry>, ({String bookId, String? chapterId})>((
+/// A book's (or chapter's) hadiths, paged: the total up front, entries read
+/// 100 at a time as the list scrolls. There is no ceiling on the size.
+final hadithEntryListProvider = FutureProvider.autoDispose
+    .family<HadithEntryList, ({String bookId, String? chapterId})>((
       ref,
       query,
     ) async {
       ref.watch(hadithContentVersionProvider);
-      return (await ref.watch(hadithRepositoryProvider.future)).entries(
+      final repository = await ref.watch(hadithRepositoryProvider.future);
+      final total = await repository.entryCount(
         query.bookId,
         chapterId: query.chapterId,
-        limit: hadithEntryWindow,
+      );
+      return HadithEntryList(
+        total: total,
+        fetch: (offset, limit) => repository.entries(
+          query.bookId,
+          chapterId: query.chapterId,
+          offset: offset,
+          limit: limit,
+        ),
       );
     });
 
@@ -294,6 +311,9 @@ abstract interface class HadithPackages {
     void Function(int received, int total)? onProgress,
   });
   Future<void> remove(String packageId);
+
+  /// Removes installed packages the server withdrew; returns their titles.
+  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest);
 }
 
 final class DeviceHadithPackages implements HadithPackages {
@@ -317,6 +337,10 @@ final class DeviceHadithPackages implements HadithPackages {
 
   @override
   Future<void> remove(String packageId) => _local.packages.remove(packageId);
+
+  @override
+  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest) =>
+      _local.packages.applyWithdrawals(manifest);
 }
 
 /// Null without a device database.
@@ -339,8 +363,35 @@ final hadithManifestProvider = FutureProvider.autoDispose<HadithManifest>((
 ) async {
   final packages = await ref.watch(hadithPackagesProvider.future);
   if (packages == null) return HadithManifest.empty;
-  return packages.manifest();
+  final manifest = await packages.manifest();
+  // Content the publisher withdrew is removed from this device (see
+  // HadithPackageManager.applyWithdrawals); the reader is told once.
+  final removed = await packages.applyWithdrawals(manifest);
+  if (removed.isNotEmpty) {
+    unawaited(
+      Future.microtask(() {
+        ref.read(hadithContentVersionProvider.notifier).bump();
+        ref.read(hadithWithdrawalNoticeProvider.notifier).add(removed);
+      }),
+    );
+  }
+  return manifest;
 });
+
+/// Titles of books removed because the publisher withdrew them, until the
+/// reader dismisses the notice.
+class HadithWithdrawalNotice extends Notifier<List<LocalizedText>> {
+  @override
+  List<LocalizedText> build() => const [];
+
+  void add(List<LocalizedText> titles) => state = [...state, ...titles];
+  void dismiss() => state = const [];
+}
+
+final hadithWithdrawalNoticeProvider =
+    NotifierProvider<HadithWithdrawalNotice, List<LocalizedText>>(
+      HadithWithdrawalNotice.new,
+    );
 
 typedef HadithDownloadStatus = ({int received, int total, Object? error});
 

@@ -129,6 +129,17 @@ int _int(Object? value, String where, {int fallback = 0}) {
   _fail('$where: integer');
 }
 
+/// A small map of text values (at most 8 entries), or empty.
+Map<String, String> _stringMap(Object? value, String where) {
+  if (value == null) return const {};
+  final map = _map(value, where);
+  if (map.length > 8) _fail('$where: at most 8 entries');
+  return {
+    for (final MapEntry(:key, :value) in map.entries)
+      key: _string(value, '$where.$key'),
+  };
+}
+
 LocalizedText _text(Object? value, String where) {
   if (value == null) return LocalizedText.empty;
   final map = _map(value, where);
@@ -176,10 +187,28 @@ final class HadithManifestEntry {
   bool get isDelta => kind == 'delta';
 }
 
+/// A package the server no longer lets users keep: its book is no longer
+/// published or visible, a hadith in it was unpublished, or a source stopped
+/// allowing redistribution. [reason] is `book_unavailable`, `hadith_withdrawn`
+/// or `rights_changed`.
+final class HadithWithdrawal {
+  const HadithWithdrawal({
+    required this.id,
+    required this.version,
+    required this.reason,
+  });
+  final String id;
+  final String version;
+  final String reason;
+}
+
 final class HadithManifest {
-  const HadithManifest(this.packages);
+  const HadithManifest(this.packages, {this.withdrawn = const []});
 
   static const empty = HadithManifest([]);
+
+  /// Packages the server withdrew. An app that has one installed removes it.
+  final List<HadithWithdrawal> withdrawn;
 
   /// Packages larger than this are refused.
   static const maxPackageBytes = 64 * 1024 * 1024;
@@ -245,7 +274,19 @@ final class HadithManifest {
         ),
       );
     }
-    return HadithManifest(packages);
+    final withdrawn = [
+      for (final (i, row) in _list(root['withdrawn'], 'withdrawn').indexed)
+        () {
+          final id = _string(row['id'], 'withdrawn[$i].id', required: true);
+          if (!_packageId.hasMatch(id)) _fail('withdrawn[$i].id: invalid');
+          return HadithWithdrawal(
+            id: id,
+            version: _string(row['version'], 'withdrawn[$i].version'),
+            reason: _string(row['reason'], 'withdrawn[$i].reason'),
+          );
+        }(),
+    ];
+    return HadithManifest(packages, withdrawn: withdrawn);
   }
 }
 
@@ -592,6 +633,7 @@ final class HadithPackage {
         relationType: relation,
         description: description,
         targetLabel: _text(row['targetLabel'], '$where.targetLabel'),
+        locator: _stringMap(row['targetLocator'], '$where.targetLocator'),
         revision: _int(row['revision'], '$where.revision', fallback: 1),
         evidence: [
           for (final (j, e) in _list(

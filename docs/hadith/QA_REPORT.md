@@ -318,3 +318,18 @@ Not covered: browsers (no screenshots or RTL visual check of the dashboard), ano
 | Relationship parsing (all types), unknown types left out, broken ones refuse the package, honest counts, target routes | `test/features/hadith/local/hadith_relationships_test.dart` | pass |
 
 Not provable in this environment: a real airplane-mode run on a phone and production data (the content team publishes hadiths and rebuilds packages).
+
+### Review round 1 on #151 (draft leakage, eligibility, withdrawal, targets, navigation, paging)
+
+| Fix | Regression test | Result |
+|---|---|---|
+| Relationship labels from the **published** revision / published library only (a draft title never travels with a published link) | `hosting/tests/hadith_withdrawal_test.php` §1 (secret draft title/text never in records, search or packages) | pass |
+| One eligibility rule (published + every cited source allows redistribution) for counts, entries, search, record, relationships, packages | `hadith_withdrawal_test.php` §2 (`$paths()` agrees on all seven paths before/after a licence change and after restore); `hadith_library_test.php` | pass |
+| Withdrawn publication: package members/sources recorded; manifest `withdrawn` list; old versions unreachable by URL; revocable cache headers; app removes withdrawn packages (favorites/progress kept; bundled not reinstalled; offline unchanged) | `hadith_withdrawal_test.php` §3 (+ hidden/unpublished book, legacy-row backfill); `hadith_library_flow_test.dart` «withdrawn content» (4 tests); `hadith_library_tabs_test.dart` (notice) | pass |
+| Tafsir validated against a trusted registry | `hadith_relationship_test.php` (well-formed unknown tafsir id refused) | pass |
+| Seerah/companion validated by the section's declared type and visibility | `hadith_relationship_test.php` (type mismatch, untyped, hidden) | pass |
+| Narration relations (exact/excerpt/related) to adhkar, Hisn, merits | `hadith_relationship_test.php`; `hadith_relationships_test.dart` | pass |
+| Exact-item navigation by id (article, lesson, quiz, name, dhikr, merit, Hisn topic, fiqh issue, episode locator, verse) and "not on this device" | `hadith_relationship_navigation_test.dart` (7) | pass |
+| No 5,000 cap: paged list + paged reader + `hadith-position` | `hadith_paging_test.php` (5,120 entries); `hadith_library_tabs_test.dart` (5,200 online: scroll to last, previous, continue at 5,100); `hadith_library_flow_test.dart` (5,200 installed) | pass |
+
+Complete suites run locally on the final commit: PHP — all 45 `hosting/tests/*_test.php` (exit code 0); Flutter — `flutter test` 637 passed, `flutter analyze --fatal-infos` clean, `dart format` clean, `flutter gen-l10n` diff clean, managed-release rerun and `tool/policy_checks.sh` pass.

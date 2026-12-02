@@ -76,8 +76,10 @@ class ManagedContentScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
-                            builder: (_) =>
-                                _ContentDetail(row: row, section: section),
+                            builder: (_) => ManagedContentDetail(
+                              row: row,
+                              section: section,
+                            ),
                           ),
                         ),
                       ),
@@ -120,8 +122,12 @@ class _LoadFailed extends StatelessWidget {
   }
 }
 
-class _ContentDetail extends StatelessWidget {
-  const _ContentDetail({required this.row, required this.section});
+class ManagedContentDetail extends StatelessWidget {
+  const ManagedContentDetail({
+    required this.row,
+    required this.section,
+    super.key,
+  });
   final Map<String, Object?> row;
   final AppSection section;
 
@@ -167,7 +173,9 @@ class _ContentDetail extends StatelessWidget {
                     icon: const Icon(Icons.quiz_outlined),
                     label: Text(ar ? 'ابدأ الاختبار' : 'Start quiz'),
                     onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(builder: (_) => _QuizScreen(questions)),
+                      MaterialPageRoute(
+                        builder: (_) => ManagedQuizScreen(questions),
+                      ),
                     ),
                   ),
               ],
@@ -201,15 +209,15 @@ class _SourceLink extends StatelessWidget {
   }
 }
 
-class _QuizScreen extends StatefulWidget {
-  const _QuizScreen(this.questions);
+class ManagedQuizScreen extends StatefulWidget {
+  const ManagedQuizScreen(this.questions, {super.key});
   final List<Map<String, Object?>> questions;
 
   @override
-  State<_QuizScreen> createState() => _QuizScreenState();
+  State<ManagedQuizScreen> createState() => ManagedQuizScreenState();
 }
 
-class _QuizScreenState extends State<_QuizScreen> {
+class ManagedQuizScreenState extends State<ManagedQuizScreen> {
   final _answers = <int, int>{};
   bool _submitted = false;
 

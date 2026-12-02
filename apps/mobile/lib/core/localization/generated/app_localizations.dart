@@ -4771,6 +4771,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Evidence: {text}'**
   String hadithRelationEvidence(String text);
+
+  /// Shown when a related item cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is not available on this device right now.'**
+  String get hadithRelationNotOnDevice;
+
+  /// Notice when an installed book was withdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'“{titles}” was withdrawn by the publisher and removed from this device. Your favorites and progress are kept.'**
+  String hadithWithdrawnNotice(String titles);
+
+  /// Dismiss the withdrawal notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get hadithWithdrawnDismiss;
 }
 
 class _AppLocalizationsDelegate

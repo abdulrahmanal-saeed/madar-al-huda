@@ -448,3 +448,9 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Online reading: `hosting/admin/hadith-feed.php` (`hadith-books|book|entries|record|search`, published only) and `apps/mobile/.../data/online/hadith_online_source.dart`; `LocalFirstHadithRepository` reads installed first, online otherwise (`docs/hadith/ONLINE_READING.md`).
 - Relationships: new kind `relationship` (`hosting/admin/hadith-relationship.php`), derived stable id, target resolvers for 13 types, publish gates, 4 draft-only MCP tools, dashboard tab, package/online-record inclusion, app «Related content» section (`docs/hadith/RELATIONSHIPS.md`).
 - Review focus: `hadithAssemble`/`hadithManifest` guards, `HadithPackage._checkReadable`, the repository's installed-vs-online choice, that nothing approves or publishes, and that hadith revisions and editorial reviews are untouched (tests assert it).
+
+### 2026-12-02 — #151 review round 1 (P05H-25)
+
+- Leakage: `hadithRelationshipResolver` returns labels from published revisions only. Eligibility: `hadith_published_index.eligible` (rights) is the single rule for every feed; the index re-derives it when any source's right changes. Withdrawal: `hadith_package_members` + `hadithPackageWithdrawal()` (book_unavailable / hadith_withdrawn / rights_changed), manifest `withdrawn`, app removes withdrawn packages (`docs/hadith/WITHDRAWAL_POLICY.md`).
+- Targets: tafsir registry, series `contentType` (dashboard) and visibility, narration relations to adhkar/hisn/merit, `targetLocator` for episodes. App: `openHadithRelationTarget` opens exact items; `HadithEntryList` + `hadith-position` remove the 5,000 cap.
+- Production checklist: `docs/hadith/PRODUCTION_CHECKLIST.md`.

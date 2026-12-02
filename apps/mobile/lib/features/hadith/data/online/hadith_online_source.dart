@@ -234,6 +234,27 @@ class HadithOnlineSource {
     );
   }
 
+  /// Where [stableId] stands in a book's list (whole book, or one chapter):
+  /// its zero-based index and the size of the list. Null when it is not there.
+  Future<({int index, int total})?> position(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    final json = await _get('hadith-position', {
+      'book': bookId,
+      'id': stableId,
+      'chapter': ?chapterId,
+    }, 'hadith_position');
+    if (json == null) return null;
+    final index = json['index'];
+    final total = json['total'];
+    if (index is! int || total is! int || index < 0 || index >= total) {
+      throw const HadithFeedException('position is out of range');
+    }
+    return (index: index, total: total);
+  }
+
   /// One published hadith, or null when it is not published. The answer is
   /// parsed and validated like an installed package.
   Future<HadithRecord?> record(String stableId) async {

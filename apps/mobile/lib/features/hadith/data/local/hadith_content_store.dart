@@ -57,6 +57,7 @@ Future<void> _contentV3(DatabaseExecutor db) async {
       label_ar TEXT NOT NULL DEFAULT '',
       label_en TEXT NOT NULL DEFAULT '',
       evidence TEXT NOT NULL DEFAULT '',
+      locator TEXT NOT NULL DEFAULT '',
       revision INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY(package_id, id))''');
   await db.execute(
@@ -601,6 +602,7 @@ class HadithContentStore {
                     'en': e.note.en,
                   },
               ]),
+        'locator': r.locator.isEmpty ? '' : jsonEncode(r.locator),
         'revision': r.revision,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
     }
@@ -851,6 +853,41 @@ class HadithContentStore {
     ),
   );
 
+  /// How many entries a book (or one chapter of it) lists.
+  Future<int> entryCount(String bookId, {String? chapterId}) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(*) FROM hadith_book_entries WHERE book_id = ?'
+          '${chapterId == null ? '' : ' AND chapter_id = ?'}',
+          [bookId, ?chapterId],
+        ),
+      ) ??
+      0;
+
+  /// The zero-based position of [stableId] in the book's list (or the
+  /// chapter's), in the same order [entries] uses. Null when it is not there.
+  Future<int?> entryIndex(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    final scope =
+        'book_id = ?${chapterId == null ? '' : ' AND chapter_id = ?'}';
+    final args = [bookId, ?chapterId];
+    final me = await _db.rawQuery(
+      'SELECT sort_order, id FROM hadith_book_entries WHERE hadith_id = ? AND $scope '
+      'ORDER BY sort_order, id LIMIT 1',
+      [stableId, ...args],
+    );
+    if (me.isEmpty) return null;
+    final before = await _db.rawQuery(
+      'SELECT COUNT(*) FROM hadith_book_entries WHERE $scope AND '
+      '(sort_order < ? OR (sort_order = ? AND id < ?))',
+      [...args, me.first['sort_order'], me.first['sort_order'], me.first['id']],
+    );
+    return Sqflite.firstIntValue(before);
+  }
+
   /// The stable ids of a book's hadiths in the edition's order.
   Future<List<String>> bookHadithIds(String bookId) async => [
     for (final row in await _db.rawQuery(
@@ -936,8 +973,21 @@ class HadithContentStore {
             targetLabel: _text(r, 'label'),
             revision: r['revision']! as int,
             evidence: _readEvidence(r['evidence']),
+            locator: _readLocator(r['locator']),
           ),
   ];
+
+  Map<String, String> _readLocator(Object? raw) {
+    if (raw is! String || raw.isEmpty) return const {};
+    try {
+      final map = jsonDecode(raw);
+      return map is Map
+          ? {for (final e in map.entries) '${e.key}': '${e.value}'}
+          : const {};
+    } on FormatException {
+      return const {};
+    }
+  }
 
   List<HadithRelationEvidence> _readEvidence(Object? raw) {
     if (raw is! String || raw.isEmpty) return const [];

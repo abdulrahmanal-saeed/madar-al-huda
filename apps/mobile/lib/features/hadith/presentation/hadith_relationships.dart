@@ -2,9 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/managed_library.dart';
 import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/routing/app_sections.dart';
+import '../../adhkar/data/adhkar_catalog.dart';
+import '../../adhkar/presentation/hisn_screen.dart';
+import '../../adhkar/presentation/merits_screen.dart';
+import '../../articles/data/article_catalog.dart';
+import '../../articles/presentation/articles_screen.dart';
+import '../../fiqh/data/fiqh_catalog.dart';
+import '../../fiqh/presentation/fiqh_screen.dart';
+import '../../library/presentation/managed_content_screen.dart';
+import '../../names/names_screen.dart';
 import '../data/hadith_app_data.dart';
 import '../domain/hadith_records.dart';
 import 'hadith_record_reader.dart';
@@ -39,9 +50,9 @@ String hadithRelationLabel(AppLocalizations l10n, HadithRelationType type) =>
       HadithRelationType.thematic => l10n.hadithRelationThematic,
     };
 
-/// Where a target opens in the app, or null when this app has no page for it.
-/// A verse, a remembrance group and a library section open inside the app and
-/// work offline; a hadith opens in the reader (installed, or online).
+/// Where a target opens when it is a place rather than one item: a verse, or a
+/// library series (with the season and episode the link names). Everything
+/// else opens its exact item with [openHadithRelationTarget].
 String? hadithTargetRoute(HadithRelationship relation) {
   final id = relation.targetId;
   switch (relation.targetType) {
@@ -54,26 +65,113 @@ String? hadithTargetRoute(HadithRelationship relation) {
       return surah == null || ayah == null
           ? null
           : AppRoutes.verse(surah, ayah);
-    case HadithTargetType.adhkar:
-    case HadithTargetType.hisn:
-    case HadithTargetType.merit:
-      return AppRoutes.adhkar;
-    case HadithTargetType.article:
-      return AppRoutes.articles;
-    case HadithTargetType.lesson:
-    case HadithTargetType.quiz:
-      return AppRoutes.lessons;
-    case HadithTargetType.nameOfAllah:
-      return AppRoutes.names;
     case HadithTargetType.seerahEpisode:
     case HadithTargetType.companionStory:
       final section = id.split('/').first;
-      return AppRoutes.librarySection(section);
-    case HadithTargetType.fiqhIssue:
-      return AppRoutes.fiqh;
-    case HadithTargetType.hadith:
+      final season = relation.locator['season'];
+      final episode = relation.locator['episode'];
+      return Uri(
+        path: AppRoutes.librarySection(section),
+        queryParameters: {
+          if (season != null && season.isNotEmpty) 'season': season,
+          if (episode != null && episode.isNotEmpty) 'episode': episode,
+        },
+      ).toString();
+    default:
       return null;
   }
+}
+
+/// Opens the EXACT item a relationship points at, by its id: the article, the
+/// lesson or its quiz, the name of Allah, the dhikr, the Hisn al-Muslim topic,
+/// the merit of remembrance, the fiqh issue, the verse, the library episode.
+/// Returns false when this device does not have that item (nothing opens), so
+/// the caller can say so instead of landing on a list the reader must search.
+/// A hadith target opens in the reader, from the tile.
+Future<bool> openHadithRelationTarget(
+  BuildContext context,
+  WidgetRef ref,
+  HadithRelationship relation,
+) async {
+  final id = relation.targetId;
+  final navigator = Navigator.of(context);
+  Future<void> push(Widget screen) =>
+      navigator.push<void>(MaterialPageRoute(builder: (_) => screen));
+  Map<String, Object?>? row(Map<String, Object?>? feed, String key) {
+    final library = feed?['library'];
+    final rows = library is Map ? library[key] : null;
+    if (rows is! List) return null;
+    return rows
+        .whereType<Map<String, Object?>>()
+        .where((r) => r['id'] == id)
+        .firstOrNull;
+  }
+
+  switch (relation.targetType) {
+    case HadithTargetType.article:
+      final catalog = await ref.read(articleCatalogProvider.future);
+      final article = catalog?.articles.where((a) => a['id'] == id).firstOrNull;
+      if (catalog == null || article == null) return false;
+      await push(ArticleDetailScreen(catalog: catalog, article: article));
+    case HadithTargetType.lesson:
+    case HadithTargetType.quiz:
+      final feed = await ref.read(managedLibraryProvider.future);
+      final lesson = row(feed, 'lessons');
+      if (lesson == null) return false;
+      if (relation.targetType == HadithTargetType.quiz) {
+        final questions = lesson['questions'];
+        if (questions is! List || questions.isEmpty) return false;
+        await push(
+          ManagedQuizScreen(
+            questions.whereType<Map<String, Object?>>().toList(),
+          ),
+        );
+      } else {
+        await push(
+          ManagedContentDetail(row: lesson, section: AppSection.lessons),
+        );
+      }
+    case HadithTargetType.nameOfAllah:
+      final names = ref.read(divineNamesProvider).asData?.value ?? const [];
+      final name = names.where((n) => n.id == id).firstOrNull;
+      if (name == null) return false;
+      await push(NameDetailScreen(name: name));
+    case HadithTargetType.adhkar:
+      final catalog = await ref.read(adhkarCatalogProvider.future);
+      final entry = catalog.groups
+          .expand((g) => g.entries)
+          .where((e) => e.id == id)
+          .firstOrNull;
+      if (entry == null) return false;
+      await push(DhikrEntryScreen(entry: entry));
+    case HadithTargetType.merit:
+      final catalog = await ref.read(adhkarCatalogProvider.future);
+      final entry = catalog.merits.where((e) => e.id == id).firstOrNull;
+      if (entry == null) return false;
+      await push(MeritDetailScreen(entry: entry));
+    case HadithTargetType.hisn:
+      final catalog = await ref.read(adhkarCatalogProvider.future);
+      final index = int.tryParse(id);
+      if (index == null || index < 0 || index >= catalog.hisnTopics.length) {
+        return false;
+      }
+      await push(HisnScreen(catalog: catalog, initialTopic: index));
+    case HadithTargetType.fiqhIssue:
+      final catalog = await ref.read(fiqhCatalogProvider.future);
+      final issue = catalog?.issues.where((i) => i['id'] == id).firstOrNull;
+      if (issue == null) return false;
+      await push(FiqhIssueScreen(issue: issue));
+    case HadithTargetType.quranVerse:
+    case HadithTargetType.tafsir:
+    case HadithTargetType.seerahEpisode:
+    case HadithTargetType.companionStory:
+      final route = hadithTargetRoute(relation);
+      if (route == null || !context.mounted) return false;
+      await context.push(route);
+    case HadithTargetType.hadith:
+      return false;
+  }
+  return true;
 }
 
 /// The approved relationships of a hadith, as a list of tappable rows. Only
@@ -117,7 +215,6 @@ class _RelationTile extends ConsumerWidget {
         ? ref.watch(hadithRecordProvider(relation.targetId)).asData?.value !=
               null
         : true;
-    final route = hadithTargetRoute(relation);
     final evidence = [
       for (final e in relation.evidence)
         if ([
@@ -155,9 +252,7 @@ class _RelationTile extends ConsumerWidget {
             ),
         ],
       ),
-      trailing: readable && (isHadith || route != null)
-          ? const Icon(Icons.chevron_right)
-          : null,
+      trailing: readable ? const Icon(Icons.chevron_right) : null,
       onTap: !readable
           ? null
           : isHadith
@@ -168,9 +263,18 @@ class _RelationTile extends ConsumerWidget {
                 ),
               ),
             )
-          : route == null
-          ? null
-          : () => context.push(route),
+          : () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final missing = l10n.hadithRelationNotOnDevice;
+              final opened = await openHadithRelationTarget(
+                context,
+                ref,
+                relation,
+              );
+              if (!opened) {
+                messenger.showSnackBar(SnackBar(content: Text(missing)));
+              }
+            },
     );
   }
 }

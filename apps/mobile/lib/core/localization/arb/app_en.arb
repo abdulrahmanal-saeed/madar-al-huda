@@ -2068,5 +2068,11 @@
   "hadithRelationUnavailableOffline": "Available when you are online or the book is installed.",
   "@hadithRelationUnavailableOffline": {"description": "Target not reachable offline."},
   "hadithRelationEvidence": "Evidence: {text}",
-  "@hadithRelationEvidence": {"description": "Evidence line of a relationship.", "placeholders": {"text": {"type": "String"}}}
+  "@hadithRelationEvidence": {"description": "Evidence line of a relationship.", "placeholders": {"text": {"type": "String"}}},
+  "hadithRelationNotOnDevice": "This item is not available on this device right now.",
+  "@hadithRelationNotOnDevice": {"description": "Shown when a related item cannot be opened."},
+  "hadithWithdrawnNotice": "“{titles}” was withdrawn by the publisher and removed from this device. Your favorites and progress are kept.",
+  "@hadithWithdrawnNotice": {"description": "Notice when an installed book was withdrawn.", "placeholders": {"titles": {"type": "String"}}},
+  "hadithWithdrawnDismiss": "Dismiss",
+  "@hadithWithdrawnDismiss": {"description": "Dismiss the withdrawal notice."}
 }

@@ -51,6 +51,13 @@ void main() {
       ('hadith', 'exact_narration'),
       ('hadith', 'excerpt'),
       ('hadith', 'related_narration'),
+      // A narration can also be an excerpt or a related wording of a remembrance.
+      ('adhkar', 'exact_narration'),
+      ('adhkar', 'excerpt'),
+      ('hisn', 'related_narration'),
+      ('hisn', 'excerpt'),
+      ('merit', 'exact_narration'),
+      ('merit', 'related_narration'),
     ]) {
       final package = _parse([_rel(type: type, relation: relation)]);
       expect(package.relationships.single.targetType.wire, type);
@@ -122,7 +129,29 @@ void main() {
     );
   });
 
-  test('where each target opens', () {
+  test('a locator and a target label travel with the relationship', () {
+    final package = _parse([
+      {
+        ..._rel(type: 'seerah_episode', target: 'seerah/ep-1'),
+        'targetLocator': {'season': 's1', 'episode': '7'},
+        'targetLabel': {'ar': 'حلقة', 'en': 'Episode'},
+      },
+    ]);
+    final r = package.relationships.single;
+    expect(r.locator, {'season': 's1', 'episode': '7'});
+    expect(r.targetLabel.en, 'Episode');
+    expect(
+      () => _parse([
+        {
+          ..._rel(),
+          'targetLocator': {for (var i = 0; i < 9; i++) 'k$i': 'v'},
+        },
+      ]),
+      throwsA(isA<HadithPackageException>()),
+    );
+  });
+
+  test('only a verse, a tafsir and a library episode are opened by route', () {
     HadithRelationship rel(HadithTargetType t, String id) => HadithRelationship(
       id: 'rel-0123456789abcdef01234567',
       hadithId: 'mh:test-1',
@@ -135,45 +164,27 @@ void main() {
       AppRoutes.verse(2, 255),
     );
     expect(
-      hadithTargetRoute(rel(HadithTargetType.quranVerse, '2:255-257')),
+      hadithTargetRoute(
+        rel(HadithTargetType.tafsir, 'ar-tafsir-ibn-kathir:2:255'),
+      ),
       AppRoutes.verse(2, 255),
     );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.tafsir, 'ibn-kathir:2:255')),
-      AppRoutes.verse(2, 255),
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.article, 'a')),
-      AppRoutes.articles,
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.lesson, 'l')),
-      AppRoutes.lessons,
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.quiz, 'l')),
-      AppRoutes.lessons,
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.nameOfAllah, 'n')),
-      AppRoutes.names,
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.fiqhIssue, 'i')),
-      AppRoutes.fiqh,
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.adhkar, 'm')),
-      AppRoutes.adhkar,
-    );
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.seerahEpisode, 'seerah/ep-1')),
-      AppRoutes.librarySection('seerah'),
-    );
-    // A hadith opens in the reader, not by route.
-    expect(
-      hadithTargetRoute(rel(HadithTargetType.hadith, 'mh:test-2')),
-      isNull,
-    );
+    for (final t in [
+      HadithTargetType.article,
+      HadithTargetType.lesson,
+      HadithTargetType.quiz,
+      HadithTargetType.nameOfAllah,
+      HadithTargetType.fiqhIssue,
+      HadithTargetType.adhkar,
+      HadithTargetType.hisn,
+      HadithTargetType.merit,
+      HadithTargetType.hadith,
+    ]) {
+      expect(
+        hadithTargetRoute(rel(t, 'x')),
+        isNull,
+        reason: '${t.wire} opens its exact item, not a route',
+      );
+    }
   });
 }
