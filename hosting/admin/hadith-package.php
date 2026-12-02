@@ -190,9 +190,12 @@ function hadithIso(int $time): string
 /** One record projection shared by online reading, offline packages and the staff preview. */
 function hadithPublicRecordFields(array $body, int $revision, int $createdAt): array
 {
-    return ['revision' => $revision, 'reviewStatus' => 'published', 'updatedAt' => hadithIso($createdAt)]
-        + array_intersect_key($body, array_flip(['stableId', 'legacyId', 'title', 'text', 'intro', 'narrator', 'isnad',
-            'explanation', 'editorNote', 'takhrij', 'sources', 'sourceVersion', 'references', 'gradings', 'benefits', 'words', 'topics']))
+    return ['stableId' => $body['stableId'], 'legacyId' => $body['legacyId'], 'revision' => $revision,
+        'reviewStatus' => 'published', 'updatedAt' => hadithIso($createdAt), 'title' => $body['title'],
+        'text' => $body['text'], 'intro' => $body['intro'], 'narrator' => $body['narrator'], 'isnad' => $body['isnad'],
+        'explanation' => $body['explanation'], 'editorNote' => $body['editorNote'], 'takhrij' => $body['takhrij'],
+        'sources' => $body['sources'], 'sourceVersion' => $body['sourceVersion'], 'references' => $body['references'],
+        'gradings' => $body['gradings'], 'benefits' => $body['benefits'], 'words' => $body['words'], 'topics' => $body['topics']]
         + hadithEditorialFields($body);
 }
 
