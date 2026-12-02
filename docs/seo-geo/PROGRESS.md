@@ -7,3 +7,5 @@
 | SEO-03–SEO-10 | Planned | See [Implementation plan](IMPLEMENTATION_PLAN.md) |
 
 Production routing remains on the audited baseline. Search ownership, new-catalog web rights, Hostinger staging and publication evidence remain open.
+
+Lighthouse 13.7.0 in local mobile emulation measured LCP 0.9 seconds and CLS 0 on each hub after changing late font swaps to optional loading. This is a staging lab result. Live traffic and field Core Web Vitals are still unmeasured.

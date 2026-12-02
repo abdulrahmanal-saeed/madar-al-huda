@@ -20,7 +20,7 @@ $arabic = $path === '/ar' || str_starts_with($path, '/ar/');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
 
 function respond(int $status, string $type, string $body): never
 {
@@ -54,8 +54,10 @@ try {
 
     if ($path === '/robots.txt') {
         $body = "User-agent: *\nDisallow:\n";
-        if (getenv('MADAR_TRAINING_CRAWLERS') !== 'allow') {
-            $body .= "\nUser-agent: GPTBot\nUser-agent: Google-Extended\nDisallow: /\n";
+        foreach (['MADAR_GPTBOT' => 'GPTBot', 'MADAR_GOOGLE_EXTENDED' => 'Google-Extended'] as $setting => $agent) {
+            if (getenv($setting) !== 'allow') {
+                $body .= "\nUser-agent: $agent\nDisallow: /\n";
+            }
         }
         respond(200, 'text/plain', $body . "\nSitemap: " . Seo::ORIGIN . "/sitemap.xml\n");
     }

@@ -25,7 +25,7 @@ def request(port, path, method="GET"):
         return response.status, dict(response.getheaders()), response.read().decode()
 
 
-def check(port, training_allowed):
+def check(port, allowed_agents):
     status, headers, ar = request(port, "/ar/")
     assert status == 200 and headers["Content-Type"].startswith("text/html")
     assert headers["Cache-Control"] == "no-store"
@@ -56,7 +56,7 @@ def check(port, training_allowed):
     assert robots.startswith("User-agent: *\nDisallow:\n")
     assert f"Sitemap: {ORIGIN}/sitemap.xml" in robots
     for agent in ("GPTBot", "Google-Extended"):
-        assert (f"User-agent: {agent}" in robots) != training_allowed
+        assert (f"User-agent: {agent}" in robots) == (agent not in allowed_agents)
     assert "/admin/" not in robots
 
     status, headers, index = request(port, "/sitemap.xml")
@@ -69,12 +69,16 @@ def check(port, training_allowed):
     ]
 
 
-def run(root, training_allowed):
+def run(root, allowed_agents):
     with closing(socket.socket()) as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
 
-    env = {**os.environ, "MADAR_TRAINING_CRAWLERS": "allow" if training_allowed else "block"}
+    env = {
+        **os.environ,
+        "MADAR_GPTBOT": "allow" if "GPTBot" in allowed_agents else "block",
+        "MADAR_GOOGLE_EXTENDED": "allow" if "Google-Extended" in allowed_agents else "block",
+    }
     with subprocess.Popen(
         ["php", "-S", f"127.0.0.1:{port}", "-t", str(root), str(root / "madar-public/index.php")],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -88,7 +92,7 @@ def run(root, training_allowed):
                     if server.poll() is not None:
                         raise RuntimeError("PHP server exited during startup")
                     time.sleep(0.1)
-            check(port, training_allowed)
+            check(port, allowed_agents)
             (root / "madar-public/.enabled").unlink()
             assert request(port, "/ar/")[0] == 404
         finally:
@@ -99,9 +103,11 @@ def main():
     with TemporaryDirectory(prefix="madar-public-web-") as temp:
         root = Path(temp) / "site"
         subprocess.run([sys.executable, str(HOSTING / "public-web/stage.py"), str(root), "--enable"], check=True)
-        run(root, training_allowed=False)
+        run(root, allowed_agents=set())
         (root / "madar-public/.enabled").touch()
-        run(root, training_allowed=True)
+        run(root, allowed_agents={"Google-Extended"})
+        (root / "madar-public/.enabled").touch()
+        run(root, allowed_agents={"GPTBot"})
     print("public web HTTP checks passed")
 
 
