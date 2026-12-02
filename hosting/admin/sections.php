@@ -86,6 +86,25 @@ function bilingual(string $prefix, bool $required = true, int $limit = 300): arr
     return ['ar' => $ar, 'en' => $en];
 }
 
+const HADITH_LIBRARY_SECTION_TYPES = ['s-9ca73c08c3bd' => 'seerah', 's-01a2e7096093' => 'companions'];
+
+/** Explicit one-time upgrade for the two verified stable section IDs. Draft only. */
+function declareHadithLibrarySectionTypes(array $sections): array
+{
+    foreach (HADITH_LIBRARY_SECTION_TYPES as $id => $type) {
+        $index = sectionIndex($sections, $id);
+        $section = $sections[$index];
+        if (($section['kind'] ?? null) !== 'links' || empty($section['seasons'])) {
+            throw new InvalidArgumentException('Expected an existing library series: ' . $id);
+        }
+        if (isset($section['contentType']) && $section['contentType'] !== $type) {
+            throw new InvalidArgumentException('Resolve the conflicting contentType manually: ' . $id);
+        }
+        $sections[$index]['contentType'] = $type;
+    }
+    return $sections;
+}
+
 /** Applies one sections change to the draft ("save" ops, or "delete"). */
 function changeSections(array $payload, bool $delete, ?string $staged = null, ?string $filename = null): array
 {
@@ -128,6 +147,11 @@ function changeSections(array $payload, bool $delete, ?string $staged = null, ?s
             $sections[$index]['title'] = bilingual('title');
             $sections[$index]['subtitle'] = bilingual('subtitle', false);
             break;
+        case 'declare_hadith_types':
+            $stored = $payload['appearance']['sections'] ?? null;
+            if (!is_array($stored)) throw new InvalidArgumentException('No saved library sections to classify');
+            $payload['appearance']['sections'] = declareHadithLibrarySectionTypes($stored);
+            return $payload;
         case 'content_type':
             // What a library series is (used to verify links from the hadith encyclopedia): seerah, companion stories, or neither.
             $index = sectionIndex($sections, $id);

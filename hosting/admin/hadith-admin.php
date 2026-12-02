@@ -99,6 +99,18 @@ function hadithAdminChange(PDO $db, array $user, string $action): string
     };
     $revision = static fn (): int => integer(field('revision') === '' ? '0' : field('revision'), 0, PHP_INT_MAX);
     switch ($action) {
+        case 'hadith_editorial_commit':
+            $needConfirm();
+            $preview = $_SESSION['hadith_editorial_preview'] ?? null;
+            if (!is_array($preview) || $preview['actor'] !== $actor || $preview['expires'] < time()
+                || !hash_equals($preview['token'], field('editorial_token'))) throw new InvalidArgumentException('أعد معاينة المسودة التحريرية.');
+            $saved = hadithEditorialCommit($db, $user, $preview['payload'], $preview['hash']);
+            unset($_SESSION['hadith_editorial_preview']);
+            return 'حُفظت المسودات التحريرية (' . count(array_filter($saved, static fn (array $row): bool => $row['changed'])) . ').';
+        case 'hadith_editorial_ready':
+            $needConfirm();
+            hadithEditorialRecordReadiness($db, $user, field('id'), $revision(), field('issues_hash'), field('note'));
+            return 'سُجّل قرار الجاهزية لهذا الإصدار. النشر إجراء منفصل.';
         case 'hadith_save':
             hadithAssertHuman($user, HADITH_ROLES_EDIT);
             $kind = hadithAdminKind(field('kind'));
@@ -200,4 +212,84 @@ function hadithStatusLabel(string $status): string
 {
     return ['draft' => 'مسودة', 'pending_review' => 'بانتظار المراجعة', 'approved' => 'معتمد', 'published' => 'منشور',
         'rejected' => 'مرفوض', 'archived' => 'مؤرشف'][$status] ?? $status;
+}
+
+
+/** A single, expiring, actor-bound preview is held on the server. */
+function hadithAdminEditorialPreview(PDO $db, array $user): array
+{
+    hadithAssertHuman($user, HADITH_ROLES_EDIT);
+    unset($_SESSION['hadith_editorial_preview']);
+    $payload = hadithAdminJson(field('editorial_payload'));
+    $plan = hadithEditorialDraftPlan($db, $payload);
+    $token = bin2hex(random_bytes(24));
+    $_SESSION['hadith_editorial_preview'] = ['payload' => $payload, 'hash' => hadithHash($plan),
+        'actor' => hadithActor($user), 'token' => $token, 'expires' => time() + 900];
+    foreach ($plan as &$row) unset($row['body']);
+    unset($row);
+    return ['token' => $token, 'plan' => $plan];
+}
+
+/** Build an all-or-nothing draft preview. No review content is copied or changed. */
+function hadithEditorialDraftPlan(PDO $db, array $payload): array
+{
+    $items = $payload['items'] ?? null;
+    if (array_keys($payload) !== ['items'] || !is_array($items) || !array_is_list($items) || $items === [] || count($items) > 50) {
+        throw new InvalidArgumentException('Provide an items array with one to fifty hadiths');
+    }
+    $plan = [];
+    foreach ($items as $item) {
+        if (!is_array($item) || hadithKeysError($item, ['hadithId', 'expectedRevision', 'reviewIds', ...HADITH_EDITORIAL_FIELDS], 'item') !== null
+            || !hadithStableId($item['hadithId'] ?? null) || !is_int($item['expectedRevision'] ?? null)) {
+            throw new InvalidArgumentException('An editorial item needs a stable hadith ID and an exact expected revision');
+        }
+        $id = $item['hadithId'];
+        $revision = $item['expectedRevision'];
+        if (isset($plan[$id])) throw new InvalidArgumentException('Duplicate hadith in editorial draft batch: ' . $id);
+        $current = hadithItem($db, 'hadith', $id);
+        if ($current === null || (int) $current['revision'] !== $revision) throw new RuntimeException('Hadith revision changed: ' . $id);
+        $given = hadithEditorialFields($item);
+        if ($given === []) throw new InvalidArgumentException('Provide at least one editorial field: ' . $id);
+        $editorial = hadithEditorialNormalize($given);
+        foreach (hadithEditorialSources($editorial) as $sourceId) {
+            if (hadithItem($db, 'source', $sourceId) === null) throw new InvalidArgumentException('Unknown editorial source: ' . $sourceId);
+        }
+        $reviewIds = $item['reviewIds'] ?? [];
+        if (!is_array($reviewIds) || !array_is_list($reviewIds) || count($reviewIds) > 100 || ($reviewIds !== [] && empty($editorial['editorialGlossary']))) {
+            throw new InvalidArgumentException('Review IDs may accompany authored glossary terms only');
+        }
+        $reviews = [];
+        foreach ($reviewIds as $reviewId) {
+            if (!hadithId($reviewId) || isset($reviews[$reviewId]) || !hadithReviewTablesReady($db)) throw new InvalidArgumentException('Invalid or duplicate glossary review ID');
+            $row = hadithReviewRow($db, $reviewId);
+            if ($row === null || $row['hadith_id'] !== $id || $row['category'] !== 'words' || $row['rights_status'] !== 'permitted'
+                || (int) $row['target_current'] !== 1 || in_array($row['status'], ['stale', 'rejected'], true)) {
+                throw new InvalidArgumentException('Glossary review must be current, permitted and about this hadith: ' . $reviewId);
+            }
+            $reviews[$reviewId] = (int) $row['review_revision'];
+        }
+        $body = hadithRevisionBody($db, 'hadith', $id, $revision) ?? throw new RuntimeException('Hadith revision missing');
+        $next = array_diff_key($body, $given) + $editorial;
+        $plan[$id] = ['revision' => $revision, 'before' => hadithEditorialFields($body), 'after' => hadithEditorialFields($next), 'reviews' => $reviews, 'body' => $next];
+    }
+    return $plan;
+}
+
+function hadithEditorialCommit(PDO $db, array $user, array $payload, string $previewHash): array
+{
+    hadithAssertHuman($user, HADITH_ROLES_EDIT);
+    return hadithTx($db, static function () use ($db, $user, $payload, $previewHash): array {
+        $plan = hadithEditorialDraftPlan($db, $payload);
+        if (!hash_equals(hadithHash($plan), $previewHash)) throw new RuntimeException('Editorial preview changed; preview the draft again');
+        $actor = hadithActor($user);
+        $saved = [];
+        foreach ($plan as $id => $row) {
+            $result = hadithSave($db, 'hadith', $row['body'], $row['revision'], $actor);
+            if ($result['changed'] && $row['reviews'] !== []) {
+                hadithEvent($db, 'hadith', $id, $result['revision'], 'glossary_draft_from_reviews', $actor, implode(', ', array_keys($row['reviews'])));
+            }
+            $saved[] = $result;
+        }
+        return $saved;
+    });
 }

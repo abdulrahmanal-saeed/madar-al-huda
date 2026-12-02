@@ -223,13 +223,14 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
                 if (($item['sourceId'] ?? null) !== null) $usedSources[$item['sourceId']] = true;
             }
         }
+        foreach (hadithEditorialSources($body) as $id) $usedSources[$id] = true;
         foreach ($body['topics'] as $topic) $topicIds[$topic] = true;
         $hadiths[] = ['stableId' => $body['stableId'], 'legacyId' => $body['legacyId'], 'revision' => (int) $row['published_revision'],
             'reviewStatus' => 'published', 'updatedAt' => hadithIso((int) $row['created_at']), 'title' => $body['title'],
             'text' => $body['text'], 'intro' => $body['intro'], 'narrator' => $body['narrator'], 'isnad' => $body['isnad'],
             'explanation' => $body['explanation'], 'editorNote' => $body['editorNote'], 'takhrij' => $body['takhrij'],
             'sources' => $body['sources'], 'sourceVersion' => $body['sourceVersion'], 'references' => $body['references'],
-            'gradings' => $body['gradings'], 'benefits' => $body['benefits'], 'words' => $body['words'], 'topics' => $body['topics']];
+            'gradings' => $body['gradings'], 'benefits' => $body['benefits'], 'words' => $body['words'], 'topics' => $body['topics']] + hadithEditorialFields($body);
     }
     $sources = [];
     foreach (array_keys($usedSources) as $id) {

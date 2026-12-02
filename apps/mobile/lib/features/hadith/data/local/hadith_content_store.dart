@@ -37,9 +37,14 @@ final List<Future<void> Function(DatabaseExecutor)> hadithContentMigrations = [
   _contentV1,
   _contentV2,
   _contentV3,
+  _contentV4,
 ];
 
 int get hadithContentSchemaVersion => hadithContentMigrations.length;
+
+Future<void> _contentV4(DatabaseExecutor db) => db.execute(
+  "ALTER TABLE hadiths ADD COLUMN editorial_json TEXT NOT NULL DEFAULT '{}'",
+);
 
 /// Verified relationships between a hadith and other content (verses,
 /// tafsir, fiqh issues, adhkar, articles, lessons, other hadiths…). Only
@@ -495,6 +500,7 @@ class HadithContentStore {
         'explanation_en': h.explanation.en,
         'editor_note_ar': h.editorNote.ar,
         'editor_note_en': h.editorNote.en,
+        'editorial_json': jsonEncode(h.editorial.toJson()),
         'takhrij_ar': h.takhrij.ar,
         'takhrij_en': h.takhrij.en,
         'text_source_id': h.textSourceId,
@@ -733,7 +739,16 @@ class HadithContentStore {
         record.text.en,
         for (final e in entries) ...[e.text.ar, e.text.en],
       ]),
-      'narrator': norm([record.narrator.ar, record.narrator.en]),
+      'narrator': norm([
+        record.narratorId ?? '',
+        record.narrator.ar,
+        record.narrator.en,
+        for (final n in record.editorial.narrators) ...[
+          n.id,
+          n.name.ar,
+          n.name.en,
+        ],
+      ]),
       'book': norm([
         for (final b in books) ...[b.ar, b.en],
       ]),
@@ -1047,7 +1062,12 @@ class HadithContentStore {
       'ORDER BY package_id = ? DESC, sort_order',
       [id, pid],
     );
+    final editorial = HadithEditorial.fromJson(
+      (jsonDecode(row['editorial_json']! as String) as Map)
+          .cast<String, Object?>(),
+    );
     final sourceIds = <String>{
+      ...editorial.sourceIds,
       row['text_source_id']! as String,
       row['translation_source_id']! as String,
       row['explanation_source_id']! as String,
@@ -1091,6 +1111,7 @@ class HadithContentStore {
       isnad: row['isnad_ar']! as String,
       explanation: _text(row, 'explanation'),
       editorNote: _text(row, 'editor_note'),
+      editorial: editorial,
       takhrij: _text(row, 'takhrij'),
       textSourceId: row['text_source_id']! as String,
       translationSourceId: row['translation_source_id']! as String,
@@ -1170,7 +1191,9 @@ class HadithContentStore {
   /// Full-text search over installed content, ranked by where the words
   /// match. At most [searchWindow] matches are ranked.
   Future<HadithSearchPage> search(HadithQuery query) async {
-    final match = hadithFtsQuery(query.text);
+    final match = query.narratorOnly
+        ? hadithFtsQuery(query.text, column: 'narrator')
+        : hadithFtsQuery(query.text);
     if (match == null) return HadithSearchPage.empty;
     final rows = await _db.rawQuery(
       '''

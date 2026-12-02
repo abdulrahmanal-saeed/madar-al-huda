@@ -44,10 +44,12 @@ List<String> hadithSearchTerms(String query) => [
 
 /// An FTS4 MATCH expression: every term must appear, each as a prefix.
 /// Returns null when the query has no searchable words.
-String? hadithFtsQuery(String query) {
+String? hadithFtsQuery(String query, {String? column}) {
   final terms = hadithSearchTerms(query);
   if (terms.isEmpty) return null;
-  return terms.map((term) => '$term*').join(' ');
+  return terms
+      .map((term) => column == null ? '$term*' : '$column:$term*')
+      .join(' ');
 }
 
 /// Arabic proclitics that join the next word: «وال», «فال», «بال», «كال»,

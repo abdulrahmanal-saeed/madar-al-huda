@@ -4795,6 +4795,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A corrected version is available to download.'**
   String get hadithWithdrawnReplaced;
+
+  /// Hadith reader and search label for: Narrator only.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrator only'**
+  String get hadithNarratorOnly;
+
+  /// Hadith reader and search label for: Editorial narrator attributions.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial narrator attributions'**
+  String get hadithEditorialNarrators;
+
+  /// Hadith reader and search label for: Editorial glossary.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial glossary'**
+  String get hadithEditorialGlossary;
+
+  /// Hadith reader and search label for: Editorial warnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial warnings'**
+  String get hadithEditorialWarnings;
+
+  /// Hadith reader and search label for: Companion.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion'**
+  String get hadithNarratorCompanion;
+
+  /// Hadith reader and search label for: Subsequent transmitter.
+  ///
+  /// In en, this message translates to:
+  /// **'Subsequent transmitter'**
+  String get hadithNarratorTransmitter;
+
+  /// Hadith reader and search label for: Narration variant.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration variant'**
+  String get hadithNarrationVariant;
+
+  /// Hadith reader and search label for: Disputed authenticity.
+  ///
+  /// In en, this message translates to:
+  /// **'Disputed authenticity'**
+  String get hadithWarningDisputedAuthenticity;
+
+  /// Hadith reader and search label for: Attribution discrepancy.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribution discrepancy'**
+  String get hadithWarningAttribution;
+
+  /// Hadith reader and search label for: Translation discrepancy.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation discrepancy'**
+  String get hadithWarningTranslation;
+
+  /// Hadith reader and search label for: Classification as Hadith Qudsi is unverified.
+  ///
+  /// In en, this message translates to:
+  /// **'Classification as Hadith Qudsi is unverified'**
+  String get hadithWarningQudsi;
 }
 
 class _AppLocalizationsDelegate

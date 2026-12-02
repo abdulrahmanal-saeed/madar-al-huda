@@ -36,6 +36,7 @@ class _HadithSearchState extends ConsumerState<HadithSearchScreen> {
   late String? _bookId = widget.bookId;
   String? _tone;
   bool _favoritesOnly = false;
+  bool _narratorOnly = false;
   int _limit = _page;
   Timer? _debounce;
 
@@ -78,6 +79,7 @@ class _HadithSearchState extends ConsumerState<HadithSearchScreen> {
               bookId: _bookId,
               tone: _tone,
               favoritesOnly: _favoritesOnly,
+              narratorOnly: _narratorOnly,
               limit: _limit,
             )),
           )
@@ -139,6 +141,12 @@ class _HadithSearchState extends ConsumerState<HadithSearchScreen> {
                     selected: _tone == tone,
                     onSelected: (on) => _filter(() => _tone = on ? tone : null),
                   ),
+                FilterChip(
+                  key: const Key('hadith-filter-narrator'),
+                  selected: _narratorOnly,
+                  label: Text(l10n.hadithNarratorOnly),
+                  onSelected: (on) => _filter(() => _narratorOnly = on),
+                ),
                 FilterChip(
                   key: const Key('hadith-filter-favorites'),
                   label: Text(l10n.hadithFilterFavorites),

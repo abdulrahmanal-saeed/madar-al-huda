@@ -272,6 +272,7 @@ class HadithOnlineSource {
   Future<HadithSearchPage> search(HadithQuery query) async {
     final json = await _get('hadith-search', {
       'q': query.text,
+      if (query.narratorOnly) 'field': 'narrator',
       'book': ?query.bookId,
       'offset': '${query.offset}',
       'limit': '${query.limit.clamp(1, 50)}',

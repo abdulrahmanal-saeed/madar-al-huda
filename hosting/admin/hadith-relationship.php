@@ -132,6 +132,12 @@ function hadithRelationshipNormalize(array $body): array
  *
  * @return callable(string, string): array{exists: bool, published: bool, label: ?array{ar: string, en: string}}
  */
+function hadithLibraryTargetVisible(array $row): bool
+{
+    return ($row['visible'] ?? true) !== false && ($row['hidden'] ?? false) !== true
+        && ($row['published'] ?? true) !== false && ($row['visibility'] ?? 'visible') !== 'hidden';
+}
+
 function hadithRelationshipResolver(PDO $db): callable
 {
     $catalog = null;
@@ -173,11 +179,13 @@ function hadithRelationshipResolver(PDO $db): callable
             // declared the section's contentType; an undeclared series is neither, and a hidden one is not reachable by users.
             foreach ($payload['appearance']['sections'] ?? [] as $section) {
                 if (!is_array($section) || !is_string($section['id'] ?? null) || ($section['kind'] ?? '') !== 'links') continue;
-                if ($public && ($section['visible'] ?? true) === false) continue;
+                if ($public && !hadithLibraryTargetVisible($section)) continue;
                 $type = ['seerah' => 'seerah_episode', 'companions' => 'companion_story'][$section['contentType'] ?? ''] ?? null;
                 if ($type === null) continue;
                 foreach ($section['seasons'] ?? [] as $season) {
-                    foreach (is_array($season) ? ($season['episodes'] ?? []) : [] as $episode) {
+                    if (!is_array($season) || ($public && !hadithLibraryTargetVisible($season))) continue;
+                    foreach ($season['episodes'] ?? [] as $episode) {
+                        if ($public && is_array($episode) && !hadithLibraryTargetVisible($episode)) continue;
                         if (is_array($episode) && is_string($episode['id'] ?? null)) {
                             $out[$type][$section['id'] . '/' . $episode['id']] = $label($episode['title'] ?? null);
                             // How the app opens it: the season and the episode's number inside the series.

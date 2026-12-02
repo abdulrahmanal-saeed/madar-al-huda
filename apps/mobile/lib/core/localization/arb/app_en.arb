@@ -2076,5 +2076,49 @@
   "hadithWithdrawnDismiss": "Dismiss",
   "@hadithWithdrawnDismiss": {"description": "Dismiss the withdrawal notice."},
   "hadithWithdrawnReplaced": "A corrected version is available to download.",
-  "@hadithWithdrawnReplaced": {"description": "Added to the withdrawal notice when a replacement package is listed."}
+  "@hadithWithdrawnReplaced": {"description": "Added to the withdrawal notice when a replacement package is listed."},
+  "hadithNarratorOnly": "Narrator only",
+  "hadithEditorialNarrators": "Editorial narrator attributions",
+  "hadithEditorialGlossary": "Editorial glossary",
+  "hadithEditorialWarnings": "Editorial warnings",
+  "hadithNarratorCompanion": "Companion",
+  "hadithNarratorTransmitter": "Subsequent transmitter",
+  "hadithNarrationVariant": "Narration variant",
+  "hadithWarningDisputedAuthenticity": "Disputed authenticity",
+  "hadithWarningAttribution": "Attribution discrepancy",
+  "hadithWarningTranslation": "Translation discrepancy",
+  "hadithWarningQudsi": "Classification as Hadith Qudsi is unverified",
+  "@hadithNarratorOnly": {
+    "description": "Hadith reader and search label for: Narrator only."
+  },
+  "@hadithEditorialNarrators": {
+    "description": "Hadith reader and search label for: Editorial narrator attributions."
+  },
+  "@hadithEditorialGlossary": {
+    "description": "Hadith reader and search label for: Editorial glossary."
+  },
+  "@hadithEditorialWarnings": {
+    "description": "Hadith reader and search label for: Editorial warnings."
+  },
+  "@hadithNarratorCompanion": {
+    "description": "Hadith reader and search label for: Companion."
+  },
+  "@hadithNarratorTransmitter": {
+    "description": "Hadith reader and search label for: Subsequent transmitter."
+  },
+  "@hadithNarrationVariant": {
+    "description": "Hadith reader and search label for: Narration variant."
+  },
+  "@hadithWarningDisputedAuthenticity": {
+    "description": "Hadith reader and search label for: Disputed authenticity."
+  },
+  "@hadithWarningAttribution": {
+    "description": "Hadith reader and search label for: Attribution discrepancy."
+  },
+  "@hadithWarningTranslation": {
+    "description": "Hadith reader and search label for: Translation discrepancy."
+  },
+  "@hadithWarningQudsi": {
+    "description": "Hadith reader and search label for: Classification as Hadith Qudsi is unverified."
+  }
 }

@@ -95,6 +95,12 @@ foreach ($librarySections as $candidate) {
       </select></label>
       <button class="primary">حفظ النوع</button>
     </form>
+    <?php if (isset(HADITH_LIBRARY_SECTION_TYPES[$editing['id']])): ?>
+      <form method="post"><?php controls('save', $revision); ?>
+        <input type="hidden" name="op" value="declare_hadith_types">
+        <button class="quiet">تهيئة نوع السيرة وقصص الصحابة في المسودة</button>
+      </form>
+    <?php endif; ?>
   </section>
   <section class="panel">
     <h2>اسم القسم</h2>

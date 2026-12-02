@@ -793,5 +793,16 @@
   "hadithRelationNotOnDevice": "هذا المحتوى غير متاح على هذا الجهاز الآن.",
   "hadithWithdrawnNotice": "سُحب «{titles}» من قِبل الناشر وأُزيل من هذا الجهاز. تبقى مفضلتك وتقدمك كما هما.",
   "hadithWithdrawnDismiss": "إخفاء",
-  "hadithWithdrawnReplaced": "نسخة مصحَّحة متاحة للتنزيل."
+  "hadithWithdrawnReplaced": "نسخة مصحَّحة متاحة للتنزيل.",
+  "hadithNarratorOnly": "الراوي فقط",
+  "hadithEditorialNarrators": "نَسْب الروايات تحريريًا",
+  "hadithEditorialGlossary": "المعجم التحريري",
+  "hadithEditorialWarnings": "تنبيهات تحريرية",
+  "hadithNarratorCompanion": "صحابي",
+  "hadithNarratorTransmitter": "راوٍ من طبقة لاحقة",
+  "hadithNarrationVariant": "طريق الرواية",
+  "hadithWarningDisputedAuthenticity": "خلاف في صحة الحديث",
+  "hadithWarningAttribution": "اختلاف في النسبة",
+  "hadithWarningTranslation": "اختلاف في الترجمة",
+  "hadithWarningQudsi": "لم يُتحقق من تصنيفه حديثًا قدسيًا"
 }

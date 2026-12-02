@@ -63,7 +63,7 @@ function hadithAgentTools(): array
         ['name' => 'hadith_list_items', 'description' => 'List up to 50 records of one kind with status and revision, optionally by status, book or id prefix.',
             'inputSchema' => $schema(['kind' => $kind, 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES], 'bookId' => $id,
                 'query' => ['type' => 'string', 'maxLength' => 64]] + $paging, ['kind']), 'annotations' => $read],
-        ['name' => 'hadith_find_hadiths', 'description' => 'Find hadiths by what is inside them: narrator (name or id), source id, topic id, chapter id, wording, or a missing field (translation, explanation, takhrij, grading, narrator, benefits, words, reference). Up to 50 per page.',
+        ['name' => 'hadith_find_hadiths', 'description' => 'Find hadiths by what is inside them: narrator (original or editorial Arabic or English name or stable id), source id, topic id, chapter id, wording, or a missing field (translation, explanation, takhrij, grading, narrator, benefits, words, reference). Up to 50 per page.',
             'inputSchema' => $schema(['narrator' => ['type' => 'string', 'maxLength' => 100], 'source' => $id, 'topic' => $id, 'chapter' => $id,
                 'text' => ['type' => 'string', 'maxLength' => 100], 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES], 'bookId' => $id,
                 'missing' => ['type' => 'string', 'enum' => ['translation', 'explanation', 'takhrij', 'grading', 'narrator', 'benefits', 'words', 'reference']]] + $paging, []),

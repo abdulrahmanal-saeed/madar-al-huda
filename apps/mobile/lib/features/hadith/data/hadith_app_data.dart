@@ -224,6 +224,7 @@ typedef HadithSearchRequest = ({
   String? bookId,
   String? tone,
   bool favoritesOnly,
+  bool narratorOnly,
   int limit,
 });
 
@@ -237,6 +238,7 @@ final hadithSearchProvider = FutureProvider.autoDispose
             request.text,
             bookId: request.bookId,
             gradeTone: request.tone,
+            narratorOnly: request.narratorOnly,
             limit: request.limit,
           ),
         );
@@ -252,6 +254,7 @@ final hadithSearchProvider = FutureProvider.autoDispose
           request.text,
           bookId: request.bookId,
           gradeTone: request.tone,
+          narratorOnly: request.narratorOnly,
           limit: HadithContentStore.searchWindow,
         ),
       );
