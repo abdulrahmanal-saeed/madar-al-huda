@@ -192,22 +192,12 @@ class HadithLearningScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(child: Text(l10n.hadithUnavailable)),
         data: (learning) {
-          if (learning.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Text(
-                  l10n.hadithLearningEmpty,
-                  key: const Key('hadith-learning-empty'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
           return ResponsiveContent(
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                const _DailyGoalCard(),
+                const SizedBox(height: AppSpacing.md),
                 HadithMetricPanel(
                   key: const Key('hadith-learning-summary'),
                   metrics: [
@@ -234,6 +224,15 @@ class HadithLearningScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
+                if (learning.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Text(
+                      l10n.hadithLearningEmpty,
+                      key: const Key('hadith-learning-empty'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
                 if (learning.due.isEmpty)
                   Card(
                     child: ListTile(
@@ -295,6 +294,78 @@ class HadithLearningScreen extends ConsumerWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _DailyGoalCard extends ConsumerWidget {
+  const _DailyGoalCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final language = _language(context);
+    final goal = ref.watch(hadithGoalProvider);
+    final count = ref.watch(hadithDailyGoalCountProvider);
+    final digits = decimalFormat(language);
+    final label = language == 'ar' ? 'هدف القراءة اليومي' : 'Daily reading goal';
+    final edit = language == 'ar' ? 'تعديل الهدف' : 'Edit goal';
+    return Card(
+      key: const Key('hadith-daily-goal'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.flag_outlined, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
+                PopupMenuButton<int>(
+                  key: const Key('hadith-goal-edit'),
+                  tooltip: edit,
+                  initialValue: goal,
+                  onSelected: (value) async {
+                    try {
+                      await ref.read(hadithGoalProvider.notifier).set(value);
+                    } on Object {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(context.l10n.localSaveFailed)),
+                        );
+                      }
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    for (final value in HadithGoalPreference.options)
+                      PopupMenuItem(value: value, child: Text(digits.format(value))),
+                  ],
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ],
+            ),
+            if (count.asData case final data?) ...[
+              Text(
+                '${digits.format(data.value)} / ${digits.format(goal)}',
+                key: const Key('hadith-goal-progress'),
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              LinearProgressIndicator(
+                value: data.value / goal,
+                minHeight: 6,
+                borderRadius: AppRadii.smAll,
+              ),
+              if (data.value >= goal)
+                Text(language == 'ar' ? 'اكتمل الهدف' : 'Goal completed'),
+            ] else if (count.hasError)
+              Text(context.l10n.hadithUnavailable)
+            else
+              const LinearProgressIndicator(),
+          ],
+        ),
       ),
     );
   }

@@ -47,6 +47,7 @@ class HadithBooksTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final grid = ref.watch(hadithGridProvider);
     final library = ref.watch(hadithLibraryProvider);
     final books = library.asData?.value.books ?? const <HadithLibraryBook>[];
     final offline = library.asData?.value.onlineAvailable == false;
@@ -119,6 +120,40 @@ class HadithBooksTab extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  if (books.isNotEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: SegmentedButton<bool>(
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            icon: const Icon(Icons.view_list_outlined),
+                            label: Text(language == 'ar' ? 'قائمة' : 'List'),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            icon: const Icon(Icons.grid_view),
+                            label: Text(language == 'ar' ? 'شبكة' : 'Grid'),
+                          ),
+                        ],
+                        selected: {grid},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (values) async {
+                          try {
+                            await ref
+                                .read(hadithGridProvider.notifier)
+                                .set(values.single);
+                          } on Object {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.localSaveFailed)),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.sm),
                   if (ref.watch(hadithWithdrawalNoticeProvider)
                       case final notice when notice.isNotEmpty)
                     Card(
@@ -194,7 +229,34 @@ class HadithBooksTab extends ConsumerWidget {
                     ),
                 ],
               ),
-              for (final book in books) _BookCard(book: book),
+              if (grid)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final largeText =
+                        MediaQuery.textScalerOf(context).scale(14) > 20;
+                    final columns = largeText || constraints.maxWidth < 320
+                        ? 1
+                        : constraints.maxWidth >= 620
+                        ? 3
+                        : 2;
+                    final width =
+                        (constraints.maxWidth -
+                            (columns - 1) * AppSpacing.sm) /
+                        columns;
+                    return Wrap(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        for (final book in books)
+                          SizedBox(
+                            width: width,
+                            child: _BookCard(book: book, grid: true),
+                          ),
+                      ],
+                    );
+                  },
+                )
+              else
+                for (final book in books) _BookCard(book: book),
               const SizedBox(height: AppSpacing.lg),
             ],
           ),
@@ -230,8 +292,9 @@ Future<void> _continueReading(
 }
 
 class _BookCard extends ConsumerWidget {
-  const _BookCard({required this.book});
+  const _BookCard({required this.book, this.grid = false});
   final HadithLibraryBook book;
+  final bool grid;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -257,30 +320,14 @@ class _BookCard extends ConsumerWidget {
         ? ref.watch(hadithBookProgressProvider(book.id)).asData?.value
         : null;
     final needsAction = !book.isInstalled || book.updateAvailable;
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: InkWell(
-        key: Key('hadith-book-${book.id}'),
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _push(context, HadithBookScreen(bookId: book.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Cover(
+    final cover = _Cover(
                     url: info.coverUrl,
                     title: info.title.ar.isNotEmpty
                         ? info.title.ar
                         : info.title.en,
                     bookId: info.id,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
+                  );
+    final details = Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -309,11 +356,37 @@ class _BookCard extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.xs),
                         _StatusLine(book: book),
                       ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
+                    );
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: InkWell(
+        key: Key('hadith-book-${book.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _push(context, HadithBookScreen(bookId: book.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (grid)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(child: cover),
+                    const SizedBox(height: AppSpacing.sm),
+                    details,
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    cover,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: details),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               if (progress != null && progress.total > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
                 LinearProgressIndicator(

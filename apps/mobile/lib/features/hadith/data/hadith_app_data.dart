@@ -442,6 +442,64 @@ final hadithDownloadsProvider =
       HadithDownloads.new,
     );
 
+// ---------------------------------------------------------- library preferences
+
+final hadithGridProvider = NotifierProvider<HadithGridPreference, bool>(
+  HadithGridPreference.new,
+);
+
+class HadithGridPreference extends Notifier<bool> {
+  static const key = 'hadith.grid.v1';
+
+  @override
+  bool build() => ref.watch(keyValueStoreProvider).getBool(key) ?? false;
+
+  Future<void> set(bool grid) async {
+    await ref.read(keyValueStoreProvider).setBool(key, value: grid);
+    state = grid;
+  }
+}
+
+final hadithGoalProvider = NotifierProvider<HadithGoalPreference, int>(
+  HadithGoalPreference.new,
+);
+
+class HadithGoalPreference extends Notifier<int> {
+  static const key = 'hadith.dailyGoal.v1';
+  static const options = [1, 3, 5, 10, 20, 30];
+
+  @override
+  int build() {
+    final saved = int.tryParse(
+      ref.watch(keyValueStoreProvider).getString(key) ?? '',
+    );
+    return options.contains(saved) ? saved! : 5;
+  }
+
+  Future<void> set(int goal) async {
+    if (!options.contains(goal)) return;
+    await ref.read(keyValueStoreProvider).setString(key, '$goal');
+    state = goal;
+  }
+}
+
+/// Counts first-read completions today, capped at the chosen target.
+final hadithDailyGoalCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  ref.watch(hadithProgressVersionProvider);
+  final today = ref.watch(hadithTodayProvider);
+  final goal = ref.watch(hadithGoalProvider);
+  final store = await ref.watch(hadithProgressStoreProvider.future);
+  if (store == null) return 0;
+  final recent = await store.readList(limit: goal);
+  return recent.where((p) {
+    final at = p.lastReadAt?.toLocal();
+    return at != null &&
+        at.year == today.year &&
+        at.month == today.month &&
+        at.day == today.day;
+  }).length.clamp(0, goal);
+});
+
 // ------------------------------------------------------------- text size
 
 /// The reading text size, 0.8 – 1.8 times the default.
