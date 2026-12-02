@@ -199,7 +199,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     if (shows(AppFeature.hadith) &&
                         (!AppSection.hadith.status.isGated ||
                             managedReleaseEnabled))
-                      const HadithDayCard(showLearning: false),
+                      const HadithDayCard(
+                        key: Key('home-hadith-day-slot'),
+                        showLearning: false,
+                      ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       l10n.homeQuickAccess,

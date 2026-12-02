@@ -287,9 +287,21 @@ void main() {
       final progress = FakeProgressStore();
       await pumpHadith(tester, progress: progress);
       await openFirstHadith(tester);
+      expect(
+        (await progress.progress('hadeethenc:9001')).read,
+        HadithReadStatus.unread,
+      );
       await tester.drag(
         find.byKey(const Key('hadith-record-scroll')),
         const Offset(0, -5000),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        (await progress.progress('hadeethenc:9001')).read,
+        HadithReadStatus.read,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('hadith-memorization-menu')),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-memorization-menu')));

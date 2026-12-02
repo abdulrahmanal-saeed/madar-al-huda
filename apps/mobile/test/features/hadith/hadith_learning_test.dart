@@ -64,6 +64,15 @@ Future<void> pumpHadith(
   if (location == AppRoutes.hadith) {
     await tester.tap(find.byKey(const Key('hadith-tab-books')));
     await tester.pumpAndSettle();
+  } else if (location == AppRoutes.home) {
+    // Home uses a lazy sliver list. Build the daily card by scrolling to its
+    // slot, even when it is temporarily empty while its provider loads.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-hadith-day-slot')),
+      200,
+      scrollable: pageScrollable,
+    );
+    await tester.pumpAndSettle();
   }
 }
 
@@ -141,10 +150,20 @@ void main() {
     testWidgets('is hidden when no book is installed', (tester) async {
       await pumpHadith(
         tester,
+        location: AppRoutes.home,
         repository: FakeHadithRepository(installed: false),
       );
+      expect(find.byKey(const Key('home-hadith-day-slot')), findsOneWidget);
       expect(find.byKey(const Key('hadith-day')), findsNothing);
       expect(find.byKey(const Key('hadith-open-learning')), findsNothing);
+    });
+
+    testWidgets('books keep learning but no longer show the daily card', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      expect(find.byKey(const Key('hadith-day')), findsNothing);
+      expect(find.byKey(const Key('hadith-open-learning')), findsOneWidget);
     });
   });
 
@@ -294,7 +313,7 @@ void main() {
         progress: await store(),
         locales: const [Locale('ar', 'EG')],
       );
-      expect(find.text('حديث اليوم'), findsOneWidget);
+      expect(find.text('حديث اليوم'), findsNothing);
       await tester.tap(find.byKey(const Key('hadith-open-learning')));
       await tester.pumpAndSettle();
       expect(find.text('قيد الحفظ'), findsOneWidget);
@@ -316,8 +335,8 @@ void main() {
         find.text('This hadith is not available on this device.'),
         findsOneWidget,
       );
-      // Still on the hadith home page.
-      expect(find.text('Books'), findsOneWidget);
+      // Still on the default Topics tab of the hadith home page.
+      expect(find.byKey(const Key('hadith-topics-tab')), findsOneWidget);
     });
 
     testWidgets('a HadeethEnc id that is not installed still opens online', (
