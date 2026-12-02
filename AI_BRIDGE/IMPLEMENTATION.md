@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-03 — Staged public HTML and discovery (SEO-02)
+
+Added Arabic and English hubs, shared rendering, an opt-in local Apache package, robots and partitioned XML discovery. Local HTTP and native Apache fixture checks covered enabled/disabled routes and fallback. The synthetic catalog test covered 60,000 rows and immediate withdrawal. Hostinger activation remains separate.
+
 ## 2026-12-03 — Public web discovery foundation (SEO-01)
 
 Added the audit, staged plan, adapter/registry contract and a PHP metadata and eligibility engine. The Academy test adapter exercises extension, publication and withdrawal with synthetic records. See [SEO/GEO progress](../docs/seo-geo/PROGRESS.md) for local and production evidence.

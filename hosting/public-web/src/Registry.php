@@ -97,7 +97,8 @@ final class Feature
 
         $byId = [];
         foreach ($types as $type) {
-            if (isset($byId[$type->id]) || ($access !== Access::Public && $type->allowIndexing)) {
+            if (isset($byId[$type->id]) || ($access !== Access::Public && $type->allowIndexing)
+                || ($type->includeInSitemap && !($provider instanceof SitemapProvider))) {
                 throw new \InvalidArgumentException('Invalid feature content types');
             }
             $byId[$type->id] = $type;
@@ -124,6 +125,12 @@ final class Registry
 
     /** @var array<string, list<array{Feature, Route}>> */
     private array $routes = [];
+
+    /** @return array<string, Feature> */
+    public function features(): array
+    {
+        return $this->features;
+    }
 
     public function register(Feature $feature): void
     {

@@ -38,7 +38,7 @@ Use the [source register](../CONTENT_SOURCES.md) and [governance policy](../CONT
 | Library manifest, fiqh, articles, hadith manifest, episode-texts, dev updates and hosted stories catalog | 200 JSON. Fiqh feed includes X-Robots-Tag noindex. |
 | /download/, /privacy/, /.well-known/assetlinks.json | 200, with JSON for Asset Links |
 
-The Flutter shell responded with Cache-Control no-cache and ETag. Direct Google and Bing domain probes returned no interpretable result cards. Index coverage remains unknown.
+The Flutter shell responded with Cache-Control no-cache and ETag. Direct Google and Bing domain probes returned no interpretable result cards. Index coverage remains unknown. Lighthouse 13.7.0 on the live homepage returned HTTP 403 in headless Edge and produced no performance metrics.
 
 ## Unverified before rollout
 

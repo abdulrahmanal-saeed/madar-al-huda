@@ -10,6 +10,7 @@ use Madar\PublicWeb\Publication;
 use Madar\PublicWeb\Registry;
 use Madar\PublicWeb\Route;
 use Madar\PublicWeb\Seo;
+use Madar\PublicWeb\SitemapProvider;
 
 require __DIR__ . '/../public-web/src/bootstrap.php';
 
@@ -47,13 +48,23 @@ function fixture(string $path, array $overrides = []): Page
     ], $overrides));
 }
 
-$provider = new class implements ContentProvider {
+$provider = new class implements SitemapProvider {
     /** @var array<string, Page> */
     public array $pages = [];
 
     public function find(string $path): ?Page
     {
         return $this->pages[$path] ?? null;
+    }
+
+    public function sitemapPartitions(): iterable
+    {
+        return ['lessons'];
+    }
+
+    public function sitemapPaths(string $partition): iterable
+    {
+        return array_keys($this->pages);
     }
 };
 
@@ -83,6 +94,10 @@ rejects(fn() => new Feature('missing-type', Access::Public, [$type], ['ar'], [
 rejects(fn() => new Feature('missing-route', Access::Public, [
     $type, new ContentType('module', 'LearningResource', true, true, true),
 ], ['ar'], [$route], $provider, 'fixture:missing'), 'Public type without route was accepted');
+rejects(fn() => new Feature('no-sitemap-provider', Access::Public, [$type], ['ar'], [$route],
+    new class implements ContentProvider {
+        public function find(string $path): ?Page { return null; }
+    }, 'fixture:missing-sitemap'), 'Sitemap-enabled type without a sitemap provider was accepted');
 
 $resolved = $seo->resolve(rtrim($ar, '/'));
 check($resolved !== null && $resolved->inSitemap(), 'Eligible record must resolve at the canonical path');
