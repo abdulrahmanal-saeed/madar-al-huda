@@ -40,7 +40,15 @@ Future<void> pumpHadith(
 /// Scrolls to [finder] first: on a small screen with large text it may be
 /// below the fold.
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      finder,
+      160,
+      scrollable: pageScrollable,
+    );
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();

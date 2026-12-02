@@ -102,23 +102,33 @@ class HadithBooksTab extends ConsumerWidget {
                       ),
                     ),
                   const SizedBox(height: AppSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.hadithBooksTitle,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                      ),
-                      TextButton.icon(
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final title = Text(
+                        l10n.hadithBooksTitle,
+                        style: theme.textTheme.titleMedium,
+                      );
+                      final downloads = TextButton.icon(
                         key: const Key('hadith-open-downloads'),
                         onPressed: () => openHadithDownloads(context),
                         icon: const Icon(Icons.download_outlined),
                         label: Text(
                           language == 'ar' ? 'التنزيلات' : 'Downloads',
                         ),
-                      ),
-                    ],
+                      );
+                      final compact =
+                          constraints.maxWidth < 340 ||
+                          MediaQuery.textScalerOf(context).scale(14) > 20;
+                      if (compact) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [title, downloads],
+                        );
+                      }
+                      return Row(
+                        children: [Expanded(child: title), downloads],
+                      );
+                    },
                   ),
                   if (books.isNotEmpty)
                     Align(
