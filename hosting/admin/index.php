@@ -227,6 +227,11 @@ if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh
     }
     exit;
 }
+if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['hadith_review_export'])) {
+    hadithMigrate($db);
+    hadithReviewMigrate($db);
+    hadithReviewServeExport($db, $user);
+}
 if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['hadith_export'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
     hadithMigrate($db);

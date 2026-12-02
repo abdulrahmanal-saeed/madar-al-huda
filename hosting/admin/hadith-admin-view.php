@@ -4,7 +4,7 @@ if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 hadithMigrate($db);
 $tabs = ['dashboard' => 'نظرة عامة', 'books' => 'الكتب والأبواب', 'hadiths' => 'الأحاديث', 'sources' => 'المصادر والتراخيص',
-    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق'];
+    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'reviews' => 'المراجعات التحريرية | Editorial Reviews'];
 /** A bilingual text input pair for the structured editor. */
 $formPair = static function (string $name, string $label, array $value, bool $long = true): void {
     $field = static fn (string $lang, string $dir): string => '<label>' . e($label) . ' (' . strtoupper($lang) . ')'
@@ -355,4 +355,6 @@ $record = $selected === null ? $templates['source'] : hadithLatestBody($db, 'sou
       <button class="primary">بناء الحزم</button></form>
   <?php endif; ?>
 </section>
+<?php elseif ($tab === 'reviews'): ?>
+<?php require __DIR__ . '/hadith-review-view.php'; ?>
 <?php endif; ?>

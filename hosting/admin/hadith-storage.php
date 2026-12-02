@@ -23,6 +23,11 @@ function hadithMigrate(PDO $db): void
     if ($db->query('SELECT 1 FROM hadith_migrations WHERE version = 1')->fetchColumn()) return;
     $db->exec('BEGIN IMMEDIATE');
     try {
+        // Several PHP processes can arrive together on a new database: the one that gets the lock upgrades, the others find it done.
+        if ($db->query('SELECT 1 FROM hadith_migrations WHERE version = 1')->fetchColumn()) {
+            $db->exec('COMMIT');
+            return;
+        }
         foreach ([
             "CREATE TABLE hadith_items(
                 kind TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, status TEXT NOT NULL,
@@ -259,6 +264,9 @@ function hadithSave(PDO $db, string $kind, array $body, int $expected, string $a
             throw $error;
         }
         hadithEvent($db, $kind, $id, $revision, 'draft_saved', $actor);
+        // Editorial reviews about content that just changed become stale (reviews of other fields are left alone).
+        if ($kind === 'hadith') hadithReviewOnHadithSaved($db, $id, $body, $revision);
+        if ($kind === 'source') hadithReviewOnSourceSaved($db, $id);
         return ['id' => $id, 'kind' => $kind, 'revision' => $revision, 'created' => $item === null, 'changed' => true];
     });
 }
@@ -537,3 +545,5 @@ function hadithCoverage(PDO $db): array
         'lastUpdate' => (int) $db->query('SELECT COALESCE(MAX(updated_at), 0) FROM hadith_items')->fetchColumn(),
     ];
 }
+
+require_once __DIR__ . '/hadith-review.php';

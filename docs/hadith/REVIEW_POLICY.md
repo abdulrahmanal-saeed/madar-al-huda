@@ -31,6 +31,9 @@ draft ──► pending_review ──► approved ──► published
 8. **Licences are checked at publish time.** A record whose source is `Blocked` or `restricted` cannot be published.
 9. **Audit.** Every transition records who, when, the revision and notes. Rollback publishes an earlier revision as a new one; history is never deleted.
 
+## Editorial reviews
+Linguistic and editorial observations about hadith fields follow their own lifecycle and never replace this one: see [EDITORIAL_REVIEWS](EDITORIAL_REVIEWS.md). Approving such a review is not the scholarly approval of a hadith and not publication.
+
 ## Required people
 - **Scholarly reviewer** (`P00-08`): named and dated on each approval. Per D-21, the full review happens before public release; private test builds may show unreviewed content only behind the existing content gate (`AppSection.hadith` is `awaitingSourceVerification`).
 - **Language reviewer** for each translation language.

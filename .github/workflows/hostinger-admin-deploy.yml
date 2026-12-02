@@ -65,6 +65,8 @@ jobs:
           php hosting/tests/hadith_agent_test.php
           php hosting/tests/library_bulk_test.php
           php hosting/tests/agent_limits_test.php
+          php hosting/tests/hadith_review_test.php
+          php hosting/tests/hadith_review_scale_test.php
           php hosting/tests/hadith_admin_test.php
           php hosting/tests/hadith_nawawi_test.php
           php hosting/tests/hadith_multibook_test.php
