@@ -72,6 +72,14 @@ const ACTION_ROLES = [
     'hadith_rollback' => ['owner', 'reviewer'],
     'hadith_source_save' => ['owner', 'reviewer'],
     'hadith_package_build' => ['owner', 'reviewer'],
+    'hadith_review_save' => ['owner', 'reviewer', 'editor'],
+    'hadith_review_submit' => ['owner', 'reviewer', 'editor'],
+    'hadith_review_approve' => ['owner', 'reviewer'],
+    'hadith_review_changes' => ['owner', 'reviewer'],
+    'hadith_review_reject' => ['owner', 'reviewer'],
+    'hadith_review_resolve' => ['owner', 'reviewer'],
+    'hadith_review_reopen' => ['owner', 'reviewer'],
+    'hadith_review_rights' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -130,6 +138,9 @@ const AUDIT_ACTIONS = [
     'hadith_bulk_submit' => 'إرسال جماعي للمراجعة', 'hadith_bulk_approve' => 'اعتماد جماعي', 'hadith_bulk_publish' => 'نشر جماعي',
     'hadith_rollback' => 'استعادة إصدار حديث', 'hadith_import_preview' => 'معاينة استيراد أحاديث',
     'hadith_import_commit' => 'استيراد أحاديث كمسودات', 'hadith_package_build' => 'بناء حزم الأحاديث',
+    'hadith_review_save' => 'حفظ مراجعة تحريرية', 'hadith_review_submit' => 'إرسال مراجعة تحريرية للمراجعة', 'hadith_review_approve' => 'اعتماد مراجعة تحريرية',
+    'hadith_review_changes' => 'طلب تعديل مراجعة تحريرية', 'hadith_review_reject' => 'رفض مراجعة تحريرية', 'hadith_review_resolve' => 'إنهاء معالجة مراجعة تحريرية',
+    'hadith_review_reopen' => 'إعادة فتح مراجعة تحريرية', 'hadith_review_rights' => 'تحديد حقوق مراجعة تحريرية',
 ];
 
 /** What the audit line says about a request, without secrets. */
