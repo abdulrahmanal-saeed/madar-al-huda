@@ -47,6 +47,7 @@ class HadithBooksTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final grid = ref.watch(hadithGridProvider);
     final library = ref.watch(hadithLibraryProvider);
     final books = library.asData?.value.books ?? const <HadithLibraryBook>[];
     final offline = library.asData?.value.onlineAvailable == false;
@@ -75,32 +76,97 @@ class HadithBooksTab extends ConsumerWidget {
                   const HadithDayCard(showDay: false),
                   if (latest != null && latestBook != null)
                     Card(
-                      key: const Key('hadith-continue'),
-                      child: ListTile(
-                        leading: const Icon(Icons.play_circle_outline),
-                        title: Text(l10n.hadithContinueReading),
-                        subtitle: Text(latestBook.title.pick(language)),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () =>
-                            _continueReading(context, ref, latestBook, latest),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.hadithBooksTitle,
-                          style: theme.textTheme.titleMedium,
+                      color: theme.colorScheme.primaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              latestBook.title.pick(language),
+                              style: theme.textTheme.titleLarge,
+                            ),
+                            FilledButton.icon(
+                              key: const Key('hadith-continue'),
+                              onPressed: () => _continueReading(
+                                context,
+                                ref,
+                                latestBook,
+                                latest,
+                              ),
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(l10n.hadithContinueReading),
+                            ),
+                          ],
                         ),
                       ),
-                      IconButton(
+                    ),
+                  const SizedBox(height: AppSpacing.md),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final title = Text(
+                        l10n.hadithBooksTitle,
+                        style: theme.textTheme.titleMedium,
+                      );
+                      final downloads = TextButton.icon(
                         key: const Key('hadith-open-downloads'),
-                        tooltip: l10n.hadithDownloadsTitle,
                         onPressed: () => openHadithDownloads(context),
                         icon: const Icon(Icons.download_outlined),
-                      ),
-                    ],
+                        label: Text(
+                          language == 'ar' ? 'التنزيلات' : 'Downloads',
+                        ),
+                      );
+                      final compact =
+                          constraints.maxWidth < 340 ||
+                          MediaQuery.textScalerOf(context).scale(14) > 20;
+                      if (compact) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [title, downloads],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: title),
+                          downloads,
+                        ],
+                      );
+                    },
                   ),
+                  if (books.isNotEmpty)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: SegmentedButton<bool>(
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            icon: const Icon(Icons.view_list_outlined),
+                            label: Text(language == 'ar' ? 'قائمة' : 'List'),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            icon: const Icon(Icons.grid_view),
+                            label: Text(language == 'ar' ? 'شبكة' : 'Grid'),
+                          ),
+                        ],
+                        selected: {grid},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (values) async {
+                          try {
+                            await ref
+                                .read(hadithGridProvider.notifier)
+                                .set(values.single);
+                          } on Object {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.localSaveFailed)),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                    ),
+                  const SizedBox(height: AppSpacing.sm),
                   if (ref.watch(hadithWithdrawalNoticeProvider)
                       case final notice when notice.isNotEmpty)
                     Card(
@@ -176,7 +242,33 @@ class HadithBooksTab extends ConsumerWidget {
                     ),
                 ],
               ),
-              for (final book in books) _BookCard(book: book),
+              if (grid)
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final largeText =
+                        MediaQuery.textScalerOf(context).scale(14) > 20;
+                    final columns = largeText || constraints.maxWidth < 320
+                        ? 1
+                        : constraints.maxWidth >= 620
+                        ? 3
+                        : 2;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * AppSpacing.sm) /
+                        columns;
+                    return Wrap(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        for (final book in books)
+                          SizedBox(
+                            width: width,
+                            child: _BookCard(book: book, grid: true),
+                          ),
+                      ],
+                    );
+                  },
+                )
+              else
+                for (final book in books) _BookCard(book: book),
               const SizedBox(height: AppSpacing.lg),
             ],
           ),
@@ -212,8 +304,9 @@ Future<void> _continueReading(
 }
 
 class _BookCard extends ConsumerWidget {
-  const _BookCard({required this.book});
+  const _BookCard({required this.book, this.grid = false});
   final HadithLibraryBook book;
+  final bool grid;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -239,6 +332,34 @@ class _BookCard extends ConsumerWidget {
         ? ref.watch(hadithBookProgressProvider(book.id)).asData?.value
         : null;
     final needsAction = !book.isInstalled || book.updateAvailable;
+    final cover = _Cover(
+      url: info.coverUrl,
+      title: info.title.ar.isNotEmpty ? info.title.ar : info.title.en,
+      bookId: info.id,
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(info.title.pick(language), style: theme.textTheme.titleMedium),
+        if (other.isNotEmpty && other != info.title.pick(language))
+          Text(
+            other,
+            key: Key('hadith-book-other-title-${book.id}'),
+            style: theme.textTheme.bodySmall,
+          ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          [
+            if (author.isNotEmpty) author,
+            l10n.hadithCount(digits.format(info.hadithCount), info.hadithCount),
+          ].join(' · '),
+          key: Key('hadith-book-count-${book.id}'),
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        _StatusLine(book: book),
+      ],
+    );
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
@@ -250,55 +371,33 @@ class _BookCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Cover(
-                    url: info.coverUrl,
-                    title: info.title.ar.isNotEmpty
-                        ? info.title.ar
-                        : info.title.en,
-                    bookId: info.id,
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          info.title.pick(language),
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        if (other.isNotEmpty &&
-                            other != info.title.pick(language))
-                          Text(
-                            other,
-                            key: Key('hadith-book-other-title-${book.id}'),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          [
-                            if (author.isNotEmpty) author,
-                            l10n.hadithCount(
-                              digits.format(info.hadithCount),
-                              info.hadithCount,
-                            ),
-                          ].join(' · '),
-                          key: Key('hadith-book-count-${book.id}'),
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        _StatusLine(book: book),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
+              if (grid)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(child: cover),
+                    const SizedBox(height: AppSpacing.sm),
+                    details,
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    cover,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: details),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               if (progress != null && progress.total > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
-                LinearProgressIndicator(value: progress.read / progress.total),
+                LinearProgressIndicator(
+                  value: progress.read / progress.total,
+                  minHeight: 6,
+                  borderRadius: AppRadii.smAll,
+                ),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   l10n.hadithReadProgress(
                     digits.format(progress.read),
@@ -423,8 +522,8 @@ class _Cover extends StatelessWidget {
     );
     return Container(
       key: const Key('hadith-book-cover'),
-      width: 60,
-      height: 80,
+      width: 72,
+      height: 96,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: color,

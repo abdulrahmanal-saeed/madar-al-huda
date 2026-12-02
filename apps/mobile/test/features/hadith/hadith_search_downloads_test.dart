@@ -40,7 +40,11 @@ Future<void> pumpHadith(
 /// Scrolls to [finder] first: on a small screen with large text it may be
 /// below the fold.
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  if (finder.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(finder, 160, scrollable: pageScrollable);
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
@@ -181,6 +185,7 @@ void main() {
       final packages = FakePackages(listed: [listing()]);
       await pumpHadith(tester, packages: packages);
       await open(tester);
+      expect(find.byKey(const Key('hadith-download-summary')), findsOneWidget);
       expect(find.textContaining('Download size: 2.0 MB'), findsOneWidget);
       expect(find.byKey(const Key('hadith-remove-test-book')), findsNothing);
       await tester.tap(find.byKey(const Key('hadith-install-test-book')));

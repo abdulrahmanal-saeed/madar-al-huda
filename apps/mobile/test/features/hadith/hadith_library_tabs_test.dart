@@ -233,6 +233,16 @@ void main() {
       expect(find.byKey(const Key('hadith-books-tab')), findsOneWidget);
     });
 
+    testWidgets('grid and list show the same published book', (tester) async {
+      await _pump(tester, online: _FakeOnline());
+      await tester.tap(find.text('Grid'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-book-nawawi-40')), findsOneWidget);
+      await tester.tap(find.text('List'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-book-nawawi-40')), findsOneWidget);
+    });
+
     testWidgets('Arabic: right to left, with Arabic tab names', (tester) async {
       await _pump(
         tester,

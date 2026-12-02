@@ -132,12 +132,26 @@ String todaysId() =>
 
 void main() {
   group('hadith of the day', () {
+    testWidgets('daily card saves a bookmark without opening the reader', (
+      tester,
+    ) async {
+      final progress = FakeProgressStore();
+      await pumpHadith(tester, progress: progress, location: AppRoutes.home);
+      final button = find.byKey(const Key('hadith-day-bookmark'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect((await progress.progress(todaysId())).bookmarked, isTrue);
+      expect(find.byKey(const Key('hadith-arabic')), findsNothing);
+    });
+
     testWidgets('shows a hadith from the installed books and opens it', (
       tester,
     ) async {
       await pumpHadith(tester, location: AppRoutes.home);
       expect(find.byKey(const Key('hadith-day')), findsOneWidget);
       expect(find.text('Hadith of the day'), findsOneWidget);
+      expect(find.text('Open the hadith'), findsOneWidget);
       final record = testRecords[todaysId()]!;
       expect(find.text(record.text.ar), findsWidgets);
       await tester.ensureVisible(find.byKey(const Key('hadith-day')));
@@ -192,6 +206,29 @@ void main() {
       expect(find.text('1 hadith to review today'), findsOneWidget);
     });
 
+    testWidgets('daily goal preference persists and counts todays reads', (
+      tester,
+    ) async {
+      final preferences = InMemoryKeyValueStore();
+      final progress = FakeProgressStore();
+      await progress.setRead(
+        'mh:two',
+        HadithReadStatus.read,
+        at: DateTime.now(),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(preferences),
+          hadithProgressStoreProvider.overrideWith((_) => progress),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(container.read(hadithGoalProvider), 5);
+      await container.read(hadithGoalProvider.notifier).set(3);
+      expect(preferences.getString(HadithGoalPreference.key), '3');
+      expect(await container.read(hadithDailyGoalCountProvider.future), 1);
+    });
+
     testWidgets('empty at first', (tester) async {
       await pumpHadith(tester);
       await tester.tap(find.byKey(const Key('hadith-open-learning')));
@@ -203,6 +240,7 @@ void main() {
       await pumpHadith(tester, progress: await store());
       await tester.tap(find.byKey(const Key('hadith-open-learning')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-learning-summary')), findsOneWidget);
       expect(find.text('I want to memorize'), findsOneWidget);
       expect(find.text('Memorizing now'), findsOneWidget);
       expect(find.text('Memorized'), findsOneWidget);

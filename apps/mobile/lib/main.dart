@@ -113,6 +113,8 @@ final Set<String> storageAllowList = {
   IqamaOverrides.key,
   HadithFavorites.key,
   HadithTextScale.key,
+  HadithGridPreference.key,
+  HadithGoalPreference.key,
   FiqhReadingController.key,
   ArticleReadingController.key,
   'quran.lastRead.v1',
