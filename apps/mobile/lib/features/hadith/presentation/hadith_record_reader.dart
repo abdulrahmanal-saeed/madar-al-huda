@@ -367,6 +367,35 @@ class _RecordBody extends ConsumerWidget {
     final translation = language == 'ar' ? '' : record.text.exactly(language);
     final title = record.title.pick(language);
     final narrator = record.narrator.pick(language);
+    String sourceName(String id) {
+      final source = record.sources.where((one) => one.id == id).firstOrNull;
+      final name = source?.name.pick(language) ?? '';
+      return name.isEmpty ? id : name;
+    }
+
+    Widget annotation(
+      String title,
+      String description,
+      List<HadithEditorialReference> references, {
+      String? sourceId,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: theme.textTheme.titleSmall),
+          if (description.isNotEmpty) SelectableText(description),
+          if (sourceId != null)
+            Text(sourceName(sourceId), style: theme.textTheme.bodySmall),
+          for (final r in references)
+            Text(
+              '${sourceName(r.sourceId)} · ${r.citation}',
+              style: theme.textTheme.bodySmall,
+            ),
+        ],
+      ),
+    );
+
     final credits = hadithCreditLines(
       record,
       language,
@@ -464,6 +493,32 @@ class _RecordBody extends ConsumerWidget {
                         ),
                       ),
                   ],
+                  if (record.editorial.warnings.isNotEmpty)
+                    _section(
+                      context,
+                      l10n.hadithEditorialWarnings,
+                      Icons.warning_amber_rounded,
+                      Column(
+                        key: const Key('hadith-editorial-warnings'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final w in record.editorial.warnings)
+                            annotation(
+                              switch (w.type) {
+                                'disputed_authenticity' =>
+                                  l10n.hadithWarningDisputedAuthenticity,
+                                'attribution_discrepancy' =>
+                                  l10n.hadithWarningAttribution,
+                                'translation_discrepancy' =>
+                                  l10n.hadithWarningTranslation,
+                                _ => l10n.hadithWarningQudsi,
+                              },
+                              w.note.pick(language),
+                              w.references,
+                            ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: AppSpacing.md),
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -503,6 +558,49 @@ class _RecordBody extends ConsumerWidget {
                     ),
                   ),
                   _Actions(record: record, number: number, credits: credits),
+                  if (record.editorial.narrators.isNotEmpty)
+                    _section(
+                      context,
+                      l10n.hadithEditorialNarrators,
+                      Icons.groups_outlined,
+                      Column(
+                        key: const Key('hadith-editorial-narrators'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final n in record.editorial.narrators)
+                            annotation(
+                              n.name.pick(language),
+                              [
+                                n.role == 'companion'
+                                    ? l10n.hadithNarratorCompanion
+                                    : l10n.hadithNarratorTransmitter,
+                                if (n.variantId case final variant?)
+                                  '${l10n.hadithNarrationVariant} · $variant',
+                              ].join(' · '),
+                              n.references,
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (record.editorial.glossary.isNotEmpty)
+                    _section(
+                      context,
+                      l10n.hadithEditorialGlossary,
+                      Icons.translate_outlined,
+                      Column(
+                        key: const Key('hadith-editorial-glossary'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final g in record.editorial.glossary)
+                            annotation(
+                              g.word,
+                              g.meaning.pick(language),
+                              g.references,
+                              sourceId: g.sourceId,
+                            ),
+                        ],
+                      ),
+                    ),
                   if (record.gradings.isNotEmpty)
                     _section(
                       context,

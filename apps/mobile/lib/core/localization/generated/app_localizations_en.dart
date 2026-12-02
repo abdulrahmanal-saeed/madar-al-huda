@@ -2746,4 +2746,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hadithWithdrawnReplaced =>
       'A corrected version is available to download.';
+
+  @override
+  String get hadithNarratorOnly => 'Narrator only';
+
+  @override
+  String get hadithEditorialNarrators => 'Editorial narrator attributions';
+
+  @override
+  String get hadithEditorialGlossary => 'Editorial glossary';
+
+  @override
+  String get hadithEditorialWarnings => 'Editorial warnings';
+
+  @override
+  String get hadithNarratorCompanion => 'Companion';
+
+  @override
+  String get hadithNarratorTransmitter => 'Subsequent transmitter';
+
+  @override
+  String get hadithNarrationVariant => 'Narration variant';
+
+  @override
+  String get hadithWarningDisputedAuthenticity => 'Disputed authenticity';
+
+  @override
+  String get hadithWarningAttribution => 'Attribution discrepancy';
+
+  @override
+  String get hadithWarningTranslation => 'Translation discrepancy';
+
+  @override
+  String get hadithWarningQudsi =>
+      'Classification as Hadith Qudsi is unverified';
 }

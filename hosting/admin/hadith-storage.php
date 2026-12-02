@@ -349,6 +349,9 @@ function hadithTransition(PDO $db, array $user, string $kind, string $id, string
                 if ($status !== 'approved' || $item['approved_hash'] !== $item['content_hash']) {
                     throw new InvalidArgumentException('Only the approved revision can be published');
                 }
+                if ($kind === 'hadith' && !hadithEditorialReady($db, $id, $revision, hadithEditorialBlockers($db, $id))) {
+                    throw new InvalidArgumentException('Record a scholarly publication readiness decision for the current material issues first');
+                }
                 $errors = hadithPublishErrors($kind, $body, hadithLookup($db));
                 if ($errors !== []) throw new InvalidArgumentException('Cannot publish: ' . implode('; ', array_slice($errors, 0, 8)));
                 $set('published', ['published_revision' => $revision]);
@@ -416,14 +419,11 @@ function hadithMatchesAdvanced(array $body, array $f): bool
 {
     $has = static fn (mixed $v): bool => is_array($v) ? trim(implode('', array_filter($v, 'is_scalar'))) !== '' : trim((string) $v) !== '';
     if (isset($f['narrator'])) {
-        $needle = mb_strtolower($f['narrator']);
-        $n = $body['narrator'] ?? [];
-        $hay = mb_strtolower(implode(' ', [(string) ($n['id'] ?? ''), (string) ($n['ar'] ?? ''), (string) ($n['en'] ?? '')]));
-        if (!str_contains($hay, $needle)) return false;
+        if (!str_contains(hadithEditorialTermKey(hadithEditorialNarratorText($body)), hadithEditorialTermKey($f['narrator']))) return false;
     }
     if (isset($f['source']) && !in_array($f['source'], array_values($body['sources'] ?? []), true)) {
         $items = array_merge($body['benefits'] ?? [], $body['words'] ?? [], $body['gradings'] ?? []);
-        if (!in_array($f['source'], array_column($items, 'sourceId'), true)) return false;
+        if (!in_array($f['source'], [...array_column($items, 'sourceId'), ...hadithEditorialSources($body)], true)) return false;
     }
     if (isset($f['topic']) && !in_array($f['topic'], $body['topics'] ?? [], true)) return false;
     if (isset($f['chapter']) && !in_array($f['chapter'], array_column($body['entries'] ?? [], 'chapterId'), true)) return false;

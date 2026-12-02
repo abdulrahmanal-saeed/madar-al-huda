@@ -468,6 +468,17 @@ final class HadithPackage {
           : _map(row['narrator'], '$where.narrator');
       final topicIds = row['topics'] ?? const [];
       if (topicIds is! List) _fail('$where.topics: list');
+      final HadithEditorial editorial;
+      try {
+        editorial = HadithEditorial.fromJson(row);
+      } on FormatException catch (error) {
+        _fail('$where: ${error.message}');
+      }
+      for (final id in editorial.sourceIds) {
+        if (!sources.containsKey(id)) {
+          _fail('$where: unknown editorial source "$id"');
+        }
+      }
       hadiths[stableId] = HadithRecord(
         stableId: stableId,
         packageId: id,
@@ -484,6 +495,7 @@ final class HadithPackage {
         isnad: _string(row['isnad'], '$where.isnad'),
         explanation: _text(row['explanation'], '$where.explanation'),
         editorNote: _text(row['editorNote'], '$where.editorNote'),
+        editorial: editorial,
         takhrij: _text(row['takhrij'], '$where.takhrij'),
         textSourceId: sourceRef(rowSources['text'], '$where.sources.text'),
         translationSourceId: sourceRef(
@@ -696,6 +708,7 @@ final class HadithPackage {
       for (final g in record.gradings) g.sourceId,
       for (final b in record.benefits) b.sourceId,
       for (final w in record.words) w.sourceId,
+      ...record.editorial.sourceIds,
     }..remove('');
     final topicById = {for (final t in topics) t.id: t};
     return HadithRecord(
@@ -711,6 +724,7 @@ final class HadithPackage {
       isnad: record.isnad,
       explanation: record.explanation,
       editorNote: record.editorNote,
+      editorial: record.editorial,
       takhrij: record.takhrij,
       textSourceId: record.textSourceId,
       translationSourceId: record.translationSourceId,

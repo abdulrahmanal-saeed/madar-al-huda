@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/hadith-package.php';
+require_once __DIR__ . '/hadith-feed.php';
+require_once __DIR__ . '/hadith-review-query.php';
 
 /*
  * What stage each book's content is at, kept apart on purpose (dashboard and reports):
@@ -21,7 +22,6 @@ require_once __DIR__ . '/hadith-package.php';
 function hadithPipeline(PDO $db): array
 {
     hadithPackageMigrate($db);
-    hadithReviewMigrate($db);
     $per = static function (string $sql) use ($db): array {
         $out = [];
         foreach ($db->query($sql)->fetchAll(PDO::FETCH_ASSOC) as $row) $out[(string) $row['book_id']][(string) $row['k']] = (int) $row['n'];
@@ -32,13 +32,7 @@ function hadithPipeline(PDO $db): array
     $published = $per("SELECT e.book_id AS book_id, 'published' AS k, COUNT(DISTINCT e.stable_id) AS n FROM hadith_entry_index e
         JOIN hadith_items i ON i.kind = 'hadith' AND i.id = e.stable_id WHERE i.published_revision IS NOT NULL GROUP BY e.book_id");
     $imported = $per("SELECT e.book_id AS book_id, 'n' AS k, COUNT(DISTINCT e.stable_id) AS n FROM hadith_entry_index e GROUP BY e.book_id");
-    $observations = $per("SELECT e.book_id AS book_id, 'reviews' AS k, COUNT(*) AS n FROM hadith_reviews r
-        JOIN (SELECT DISTINCT book_id, stable_id FROM hadith_entry_index) e ON e.stable_id = r.hadith_id GROUP BY e.book_id");
-    $observedHadiths = $per("SELECT e.book_id AS book_id, 'n' AS k, COUNT(DISTINCT r.hadith_id) AS n FROM hadith_reviews r
-        JOIN (SELECT DISTINCT book_id, stable_id FROM hadith_entry_index) e ON e.stable_id = r.hadith_id GROUP BY e.book_id");
-    $reviewed = $per("SELECT e.book_id AS book_id, 'n' AS k, COUNT(DISTINCT r.hadith_id) AS n FROM hadith_reviews r
-        JOIN (SELECT DISTINCT book_id, stable_id FROM hadith_entry_index) e ON e.stable_id = r.hadith_id
-        WHERE r.status IN ('approved','resolved') AND r.target_current = 1 GROUP BY e.book_id");
+    $reviewStats = hadithEditorialPipelineStats($db);
     hadithPublishedSync($db);
     $blocked = $per("SELECT e.book_id AS book_id, 'n' AS k, COUNT(DISTINCT e.stable_id) AS n FROM hadith_published_entries e JOIN hadith_published_index p ON p.stable_id = e.stable_id
         WHERE p.eligible = 0 GROUP BY e.book_id");
@@ -66,7 +60,7 @@ function hadithPipeline(PDO $db): array
         $latest = $packages[$id]['latest'] ?? null;
         $line = ['id' => $id, 'title' => $title, 'bookStatus' => $row['status'], 'bookPublished' => $isPublished,
             'imported' => $imported[$id]['n'] ?? 0, 'drafts' => $status['draft'] ?? 0, 'inReview' => $status['pending_review'] ?? 0, 'approved' => $status['approved'] ?? 0,
-            'published' => $pub, 'observations' => $observations[$id]['reviews'] ?? 0, 'observedHadiths' => $observedHadiths[$id]['n'] ?? 0, 'reviewed' => $reviewed[$id]['n'] ?? 0,
+            'published' => $pub, 'observations' => (int) ($reviewStats[$id]['observations'] ?? 0), 'observedHadiths' => (int) ($reviewStats[$id]['observed'] ?? 0), 'reviewed' => (int) ($reviewStats[$id]['reviewed'] ?? 0),
             'package' => $latest, 'invalidPackages' => $packages[$id]['invalid'] ?? 0, 'rightsBlocked' => $blocked[$id]['n'] ?? 0];
         $books[] = $line;
         foreach (['imported', 'drafts', 'inReview', 'approved', 'published', 'observations', 'reviewed'] as $k) $totals[$k] += $line[$k];

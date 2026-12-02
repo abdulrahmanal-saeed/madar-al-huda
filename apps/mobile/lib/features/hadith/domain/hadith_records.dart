@@ -325,6 +325,181 @@ final class HadithRelationship {
   final int revision;
 }
 
+typedef HadithEditorialReference = ({String sourceId, String citation});
+typedef HadithEditorialNarrator = ({
+  String id,
+  LocalizedText name,
+  String role,
+  String? variantId,
+  List<HadithEditorialReference> references,
+});
+typedef HadithGlossaryTerm = ({
+  String id,
+  String word,
+  LocalizedText meaning,
+  String sourceId,
+  List<HadithEditorialReference> references,
+});
+typedef HadithEditorialWarning = ({
+  String id,
+  String type,
+  LocalizedText note,
+  List<HadithEditorialReference> references,
+});
+
+/// Reviewed annotations carried only by published records and packages.
+final class HadithEditorial {
+  const HadithEditorial({
+    this.narrators = const [],
+    this.glossary = const [],
+    this.warnings = const [],
+  });
+
+  final List<HadithEditorialNarrator> narrators;
+  final List<HadithGlossaryTerm> glossary;
+  final List<HadithEditorialWarning> warnings;
+
+  Iterable<String> get sourceIds sync* {
+    for (final item in narrators) {
+      yield* item.references.map((r) => r.sourceId);
+    }
+    for (final item in glossary) {
+      yield item.sourceId;
+      yield* item.references.map((r) => r.sourceId);
+    }
+    for (final item in warnings) {
+      yield* item.references.map((r) => r.sourceId);
+    }
+  }
+
+  factory HadithEditorial.fromJson(Map<String, Object?> json) {
+    String text(Object? value) {
+      if (value is! String || value.trim().isEmpty) {
+        throw const FormatException('Missing editorial text');
+      }
+      return value;
+    }
+
+    LocalizedText pair(Object? value) {
+      if (value is! Map<Object?, Object?>) {
+        throw const FormatException('Missing editorial translation');
+      }
+      return LocalizedText(ar: text(value['ar']), en: text(value['en']));
+    }
+
+    List<Map<Object?, Object?>> rows(Object? value) {
+      if (value == null) return const [];
+      if (value is! List ||
+          value.length > 100 ||
+          value.any((row) => row is! Map<Object?, Object?>)) {
+        throw const FormatException('Invalid editorial list');
+      }
+      return value.cast<Map<Object?, Object?>>();
+    }
+
+    List<HadithEditorialReference> references(Object? value) {
+      final items = rows(value);
+      if (items.isEmpty || items.length > 20) {
+        throw const FormatException(
+          'Missing or excessive editorial references',
+        );
+      }
+      return [
+        for (final row in items)
+          (sourceId: text(row['sourceId']), citation: text(row['citation'])),
+      ];
+    }
+
+    String oneOf(Object? value, Set<String> allowed) {
+      if (value is! String || !allowed.contains(value)) {
+        throw const FormatException('Unknown editorial role or warning');
+      }
+      return value;
+    }
+
+    return HadithEditorial(
+      narrators: [
+        for (final row in rows(json['editorialNarrators']))
+          (
+            id: text(row['id']),
+            name: pair(row['name']),
+            role: oneOf(row['role'], const {'companion', 'transmitter'}),
+            variantId: row['variantId'] == null ? null : text(row['variantId']),
+            references: references(row['sourceReferences']),
+          ),
+      ],
+      glossary: [
+        for (final row in rows(json['editorialGlossary']))
+          (
+            id: text(row['id']),
+            word: text(row['word']),
+            meaning: pair(row['meaning']),
+            sourceId: text(row['sourceId']),
+            references: references(row['references']),
+          ),
+      ],
+      warnings: [
+        for (final row in rows(json['editorialWarnings']))
+          (
+            id: text(row['id']),
+            type: oneOf(row['type'], const {
+              'disputed_authenticity',
+              'attribution_discrepancy',
+              'translation_discrepancy',
+              'qudsi_classification_unverified',
+            }),
+            note: pair(row['note']),
+            references: references(row['references']),
+          ),
+      ],
+    );
+  }
+
+  Map<String, Object?> toJson() {
+    Map<String, String> pair(LocalizedText value) => {
+      'ar': value.ar,
+      'en': value.en,
+    };
+    List<Map<String, String>> refs(List<HadithEditorialReference> list) => [
+      for (final r in list) {'sourceId': r.sourceId, 'citation': r.citation},
+    ];
+    return {
+      if (narrators.isNotEmpty)
+        'editorialNarrators': [
+          for (final n in narrators)
+            {
+              'id': n.id,
+              'name': pair(n.name),
+              'role': n.role,
+              'variantId': n.variantId,
+              'sourceReferences': refs(n.references),
+            },
+        ],
+      if (glossary.isNotEmpty)
+        'editorialGlossary': [
+          for (final g in glossary)
+            {
+              'id': g.id,
+              'word': g.word,
+              'meaning': pair(g.meaning),
+              'sourceId': g.sourceId,
+              'references': refs(g.references),
+            },
+        ],
+      if (warnings.isNotEmpty)
+        'editorialWarnings': [
+          for (final w in warnings)
+            {
+              'id': w.id,
+              'type': w.type,
+              'note': pair(w.note),
+              'references': refs(w.references),
+            },
+        ],
+    };
+  }
+}
+
 /// A complete hadith record from an installed package.
 final class HadithRecord {
   const HadithRecord({
@@ -340,6 +515,7 @@ final class HadithRecord {
     this.isnad = '',
     this.explanation = LocalizedText.empty,
     this.editorNote = LocalizedText.empty,
+    this.editorial = const HadithEditorial(),
     this.takhrij = LocalizedText.empty,
     this.textSourceId = '',
     this.translationSourceId = '',
@@ -370,6 +546,7 @@ final class HadithRecord {
 
   /// A note written by the Madar team, kept apart from imported text.
   final LocalizedText editorNote;
+  final HadithEditorial editorial;
 
   /// Takhrij wording such as «متفق عليه»; never a grade.
   final LocalizedText takhrij;
@@ -402,6 +579,7 @@ final class HadithQuery {
     this.offset = 0,
     this.limit = 20,
     this.gradeTone,
+    this.narratorOnly = false,
   });
 
   final String text;
@@ -411,6 +589,7 @@ final class HadithQuery {
 
   /// Optional filter by grade tone name (`authentic`, `good`, `weak`, `neutral`).
   final String? gradeTone;
+  final bool narratorOnly;
 }
 
 final class HadithSearchHit {

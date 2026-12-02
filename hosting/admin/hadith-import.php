@@ -30,6 +30,11 @@ function hadithImportContract(): array
             'explanation', 'editorNote', 'takhrij', 'sources{text,translation,explanation}', 'sourceVersion', 'references[]',
             'gradings[{grade, scholar, reference, notes, reviewedAt, sourceId}]', 'benefits[]', 'words[]', 'topics[ids]',
             'entries[{bookId, chapterId, number, order, edition, text}]'],
+        'editorialMetadata' => [
+            'fields' => HADITH_EDITORIAL_FIELDS,
+            'workflow' => 'Use the human dashboard Editorial metadata tab to preview and save drafts. Private reviews and readiness are not publication fields.',
+            'notes' => 'editorNote remains an independent bilingual revision field with the import behavior below.',
+        ],
         'bookFields' => ['id', 'slug', 'title', 'author', 'description', 'edition', 'coverUrl', 'sortOrder', 'expectedCount', 'visibility'],
         'chapterFields' => ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder', 'quranRefs[{surah, from, to}]'],
         'topicFields' => ['id', 'parentId', 'title', 'sortOrder'],
@@ -63,6 +68,9 @@ function hadithImportItems(array $payload): array
             || !in_array($row['kind'] ?? '', HADITH_IMPORT_KINDS, true) || !is_array($row['record'] ?? null)
             || !in_array($row['operation'] ?? '', ['create', 'update', 'upsert'], true)) {
             throw new InvalidArgumentException('Invalid ' . $where . ' (kind, operation and record are required; sources are not importable)');
+        }
+        if ($row['kind'] === 'hadith' && hadithEditorialFields($row['record']) !== []) {
+            throw new InvalidArgumentException('Structured editorial metadata uses the dashboard editorial preview, not source import');
         }
         $expected = $row['expectedRevision'] ?? null;
         if ($expected !== null && (!is_int($expected) || $expected < 0)) throw new InvalidArgumentException('Invalid expectedRevision at ' . $where);

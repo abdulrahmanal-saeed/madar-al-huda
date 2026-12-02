@@ -1146,3 +1146,41 @@ function hadithReviewOnSourceSaved(PDO $db, string $sourceId): void
 }
 
 require_once __DIR__ . '/hadith-review-query.php';
+
+/** New or changed high-priority scholarly issues invalidate a readiness decision. */
+function hadithEditorialBlockers(PDO $db, string $id): array
+{
+    if (!hadithReviewTablesReady($db)) return [];
+    $query = $db->prepare("SELECT id, review_revision, severity, issue_type, field_path, status FROM hadith_reviews
+        WHERE hadith_id = ? AND severity IN ('high', 'critical') AND issue_type <> 'style_improvement'
+          AND status IN ('draft', 'in_review', 'needs_changes', 'approved', 'stale') ORDER BY id");
+    $query->execute([$id]);
+    return $query->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function hadithEditorialReadinessHash(array $blockers): string
+{
+    return hadithHash($blockers);
+}
+
+function hadithEditorialReady(PDO $db, string $id, int $revision, array $blockers): bool
+{
+    if ($blockers === []) return true;
+    $query = $db->prepare("SELECT note FROM hadith_events WHERE kind = 'hadith' AND item_id = ? AND revision = ?
+        AND event = 'publication_ready' ORDER BY id DESC LIMIT 1");
+    $query->execute([$id, $revision]);
+    return str_starts_with((string) $query->fetchColumn(), hadithEditorialReadinessHash($blockers) . ' ');
+}
+
+function hadithEditorialRecordReadiness(PDO $db, array $user, string $id, int $revision, string $expectedIssues, string $note): void
+{
+    hadithAssertHuman($user, HADITH_ROLES_REVIEW);
+    if (trim($note) === '' || mb_strlen($note) > 900) throw new InvalidArgumentException('A scholarly readiness rationale is required (maximum 900 characters)');
+    hadithTx($db, static function () use ($db, $user, $id, $revision, $expectedIssues, $note): void {
+        $item = hadithItem($db, 'hadith', $id);
+        if ($item === null || (int) $item['revision'] !== $revision) throw new RuntimeException('Hadith revision changed; reload the record');
+        $blockers = hadithEditorialBlockers($db, $id);
+        if ($blockers === [] || !hash_equals(hadithEditorialReadinessHash($blockers), $expectedIssues)) throw new RuntimeException('Editorial issues changed; reload and review them again');
+        hadithEvent($db, 'hadith', $id, $revision, 'publication_ready', hadithActor($user), $expectedIssues . ' ' . trim($note));
+    });
+}

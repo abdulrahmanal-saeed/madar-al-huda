@@ -2727,4 +2727,37 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithWithdrawnReplaced => 'نسخة مصحَّحة متاحة للتنزيل.';
+
+  @override
+  String get hadithNarratorOnly => 'الراوي فقط';
+
+  @override
+  String get hadithEditorialNarrators => 'نَسْب الروايات تحريريًا';
+
+  @override
+  String get hadithEditorialGlossary => 'المعجم التحريري';
+
+  @override
+  String get hadithEditorialWarnings => 'تنبيهات تحريرية';
+
+  @override
+  String get hadithNarratorCompanion => 'صحابي';
+
+  @override
+  String get hadithNarratorTransmitter => 'راوٍ من طبقة لاحقة';
+
+  @override
+  String get hadithNarrationVariant => 'طريق الرواية';
+
+  @override
+  String get hadithWarningDisputedAuthenticity => 'خلاف في صحة الحديث';
+
+  @override
+  String get hadithWarningAttribution => 'اختلاف في النسبة';
+
+  @override
+  String get hadithWarningTranslation => 'اختلاف في الترجمة';
+
+  @override
+  String get hadithWarningQudsi => 'لم يُتحقق من تصنيفه حديثًا قدسيًا';
 }

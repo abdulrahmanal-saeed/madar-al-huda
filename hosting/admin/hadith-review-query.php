@@ -366,3 +366,26 @@ function hadithReviewContract(): array
             'The confirmation is bound to this key, this payload and what the preview decided; it expires, and a changed hadith or review makes it stale. Sending the same batch again creates nothing twice.'],
     ];
 }
+
+/** Read-only glossary suggestions shown in the authenticated editorial dashboard. */
+function hadithEditorialGlossarySuggestions(PDO $db, string $id): array
+{
+    if (!hadithReviewTablesReady($db)) return [];
+    $q = $db->prepare("SELECT id, suggested_ar, suggested_en, rights_status, status FROM hadith_reviews
+        WHERE hadith_id = ? AND category = 'words' ORDER BY seq LIMIT 100");
+    $q->execute([$id]);
+    return $q->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** Review counts, separated from public hadith records and package metadata. */
+function hadithEditorialPipelineStats(PDO $db): array
+{
+    hadithReviewMigrate($db);
+    $result = [];
+    $rows = $db->query("SELECT e.book_id, COUNT(*) AS observations, COUNT(DISTINCT r.hadith_id) AS observed,
+        COUNT(DISTINCT CASE WHEN r.status IN ('approved','resolved') AND r.target_current = 1 THEN r.hadith_id END) AS reviewed
+        FROM hadith_reviews r JOIN (SELECT DISTINCT book_id, stable_id FROM hadith_entry_index) e ON e.stable_id = r.hadith_id
+        GROUP BY e.book_id")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) $result[$row['book_id']] = $row;
+    return $result;
+}

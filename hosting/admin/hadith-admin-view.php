@@ -4,7 +4,7 @@ if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 hadithMigrate($db);
 $tabs = ['dashboard' => 'نظرة عامة', 'books' => 'الكتب والأبواب', 'hadiths' => 'الأحاديث', 'sources' => 'المصادر والتراخيص',
-    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'relationships' => 'العلاقات | Relationships', 'reviews' => 'المراجعات التحريرية | Editorial Reviews'];
+    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'relationships' => 'العلاقات | Relationships', 'reviews' => 'المراجعات التحريرية | Editorial Reviews', 'editorial' => 'بيانات تحريرية | Editorial metadata'];
 /** A bilingual text input pair for the structured editor. */
 $formPair = static function (string $name, string $label, array $value, bool $long = true): void {
     $field = static fn (string $lang, string $dir): string => '<label>' . e($label) . ' (' . strtoupper($lang) . ')'
@@ -287,6 +287,29 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     <h3>معاينة</h3>
     <div class="row"><div lang="ar" dir="rtl"><strong><?= e(hadithText($record['title'], 'ar')) ?></strong><p><?= e(hadithText($record['text'], 'ar')) ?></p><p><?= e(hadithText($record['explanation'], 'ar')) ?></p></div>
       <div lang="en" dir="ltr"><strong><?= e(hadithText($record['title'], 'en')) ?></strong><p><?= e(hadithText($record['text'], 'en')) ?></p><p><?= e(hadithText($record['explanation'], 'en')) ?></p></div></div>
+    <?php foreach (['ar' => 'ملاحظة تحريرية', 'en' => 'Editorial note'] as $lang => $heading): ?>
+      <?php if (hadithText($record['editorNote'], $lang) !== ''): ?><section lang="<?= e($lang) ?>" dir="<?= $lang === 'ar' ? 'rtl' : 'ltr' ?>"><h4><?= e($heading) ?></h4><p><?= e(hadithText($record['editorNote'], $lang)) ?></p></section><?php endif; ?>
+    <?php endforeach; ?>
+    <p><a href="<?= e($hLink(['tab' => 'editorial', 'id' => $selected['id']])) ?>">تحرير الرواة والمعجم والتنبيهات لهذا الحديث</a></p>
+    <?php
+    $issues = hadithEditorialBlockers($db, $selected['id']);
+    $ready = hadithEditorialReady($db, $selected['id'], (int) $selected['revision'], $issues);
+    ?>
+    <?php if ($issues): ?>
+      <h3>جاهزية النشر العلمي</h3>
+      <p><?= $ready ? 'سُجّل قرار الجاهزية لهذا الإصدار.' : 'قرار المراجع مطلوب قبل نشر هذا الإصدار.' ?></p>
+      <ul><?php foreach ($issues as $issue): ?>
+        <li><a href="<?= e($hLink(['tab' => 'reviews', 'review' => $issue['id']])) ?>"><bdi><?= e($issue['id']) ?></bdi></a> · <?= e($issue['severity'] . ' · ' . $issue['issue_type'] . ' · ' . $issue['field_path']) ?></li>
+      <?php endforeach; ?></ul>
+      <?php if ($canReview && !$ready): ?><form method="post">
+        <?php controls('hadith_editorial_ready'); ?>
+        <input type="hidden" name="id" value="<?= e($selected['id']) ?>"><input type="hidden" name="revision" value="<?= e($selected['revision']) ?>">
+        <input type="hidden" name="issues_hash" value="<?= e(hadithEditorialReadinessHash($issues)) ?>">
+        <label>حيثيات قرار الجاهزية<textarea name="note" maxlength="900" required></textarea></label>
+        <label><input type="checkbox" name="hadith_confirm" value="yes" required> راجعت الملاحظات المادية للإصدار الحالي</label>
+        <button>تسجيل قرار الجاهزية</button>
+      </form><?php endif; ?>
+    <?php endif; ?>
     <?php $blockers = hadithPublishErrors('hadith', $record, hadithLookup($db)); ?>
     <?php if ($blockers): ?><h3>ما يمنع النشر</h3><ul><?php foreach ($blockers as $b): ?><li><?= e($b) ?></li><?php endforeach; ?></ul><?php endif; ?>
     <h3>السجل والإصدارات</h3>
@@ -335,6 +358,8 @@ $record = $selected === null ? $templates['source'] : hadithLatestBody($db, 'sou
 </section>
 <?php else: ?><section class="panel"><p>تسجيل المصادر وتراخيصها للمالك والمراجع.</p></section><?php endif; ?>
 
+<?php elseif ($tab === 'editorial'): ?>
+<?php require __DIR__ . '/hadith-editorial-view.php'; ?>
 <?php elseif ($tab === 'import'): ?>
 <section class="panel">
   <h2>استيراد</h2>

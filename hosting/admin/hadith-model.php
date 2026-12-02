@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/hadith-editorial.php';
 
 require_once __DIR__ . '/hadith-quran.php';
 require_once __DIR__ . '/hisn-ids.php';
@@ -188,7 +189,8 @@ function hadithValidateHadith(array $body): array
     };
     $add(hadithKeysError($body, ['stableId', 'legacyId', 'title', 'text', 'intro', 'narrator', 'isnad', 'explanation',
         'editorNote', 'takhrij', 'sources', 'sourceVersion', 'references', 'gradings', 'benefits', 'words',
-        'topics', 'entries'], 'hadith'));
+        'topics', 'entries', ...HADITH_EDITORIAL_FIELDS], 'hadith'));
+    try { hadithEditorialNormalize($body); } catch (InvalidArgumentException $error) { $errors[] = $error->getMessage(); }
     if (($body['legacyId'] ?? null) !== null
         && (!is_string($body['legacyId']) || preg_match('/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/D', $body['legacyId']) !== 1)) {
         $errors[] = 'legacyId: invalid';
@@ -361,7 +363,7 @@ function hadithNormalize(string $kind, array $body): array
             'bookId' => $e['bookId'], 'chapterId' => $e['chapterId'] ?? null, 'number' => trim((string) $e['number']),
             'order' => (int) ($e['order'] ?? 0), 'edition' => (string) ($e['edition'] ?? ''),
             'text' => $bilingual($e['text'] ?? null)], $body['entries'] ?? []),
-    ];
+    ] + hadithEditorialNormalize($body);
 }
 
 /**
@@ -468,6 +470,7 @@ function hadithPublishErrors(string $kind, array $body, callable $lookup): array
                     $needSource($row['sourceId'] ?? null, $key . '[' . $i . ']');
                 }
             }
+            foreach (hadithEditorialSources($body) as $id) $needSource($id, 'editorial source');
             $hasReference = false;
             foreach ($body['references'] ?? [] as $ref) {
                 if (trim($ref['number'] . $ref['chapter'] . hadithText($ref['book'], 'ar') . hadithText($ref['book'], 'en')) !== '') {
