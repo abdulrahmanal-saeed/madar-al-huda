@@ -4,19 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_content_store.dart';
 import '../data/packages/hadith_package.dart';
 import '../data/packages/hadith_package_manager.dart';
-import '../domain/hadith_share.dart';
 import 'hadith_errors.dart';
-import 'hadith_ui.dart';
 
-/// Installs, updates and removes hadith books. The size is shown before a
-/// download; removing a book never touches favorites or progress.
-class HadithDownloadsScreen extends ConsumerWidget {
-  const HadithDownloadsScreen({super.key});
+/// The Download Center's controls for offline hadith books.
+class HadithBookDownloads extends ConsumerWidget {
+  const HadithBookDownloads({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,8 +63,10 @@ class HadithDownloadsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(subtitle, style: theme.textTheme.bodyMedium),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(subtitle, style: theme.textTheme.bodyMedium),
+              ],
               if (status != null && status.error == null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 LinearProgressIndicator(
@@ -127,101 +125,80 @@ class HadithDownloadsScreen extends ConsumerWidget {
     }
 
     final list = manifest.asData?.value;
-    final listed = {
-      for (final p in list?.packages ?? const <HadithManifestEntry>[]) p.id,
-    };
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.hadithDownloadsTitle)),
-      body: ResponsiveContent(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            Text(l10n.hadithDownloadsIntro, style: theme.textTheme.bodyMedium),
-            const SizedBox(height: AppSpacing.md),
-            HadithMetricPanel(
-              key: const Key('hadith-download-summary'),
-              metrics: [
-                (
-                  icon: Icons.library_books_outlined,
-                  value: digits('${installed.length}'),
-                  label: language == 'ar' ? 'حزم مثبتة' : 'Installed packages',
+    final listed = <String, HadithManifestEntry>{};
+    for (final entry in list?.packages ?? const <HadithManifestEntry>[]) {
+      if (entry.isDelta && installed[entry.id]?.version != entry.baseVersion) {
+        continue;
+      }
+      final previous = listed[entry.id];
+      if (previous == null ||
+          compareHadithVersions(previous.version, entry.version) < 0 ||
+          (previous.version == entry.version && entry.isDelta)) {
+        listed[entry.id] = entry;
+      }
+    }
+    return Column(
+      key: const Key('hadith-book-downloads'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final entry in listed.values)
+          tile(
+            id: entry.id,
+            title: entry.title.pick(language).isNotEmpty
+                ? entry.title.pick(language)
+                : entry.id,
+            subtitle: [
+              if (installed[entry.id] case final have?) ...[
+                l10n.hadithInstalledVersion(have.version),
+                if (compareHadithVersions(have.version, entry.version) < 0)
+                  l10n.hadithNewVersion(entry.version),
+              ],
+            ].join(' · '),
+            entry: entry,
+            list: list,
+          ),
+        // Installed books the server no longer lists stay usable.
+        for (final have in installed.values)
+          if (!listed.containsKey(have.id))
+            tile(
+              id: have.id,
+              title: have.title.pick(language).isNotEmpty
+                  ? have.title.pick(language)
+                  : have.id,
+              subtitle: l10n.hadithInstalledVersion(have.version),
+            ),
+        if (manifest.isLoading)
+          const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (manifest.hasError)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Column(
+              children: [
+                Text(
+                  l10n.hadithDownloadsOffline,
+                  key: const Key('hadith-downloads-offline'),
+                  textAlign: TextAlign.center,
                 ),
-                (
-                  icon: Icons.sd_storage_outlined,
-                  value: hadithByteSize(
-                    installed.values.fold<int>(0, (sum, p) => sum + p.bytes),
-                    language,
-                  ),
-                  label: language == 'ar' ? 'حجم الحزم' : 'Package size',
+                TextButton(
+                  onPressed: () => ref.invalidate(hadithManifestProvider),
+                  child: Text(l10n.readerRetry),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
-            for (final entry in list?.packages ?? const <HadithManifestEntry>[])
-              tile(
-                id: entry.id,
-                title: entry.title.pick(language).isNotEmpty
-                    ? entry.title.pick(language)
-                    : entry.id,
-                subtitle: [
-                  if (installed[entry.id] case final have?)
-                    l10n.hadithInstalledVersion(have.version),
-                  if (installed[entry.id] != null &&
-                      compareHadithVersions(
-                            installed[entry.id]!.version,
-                            entry.version,
-                          ) <
-                          0)
-                    l10n.hadithNewVersion(entry.version),
-                  l10n.hadithPackageSize(hadithByteSize(entry.bytes, language)),
-                ].join(' · '),
-                entry: entry,
-                list: list,
-              ),
-            // Installed books the server no longer lists stay usable.
-            for (final have in installed.values)
-              if (!listed.contains(have.id))
-                tile(
-                  id: have.id,
-                  title: have.title.pick(language).isNotEmpty
-                      ? have.title.pick(language)
-                      : have.id,
-                  subtitle: l10n.hadithInstalledVersion(have.version),
-                ),
-            if (manifest.isLoading)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.xl),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (manifest.hasError)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                child: Column(
-                  children: [
-                    Text(
-                      l10n.hadithDownloadsOffline,
-                      key: const Key('hadith-downloads-offline'),
-                      textAlign: TextAlign.center,
-                    ),
-                    TextButton(
-                      onPressed: () => ref.invalidate(hadithManifestProvider),
-                      child: Text(l10n.readerRetry),
-                    ),
-                  ],
-                ),
-              )
-            else if ((list?.packages.isEmpty ?? true) && installed.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                child: Text(
-                  l10n.hadithDownloadsEmpty,
-                  key: const Key('hadith-downloads-empty'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-          ],
-        ),
-      ),
+          )
+        else if (listed.isEmpty && installed.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Text(
+              l10n.hadithDownloadsEmpty,
+              key: const Key('hadith-downloads-empty'),
+              textAlign: TextAlign.center,
+            ),
+          ),
+      ],
     );
   }
 
@@ -250,7 +227,7 @@ class HadithDownloadsScreen extends ConsumerWidget {
         ],
       ),
     );
-    if (yes == true) {
+    if (yes == true && context.mounted) {
       await ref.read(hadithDownloadsProvider.notifier).remove(id);
     }
   }

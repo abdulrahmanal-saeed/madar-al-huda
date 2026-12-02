@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/collection_downloads.dart';
+import '../../../core/content/feature_preview.dart';
 import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -12,6 +13,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
+import '../../hadith/presentation/hadith_book_downloads.dart';
 import '../../learning/data/learning_catalog.dart';
 import '../../learning/data/learning_files.dart';
 import '../../learning/data/prophet_stories.dart';
@@ -230,6 +232,10 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                         ),
                       ),
                     ),
+                    if (managedReleaseEnabled) ...[
+                      heading(l10n.sectionHadithTitle),
+                      const HadithBookDownloads(),
+                    ],
                     for (final section in librarySections)
                       if (section.seasons.isNotEmpty) ...[
                         heading(
@@ -253,19 +259,10 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                       ],
                     heading(l10n.downloadsOnlineOnly),
                     Card(
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.cloud_outlined),
-                            title: Text(l10n.sectionTafsirTitle),
-                            subtitle: Text(l10n.downloadsOnlineOnlyBody),
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.cloud_outlined),
-                            title: Text(l10n.sectionHadithTitle),
-                            subtitle: Text(l10n.downloadsOnlineOnlyBody),
-                          ),
-                        ],
+                      child: ListTile(
+                        leading: const Icon(Icons.cloud_outlined),
+                        title: Text(l10n.sectionTafsirTitle),
+                        subtitle: Text(l10n.downloadsOnlineOnlyBody),
                       ),
                     ),
                   ],

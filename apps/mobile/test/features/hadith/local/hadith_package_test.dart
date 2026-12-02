@@ -59,6 +59,21 @@ void main() {
   });
 
   group('structure', () {
+    test('accepts server entry IDs built from a human-readable edition', () {
+      final entry = <String, Object?>{
+        'id': 'book-a:Test publisher: Collection name:1',
+        'hadithId': 'mh:a',
+        'bookId': 'book-a',
+        'number': '1',
+        'edition': 'Test publisher: Collection name',
+      };
+      final json = testPackage(hadiths: [testHadith('mh:a')], entries: [entry]);
+      expect(HadithPackage.parse(json).entries.single.id, entry['id']);
+
+      entry['id'] = 'book-a:Different collection:1';
+      rejects(json, 'entries[0].id: invalid id');
+    });
+
     test('a newer schema is refused, keeping what is installed', () {
       rejects(testPackage()..['schemaVersion'] = 2, 'newer than this app');
     });

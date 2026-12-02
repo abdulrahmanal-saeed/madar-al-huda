@@ -99,7 +99,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(l10n.downloadsOnlineOnlyBody), findsNWidgets(2));
+    expect(find.text(l10n.downloadsOnlineOnlyBody), findsOneWidget);
+    expect(find.byKey(const Key('hadith-book-downloads')), findsOneWidget);
     await tester.tap(find.text(l10n.downloadsRecitations).first);
     await tester.pumpAndSettle();
 

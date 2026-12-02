@@ -15,12 +15,13 @@ Future<void> pumpHadith(
   FakePackages? packages,
   List<Locale> locales = const [Locale('en', 'US')],
   Size size = phoneSize,
+  String initialLocation = AppRoutes.hadith,
 }) async {
   await pumpMadarApp(
     tester,
     size: size,
     deviceLocales: locales,
-    initialLocation: AppRoutes.hadith,
+    initialLocation: initialLocation,
     additionalOverrides: [
       hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
       hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
@@ -33,8 +34,10 @@ Future<void> pumpHadith(
       hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
     ],
   );
-  await tester.tap(find.byKey(const Key('hadith-tab-books')));
-  await tester.pumpAndSettle();
+  if (initialLocation == AppRoutes.hadith) {
+    await tester.tap(find.byKey(const Key('hadith-tab-books')));
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Scrolls to [finder] first: on a small screen with large text it may be
@@ -174,27 +177,50 @@ void main() {
   });
 
   group('downloads', () {
-    Future<void> open(WidgetTester tester) async {
-      await tester.tap(find.byKey(const Key('hadith-open-downloads')));
+    Future<void> open(WidgetTester tester, {bool arabic = false}) async {
+      final section = find.byKey(const Key('hadith-book-downloads'));
+      expect(section, findsNothing);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('downloads-tabs')),
+          matching: find.text(arabic ? 'المكتبة' : 'Library'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(section);
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows the size before downloading, then installs', (
-      tester,
-    ) async {
-      final packages = FakePackages(listed: [listing()]);
-      await pumpHadith(tester, packages: packages);
-      await open(tester);
-      expect(find.byKey(const Key('hadith-download-summary')), findsOneWidget);
-      expect(find.textContaining('Download size: 2.0 MB'), findsOneWidget);
-      expect(find.byKey(const Key('hadith-remove-test-book')), findsNothing);
-      await tester.tap(find.byKey(const Key('hadith-install-test-book')));
-      await tester.pumpAndSettle();
-      expect(packages.installs, ['test-book']);
-      expect(find.textContaining('Installed · version 1.0.0'), findsOneWidget);
-      expect(find.byKey(const Key('hadith-install-test-book')), findsNothing);
-      expect(find.byKey(const Key('hadith-remove-test-book')), findsOneWidget);
-    });
+    testWidgets(
+      'installs from the Download Center without showing package sizes',
+      (tester) async {
+        final packages = FakePackages(listed: [listing()]);
+        await pumpHadith(
+          tester,
+          packages: packages,
+          initialLocation: AppRoutes.downloads,
+        );
+        await open(tester);
+        expect(find.byKey(const Key('hadith-book-downloads')), findsOneWidget);
+        expect(find.textContaining('Download size'), findsNothing);
+        expect(find.byKey(const Key('hadith-remove-test-book')), findsNothing);
+        await tapVisible(
+          tester,
+          find.byKey(const Key('hadith-install-test-book')),
+        );
+        await tester.pumpAndSettle();
+        expect(packages.installs, ['test-book']);
+        expect(
+          find.textContaining('Installed · version 1.0.0'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('hadith-install-test-book')), findsNothing);
+        expect(
+          find.byKey(const Key('hadith-remove-test-book')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('offers an update when the server has a newer version', (
       tester,
@@ -203,30 +229,47 @@ void main() {
         listed: [listing(version: '1.1.0')],
         installed: {'test-book': '1.0.0'},
       );
-      await pumpHadith(tester, packages: packages);
+      await pumpHadith(
+        tester,
+        packages: packages,
+        initialLocation: AppRoutes.downloads,
+      );
       await open(tester);
-      expect(find.text('Update'), findsOneWidget);
+      expect(find.byKey(const Key('hadith-install-test-book')), findsOneWidget);
       expect(
         find.textContaining('New version 1.1.0 available'),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const Key('hadith-install-test-book')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('hadith-install-test-book')),
+      );
       await tester.pumpAndSettle();
       expect(packages.versions['test-book'], '1.1.0');
     });
 
     testWidgets('a failed download says so and can be retried', (tester) async {
       final packages = FakePackages(listed: [listing()], failInstall: true);
-      await pumpHadith(tester, packages: packages);
+      await pumpHadith(
+        tester,
+        packages: packages,
+        initialLocation: AppRoutes.downloads,
+      );
       await open(tester);
-      await tester.tap(find.byKey(const Key('hadith-install-test-book')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('hadith-install-test-book')),
+      );
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('hadith-download-error-test-book')),
         findsOneWidget,
       );
       packages.failInstall = false;
-      await tester.tap(find.byKey(const Key('hadith-install-test-book')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('hadith-install-test-book')),
+      );
       await tester.pumpAndSettle();
       expect(packages.installs, ['test-book']);
       expect(
@@ -244,9 +287,17 @@ void main() {
         listed: [listing()],
         installed: {'test-book': '1.0.0'},
       );
-      await pumpHadith(tester, packages: packages, progress: progress);
+      await pumpHadith(
+        tester,
+        packages: packages,
+        progress: progress,
+        initialLocation: AppRoutes.downloads,
+      );
       await open(tester);
-      await tester.tap(find.byKey(const Key('hadith-remove-test-book')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('hadith-remove-test-book')),
+      );
       await tester.pumpAndSettle();
       expect(
         find.textContaining('favorites and progress are kept'),
@@ -255,7 +306,10 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(packages.removals, isEmpty);
-      await tester.tap(find.byKey(const Key('hadith-remove-test-book')));
+      await tapVisible(
+        tester,
+        find.byKey(const Key('hadith-remove-test-book')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-remove-confirm')));
       await tester.pumpAndSettle();
@@ -266,26 +320,35 @@ void main() {
     testWidgets('says so when nothing is published or the list cannot load', (
       tester,
     ) async {
-      await pumpHadith(tester, packages: FakePackages());
+      await pumpHadith(
+        tester,
+        packages: FakePackages(),
+        initialLocation: AppRoutes.downloads,
+      );
       await open(tester);
       expect(find.byKey(const Key('hadith-downloads-empty')), findsOneWidget);
-      await tester.pageBack();
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
 
-      await pumpHadith(tester, packages: FakePackages(failList: true));
+      await pumpHadith(
+        tester,
+        packages: FakePackages(failList: true),
+        initialLocation: AppRoutes.downloads,
+      );
       await open(tester);
       expect(find.byKey(const Key('hadith-downloads-offline')), findsOneWidget);
     });
 
-    testWidgets('Arabic labels and digits', (tester) async {
+    testWidgets('Arabic labels without a download size', (tester) async {
       final packages = FakePackages(listed: [listing()]);
       await pumpHadith(
         tester,
         packages: packages,
         locales: const [Locale('ar', 'EG')],
+        initialLocation: AppRoutes.downloads,
       );
-      await open(tester);
-      expect(find.textContaining('حجم التنزيل: ٢٫٠ م.ب'), findsOneWidget);
+      await open(tester, arabic: true);
+      expect(find.textContaining('حجم التنزيل'), findsNothing);
       expect(find.text('تنزيل'), findsOneWidget);
     });
   });
@@ -306,14 +369,7 @@ void main() {
               installed: {'test-book': '0.9.0'},
             ),
           );
-          // Home, downloads, search, book, chapter list, reader.
-          await tapVisible(
-            tester,
-            find.byKey(const Key('hadith-open-downloads')),
-          );
-          await tester.pumpAndSettle();
-          await back(tester);
-          await tester.pumpAndSettle();
+          // Home, search, book, chapter list, reader.
           await openSearch(tester);
           await search(tester, 'text');
           await back(tester);
@@ -323,6 +379,10 @@ void main() {
             find.byKey(const Key('hadith-book-test-book')),
           );
           await tester.pumpAndSettle();
+          await tapVisible(
+            tester,
+            find.byKey(const Key('hadith-book-chapters')),
+          );
           await tapVisible(tester, find.byKey(const Key('hadith-chapter-ch1')));
           await tester.pumpAndSettle();
           await tapVisible(tester, find.byKey(const Key('hadith-entry-1')));
