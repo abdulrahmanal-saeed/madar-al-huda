@@ -2724,4 +2724,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithWithdrawnDismiss => 'إخفاء';
+
+  @override
+  String get hadithWithdrawnReplaced => 'نسخة مصحَّحة متاحة للتنزيل.';
 }

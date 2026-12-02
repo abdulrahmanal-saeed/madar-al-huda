@@ -17,7 +17,8 @@ import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
 import 'online/hadith_online_source.dart';
 import 'packages/hadith_package.dart';
-import 'packages/hadith_package_manager.dart' show compareHadithVersions;
+import 'packages/hadith_package_manager.dart'
+    show HadithWithdrawnBook, compareHadithVersions;
 
 // ---------------------------------------------------------------- content
 
@@ -312,8 +313,8 @@ abstract interface class HadithPackages {
   });
   Future<void> remove(String packageId);
 
-  /// Removes installed packages the server withdrew; returns their titles.
-  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest);
+  /// Removes installed package versions the server withdrew.
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(HadithManifest manifest);
 }
 
 final class DeviceHadithPackages implements HadithPackages {
@@ -339,7 +340,7 @@ final class DeviceHadithPackages implements HadithPackages {
   Future<void> remove(String packageId) => _local.packages.remove(packageId);
 
   @override
-  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest) =>
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(HadithManifest manifest) =>
       _local.packages.applyWithdrawals(manifest);
 }
 
@@ -380,16 +381,16 @@ final hadithManifestProvider = FutureProvider.autoDispose<HadithManifest>((
 
 /// Titles of books removed because the publisher withdrew them, until the
 /// reader dismisses the notice.
-class HadithWithdrawalNotice extends Notifier<List<LocalizedText>> {
+class HadithWithdrawalNotice extends Notifier<List<HadithWithdrawnBook>> {
   @override
-  List<LocalizedText> build() => const [];
+  List<HadithWithdrawnBook> build() => const [];
 
-  void add(List<LocalizedText> titles) => state = [...state, ...titles];
+  void add(List<HadithWithdrawnBook> books) => state = [...state, ...books];
   void dismiss() => state = const [];
 }
 
 final hadithWithdrawalNoticeProvider =
-    NotifierProvider<HadithWithdrawalNotice, List<LocalizedText>>(
+    NotifierProvider<HadithWithdrawalNotice, List<HadithWithdrawnBook>>(
       HadithWithdrawalNotice.new,
     );
 

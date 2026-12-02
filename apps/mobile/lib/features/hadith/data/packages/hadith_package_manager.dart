@@ -20,6 +20,20 @@ import '../../domain/hadith_records.dart';
 import '../local/hadith_content_store.dart';
 import 'hadith_package.dart';
 
+/// An installed book removed because the publisher withdrew its version.
+final class HadithWithdrawnBook {
+  const HadithWithdrawnBook({
+    required this.id,
+    required this.title,
+    this.replacement = false,
+  });
+  final String id;
+  final LocalizedText title;
+
+  /// A newer eligible version is listed and can be downloaded instead.
+  final bool replacement;
+}
+
 /// The bundled seed list, shipped with the app.
 const hadithBundledIndexAsset = 'assets/hadith/packages/index.json';
 
@@ -345,7 +359,8 @@ class HadithPackageManager {
 
   File get _withdrawnFile => File('${root.path}/withdrawn.json');
 
-  Future<Set<String>> _withdrawnIds() async {
+  /// Withdrawn package versions, as `id@version`.
+  Future<Set<String>> _withdrawnVersions() async {
     try {
       final data = jsonDecode(await _withdrawnFile.readAsString());
       return data is List ? {for (final id in data) '$id'} : {};
@@ -355,26 +370,38 @@ class HadithPackageManager {
   }
 
   /// The policy for content the publisher withdrew (a hadith unpublished, a
-  /// book hidden, a source that stopped allowing redistribution): the next
-  /// time the app reaches the server and the manifest names an installed
-  /// package as withdrawn, that package is removed from the device. Favorites,
-  /// progress and reading positions are kept (they live in `user.sqlite`).
-  /// A book the manifest lists again is cleared. Offline, nothing can be
-  /// known, so an installed book stays readable until the next check. Returns
-  /// the titles removed.
-  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest) async {
-    final withdrawn = await _withdrawnIds();
-    final listed = {for (final p in manifest.packages) p.id};
+  /// book hidden, a source that stopped allowing redistribution, a link or its
+  /// evidence no longer publishable). Withdrawal is by BOOK AND VERSION: when
+  /// the manifest names the installed version as withdrawn, that package is
+  /// removed from the device with its stored files, even if a newer eligible
+  /// version exists (it is then offered as the replacement). A different
+  /// installed version is left alone. Favorites, progress and reading
+  /// positions are kept (they live in `user.sqlite`). Offline nothing can be
+  /// known, so an installed book stays readable until the next check.
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(
+    HadithManifest manifest,
+  ) async {
+    final withdrawn = await _withdrawnVersions();
     final before = withdrawn.length;
-    withdrawn.removeAll(listed);
-    final removed = <LocalizedText>[];
+    withdrawn.removeAll({
+      for (final p in manifest.packages) '${p.id}@${p.version}',
+    });
+    final removed = <HadithWithdrawnBook>[];
     for (final item in manifest.withdrawn) {
-      if (listed.contains(item.id)) continue;
-      withdrawn.add(item.id);
+      withdrawn.add('${item.id}@${item.version}');
       final installed = await content.installed(item.id);
-      if (installed == null) continue;
+      if (installed == null ||
+          (item.version.isNotEmpty && installed.version != item.version)) {
+        continue;
+      }
       await remove(item.id);
-      removed.add(installed.title);
+      removed.add(
+        HadithWithdrawnBook(
+          id: item.id,
+          title: installed.title,
+          replacement: manifest.packages.any((p) => p.id == item.id),
+        ),
+      );
     }
     if (withdrawn.length != before || removed.isNotEmpty) {
       try {
@@ -422,7 +449,7 @@ class HadithPackageManager {
     if (index is! Map || index['schemaVersion'] != 1) return;
     final packages = index['packages'];
     if (packages is! List) return;
-    final withdrawn = await _withdrawnIds();
+    final withdrawn = await _withdrawnVersions();
     for (final item in packages) {
       if (item is! Map) continue;
       final file = item['file'];
@@ -430,7 +457,7 @@ class HadithPackageManager {
       final id = item['id'];
       final version = item['version'];
       if (file is! String || sha is! String || id is! String) continue;
-      if (version is! String || withdrawn.contains(id)) continue;
+      if (version is! String || withdrawn.contains('$id@$version')) continue;
       final installed = await content.installed(id);
       if (installed != null &&
           (compareHadithVersions(installed.version, version) >= 0 ||

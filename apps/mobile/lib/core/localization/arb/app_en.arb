@@ -2074,5 +2074,7 @@
   "hadithWithdrawnNotice": "“{titles}” was withdrawn by the publisher and removed from this device. Your favorites and progress are kept.",
   "@hadithWithdrawnNotice": {"description": "Notice when an installed book was withdrawn.", "placeholders": {"titles": {"type": "String"}}},
   "hadithWithdrawnDismiss": "Dismiss",
-  "@hadithWithdrawnDismiss": {"description": "Dismiss the withdrawal notice."}
+  "@hadithWithdrawnDismiss": {"description": "Dismiss the withdrawal notice."},
+  "hadithWithdrawnReplaced": "A corrected version is available to download.",
+  "@hadithWithdrawnReplaced": {"description": "Added to the withdrawal notice when a replacement package is listed."}
 }

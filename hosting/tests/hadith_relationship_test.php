@@ -15,7 +15,7 @@ $call = static fn (string $tool, array $args = []): array => hadithAgentCall($db
 $db->exec('CREATE TABLE library (id INTEGER PRIMARY KEY, draft TEXT NOT NULL, revision INTEGER NOT NULL, published TEXT)');
 $title = static fn (string $ar, string $en): array => ['ar' => $ar, 'en' => $en];
 $published = ['adhkar' => ['daily' => ['entries' => [['id' => 'morning-1', 'title' => $title('ذكر الصباح', 'Morning')]]], 'merits' => [['id' => 'merit-1', 'title' => $title('فضل', 'Merit')]],
-        'hisn' => ['topics' => [['title' => $title('حصن', 'Hisn')]]]],
+        'hisn' => ['topics' => [['id' => 'daily', 'title' => $title('حصن', 'Hisn')]]]],
     'library' => ['articles' => [['id' => 'article-1', 'title' => $title('مقال', 'Article')]], 'names' => [['id' => 'name-1', 'title' => $title('الرحمن', 'The Merciful')]],
         'lessons' => [['id' => 'lesson-1', 'title' => $title('درس', 'Lesson'), 'questions' => [['q' => 'x']]], ['id' => 'lesson-2', 'title' => $title('درس بلا اختبار', 'Lesson without quiz'), 'questions' => []]]],
     'appearance' => ['sections' => [
@@ -54,7 +54,7 @@ $bad($rel(['targetType' => 'video']), 'targetType');
 $bad($rel(['relationType' => 'similar_wording']), 'relationType');
 $bad($rel(['relationType' => 'exact_narration']), 'links a narration');
 $bad($rel(['relationType' => 'excerpt', 'targetType' => 'lesson', 'targetId' => 'lesson-1']), 'links a narration');
-foreach (['adhkar' => 'morning-1', 'hisn' => '0', 'merit' => 'merit-1', 'hadith' => 'mh:rel-2'] as $narrated => $narratedId) {
+foreach (['adhkar' => 'morning-1', 'hisn' => 'daily', 'merit' => 'merit-1', 'hadith' => 'mh:rel-2'] as $narrated => $narratedId) {
     foreach (['exact_narration', 'excerpt', 'related_narration'] as $narration) {
         hcheck(hadithRelationshipValidate($withId($rel(['targetType' => $narrated, 'targetId' => $narratedId, 'relationType' => $narration]))) === [], $narration . ' is allowed for ' . $narrated);
     }
@@ -78,7 +78,7 @@ $bad($rel(['targetType' => 'tafsir', 'targetId' => 'ar-tafsir-made-up:2:255', 'r
 // 2. Targets are resolved before a draft is saved: a broken link is never stored.
 $save = static fn (array $record): array => hadithSave($db, 'relationship', $withId($record), 0, 'user:1');
 foreach ([['article', 'article-1'], ['article', 'article-draft'], ['lesson', 'lesson-1'], ['quiz', 'lesson-1'], ['name_of_allah', 'name-1'], ['adhkar', 'morning-1'], ['merit', 'merit-1'],
-    ['hisn', '0'], ['seerah_episode', 'seerah/ep-1'], ['companion_story', 'sahaba/st-1'], ['quran_verse', '2:255'], ['tafsir', 'ar-tafsir-ibn-kathir:2:255'], ['hadith', 'mh:rel-2']] as [$type, $id]) {
+    ['hisn', 'daily'], ['seerah_episode', 'seerah/ep-1'], ['companion_story', 'sahaba/st-1'], ['quran_verse', '2:255'], ['tafsir', 'ar-tafsir-ibn-kathir:2:255'], ['hadith', 'mh:rel-2']] as [$type, $id]) {
     $relation = $type === 'hadith' ? 'related_narration' : 'thematic';
     $saved = $save($rel(['targetType' => $type, 'targetId' => $id, 'relationType' => $relation]));
     hcheck($saved['created'] && $saved['revision'] === 1, 'saves a draft pointing at ' . $type);

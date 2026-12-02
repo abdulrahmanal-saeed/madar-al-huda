@@ -497,6 +497,9 @@ void main() {
   group('withdrawn content', () {
     HadithManifest manifest({
       bool listed = false,
+      String listedVersion = '1.0.1',
+      bool withdrawnToo = false,
+      String withdrawnVersion = '1.0.0',
       String reason = 'hadith_withdrawn',
     }) => HadithManifest.parse({
       'schemaVersion': 1,
@@ -505,7 +508,7 @@ void main() {
         if (listed)
           {
             'id': _id,
-            'version': '1.0.1',
+            'version': listedVersion,
             'bytes': 1000,
             'sha256': 'a' * 64,
             'url': '/p',
@@ -513,7 +516,8 @@ void main() {
           },
       ],
       'withdrawn': [
-        if (!listed) {'id': _id, 'version': '1.0.0', 'reason': reason},
+        if (!listed || withdrawnToo)
+          {'id': _id, 'version': withdrawnVersion, 'reason': reason},
       ],
     }, Uri.parse('https://packages.test/admin/'));
 
@@ -533,7 +537,8 @@ void main() {
         await user.setFavorite('mh:nawawi-5', value: true);
         await user.setReadingPosition(_id, 'mh:nawawi-7', entryId: '7');
         final removed = await m.applyWithdrawals(manifest());
-        expect(removed.single.en, 'Test package');
+        expect(removed.single.title.en, 'Test package');
+        expect(removed.single.replacement, isFalse);
         expect(await content.installed(_id), isNull);
         expect(await content.books(), isEmpty);
         expect(
@@ -545,6 +550,74 @@ void main() {
         expect((await user.readingPosition(_id))?.stableId, 'mh:nawawi-7');
       },
     );
+
+    test('an older installed version is removed even though a newer eligible one is listed; progress stays, the replacement installs', () async {
+      final v1 = publish('1.0.0', _package());
+      final m = manager();
+      await m.update(_entry(v1));
+      await user.setFavorite('mh:nawawi-5', value: true);
+      await user.setReadingPosition(_id, 'mh:nawawi-7', entryId: '7');
+      // The server lists 1.0.1 as the replacement and 1.0.0 as withdrawn.
+      final both = manifest(listed: true, withdrawnToo: true);
+      expect(both.packages.single.version, '1.0.1');
+      expect(both.withdrawn.single.version, '1.0.0');
+      final removed = await m.applyWithdrawals(both);
+      expect(removed.single.id, _id);
+      expect(removed.single.replacement, isTrue);
+      expect(await content.installed(_id), isNull);
+      expect(Directory('${folder.path}/packages/$_id').existsSync(), isFalse);
+      expect((await user.progress('mh:nawawi-5')).favorite, isTrue);
+      expect((await user.readingPosition(_id))?.stableId, 'mh:nawawi-7');
+      // The replacement is offered and installs over nothing; progress is still there.
+      final v2 = publish('1.0.1', _package(version: '1.0.1', count: 41));
+      await m.update(_entry(v2, version: '1.0.1', hadiths: 41));
+      expect((await content.installed(_id))?.version, '1.0.1');
+      expect(await content.hadithCountOf(_id), 41);
+      expect((await user.progress('mh:nawawi-5')).favorite, isTrue);
+    });
+
+    test(
+      'a withdrawn OLD version does not touch a newer installed one',
+      () async {
+        final v2 = publish('1.0.1', _package(version: '1.0.1'));
+        final m = manager();
+        await m.update(_entry(v2, version: '1.0.1'));
+        final removed = await m.applyWithdrawals(
+          manifest(listed: true, withdrawnToo: true),
+        );
+        expect(removed, isEmpty);
+        expect((await content.installed(_id))?.version, '1.0.1');
+        expect(await content.hadithCountOf(_id), 42);
+      },
+    );
+
+    test('a bundled version stays withdrawn; a different bundled version is not blocked', () async {
+      final bytes = gzipJson(_package());
+      final assets = _Assets({
+        'assets/hadith/packages/index.json': utf8.encode(
+          jsonEncode({
+            'schemaVersion': 1,
+            'packages': [
+              {
+                'id': _id,
+                'version': '1.0.0',
+                'file': 'n.pkg',
+                'sha256': sha256Hex(bytes),
+              },
+            ],
+          }),
+        ),
+        'assets/hadith/packages/n.pkg': bytes,
+      });
+      final m = manager();
+      await m.applyWithdrawals(manifest(listed: true, withdrawnToo: true));
+      await m.installBundled(assets);
+      expect(
+        await content.installed(_id),
+        isNull,
+        reason: '1.0.0 is withdrawn',
+      );
+    });
 
     test('offline nothing is removed (nothing can be known), and a book that is listed again is not', () async {
       final v1 = publish('1.0.0', _package());
@@ -588,7 +661,9 @@ void main() {
           isNull,
           reason: 'withdrawn stays withdrawn until the server lists it again',
         );
-        await m.applyWithdrawals(manifest(listed: true));
+        await m.applyWithdrawals(
+          manifest(listed: true, listedVersion: '1.0.0'),
+        );
         await m.installBundled(assets);
         expect(await content.hadithCountOf(_id), 42);
       },

@@ -2742,4 +2742,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hadithWithdrawnDismiss => 'Dismiss';
+
+  @override
+  String get hadithWithdrawnReplaced =>
+      'A corrected version is available to download.';
 }

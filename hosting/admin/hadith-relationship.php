@@ -63,7 +63,8 @@ function hadithRelationshipTargetId(string $type, mixed $id): ?string
             // `<section id>/<episode id>`.
             return preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\/[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D', $id) === 1 ? $id : null;
         case 'hisn':
-            return preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D', $id) === 1 ? $id : null;
+            // A topic's stable id (e.g. "daily", "hisn-1a2b3c4d5e"), never its position in the list.
+            return preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/D', $id) === 1 && !ctype_digit($id) ? $id : null;
         default:
             return preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]{0,95}$/D', $id) === 1 ? $id : null;
     }
@@ -159,7 +160,8 @@ function hadithRelationshipResolver(PDO $db): callable
             };
             foreach ($payload['adhkar']['daily']['entries'] ?? [] as $row) if (is_array($row) && is_string($row['id'] ?? null)) $out['adhkar'][$row['id']] = $label($row['title'] ?? null);
             foreach ($payload['adhkar']['merits'] ?? [] as $row) if (is_array($row) && is_string($row['id'] ?? null)) $out['merit'][$row['id']] = $label($row['title'] ?? null);
-            foreach ($payload['adhkar']['hisn']['topics'] ?? [] as $i => $row) if (is_array($row)) $out['hisn'][(string) ($row['id'] ?? $i)] = $label($row['title'] ?? null);
+            // A Hisn topic is identified by its stable id, never by its position in the list (see hisn-ids.php).
+            foreach ($payload['adhkar']['hisn']['topics'] ?? [] as $row) if (is_array($row) && ($topicId = hisnTopicId($row)) !== null) $out['hisn'][$topicId] = $label($row['title'] ?? null);
             foreach (['article' => ['articles', 'articles'], 'lesson' => ['lessons', 'lessons'], 'name_of_allah' => ['names', 'names']] as $type => [$key, $section]) {
                 if ($public && !$sectionVisible($section)) continue;
                 foreach ($payload['library'][$key] ?? [] as $row) {

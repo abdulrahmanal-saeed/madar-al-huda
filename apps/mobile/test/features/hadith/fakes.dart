@@ -7,6 +7,8 @@ import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_content_store.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
+import 'package:madar_al_huda/features/hadith/data/packages/hadith_package_manager.dart'
+    show HadithWithdrawnBook;
 import 'package:madar_al_huda/features/hadith/domain/hadith_grade.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_review.dart';
@@ -511,16 +513,23 @@ class FakePackages implements HadithPackages {
     versions[entry.id] = entry.version;
   }
 
-  /// Packages the pretend server withdrew; they are removed on the next check.
-  final withdrawn = <String>{};
-
   @override
-  Future<List<LocalizedText>> applyWithdrawals(HadithManifest manifest) async {
-    final removed = <LocalizedText>[];
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(
+    HadithManifest manifest,
+  ) async {
+    final removed = <HadithWithdrawnBook>[];
     for (final item in manifest.withdrawn) {
-      if (versions.remove(item.id) != null) {
+      // By book AND version: another installed version stays.
+      if (versions[item.id] == item.version) {
+        versions.remove(item.id);
         removals.add(item.id);
-        removed.add(const LocalizedText(ar: 'كتاب اختبار', en: 'Test Book'));
+        removed.add(
+          HadithWithdrawnBook(
+            id: item.id,
+            title: const LocalizedText(ar: 'كتاب اختبار', en: 'Test Book'),
+            replacement: manifest.packages.any((p) => p.id == item.id),
+          ),
+        );
       }
     }
     return removed;

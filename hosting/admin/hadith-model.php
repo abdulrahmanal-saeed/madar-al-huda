@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/hadith-quran.php';
+require_once __DIR__ . '/hisn-ids.php';
 require_once __DIR__ . '/hadith-relationship.php';
 
 /*

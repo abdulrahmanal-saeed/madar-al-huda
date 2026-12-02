@@ -792,5 +792,6 @@
   "hadithRelationEvidence": "الدليل: {text}",
   "hadithRelationNotOnDevice": "هذا المحتوى غير متاح على هذا الجهاز الآن.",
   "hadithWithdrawnNotice": "سُحب «{titles}» من قِبل الناشر وأُزيل من هذا الجهاز. تبقى مفضلتك وتقدمك كما هما.",
-  "hadithWithdrawnDismiss": "إخفاء"
+  "hadithWithdrawnDismiss": "إخفاء",
+  "hadithWithdrawnReplaced": "نسخة مصحَّحة متاحة للتنزيل."
 }

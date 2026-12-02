@@ -150,12 +150,11 @@ Future<bool> openHadithRelationTarget(
       if (entry == null) return false;
       await push(MeritDetailScreen(entry: entry));
     case HadithTargetType.hisn:
+      // By the topic's stable id, never by its place in the list: reordering,
+      // inserting or deleting topics cannot make a link open another topic.
       final catalog = await ref.read(adhkarCatalogProvider.future);
-      final index = int.tryParse(id);
-      if (index == null || index < 0 || index >= catalog.hisnTopics.length) {
-        return false;
-      }
-      await push(HisnScreen(catalog: catalog, initialTopic: index));
+      if (!catalog.hisnTopics.any((t) => t.id == id)) return false;
+      await push(HisnScreen(catalog: catalog, initialTopicId: id));
     case HadithTargetType.fiqhIssue:
       final catalog = await ref.read(fiqhCatalogProvider.future);
       final issue = catalog?.issues.where((i) => i['id'] == id).firstOrNull;

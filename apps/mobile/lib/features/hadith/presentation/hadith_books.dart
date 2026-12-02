@@ -108,9 +108,15 @@ class HadithBooksTab extends ConsumerWidget {
                       child: ListTile(
                         leading: const Icon(Icons.info_outline),
                         title: Text(
-                          l10n.hadithWithdrawnNotice(
-                            notice.map((t) => t.pick(language)).join('، '),
-                          ),
+                          [
+                            l10n.hadithWithdrawnNotice(
+                              notice
+                                  .map((b) => b.title.pick(language))
+                                  .join('، '),
+                            ),
+                            if (notice.any((b) => b.replacement))
+                              l10n.hadithWithdrawnReplaced,
+                          ].join(' '),
                         ),
                         trailing: TextButton(
                           onPressed: () => ref

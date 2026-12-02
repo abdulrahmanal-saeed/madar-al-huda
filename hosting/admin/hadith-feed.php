@@ -16,54 +16,80 @@ const HADITH_FEED_MAX_PAGE = 100;
 const HADITH_FEED_SYNC_BATCH = 1500;
 const HADITH_FEED_SCHEMA = 1;
 
+/** The derived tables of the online feed: a copy of the published revisions, always rebuildable from the records themselves. */
+const HADITH_FEED_TABLES = ['hadith_published_index', 'hadith_published_entries', 'hadith_feed_meta'];
+
+/**
+ * Makes sure the derived feed tables exist, with the columns this code reads. It trusts what is really in the database, never the migration
+ * record: if the tables were dropped (to rebuild the index) while migration 4 stays recorded, they are created again here and the next sync
+ * fills them. Cheap to call (one catalogue query when everything is there) and safe when several processes arrive together.
+ */
 function hadithFeedMigrate(PDO $db): void
 {
-    static $done = null;
-    $done ??= new WeakMap();
-    if (isset($done[$db])) return;
     hadithPackageMigrate($db);
-    $has = static fn (): bool => (bool) $db->query('SELECT 1 FROM hadith_migrations WHERE version = 4')->fetchColumn();
-    if (!$has()) {
-        $db->exec('BEGIN IMMEDIATE');
-        try {
-            if (!$has()) {
-                foreach ([
-                    'CREATE TABLE hadith_published_index(stable_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, legacy_id TEXT, title_ar TEXT NOT NULL, title_en TEXT NOT NULL,
-                        preview_ar TEXT NOT NULL, preview_en TEXT NOT NULL, norm TEXT NOT NULL, source_ids TEXT NOT NULL DEFAULT \'[]\', eligible INTEGER NOT NULL DEFAULT 0)',
-                    'CREATE TABLE hadith_feed_meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
-                    'CREATE TABLE hadith_published_entries(book_id TEXT NOT NULL, edition TEXT NOT NULL, number TEXT NOT NULL, stable_id TEXT NOT NULL, chapter_id TEXT,
-                        ord INTEGER NOT NULL, PRIMARY KEY(book_id, edition, number))',
-                    'CREATE INDEX hadith_published_entries_order ON hadith_published_entries(book_id, ord, number)',
-                    'CREATE INDEX hadith_published_entries_hadith ON hadith_published_entries(stable_id)',
-                    'CREATE INDEX hadith_published_entries_chapter ON hadith_published_entries(book_id, chapter_id, ord)',
-                ] as $statement) $db->exec($statement);
-                $db->prepare('INSERT INTO hadith_migrations(version, applied_at) VALUES (4, ?)')->execute([time()]);
+    $present = static fn (): array => $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('" . implode("','", HADITH_FEED_TABLES) . "')")->fetchAll(PDO::FETCH_COLUMN);
+    $columns = static fn (): array => array_column($db->query('PRAGMA table_info(hadith_published_index)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    $complete = static fn (): bool => count($present()) === count(HADITH_FEED_TABLES) && in_array('eligible', $columns(), true) && in_array('source_ids', $columns(), true);
+    if ($complete()) return;
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        if (!$complete()) {
+            $db->exec('CREATE TABLE IF NOT EXISTS hadith_published_index(stable_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, legacy_id TEXT, title_ar TEXT NOT NULL, title_en TEXT NOT NULL,
+                preview_ar TEXT NOT NULL, preview_en TEXT NOT NULL, norm TEXT NOT NULL, source_ids TEXT NOT NULL DEFAULT \'[]\', eligible INTEGER NOT NULL DEFAULT 0)');
+            $db->exec('CREATE TABLE IF NOT EXISTS hadith_feed_meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+            $db->exec('CREATE TABLE IF NOT EXISTS hadith_published_entries(book_id TEXT NOT NULL, edition TEXT NOT NULL, number TEXT NOT NULL, stable_id TEXT NOT NULL, chapter_id TEXT,
+                ord INTEGER NOT NULL, PRIMARY KEY(book_id, edition, number))');
+            if (!in_array('eligible', $columns(), true) || !in_array('source_ids', $columns(), true)) {
+                // An index made before eligibility existed: it is only a copy, so it is emptied and rebuilt rather than patched.
+                $db->exec('DROP TABLE hadith_published_index');
+                $db->exec('DROP TABLE IF EXISTS hadith_published_entries');
+                $db->exec('DELETE FROM hadith_feed_meta');
+                $db->exec('CREATE TABLE hadith_published_index(stable_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, legacy_id TEXT, title_ar TEXT NOT NULL, title_en TEXT NOT NULL,
+                    preview_ar TEXT NOT NULL, preview_en TEXT NOT NULL, norm TEXT NOT NULL, source_ids TEXT NOT NULL DEFAULT \'[]\', eligible INTEGER NOT NULL DEFAULT 0)');
+                $db->exec('CREATE TABLE hadith_published_entries(book_id TEXT NOT NULL, edition TEXT NOT NULL, number TEXT NOT NULL, stable_id TEXT NOT NULL, chapter_id TEXT,
+                    ord INTEGER NOT NULL, PRIMARY KEY(book_id, edition, number))');
             }
-            $db->exec('COMMIT');
-        } catch (Throwable $error) {
-            if ($db->inTransaction()) $db->exec('ROLLBACK');
-            throw $error;
+            $db->exec('CREATE INDEX IF NOT EXISTS hadith_published_entries_order ON hadith_published_entries(book_id, ord, number)');
+            $db->exec('CREATE INDEX IF NOT EXISTS hadith_published_entries_hadith ON hadith_published_entries(stable_id)');
+            $db->exec('CREATE INDEX IF NOT EXISTS hadith_published_entries_chapter ON hadith_published_entries(book_id, chapter_id, ord)');
+            // A rebuilt index starts empty: the rights fingerprint is cleared too so eligibility is worked out for every row.
+            $db->exec("DELETE FROM hadith_feed_meta WHERE k = 'rights'");
+            $db->exec('INSERT OR IGNORE INTO hadith_migrations(version, applied_at) VALUES (4, ' . time() . ')');
         }
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) $db->exec('ROLLBACK');
+        throw $error;
     }
-    // An index made before eligibility existed is rebuilt (it is only a copy of the published revisions).
-    $columns = array_column($db->query('PRAGMA table_info(hadith_published_index)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-    if (!in_array('eligible', $columns, true)) {
-        $db->exec('BEGIN IMMEDIATE');
-        try {
-            if (!in_array('eligible', array_column($db->query('PRAGMA table_info(hadith_published_index)')->fetchAll(PDO::FETCH_ASSOC), 'name'), true)) {
-                $db->exec("ALTER TABLE hadith_published_index ADD COLUMN source_ids TEXT NOT NULL DEFAULT '[]'");
-                $db->exec('ALTER TABLE hadith_published_index ADD COLUMN eligible INTEGER NOT NULL DEFAULT 0');
-                $db->exec('CREATE TABLE IF NOT EXISTS hadith_feed_meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
-                $db->exec('DELETE FROM hadith_published_index');
-                $db->exec('DELETE FROM hadith_published_entries');
-            }
-            $db->exec('COMMIT');
-        } catch (Throwable $error) {
-            if ($db->inTransaction()) $db->exec('ROLLBACK');
-            throw $error;
-        }
+}
+
+/**
+ * Recovery procedure for everything DERIVED from the records (the published index and the package membership tables): drops it, creates it
+ * again and fills it from the source of truth (the hadith revisions and the stored package files). Idempotent: it can be run at any time, any
+ * number of times, and a half-finished run is finished by the next one. It never touches a hadith, a revision, a review, a source or a package file.
+ *
+ * @return array{index: int, members: int, relationships: int}
+ */
+function hadithRebuildDerived(PDO $db): array
+{
+    hadithPackageMigrate($db);
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        foreach (HADITH_FEED_TABLES as $table) $db->exec('DROP TABLE IF EXISTS ' . $table);
+        $db->exec('DROP TABLE IF EXISTS hadith_package_members');
+        $db->exec('DROP TABLE IF EXISTS hadith_package_relationships');
+        $db->exec('UPDATE hadith_packages SET members_ready = 0, rels_ready = 0');
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) $db->exec('ROLLBACK');
+        throw $error;
     }
-    $done[$db] = true;
+    hadithFeedMigrate($db);
+    hadithPackageEnsureMembers($db);
+    hadithPublishedSync($db);
+    return ['index' => (int) $db->query('SELECT COUNT(*) FROM hadith_published_index')->fetchColumn(),
+        'members' => (int) $db->query('SELECT COUNT(*) FROM hadith_package_members')->fetchColumn(),
+        'relationships' => (int) $db->query('SELECT COUNT(*) FROM hadith_package_relationships')->fetchColumn()];
 }
 
 /** Search form of a text: no marks or tatweel, one form of alef, ya and ta marbuta, lower case, single spaces. */

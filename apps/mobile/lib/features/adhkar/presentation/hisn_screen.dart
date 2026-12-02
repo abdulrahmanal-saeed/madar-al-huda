@@ -11,13 +11,13 @@ import 'adhkar_widgets.dart';
 import 'dhikr_content.dart';
 
 class HisnScreen extends ConsumerStatefulWidget {
-  const HisnScreen({required this.catalog, this.initialTopic, super.key});
+  const HisnScreen({required this.catalog, this.initialTopicId, super.key});
 
   final AdhkarCatalog catalog;
 
-  /// The topic to open expanded and scrolled into view (its index in the
-  /// catalog), when the screen is reached from a link to that exact topic.
-  final int? initialTopic;
+  /// The topic to open expanded and scrolled into view (its stable id), when
+  /// the screen is reached from a link to that exact topic.
+  final String? initialTopicId;
 
   @override
   ConsumerState<HisnScreen> createState() => _HisnScreenState();
@@ -31,7 +31,7 @@ class _HisnScreenState extends ConsumerState<HisnScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialTopic != null) {
+    if (widget.initialTopicId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final context = _target.currentContext;
         if (context != null) {
@@ -115,8 +115,8 @@ class _HisnScreenState extends ConsumerState<HisnScreen> {
     }
 
     final tiles = <Widget>[];
-    for (final (index, topic) in catalog.hisnTopics.indexed) {
-      final isTarget = index == widget.initialTopic;
+    for (final topic in catalog.hisnTopics) {
+      final isTarget = topic.id != null && topic.id == widget.initialTopicId;
       final chapters = topic.chapters
           .where(
             (id) =>

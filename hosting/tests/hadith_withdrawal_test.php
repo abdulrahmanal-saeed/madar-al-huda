@@ -116,7 +116,7 @@ hcheck(hadithManifest($db)['withdrawn'][0]['reason'] === 'hadith_withdrawn', 'th
 $rebuilt = hadithBuildPackages($db, $reviewer);
 hcheck(count($rebuilt['built']) === 1 && $rebuilt['built'][0]['hadiths'] === 1, 'a controlled rebuild produces a package without it');
 $newVersion = $rebuilt['built'][0]['version'];
-hcheck(hadithManifest($db)['packages'][0]['version'] === $newVersion && hadithManifest($db)['withdrawn'] === [], 'the new package is listed and nothing is withdrawn');
+hcheck(hadithManifest($db)['packages'][0]['version'] === $newVersion && hadithManifest($db)['withdrawn'] === [['id' => 'wd-book', 'version' => $version, 'reason' => 'hadith_withdrawn']], 'the replacement is offered AND the old version is still reported as withdrawn (a device may hold it)');
 hcheck(hadithPackageRow($db, 'wd-book', $version) === null && hadithPackageRow($db, 'wd-book', $newVersion) !== null, 'the old file stays unreachable even by its exact address');
 $resp = hadithPackageResponse(hadithPackageRow($db, 'wd-book', $newVersion), null);
 hcheck(str_contains($resp['headers']['Cache-Control'], 'no-cache') && !str_contains($resp['headers']['Cache-Control'], 'immutable'), 'a downloadable package can be revoked, so caches must revalidate');
@@ -129,6 +129,69 @@ hcheck($paths()['listed'] === 0 && hadithManifest($db)['withdrawn'][0]['reason']
 
 hadithTransition($db, $reviewer, 'book', 'wd-book', 'archive', (int) hadithItem($db, 'book', 'wd-book')['revision'], 'withdrawn');
 hcheck(hadithFeedBooks($db)['books'] === [] && hadithFeedRecord($db, 'mh:wd-1') === null, 'an unpublished book serves nothing');
+
+// 4. VERSION-SPECIFIC: a newer eligible package does not hide a withdrawn older one, and every version is judged on its own.
+$ver = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+hadithMigrate($ver);
+$db = $ver;
+hadithSave($db, 'source', hsource('test-source', 'allowed', 'allowed'), 0, 'user:1');
+hadithSave($db, 'source', hsource('ev-source', 'allowed', 'allowed'), 0, 'user:1');
+hpublish($db, 'topic', ['id' => 'topic-1', 'title' => $title('موضوع', 'Topic'), 'sortOrder' => 1]);
+hpublish($db, 'book', hbook('ver-book', ['expectedCount' => 2]));
+$e = static fn (int $n): array => [['bookId' => 'ver-book', 'chapterId' => null, 'number' => (string) $n, 'order' => $n, 'edition' => '']];
+foreach ([1, 2] as $n) hpublish($db, 'hadith', hhadith("mh:ver-$n", ['title' => $title("عنوان $n", "Title $n"), 'text' => $title("نص $n", "Text $n"), 'entries' => $e($n)]));
+$db->exec('CREATE TABLE library (id INTEGER PRIMARY KEY, draft TEXT NOT NULL, revision INTEGER NOT NULL, published TEXT)');
+$setVer = static function (array $published, array $draft) use ($ver): void {
+    $ver->exec('DELETE FROM library');
+    $ver->prepare('INSERT INTO library(id, draft, revision, published) VALUES (1, ?, 1, ?)')->execute([json_encode($draft), json_encode($published)]);
+};
+$setVer($payload('Published title'), $payload('Published title'));
+$relOf = static fn (array $extra): string => (function () use ($db, $extra): string {
+    $r = $extra + ['sourceHadithId' => 'mh:ver-1', 'description' => ['ar' => 'وصف', 'en' => 'Description'], 'evidence' => [['sourceId' => 'test-source', 'reference' => 'Ref', 'note' => ['ar' => '', 'en' => '']]]];
+    $r['id'] = hadithRelationshipId($r['sourceHadithId'], $r['targetType'], $r['targetId'], $r['relationType']);
+    hpublish($db, 'relationship', $r);
+    return $r['id'];
+})();
+$r1 = $relOf(['targetType' => 'article', 'targetId' => 'article-1', 'relationType' => 'thematic']);
+$r2 = $relOf(['targetType' => 'hadith', 'targetId' => 'mh:ver-2', 'relationType' => 'related_narration', 'evidence' => [['sourceId' => 'ev-source', 'reference' => 'Ref', 'note' => ['ar' => '', 'en' => '']]]]);
+$v1 = hadithBuildPackages($db, $reviewer)['built'][0]['version'];
+$pkg1 = json_decode((string) gzdecode((string) hadithPackageRow($db, 'ver-book', $v1)['body']), true);
+hcheck(count($pkg1['relationships']) === 2 && count(hadithManifest($db)['packages']) === 1 && hadithManifest($db)['withdrawn'] === [], 'a package with two embedded relationships is eligible');
+
+// The exact regression: v1 is installed on a device; one hadith is withdrawn; a rebuilt v2 is eligible. v1 must still be reported withdrawn.
+hadithTransition($db, $reviewer, 'hadith', 'mh:ver-2', 'archive', (int) hadithItem($db, 'hadith', 'mh:ver-2')['revision'], 'withdrawn');
+$v2 = hadithBuildPackages($db, $reviewer)['built'][0]['version'];
+$m = hadithManifest($db);
+hcheck(count($m['packages']) === 1 && $m['packages'][0]['version'] === $v2 && $m['withdrawn'] === [['id' => 'ver-book', 'version' => $v1, 'reason' => 'hadith_withdrawn']], 'v2 is offered as the replacement and v1 is withdrawn for its own reason');
+hcheck(hadithPackageRow($db, 'ver-book', $v1) === null && hadithPackageRow($db, 'ver-book', $v2) !== null, 'v1 cannot be downloaded, v2 can');
+$pkg2 = json_decode((string) gzdecode((string) hadithPackageRow($db, 'ver-book', $v2)['body']), true);
+hcheck(array_column($pkg2['relationships'], 'id') === [$r1], 'the rebuild drops the link to the withdrawn hadith, keeps the other');
+
+// Embedded relationships: unpublishing one withdraws the packages that carry it.
+hadithTransition($db, $reviewer, 'relationship', $r1, 'archive', (int) hadithItem($db, 'relationship', $r1)['revision'], 'withdrawn');
+$m = hadithManifest($db);
+hcheck($m['packages'] === [] && array_column($m['withdrawn'], 'reason', 'version')[$v2] === 'relationship_withdrawn', 'an unpublished relationship withdraws the package that holds it');
+$v3 = hadithBuildPackages($db, $reviewer)['built'][0]['version'];
+hcheck(hadithManifest($db)['packages'][0]['version'] === $v3 && count(hadithManifest($db)['withdrawn']) === 2, 'the rebuild is offered; both older versions stay withdrawn');
+hcheck(json_decode((string) gzdecode((string) hadithPackageRow($db, 'ver-book', $v3)['body']), true)['relationships'] === [], 'and carries no relationship');
+
+// The same for evidence: a link whose evidence source stops allowing redistribution is withdrawn from packages and from the online record.
+$r3 = $relOf(['targetType' => 'article', 'targetId' => 'article-1', 'relationType' => 'supporting_evidence', 'evidence' => [['sourceId' => 'ev-source', 'reference' => 'Ref', 'note' => ['ar' => '', 'en' => '']]]]);
+$v4 = hadithBuildPackages($db, $reviewer)['built'][0]['version'];
+hcheck(array_column(json_decode((string) gzdecode((string) hadithPackageRow($db, 'ver-book', $v4)['body']), true)['relationships'], 'id') === [$r3], 'a link with allowed evidence is packaged');
+$evRev = (int) hadithItem($db, 'source', 'ev-source')['revision'];
+hadithSave($db, 'source', hsource('ev-source', 'restricted', 'allowed'), $evRev, 'user:1');
+$m = hadithManifest($db);
+hcheck(array_column($m['withdrawn'], 'reason', 'version')[$v4] === 'relationship_withdrawn' && $m['packages'][0]['version'] === $v3, 'a package whose embedded evidence source lost its right is withdrawn (the hadiths themselves are still eligible); the newest eligible version, which carries no link, is offered');
+hcheck(hadithFeedRecord($db, 'mh:ver-1')['relationships'] === [], 'and the online record no longer carries that link');
+hadithSave($db, 'source', hsource('ev-source', 'allowed', 'allowed'), (int) hadithItem($db, 'source', 'ev-source')['revision'], 'user:1');
+hcheck(hadithManifest($db)['packages'][0]['version'] === $v4, 'when the right returns, the same package is eligible again');
+
+// A target that stops being published (the article leaves the published library) withdraws the package that links to it.
+$setVer(['library' => ['articles' => []], 'appearance' => ['sections' => []]], $payload('Published title'));
+$m = hadithManifest($db);
+hcheck(array_column($m['withdrawn'], 'reason', 'version')[$v4] === 'relationship_withdrawn' && $m['packages'][0]['version'] === $v3, 'a link whose target is no longer published withdraws the package that holds it');
+$setVer($payload('Published title'), $payload('Published title'));
 
 // The legacy-row migration fills members from the stored file for packages built before this existed.
 $legacy = hdb();

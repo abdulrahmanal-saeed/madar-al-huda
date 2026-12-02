@@ -357,6 +357,35 @@ void main() {
       expect(find.byKey(const Key('hadith-withdrawn-notice')), findsNothing);
     });
 
+    testWidgets(
+      'a withdrawn old version is removed and the replacement is offered',
+      (tester) async {
+        final packages = FakePackages(
+          listed: [listing(version: '1.0.1')],
+          installed: {'test-book': '1.0.0'},
+          withdrawnByServer: const [
+            HadithWithdrawal(
+              id: 'test-book',
+              version: '1.0.0',
+              reason: 'hadith_withdrawn',
+            ),
+          ],
+        );
+        await _pump(
+          tester,
+          online: _FakeOnline(published: 0),
+          repository: FakeHadithRepository(installed: false),
+          packages: packages,
+        );
+        await tester.pumpAndSettle();
+        expect(packages.removals, ['test-book']);
+        expect(
+          find.textContaining('A corrected version is available'),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('a failed install shows a clear localized reason', (
       tester,
     ) async {

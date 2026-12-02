@@ -23,7 +23,11 @@ function hadithPackageMigrate(PDO $db): void
 {
     static $done = null;
     $done ??= new WeakMap();
-    if (isset($done[$db])) return;
+    if (isset($done[$db])) {
+        // The derived membership tables can be dropped for a rebuild while this process lives: they are checked every time (one cheap query).
+        hadithPackageEnsureMembers($db);
+        return;
+    }
     hadithMigrate($db);
     $has = static fn (): bool => (bool) $db->query('SELECT 1 FROM hadith_migrations WHERE version = 3')->fetchColumn();
     if (!$has()) {
@@ -50,8 +54,8 @@ function hadithPackageMigrate(PDO $db): void
             throw $error;
         }
     }
-    hadithPackageEnsureMembers($db);
     $done[$db] = true;
+    hadithPackageEnsureMembers($db);
 }
 
 /**
@@ -61,29 +65,48 @@ function hadithPackageMigrate(PDO $db): void
  */
 function hadithPackageEnsureMembers(PDO $db): void
 {
-    $ready = static fn (): bool => in_array('members_ready', array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name'), true)
-        && (int) $db->query('SELECT COUNT(*) FROM hadith_packages WHERE members_ready = 0')->fetchColumn() === 0;
+    // Derived tables can be dropped (recovery) while their flags still say "ready": the real tables decide, not the flags.
+    $tableExists = static fn (string $name): bool => (bool) $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = " . $db->quote($name))->fetchColumn();
+    $ready = static function () use ($db, $tableExists): bool {
+        $columns = array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+        return in_array('members_ready', $columns, true) && in_array('rels_ready', $columns, true) && $tableExists('hadith_package_members') && $tableExists('hadith_package_relationships')
+            && (int) $db->query('SELECT COUNT(*) FROM hadith_packages WHERE members_ready = 0 OR rels_ready = 0')->fetchColumn() === 0;
+    };
     if ($ready()) return;
     $db->exec('BEGIN IMMEDIATE');
     try {
         $columns = array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-        foreach (['source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'members_ready' => 'INTEGER NOT NULL DEFAULT 0'] as $name => $type) {
+        foreach (['source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'members_ready' => 'INTEGER NOT NULL DEFAULT 0', 'rel_source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'rels_ready' => 'INTEGER NOT NULL DEFAULT 0'] as $name => $type) {
             if (!in_array($name, $columns, true)) $db->exec("ALTER TABLE hadith_packages ADD COLUMN $name $type");
         }
+        // A table that was dropped means every package must be read again from its stored file.
+        if (!$tableExists('hadith_package_members')) $db->exec('UPDATE hadith_packages SET members_ready = 0');
+        if (!$tableExists('hadith_package_relationships')) $db->exec('UPDATE hadith_packages SET rels_ready = 0');
         $db->exec('CREATE TABLE IF NOT EXISTS hadith_package_members(package_id TEXT NOT NULL, version TEXT NOT NULL, stable_id TEXT NOT NULL, revision INTEGER NOT NULL,
             PRIMARY KEY(package_id, version, stable_id))');
         $db->exec('CREATE INDEX IF NOT EXISTS hadith_package_members_hadith ON hadith_package_members(stable_id)');
+        $db->exec('CREATE TABLE IF NOT EXISTS hadith_package_relationships(package_id TEXT NOT NULL, version TEXT NOT NULL, relationship_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            PRIMARY KEY(package_id, version, relationship_id))');
         $insert = $db->prepare('INSERT OR REPLACE INTO hadith_package_members(package_id, version, stable_id, revision) VALUES (?,?,?,?)');
-        $update = $db->prepare('UPDATE hadith_packages SET source_ids = ?, members_ready = 1 WHERE id = ? AND version = ?');
-        foreach ($db->query('SELECT id, version, body FROM hadith_packages WHERE members_ready = 0')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $insertRel = $db->prepare('INSERT OR REPLACE INTO hadith_package_relationships(package_id, version, relationship_id, revision) VALUES (?,?,?,?)');
+        $update = $db->prepare('UPDATE hadith_packages SET source_ids = ?, rel_source_ids = ?, members_ready = 1, rels_ready = 1 WHERE id = ? AND version = ?');
+        foreach ($db->query('SELECT id, version, body FROM hadith_packages WHERE members_ready = 0 OR rels_ready = 0')->fetchAll(PDO::FETCH_ASSOC) as $row) {
             $json = @gzdecode((string) $row['body']);
             $package = $json === false ? null : json_decode($json, true);
             $sources = [];
+            $relSources = [];
+            $db->prepare('DELETE FROM hadith_package_members WHERE package_id = ? AND version = ?')->execute([$row['id'], $row['version']]);
+            $db->prepare('DELETE FROM hadith_package_relationships WHERE package_id = ? AND version = ?')->execute([$row['id'], $row['version']]);
             if (is_array($package)) {
                 foreach ($package['hadiths'] ?? [] as $h) if (is_array($h) && isset($h['stableId'])) $insert->execute([$row['id'], $row['version'], $h['stableId'], (int) ($h['revision'] ?? 0)]);
                 foreach ($package['sources'] ?? [] as $src) if (is_array($src) && isset($src['id'])) $sources[] = $src['id'];
+                foreach ($package['relationships'] ?? [] as $rel) {
+                    if (!is_array($rel) || !isset($rel['id'])) continue;
+                    $insertRel->execute([$row['id'], $row['version'], $rel['id'], (int) ($rel['revision'] ?? 0)]);
+                    foreach ($rel['evidence'] ?? [] as $e) if (is_array($e) && is_string($e['sourceId'] ?? null)) $relSources[] = $e['sourceId'];
+                }
             }
-            $update->execute([json_encode(array_values(array_unique($sources))), $row['id'], $row['version']]);
+            $update->execute([json_encode(array_values(array_unique($sources))), json_encode(array_values(array_unique($relSources))), $row['id'], $row['version']]);
         }
         $db->exec('COMMIT');
     } catch (Throwable $error) {
@@ -96,7 +119,8 @@ function hadithPackageEnsureMembers(PDO $db): void
  * Why a stored package must no longer be listed or served, or null when it is still fully eligible:
  *   book_unavailable - its book is no longer published and visible;
  *   hadith_withdrawn - a hadith it holds is no longer published (unpublished, archived);
- *   rights_changed   - a source it relies on no longer allows redistribution.
+ *   rights_changed   - a source it relies on no longer allows redistribution;
+ *   relationship_withdrawn - a relationship written into it (or its evidence, or its target) is no longer publishable.
  * A package is judged by what is published now, never by what was published when it was built.
  */
 function hadithPackageWithdrawal(PDO $db, array $row): ?string
@@ -111,6 +135,18 @@ function hadithPackageWithdrawal(PDO $db, array $row): ?string
     foreach (is_array($ids) ? $ids : [] as $sourceId) {
         $source = is_string($sourceId) ? hadithLatestBody($db, 'source', $sourceId) : null;
         if ($source === null || ($source['redistribution'] ?? 'unknown') !== 'allowed') return 'rights_changed';
+    }
+    // The relationships written into the file, and the sources their evidence cites, are judged the same way: one that is no longer published,
+    // whose hadith or target is no longer eligible, or whose evidence source no longer allows redistribution, withdraws the package.
+    $rels = $db->prepare('SELECT relationship_id FROM hadith_package_relationships WHERE package_id = ? AND version = ?');
+    $rels->execute([$row['id'], $row['version']]);
+    $embedded = $rels->fetchAll(PDO::FETCH_COLUMN);
+    if ($embedded !== []) {
+        $members = $db->prepare('SELECT stable_id FROM hadith_package_members WHERE package_id = ? AND version = ?');
+        $members->execute([$row['id'], $row['version']]);
+        $valid = [];
+        foreach (hadithPublishedRelationships($db, $members->fetchAll(PDO::FETCH_COLUMN)) as $list) foreach ($list as $one) $valid[$one['id']] = true;
+        foreach ($embedded as $relationshipId) if (!isset($valid[$relationshipId])) return 'relationship_withdrawn';
     }
     return null;
 }
@@ -293,9 +329,13 @@ function hadithBuildPackages(PDO $db, array $user): array
             $errors[$bookId] = ['the built package did not pass its own check; nothing was stored'];
             continue;
         }
-        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at,source_ids,members_ready) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,1)')
+        $relSources = [];
+        foreach ($draft['package']['relationships'] ?? [] as $rel) foreach ($rel['evidence'] as $e) if (($e['sourceId'] ?? null) !== null) $relSources[$e['sourceId']] = true;
+        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at,source_ids,members_ready,rel_source_ids,rels_ready) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,1,?,1)')
             ->execute([$bookId, $version, hash('sha256', $body), strlen($body), $body, $contentHash, $counts['hadiths'], $counts['entries'], $counts['chapters'], $actor, time(),
-                json_encode(array_column($draft['package']['sources'], 'id'))]);
+                json_encode(array_column($draft['package']['sources'], 'id')), json_encode(array_keys($relSources))]);
+        $memberRel = $db->prepare('INSERT INTO hadith_package_relationships(package_id, version, relationship_id, revision) VALUES (?,?,?,?)');
+        foreach ($draft['package']['relationships'] ?? [] as $rel) $memberRel->execute([$bookId, $version, $rel['id'], $rel['revision']]);
         $member = $db->prepare('INSERT INTO hadith_package_members(package_id, version, stable_id, revision) VALUES (?,?,?,?)');
         foreach ($draft['package']['hadiths'] as $h) $member->execute([$bookId, $version, $h['stableId'], $h['revision']]);
         hadithEvent($db, 'book', $bookId, (int) hadithItem($db, 'book', $bookId)['revision'], 'package_built', $actor, $version);
@@ -314,21 +354,26 @@ function hadithManifest(PDO $db): array
     hadithPackageMigrate($db);
     $packages = [];
     $withdrawn = [];
-    // Only the latest VALID package of a book: one that was built empty (or is unreadable) is never listed, so it cannot be offered or installed.
-    foreach ($db->query('SELECT id, version, sha256, bytes, hadith_count, entry_count, chapter_count, source_ids FROM hadith_packages p
-        WHERE valid = 1 AND hadith_count >= ' . HADITH_PACKAGE_MIN_HADITHS . ' AND entry_count >= ' . HADITH_PACKAGE_MIN_HADITHS . '
-        AND rowid = (SELECT MAX(rowid) FROM hadith_packages q WHERE q.id = p.id AND q.valid = 1) ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    $offered = [];
+    // EVERY valid stored version is judged (newest first), not only the latest: a device may still hold an older one. The newest version that is
+    // still eligible is offered; every version that is not is listed as withdrawn, even when a newer eligible one exists (a replacement).
+    // A package built empty (or unreadable) is never listed, so it cannot be offered or installed.
+    foreach ($db->query('SELECT id, version, sha256, bytes, hadith_count, entry_count, chapter_count, source_ids FROM hadith_packages
+        WHERE valid = 1 AND hadith_count >= ' . HADITH_PACKAGE_MIN_HADITHS . ' AND entry_count >= ' . HADITH_PACKAGE_MIN_HADITHS . ' ORDER BY id, rowid DESC')->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $reason = hadithPackageWithdrawal($db, $row);
         if ($reason !== null) {
             $withdrawn[] = ['id' => $row['id'], 'version' => $row['version'], 'reason' => $reason];
             continue;
         }
+        if (isset($offered[$row['id']])) continue;
+        $offered[$row['id']] = true;
         $book = hadithPublishedBody($db, 'book', $row['id']);
         $packages[] = ['id' => $row['id'], 'version' => $row['version'], 'kind' => 'full', 'bytes' => (int) $row['bytes'],
             'sha256' => $row['sha256'], 'url' => '/admin/?' . http_build_query(['feed' => 'hadith-package', 'id' => $row['id'], 'version' => $row['version']]),
             'minSchema' => 1, 'hadithCount' => (int) $row['hadith_count'], 'entryCount' => (int) $row['entry_count'], 'chapterCount' => (int) $row['chapter_count'],
             'titles' => $book['title']];
     }
+    usort($withdrawn, static fn (array $a, array $b): int => [$a['id'], $a['version']] <=> [$b['id'], $b['version']]);
     return ['schemaVersion' => 1, 'kind' => 'hadith_packages', 'packages' => $packages, 'withdrawn' => $withdrawn];
 }
 

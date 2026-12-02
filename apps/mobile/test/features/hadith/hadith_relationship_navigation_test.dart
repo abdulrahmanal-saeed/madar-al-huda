@@ -216,13 +216,67 @@ void main() {
     final merit = adhkar.merits.first;
     await _open(tester, _rel(HadithTargetType.merit, merit.id), adhkar: adhkar);
     expect(find.byType(MeritDetailScreen), findsOneWidget);
-
-    await _open(tester, _rel(HadithTargetType.hisn, '0'), adhkar: adhkar);
-    final hisn = tester.widget<HisnScreen>(find.byType(HisnScreen));
-    expect(hisn.initialTopic, 0);
-    final topic = adhkar.hisnTopics.first.title.en;
-    expect(find.text(topic), findsWidgets);
   });
+
+  testWidgets(
+    'a Hisn topic opens by its stable id, whatever happens to the list',
+    (tester) async {
+      final raw = jsonDecode(
+        File('assets/adhkar/catalog.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      List<Map<String, Object?>> topics() => [
+        for (final t
+            in ((raw['hisn']! as Map<String, Object?>)['topics']! as List)
+                .whereType<Map<String, Object?>>())
+          {...t},
+      ];
+      AdhkarCatalog withTopics(List<Map<String, Object?>> list) =>
+          AdhkarCatalog.fromJson({
+            ...raw,
+            'hisn': {...(raw['hisn']! as Map<String, Object?>), 'topics': list},
+          });
+      final original = topics();
+      final target = original.firstWhere((t) => t['id'] == 'relief');
+      final title = (target['title']! as Map)['en']! as String;
+
+      Future<void> openIn(AdhkarCatalog catalog) =>
+          _open(tester, _rel(HadithTargetType.hisn, 'relief'), adhkar: catalog);
+
+      // As it is.
+      await openIn(withTopics(original));
+      expect(
+        tester.widget<HisnScreen>(find.byType(HisnScreen)).initialTopicId,
+        'relief',
+      );
+      expect(find.text(title), findsWidgets);
+
+      // Reordered, a topic inserted in front, another deleted: still that topic.
+      final changed = topics().reversed.toList()
+        ..insert(0, {
+          'id': 'brand-new',
+          'title': {'ar': 'موضوع جديد', 'en': 'Brand new topic'},
+          'chapterIds': [0],
+        })
+        ..removeWhere((t) => t['id'] == 'travel');
+      await openIn(withTopics(changed));
+      final screen = tester.widget<HisnScreen>(find.byType(HisnScreen));
+      expect(screen.initialTopicId, 'relief');
+      expect(find.text(title), findsWidgets);
+      expect(screen.catalog.hisnTopics.first.id, 'brand-new');
+
+      // The topic itself deleted: nothing opens, nothing else opens instead.
+      await _open(
+        tester,
+        _rel(HadithTargetType.hisn, 'relief'),
+        adhkar: withTopics(topics()..removeWhere((t) => t['id'] == 'relief')),
+      );
+      expect(find.byType(HisnScreen), findsNothing);
+      expect(
+        find.text('This item is not available on this device right now.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('a comparative fiqh issue opens that issue', (tester) async {
     await _open(tester, _rel(HadithTargetType.fiqhIssue, 'issue-1'));

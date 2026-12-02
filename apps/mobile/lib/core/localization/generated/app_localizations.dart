@@ -4789,6 +4789,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dismiss'**
   String get hadithWithdrawnDismiss;
+
+  /// Added to the withdrawal notice when a replacement package is listed.
+  ///
+  /// In en, this message translates to:
+  /// **'A corrected version is available to download.'**
+  String get hadithWithdrawnReplaced;
 }
 
 class _AppLocalizationsDelegate

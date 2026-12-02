@@ -454,3 +454,9 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Leakage: `hadithRelationshipResolver` returns labels from published revisions only. Eligibility: `hadith_published_index.eligible` (rights) is the single rule for every feed; the index re-derives it when any source's right changes. Withdrawal: `hadith_package_members` + `hadithPackageWithdrawal()` (book_unavailable / hadith_withdrawn / rights_changed), manifest `withdrawn`, app removes withdrawn packages (`docs/hadith/WITHDRAWAL_POLICY.md`).
 - Targets: tafsir registry, series `contentType` (dashboard) and visibility, narration relations to adhkar/hisn/merit, `targetLocator` for episodes. App: `openHadithRelationTarget` opens exact items; `HadithEntryList` + `hadith-position` remove the 5,000 cap.
 - Production checklist: `docs/hadith/PRODUCTION_CHECKLIST.md`.
+
+### 2026-12-02 — #151 review round 2 (P05H-25)
+
+- Hisn: `hosting/admin/hisn-ids.php` (ids never positional; one-time idempotent migration of draft+published; ensured on dashboard save/publish); resolver and app by id.
+- Withdrawal: manifest judges every package version (`hadithManifest`), embedded relationships/evidence recorded in `hadith_package_relationships`/`rel_source_ids` and judged (`relationship_withdrawn`); app `applyWithdrawals` is by book+version with a replacement notice.
+- Ops: `hosting/tools/library-backup.php` (consistent backup + verification), `hosting/tools/hadith-rebuild-derived.php` + `hadithRebuildDerived()`; `hadithFeedMigrate`/`hadithPackageEnsureMembers` trust the tables that exist, not the migration record. Checklist updated.
