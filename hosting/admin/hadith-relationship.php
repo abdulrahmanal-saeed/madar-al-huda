@@ -20,8 +20,18 @@ declare(strict_types=1);
 const HADITH_REL_TYPES = ['exact_narration', 'excerpt', 'related_narration', 'supporting_evidence', 'thematic'];
 const HADITH_REL_TARGETS = ['quran_verse', 'tafsir', 'fiqh_issue', 'adhkar', 'hisn', 'merit', 'article', 'lesson', 'quiz', 'name_of_allah',
     'seerah_episode', 'companion_story', 'hadith'];
-/** Relation types that say "this is the same or part of the same narration": only between two hadiths. */
+/** Relation types that say "this is the same or part of the same narration". */
 const HADITH_REL_NARRATION_TYPES = ['exact_narration', 'excerpt', 'related_narration'];
+/** Targets that can carry a narration: another hadith, or the wording of a remembrance (adhkar entry, Hisn al-Muslim topic, a merit of remembrance). */
+const HADITH_REL_NARRATION_TARGETS = ['hadith', 'adhkar', 'hisn', 'merit'];
+/**
+ * The tafsir works a link may point to: the ones the app can open through the Quran service (supabase/functions/quran selects the Arabic
+ * Ibn Kathir and al-Tabari editions by these slugs). A new tafsir is added here after review; a tafsir id that is not listed is a broken link.
+ */
+const HADITH_TAFSIR_REGISTRY = [
+    'ar-tafsir-ibn-kathir' => ['ar' => 'تفسير ابن كثير', 'en' => 'Tafsir Ibn Kathir'],
+    'ar-tafsir-al-tabari' => ['ar' => 'تفسير الطبري', 'en' => 'Tafsir al-Tabari'],
+];
 const HADITH_REL_MAX_EVIDENCE = 10;
 
 function hadithRelationshipId(string $sourceHadithId, string $targetType, string $targetId, string $relationType): string
@@ -43,9 +53,8 @@ function hadithRelationshipTargetId(string $type, mixed $id): ?string
             if ($surah < 1 || $surah > 114 || $from < 1 || $to < $from || $to > hadithVerseCount($surah)) return null;
             return $from === $to ? $surah . ':' . $from : $surah . ':' . $from . '-' . $to;
         case 'tafsir':
-            // `<tafsir book id>:<surah>:<ayah>`. The tafsir texts are not stored on this server, so the verse is checked and the book id is only
-            // checked for its shape.
-            if (preg_match('/^([a-z0-9][a-z0-9_-]{0,63}):(\d{1,3}):(\d{1,3})$/D', $id, $m) !== 1) return null;
+            // `<tafsir id>:<surah>:<ayah>`: the tafsir must be in HADITH_TAFSIR_REGISTRY (a trusted list, not just a well-formed name) and the verse real.
+            if (preg_match('/^([a-z0-9][a-z0-9_-]{0,63}):(\d{1,3}):(\d{1,3})$/D', $id, $m) !== 1 || !isset(HADITH_TAFSIR_REGISTRY[$m[1]])) return null;
             return hadithRelationshipTargetId('quran_verse', $m[2] . ':' . $m[3]) === null ? null : $id;
         case 'hadith':
             return hadithStableId($id) ? $id : null;
@@ -79,8 +88,8 @@ function hadithRelationshipValidate(array $body): array
     $target = $type === null ? null : hadithRelationshipTargetId($type, $body['targetId'] ?? null);
     if ($type !== null && $target === null) $errors[] = 'targetId: not a valid ' . $type . ' identifier';
     if ($type !== null && $target !== null && $target !== ($body['targetId'] ?? null)) $errors[] = 'targetId: write it as "' . $target . '"';
-    if (in_array($relation, HADITH_REL_NARRATION_TYPES, true) && $type !== null && $type !== 'hadith') {
-        $errors[] = 'relationType: "' . $relation . '" links two hadiths; use supporting_evidence or thematic for a ' . $type;
+    if (in_array($relation, HADITH_REL_NARRATION_TYPES, true) && $type !== null && !in_array($type, HADITH_REL_NARRATION_TARGETS, true)) {
+        $errors[] = 'relationType: "' . $relation . '" links a narration to another hadith or to a remembrance (' . implode(', ', HADITH_REL_NARRATION_TARGETS) . '); use supporting_evidence or thematic for a ' . $type;
     }
     if ($type === 'hadith' && ($body['sourceHadithId'] ?? null) === ($body['targetId'] ?? null)) $errors[] = 'targetId: a hadith cannot be related to itself';
     $add(hadithBilingualError($body['description'] ?? null, 'description', true));
@@ -138,43 +147,59 @@ function hadithRelationshipResolver(PDO $db): callable
             }
             return is_array($value) ? $value : [];
         };
-        $index = static function (array $payload): array {
+        $index = static function (array $payload, bool $public): array {
             $out = [];
             $label = static fn (mixed $title): ?array => is_array($title) ? ['ar' => (string) ($title['ar'] ?? ''), 'en' => (string) ($title['en'] ?? '')] : null;
+            // What users can open: a built-in library section the owner hid is not a place a published link may point to.
+            $sectionVisible = static function (string $id) use ($payload): bool {
+                foreach ($payload['appearance']['sections'] ?? [] as $section) {
+                    if (is_array($section) && ($section['id'] ?? null) === $id) return ($section['visible'] ?? true) !== false;
+                }
+                return true;
+            };
             foreach ($payload['adhkar']['daily']['entries'] ?? [] as $row) if (is_array($row) && is_string($row['id'] ?? null)) $out['adhkar'][$row['id']] = $label($row['title'] ?? null);
             foreach ($payload['adhkar']['merits'] ?? [] as $row) if (is_array($row) && is_string($row['id'] ?? null)) $out['merit'][$row['id']] = $label($row['title'] ?? null);
             foreach ($payload['adhkar']['hisn']['topics'] ?? [] as $i => $row) if (is_array($row)) $out['hisn'][(string) ($row['id'] ?? $i)] = $label($row['title'] ?? null);
-            foreach (['article' => 'articles', 'lesson' => 'lessons', 'name_of_allah' => 'names'] as $type => $key) {
+            foreach (['article' => ['articles', 'articles'], 'lesson' => ['lessons', 'lessons'], 'name_of_allah' => ['names', 'names']] as $type => [$key, $section]) {
+                if ($public && !$sectionVisible($section)) continue;
                 foreach ($payload['library'][$key] ?? [] as $row) {
                     if (is_array($row) && is_string($row['id'] ?? null)) $out[$type][$row['id']] = $label($row['title'] ?? null);
                     if ($type === 'lesson' && is_array($row) && is_string($row['id'] ?? null) && ($row['questions'] ?? []) !== []) $out['quiz'][$row['id']] = $label($row['title'] ?? null);
                 }
             }
+            // Library series (sections of kind "links" with seasons and episodes) are only a seerah or a companion-stories target when the owner
+            // declared the section's contentType; an undeclared series is neither, and a hidden one is not reachable by users.
             foreach ($payload['appearance']['sections'] ?? [] as $section) {
-                if (!is_array($section) || !is_string($section['id'] ?? null) || ($section['kind'] ?? '') === 'builtin') continue;
+                if (!is_array($section) || !is_string($section['id'] ?? null) || ($section['kind'] ?? '') !== 'links') continue;
+                if ($public && ($section['visible'] ?? true) === false) continue;
+                $type = ['seerah' => 'seerah_episode', 'companions' => 'companion_story'][$section['contentType'] ?? ''] ?? null;
+                if ($type === null) continue;
                 foreach ($section['seasons'] ?? [] as $season) {
                     foreach (is_array($season) ? ($season['episodes'] ?? []) : [] as $episode) {
-                        if (!is_array($episode) || !is_string($episode['id'] ?? null)) continue;
-                        foreach (['seerah_episode', 'companion_story'] as $type) $out[$type][$section['id'] . '/' . $episode['id']] = $label($episode['title'] ?? null);
+                        if (is_array($episode) && is_string($episode['id'] ?? null)) $out[$type][$section['id'] . '/' . $episode['id']] = $label($episode['title'] ?? null);
                     }
                 }
             }
             return $out;
         };
-        return ['draft' => $index($row === false ? [] : $decode($row['draft'])), 'published' => $index($row === false ? [] : $decode($row['published']))];
+        return ['draft' => $index($row === false ? [] : $decode($row['draft']), false), 'published' => $index($row === false ? [] : $decode($row['published']), true)];
     };
     return static function (string $type, string $id) use ($db, &$catalog, &$fiqh, $load): array {
         $none = ['exists' => false, 'published' => false, 'label' => null];
         switch ($type) {
             case 'quran_verse':
-            case 'tafsir':
                 $ok = hadithRelationshipTargetId($type, $id) !== null;
                 return ['exists' => $ok, 'published' => $ok, 'label' => null];
+            case 'tafsir':
+                // Verified against the trusted registry, never by its shape alone.
+                $ok = hadithRelationshipTargetId($type, $id) !== null;
+                return ['exists' => $ok, 'published' => $ok, 'label' => $ok ? HADITH_TAFSIR_REGISTRY[explode(':', $id)[0]] : null];
             case 'hadith':
                 $item = hadithItem($db, 'hadith', $id);
                 if ($item === null) return $none;
-                $body = hadithLatestBody($db, 'hadith', $id) ?? [];
-                return ['exists' => true, 'published' => $item['published_revision'] !== null, 'label' => $body['title'] ?? null];
+                // The label users could see comes from the PUBLISHED revision only: a draft's title never travels with a published link.
+                $published = hadithPublishedBody($db, 'hadith', $id);
+                return ['exists' => true, 'published' => $published !== null, 'label' => $published['title'] ?? null];
             case 'fiqh_issue':
                 $has = (bool) $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fiqh_issues'")->fetchColumn();
                 if (!$has) return $none;
@@ -195,8 +220,8 @@ function hadithRelationshipResolver(PDO $db): callable
                 $catalog ??= $load();
                 $inDraft = array_key_exists($id, $catalog['draft'][$type] ?? []);
                 $inPublished = array_key_exists($id, $catalog['published'][$type] ?? []);
-                return ['exists' => $inDraft || $inPublished, 'published' => $inPublished,
-                    'label' => ($catalog['published'][$type][$id] ?? null) ?? ($catalog['draft'][$type][$id] ?? null)];
+                // The label comes from the published library only (a draft title is never shown with a published link).
+                return ['exists' => $inDraft || $inPublished, 'published' => $inPublished, 'label' => $catalog['published'][$type][$id] ?? null];
         }
     };
 }
@@ -250,15 +275,23 @@ function hadithPublishedRelationships(PDO $db, ?array $hadithIds = null): array
 {
     $resolve = hadithRelationshipResolver($db);
     $wanted = $hadithIds === null ? null : array_flip($hadithIds);
+    // Only hadiths users may receive now: published AND every source they cite still allows redistribution.
+    hadithPublishedSync($db);
+    $eligible = array_flip($db->query('SELECT stable_id FROM hadith_published_index WHERE eligible = 1')->fetchAll(PDO::FETCH_COLUMN));
+    $sources = hadithSources($db);
     $out = [];
     $rows = $db->query("SELECT i.id, i.published_revision FROM hadith_items i WHERE i.kind = 'relationship' AND i.published_revision IS NOT NULL ORDER BY i.id")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($rows as $row) {
         $body = hadithRevisionBody($db, 'relationship', (string) $row['id'], (int) $row['published_revision']);
         if ($body === null || ($wanted !== null && !isset($wanted[$body['sourceHadithId']]))) continue;
-        $source = hadithItem($db, 'hadith', $body['sourceHadithId']);
-        if ($source === null || $source['published_revision'] === null) continue;
+        if (!isset($eligible[$body['sourceHadithId']])) continue;
         $target = $resolve($body['targetType'], $body['targetId']);
         if (!$target['exists'] || !$target['published']) continue;
+        if ($body['targetType'] === 'hadith' && !isset($eligible[$body['targetId']])) continue;
+        // Evidence that cites a source which no longer allows redistribution is not shown.
+        $blocked = false;
+        foreach ($body['evidence'] as $e) if (($e['sourceId'] ?? null) !== null && ($sources[$e['sourceId']]['redistribution'] ?? 'unknown') !== 'allowed') $blocked = true;
+        if ($blocked) continue;
         $out[$body['sourceHadithId']][] = ['id' => $body['id'], 'revision' => (int) $row['published_revision'], 'targetType' => $body['targetType'], 'targetId' => $body['targetId'],
             'targetLabel' => $target['label'], 'relationType' => $body['relationType'], 'description' => $body['description'],
             'evidence' => array_map(static fn (array $e): array => ['sourceId' => $e['sourceId'], 'reference' => $e['reference'], 'note' => $e['note']], $body['evidence'])];

@@ -82,6 +82,21 @@ foreach ($librarySections as $candidate) {
     </form>
   </section>
   <section class="panel">
+    <h2>نوع القسم</h2>
+    <p class="hint">يُستخدم للتحقق من روابط موسوعة الحديث: لا تُربط حلقة بحديث كحلقة سيرة أو قصة صحابي إلا إذا أعلنتَ هنا نوع القسم. «بلا نوع» هو الافتراضي.</p>
+    <form method="post">
+      <?php controls('save', $revision); ?>
+      <input type="hidden" name="op" value="content_type">
+      <input type="hidden" name="id" value="<?= e($editing['id']) ?>">
+      <label>النوع <select name="content_type">
+        <?php foreach (['' => 'بلا نوع', 'seerah' => 'السيرة النبوية', 'companions' => 'قصص الصحابة'] as $value => $label): ?>
+          <option value="<?= e($value) ?>" <?= ($editing['contentType'] ?? '') === $value ? 'selected' : '' ?>><?= e($label) ?></option>
+        <?php endforeach; ?>
+      </select></label>
+      <button class="primary">حفظ النوع</button>
+    </form>
+  </section>
+  <section class="panel">
     <h2>اسم القسم</h2>
     <form method="post">
       <?php controls('save', $revision); ?>

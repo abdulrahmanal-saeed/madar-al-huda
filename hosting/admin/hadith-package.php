@@ -50,7 +50,69 @@ function hadithPackageMigrate(PDO $db): void
             throw $error;
         }
     }
+    hadithPackageEnsureMembers($db);
     $done[$db] = true;
+}
+
+/**
+ * Which hadiths (and which sources) each stored package holds, so a package can be checked against what is published NOW: a package whose
+ * hadith was withdrawn, whose book is no longer visible or whose source stopped allowing redistribution must not be listed or served.
+ * Old rows are filled from their stored files once. Safe when several processes arrive together.
+ */
+function hadithPackageEnsureMembers(PDO $db): void
+{
+    $ready = static fn (): bool => in_array('members_ready', array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name'), true)
+        && (int) $db->query('SELECT COUNT(*) FROM hadith_packages WHERE members_ready = 0')->fetchColumn() === 0;
+    if ($ready()) return;
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $columns = array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+        foreach (['source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'members_ready' => 'INTEGER NOT NULL DEFAULT 0'] as $name => $type) {
+            if (!in_array($name, $columns, true)) $db->exec("ALTER TABLE hadith_packages ADD COLUMN $name $type");
+        }
+        $db->exec('CREATE TABLE IF NOT EXISTS hadith_package_members(package_id TEXT NOT NULL, version TEXT NOT NULL, stable_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            PRIMARY KEY(package_id, version, stable_id))');
+        $db->exec('CREATE INDEX IF NOT EXISTS hadith_package_members_hadith ON hadith_package_members(stable_id)');
+        $insert = $db->prepare('INSERT OR REPLACE INTO hadith_package_members(package_id, version, stable_id, revision) VALUES (?,?,?,?)');
+        $update = $db->prepare('UPDATE hadith_packages SET source_ids = ?, members_ready = 1 WHERE id = ? AND version = ?');
+        foreach ($db->query('SELECT id, version, body FROM hadith_packages WHERE members_ready = 0')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $json = @gzdecode((string) $row['body']);
+            $package = $json === false ? null : json_decode($json, true);
+            $sources = [];
+            if (is_array($package)) {
+                foreach ($package['hadiths'] ?? [] as $h) if (is_array($h) && isset($h['stableId'])) $insert->execute([$row['id'], $row['version'], $h['stableId'], (int) ($h['revision'] ?? 0)]);
+                foreach ($package['sources'] ?? [] as $src) if (is_array($src) && isset($src['id'])) $sources[] = $src['id'];
+            }
+            $update->execute([json_encode(array_values(array_unique($sources))), $row['id'], $row['version']]);
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        if ($db->inTransaction()) $db->exec('ROLLBACK');
+        throw $error;
+    }
+}
+
+/**
+ * Why a stored package must no longer be listed or served, or null when it is still fully eligible:
+ *   book_unavailable - its book is no longer published and visible;
+ *   hadith_withdrawn - a hadith it holds is no longer published (unpublished, archived);
+ *   rights_changed   - a source it relies on no longer allows redistribution.
+ * A package is judged by what is published now, never by what was published when it was built.
+ */
+function hadithPackageWithdrawal(PDO $db, array $row): ?string
+{
+    $book = hadithPublishedBody($db, 'book', (string) $row['id']);
+    if ($book === null || ($book['visibility'] ?? 'visible') !== 'visible') return 'book_unavailable';
+    $gone = $db->prepare("SELECT COUNT(*) FROM hadith_package_members m LEFT JOIN hadith_items i ON i.kind = 'hadith' AND i.id = m.stable_id
+        WHERE m.package_id = ? AND m.version = ? AND i.published_revision IS NULL");
+    $gone->execute([$row['id'], $row['version']]);
+    if ((int) $gone->fetchColumn() > 0) return 'hadith_withdrawn';
+    $ids = json_decode((string) ($row['source_ids'] ?? '[]'), true);
+    foreach (is_array($ids) ? $ids : [] as $sourceId) {
+        $source = is_string($sourceId) ? hadithLatestBody($db, 'source', $sourceId) : null;
+        if ($source === null || ($source['redistribution'] ?? 'unknown') !== 'allowed') return 'rights_changed';
+    }
+    return null;
 }
 
 /**
@@ -231,31 +293,43 @@ function hadithBuildPackages(PDO $db, array $user): array
             $errors[$bookId] = ['the built package did not pass its own check; nothing was stored'];
             continue;
         }
-        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)')
-            ->execute([$bookId, $version, hash('sha256', $body), strlen($body), $body, $contentHash, $counts['hadiths'], $counts['entries'], $counts['chapters'], $actor, time()]);
+        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at,source_ids,members_ready) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,1)')
+            ->execute([$bookId, $version, hash('sha256', $body), strlen($body), $body, $contentHash, $counts['hadiths'], $counts['entries'], $counts['chapters'], $actor, time(),
+                json_encode(array_column($draft['package']['sources'], 'id'))]);
+        $member = $db->prepare('INSERT INTO hadith_package_members(package_id, version, stable_id, revision) VALUES (?,?,?,?)');
+        foreach ($draft['package']['hadiths'] as $h) $member->execute([$bookId, $version, $h['stableId'], $h['revision']]);
         hadithEvent($db, 'book', $bookId, (int) hadithItem($db, 'book', $bookId)['revision'], 'package_built', $actor, $version);
         $built[] = ['id' => $bookId, 'version' => $version, 'bytes' => strlen($body), 'hadiths' => $counts['hadiths'], 'entries' => $counts['entries']];
     }
     return ['built' => $built, 'unchanged' => $unchanged, 'errors' => $errors];
 }
 
-/** Latest package of every book that is still published and visible. */
+/**
+ * Latest package of every book that is still eligible: published and visible, every hadith in it still published, every source still allowing
+ * redistribution. A book whose latest valid package no longer qualifies is listed under `withdrawn` (with the reason), so an app that has it
+ * installed can remove it; nothing in `packages` ever bypasses the current publication and rights state.
+ */
 function hadithManifest(PDO $db): array
 {
     hadithPackageMigrate($db);
     $packages = [];
+    $withdrawn = [];
     // Only the latest VALID package of a book: one that was built empty (or is unreadable) is never listed, so it cannot be offered or installed.
-    foreach ($db->query('SELECT id, version, sha256, bytes, hadith_count, entry_count, chapter_count FROM hadith_packages p
+    foreach ($db->query('SELECT id, version, sha256, bytes, hadith_count, entry_count, chapter_count, source_ids FROM hadith_packages p
         WHERE valid = 1 AND hadith_count >= ' . HADITH_PACKAGE_MIN_HADITHS . ' AND entry_count >= ' . HADITH_PACKAGE_MIN_HADITHS . '
         AND rowid = (SELECT MAX(rowid) FROM hadith_packages q WHERE q.id = p.id AND q.valid = 1) ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $reason = hadithPackageWithdrawal($db, $row);
+        if ($reason !== null) {
+            $withdrawn[] = ['id' => $row['id'], 'version' => $row['version'], 'reason' => $reason];
+            continue;
+        }
         $book = hadithPublishedBody($db, 'book', $row['id']);
-        if ($book === null || ($book['visibility'] ?? 'visible') !== 'visible') continue;
         $packages[] = ['id' => $row['id'], 'version' => $row['version'], 'kind' => 'full', 'bytes' => (int) $row['bytes'],
             'sha256' => $row['sha256'], 'url' => '/admin/?' . http_build_query(['feed' => 'hadith-package', 'id' => $row['id'], 'version' => $row['version']]),
             'minSchema' => 1, 'hadithCount' => (int) $row['hadith_count'], 'entryCount' => (int) $row['entry_count'], 'chapterCount' => (int) $row['chapter_count'],
             'titles' => $book['title']];
     }
-    return ['schemaVersion' => 1, 'kind' => 'hadith_packages', 'packages' => $packages];
+    return ['schemaVersion' => 1, 'kind' => 'hadith_packages', 'packages' => $packages, 'withdrawn' => $withdrawn];
 }
 
 /**
@@ -270,7 +344,8 @@ function hadithPackageResponse(?array $row, ?string $range): array
     $body = (string) $row['body'];
     $size = strlen($body);
     $headers = ['Content-Type' => 'application/octet-stream', 'Accept-Ranges' => 'bytes', 'ETag' => '"' . $row['sha256'] . '"',
-        'Cache-Control' => 'public, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff'];
+        // The file never changes, but it can be withdrawn: caches must ask again.
+        'Cache-Control' => 'private, no-cache', 'X-Content-Type-Options' => 'nosniff'];
     if ($range === null || $range === '') return ['status' => 200, 'headers' => $headers + ['Content-Length' => (string) $size], 'body' => $body];
     if (preg_match('/^bytes=(\d+)-(\d*)$/D', $range, $m) !== 1) {
         return ['status' => 416, 'headers' => ['Content-Range' => 'bytes */' . $size], 'body' => ''];
@@ -290,9 +365,8 @@ function hadithPackageRow(PDO $db, string $id, string $version): ?array
     $row = $db->prepare('SELECT * FROM hadith_packages WHERE id = ? AND version = ? AND valid = 1 AND hadith_count >= ' . HADITH_PACKAGE_MIN_HADITHS);
     $row->execute([$id, $version]);
     $found = $row->fetch(PDO::FETCH_ASSOC) ?: null;
-    if ($found === null) return null;
-    $book = hadithPublishedBody($db, 'book', $id);
-    return $book === null || ($book['visibility'] ?? 'visible') !== 'visible' ? null : $found;
+    // Any version, old or new, is judged by what is published now.
+    return $found === null || hadithPackageWithdrawal($db, $found) !== null ? null : $found;
 }
 
 /** `?feed=hadith-manifest`: 404 until a package is built, like the app expects. */
@@ -300,7 +374,7 @@ function serveHadithManifest(PDO $db): never
 {
     hadithPackageMigrate($db);
     $manifest = hadithManifest($db);
-    if ($manifest['packages'] === []) {
+    if ($manifest['packages'] === [] && $manifest['withdrawn'] === []) {
         http_response_code(404);
         header('Content-Type: application/json; charset=utf-8');
         echo '{"error":"No hadith packages are published"}';
@@ -330,3 +404,6 @@ function serveHadithPackage(PDO $db): never
     echo $answer['body'];
     exit;
 }
+
+// The published index (eligibility by current rights) is shared by the feeds, the relationships and the packages.
+require_once __DIR__ . '/hadith-feed.php';

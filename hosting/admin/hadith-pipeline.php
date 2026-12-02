@@ -39,12 +39,16 @@ function hadithPipeline(PDO $db): array
     $reviewed = $per("SELECT e.book_id AS book_id, 'n' AS k, COUNT(DISTINCT r.hadith_id) AS n FROM hadith_reviews r
         JOIN (SELECT DISTINCT book_id, stable_id FROM hadith_entry_index) e ON e.stable_id = r.hadith_id
         WHERE r.status IN ('approved','resolved') AND r.target_current = 1 GROUP BY e.book_id");
+    hadithPublishedSync($db);
+    $blocked = $per("SELECT e.book_id AS book_id, 'n' AS k, COUNT(DISTINCT e.stable_id) AS n FROM hadith_published_entries e JOIN hadith_published_index p ON p.stable_id = e.stable_id
+        WHERE p.eligible = 0 GROUP BY e.book_id");
     $packages = [];
-    foreach ($db->query('SELECT id, version, bytes, hadith_count, entry_count, valid, rowid FROM hadith_packages ORDER BY id, rowid')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    foreach ($db->query('SELECT id, version, bytes, hadith_count, entry_count, valid, rowid, source_ids FROM hadith_packages ORDER BY id, rowid')->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $p = &$packages[$row['id']];
         $p ??= ['latest' => null, 'invalid' => 0];
         if ((int) $row['valid'] === 1 && (int) $row['hadith_count'] >= HADITH_PACKAGE_MIN_HADITHS) {
-            $p['latest'] = ['version' => $row['version'], 'bytes' => (int) $row['bytes'], 'hadiths' => (int) $row['hadith_count'], 'entries' => (int) $row['entry_count']];
+            $p['latest'] = ['version' => $row['version'], 'bytes' => (int) $row['bytes'], 'hadiths' => (int) $row['hadith_count'], 'entries' => (int) $row['entry_count'],
+                'withdrawn' => hadithPackageWithdrawal($db, $row)];
         } else {
             $p['invalid']++;
         }
@@ -63,7 +67,7 @@ function hadithPipeline(PDO $db): array
         $line = ['id' => $id, 'title' => $title, 'bookStatus' => $row['status'], 'bookPublished' => $isPublished,
             'imported' => $imported[$id]['n'] ?? 0, 'drafts' => $status['draft'] ?? 0, 'inReview' => $status['pending_review'] ?? 0, 'approved' => $status['approved'] ?? 0,
             'published' => $pub, 'observations' => $observations[$id]['reviews'] ?? 0, 'observedHadiths' => $observedHadiths[$id]['n'] ?? 0, 'reviewed' => $reviewed[$id]['n'] ?? 0,
-            'package' => $latest, 'invalidPackages' => $packages[$id]['invalid'] ?? 0];
+            'package' => $latest, 'invalidPackages' => $packages[$id]['invalid'] ?? 0, 'rightsBlocked' => $blocked[$id]['n'] ?? 0];
         $books[] = $line;
         foreach (['imported', 'drafts', 'inReview', 'approved', 'published', 'observations', 'reviewed'] as $k) $totals[$k] += $line[$k];
         $totals['downloadable'] += $latest === null ? 0 : 1;
@@ -75,6 +79,12 @@ function hadithPipeline(PDO $db): array
         }
         if ($isPublished && $pub > 0 && $latest === null) {
             $warnings[] = ['book' => $id, 'code' => 'no_package', 'text' => 'الكتاب منشور وفيه أحاديث منشورة لكن لا توجد حزمة تنزيل صالحة بعد: ابنِ الحزم.'];
+        }
+        if ($latest !== null && $latest['withdrawn'] !== null) {
+            $warnings[] = ['book' => $id, 'code' => 'package_withdrawn', 'text' => 'حزمة التنزيل سُحبت من العرض (' . $latest['withdrawn'] . '): لا تُعرض ولا تُنزَّل، وتُحذف من أجهزة المستخدمين عند اتصالها. أعد بناء الحزمة بعد معالجة السبب.'];
+        }
+        if (($blocked[$id]['n'] ?? 0) > 0) {
+            $warnings[] = ['book' => $id, 'code' => 'rights_blocked', 'text' => $blocked[$id]['n'] . ' حديثًا منشورًا لا يُقدَّم للمستخدمين لأن مصدرًا يعتمد عليه لا يسمح الآن بإعادة التوزيع.'];
         }
         if (($packages[$id]['invalid'] ?? 0) > 0) {
             $warnings[] = ['book' => $id, 'code' => 'invalid_packages', 'text' => 'أُخفيت ' . $packages[$id]['invalid'] . ' حزمة فارغة أو غير صالحة بُنيت سابقًا؛ لا تُعرض ولا تُنزَّل.'];

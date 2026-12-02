@@ -18,7 +18,12 @@ $published = ['adhkar' => ['daily' => ['entries' => [['id' => 'morning-1', 'titl
         'hisn' => ['topics' => [['title' => $title('حصن', 'Hisn')]]]],
     'library' => ['articles' => [['id' => 'article-1', 'title' => $title('مقال', 'Article')]], 'names' => [['id' => 'name-1', 'title' => $title('الرحمن', 'The Merciful')]],
         'lessons' => [['id' => 'lesson-1', 'title' => $title('درس', 'Lesson'), 'questions' => [['q' => 'x']]], ['id' => 'lesson-2', 'title' => $title('درس بلا اختبار', 'Lesson without quiz'), 'questions' => []]]],
-    'appearance' => ['sections' => [['id' => 'seerah', 'kind' => 'custom', 'seasons' => [['id' => 's1', 'episodes' => [['id' => 'ep-1', 'title' => $title('حلقة', 'Episode')]]]]]]]];
+    'appearance' => ['sections' => [
+        ['id' => 'seerah', 'kind' => 'links', 'visible' => true, 'contentType' => 'seerah', 'seasons' => [['id' => 's1', 'episodes' => [['id' => 'ep-1', 'title' => $title('حلقة', 'Episode')]]]]],
+        ['id' => 'sahaba', 'kind' => 'links', 'visible' => true, 'contentType' => 'companions', 'seasons' => [['id' => 's1', 'episodes' => [['id' => 'st-1', 'title' => $title('قصة', 'Story')]]]]],
+        ['id' => 'untyped', 'kind' => 'links', 'visible' => true, 'seasons' => [['id' => 's1', 'episodes' => [['id' => 'ep-9', 'title' => $title('حلقة', 'Episode')]]]]],
+        ['id' => 'hidden-seerah', 'kind' => 'links', 'visible' => false, 'contentType' => 'seerah', 'seasons' => [['id' => 's1', 'episodes' => [['id' => 'ep-5', 'title' => $title('مخفية', 'Hidden')]]]]],
+        ['id' => 'names', 'kind' => 'builtin', 'visible' => true]]]];
 $draft = $published;
 $draft['library']['articles'][] = ['id' => 'article-draft', 'title' => $title('مسودة', 'Draft article')];
 $db->prepare('INSERT INTO library(id, draft, revision, published) VALUES (1, ?, 1, ?)')->execute([json_encode($draft), json_encode($published)]);
@@ -47,7 +52,13 @@ hcheck($withId($rel())['id'] !== $withId($rel(['relationType' => 'supporting_evi
 $bad = static fn (array $change, string $needle) => hcheck(array_filter(hadithRelationshipValidate($withId($change) ), static fn (string $e): bool => str_contains($e, $needle)) !== [], 'rejects: ' . $needle . ' (' . implode(' | ', hadithRelationshipValidate($withId($change))) . ')');
 $bad($rel(['targetType' => 'video']), 'targetType');
 $bad($rel(['relationType' => 'similar_wording']), 'relationType');
-$bad($rel(['relationType' => 'exact_narration']), 'links two hadiths');
+$bad($rel(['relationType' => 'exact_narration']), 'links a narration');
+$bad($rel(['relationType' => 'excerpt', 'targetType' => 'lesson', 'targetId' => 'lesson-1']), 'links a narration');
+foreach (['adhkar' => 'morning-1', 'hisn' => '0', 'merit' => 'merit-1', 'hadith' => 'mh:rel-2'] as $narrated => $narratedId) {
+    foreach (['exact_narration', 'excerpt', 'related_narration'] as $narration) {
+        hcheck(hadithRelationshipValidate($withId($rel(['targetType' => $narrated, 'targetId' => $narratedId, 'relationType' => $narration]))) === [], $narration . ' is allowed for ' . $narrated);
+    }
+}
 $bad($rel(['targetType' => 'quran_verse', 'targetId' => '2:300']), 'targetId');
 $bad($rel(['targetType' => 'quran_verse', 'targetId' => '115:1']), 'targetId');
 $bad($rel(['targetType' => 'quran_verse', 'targetId' => '2:255-250']), 'targetId');
@@ -60,12 +71,14 @@ $wrong['id'] = 'rel-' . str_repeat('0', 24);
 hcheck(array_filter(hadithRelationshipValidate($wrong), static fn (string $e): bool => str_contains($e, 'id: for this link')) !== [], 'a hand-made id that is not the derived one is refused');
 hcheck(hadithRelationshipTargetId('quran_verse', '2:255') === '2:255' && hadithRelationshipTargetId('quran_verse', '2:255-257') === '2:255-257', 'verse formats');
 hcheck(hadithRelationshipTargetId('quran_verse', '2:5-5') === '2:5', 'a one-verse range is written as one verse');
-hcheck(hadithRelationshipTargetId('tafsir', 'ibn-kathir:2:255') === 'ibn-kathir:2:255' && hadithRelationshipTargetId('tafsir', 'ibn-kathir:2:999') === null, 'tafsir ids check the verse');
+hcheck(hadithRelationshipTargetId('tafsir', 'ar-tafsir-ibn-kathir:2:255') === 'ar-tafsir-ibn-kathir:2:255' && hadithRelationshipTargetId('tafsir', 'ar-tafsir-ibn-kathir:2:999') === null, 'tafsir ids check the verse');
+hcheck(hadithRelationshipTargetId('tafsir', 'ibn-kathir:2:255') === null && hadithRelationshipTargetId('tafsir', 'ar-tafsir-made-up:2:255') === null, 'a well-formed tafsir id that is not in the trusted registry is not verified');
+$bad($rel(['targetType' => 'tafsir', 'targetId' => 'ar-tafsir-made-up:2:255', 'relationType' => 'supporting_evidence']), 'targetId');
 
 // 2. Targets are resolved before a draft is saved: a broken link is never stored.
 $save = static fn (array $record): array => hadithSave($db, 'relationship', $withId($record), 0, 'user:1');
 foreach ([['article', 'article-1'], ['article', 'article-draft'], ['lesson', 'lesson-1'], ['quiz', 'lesson-1'], ['name_of_allah', 'name-1'], ['adhkar', 'morning-1'], ['merit', 'merit-1'],
-    ['hisn', '0'], ['seerah_episode', 'seerah/ep-1'], ['companion_story', 'seerah/ep-1'], ['quran_verse', '2:255'], ['tafsir', 'ibn-kathir:2:255'], ['hadith', 'mh:rel-2']] as [$type, $id]) {
+    ['hisn', '0'], ['seerah_episode', 'seerah/ep-1'], ['companion_story', 'sahaba/st-1'], ['quran_verse', '2:255'], ['tafsir', 'ar-tafsir-ibn-kathir:2:255'], ['hadith', 'mh:rel-2']] as [$type, $id]) {
     $relation = $type === 'hadith' ? 'related_narration' : 'thematic';
     $saved = $save($rel(['targetType' => $type, 'targetId' => $id, 'relationType' => $relation]));
     hcheck($saved['created'] && $saved['revision'] === 1, 'saves a draft pointing at ' . $type);
@@ -73,6 +86,10 @@ foreach ([['article', 'article-1'], ['article', 'article-draft'], ['lesson', 'le
 hreject(fn () => $save($rel(['targetType' => 'article', 'targetId' => 'no-such-article'])), 'was not found');
 hreject(fn () => $save($rel(['targetType' => 'quiz', 'targetId' => 'lesson-2'])), 'was not found'); // a lesson without questions is not a quiz
 hreject(fn () => $save($rel(['targetType' => 'seerah_episode', 'targetId' => 'seerah/missing'])), 'was not found');
+// The actual section type counts: a seerah episode is not a companion story, and a series nobody classified is neither.
+hreject(fn () => $save($rel(['targetType' => 'companion_story', 'targetId' => 'seerah/ep-1'])), 'was not found');
+hreject(fn () => $save($rel(['targetType' => 'seerah_episode', 'targetId' => 'sahaba/st-1'])), 'was not found');
+hreject(fn () => $save($rel(['targetType' => 'seerah_episode', 'targetId' => 'untyped/ep-9'])), 'was not found');
 hreject(fn () => $save($rel(['targetType' => 'fiqh_issue', 'targetId' => 'issue-1'])), 'was not found');
 hreject(fn () => $save($rel(['targetType' => 'hadith', 'targetId' => 'mh:missing', 'relationType' => 'excerpt'])), 'was not found');
 hreject(fn () => $save($rel(['sourceHadithId' => 'mh:missing'])), 'does not exist');
