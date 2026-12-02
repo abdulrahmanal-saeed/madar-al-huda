@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:madar_al_huda/core/localization/generated/app_localizations.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/routing/app_sections.dart';
@@ -15,6 +17,7 @@ import 'package:madar_al_huda/features/hadith/data/hadeeth_enc.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_app_data.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
+import 'package:madar_al_huda/features/hadith/data/online/hadith_online_source.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_day.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
 import 'package:madar_al_huda/features/hadith/presentation/hadith_learning.dart';
@@ -47,6 +50,7 @@ Future<void> pumpHadith(
   FakeProgressStore? progress,
   String location = AppRoutes.hadith,
   FiqhCatalog? fiqh,
+  HadithOnlineSource? online,
   List<Override> extra = const [],
   List<Locale> locales = const [Locale('en', 'US')],
 }) async {
@@ -55,6 +59,7 @@ Future<void> pumpHadith(
     deviceLocales: locales,
     initialLocation: location,
     fiqhCatalog: fiqh,
+    hadithOnline: online,
     additionalOverrides: overrides(
       repository: repository,
       progress: progress,
@@ -130,8 +135,35 @@ Future<void> openRecall(WidgetTester tester, List<String> queue) async {
 String todaysId() =>
     hadithOfTheDay(DateTime.now(), [for (final e in testEntries) e.hadithId])!;
 
+class _PublishedDailyHadiths extends HadithOnlineSource {
+  _PublishedDailyHadiths()
+    : super(client: MockClient((_) async => http.Response('', 404)));
+
+  @override
+  Future<List<String>> dailyIds() async => [
+    for (final entry in testEntries) entry.hadithId,
+  ];
+}
+
 void main() {
   group('hadith of the day', () {
+    test('loads the published IDs without fetching entry pages', () async {
+      final client = MockClient((request) async {
+        expect(request.url.queryParameters['feed'], 'hadith-daily-ids');
+        return http.Response(
+          '{"schemaVersion":1,"kind":"hadith_daily_ids",'
+          '"ids":["mh:two","mh:sparse","hadeethenc:9001"]}',
+          200,
+        );
+      });
+      addTearDown(client.close);
+      expect(await HadithOnlineSource(client: client).dailyIds(), [
+        'mh:two',
+        'mh:sparse',
+        'hadeethenc:9001',
+      ]);
+    });
+
     testWidgets('daily card saves a bookmark without opening the reader', (
       tester,
     ) async {
@@ -145,23 +177,56 @@ void main() {
       expect(find.byKey(const Key('hadith-arabic')), findsNothing);
     });
 
-    testWidgets('shows a hadith from the installed books and opens it', (
+    testWidgets('shows two lines, then the topics, and opens the full text', (
       tester,
     ) async {
-      await pumpHadith(tester, location: AppRoutes.home);
+      final id = todaysId();
+      final text = List.filled(
+        15,
+        'متن تجريبي للتحقق من بطاقة الحديث',
+      ).join(' ');
+      final record = HadithRecord(
+        stableId: id,
+        packageId: testBook.id,
+        text: LocalizedText(ar: text),
+        topics: const [
+          HadithTopicInfo(
+            id: 'a',
+            title: LocalizedText(ar: 'النية'),
+          ),
+          HadithTopicInfo(
+            id: 'b',
+            title: LocalizedText(ar: 'الإخلاص'),
+          ),
+        ],
+      );
+      await pumpHadith(
+        tester,
+        location: AppRoutes.home,
+        locales: const [Locale('ar')],
+        extra: [hadithRecordProvider(id).overrideWith((_) async => record)],
+      );
       expect(find.byKey(const Key('hadith-day')), findsOneWidget);
-      expect(find.text('Hadith of the day'), findsOneWidget);
-      expect(find.text('Open the hadith'), findsOneWidget);
-      final record = testRecords[todaysId()]!;
-      expect(find.text(record.text.ar), findsWidgets);
-      await tester.ensureVisible(find.byKey(const Key('hadith-day')));
-      await tester.tap(find.byKey(const Key('hadith-day')));
+      final preview = find.byKey(const Key('hadith-day-text'));
+      final subject = find.text('عن النية، الإخلاص');
+      expect(tester.widget<Text>(preview).data, text);
+      expect(tester.widget<Text>(preview).maxLines, 2);
+      expect(tester.widget<Text>(preview).overflow, TextOverflow.ellipsis);
+      expect(
+        tester.getBottomLeft(preview).dy,
+        lessThan(tester.getTopLeft(subject).dy),
+      );
+      await tester.ensureVisible(preview);
+      await tester.tap(preview);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('hadith-arabic')), findsOneWidget);
-      expect(find.text('1 of 1'), findsOneWidget);
+      final full = tester.widget<SelectableText>(
+        find.byKey(const Key('hadith-arabic')),
+      );
+      expect(full.data, text);
+      expect(full.maxLines, isNull);
     });
 
-    testWidgets('is hidden when no book is installed', (tester) async {
+    testWidgets('is hidden when there are no readable books', (tester) async {
       await pumpHadith(
         tester,
         location: AppRoutes.home,
@@ -695,10 +760,18 @@ void main() {
 
     setUp(() => clockNow = DateTime(2026, 12, 5, 23, 59));
 
-    testWidgets('the card moves to the next hadith at midnight', (
+    testWidgets('the card moves to the next published hadith at midnight', (
       tester,
     ) async {
-      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
+      final online = _PublishedDailyHadiths();
+      addTearDown(online.client.close);
+      await pumpHadith(
+        tester,
+        extra: clock(),
+        location: AppRoutes.home,
+        online: online,
+        repository: FakeHadithRepository(installed: false),
+      );
       final before = arabicOf(DateTime(2026, 12, 5));
       final after = arabicOf(DateTime(2026, 12, 6));
       expect(before, isNot(after));

@@ -2478,6 +2478,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hadithOfTheDay => 'حديث اليوم';
 
   @override
+  String hadithDayAbout(String subject) {
+    return 'عن $subject';
+  }
+
+  @override
   String get hadithLearningTitle => 'التعلم والمراجعة';
 
   @override

@@ -126,10 +126,11 @@ class HadithPackageManager {
 
   /// The server's package list. A missing feed (404) means no packages are
   /// published yet.
-  Future<HadithManifest> fetchManifest() async {
-    final request = http.Request('GET', manifestUrl)
-      ..followRedirects = false
-      ..headers['Accept'] = 'application/json';
+  Future<HadithManifest> fetchManifest({Future<void>? abortTrigger}) async {
+    final request =
+        http.AbortableRequest('GET', manifestUrl, abortTrigger: abortTrigger)
+          ..followRedirects = false
+          ..headers['Accept'] = 'application/json';
     final response = await client.send(request).timeout(timeout);
     if (response.statusCode == 404) {
       await response.stream.drain<void>();
@@ -155,6 +156,7 @@ class HadithPackageManager {
   Future<File> download(
     HadithManifestEntry entry, {
     void Function(int received, int total)? onProgress,
+    Future<void>? abortTrigger,
   }) async {
     await _downloads.create(recursive: true);
     final name = '${entry.id}-${entry.version}-${entry.kind}';
@@ -165,7 +167,11 @@ class HadithPackageManager {
       have = 0;
     }
     if (have < entry.bytes) {
-      final request = http.Request('GET', entry.url)..followRedirects = false;
+      final request = http.AbortableRequest(
+        'GET',
+        entry.url,
+        abortTrigger: abortTrigger,
+      )..followRedirects = false;
       if (have > 0) request.headers['Range'] = 'bytes=$have-';
       final response = await client.send(request).timeout(timeout);
       final FileMode mode;
@@ -224,6 +230,7 @@ class HadithPackageManager {
     HadithManifestEntry entry, {
     HadithManifest? manifest,
     void Function(int received, int total)? onProgress,
+    Future<void>? abortTrigger,
   }) async {
     var target = entry;
     if (entry.isDelta) {
@@ -244,7 +251,11 @@ class HadithPackageManager {
         target = full;
       }
     }
-    final file = await download(target, onProgress: onProgress);
+    final file = await download(
+      target,
+      onProgress: onProgress,
+      abortTrigger: abortTrigger,
+    );
     await installFile(file, sha256: target.sha256, expected: target);
   }
 

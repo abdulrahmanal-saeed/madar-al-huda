@@ -216,6 +216,15 @@ function hadithFeedEligible(PDO $db, string $stableId): bool
     return (int) $q->fetchColumn() === 1;
 }
 
+/** Published, visible books in catalogue order. */
+function hadithFeedVisibleBooks(PDO $db): iterable
+{
+    foreach ($db->query("SELECT id FROM hadith_items WHERE kind = 'book' AND published_revision IS NOT NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        $book = hadithPublishedBody($db, 'book', (string) $id);
+        if ($book !== null && ($book['visibility'] ?? 'visible') === 'visible') yield $id => $book;
+    }
+}
+
 /** Books users can read: published, visible, and holding at least one published hadith. */
 function hadithFeedBooks(PDO $db): array
 {
@@ -226,9 +235,8 @@ function hadithFeedBooks(PDO $db): array
     $manifest = [];
     foreach (hadithManifest($db)['packages'] as $p) $manifest[$p['id']] = $p;
     $out = [];
-    foreach ($db->query("SELECT id FROM hadith_items WHERE kind = 'book' AND published_revision IS NOT NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
-        $book = hadithPublishedBody($db, 'book', (string) $id);
-        if ($book === null || ($book['visibility'] ?? 'visible') !== 'visible' || ($counts[$id] ?? 0) < 1) continue;
+    foreach (hadithFeedVisibleBooks($db) as $id => $book) {
+        if (($counts[$id] ?? 0) < 1) continue;
         $chapters = 0;
         foreach ($db->query("SELECT id FROM hadith_items WHERE kind = 'chapter' AND published_revision IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN) as $cid) {
             if ((hadithPublishedBody($db, 'chapter', (string) $cid)['bookId'] ?? null) === $id) $chapters++;
@@ -239,6 +247,23 @@ function hadithFeedBooks(PDO $db): array
             'package' => $p === null ? null : ['version' => $p['version'], 'bytes' => $p['bytes'], 'sha256' => $p['sha256'], 'hadithCount' => $p['hadithCount'], 'url' => $p['url']]];
     }
     return ['schemaVersion' => HADITH_FEED_SCHEMA, 'kind' => 'hadith_books', 'books' => $out];
+}
+
+/** One stable ID per readable hadith, including books without a download package. */
+function hadithFeedDailyIds(PDO $db): array
+{
+    hadithPublishedSync($db);
+    $books = array_keys(iterator_to_array(hadithFeedVisibleBooks($db)));
+    $ids = [];
+    if ($books !== []) {
+        $placeholders = implode(',', array_fill(0, count($books), '?'));
+        $q = $db->prepare("SELECT DISTINCT e.stable_id FROM hadith_published_entries e
+            JOIN hadith_published_index p ON p.stable_id = e.stable_id
+            WHERE p.eligible = 1 AND e.book_id IN ($placeholders) ORDER BY e.stable_id");
+        $q->execute($books);
+        $ids = $q->fetchAll(PDO::FETCH_COLUMN);
+    }
+    return ['schemaVersion' => HADITH_FEED_SCHEMA, 'kind' => 'hadith_daily_ids', 'ids' => $ids];
 }
 
 /** One published book with its published chapters and how many published hadiths each holds. */
@@ -432,7 +457,7 @@ function hadithFeedResponse(?array $value, ?string $ifNoneMatch): array
     return ['status' => 200, 'headers' => $headers, 'body' => $json];
 }
 
-/** `?feed=hadith-books | hadith-book | hadith-entries | hadith-record | hadith-search`: GET only, published content only. */
+/** Public hadith feeds are read-only and include published content only. */
 function serveHadithFeed(PDO $db, string $feed, array $get, string $method, ?string $ifNoneMatch): never
 {
     if (!in_array($method, ['GET', 'HEAD'], true)) {
@@ -444,6 +469,7 @@ function serveHadithFeed(PDO $db, string $feed, array $get, string $method, ?str
     $int = static fn (string $k, int $default): int => isset($get[$k]) && is_string($get[$k]) && preg_match('/^\d{1,7}$/', $get[$k]) === 1 ? (int) $get[$k] : $default;
     $value = match ($feed) {
         'hadith-books' => hadithFeedBooks($db),
+        'hadith-daily-ids' => hadithFeedDailyIds($db),
         'hadith-book' => hadithFeedBook($db, (string) $string('id')),
         'hadith-entries' => hadithFeedEntries($db, (string) $string('book'), $string('chapter'), $int('offset', 0), $int('limit', 50)),
         'hadith-record' => hadithFeedRecord($db, (string) $string('id')),

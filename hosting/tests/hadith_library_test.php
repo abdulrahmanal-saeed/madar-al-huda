@@ -102,6 +102,8 @@ $entries = hadithFeedEntries($db, FIXTURE_BOOK, null, 0, 100);
 hcheck($entries['total'] === 31 && count($entries['entries']) === 31, 'the table of contents lists published hadiths only');
 hcheck(hadithFeedEntries($db, FIXTURE_BOOK, FIXTURE_BOOK . '-k1', 0, 100)['total'] === 20, 'a chapter lists only its own hadiths');
 hcheck(hadithFeedRecord($db, 'mh:nawawi-40') === null && hadithFeedRecord($db, 'mh:nawawi-5') !== null, 'a draft hadith has no online record; a published one has');
+$daily = hadithFeedDailyIds($db)['ids'];
+hcheck(count($daily) === 31 && in_array('mh:nawawi-31', $daily, true) && !in_array('mh:nawawi-32', $daily, true), 'the daily pool only includes published hadiths');
 $page = hadithFeedEntries($db, FIXTURE_BOOK, null, 30, 10);
 hcheck(count($page['entries']) === 1, 'paging works at the end of the list');
 hcheck(hadithFeedSearch($db, 'الأعمال بالنِّيَّات', null, 0, 50)['total'] === 31, 'diacritics do not stop a match');
@@ -115,6 +117,7 @@ hcheck(hadithFeedSearch($db, 'a', null, 0, 500) === null, 'an oversized page is 
 // A hadith that is withdrawn disappears from the online feed on the next read.
 hadithTransition($db, $reviewer, 'hadith', 'mh:nawawi-5', 'archive', (int) hadithItem($db, 'hadith', 'mh:nawawi-5')['revision']);
 hcheck(hadithFeedRecord($db, 'mh:nawawi-5') === null && hadithFeedEntries($db, FIXTURE_BOOK, null, 0, 100)['total'] === 30, 'an unpublished hadith leaves the online feed');
+hcheck(!in_array('mh:nawawi-5', hadithFeedDailyIds($db)['ids'], true), 'an archived record leaves the daily pool');
 
 // The feed answers: ETag, 304, 404.
 $ok = hadithFeedResponse(hadithFeedBooks($db), null);
@@ -130,6 +133,7 @@ $saved = hadithSave($db, 'book', hbook(FIXTURE_BOOK, ['title' => ['ar' => 'ال�
     'author' => ['ar' => 'مؤلف اختبار', 'en' => 'Fixture author'], 'expectedCount' => 42, 'visibility' => 'hidden']), (int) $id['revision'], 'user:1');
 foreach (['submit', 'approve', 'publish'] as $step) hadithTransition($db, $reviewer, 'book', FIXTURE_BOOK, $step, $saved['revision']);
 hcheck(hadithFeedBooks($db)['books'] === [], 'a hidden book leaves the online catalogue');
+hcheck(hadithFeedDailyIds($db)['ids'] === [], 'a hidden book leaves the daily pool');
 hcheck(hadithFeedBook($db, FIXTURE_BOOK) === null && hadithFeedEntries($db, FIXTURE_BOOK, null, 0, 10) === null, 'a hidden book cannot be read online');
 hcheck(hadithManifest($db)['packages'] === [], 'a hidden book is not offered for download');
 hcheck(hadithPackageRow($db, FIXTURE_BOOK, $next['built'][0]['version']) === null, 'a hidden book cannot be downloaded even by address');
@@ -152,6 +156,23 @@ hadithFeedSearch($db, 'الأعمال', null, 0, 10);
 hadithPipeline($db);
 hadithPackagePlan($db);
 hcheck($before === [$snapshot(), $reviews()], 'building, syncing, searching and reporting never change a hadith revision or an editorial review');
+
+// Eligible records from two visible books enter the pool once, even if shared.
+hpublish($db, 'book', hbook('second-book'));
+$entry = ['bookId' => 'second-book', 'number' => '1', 'order' => 1];
+hpublish($db, 'hadith', hhadith('mh:shared', ['entries' => [
+    ['bookId' => FIXTURE_BOOK, 'number' => '6', 'order' => 6], $entry,
+]]));
+hadithSave($db, 'source', hsource('second-source'), 0, 'user:1');
+hpublish($db, 'hadith', hhadith('mh:second-only', [
+    'entries' => [array_replace($entry, ['number' => '2', 'order' => 2])],
+    'sources' => ['text' => 'second-source', 'translation' => 'second-source', 'explanation' => 'test-source'],
+]));
+$daily = hadithFeedDailyIds($db)['ids'];
+hcheck(count($daily) === 7 && in_array('mh:second-only', $daily, true), 'the daily pool includes both books and deduplicates shared records');
+$sourceRevision = (int) hadithItem($db, 'source', 'second-source')['revision'];
+hadithSave($db, 'source', hsource('second-source', 'restricted'), $sourceRevision, 'user:1');
+hcheck(!in_array('mh:second-only', hadithFeedDailyIds($db)['ids'], true), 'a source that loses redistribution rights leaves the daily pool');
 
 // 7. Concurrent migration safety: two connections to one file migrate together without duplicate work or errors.
 $file = tempnam(sys_get_temp_dir(), 'hl');

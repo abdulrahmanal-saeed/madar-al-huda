@@ -125,18 +125,7 @@ class HadithBookDownloads extends ConsumerWidget {
     }
 
     final list = manifest.asData?.value;
-    final listed = <String, HadithManifestEntry>{};
-    for (final entry in list?.packages ?? const <HadithManifestEntry>[]) {
-      if (entry.isDelta && installed[entry.id]?.version != entry.baseVersion) {
-        continue;
-      }
-      final previous = listed[entry.id];
-      if (previous == null ||
-          compareHadithVersions(previous.version, entry.version) < 0 ||
-          (previous.version == entry.version && entry.isDelta)) {
-        listed[entry.id] = entry;
-      }
-    }
+    final listed = hadithDownloadChoices(list, installed);
     return Column(
       key: const Key('hadith-book-downloads'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
