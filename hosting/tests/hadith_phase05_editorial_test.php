@@ -106,35 +106,46 @@ hcheck((int) $db->query('SELECT COUNT(*) FROM hadith_migrations WHERE version = 
 
 $seerah = 's-9ca73c08c3bd';
 $companions = 's-01a2e7096093';
-// Stable catalogue identifiers from the public library. Titles remain synthetic in this fixture.
+// Stable identifiers from the public catalogue. Content and evidence remain synthetic.
 $cases = [
-    [7, 'seerah_episode', $seerah, 34, 'ep-88742de8ee7e6313', 'season-4a2846d58545027e'],
-    [9, 'seerah_episode', $seerah, 26, 'ep-7d5ca005829e2b3c', 'season-b5720679e5d0feea'],
-    [10, 'seerah_episode', $seerah, 34, 'ep-88742de8ee7e6313', 'season-4a2846d58545027e'],
-    [27, 'seerah_episode', $seerah, 42, 'ep-eeed55cd2ad27066', 'season-e30d3c5ee67e9257'],
-    [29, 'seerah_episode', $seerah, 63, 'ep-17354f9f37da904b', 'season-8de5f01d67f06b8f'],
-    [33, 'seerah_episode', $seerah, 58, 'ep-899270f7977e0b09', 'season-feb9c764ea03de2f'],
-    [18, 'companion_story', $companions, 8, 'ep-6de4186cc635bdf0', 'season-cef89e896674376b'],
-    [17, 'companion_story', $companions, 21, 'ep-2314c67c3be59aa4', 'season-93bcac7be6300da8'],
-    [11, 'companion_story', $companions, 31, 'ep-f32377d3e6a363cf', 'season-8a64fbb2dee6378e'],
+    ['mh:forty-hadith-qudsi-7', 'seerah_episode', $seerah, 34, 'ep-88742de8ee7e6313', 'season-4a2846d58545027e'],
+    ['mh:forty-hadith-qudsi-9', 'seerah_episode', $seerah, 26, 'ep-7d5ca005829e2b3c', 'season-b5720679e5d0feea'],
+    ['mh:forty-hadith-qudsi-10', 'seerah_episode', $seerah, 34, 'ep-88742de8ee7e6313', 'season-4a2846d58545027e'],
+    ['mh:forty-hadith-qudsi-27', 'seerah_episode', $seerah, 42, 'ep-eeed55cd2ad27066', 'season-e30d3c5ee67e9257'],
+    ['mh:forty-hadith-qudsi-29', 'seerah_episode', $seerah, 63, 'ep-17354f9f37da904b', 'season-8de5f01d67f06b8f'],
+    ['mh:forty-hadith-qudsi-33', 'seerah_episode', $seerah, 58, 'ep-899270f7977e0b09', 'season-feb9c764ea03de2f'],
+    ['mh:forty-hadith-qudsi-18', 'companion_story', $companions, 8, 'ep-6de4186cc635bdf0', 'season-cef89e896674376b'],
+    ['mh:forty-hadith-qudsi-17', 'companion_story', $companions, 21, 'ep-2314c67c3be59aa4', 'season-93bcac7be6300da8'],
+    ['mh:forty-hadith-qudsi-11', 'companion_story', $companions, 31, 'ep-f32377d3e6a363cf', 'season-8a64fbb2dee6378e'],
+    ['hadeethenc:66511', 'seerah_episode', $seerah, 29, 'ep-7ba39623dd5b9f6c', 'season-4a2846d58545027e'],
+    ['hadeethenc:66512', 'seerah_episode', $seerah, 26, 'ep-7d5ca005829e2b3c', 'season-b5720679e5d0feea'],
+    ['hadeethenc:66523', 'companion_story', $companions, 32, 'ep-9d085008ce69c477', 'season-8a64fbb2dee6378e'],
+    ['hadeethenc:4706', 'seerah_episode', $seerah, 64, 'ep-a1759a4017bb1ef0', 'season-8de5f01d67f06b8f'],
+    ['hadeethenc:5456', 'seerah_episode', $seerah, 58, 'ep-899270f7977e0b09', 'season-feb9c764ea03de2f'],
 ];
 $sections = [];
 foreach ($cases as [, , $section, $number, $episode, $season]) {
     $sections[$section] ??= ['id' => $section, 'kind' => 'links', 'visible' => true, 'seasons' => []];
-    $sections[$section]['seasons'][$season] = ['id' => $season, 'episodes' => [['id' => $episode, 'number' => $number]]];
+    $sections[$section]['seasons'][$season] ??= ['id' => $season, 'episodes' => []];
+    $sections[$section]['seasons'][$season]['episodes'][$episode] = ['id' => $episode, 'number' => $number];
 }
-foreach ($sections as &$section) $section['seasons'] = array_values($section['seasons']);
-unset($section);
+foreach ($sections as &$section) {
+    $section['seasons'] = array_values($section['seasons']);
+    foreach ($section['seasons'] as &$season) {
+        $season['episodes'] = array_values($season['episodes']);
+    }
+}
+unset($section, $season);
 $sections = array_values($sections);
 $db->exec('CREATE TABLE library(id INTEGER PRIMARY KEY, draft TEXT NOT NULL, published TEXT)');
 $payloadFor = static fn (array $s): string => hadithJson(['appearance' => ['sections' => $s]]);
 $db->prepare('INSERT INTO library VALUES(1, ?, ?)')->execute([$payloadFor($sections), $payloadFor($sections)]);
 hcheck(!hadithRelationshipResolver($db)('seerah_episode', $seerah . '/ep-88742de8ee7e6313')['exists'], 'untyped production-compatible target fails');
 $candidates = [];
-foreach ($cases as [$hadith, $type, $section, , $episode]) {
-    $stableId = 'mh:forty-hadith-qudsi-' . $hadith;
+foreach ($cases as $index => [$stableId, $type, $section, , $episode]) {
+    $fixtureEntryNumber = 100 + $index;
     hpublish($db, 'hadith', hhadith($stableId, [
-        'entries' => [['bookId' => 'test-book', 'number' => (string) (100 + $hadith), 'order' => 100 + $hadith]],
+        'entries' => [['bookId' => 'test-book', 'number' => (string) $fixtureEntryNumber, 'order' => $fixtureEntryNumber]],
     ]));
     $targetId = $section . '/' . $episode;
     $candidate = ['id' => hadithRelationshipId($stableId, $type, $targetId, 'thematic'), 'sourceHadithId' => $stableId,
@@ -153,7 +164,7 @@ hreject(fn () => declareHadithLibrarySectionTypes($conflict), 'conflicting');
 $db->prepare('UPDATE library SET draft = ?')->execute([$payloadFor($typed)]);
 foreach ($candidates as $candidate) {
     $draft = hadithSave($db, 'relationship', $candidate, 0, 'user:1');
-    hcheck($draft['created'], 'the exact Qudsi pair can be drafted');
+    hcheck($draft['created'], $candidate['sourceHadithId'] . ' can draft its exact relationship');
     hcheck(hadithRelationshipPublishErrors(hadithRelationshipNormalize($candidate), hadithLookup($db)) !== [], 'draft-only target is refused by publication validation');
 }
 $d = hadithRelationshipResolver($db)('seerah_episode', $seerah . '/ep-88742de8ee7e6313');
@@ -161,11 +172,11 @@ hcheck($d['exists'] && !$d['published'], 'draft declaration does not publish a t
 $db->prepare('UPDATE library SET published = ?')->execute([$payloadFor($typed)]);
 $r = hadithRelationshipResolver($db);
 foreach ($candidates as $candidate) {
-    hcheck(hadithRelationshipPublishErrors(hadithRelationshipNormalize($candidate), hadithLookup($db)) === [], 'the exact Qudsi pair passes publication validation against a public target');
+    hcheck(hadithRelationshipPublishErrors(hadithRelationshipNormalize($candidate), hadithLookup($db)) === [], $candidate['sourceHadithId'] . ' passes publication validation against its public target');
 }
-foreach ($cases as [$hadith, $type, $section, $number, $episode, $season]) {
+foreach ($cases as [$stableId, $type, $section, $number, $episode, $season]) {
     $target = $r($type, $section . '/' . $episode);
-    hcheck($target['published'] && $target['locator'] === ['season' => $season, 'episode' => (string) $number], 'Qudsi candidate ' . $hadith . ' resolves with a stable locator');
+    hcheck($target['published'] && $target['locator'] === ['season' => $season, 'episode' => (string) $number], $stableId . ' resolves its exact episode and season');
 }
 hcheck(!$r('companion_story', $seerah . '/ep-88742de8ee7e6313')['exists'], 'wrong declared type is rejected');
 hcheck(!$r('seerah_episode', $seerah . '/34')['exists'], 'episode number alone is not an ID');

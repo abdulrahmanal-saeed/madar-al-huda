@@ -68,11 +68,24 @@ The public library feed showed both listed series as visible `links` sections wi
 
 Source hadith IDs were also checked through the public entry feed. Synthetic tests use these exact ID pairs and exercise draft and publication validation. A draft-only declaration allows drafting a link, while publication requires a visible episode in the published library. No links were saved to the production database.
 
+### Previously blocked Nawawi relationships
+
+The Phase 08 review recorded four Seerah candidates and one Companions candidate. The published Nawawi entry and library feeds confirm these IDs, including the season locators for each episode.
+
+| Nawawi # | Source hadith ID | Target type | Target ID | Season ID | Episode # |
+|---|---|---|---|---|---|
+| 1 | `hadeethenc:66511` | `seerah_episode` | `s-9ca73c08c3bd/ep-7ba39623dd5b9f6c` | `season-4a2846d58545027e` | 29 |
+| 3 | `hadeethenc:66512` | `seerah_episode` | `s-9ca73c08c3bd/ep-7d5ca005829e2b3c` | `season-b5720679e5d0feea` | 26 |
+| 20 | `hadeethenc:66523` | `companion_story` | `s-01a2e7096093/ep-9d085008ce69c477` | `season-8a64fbb2dee6378e` | 32 |
+| 35 | `hadeethenc:4706` | `seerah_episode` | `s-9ca73c08c3bd/ep-a1759a4017bb1ef0` | `season-8de5f01d67f06b8f` | 64 |
+| 42 | `hadeethenc:5456` | `seerah_episode` | `s-9ca73c08c3bd/ep-899270f7977e0b09` | `season-feb9c764ea03de2f` | 58 |
+
+In the regression fixture all five pairs were rejected with untyped sections, could be saved as drafts after explicit draft typing, and passed publication validation once the typed sections were also present in the fixture's published library. The live feed still showed both sections as untyped during verification. This test verifies identity, visibility and target resolution. The proposals remain subject to editorial review.
+
 ## Migration and rollback review
 
 - Back up the hosted SQLite database and stored package files before deploying approved code. Server migration 5 adds a narrator search column and rebuilds only the derived published index on demand. It reads existing published revisions and leaves hadiths, rights, reviews and library snapshots intact. The existing derived index recovery command can rebuild again if interrupted.
 - The app's content-only database upgrade adds one optional JSON column. Earlier offline packages without these fields remain readable. No user progress tables are migrated. Package wire schema remains version 1 with optional keys.
 - Library typing is a separate, manual dashboard draft operation. First inspect the draft for unrelated changes. Publish the library only through its normal review and publication procedure when authorized. To roll back the declarations, use the existing section Type dropdown to revert the draft and review the effect on published relationships before publishing it.
 - If the Phase 05 app must be rolled back, the previous reader ignores the optional wire keys. Its disposable content cache may need to be rebuilt from retained package files when downgrading. Restore a server backup only as an authorized recovery action. For a content-level undo after new editorial publication, prepare an ordinary draft that removes or restores the editorial fields and use the current review and readiness gates.
-- The five previously blocked Nawawi candidates were not present in the handoff, repository, or accessible saved relationships. Their five source/target pairs are needed before those specific cases can be retested. The generic relationship regression suite remains in place.
 - The independent Qudsi package entry-ID fix is tracked in PR #156. It is not incorporated into this branch. The new metadata and review workflow make no assumptions about which suggested terms, narrators or warnings should be approved. Confirm the intended sources are registered and permitted before publishing any converted drafts.
