@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/hadith-model.php';
+require_once __DIR__ . '/hadith-publication.php';
 
 /*
  * Hadith encyclopedia storage (SQLite, same file as the rest of the admin).
@@ -351,6 +352,15 @@ function hadithTransition(PDO $db, array $user, string $kind, string $id, string
                 }
                 if ($kind === 'hadith' && !hadithEditorialReady($db, $id, $revision, hadithEditorialBlockers($db, $id))) {
                     throw new InvalidArgumentException('Record a scholarly publication readiness decision for the current material issues first');
+                }
+                if ($kind === 'hadith' && hadithPublicationManaged($db, $body)) {
+                    $decisions = hadithPublicationDecisions($db, $item, $body, hadithPublicationSourceVersions($db));
+                    foreach ($decisions as $axis => $decision) {
+                        if ($decision['state'] !== 'approved') throw new InvalidArgumentException('Current editorial ' . $axis . ' approval is required');
+                    }
+                    $rightsErrors = hadithPublicationRightsErrors($body, hadithSources($db));
+                    if ($rightsErrors !== []) throw new InvalidArgumentException(implode(' · ', $rightsErrors));
+                    hadithEvent($db, $kind, $id, $revision, 'editorial_release', $actor);
                 }
                 $errors = hadithPublishErrors($kind, $body, hadithLookup($db));
                 if ($errors !== []) throw new InvalidArgumentException('Cannot publish: ' . implode('; ', array_slice($errors, 0, 8)));

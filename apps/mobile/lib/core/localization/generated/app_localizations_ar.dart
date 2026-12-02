@@ -2743,6 +2743,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String get hadithEditorialGlossary => 'المعجم التحريري';
 
   @override
+  String get hadithEditorialEnrichment => 'إضافات تحريرية';
+
+  @override
+  String get hadithEditorialExplanation => 'شرح تحريري';
+
+  @override
+  String get hadithEditorialBenefit => 'فائدة تحريرية';
+
+  @override
+  String get hadithEditorialParallel => 'رواية موازية';
+
+  @override
+  String get hadithEditorialTakhrij => 'تخريج تحريري';
+
+  @override
+  String get hadithEditorialCollectionGrading =>
+      'حكم العالم على إسناد المجموعة';
+
+  @override
+  String get hadithEditorialParallelGrading =>
+      'حكم العالم على الرواية الموازية';
+
+  @override
+  String get hadithEditorialParallelNarrators => 'رواة الرواية الموازية';
+
+  @override
+  String get hadithEditorialTranslationClarification => 'إيضاح الترجمة';
+
+  @override
   String get hadithEditorialWarnings => 'تنبيهات تحريرية';
 
   @override

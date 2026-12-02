@@ -601,6 +601,45 @@ class _RecordBody extends ConsumerWidget {
                         ],
                       ),
                     ),
+                  if (record.editorial.enrichment.isNotEmpty)
+                    _section(
+                      context,
+                      l10n.hadithEditorialEnrichment,
+                      Icons.menu_book_outlined,
+                      Column(
+                        key: const Key('hadith-editorial-enrichment'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final item in record.editorial.enrichment)
+                            annotation(
+                              switch (item.type) {
+                                HadithEnrichmentType.explanation =>
+                                  l10n.hadithEditorialExplanation,
+                                HadithEnrichmentType.benefit =>
+                                  l10n.hadithEditorialBenefit,
+                                HadithEnrichmentType.parallelNarration =>
+                                  '${l10n.hadithEditorialParallel} · ${item.id}',
+                                HadithEnrichmentType.takhrij =>
+                                  l10n.hadithEditorialTakhrij,
+                                HadithEnrichmentType.grading =>
+                                  item.scope == 'collection_chain'
+                                      ? l10n.hadithEditorialCollectionGrading
+                                      : '${l10n.hadithEditorialParallelGrading} · ${item.parallelId}',
+                                HadithEnrichmentType.translationClarification =>
+                                  l10n.hadithEditorialTranslationClarification,
+                              },
+                              [
+                                if (item.scholar case final scholar?)
+                                  scholar.pick(language),
+                                if (item.narrators.isNotEmpty)
+                                  '${l10n.hadithEditorialParallelNarrators} · ${item.narrators.map((n) => n.pick(language)).join(' / ')}',
+                                item.text.pick(language),
+                              ].join('\n'),
+                              item.references,
+                            ),
+                        ],
+                      ),
+                    ),
                   if (record.gradings.isNotEmpty)
                     _section(
                       context,

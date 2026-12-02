@@ -38,6 +38,7 @@ final List<Future<void> Function(DatabaseExecutor)> hadithContentMigrations = [
   _contentV2,
   _contentV3,
   _contentV4,
+  _contentV5,
 ];
 
 int get hadithContentSchemaVersion => hadithContentMigrations.length;
@@ -45,6 +46,27 @@ int get hadithContentSchemaVersion => hadithContentMigrations.length;
 Future<void> _contentV4(DatabaseExecutor db) => db.execute(
   "ALTER TABLE hadiths ADD COLUMN editorial_json TEXT NOT NULL DEFAULT '{}'",
 );
+
+// Only derived full-text columns are folded. Installed record text stays intact.
+Future<void> _contentV5(DatabaseExecutor db) {
+  const columns = [
+    'title',
+    'body',
+    'narrator',
+    'book',
+    'numbers',
+    'explanation',
+    'extra',
+  ];
+  final changes = [
+    for (final column in columns)
+      "$column = replace(replace($column, 'ی', 'ي'), 'ک', 'ك')",
+  ].join(', ');
+  final affected = [
+    for (final column in columns) "$column LIKE '%ی%' OR $column LIKE '%ک%'",
+  ].join(' OR ');
+  return db.execute('UPDATE hadith_search SET $changes WHERE $affected');
+}
 
 /// Verified relationships between a hadith and other content (verses,
 /// tafsir, fiqh issues, adhkar, articles, lessons, other hadiths…). Only
@@ -764,6 +786,10 @@ class HadithContentStore {
         record.editorNote.en,
       ]),
       'extra': norm([
+        for (final item in record.editorial.enrichment) ...[
+          item.text.ar,
+          item.text.en,
+        ],
         for (final b in record.benefits) ...[b.text.ar, b.text.en],
         for (final t in topics) ...[t.ar, t.en],
         for (final r in record.references) ...[r.book.ar, r.book.en],

@@ -84,7 +84,11 @@ const ACTION_ROLES = [
     'hadith_review_reject' => ['owner', 'reviewer'],
     'hadith_review_resolve' => ['owner', 'reviewer'],
     'hadith_review_reopen' => ['owner', 'reviewer'],
-    'hadith_review_rights' => ['owner'],
+    'hadith_review_batch_preview' => ['owner', 'reviewer', 'editor'],
+    'hadith_review_batch_commit' => ['owner', 'reviewer', 'editor'],
+    'hadith_workspace_preview' => ['owner', 'reviewer'],
+    'hadith_workspace_commit' => ['owner', 'reviewer'],
+    'hadith_workspace_enroll' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -145,7 +149,8 @@ const AUDIT_ACTIONS = [
     'hadith_import_commit' => 'استيراد أحاديث كمسودات', 'hadith_package_build' => 'بناء حزم الأحاديث',
     'hadith_review_save' => 'حفظ مراجعة تحريرية', 'hadith_review_submit' => 'إرسال مراجعة تحريرية للمراجعة', 'hadith_review_approve' => 'اعتماد مراجعة تحريرية',
     'hadith_review_changes' => 'طلب تعديل مراجعة تحريرية', 'hadith_review_reject' => 'رفض مراجعة تحريرية', 'hadith_review_resolve' => 'إنهاء معالجة مراجعة تحريرية',
-    'hadith_review_reopen' => 'إعادة فتح مراجعة تحريرية', 'hadith_review_rights' => 'تحديد حقوق مراجعة تحريرية',
+    'hadith_review_reopen' => 'إعادة فتح مراجعة تحريرية', 'hadith_review_batch_preview' => 'معاينة قرارات مراجعات تحريرية', 'hadith_review_batch_commit' => 'تسجيل قرارات مراجعات تحريرية',
+    'hadith_workspace_commit' => 'اعتماد إصدارات تحريرية', 'hadith_workspace_enroll' => 'تفعيل مسار اعتماد الكتاب',
 ];
 
 /** What the audit line says about a request, without secrets. */

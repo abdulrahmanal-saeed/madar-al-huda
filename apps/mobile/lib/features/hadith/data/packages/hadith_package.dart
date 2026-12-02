@@ -480,6 +480,14 @@ final class HadithPackage {
           _fail('$where: unknown editorial source "$id"');
         }
       }
+      for (final item in editorial.enrichment) {
+        if (item.usage != 'adapted') continue;
+        for (final id in item.materialSourceIds) {
+          if (sources[id]?.modification != 'allowed') {
+            _fail('$where: source "$id" does not permit adaptation');
+          }
+        }
+      }
       hadiths[stableId] = HadithRecord(
         stableId: stableId,
         packageId: id,

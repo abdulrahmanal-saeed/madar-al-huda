@@ -36,6 +36,9 @@ $reviewId = $review['id'];
 $payload['items'][0]['reviewIds'] = [$reviewId];
 hreject(fn () => hadithEditorialDraftPlan($db, $payload), 'permitted');
 hadithReviewSetRights($db, huser('owner', 1), $reviewId, 'permitted', 1, 'Synthetic rights basis');
+hreject(fn () => hadithEditorialDraftPlan($db, $payload), 'approved');
+hadithReviewTransition($db, $editor, $reviewId, 'in_review', 2);
+hadithReviewTransition($db, $reviewer, $reviewId, 'approved', 3);
 $beforeReview = hadithReviewRow($db, $reviewId);
 
 hreject(fn () => hadithEditorialDraftPlan($db, ['items' => [$input, $input]]), 'Duplicate hadith');
@@ -62,7 +65,7 @@ hcheck($saved[0]['revision'] === 2, 'metadata saves as a new revision');
 hcheck((int) hadithItem($db, 'hadith', $id)['published_revision'] === 1, 'public revision stays pinned');
 hcheck($original === array_diff_key(hadithLatestBody($db, 'hadith', $id), array_flip(HADITH_EDITORIAL_FIELDS)), 'all imported fields and notes are preserved verbatim');
 $afterReview = hadithReviewRow($db, $reviewId);
-hcheck($afterReview['status'] === 'draft' && $afterReview['review_revision'] === $beforeReview['review_revision'], 'review status and revision stay private and unchanged');
+hcheck($afterReview['status'] === 'approved' && $afterReview['review_revision'] === $beforeReview['review_revision'], 'review status and revision stay private and unchanged');
 hcheck(hadithMatchesAdvanced(hadithLatestBody($db, 'hadith', $id), ['narrator' => 'Fixture transmitter']), 'admin English filter reads authored narrator');
 hcheck(hadithMatchesAdvanced(hadithLatestBody($db, 'hadith', $id), ['narrator' => 'ناقل تجريبي']), 'admin Arabic filter reads authored narrator');
 
@@ -123,6 +126,11 @@ $cases = [
     ['hadeethenc:4706', 'seerah_episode', $seerah, 64, 'ep-a1759a4017bb1ef0', 'season-8de5f01d67f06b8f'],
     ['hadeethenc:5456', 'seerah_episode', $seerah, 58, 'ep-899270f7977e0b09', 'season-feb9c764ea03de2f'],
 ];
+foreach (HADITH_PILOT_EPISODE_CANDIDATES as $number => [$type, $target, $season, $episodeNumber]) {
+    [$section, $episode] = explode('/', $target);
+    $cases[] = ['mh:dehlawi-fixture-' . $number, $type, $section, $episodeNumber, $episode, $season];
+}
+hcheck(count($cases) === 17, 'three Dehlawi, five Nawawi and nine Qudsi candidates');
 $sections = [];
 foreach ($cases as [, , $section, $number, $episode, $season]) {
     $sections[$section] ??= ['id' => $section, 'kind' => 'links', 'visible' => true, 'seasons' => []];

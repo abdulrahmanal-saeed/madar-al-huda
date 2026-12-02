@@ -136,6 +136,18 @@ function hadithPackageWithdrawal(PDO $db, array $row): ?string
         $source = is_string($sourceId) ? hadithLatestBody($db, 'source', $sourceId) : null;
         if ($source === null || ($source['redistribution'] ?? 'unknown') !== 'allowed') return 'rights_changed';
     }
+    $managed = $db->prepare("SELECT m.stable_id, m.revision FROM hadith_package_members m WHERE m.package_id = ? AND m.version = ?
+        AND EXISTS (SELECT 1 FROM hadith_events e WHERE e.kind = 'hadith' AND e.item_id = m.stable_id AND e.revision = m.revision AND e.event = 'editorial_release')");
+    $managed->execute([$row['id'], $row['version']]);
+    $managedMembers = $managed->fetchAll(PDO::FETCH_ASSOC);
+    if ($managedMembers !== []) {
+        $versions = hadithPublicationSourceVersions($db);
+        foreach ($managedMembers as $member) {
+            $revision = (int) $member['revision'];
+            $body = hadithRevisionBody($db, 'hadith', $member['stable_id'], $revision);
+            if ($body === null || !hadithPublicationReleaseRights($db, $member['stable_id'], $revision, $body, $versions)) return 'rights_changed';
+        }
+    }
     // The relationships written into the file, and the sources their evidence cites, are judged the same way: one that is no longer published,
     // whose hadith or target is no longer eligible, or whose evidence source no longer allows redistribution, withdraws the package.
     $rels = $db->prepare('SELECT relationship_id FROM hadith_package_relationships WHERE package_id = ? AND version = ?');
@@ -175,6 +187,15 @@ function hadithIso(int $time): string
     return gmdate('Y-m-d\TH:i:s\Z', $time);
 }
 
+/** One record projection shared by online reading, offline packages and the staff preview. */
+function hadithPublicRecordFields(array $body, int $revision, int $createdAt): array
+{
+    return ['revision' => $revision, 'reviewStatus' => 'published', 'updatedAt' => hadithIso($createdAt)]
+        + array_intersect_key($body, array_flip(['stableId', 'legacyId', 'title', 'text', 'intro', 'narrator', 'isnad',
+            'explanation', 'editorNote', 'takhrij', 'sources', 'sourceVersion', 'references', 'gradings', 'benefits', 'words', 'topics']))
+        + hadithEditorialFields($body);
+}
+
 /**
  * The package array of one book, or errors that stop it from being built.
  *
@@ -187,6 +208,7 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
     $errors = [];
     $sourcesAll = hadithSources($db);
     $usedSources = [];
+    $versions = hadithPublicationSourceVersions($db);
     $chapters = [];
     foreach ($db->query("SELECT id FROM hadith_items WHERE kind='chapter' AND published_revision IS NOT NULL ORDER BY sort_order, id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $body = hadithPublishedBody($db, 'chapter', (string) $id);
@@ -200,13 +222,19 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
     $hadiths = [];
     $entries = [];
     $topicIds = [];
-    $ordered = $db->query("SELECT i.id, i.published_revision, r.created_at FROM hadith_items i
+    $ordered = $db->query("SELECT i.id, i.published_revision, r.created_at,
+        EXISTS (SELECT 1 FROM hadith_events e WHERE e.kind = i.kind AND e.item_id = i.id AND e.revision = i.published_revision AND e.event = 'editorial_release') AS managed
+        FROM hadith_items i
         JOIN hadith_revisions r ON r.kind = i.kind AND r.id = i.id AND r.revision = i.published_revision
         WHERE i.kind='hadith' AND i.published_revision IS NOT NULL ORDER BY i.id")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($ordered as $row) {
         $body = hadithRevisionBody($db, 'hadith', (string) $row['id'], (int) $row['published_revision']);
         $mine = array_values(array_filter($body['entries'], static fn (array $e): bool => $e['bookId'] === $bookId));
         if ($mine === []) continue;
+        if ((int) $row['managed'] === 1 && !hadithPublicationReleaseRights($db, $row['id'], (int) $row['published_revision'], $body, $versions)) {
+            $errors[] = $row['id'] . ': current editorial rights clearance is required';
+            continue;
+        }
         foreach ($mine as $entry) {
             if ($entry['chapterId'] !== null && !isset($chapters[$entry['chapterId']])) {
                 $errors[] = $body['stableId'] . ': chapter "' . $entry['chapterId'] . '" is not published in this book';
@@ -225,12 +253,7 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
         }
         foreach (hadithEditorialSources($body) as $id) $usedSources[$id] = true;
         foreach ($body['topics'] as $topic) $topicIds[$topic] = true;
-        $hadiths[] = ['stableId' => $body['stableId'], 'legacyId' => $body['legacyId'], 'revision' => (int) $row['published_revision'],
-            'reviewStatus' => 'published', 'updatedAt' => hadithIso((int) $row['created_at']), 'title' => $body['title'],
-            'text' => $body['text'], 'intro' => $body['intro'], 'narrator' => $body['narrator'], 'isnad' => $body['isnad'],
-            'explanation' => $body['explanation'], 'editorNote' => $body['editorNote'], 'takhrij' => $body['takhrij'],
-            'sources' => $body['sources'], 'sourceVersion' => $body['sourceVersion'], 'references' => $body['references'],
-            'gradings' => $body['gradings'], 'benefits' => $body['benefits'], 'words' => $body['words'], 'topics' => $body['topics']] + hadithEditorialFields($body);
+        $hadiths[] = hadithPublicRecordFields($body, (int) $row['published_revision'], (int) $row['created_at']);
     }
     $sources = [];
     foreach (array_keys($usedSources) as $id) {

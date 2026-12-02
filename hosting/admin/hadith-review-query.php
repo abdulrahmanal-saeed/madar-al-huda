@@ -13,7 +13,7 @@ declare(strict_types=1);
  */
 function hadithReviewFilters(array $in): array
 {
-    $allowed = ['bookId', 'hadithId', 'hadithNumber', 'category', 'language', 'issueType', 'severity', 'status', 'rightsStatus', 'groupId', 'query'];
+    $allowed = ['bookId', 'hadithId', 'hadithNumber', 'category', 'language', 'issueType', 'severity', 'status', 'rightsStatus', 'groupId', 'sourceId', 'query'];
     if (array_diff(array_keys($in), $allowed) !== []) throw new InvalidArgumentException('Unknown filter: ' . implode(', ', array_slice(array_diff(array_keys($in), $allowed), 0, 3)));
     $lists = ['category' => HADITH_REVIEW_CATEGORIES, 'language' => HADITH_REVIEW_LANGUAGES, 'issueType' => HADITH_REVIEW_ISSUES, 'severity' => HADITH_REVIEW_SEVERITIES,
         'status' => HADITH_REVIEW_STATUSES, 'rightsStatus' => HADITH_REVIEW_RIGHTS];
@@ -22,7 +22,7 @@ function hadithReviewFilters(array $in): array
         if ($value === null || $value === '') continue;
         if (!is_string($value)) throw new InvalidArgumentException($key . ': text expected');
         if (isset($lists[$key]) && !in_array($value, $lists[$key], true)) throw new InvalidArgumentException($key . ': one of ' . implode(', ', $lists[$key]));
-        if (in_array($key, ['bookId', 'groupId'], true) && !hadithId($value)) throw new InvalidArgumentException($key . ': invalid id');
+        if (in_array($key, ['bookId', 'groupId', 'sourceId'], true) && !hadithId($value)) throw new InvalidArgumentException($key . ': invalid id');
         if ($key === 'hadithId' && !hadithStableId($value)) throw new InvalidArgumentException('hadithId: a stable id');
         if ($key === 'hadithNumber' && mb_strlen($value) > 40) throw new InvalidArgumentException('hadithNumber: at most 40 characters');
         if ($key === 'query' && mb_strlen($value) > 100) throw new InvalidArgumentException('query: at most 100 characters');
@@ -43,6 +43,10 @@ function hadithReviewWhere(array $f, ?int $after = null, array $skip = []): arra
             $where[] = $column . ' = ?';
             $params[] = $f[$key];
         }
+    }
+    if (isset($f['sourceId'])) {
+        $where[] = "(r.source_id = ? OR EXISTS (SELECT 1 FROM json_each(r.refs) WHERE json_extract(value, '$.sourceId') = ?))";
+        array_push($params, $f['sourceId'], $f['sourceId']);
     }
     if (isset($f['bookId']) || isset($f['hadithNumber'])) {
         // A hadith may sit in a book more than once (editions); IN keeps every review once and starts from the book's index.
@@ -365,16 +369,6 @@ function hadithReviewContract(): array
             '5. after the owner\'s explicit yes: hadith_commit_reviews with the same payload, the confirmation and ownerConfirmed: true',
             'The confirmation is bound to this key, this payload and what the preview decided; it expires, and a changed hadith or review makes it stale. Sending the same batch again creates nothing twice.'],
     ];
-}
-
-/** Read-only glossary suggestions shown in the authenticated editorial dashboard. */
-function hadithEditorialGlossarySuggestions(PDO $db, string $id): array
-{
-    if (!hadithReviewTablesReady($db)) return [];
-    $q = $db->prepare("SELECT id, suggested_ar, suggested_en, rights_status, status FROM hadith_reviews
-        WHERE hadith_id = ? AND category = 'words' ORDER BY seq LIMIT 100");
-    $q->execute([$id]);
-    return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /** Review counts, separated from public hadith records and package metadata. */

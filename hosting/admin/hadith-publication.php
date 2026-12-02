@@ -1,0 +1,135 @@
+<?php
+declare(strict_types=1);
+
+const HADITH_EDITORIAL_PILOT_BOOK = 'forty-hadith-shah-waliullah';
+const HADITH_EDITORIAL_DECISIONS = ['scholarly', 'language', 'rights'];
+
+/** The pilot and any books explicitly enrolled by the owner use the same release gate. */
+function hadithPublicationManaged(PDO $db, array $body): bool
+{
+    if (!empty($body['editorialEnrichment'])) return true;
+    foreach (array_unique(array_column($body['entries'], 'bookId')) as $bookId) {
+        if ($bookId === HADITH_EDITORIAL_PILOT_BOOK || hadithPublicationBookEnrolled($db, $bookId)) return true;
+    }
+    return false;
+}
+
+function hadithPublicationBookEnrolled(PDO $db, string $bookId): bool
+{
+    if ($bookId === HADITH_EDITORIAL_PILOT_BOOK) return true;
+    $query = $db->prepare("SELECT 1 FROM hadith_events WHERE kind = 'book' AND item_id = ? AND event = 'editorial_workflow_enrolled' LIMIT 1");
+    $query->execute([$bookId]);
+    return (bool) $query->fetchColumn();
+}
+
+function hadithPublicationEnroll(PDO $db, array $user, string $bookId, int $revision): void
+{
+    hadithAssertHuman($user, ['owner']);
+    hadithTx($db, static function () use ($db, $user, $bookId, $revision): void {
+        $book = hadithItem($db, 'book', $bookId);
+        if ($book === null || (int) $book['revision'] !== $revision) throw new InvalidArgumentException('Book revision changed');
+        if (!hadithPublicationBookEnrolled($db, $bookId)) {
+            hadithEvent($db, 'book', $bookId, $revision, 'editorial_workflow_enrolled', hadithActor($user));
+        }
+    });
+}
+
+/** The source revision prevents an earlier clearance from being revived by a later licence edit. */
+function hadithPublicationSourceVersions(PDO $db): array
+{
+    return $db->query("SELECT id, revision FROM hadith_items WHERE kind = 'source'")->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+function hadithPublicationRightsBasis(array $body, array $sourceVersions): string
+{
+    $facts = [];
+    foreach (hadithRecordSourceIds($body) as $id) $facts[$id] = (int) ($sourceVersions[$id] ?? 0);
+    return hadithHash([$body, $facts]);
+}
+
+function hadithPublicationRightsErrors(array $body, array $sources): array
+{
+    $errors = [];
+    $required = ['text'];
+    if ($body['text']['en'] !== '' || $body['intro']['en'] !== '') $required[] = 'translation';
+    if ($body['explanation']['ar'] !== '' || $body['explanation']['en'] !== '') $required[] = 'explanation';
+    foreach ($required as $field) {
+        if (!isset($body['sources'][$field])) $errors[] = 'Missing source for ' . $field;
+    }
+    foreach (['benefits', 'words'] as $list) {
+        foreach ($body[$list] as $index => $entry) {
+            if (!isset($entry['sourceId'])) $errors[] = 'Missing source for ' . $list . '[' . $index . ']';
+        }
+    }
+    foreach (hadithRecordSourceIds($body) as $id) {
+        if (($sources[$id]['redistribution'] ?? '') !== 'allowed') $errors[] = 'Source ' . $id . ' lacks redistribution permission';
+    }
+    foreach ($body['editorialEnrichment'] ?? [] as $row) {
+        if ($row['origin'] === 'third_party') {
+            $errors = [...$errors, ...hadithEditorialMaterialErrors($row['usage'], $row['materialSourceIds'], $sources)];
+        }
+    }
+    return array_values(array_unique($errors));
+}
+
+function hadithPublicationDecision(PDO $db, string $id, int $revision, string $axis, string $basis): array
+{
+    $query = $db->prepare("SELECT id, note FROM hadith_events WHERE kind = 'hadith' AND item_id = ? AND revision = ? AND event = ? ORDER BY id DESC LIMIT 1");
+    $query->execute([$id, $revision, 'editorial_' . $axis]);
+    $event = $query->fetch(PDO::FETCH_ASSOC);
+    if ($event === false) return ['state' => 'pending', 'event' => 0];
+    $decision = json_decode((string) $event['note'], true, 8, JSON_THROW_ON_ERROR);
+    return ['state' => $decision['basis'] === $basis ? $decision['decision'] : 'outdated', 'event' => (int) $event['id']];
+}
+
+function hadithPublicationRecordDecisions(PDO $db, array $user, string $bookId, array $selection, string $axis, string $decision, string $note): void
+{
+    if (!in_array($axis, HADITH_EDITORIAL_DECISIONS, true) || !in_array($decision, ['approved', 'changes_required'], true)
+        || trim($note) === '' || mb_strlen($note) > 1000 || $selection === [] || count($selection) > 50) {
+        throw new InvalidArgumentException('Choose up to 50 revisions, a decision and a documented rationale');
+    }
+    hadithAssertHuman($user, $axis === 'rights' ? ['owner'] : HADITH_ROLES_REVIEW);
+    hadithTx($db, static function () use ($db, $user, $bookId, $selection, $axis, $decision, $note): void {
+        $sources = $axis === 'rights' ? hadithSources($db) : [];
+        $versions = $axis === 'rights' ? hadithPublicationSourceVersions($db) : [];
+        foreach ($selection as $id => $selectionRow) {
+            $item = hadithItem($db, 'hadith', $id);
+            $revision = $selectionRow['revision'];
+            if ($item === null || (int) $item['revision'] !== $revision) throw new InvalidArgumentException('Hadith revision changed: ' . $id);
+            $body = hadithRevisionBody($db, 'hadith', $id, $revision);
+            if ($body === null || !in_array($bookId, array_column($body['entries'], 'bookId'), true)) {
+                throw new InvalidArgumentException('Hadith is outside this book: ' . $id);
+            }
+            $basis = $axis === 'rights' ? hadithPublicationRightsBasis($body, $versions) : $item['content_hash'];
+            if (!hash_equals($basis, $selectionRow['basis'])) throw new InvalidArgumentException('Content or sources changed: ' . $id);
+            $current = hadithPublicationDecision($db, $id, $revision, $axis, $basis);
+            if ($current['event'] !== $selectionRow['event']) throw new InvalidArgumentException('An editorial decision changed: ' . $id);
+            if ($axis === 'rights' && $decision === 'approved' && ($errors = hadithPublicationRightsErrors($body, $sources)) !== []) {
+                throw new InvalidArgumentException(implode(' · ', $errors));
+            }
+            $audit = ['basis' => $basis, 'decision' => $decision, 'note' => trim($note)];
+            if ($axis === 'rights') $audit['sourceRevisions'] = array_intersect_key($versions, array_flip(hadithRecordSourceIds($body)));
+            hadithEvent($db, 'hadith', $id, $revision, 'editorial_' . $axis, hadithActor($user), hadithJson($audit));
+        }
+        if ($axis === 'rights' && $db->query("SELECT 1 FROM sqlite_master WHERE name = 'hadith_feed_meta'")->fetchColumn()) {
+            $db->exec("DELETE FROM hadith_feed_meta WHERE k = 'rights'");
+        }
+    });
+}
+
+function hadithPublicationDecisions(PDO $db, array $item, array $body, array $versions): array
+{
+    $result = [];
+    foreach (HADITH_EDITORIAL_DECISIONS as $axis) {
+        $basis = $axis === 'rights' ? hadithPublicationRightsBasis($body, $versions) : $item['content_hash'];
+        $result[$axis] = ['basis' => $basis]
+            + hadithPublicationDecision($db, $item['id'], (int) $item['revision'], $axis, $basis);
+    }
+    return $result;
+}
+
+/** Published legacy snapshots keep their existing release rules. Managed releases are rechecked against current rights. */
+function hadithPublicationReleaseRights(PDO $db, string $id, int $revision, array $body, array $versions): bool
+{
+    return hadithPublicationDecision($db, $id, $revision, 'rights', hadithPublicationRightsBasis($body, $versions))['state'] === 'approved';
+}
