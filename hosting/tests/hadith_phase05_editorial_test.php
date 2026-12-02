@@ -173,4 +173,12 @@ $hidden = $typed;
 $hidden[0]['seasons'][0]['episodes'][0]['visible'] = false;
 $db->prepare('UPDATE library SET published = ?')->execute([$payloadFor($hidden)]);
 hcheck(!hadithRelationshipResolver($db)('seerah_episode', $seerah . '/ep-88742de8ee7e6313')['published'], 'hidden episode cannot be a public target');
+// Admin notes keep both languages in the existing published wire field.
+$second = hadithLatestBody($db, 'hadith', 'mh:test-2');
+$second['editorNote'] = ['ar' => 'ملاحظة تجريبية مستقلة', 'en' => 'Independent fixture note'];
+hadithSave($db, 'hadith', $second, 1, 'user:3');
+foreach (['submit', 'approve', 'publish'] as $step) hadithTransition($db, $reviewer, 'hadith', 'mh:test-2', $step, 2);
+hcheck(hadithFeedRecord($db, 'mh:test-2')['hadiths'][0]['editorNote'] === $second['editorNote'], 'both note languages survive the public record');
+$byId = array_column(hadithAssemble($db, 'test-book')['package']['hadiths'], null, 'stableId');
+hcheck($byId['mh:test-2']['editorNote'] === $second['editorNote'], 'both note languages survive the offline wire format');
 echo "Hadith phase 05 editorial and relationship checks passed\n";

@@ -148,8 +148,10 @@ function changeSections(array $payload, bool $delete, ?string $staged = null, ?s
             $sections[$index]['subtitle'] = bilingual('subtitle', false);
             break;
         case 'declare_hadith_types':
-            $sections = declareHadithLibrarySectionTypes($sections);
-            break;
+            $stored = $payload['appearance']['sections'] ?? null;
+            if (!is_array($stored)) throw new InvalidArgumentException('No saved library sections to classify');
+            $payload['appearance']['sections'] = declareHadithLibrarySectionTypes($stored);
+            return $payload;
         case 'content_type':
             // What a library series is (used to verify links from the hadith encyclopedia): seerah, companion stories, or neither.
             $index = sectionIndex($sections, $id);
