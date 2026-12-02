@@ -8,7 +8,7 @@ for (const form of document.querySelectorAll('form[data-bulk]')) {
   const shown = () => items().filter((box) => !box.disabled && !box.closest('[hidden]'));
   const all = form.querySelector('[data-bulk-all]');
   const count = form.querySelector('[data-bulk-count]');
-  const submit = form.querySelector('[data-bulk-submit]');
+  const submits = form.querySelectorAll('[data-bulk-submit]');
   const numbers = new Intl.NumberFormat('ar-EG');
   let last = null;
 
@@ -26,7 +26,7 @@ for (const form of document.querySelectorAll('form[data-bulk]')) {
         ? 'تم تحديد ' + numbers.format(chosen.length) + ' من ' + numbers.format(boxes.length)
         : 'لم يُحدَّد شيء';
     }
-    if (submit) submit.disabled = chosen.length === 0;
+    for (const submit of submits) submit.disabled = chosen.length === 0;
   };
 
   if (all) {

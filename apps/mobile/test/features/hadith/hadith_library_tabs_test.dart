@@ -173,33 +173,40 @@ Future<void> _pump(
   FakePackages? packages,
   Locale locale = const Locale('en', 'US'),
   FakeProgressStore? progress,
-}) => pumpMadarApp(
-  tester,
-  deviceLocales: [locale],
-  initialLocation: AppRoutes.hadith,
-  hadithOnline: online,
-  additionalOverrides: [
-    hadithCatalogProvider('en').overrideWith(
-      (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'Faith')]),
-    ),
-    hadithCatalogProvider('ar').overrideWith(
-      (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'الإيمان')]),
-    ),
-    hadithRepositoryProvider.overrideWith(
-      (_) =>
-          repository ??
-          LocalFirstHadithRepository(
-            local: null,
-            legacy: OfflineHadeethEnc(),
-            online: online,
-          ),
-    ),
-    hadithProgressStoreProvider.overrideWith(
-      (_) => progress ?? FakeProgressStore(),
-    ),
-    hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
-  ],
-);
+  bool openBooks = true,
+}) async {
+  await pumpMadarApp(
+    tester,
+    deviceLocales: [locale],
+    initialLocation: AppRoutes.hadith,
+    hadithOnline: online,
+    additionalOverrides: [
+      hadithCatalogProvider('en').overrideWith(
+        (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'Faith')]),
+      ),
+      hadithCatalogProvider('ar').overrideWith(
+        (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'الإيمان')]),
+      ),
+      hadithRepositoryProvider.overrideWith(
+        (_) =>
+            repository ??
+            LocalFirstHadithRepository(
+              local: null,
+              legacy: OfflineHadeethEnc(),
+              online: online,
+            ),
+      ),
+      hadithProgressStoreProvider.overrideWith(
+        (_) => progress ?? FakeProgressStore(),
+      ),
+      hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
+    ],
+  );
+  if (openBooks) {
+    await tester.tap(find.byKey(const Key('hadith-tab-books')));
+    await tester.pumpAndSettle();
+  }
+}
 
 HadithManifestEntry _entry({String version = '1.0.0'}) => HadithManifestEntry(
   id: _bookId,
@@ -213,16 +220,12 @@ HadithManifestEntry _entry({String version = '1.0.0'}) => HadithManifestEntry(
 
 void main() {
   group('the two tabs', () {
-    testWidgets('Books is the default; Topics keeps the topic browsing', (
+    testWidgets('Topics is the default; Books stays one tab away', (
       tester,
     ) async {
-      await _pump(tester, online: _FakeOnline());
+      await _pump(tester, online: _FakeOnline(), openBooks: false);
       expect(find.text('Hadith Books'), findsOneWidget);
       expect(find.text('Topics'), findsWidgets);
-      expect(find.byKey(const Key('hadith-books-tab')), findsOneWidget);
-      expect(find.byKey(const Key('hadith-search')), findsNothing);
-      await tester.tap(find.byKey(const Key('hadith-tab-topics')));
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-search')), findsOneWidget);
       expect(find.text('Faith'), findsOneWidget);
       await tester.tap(find.byKey(const Key('hadith-tab-books')));

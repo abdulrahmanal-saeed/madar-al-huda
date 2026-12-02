@@ -72,7 +72,7 @@ class HadithBooksTab extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const HadithDayCard(),
+                  const HadithDayCard(showDay: false),
                   if (latest != null && latestBook != null)
                     Card(
                       key: const Key('hadith-continue'),
@@ -253,7 +253,13 @@ class _BookCard extends ConsumerWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Cover(url: info.coverUrl),
+                  _Cover(
+                    url: info.coverUrl,
+                    title: info.title.ar.isNotEmpty
+                        ? info.title.ar
+                        : info.title.en,
+                    bookId: info.id,
+                  ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -357,32 +363,80 @@ class _BookCard extends ConsumerWidget {
 }
 
 class _Cover extends StatelessWidget {
-  const _Cover({required this.url});
+  const _Cover({required this.url, required this.title, required this.bookId});
+
   final String url;
+  final String title;
+  final String bookId;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final icon = Icon(
-      Icons.menu_book_outlined,
-      color: scheme.onPrimaryContainer,
+    // Original, bundled-style book artwork; no publisher cover is copied.
+    // An editorially supplied HTTPS cover takes precedence when available.
+    const colors = [
+      Color(0xFF16483D),
+      Color(0xFF56312B),
+      Color(0xFF243D61),
+      Color(0xFF513C5B),
+      Color(0xFF5A451E),
+    ];
+    final color =
+        colors[bookId.codeUnits.fold<int>(0, (sum, unit) => sum + unit) %
+            colors.length];
+    const gold = Color(0xFFE8CB83);
+    final artwork = ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: gold, width: 1),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(7, 5, 4, 5),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: gold, width: 0.7),
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Center(
+                child: RichText(
+                  textAlign: TextAlign.center,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  text: TextSpan(
+                    text: title,
+                    style: const TextStyle(
+                      color: gold,
+                      fontSize: 11,
+                      height: 1.1,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
     return Container(
       key: const Key('hadith-book-cover'),
-      width: 52,
-      height: 68,
+      width: 60,
+      height: 80,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: color,
+        borderRadius: BorderRadius.circular(6),
       ),
       child: url.startsWith('https://')
           ? Image.network(
               url,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Center(child: icon),
+              errorBuilder: (_, _, _) => artwork,
             )
-          : Center(child: icon),
+          : artwork,
     );
   }
 }

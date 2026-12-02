@@ -15,23 +15,27 @@ Future<void> pumpHadith(
   FakePackages? packages,
   List<Locale> locales = const [Locale('en', 'US')],
   Size size = phoneSize,
-}) => pumpMadarApp(
-  tester,
-  size: size,
-  deviceLocales: locales,
-  initialLocation: AppRoutes.hadith,
-  additionalOverrides: [
-    hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
-    hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
-    hadithRepositoryProvider.overrideWith(
-      (_) => repository ?? FakeHadithRepository(),
-    ),
-    hadithProgressStoreProvider.overrideWith(
-      (_) => progress ?? FakeProgressStore(),
-    ),
-    hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
-  ],
-);
+}) async {
+  await pumpMadarApp(
+    tester,
+    size: size,
+    deviceLocales: locales,
+    initialLocation: AppRoutes.hadith,
+    additionalOverrides: [
+      hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
+      hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
+      hadithRepositoryProvider.overrideWith(
+        (_) => repository ?? FakeHadithRepository(),
+      ),
+      hadithProgressStoreProvider.overrideWith(
+        (_) => progress ?? FakeProgressStore(),
+      ),
+      hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
+    ],
+  );
+  await tester.tap(find.byKey(const Key('hadith-tab-books')));
+  await tester.pumpAndSettle();
+}
 
 /// Scrolls to [finder] first: on a small screen with large text it may be
 /// below the fold.

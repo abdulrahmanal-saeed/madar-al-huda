@@ -32,7 +32,12 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
     super.dispose();
   }
 
-  void _refresh() => setState(() => _status = checkAppUpdate());
+  void _refresh() {
+    final status = checkAppUpdate();
+    setState(() {
+      _status = status;
+    });
+  }
 
   Future<void> _setNotifications(bool enabled, bool ar) async {
     setState(() => _changingPermission = true);
@@ -152,7 +157,12 @@ class _HomeUpdateBannerState extends State<HomeUpdateBanner> {
     super.dispose();
   }
 
-  void _refresh() => setState(() => _status = widget.check());
+  void _refresh() {
+    final status = widget.check();
+    setState(() {
+      _status = status;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder(

@@ -19,23 +19,28 @@ Future<InMemoryKeyValueStore> pumpHadith(
   FakePackages? packages,
   InMemoryKeyValueStore? store,
   List<Locale> locales = const [Locale('en', 'US')],
-}) => pumpMadarApp(
-  tester,
-  store: store,
-  deviceLocales: locales,
-  initialLocation: AppRoutes.hadith,
-  additionalOverrides: [
-    hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
-    hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
-    hadithRepositoryProvider.overrideWith(
-      (_) => repository ?? FakeHadithRepository(),
-    ),
-    hadithProgressStoreProvider.overrideWith(
-      (_) => progress ?? FakeProgressStore(),
-    ),
-    hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
-  ],
-);
+}) async {
+  final result = await pumpMadarApp(
+    tester,
+    store: store,
+    deviceLocales: locales,
+    initialLocation: AppRoutes.hadith,
+    additionalOverrides: [
+      hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
+      hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
+      hadithRepositoryProvider.overrideWith(
+        (_) => repository ?? FakeHadithRepository(),
+      ),
+      hadithProgressStoreProvider.overrideWith(
+        (_) => progress ?? FakeProgressStore(),
+      ),
+      hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
+    ],
+  );
+  await tester.tap(find.byKey(const Key('hadith-tab-books')));
+  await tester.pumpAndSettle();
+  return result;
+}
 
 Future<void> openBook(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('hadith-book-test-book')));
@@ -282,13 +287,27 @@ void main() {
       final progress = FakeProgressStore();
       await pumpHadith(tester, progress: progress);
       await openFirstHadith(tester);
-      await tester.tap(find.byKey(const Key('hadith-read')));
+      expect(
+        (await progress.progress('hadeethenc:9001')).read,
+        HadithReadStatus.unread,
+      );
+      // The action bar is near the top of the reader. Use its controls before
+      // scrolling to the end, just as a reader can do in the app.
+      await tester.tap(find.byKey(const Key('hadith-bookmark')));
       await tester.pumpAndSettle();
+      expect((await progress.progress('hadeethenc:9001')).bookmarked, isTrue);
       await tester.tap(find.byKey(const Key('hadith-memorization-menu')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('I have memorized it'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('hadith-bookmark')));
+      expect(
+        (await progress.progress('hadeethenc:9001')).read,
+        HadithReadStatus.unread,
+      );
+      await tester.drag(
+        find.byKey(const Key('hadith-record-scroll')),
+        const Offset(0, -5000),
+      );
       await tester.pumpAndSettle();
       final saved = await progress.progress('hadeethenc:9001');
       expect(saved.read, HadithReadStatus.read);
@@ -308,7 +327,10 @@ void main() {
       await openFirstHadith(tester);
       await tester.tap(find.text('Next hadith'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('hadith-read')));
+      await tester.drag(
+        find.byKey(const Key('hadith-record-scroll')),
+        const Offset(0, -5000),
+      );
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute(); // the system back button
       await tester.pumpAndSettle();

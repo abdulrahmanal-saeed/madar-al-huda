@@ -49,17 +49,32 @@ Future<void> pumpHadith(
   FiqhCatalog? fiqh,
   List<Override> extra = const [],
   List<Locale> locales = const [Locale('en', 'US')],
-}) => pumpMadarApp(
-  tester,
-  deviceLocales: locales,
-  initialLocation: location,
-  fiqhCatalog: fiqh,
-  additionalOverrides: overrides(
-    repository: repository,
-    progress: progress,
-    extra: extra,
-  ),
-);
+}) async {
+  await pumpMadarApp(
+    tester,
+    deviceLocales: locales,
+    initialLocation: location,
+    fiqhCatalog: fiqh,
+    additionalOverrides: overrides(
+      repository: repository,
+      progress: progress,
+      extra: extra,
+    ),
+  );
+  if (location == AppRoutes.hadith) {
+    await tester.tap(find.byKey(const Key('hadith-tab-books')));
+    await tester.pumpAndSettle();
+  } else if (location == AppRoutes.home) {
+    // Home uses a lazy sliver list. Build the daily card by scrolling to its
+    // slot, even when it is temporarily empty while its provider loads.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-hadith-day-slot')),
+      200,
+      scrollable: pageScrollable,
+    );
+    await tester.pumpAndSettle();
+  }
+}
 
 /// A repository whose reads can be held back, made to fail, or made to
 /// report that a hadith's book was removed.
@@ -120,11 +135,12 @@ void main() {
     testWidgets('shows a hadith from the installed books and opens it', (
       tester,
     ) async {
-      await pumpHadith(tester);
+      await pumpHadith(tester, location: AppRoutes.home);
       expect(find.byKey(const Key('hadith-day')), findsOneWidget);
       expect(find.text('Hadith of the day'), findsOneWidget);
       final record = testRecords[todaysId()]!;
       expect(find.text(record.text.ar), findsWidgets);
+      await tester.ensureVisible(find.byKey(const Key('hadith-day')));
       await tester.tap(find.byKey(const Key('hadith-day')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-arabic')), findsOneWidget);
@@ -134,10 +150,20 @@ void main() {
     testWidgets('is hidden when no book is installed', (tester) async {
       await pumpHadith(
         tester,
+        location: AppRoutes.home,
         repository: FakeHadithRepository(installed: false),
       );
+      expect(find.byKey(const Key('home-hadith-day-slot')), findsOneWidget);
       expect(find.byKey(const Key('hadith-day')), findsNothing);
       expect(find.byKey(const Key('hadith-open-learning')), findsNothing);
+    });
+
+    testWidgets('books keep learning but no longer show the daily card', (
+      tester,
+    ) async {
+      await pumpHadith(tester);
+      expect(find.byKey(const Key('hadith-day')), findsNothing);
+      expect(find.byKey(const Key('hadith-open-learning')), findsOneWidget);
     });
   });
 
@@ -287,7 +313,7 @@ void main() {
         progress: await store(),
         locales: const [Locale('ar', 'EG')],
       );
-      expect(find.text('حديث اليوم'), findsOneWidget);
+      expect(find.text('حديث اليوم'), findsNothing);
       await tester.tap(find.byKey(const Key('hadith-open-learning')));
       await tester.pumpAndSettle();
       expect(find.text('قيد الحفظ'), findsOneWidget);
@@ -309,8 +335,8 @@ void main() {
         find.text('This hadith is not available on this device.'),
         findsOneWidget,
       );
-      // Still on the hadith home page.
-      expect(find.text('Books'), findsOneWidget);
+      // Still on the default Topics tab of the hadith home page.
+      expect(find.byKey(const Key('hadith-topics-tab')), findsOneWidget);
     });
 
     testWidgets('a HadeethEnc id that is not installed still opens online', (
@@ -636,7 +662,7 @@ void main() {
     testWidgets('the card moves to the next hadith at midnight', (
       tester,
     ) async {
-      await pumpHadith(tester, extra: clock());
+      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
       final before = arabicOf(DateTime(2026, 12, 5));
       final after = arabicOf(DateTime(2026, 12, 6));
       expect(before, isNot(after));
@@ -666,7 +692,7 @@ void main() {
     testWidgets('coming back to the app after a long sleep refreshes it', (
       tester,
     ) async {
-      await pumpHadith(tester, extra: clock());
+      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
       final before = arabicOf(DateTime(2026, 12, 5));
       expect(find.text(before), findsWidgets);
       // The phone slept through midnight, so the timer never ran.
@@ -686,7 +712,7 @@ void main() {
     ) async {
       // Flying west: the same instant is still the 5th, hours earlier. The
       // clock now reads the 5th at 11:00, so the card keeps the 5th.
-      await pumpHadith(tester, extra: clock());
+      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
       clockNow = DateTime(2026, 12, 5, 11);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

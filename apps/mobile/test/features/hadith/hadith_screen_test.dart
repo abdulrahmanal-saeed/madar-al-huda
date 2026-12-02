@@ -70,10 +70,9 @@ void main() {
         ),
       ],
     );
-    // Books come first; the topics are one tab away.
-    expect(find.byKey(const Key('hadith-books-tab')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('hadith-tab-topics')));
-    await tester.pumpAndSettle();
+    // Topics come first; books are one tab away.
+    expect(find.byKey(const Key('hadith-topics-tab')), findsOneWidget);
+    expect(find.byKey(const Key('hadith-books-tab')), findsNothing);
 
     // Main topics only, each with its count: no flat list of 493 topics.
     expect(find.text('The Quran'), findsOneWidget);
