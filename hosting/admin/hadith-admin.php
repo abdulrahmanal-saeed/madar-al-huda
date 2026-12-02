@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/hadith-package.php';
 require_once __DIR__ . '/hadith-import.php';
 require_once __DIR__ . '/hadith-review-admin.php';
+require_once __DIR__ . '/hadith-pipeline.php';
 
 /*
  * Dashboard actions for the hadith encyclopedia. Roles are checked twice:

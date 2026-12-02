@@ -63,7 +63,32 @@ $stepForms = static function (string $kind, array $item) use ($canReview, $db): 
 </section>
 
 <?php if ($tab === 'dashboard'): ?>
-<?php $cov = hadithCoverage($db); ?>
+<?php $cov = hadithCoverage($db); $pipeline = hadithPipeline($db); ?>
+<?php if ($pipeline['warnings']): ?>
+<section class="panel" id="hadith-warnings" role="alert">
+  <h2>تنبيهات تحتاج إجراءً</h2>
+  <?php foreach ($pipeline['warnings'] as $warning): ?>
+    <p class="notice error"><strong><bdi><?= e($warning['book']) ?></bdi>:</strong> <?= e($warning['text']) ?></p>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
+<section class="panel" id="hadith-pipeline">
+  <h2>مراحل المحتوى لكل كتاب</h2>
+  <p>كل رقم يعني شيئًا مختلفًا: <strong>المستورد</strong> كل السجلات؛ <strong>المسودات</strong> لم تُرسل للمراجعة؛ <strong>قيد المراجعة الشرعية</strong>؛ <strong>معتمد شرعيًا</strong> ولم يُنشر؛ <strong>منشور</strong> هو ما يصل المستخدمين؛ <strong>الملاحظات التحريرية</strong> سجلات منفصلة لا تغيّر الحديث ولا تعني اعتمادًا؛ <strong>راجعها إنسان</strong> أحاديث لها مراجعة تحريرية معتمدة ما زال محتواها الحالي؛ <strong>الحزمة</strong> آخر حزمة تنزيل صالحة.</p>
+  <?php foreach ($pipeline['books'] as $book): ?>
+    <div class="row">
+      <span><a href="<?= e($hLink(['tab' => 'books', 'id' => $book['id']])) ?>"><?= e(hadithText($book['title'], 'ar') ?: $book['id']) ?></a>
+        <span class="badge <?= $book['bookPublished'] ? 'published' : 'warn' ?>"><?= $book['bookPublished'] ? 'الكتاب منشور' : 'الكتاب غير منشور' ?></span></span>
+      <span>
+        مستورد <bdi><?= e($book['imported']) ?></bdi> · مسودات <bdi><?= e($book['drafts']) ?></bdi> · قيد المراجعة <bdi><?= e($book['inReview']) ?></bdi>
+        · معتمد <bdi><?= e($book['approved']) ?></bdi> · <strong>منشور <bdi><?= e($book['published']) ?></bdi></strong>
+        · ملاحظات تحريرية <bdi><?= e($book['observations']) ?></bdi> (على <bdi><?= e($book['observedHadiths']) ?></bdi> حديث) · راجعها إنسان <bdi><?= e($book['reviewed']) ?></bdi>
+        · <?= $book['package'] === null ? '<strong>لا حزمة صالحة</strong>' : 'حزمة v' . e($book['package']['version']) . ' · <bdi>' . e($book['package']['hadiths']) . '</bdi> حديث · ' . e(number_format($book['package']['bytes'] / 1024, 1)) . ' KB' ?>
+      </span>
+    </div>
+  <?php endforeach; ?>
+  <?php if (!$pipeline['books']): ?><p>لا كتب بعد.</p><?php endif; ?>
+</section>
 <section class="panel">
   <h2>نظرة عامة</h2>
   <?php foreach (['hadiths' => 'الأحاديث', 'published' => 'المنشورة', 'drafts' => 'المسودات', 'needReview' => 'تحتاج مراجعة', 'books' => 'الكتب',
@@ -348,7 +373,15 @@ $record = $selected === null ? $templates['source'] : hadithLatestBody($db, 'sou
     <div class="row"><span><bdi><?= e($package['id']) ?> v<?= e($package['version']) ?></bdi> · <?= e($package['hadithCount']) ?> حديث</span>
       <span><?= e(number_format($package['bytes'] / 1024, 1)) ?> KB · <bdi dir="ltr"><?= e(substr($package['sha256'], 0, 16)) ?>…</bdi></span></div>
   <?php endforeach; ?>
-  <?php if (!$manifest['packages']): ?><p>لا حزم معروضة للتطبيق حاليًا.</p><?php endif; ?>
+  <?php if (!$manifest['packages']): ?><p>لا حزم معروضة للتطبيق حاليًا. لا تُبنى حزمة لكتاب ليس فيه حديث منشور.</p><?php endif; ?>
+  <?php $plan = hadithPackagePlan($db); ?>
+  <h3>ماذا سيحدث عند إعادة البناء</h3>
+  <?php foreach ($plan as $step): ?>
+    <div class="row"><span><bdi><?= e($step['book']) ?></bdi></span>
+      <span><?= e(['build' => 'سيُبنى إصدار جديد', 'unchanged' => 'دون تغيير', 'blocked' => 'متوقف'][$step['action']]) ?> · <bdi><?= e($step['hadiths']) ?></bdi> حديث منشور
+        <?= $step['reasons'] ? ' · ' . e(implode(' · ', array_slice($step['reasons'], 0, 3))) : '' ?></span></div>
+  <?php endforeach; ?>
+  <?php if (!$plan): ?><p>لا كتب منشورة لبناء حزمها.</p><?php endif; ?>
   <?php if ($canReview): ?>
     <form method="post"><?php controls('hadith_package_build'); ?>
       <label><input type="checkbox" name="hadith_confirm" value="yes" required> أؤكد بناء حزم من المحتوى المنشور وإتاحتها للتطبيق</label>

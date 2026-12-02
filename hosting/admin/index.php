@@ -31,6 +31,7 @@ require __DIR__ . '/fiqh-public.php';
 require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
+require __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/episode-texts.php';
 
 try {
@@ -44,6 +45,9 @@ try {
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
     if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
+    if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-search'], true)) {
+        serveHadithFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
+    }
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
     if (in_array($_GET['feed'] ?? '', ['library-manifest', 'library-part'], true)) serveLibraryV2($db);

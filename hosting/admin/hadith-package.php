@@ -10,6 +10,67 @@ require_once __DIR__ . '/hadith-storage.php';
  */
 
 const HADITH_PACKAGE_SCHEMA = 1;
+/** A package must hold at least this many published hadiths and entries to be built, listed, served or installed. */
+const HADITH_PACKAGE_MIN_HADITHS = 1;
+
+/**
+ * Adds the columns that make a package's size checkable without opening it (entry and chapter counts), and finds the packages that were
+ * built EMPTY before the builder refused them: a published book whose hadiths were still drafts produced a ~300-byte package with no
+ * hadiths, listed in the manifest with `hadithCount: 0`. Those rows are kept (versions are immutable) but marked invalid, so they are
+ * never listed, served or counted as downloadable. Safe when several processes arrive together.
+ */
+function hadithPackageMigrate(PDO $db): void
+{
+    static $done = null;
+    $done ??= new WeakMap();
+    if (isset($done[$db])) return;
+    hadithMigrate($db);
+    $has = static fn (): bool => (bool) $db->query('SELECT 1 FROM hadith_migrations WHERE version = 3')->fetchColumn();
+    if (!$has()) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            if (!$has()) {
+                $columns = array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+                foreach (['entry_count' => 'INTEGER NOT NULL DEFAULT 0', 'chapter_count' => 'INTEGER NOT NULL DEFAULT 0', 'valid' => 'INTEGER NOT NULL DEFAULT 1'] as $name => $type) {
+                    if (!in_array($name, $columns, true)) $db->exec("ALTER TABLE hadith_packages ADD COLUMN $name $type");
+                }
+                // Backfill from the stored files themselves (the one source of truth), and invalidate what is empty or unreadable.
+                $rows = $db->query('SELECT rowid, id, version, body FROM hadith_packages')->fetchAll(PDO::FETCH_ASSOC);
+                $update = $db->prepare('UPDATE hadith_packages SET entry_count = ?, chapter_count = ?, hadith_count = ?, valid = ? WHERE rowid = ?');
+                foreach ($rows as $row) {
+                    $counts = hadithPackageCounts((string) $row['body']);
+                    $update->execute([$counts['entries'] ?? 0, $counts['chapters'] ?? 0, $counts['hadiths'] ?? 0,
+                        $counts !== null && $counts['hadiths'] >= HADITH_PACKAGE_MIN_HADITHS && $counts['entries'] >= HADITH_PACKAGE_MIN_HADITHS ? 1 : 0, $row['rowid']]);
+                }
+                $db->prepare('INSERT INTO hadith_migrations(version, applied_at) VALUES (3, ?)')->execute([time()]);
+            }
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            if ($db->inTransaction()) $db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
+    $done[$db] = true;
+}
+
+/**
+ * The real counts inside a package file (gzip JSON), or null when it cannot be read as a hadith package.
+ *
+ * @return array{hadiths: int, entries: int, chapters: int, books: int, id: string}|null
+ */
+function hadithPackageCounts(string $gz): ?array
+{
+    $json = @gzdecode($gz);
+    if ($json === false) return null;
+    try {
+        $package = json_decode($json, true, 64, JSON_THROW_ON_ERROR);
+    } catch (JsonException) {
+        return null;
+    }
+    if (!is_array($package) || ($package['kind'] ?? null) !== 'hadith_package' || !is_array($package['package'] ?? null)) return null;
+    return ['hadiths' => count($package['hadiths'] ?? []), 'entries' => count($package['entries'] ?? []), 'chapters' => count($package['chapters'] ?? []),
+        'books' => count($package['books'] ?? []), 'id' => (string) ($package['package']['id'] ?? '')];
+}
 
 function hadithIso(int $time): string
 {
@@ -95,10 +156,15 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
         if (isset($seen[$key])) $errors[] = 'number ' . $entry['number'] . ' repeats in this book';
         $seen[$key] = true;
     }
+    // A book record alone is not a book the app can read: with no published hadith there is nothing to package, list or install.
+    if (count($hadiths) < HADITH_PACKAGE_MIN_HADITHS || $entries === []) {
+        $errors[] = 'the book has no published hadiths yet; publish hadiths of this book before building its package';
+    }
     usort($entries, static fn (array $a, array $b): int => [$a['order'], $a['id']] <=> [$b['order'], $b['id']]);
     ksort($topics, SORT_STRING);
     $package = ['schemaVersion' => HADITH_PACKAGE_SCHEMA, 'kind' => 'hadith_package',
-        'package' => ['id' => $bookId, 'version' => $version, 'kind' => 'full', 'titles' => $book['title']],
+        'package' => ['id' => $bookId, 'version' => $version, 'kind' => 'full', 'titles' => $book['title'],
+            'counts' => ['hadiths' => count($hadiths), 'entries' => count($entries), 'chapters' => count($chapters)]],
         'sources' => $sources,
         'books' => [array_diff_key($book, ['expectedCount' => true, 'visibility' => true])],
         'chapters' => array_values($chapters),
@@ -123,6 +189,7 @@ function hadithNextVersion(?string $last): string
 function hadithBuildPackages(PDO $db, array $user): array
 {
     hadithAssertHuman($user, HADITH_ROLES_REVIEW);
+    hadithPackageMigrate($db);
     $actor = hadithActor($user);
     $built = [];
     $unchanged = [];
@@ -146,10 +213,17 @@ function hadithBuildPackages(PDO $db, array $user): array
         $json = hadithJson($draft['package']);
         $body = gzencode($json, 9);
         if ($body === false || strlen($body) > 64 * 1024 * 1024) { $errors[$bookId] = ['package is empty or larger than 64 MiB']; continue; }
-        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,built_by,built_at) VALUES (?,?,?,?,?,?,?,?,?)')
-            ->execute([$bookId, $version, hash('sha256', $body), strlen($body), $body, $contentHash, count($draft['package']['hadiths']), $actor, time()]);
+        // The file is read back before it is stored: what the app will download must really hold what the manifest will say.
+        $counts = hadithPackageCounts($body);
+        if ($counts === null || $counts['hadiths'] !== count($draft['package']['hadiths']) || $counts['entries'] !== count($draft['package']['entries']) || $counts['id'] !== $bookId
+            || $counts['hadiths'] < HADITH_PACKAGE_MIN_HADITHS) {
+            $errors[$bookId] = ['the built package did not pass its own check; nothing was stored'];
+            continue;
+        }
+        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)')
+            ->execute([$bookId, $version, hash('sha256', $body), strlen($body), $body, $contentHash, $counts['hadiths'], $counts['entries'], $counts['chapters'], $actor, time()]);
         hadithEvent($db, 'book', $bookId, (int) hadithItem($db, 'book', $bookId)['revision'], 'package_built', $actor, $version);
-        $built[] = ['id' => $bookId, 'version' => $version, 'bytes' => strlen($body), 'hadiths' => count($draft['package']['hadiths'])];
+        $built[] = ['id' => $bookId, 'version' => $version, 'bytes' => strlen($body), 'hadiths' => $counts['hadiths'], 'entries' => $counts['entries']];
     }
     return ['built' => $built, 'unchanged' => $unchanged, 'errors' => $errors];
 }
@@ -157,15 +231,18 @@ function hadithBuildPackages(PDO $db, array $user): array
 /** Latest package of every book that is still published and visible. */
 function hadithManifest(PDO $db): array
 {
+    hadithPackageMigrate($db);
     $packages = [];
-    foreach ($db->query('SELECT id, version, sha256, bytes, hadith_count FROM hadith_packages p
-        WHERE built_at = (SELECT MAX(built_at) FROM hadith_packages q WHERE q.id = p.id)
-        AND rowid = (SELECT MAX(rowid) FROM hadith_packages q WHERE q.id = p.id) ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    // Only the latest VALID package of a book: one that was built empty (or is unreadable) is never listed, so it cannot be offered or installed.
+    foreach ($db->query('SELECT id, version, sha256, bytes, hadith_count, entry_count, chapter_count FROM hadith_packages p
+        WHERE valid = 1 AND hadith_count >= ' . HADITH_PACKAGE_MIN_HADITHS . ' AND entry_count >= ' . HADITH_PACKAGE_MIN_HADITHS . '
+        AND rowid = (SELECT MAX(rowid) FROM hadith_packages q WHERE q.id = p.id AND q.valid = 1) ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $book = hadithPublishedBody($db, 'book', $row['id']);
         if ($book === null || ($book['visibility'] ?? 'visible') !== 'visible') continue;
         $packages[] = ['id' => $row['id'], 'version' => $row['version'], 'kind' => 'full', 'bytes' => (int) $row['bytes'],
             'sha256' => $row['sha256'], 'url' => '/admin/?' . http_build_query(['feed' => 'hadith-package', 'id' => $row['id'], 'version' => $row['version']]),
-            'minSchema' => 1, 'hadithCount' => (int) $row['hadith_count'], 'titles' => $book['title']];
+            'minSchema' => 1, 'hadithCount' => (int) $row['hadith_count'], 'entryCount' => (int) $row['entry_count'], 'chapterCount' => (int) $row['chapter_count'],
+            'titles' => $book['title']];
     }
     return ['schemaVersion' => 1, 'kind' => 'hadith_packages', 'packages' => $packages];
 }
@@ -198,7 +275,8 @@ function hadithPackageResponse(?array $row, ?string $range): array
 function hadithPackageRow(PDO $db, string $id, string $version): ?array
 {
     if (!hadithId($id) || preg_match('/^\d+\.\d+\.\d+$/D', $version) !== 1) return null;
-    $row = $db->prepare('SELECT * FROM hadith_packages WHERE id = ? AND version = ?');
+    hadithPackageMigrate($db);
+    $row = $db->prepare('SELECT * FROM hadith_packages WHERE id = ? AND version = ? AND valid = 1 AND hadith_count >= ' . HADITH_PACKAGE_MIN_HADITHS);
     $row->execute([$id, $version]);
     $found = $row->fetch(PDO::FETCH_ASSOC) ?: null;
     if ($found === null) return null;
@@ -209,7 +287,7 @@ function hadithPackageRow(PDO $db, string $id, string $version): ?array
 /** `?feed=hadith-manifest`: 404 until a package is built, like the app expects. */
 function serveHadithManifest(PDO $db): never
 {
-    hadithMigrate($db);
+    hadithPackageMigrate($db);
     $manifest = hadithManifest($db);
     if ($manifest['packages'] === []) {
         http_response_code(404);
@@ -233,7 +311,7 @@ function serveHadithManifest(PDO $db): never
 /** `?feed=hadith-package&id=&version=` with `Range` support. */
 function serveHadithPackage(PDO $db): never
 {
-    hadithMigrate($db);
+    hadithPackageMigrate($db);
     $row = hadithPackageRow($db, (string) ($_GET['id'] ?? ''), (string) ($_GET['version'] ?? ''));
     $answer = hadithPackageResponse($row, $_SERVER['HTTP_RANGE'] ?? null);
     http_response_code($answer['status']);
