@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,7 @@ import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
 import '../domain/hadith_review.dart';
+import '../domain/hadith_share.dart';
 import 'hadith_record_reader.dart';
 import 'hadith_ui.dart';
 
@@ -143,6 +145,7 @@ class HadithDayCard extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    _DayActions(record: record),
                   ],
                 ),
               ),
@@ -177,6 +180,65 @@ class HadithDayCard extends ConsumerWidget {
 
 /// Reading and memorization: what is due, what is planned, being learned and
 /// memorized, and what was read lately.
+class _DayActions extends ConsumerWidget {
+  const _DayActions({required this.record});
+
+  final HadithRecord record;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final language = _language(context);
+    final progress = ref.watch(hadithProgressProvider(record.stableId)).asData?.value;
+    return Wrap(
+      children: [
+        IconButton(
+          key: const Key('hadith-day-bookmark'),
+          tooltip: progress?.bookmarked == true
+              ? l10n.hadithRemoveBookmark
+              : l10n.hadithBookmark,
+          isSelected: progress?.bookmarked == true,
+          icon: const Icon(Icons.bookmark_border),
+          selectedIcon: const Icon(Icons.bookmark),
+          onPressed: progress == null ? null : () async {
+            final version = ref.read(hadithProgressVersionProvider.notifier);
+            try {
+              final store = await ref.read(hadithProgressStoreProvider.future);
+              if (store == null) return;
+              await store.setBookmarked(record.stableId, value: !progress.bookmarked);
+              version.bump();
+            } on Object {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.localSaveFailed)),
+                );
+              }
+            }
+          },
+        ),
+        IconButton(
+          key: const Key('hadith-day-share'),
+          tooltip: l10n.hadithShare,
+          icon: const Icon(Icons.share_outlined),
+          onPressed: () async {
+            final credits = hadithCreditLines(record, language, l10n.hadithSourceVersion);
+            final text = hadithShareText(record, language, credits: credits);
+            try {
+              await const MethodChannel('madar/share').invokeMethod<void>('shareText', text);
+            } on Exception {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(l10n.readerShareFailed)),
+                );
+              }
+            }
+          },
+        ),
+      ],
+    );
+  }
+}
+
 class HadithLearningScreen extends ConsumerWidget {
   const HadithLearningScreen({super.key});
 
