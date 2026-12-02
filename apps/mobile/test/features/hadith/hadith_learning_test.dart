@@ -138,6 +138,7 @@ void main() {
       await pumpHadith(tester, location: AppRoutes.home);
       expect(find.byKey(const Key('hadith-day')), findsOneWidget);
       expect(find.text('Hadith of the day'), findsOneWidget);
+      expect(find.text('Open the hadith'), findsOneWidget);
       final record = testRecords[todaysId()]!;
       expect(find.text(record.text.ar), findsWidgets);
       await tester.ensureVisible(find.byKey(const Key('hadith-day')));
@@ -203,6 +204,7 @@ void main() {
       await pumpHadith(tester, progress: await store());
       await tester.tap(find.byKey(const Key('hadith-open-learning')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-learning-summary')), findsOneWidget);
       expect(find.text('I want to memorize'), findsOneWidget);
       expect(find.text('Memorizing now'), findsOneWidget);
       expect(find.text('Memorized'), findsOneWidget);

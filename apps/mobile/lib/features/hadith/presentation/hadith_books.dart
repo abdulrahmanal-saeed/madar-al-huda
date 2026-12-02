@@ -75,7 +75,6 @@ class HadithBooksTab extends ConsumerWidget {
                   const HadithDayCard(showDay: false),
                   if (latest != null && latestBook != null)
                     Card(
-                      key: const Key('hadith-continue'),
                       color: theme.colorScheme.primaryContainer,
                       child: Padding(
                         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -87,6 +86,7 @@ class HadithBooksTab extends ConsumerWidget {
                               style: theme.textTheme.titleLarge,
                             ),
                             FilledButton.icon(
+                              key: const Key('hadith-continue'),
                               onPressed: () => _continueReading(
                                 context,
                                 ref,

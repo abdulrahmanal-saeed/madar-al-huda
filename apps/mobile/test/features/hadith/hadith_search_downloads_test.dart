@@ -181,6 +181,7 @@ void main() {
       final packages = FakePackages(listed: [listing()]);
       await pumpHadith(tester, packages: packages);
       await open(tester);
+      expect(find.byKey(const Key('hadith-download-summary')), findsOneWidget);
       expect(find.textContaining('Download size: 2.0 MB'), findsOneWidget);
       expect(find.byKey(const Key('hadith-remove-test-book')), findsNothing);
       await tester.tap(find.byKey(const Key('hadith-install-test-book')));
