@@ -213,25 +213,22 @@ class HadithLearningScreen extends ConsumerWidget {
                   metrics: [
                     (
                       icon: Icons.menu_book_outlined,
-                      value: decimalFormat(language).format(
-                        learning.read.length,
-                      ),
+                      value: decimalFormat(language)
+                          .format(learning.read.length),
                       label: language == 'ar'
                           ? 'آخر الأحاديث المقروءة'
                           : 'Recent reads',
                     ),
                     (
                       icon: Icons.psychology_outlined,
-                      value: decimalFormat(language).format(
-                        learning.learning.length,
-                      ),
+                      value: decimalFormat(language)
+                          .format(learning.learning.length),
                       label: language == 'ar' ? 'أحفظ الآن' : 'In progress',
                     ),
                     (
                       icon: Icons.verified_outlined,
-                      value: decimalFormat(language).format(
-                        learning.memorized.length,
-                      ),
+                      value: decimalFormat(language)
+                          .format(learning.memorized.length),
                       label: language == 'ar' ? 'تم حفظها' : 'Learned',
                     ),
                   ],
