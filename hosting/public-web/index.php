@@ -7,6 +7,8 @@ use Madar\PublicWeb\Renderer;
 use Madar\PublicWeb\Seo;
 use Madar\PublicWeb\Sitemap;
 
+ini_set('display_errors', '0');
+
 require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/src/Hub.php';
 require __DIR__ . '/src/Renderer.php';

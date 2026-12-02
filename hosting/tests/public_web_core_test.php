@@ -146,4 +146,13 @@ check($seo->resolve('/ar/student-records/') === null, 'Private registration must
 check($seo->resolve('https://other.example' . $ar) === null, 'A foreign URL must not resolve');
 check($seo->resolve($ar . '?other=1') === null, 'The resolver only accepts paths');
 
+$registry->register(new Feature('optional-sources-fixture', Access::Public, [
+    new ContentType('tool', 'WebPage', false, true, false),
+], ['ar'], [new Route('tool', '/tools/{id}')], $provider, 'fixture:tools'));
+$tool = '/ar/tools/sample/';
+$provider->pages[$tool] = fixture($tool, ['type' => 'tool', 'sources' => []]);
+check($seo->resolve($tool) !== null, 'An optional source list may be empty');
+$provider->pages[$tool] = fixture($tool, ['type' => 'tool', 'sources' => [['raw' => 'projection was skipped']]]);
+check($seo->resolve($tool) === null, 'Optional sources must still be rendered as verified text');
+
 echo "public web registry, access and SEO checks passed\n";

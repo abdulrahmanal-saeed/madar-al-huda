@@ -24,7 +24,7 @@ final class Renderer
             $alternates[] = '<link rel="alternate" hreflang="' . $escape($locale) . '" href="' . $escape($url) . '">';
             if ($locale !== $meta['language']) {
                 $switcher = '<a lang="' . $escape($locale) . '" hreflang="' . $escape($locale) . '" href="'
-                    . $escape($url) . '">' . ($locale === 'ar' ? 'العربية' : 'English') . '</a>';
+                    . $escape(substr($url, strlen(Seo::ORIGIN))) . '">' . ($locale === 'ar' ? 'العربية' : 'English') . '</a>';
             }
         }
 

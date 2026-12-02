@@ -31,12 +31,14 @@ def check(port, training_allowed):
     assert headers["Cache-Control"] == "no-store"
     assert '<html lang="ar" dir="rtl">' in ar and "<h1>مدار الهدى</h1>" in ar
     assert f'hreflang="en" href="{ORIGIN}/en/"' in ar
+    assert '<a lang="en" hreflang="en" href="/en/">' in ar
     assert f'<link rel="canonical" href="{ORIGIN}/ar/">' in ar
     assert re.findall(r'<script([^>]*)>', ar) == [' type="application/ld+json"']
 
     status, _, en = request(port, "/en/")
     assert status == 200 and '<html lang="en" dir="ltr">' in en
     assert f'hreflang="ar" href="{ORIGIN}/ar/"' in en
+    assert '<a lang="ar" hreflang="ar" href="/ar/">' in en
     assert 'href="/download/"' in en and 'href="/home"' in en and 'href="/privacy/"' in en
     for path in ("/ar", "/ar/?utm_source=example"):
         status, headers, _ = request(port, path)
