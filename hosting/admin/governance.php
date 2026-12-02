@@ -29,6 +29,8 @@ const ACTION_ROLES = [
     'drive_import' => ['owner', 'reviewer', 'editor'],
     'archive_story' => ['owner', 'reviewer'],
     'restore_story' => ['owner', 'reviewer'],
+    'archive_stories' => ['owner', 'reviewer'],
+    'restore_stories' => ['owner', 'reviewer'],
     'publish' => ['owner', 'reviewer'],
     'restore' => ['owner', 'reviewer'],
     'review_approve' => ['owner', 'reviewer'],
@@ -115,7 +117,7 @@ const AUDIT_ACTIONS = [
     'login' => 'دخول', 'logout' => 'خروج', 'save' => 'حفظ في المسودة', 'delete' => 'حذف من المسودة',
     'publish' => 'نشر', 'restore' => 'استعادة إصدار', 'review_approve' => 'اعتماد شرعي',
     'upload_story' => 'رفع تسجيل', 'drive_import' => 'نقل من Drive', 'archive_story' => 'أرشفة تسجيل',
-    'restore_story' => 'استعادة تسجيل', 'release_upload' => 'رفع APK', 'release_publish' => 'نشر إصدار',
+    'restore_story' => 'استعادة تسجيل', 'archive_stories' => 'أرشفة حلقات محددة', 'restore_stories' => 'استعادة حلقات محددة', 'release_upload' => 'رفع APK', 'release_publish' => 'نشر إصدار',
     'release_notify' => 'إشعار تحديث', 'release_withdraw' => 'سحب إصدار', 'release_required' => 'تحديث إجباري', 'release_play_minimum' => 'أقل إصدار على Google Play', 'user_add' => 'إضافة مستخدم',
     'user_role' => 'تغيير دور', 'user_disable' => 'إيقاف مستخدم', 'user_enable' => 'تفعيل مستخدم',
     'user_reset' => 'إعادة تعيين كلمة مرور', 'password_change' => 'تغيير كلمة المرور',
@@ -143,6 +145,9 @@ function auditDetail(string $action): string
         if (is_string($value) && $value !== '' && !in_array($action, ['login', 'password_change', 'totp_enable', 'totp_disable'], true)) {
             $parts[] = "$key=" . mb_substr($value, 0, 80);
         }
+    }
+    foreach (['selected', 'episodes'] as $name) {
+        if (is_array($_POST[$name] ?? null) && $_POST[$name] !== []) $parts[] = $name . '=' . count($_POST[$name]);
     }
     if ($action === 'upload_story' && is_string($_FILES['recording']['name'] ?? null)) {
         $parts[] = 'file=' . $_FILES['recording']['name'];

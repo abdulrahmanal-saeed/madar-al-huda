@@ -19,6 +19,18 @@ function seasonControls(string $op, int $revision, string $id, string $season = 
     <button class="primary">إضافة موسم / مجلد</button>
   </form>
 </section>
+<?php require_once __DIR__ . '/bulk-view.php'; ?>
+<?php if (count($editing['seasons'] ?? []) > 1): ?>
+<section class="panel">
+  <h2>حذف عدة مواسم</h2>
+  <p>حدّد المواسم (يمكنك «تحديد كل المواسم») ثم احذفها دفعة واحدة من المسودة بكل حلقاتها. ملفات التسجيل نفسها لا تُحذف، ولا يتغيّر التطبيق حتى تنشر المسودة.</p>
+  <?php bulkForm('bulk-seasons', 'delete', $revision, ['op' => 'seasons', 'id' => $editing['id']], 'حذف المواسم المحددة', 'تحديد كل المواسم'); ?>
+  <?php foreach ($editing['seasons'] as $one): ?>
+    <div class="row"><span class="section-name"><?php bulkCheckbox('bulk-seasons', $one['id'], 'تحديد ' . $one['title']['ar']); ?><strong><?= e($one['title']['ar']) ?></strong>
+      <span class="badge"><?= e(count($one['episodes'])) ?> حلقة</span></span></div>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
 <?php foreach ($editing['seasons'] ?? [] as $season): ?>
 <section class="panel">
   <h2><?= e($season['title']['ar']) ?> · <?= e(count($season['episodes'])) ?> حلقة</h2>
@@ -61,6 +73,17 @@ function seasonControls(string $op, int $revision, string $id, string $season = 
     <button class="primary">إضافة الحلقة</button>
   </form>
   <?php $episodes = $season['episodes']; usort($episodes, fn ($a, $b) => $a['number'] <=> $b['number']); ?>
+  <?php if ($episodes !== []): ?>
+    <h3>حذف عدة حلقات</h3>
+    <p>حدّد الحلقات (أو «تحديد كل الحلقات») ثم احذف المحدد فقط من المسودة، بتسجيلاتها أو بدونها. ملفات التسجيل نفسها لا تُحذف.</p>
+    <?php $bulkEpisodes = 'bulk-episodes-' . preg_replace('/[^a-z0-9-]/i', '', $season['id']); ?>
+    <?php bulkForm($bulkEpisodes, 'delete', $revision, ['op' => 'episodes', 'id' => $editing['id'], 'season' => $season['id']], 'حذف الحلقات المحددة', 'تحديد كل الحلقات'); ?>
+    <?php foreach ($episodes as $episode): ?>
+      <div class="row"><span class="section-name"><?php bulkCheckbox($bulkEpisodes, $episode['id'], 'تحديد الحلقة ' . $episode['number']); ?>
+        <strong><?= e($episode['number']) ?> · <?= e($episode['title']['ar']) ?></strong>
+        <span class="badge"><?= isset($episode['media']['audio']) ? 'MP3 ✓' : 'MP3 —' ?> / <?= isset($episode['media']['video']) ? 'MP4 ✓' : 'MP4 —' ?></span></span></div>
+    <?php endforeach; ?>
+  <?php endif; ?>
   <?php foreach ($episodes as $episode): ?>
     <details class="panel">
       <summary><?= e($episode['number']) ?> · <?= e($episode['title']['ar']) ?> — <?= isset($episode['media']['audio']) ? 'MP3 ✓' : 'MP3 —' ?> / <?= isset($episode['media']['video']) ? 'MP4 ✓' : 'MP4 —' ?></summary>

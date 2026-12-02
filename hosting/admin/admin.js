@@ -27,8 +27,9 @@ if (entryFilter) {
   const normalizeTitle = (value) => value.toLowerCase()
     .replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670]/g, '')
     .replace(/[أإآٱ]/g, 'ا').trim();
+  // The whole row (checkbox and link) is hidden, not just the link, so a hidden entry never keeps a visible checkbox.
   const entries = [...contentItems.querySelectorAll('.entry')]
-    .map((link) => ({ link, title: normalizeTitle(link.textContent) }));
+    .map((link) => ({ link: link.closest('[data-entry-row]') ?? link, title: normalizeTitle(link.textContent) }));
   const empty = contentItems.querySelector('[data-entry-empty]');
   entryFilter.closest('label').hidden = false;
   entryFilter.addEventListener('input', () => {

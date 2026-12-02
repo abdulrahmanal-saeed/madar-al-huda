@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/bulk.php';
 require_once __DIR__ . '/fiqh-legacy.php';
 require_once __DIR__ . '/articles-model.php';
 require_once __DIR__ . '/library-sync.php';
@@ -217,7 +218,8 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
         } else {
             $content = json_decode($draft, true, 64, JSON_THROW_ON_ERROR);
             $delete = $action === 'delete';
-            $draft = encode(match (true) {
+            $selected = $delete ? bulkSelection() : [];
+            $apply = static fn (array $content): array => match (true) {
                 $action === 'review_approve' => approveFiqh($content, $user ?? []),
                 $section === 'reciters' => changeReaders($content, $delete),
                 $section === 'appearance' => changeAppearance($content, $delete),
@@ -230,7 +232,15 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
                     => attachDailyDuaRecording($content, field('original'), $staged),
                 in_array($section, BOOK_SECTIONS, true) => changeBook($content, $section, $delete),
                 default => changeContent($content, $seed['ayahCounts'], $section, $topic, $delete),
-            });
+            };
+            if ($selected !== [] && $section !== 'library_sections') {
+                // Several items of one list, deleted together: each by the same single-item rules, saved as one revision or not at all.
+                $field = bulkDeleteField($section) ?? throw new InvalidArgumentException('الحذف المتعدد غير متاح في هذا القسم.');
+                $content = bulkApply($content, $field, $selected, $apply);
+            } else {
+                $content = $apply($content);
+            }
+            $draft = encode($content);
         }
         $save = $db->prepare('UPDATE library SET draft = ?, revision = revision + 1 WHERE id = 1');
         $save->execute([$draft]);

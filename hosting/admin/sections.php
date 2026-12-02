@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/bulk.php';
 
 /*
  * Library sections managed from the dashboard: order, visibility, and new
@@ -89,7 +90,8 @@ function bilingual(string $prefix, bool $required = true, int $limit = 300): arr
 function changeSections(array $payload, bool $delete, ?string $staged = null, ?string $filename = null): array
 {
     $sections = currentSections($payload);
-    $operation = $delete ? 'delete' : field('op');
+    // A delete with an `op` is a multiple delete of what that op names (sections, links, seasons, episodes), taken from `selected[]`.
+    $operation = $delete ? (field('op') === '' ? 'delete' : 'bulk_' . field('op')) : field('op');
     $id = field('id');
     switch ($operation) {
         case 'toggle':
@@ -161,6 +163,31 @@ function changeSections(array $payload, bool $delete, ?string $staged = null, ?s
                 throw new InvalidArgumentException('المواسم متاحة للأقسام الإضافية فقط.');
             }
             $sections[$index] = changeLibrarySeason($sections[$index], $operation, $staged, $filename);
+            break;
+        case 'bulk_sections':
+            $chosen = bulkSelection();
+            if ($chosen === []) throw new InvalidArgumentException('حدّد قسمًا واحدًا على الأقل.');
+            foreach ($chosen as $one) {
+                if ($sections[sectionIndex($sections, $one)]['kind'] === 'builtin') throw new InvalidArgumentException('الأقسام الأساسية تُخفى ولا تُحذف.');
+            }
+            $sections = array_values(array_filter($sections, static fn (array $s): bool => !in_array($s['id'], $chosen, true)));
+            break;
+        case 'bulk_links':
+            $index = sectionIndex($sections, $id);
+            $chosen = bulkSelection();
+            if ($chosen === []) throw new InvalidArgumentException('حدّد رابطًا واحدًا على الأقل.');
+            foreach ($chosen as $one) {
+                if (preg_match('/\A\d{1,6}\z/', $one) !== 1 || !isset($sections[$index]['items'][(int) $one])) throw new InvalidArgumentException('الرابط غير موجود.');
+            }
+            $sections[$index]['items'] = array_values(array_filter($sections[$index]['items'], static fn (int $position): bool => !in_array((string) $position, $chosen, true), ARRAY_FILTER_USE_KEY));
+            break;
+        case 'bulk_seasons':
+        case 'bulk_episodes':
+            $index = sectionIndex($sections, $id);
+            if ($sections[$index]['kind'] !== 'links') {
+                throw new InvalidArgumentException('المواسم متاحة للأقسام الإضافية فقط.');
+            }
+            $sections[$index] = changeLibrarySeason($sections[$index], $operation === 'bulk_seasons' ? 'remove_seasons' : 'remove_episodes', $staged, $filename);
             break;
         case 'delete':
             $index = sectionIndex($sections, $id);

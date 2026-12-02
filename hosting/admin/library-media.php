@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/bulk.php';
 
 const MAX_LIBRARY_SEASONS = 30;
 const MAX_SEASON_EPISODES = 200;
@@ -94,7 +95,13 @@ function attachLibraryRecording(array $season, string $name, callable $store): a
 function changeLibrarySeason(array $section, string $operation, ?string $staged = null, ?string $filename = null): array
 {
     $seasons = $section['seasons'] ?? [];
-    if ($operation === 'add_season') {
+    if ($operation === 'remove_seasons') {
+        // Several seasons (with their episodes) out of the draft at once; every one named must exist.
+        $chosen = bulkSelection();
+        if ($chosen === []) throw new InvalidArgumentException('حدّد موسمًا واحدًا على الأقل.');
+        foreach ($chosen as $one) seasonIndex($seasons, $one);
+        $seasons = array_values(array_filter($seasons, static fn (array $s): bool => !in_array($s['id'], $chosen, true)));
+    } elseif ($operation === 'add_season') {
         if (count($seasons) >= MAX_LIBRARY_SEASONS) throw new InvalidArgumentException('وصلت للحد الأقصى للمواسم.');
         $seasons[] = ['id' => 'season-' . bin2hex(random_bytes(8)), 'title' => bilingual('season'), 'episodes' => []];
     } else {
@@ -119,6 +126,12 @@ function changeLibrarySeason(array $section, string $operation, ?string $staged 
                 if (!is_string($name)) throw new InvalidArgumentException('اسم الملف غير صالح.');
                 $season = attachLibraryRecording($season, $name, fn ($format) => uploadLibraryMedia($format));
             }
+        } elseif ($operation === 'remove_episodes') {
+            // Several episodes of this season out of the draft at once, with or without recordings (the files themselves are not touched).
+            $chosen = bulkSelection();
+            if ($chosen === []) throw new InvalidArgumentException('حدّد حلقة واحدة على الأقل.');
+            foreach ($chosen as $one) seasonIndex($season['episodes'], $one);
+            $season['episodes'] = array_values(array_filter($season['episodes'], static fn (array $e): bool => !in_array($e['id'], $chosen, true)));
         } elseif ($operation === 'add_episode') {
             $number = integer(field('number'), 1, 999999);
             if (count($season['episodes']) >= MAX_SEASON_EPISODES || in_array($number, array_column($season['episodes'], 'number'), true)) {
