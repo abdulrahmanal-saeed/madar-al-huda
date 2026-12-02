@@ -11,6 +11,7 @@ import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
 import '../domain/hadith_review.dart';
 import 'hadith_record_reader.dart';
+import 'hadith_ui.dart';
 
 String _language(BuildContext context) =>
     Localizations.localeOf(context).languageCode;
@@ -47,7 +48,12 @@ class HadithDayCard extends ConsumerWidget {
         if (showDay && record != null)
           Card(
             key: const Key('hadith-day'),
-            color: theme.colorScheme.primaryContainer,
+            margin: const EdgeInsets.only(top: AppSpacing.md),
+            color: theme.colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.xlAll,
+              side: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
             child: InkWell(
               onTap: () => _push(
                 context,
@@ -55,38 +61,88 @@ class HadithDayCard extends ConsumerWidget {
                   items: [(stableId: record.stableId, number: null)],
                 ),
               ),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.xlAll,
               child: Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      l10n.hadithOfTheDay,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    if (record.title.pick(language).isNotEmpty)
-                      Text(
-                        record.title.pick(language),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    if (record.text.ar.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: Text(
-                          record.text.ar,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          textDirection: TextDirection.rtl,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontFamily: AppTheme.readingFontFamily,
-                            height: 1.8,
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.format_quote_rounded,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.hadithOfTheDay,
+                            style: theme.textTheme.titleSmall,
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (record.text.ar.isNotEmpty)
+                      Text(
+                        record.text.ar,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.rtl,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontFamily: AppTheme.readingFontFamily,
+                          fontSize: 22,
+                          height: 1.8,
+                        ),
+                      )
+                    else
+                      Text(
+                        record.text.pick(language).isNotEmpty
+                            ? record.text.pick(language)
+                            : record.title.pick(language),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyLarge,
                       ),
+                    if (record.narrator.pick(language).isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        l10n.hadithNarrator(record.narrator.pick(language)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                    if (record.references.firstOrNull case final source?)
+                      if (source.book.pick(language).isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xs),
+                          child: Text(
+                            [
+                              source.book.pick(language),
+                              if (source.number.isNotEmpty)
+                                localizedDigits(source.number, language),
+                            ].join(' · '),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                    const Divider(height: AppSpacing.xl),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.hadithOpenFull,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -152,6 +208,42 @@ class HadithLearningScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                HadithMetricPanel(
+                  key: const Key('hadith-learning-summary'),
+                  metrics: [
+                    (
+                      icon: Icons.menu_book_outlined,
+                      value: decimalFormat(language).format(
+                        learning.read.length,
+                      ),
+                      label: language == 'ar'
+                          ? 'آخر الأحاديث المقروءة'
+                          : 'Recent reads',
+                    ),
+                    (
+                      icon: Icons.psychology_outlined,
+                      value: decimalFormat(language).format(
+                        learning.learning.length,
+                      ),
+                      label: language == 'ar' ? 'أحفظ الآن' : 'In progress',
+                    ),
+                    (
+                      icon: Icons.verified_outlined,
+                      value: decimalFormat(language).format(
+                        learning.memorized.length,
+                      ),
+                      label: language == 'ar' ? 'تم حفظها' : 'Learned',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (learning.due.isEmpty)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.check_circle_outline),
+                      title: Text(l10n.hadithRecallDone),
+                    ),
+                  ),
                 if (learning.due.isNotEmpty)
                   Card(
                     color: theme.colorScheme.primaryContainer,

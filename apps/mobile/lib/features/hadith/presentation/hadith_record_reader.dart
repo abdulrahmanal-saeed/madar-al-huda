@@ -467,13 +467,9 @@ class _RecordBody extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.md),
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: const BorderRadiusDirectional.only(
-                        topStart: Radius.circular(24),
-                        topEnd: Radius.circular(24),
-                        bottomStart: Radius.circular(24),
-                        bottomEnd: Radius.circular(7),
-                      ),
+                      color: scheme.surface,
+                      borderRadius: AppRadii.xlAll,
+                      border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.lg),

@@ -11,6 +11,7 @@ import '../data/packages/hadith_package.dart';
 import '../data/packages/hadith_package_manager.dart';
 import '../domain/hadith_share.dart';
 import 'hadith_errors.dart';
+import 'hadith_ui.dart';
 
 /// Installs, updates and removes hadith books. The size is shown before a
 /// download; removing a book never touches favorites or progress.
@@ -52,7 +53,20 @@ class HadithDownloadsScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: theme.textTheme.titleMedium),
+              Row(
+                children: [
+                  Icon(
+                    have == null
+                        ? Icons.cloud_download_outlined
+                        : Icons.offline_pin_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(title, style: theme.textTheme.titleMedium),
+                  ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.xs),
               Text(subtitle, style: theme.textTheme.bodyMedium),
               if (status != null && status.error == null) ...[
@@ -123,6 +137,25 @@ class HadithDownloadsScreen extends ConsumerWidget {
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             Text(l10n.hadithDownloadsIntro, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: AppSpacing.md),
+            HadithMetricPanel(
+              key: const Key('hadith-download-summary'),
+              metrics: [
+                (
+                  icon: Icons.library_books_outlined,
+                  value: digits('${installed.length}'),
+                  label: language == 'ar' ? 'حزم مثبتة' : 'Installed packages',
+                ),
+                (
+                  icon: Icons.sd_storage_outlined,
+                  value: hadithByteSize(
+                    installed.values.fold<int>(0, (sum, p) => sum + p.bytes),
+                    language,
+                  ),
+                  label: language == 'ar' ? 'حجم الحزم' : 'Package size',
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.md),
             for (final entry in list?.packages ?? const <HadithManifestEntry>[])
               tile(
