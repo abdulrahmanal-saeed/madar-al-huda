@@ -484,20 +484,25 @@ class HadithGoalPreference extends Notifier<int> {
 }
 
 /// Counts first-read completions today, capped at the chosen target.
-final hadithDailyGoalCountProvider = FutureProvider.autoDispose<int>((ref) async {
+final hadithDailyGoalCountProvider = FutureProvider.autoDispose<int>((
+  ref,
+) async {
   ref.watch(hadithProgressVersionProvider);
   final today = ref.watch(hadithTodayProvider);
   final goal = ref.watch(hadithGoalProvider);
   final store = await ref.watch(hadithProgressStoreProvider.future);
   if (store == null) return 0;
   final recent = await store.readList(limit: goal);
-  return recent.where((p) {
-    final at = p.lastReadAt?.toLocal();
-    return at != null &&
-        at.year == today.year &&
-        at.month == today.month &&
-        at.day == today.day;
-  }).length.clamp(0, goal);
+  return recent
+      .where((p) {
+        final at = p.lastReadAt?.toLocal();
+        return at != null &&
+            at.year == today.year &&
+            at.month == today.month &&
+            at.day == today.day;
+      })
+      .length
+      .clamp(0, goal);
 });
 
 // ------------------------------------------------------------- text size

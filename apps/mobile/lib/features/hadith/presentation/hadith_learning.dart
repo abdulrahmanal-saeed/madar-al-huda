@@ -189,7 +189,10 @@ class _DayActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final language = _language(context);
-    final progress = ref.watch(hadithProgressProvider(record.stableId)).asData?.value;
+    final progress = ref
+        .watch(hadithProgressProvider(record.stableId))
+        .asData
+        ?.value;
     return Wrap(
       children: [
         IconButton(
@@ -200,36 +203,50 @@ class _DayActions extends ConsumerWidget {
           isSelected: progress?.bookmarked == true,
           icon: const Icon(Icons.bookmark_border),
           selectedIcon: const Icon(Icons.bookmark),
-          onPressed: progress == null ? null : () async {
-            final version = ref.read(hadithProgressVersionProvider.notifier);
-            try {
-              final store = await ref.read(hadithProgressStoreProvider.future);
-              if (store == null) return;
-              await store.setBookmarked(record.stableId, value: !progress.bookmarked);
-              version.bump();
-            } on Object {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.localSaveFailed)),
-                );
-              }
-            }
-          },
+          onPressed: progress == null
+              ? null
+              : () async {
+                  final version = ref.read(
+                    hadithProgressVersionProvider.notifier,
+                  );
+                  try {
+                    final store = await ref.read(
+                      hadithProgressStoreProvider.future,
+                    );
+                    if (store == null) return;
+                    await store.setBookmarked(
+                      record.stableId,
+                      value: !progress.bookmarked,
+                    );
+                    version.bump();
+                  } on Object {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.localSaveFailed)),
+                      );
+                    }
+                  }
+                },
         ),
         IconButton(
           key: const Key('hadith-day-share'),
           tooltip: l10n.hadithShare,
           icon: const Icon(Icons.share_outlined),
           onPressed: () async {
-            final credits = hadithCreditLines(record, language, l10n.hadithSourceVersion);
+            final credits = hadithCreditLines(
+              record,
+              language,
+              l10n.hadithSourceVersion,
+            );
             final text = hadithShareText(record, language, credits: credits);
             try {
-              await const MethodChannel('madar/share').invokeMethod<void>('shareText', text);
+              await const MethodChannel('madar/share')
+                  .invokeMethod<void>('shareText', text);
             } on Exception {
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.readerShareFailed)),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l10n.readerShareFailed)));
               }
             }
           },
@@ -371,7 +388,9 @@ class _DailyGoalCard extends ConsumerWidget {
     final goal = ref.watch(hadithGoalProvider);
     final count = ref.watch(hadithDailyGoalCountProvider);
     final digits = decimalFormat(language);
-    final label = language == 'ar' ? 'هدف القراءة اليومي' : 'Daily reading goal';
+    final label = language == 'ar'
+        ? 'هدف القراءة اليومي'
+        : 'Daily reading goal';
     final edit = language == 'ar' ? 'تعديل الهدف' : 'Edit goal';
     return Card(
       key: const Key('hadith-daily-goal'),
@@ -384,7 +403,9 @@ class _DailyGoalCard extends ConsumerWidget {
               children: [
                 Icon(Icons.flag_outlined, color: theme.colorScheme.primary),
                 const SizedBox(width: AppSpacing.sm),
-                Expanded(child: Text(label, style: theme.textTheme.titleMedium)),
+                Expanded(
+                  child: Text(label, style: theme.textTheme.titleMedium),
+                ),
                 PopupMenuButton<int>(
                   key: const Key('hadith-goal-edit'),
                   tooltip: edit,
@@ -402,7 +423,10 @@ class _DailyGoalCard extends ConsumerWidget {
                   },
                   itemBuilder: (_) => [
                     for (final value in HadithGoalPreference.options)
-                      PopupMenuItem(value: value, child: Text(digits.format(value))),
+                      PopupMenuItem(
+                        value: value,
+                        child: Text(digits.format(value)),
+                      ),
                   ],
                   icon: const Icon(Icons.edit_outlined),
                 ),
