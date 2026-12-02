@@ -2597,4 +2597,153 @@ class AppLocalizationsEn extends AppLocalizations {
   String remindersHadithOfDaySubtitle(String time) {
     return 'A hadith from your installed books at $time';
   }
+
+  @override
+  String get hadithTabBooks => 'Hadith Books';
+
+  @override
+  String get hadithTabTopics => 'Topics';
+
+  @override
+  String get hadithBookOffline => 'Available offline';
+
+  @override
+  String get hadithBookOnlineOnly => 'Read online';
+
+  @override
+  String get hadithBookUpdateAvailable => 'Update available';
+
+  @override
+  String get hadithBooksOfflineNote =>
+      'You\'re offline. Only downloaded books are shown.';
+
+  @override
+  String get hadithBooksEmpty => 'No published books yet.';
+
+  @override
+  String get hadithReadingOnlineNote =>
+      'You are reading this book online. Download it to read without a connection.';
+
+  @override
+  String get hadithBookNoDownload =>
+      'No download is available for this book yet.';
+
+  @override
+  String hadithLastRead(String number) {
+    return 'Last read: hadith $number';
+  }
+
+  @override
+  String get hadithErrorEmpty =>
+      'This download contains no hadiths, so it was not installed.';
+
+  @override
+  String get hadithErrorChecksum =>
+      'The downloaded file is damaged or incomplete. Try again.';
+
+  @override
+  String get hadithErrorIncomplete =>
+      'The download was interrupted. It will resume when you try again.';
+
+  @override
+  String get hadithErrorInvalid =>
+      'This book file is not valid, so it was not installed. Your installed version was kept.';
+
+  @override
+  String get hadithErrorUnsupported =>
+      'This book needs a newer version of the app.';
+
+  @override
+  String get hadithErrorMismatch =>
+      'The file is not the book that was listed. It was not installed.';
+
+  @override
+  String get hadithErrorBase =>
+      'This update needs a different installed version. Download the full book.';
+
+  @override
+  String get hadithErrorNetwork =>
+      'No connection. Check your internet and try again.';
+
+  @override
+  String get hadithRelatedContent => 'Related content';
+
+  @override
+  String get hadithRelationExactNarration => 'Same narration';
+
+  @override
+  String get hadithRelationExcerpt => 'Excerpt';
+
+  @override
+  String get hadithRelationRelatedNarration => 'Related narration';
+
+  @override
+  String get hadithRelationSupportingEvidence => 'Supporting evidence';
+
+  @override
+  String get hadithRelationThematic => 'Same theme';
+
+  @override
+  String get hadithTargetQuranVerse => 'Quran verse';
+
+  @override
+  String get hadithTargetTafsir => 'Tafsir';
+
+  @override
+  String get hadithTargetFiqhIssue => 'Comparative fiqh';
+
+  @override
+  String get hadithTargetAdhkar => 'Adhkar';
+
+  @override
+  String get hadithTargetHisn => 'Hisn al-Muslim';
+
+  @override
+  String get hadithTargetMerit => 'Merit of remembrance';
+
+  @override
+  String get hadithTargetArticle => 'Article';
+
+  @override
+  String get hadithTargetLesson => 'Lesson';
+
+  @override
+  String get hadithTargetQuiz => 'Quiz';
+
+  @override
+  String get hadithTargetNameOfAllah => 'Name of Allah';
+
+  @override
+  String get hadithTargetSeerahEpisode => 'Seerah episode';
+
+  @override
+  String get hadithTargetCompanionStory => 'Companion story';
+
+  @override
+  String get hadithTargetHadith => 'Hadith';
+
+  @override
+  String get hadithRelationUnavailableOffline =>
+      'Available when you are online or the book is installed.';
+
+  @override
+  String hadithRelationEvidence(String text) {
+    return 'Evidence: $text';
+  }
+
+  @override
+  String get hadithRelationNotOnDevice =>
+      'This item is not available on this device right now.';
+
+  @override
+  String hadithWithdrawnNotice(String titles) {
+    return '“$titles” was withdrawn by the publisher and removed from this device. Your favorites and progress are kept.';
+  }
+
+  @override
+  String get hadithWithdrawnDismiss => 'Dismiss';
+
+  @override
+  String get hadithWithdrawnReplaced =>
+      'A corrected version is available to download.';
 }

@@ -10,6 +10,7 @@ import '../data/local/hadith_content_store.dart';
 import '../data/packages/hadith_package.dart';
 import '../data/packages/hadith_package_manager.dart';
 import '../domain/hadith_share.dart';
+import 'hadith_errors.dart';
 
 /// Installs, updates and removes hadith books. The size is shown before a
 /// download; removing a book never touches favorites or progress.
@@ -73,7 +74,7 @@ class HadithDownloadsScreen extends ConsumerWidget {
               if (status?.error != null) ...[
                 const SizedBox(height: AppSpacing.xs),
                 Text(
-                  l10n.hadithDownloadFailed,
+                  hadithErrorMessage(l10n, status!.error!),
                   key: Key('hadith-download-error-$id'),
                   style: TextStyle(color: theme.colorScheme.error),
                 ),

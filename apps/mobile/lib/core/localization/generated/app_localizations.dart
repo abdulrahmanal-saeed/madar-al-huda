@@ -4537,6 +4537,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A hadith from your installed books at {time}'**
   String remindersHadithOfDaySubtitle(String time);
+
+  /// Tab: the hadith books.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith Books'**
+  String get hadithTabBooks;
+
+  /// Tab: the hadith topics.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics'**
+  String get hadithTabTopics;
+
+  /// A book that is installed on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Available offline'**
+  String get hadithBookOffline;
+
+  /// A published book that is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'Read online'**
+  String get hadithBookOnlineOnly;
+
+  /// A newer version of an installed book exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
+  String get hadithBookUpdateAvailable;
+
+  /// Shown when the server cannot be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Only downloaded books are shown.'**
+  String get hadithBooksOfflineNote;
+
+  /// The library has no published book.
+  ///
+  /// In en, this message translates to:
+  /// **'No published books yet.'**
+  String get hadithBooksEmpty;
+
+  /// Banner on a book that is not installed.
+  ///
+  /// In en, this message translates to:
+  /// **'You are reading this book online. Download it to read without a connection.'**
+  String get hadithReadingOnlineNote;
+
+  /// A published book without a built package.
+  ///
+  /// In en, this message translates to:
+  /// **'No download is available for this book yet.'**
+  String get hadithBookNoDownload;
+
+  /// Where reading stopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Last read: hadith {number}'**
+  String hadithLastRead(String number);
+
+  /// Package error: empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This download contains no hadiths, so it was not installed.'**
+  String get hadithErrorEmpty;
+
+  /// Package error: checksum.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file is damaged or incomplete. Try again.'**
+  String get hadithErrorChecksum;
+
+  /// Package error: incomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'The download was interrupted. It will resume when you try again.'**
+  String get hadithErrorIncomplete;
+
+  /// Package error: invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This book file is not valid, so it was not installed. Your installed version was kept.'**
+  String get hadithErrorInvalid;
+
+  /// Package error: unsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This book needs a newer version of the app.'**
+  String get hadithErrorUnsupported;
+
+  /// Package error: mismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is not the book that was listed. It was not installed.'**
+  String get hadithErrorMismatch;
+
+  /// Package error: base version.
+  ///
+  /// In en, this message translates to:
+  /// **'This update needs a different installed version. Download the full book.'**
+  String get hadithErrorBase;
+
+  /// Network error.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Check your internet and try again.'**
+  String get hadithErrorNetwork;
+
+  /// Heading for verified relationships.
+  ///
+  /// In en, this message translates to:
+  /// **'Related content'**
+  String get hadithRelatedContent;
+
+  /// Relation type.
+  ///
+  /// In en, this message translates to:
+  /// **'Same narration'**
+  String get hadithRelationExactNarration;
+
+  /// Relation type.
+  ///
+  /// In en, this message translates to:
+  /// **'Excerpt'**
+  String get hadithRelationExcerpt;
+
+  /// Relation type.
+  ///
+  /// In en, this message translates to:
+  /// **'Related narration'**
+  String get hadithRelationRelatedNarration;
+
+  /// Relation type.
+  ///
+  /// In en, this message translates to:
+  /// **'Supporting evidence'**
+  String get hadithRelationSupportingEvidence;
+
+  /// Relation type.
+  ///
+  /// In en, this message translates to:
+  /// **'Same theme'**
+  String get hadithRelationThematic;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran verse'**
+  String get hadithTargetQuranVerse;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Tafsir'**
+  String get hadithTargetTafsir;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparative fiqh'**
+  String get hadithTargetFiqhIssue;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Adhkar'**
+  String get hadithTargetAdhkar;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Hisn al-Muslim'**
+  String get hadithTargetHisn;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Merit of remembrance'**
+  String get hadithTargetMerit;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Article'**
+  String get hadithTargetArticle;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson'**
+  String get hadithTargetLesson;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiz'**
+  String get hadithTargetQuiz;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Name of Allah'**
+  String get hadithTargetNameOfAllah;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Seerah episode'**
+  String get hadithTargetSeerahEpisode;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion story'**
+  String get hadithTargetCompanionStory;
+
+  /// Relation target.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith'**
+  String get hadithTargetHadith;
+
+  /// Target not reachable offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Available when you are online or the book is installed.'**
+  String get hadithRelationUnavailableOffline;
+
+  /// Evidence line of a relationship.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence: {text}'**
+  String hadithRelationEvidence(String text);
+
+  /// Shown when a related item cannot be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is not available on this device right now.'**
+  String get hadithRelationNotOnDevice;
+
+  /// Notice when an installed book was withdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'“{titles}” was withdrawn by the publisher and removed from this device. Your favorites and progress are kept.'**
+  String hadithWithdrawnNotice(String titles);
+
+  /// Dismiss the withdrawal notice.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get hadithWithdrawnDismiss;
+
+  /// Added to the withdrawal notice when a replacement package is listed.
+  ///
+  /// In en, this message translates to:
+  /// **'A corrected version is available to download.'**
+  String get hadithWithdrawnReplaced;
 }
 
 class _AppLocalizationsDelegate

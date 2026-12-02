@@ -306,3 +306,42 @@ Not covered: browsers (no screenshots or RTL visual check of the dashboard), ano
 - [ ] iOS readiness: same checks when an iOS build exists.
 - [ ] RTL/LTR and light/dark on the credit line (PR 1) and the new screens (PR 4, PR 6).
 - [ ] Android: hadith-of-the-day notification arrives at 08:30 and opens the hadith; leave the app open across midnight and after a time zone change.
+
+## Hadith library (books/topics tabs, online reading, empty-package fix, relationships)
+
+| Check | Where | Result |
+|---|---|---|
+| Root cause reproduced; empty book refused, not listed, not served; legacy empty rows invalidated; real counts; published-only feeds; Arabic normalization; hidden book; pipeline stages and warning; protection of revisions and editorial reviews; concurrent migration | `hosting/tests/hadith_library_test.php` (42-record fixture, 30 published) | pass |
+| Relationship validation, target resolution (all 13 types), duplicates, broken links, lifecycle (draft/review/approved never visible), publication gates, packages and online record, MCP list/validate/preview/commit (draft only, owner + token) | `hosting/tests/hadith_relationship_test.php` | pass |
+| Books default tab, Topics preserved, Arabic RTL, both titles, published count, size, status, update, offline note, zero-published book hidden, online reading without install, reader, relationships, localized install error | `test/features/hadith/hadith_library_tabs_test.dart` | pass |
+| Online feeds parsing, 42-record install and offline reading/search, empty/corrupt/mismatched/damaged package refused with the old version kept, update, empty-installed purge, favorites and progress survive update and removal | `test/features/hadith/local/hadith_library_flow_test.dart` | pass |
+| Relationship parsing (all types), unknown types left out, broken ones refuse the package, honest counts, target routes | `test/features/hadith/local/hadith_relationships_test.dart` | pass |
+
+Not provable in this environment: a real airplane-mode run on a phone and production data (the content team publishes hadiths and rebuilds packages).
+
+### Review round 1 on #151 (draft leakage, eligibility, withdrawal, targets, navigation, paging)
+
+| Fix | Regression test | Result |
+|---|---|---|
+| Relationship labels from the **published** revision / published library only (a draft title never travels with a published link) | `hosting/tests/hadith_withdrawal_test.php` §1 (secret draft title/text never in records, search or packages) | pass |
+| One eligibility rule (published + every cited source allows redistribution) for counts, entries, search, record, relationships, packages | `hadith_withdrawal_test.php` §2 (`$paths()` agrees on all seven paths before/after a licence change and after restore); `hadith_library_test.php` | pass |
+| Withdrawn publication: package members/sources recorded; manifest `withdrawn` list; old versions unreachable by URL; revocable cache headers; app removes withdrawn packages (favorites/progress kept; bundled not reinstalled; offline unchanged) | `hadith_withdrawal_test.php` §3 (+ hidden/unpublished book, legacy-row backfill); `hadith_library_flow_test.dart` «withdrawn content» (4 tests); `hadith_library_tabs_test.dart` (notice) | pass |
+| Tafsir validated against a trusted registry | `hadith_relationship_test.php` (well-formed unknown tafsir id refused) | pass |
+| Seerah/companion validated by the section's declared type and visibility | `hadith_relationship_test.php` (type mismatch, untyped, hidden) | pass |
+| Narration relations (exact/excerpt/related) to adhkar, Hisn, merits | `hadith_relationship_test.php`; `hadith_relationships_test.dart` | pass |
+| Exact-item navigation by id (article, lesson, quiz, name, dhikr, merit, Hisn topic, fiqh issue, episode locator, verse) and "not on this device" | `hadith_relationship_navigation_test.dart` (7) | pass |
+| No 5,000 cap: paged list + paged reader + `hadith-position` | `hadith_paging_test.php` (5,120 entries); `hadith_library_tabs_test.dart` (5,200 online: scroll to last, previous, continue at 5,100); `hadith_library_flow_test.dart` (5,200 installed) | pass |
+
+Complete suites run locally on the final commit: PHP — all 45 `hosting/tests/*_test.php` (exit code 0); Flutter — `flutter test` 637 passed, `flutter analyze --fatal-infos` clean, `dart format` clean, `flutter gen-l10n` diff clean, managed-release rerun and `tool/policy_checks.sh` pass.
+
+### Review round 2 on #151 (stable Hisn ids, version-specific withdrawal, backup, index recovery)
+
+| Fix | Regression test | Result |
+|---|---|---|
+| Hisn topic ids: assigned once, never rewritten, draft and published agree, idempotent and race-safe migration; resolver and app use ids only; bare numbers refused | `hosting/tests/hisn_ids_test.php` (ensure/preserve/derive/collision; migration incl. two connections and a lost marker; **reorder, insert, delete** keep a link on its topic; dashboard save assigns an id and renaming keeps it); `hadith_relationship_navigation_test.dart` (Hisn topic opens by id after reorder/insert/delete; deleted topic reports "not available") | pass |
+| Withdrawal by book **and version**: manifest judges every valid version, offers the newest eligible, lists every withdrawn one; app removes the installed withdrawn version even when a newer eligible one is listed (progress kept, replacement installs); a different installed version is untouched; bundled guard is per version | `hadith_withdrawal_test.php` §4 (exact regression: v1 withdrawn + v2 offered); `hadith_library_flow_test.dart` (older version removed despite newer listed, progress kept, replacement installs; newer version untouched; bundled per-version); `hadith_library_tabs_test.dart` (notice with replacement) | pass |
+| Embedded relationships and their evidence: a package is withdrawn when a relationship written into it is unpublished, its target is unpublished, or an evidence source loses its redistribution right (hadiths still eligible) | `hadith_withdrawal_test.php` §4 (unpublished relationship, evidence-source rights change and restore, target no longer published; rebuilds drop the link and are offered) | pass |
+| Consistent backup (`VACUUM INTO`, integrity check, per-table counts, refuses overwrite) | `hosting/tests/hadith_recovery_test.php` (WAL database; a writer with an uncommitted transaction during the backup; restored copy serves the same answers; CLI exit codes) | pass |
+| Index recovery: derived tables recreated even when migration 4 stays recorded; explicit rebuild is idempotent and finishes half-done states | `hadith_recovery_test.php` (drop index tables, drop membership tables, rebuild twice, half-finished state, rights change during rebuild, CLI tool on a file DB; records and package files byte-identical). The same test **fails on the previous code** (`no such table: hadith_feed_meta`) | pass |
+
+Complete suites run locally on the final commit: see the PR description for the counts and CI link.

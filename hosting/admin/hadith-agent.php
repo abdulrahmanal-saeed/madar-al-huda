@@ -47,6 +47,10 @@ function hadithAgentTools(): array
                 'alignment' => ['type' => 'object'], 'rightsStatus' => ['type' => 'string', 'enum' => ['pending', 'restricted']], 'note' => ['type' => 'string', 'maxLength' => 500],
             ]]],
     ]];
+    $relRecord = ['type' => 'object', 'description' => 'sourceHadithId, targetType, targetId, relationType, description{ar,en}, evidence[{sourceId, reference, note{ar,en}}]. id is derived and may be left out. No status, review or publication fields.'];
+    $relPayload = ['type' => 'object', 'required' => ['schemaVersion', 'relationships'], 'additionalProperties' => false, 'properties' => [
+        'schemaVersion' => ['type' => 'integer', 'enum' => [1]],
+        'relationships' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_IMPORT_MAX_ITEMS, 'items' => $relRecord]]];
     return [
         ['name' => 'hadith_import_contract', 'description' => 'Read the hadith import contract: record shapes, operations and rules. Start here.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
@@ -88,6 +92,16 @@ function hadithAgentTools(): array
                 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
         ['name' => 'hadith_review_coverage', 'description' => 'How much has been looked at, kept apart: hadiths with and without reviews, reviews by status/category/language/severity, unresolved critical, stale, rights pending, fields inspected, and hadiths with a human-approved review. A hadith with one review is not review-complete.',
             'inputSchema' => $schema(['bookId' => $id], []), 'annotations' => $read],
+        ['name' => 'hadith_list_relationships', 'description' => 'List relationship records (links between a hadith and a Quran verse, tafsir, fiqh issue, adhkar, article, lesson, quiz, name of Allah, seerah episode, companion story or another hadith), up to 50 per page, with status and revision. Filters: hadithId, targetType (' . implode(', ', HADITH_REL_TARGETS) . '), targetId, relationType (' . implode(', ', HADITH_REL_TYPES) . '), status. Only published relationships are shown to users.',
+            'inputSchema' => $schema(['hadithId' => $itemId, 'targetType' => ['type' => 'string', 'enum' => HADITH_REL_TARGETS], 'targetId' => ['type' => 'string', 'maxLength' => 160],
+                'relationType' => ['type' => 'string', 'enum' => HADITH_REL_TYPES], 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES]] + $paging, []), 'annotations' => $read],
+        ['name' => 'hadith_validate_relationships', 'description' => 'Check up to 200 relationship drafts without saving: structure, that the hadith and the target exist (a broken link is never saved), the derived id (the same link cannot be saved twice), duplicates in the batch, and what would still block publication (an unpublished target, missing evidence). Target ids: quran_verse "2:255" or "2:255-257"; tafsir "<tafsir-id>:2:255"; hadith a stable id; other types the id of the library record; seerah_episode and companion_story "<section-id>/<episode-id>".',
+            'inputSchema' => $schema(['payload' => $relPayload], ['payload']), 'annotations' => $read],
+        ['name' => 'hadith_preview_relationships', 'description' => 'Preview saving up to 200 relationship drafts through the real write path (created/updated/unchanged/error) and get a confirmation token. Nothing is saved or published. Show the owner the proposed links, evidence and warnings before asking for approval.',
+            'inputSchema' => $schema(['payload' => $relPayload], ['payload']), 'annotations' => $read],
+        ['name' => 'hadith_commit_relationships', 'description' => 'Save exactly the previewed batch as DRAFT relationships, all or nothing. Needs the preview token and the owner\'s explicit approval. It cannot review, approve or publish: a person does that in the dashboard, and an unapproved relationship is never shown to users.',
+            'inputSchema' => $schema(['payload' => $relPayload, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
         ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
         ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Show the owner the proposed records, errors and warnings before asking for approval.',
@@ -265,6 +279,23 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                     throw new InvalidArgumentException('Explicit owner confirmation and the preview token are required');
                 }
                 return hadithReviewRun($db, $args['payload'], $context, $args['confirmation']);
+            case 'hadith_list_relationships':
+                $page = hadithRelationshipList($db, array_intersect_key($args, array_flip(['hadithId', 'targetType', 'targetId', 'relationType', 'status'])), $limit, $offset);
+                return ['relationships' => $page['rows'], 'total' => $page['total']];
+            case 'hadith_validate_relationships':
+                if (!is_array($args['payload'])) throw new InvalidArgumentException('Payload object required');
+                return hadithRelationshipValidateBatch($db, $args['payload']);
+            case 'hadith_preview_relationships':
+            case 'hadith_commit_relationships':
+                if (!is_array($args['payload'])) throw new InvalidArgumentException('Payload object required');
+                $confirmation = null;
+                if ($tool === 'hadith_commit_relationships') {
+                    if (($args['ownerConfirmed'] ?? null) !== true || !is_string($args['confirmation']) || $args['confirmation'] === '') {
+                        throw new InvalidArgumentException('Explicit owner confirmation and the preview token are required');
+                    }
+                    $confirmation = $args['confirmation'];
+                }
+                return hadithRelationshipRun($db, $args['payload'], $actor, $confirmation);
             case 'hadith_list_sources':
                 $out = [];
                 foreach (hadithSources($db) as $id => $source) {

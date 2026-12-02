@@ -69,10 +69,7 @@ void main() {
         repository: FakeHadithRepository(installed: false),
       );
       expect(find.byKey(const Key('hadith-book-test-book')), findsNothing);
-      expect(
-        find.text('Install a book to search hadith texts.'),
-        findsOneWidget,
-      );
+      expect(find.text('No published books yet.'), findsOneWidget);
       expect(find.byKey(const Key('hadith-open-downloads')), findsOneWidget);
     });
 

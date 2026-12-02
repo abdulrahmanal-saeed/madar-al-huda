@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/hadith-quran.php';
+require_once __DIR__ . '/hisn-ids.php';
+require_once __DIR__ . '/hadith-relationship.php';
 
 /*
  * Hadith encyclopedia: the canonical records, their validation and the
@@ -10,9 +12,9 @@ require_once __DIR__ . '/hadith-quran.php';
  * See docs/hadith/DATA_SCHEMA.md and docs/hadith/REVIEW_POLICY.md.
  */
 
-const HADITH_KINDS = ['hadith', 'book', 'chapter', 'topic', 'source'];
+const HADITH_KINDS = ['hadith', 'book', 'chapter', 'topic', 'source', 'relationship'];
 /** Kinds that go through review and publication. Sources hold licence facts. */
-const HADITH_REVIEWED_KINDS = ['hadith', 'book', 'chapter', 'topic'];
+const HADITH_REVIEWED_KINDS = ['hadith', 'book', 'chapter', 'topic', 'relationship'];
 const HADITH_STATUSES = ['draft', 'pending_review', 'approved', 'published', 'rejected', 'archived'];
 const HADITH_REDISTRIBUTION = ['allowed', 'restricted', 'unknown'];
 const HADITH_MODIFICATION = ['allowed', 'forbidden', 'unknown'];
@@ -161,6 +163,9 @@ function hadithValidate(string $kind, array $body): array
             break;
         case 'hadith':
             $errors = [...$errors, ...hadithValidateHadith($body)];
+            break;
+        case 'relationship':
+            $errors = [...$errors, ...hadithRelationshipValidate($body)];
             break;
         default:
             $errors[] = 'kind: unknown';
@@ -318,6 +323,8 @@ function hadithNormalize(string $kind, array $body): array
         case 'topic':
             return ['id' => $body['id'], 'parentId' => $body['parentId'] ?? null, 'title' => $bilingual($body['title'] ?? null),
                 'sortOrder' => (int) ($body['sortOrder'] ?? 0)];
+        case 'relationship':
+            return hadithRelationshipNormalize($body);
     }
     $narrator = is_array($body['narrator'] ?? null) ? $body['narrator'] : [];
     $sources = is_array($body['sources'] ?? null) ? $body['sources'] : [];
@@ -497,6 +504,9 @@ function hadithPublishErrors(string $kind, array $body, callable $lookup): array
             if (($body['parentId'] ?? null) !== null && !$lookup('exists', 'topic:' . $body['parentId'])) {
                 $errors[] = 'parent topic "' . $body['parentId'] . '" does not exist';
             }
+            break;
+        case 'relationship':
+            $errors = [...$errors, ...hadithRelationshipPublishErrors($body, $lookup)];
             break;
     }
     return $errors;

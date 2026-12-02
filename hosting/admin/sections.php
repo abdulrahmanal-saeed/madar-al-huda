@@ -128,6 +128,15 @@ function changeSections(array $payload, bool $delete, ?string $staged = null, ?s
             $sections[$index]['title'] = bilingual('title');
             $sections[$index]['subtitle'] = bilingual('subtitle', false);
             break;
+        case 'content_type':
+            // What a library series is (used to verify links from the hadith encyclopedia): seerah, companion stories, or neither.
+            $index = sectionIndex($sections, $id);
+            if ($sections[$index]['kind'] !== 'links') throw new InvalidArgumentException('النوع للأقسام الإضافية فقط.');
+            $type = field('content_type');
+            if (!in_array($type, ['', 'seerah', 'companions'], true)) throw new InvalidArgumentException('نوع القسم غير صالح.');
+            if ($type === '') unset($sections[$index]['contentType']);
+            else $sections[$index]['contentType'] = $type;
+            break;
         case 'add_item':
             $index = sectionIndex($sections, $id);
             if ($sections[$index]['kind'] !== 'links') {

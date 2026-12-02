@@ -11,10 +11,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../domain/hadith_day.dart';
 import '../domain/hadith_records.dart';
+import 'hadith_entry_list.dart';
 import 'hadith_repository.dart';
 import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
+import 'online/hadith_online_source.dart';
 import 'packages/hadith_package.dart';
+import 'packages/hadith_package_manager.dart'
+    show HadithWithdrawnBook, compareHadithVersions;
 
 // ---------------------------------------------------------------- content
 
@@ -27,6 +31,101 @@ final hadithContentVersionProvider = NotifierProvider<_Counter, int>(
 final hadithBooksProvider = FutureProvider.autoDispose<List<HadithBookInfo>>(
   (ref) async => (await ref.watch(hadithRepositoryProvider.future)).books(),
 );
+
+/// One row of the Books tab: a published book, whether it can be read
+/// online, and what is installed on this device.
+final class HadithLibraryBook {
+  const HadithLibraryBook({
+    required this.id,
+    required this.info,
+    this.online,
+    this.installed,
+    this.package,
+  });
+
+  final String id;
+
+  /// What the tab shows: the published figures when the server answered,
+  /// the installed ones when it did not.
+  final HadithBookInfo info;
+  final HadithOnlineBook? online;
+  final HadithBookInfo? installed;
+  final InstalledHadithPackage? package;
+
+  bool get isInstalled => installed != null;
+
+  /// Published and readable without installing it.
+  bool get readableOnline => online != null;
+
+  /// Size of the download the server offers; null when it offers none.
+  int? get downloadBytes => online?.package?.bytes;
+  String? get availableVersion => online?.package?.version;
+
+  bool get updateAvailable =>
+      package != null &&
+      availableVersion != null &&
+      compareHadithVersions(package!.version, availableVersion!) < 0;
+
+  bool get canDownload => !isInstalled && downloadBytes != null;
+}
+
+/// The Books tab's data. [onlineAvailable] is false when the server could
+/// not be reached: then only installed books are listed, still readable.
+final class HadithLibrary {
+  const HadithLibrary({required this.books, required this.onlineAvailable});
+  final List<HadithLibraryBook> books;
+  final bool onlineAvailable;
+}
+
+/// Every eligible book: published books from the server (published hadiths
+/// only) together with the installed ones.
+final hadithLibraryProvider = FutureProvider.autoDispose<HadithLibrary>((
+  ref,
+) async {
+  ref.watch(hadithContentVersionProvider);
+  // Ask the server what is still allowed first: a withdrawn book is removed
+  // before the list is built. Offline this simply fails and the installed
+  // books are listed as they are.
+  try {
+    await ref.watch(hadithManifestProvider.future);
+  } on Object {
+    // Offline: nothing can be withdrawn or updated now.
+  }
+  final repository = await ref.watch(hadithRepositoryProvider.future);
+  final installed = {for (final b in await repository.books()) b.id: b};
+  final packages = {
+    for (final p in await ref.watch(hadithInstalledPackagesProvider.future))
+      p.id: p,
+  };
+  final source = ref.watch(hadithOnlineSourceProvider);
+  var onlineAvailable = false;
+  final online = <String, HadithOnlineBook>{};
+  if (source != null) {
+    try {
+      for (final b in await source.books()) {
+        online[b.info.id] = b;
+      }
+      onlineAvailable = true;
+    } on Object {
+      // Offline: the installed books are still listed and readable.
+    }
+  }
+  final books =
+      [
+        for (final id in {...online.keys, ...installed.keys})
+          HadithLibraryBook(
+            id: id,
+            info: online[id]?.info ?? installed[id]!,
+            online: online[id],
+            installed: installed[id],
+            package: packages[installed[id]?.packageId],
+          ),
+      ]..sort((a, b) {
+        final order = a.info.sortOrder.compareTo(b.info.sortOrder);
+        return order != 0 ? order : a.info.title.ar.compareTo(b.info.title.ar);
+      });
+  return HadithLibrary(books: books, onlineAvailable: onlineAvailable);
+});
 
 final hadithBookProvider = FutureProvider.autoDispose
     .family<HadithBookInfo?, String>((ref, id) async {
@@ -41,19 +140,27 @@ final hadithChaptersProvider = FutureProvider.autoDispose
           .chapters(bookId);
     });
 
-/// A book's entries, whole chapter or whole book (up to [hadithEntryWindow]).
-const hadithEntryWindow = 2000;
-
-final hadithEntriesProvider = FutureProvider.autoDispose
-    .family<List<HadithEntry>, ({String bookId, String? chapterId})>((
+/// A book's (or chapter's) hadiths, paged: the total up front, entries read
+/// 100 at a time as the list scrolls. There is no ceiling on the size.
+final hadithEntryListProvider = FutureProvider.autoDispose
+    .family<HadithEntryList, ({String bookId, String? chapterId})>((
       ref,
       query,
     ) async {
       ref.watch(hadithContentVersionProvider);
-      return (await ref.watch(hadithRepositoryProvider.future)).entries(
+      final repository = await ref.watch(hadithRepositoryProvider.future);
+      final total = await repository.entryCount(
         query.bookId,
         chapterId: query.chapterId,
-        limit: hadithEntryWindow,
+      );
+      return HadithEntryList(
+        total: total,
+        fetch: (offset, limit) => repository.entries(
+          query.bookId,
+          chapterId: query.chapterId,
+          offset: offset,
+          limit: limit,
+        ),
       );
     });
 
@@ -96,11 +203,22 @@ final hadithProgressProvider = FutureProvider.autoDispose
           HadithProgress(stableId: stableId);
     });
 
+/// Whether a book is installed (readable without a connection).
+final hadithBookInstalledProvider = FutureProvider.autoDispose
+    .family<bool, String>((ref, bookId) async {
+      ref.watch(hadithContentVersionProvider);
+      return (await ref.watch(hadithRepositoryProvider.future))
+          .isInstalled(bookId);
+    });
+
 final hadithBookProgressProvider = FutureProvider.autoDispose
     .family<({int read, int total}), String>((ref, bookId) async {
       ref.watch(hadithProgressVersionProvider);
-      final ids = await (await ref.watch(hadithRepositoryProvider.future))
-          .bookHadithIds(bookId);
+      final repository = await ref.watch(hadithRepositoryProvider.future);
+      // A book read online has no list of ids on the device yet; its bar
+      // appears once it is installed (progress is kept by stable id).
+      if (!await repository.isInstalled(bookId)) return (read: 0, total: 0);
+      final ids = await repository.bookHadithIds(bookId);
       final store = await ref.watch(hadithProgressStoreProvider.future);
       return (read: await store?.readCount(ids) ?? 0, total: ids.length);
     });
@@ -194,6 +312,9 @@ abstract interface class HadithPackages {
     void Function(int received, int total)? onProgress,
   });
   Future<void> remove(String packageId);
+
+  /// Removes installed package versions the server withdrew.
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(HadithManifest manifest);
 }
 
 final class DeviceHadithPackages implements HadithPackages {
@@ -217,6 +338,10 @@ final class DeviceHadithPackages implements HadithPackages {
 
   @override
   Future<void> remove(String packageId) => _local.packages.remove(packageId);
+
+  @override
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(HadithManifest manifest) =>
+      _local.packages.applyWithdrawals(manifest);
 }
 
 /// Null without a device database.
@@ -239,8 +364,35 @@ final hadithManifestProvider = FutureProvider.autoDispose<HadithManifest>((
 ) async {
   final packages = await ref.watch(hadithPackagesProvider.future);
   if (packages == null) return HadithManifest.empty;
-  return packages.manifest();
+  final manifest = await packages.manifest();
+  // Content the publisher withdrew is removed from this device (see
+  // HadithPackageManager.applyWithdrawals); the reader is told once.
+  final removed = await packages.applyWithdrawals(manifest);
+  if (removed.isNotEmpty) {
+    unawaited(
+      Future.microtask(() {
+        ref.read(hadithContentVersionProvider.notifier).bump();
+        ref.read(hadithWithdrawalNoticeProvider.notifier).add(removed);
+      }),
+    );
+  }
+  return manifest;
 });
+
+/// Titles of books removed because the publisher withdrew them, until the
+/// reader dismisses the notice.
+class HadithWithdrawalNotice extends Notifier<List<HadithWithdrawnBook>> {
+  @override
+  List<HadithWithdrawnBook> build() => const [];
+
+  void add(List<HadithWithdrawnBook> books) => state = [...state, ...books];
+  void dismiss() => state = const [];
+}
+
+final hadithWithdrawalNoticeProvider =
+    NotifierProvider<HadithWithdrawalNotice, List<HadithWithdrawnBook>>(
+      HadithWithdrawalNotice.new,
+    );
 
 typedef HadithDownloadStatus = ({int received, int total, Object? error});
 

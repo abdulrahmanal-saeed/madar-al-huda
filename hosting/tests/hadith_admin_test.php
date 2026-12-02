@@ -110,11 +110,19 @@ function hrender(PDO $db, array $user, string $tab, array $get = [], ?array $imp
     return $html;
 }
 foreach ([$owner, $reviewer, $editor] as $who) {
-    foreach (['dashboard', 'books', 'hadiths', 'sources', 'import', 'packages'] as $tab) {
+    foreach (['dashboard', 'books', 'hadiths', 'sources', 'import', 'packages', 'relationships'] as $tab) {
         $html = hrender($db, $who, $tab);
         hcheck(str_contains($html, 'موسوعة الحديث النبوي'), $who['role'] . ' ' . $tab . ' renders');
     }
 }
+// A relationship is saved from the form without an id (it is derived), as a draft, and shows its publication blockers.
+hact($db, $editor, 'hadith_save', ['kind' => 'relationship', 'revision' => '0', 'record' => hadithJson(['sourceHadithId' => 'mh:test-1', 'targetType' => 'hadith', 'targetId' => 'mh:test-2',
+    'relationType' => 'related_narration', 'description' => ['ar' => 'رواية قريبة', 'en' => ''], 'evidence' => []])]);
+$relId = hadithRelationshipId('mh:test-1', 'hadith', 'mh:test-2', 'related_narration');
+hcheck(hadithItem($db, 'relationship', $relId)['status'] === 'draft', 'a relationship is saved as a draft with its derived id');
+$html = hrender($db, $reviewer, 'relationships');
+hcheck(str_contains($html, $relId) && str_contains($html, 'evidence is required') && str_contains($html, 'name="record"'), 'the relationships tab lists it with what blocks publication');
+hreject(fn () => hact($db, $editor, 'hadith_approve', ['kind' => 'relationship', 'id' => $relId, 'revision' => '1']), '');
 $html = hrender($db, $reviewer, 'dashboard');
 hcheck(str_contains($html, 'كتاب اختبار') && str_contains($html, '/ 2'), 'dashboard shows coverage against the expected count');
 hact($db, $editor, 'hadith_save', ['kind' => 'hadith', 'record' => hadithJson(hhadith('mh:test-1', ['editorNote' => ['ar' => 'ملاحظة', 'en' => '']])), 'revision' => '1']);

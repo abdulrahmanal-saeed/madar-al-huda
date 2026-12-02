@@ -2581,4 +2581,150 @@ class AppLocalizationsAr extends AppLocalizations {
   String remindersHadithOfDaySubtitle(String time) {
     return 'حديث من الكتب المثبّتة عندك الساعة $time';
   }
+
+  @override
+  String get hadithTabBooks => 'كتب الحديث';
+
+  @override
+  String get hadithTabTopics => 'الموضوعات';
+
+  @override
+  String get hadithBookOffline => 'متاح بلا إنترنت';
+
+  @override
+  String get hadithBookOnlineOnly => 'للقراءة عبر الإنترنت';
+
+  @override
+  String get hadithBookUpdateAvailable => 'تحديث متاح';
+
+  @override
+  String get hadithBooksOfflineNote =>
+      'لا يوجد اتصال. تُعرض الكتب المحمّلة فقط.';
+
+  @override
+  String get hadithBooksEmpty => 'لا توجد كتب منشورة بعد.';
+
+  @override
+  String get hadithReadingOnlineNote =>
+      'تقرأ هذا الكتاب عبر الإنترنت. نزّله لتقرأه بلا اتصال.';
+
+  @override
+  String get hadithBookNoDownload => 'لا يوجد تنزيل متاح لهذا الكتاب بعد.';
+
+  @override
+  String hadithLastRead(String number) {
+    return 'آخر قراءة: حديث $number';
+  }
+
+  @override
+  String get hadithErrorEmpty =>
+      'هذا التنزيل لا يحتوي على أي حديث، لذلك لم يُثبَّت.';
+
+  @override
+  String get hadithErrorChecksum =>
+      'الملف المنزَّل تالف أو غير مطابق. حاول مرة أخرى.';
+
+  @override
+  String get hadithErrorIncomplete =>
+      'انقطع التنزيل وسيُستأنف عند المحاولة مرة أخرى.';
+
+  @override
+  String get hadithErrorInvalid =>
+      'ملف الكتاب غير صالح فلم يُثبَّت، وبقيت نسختك المثبتة كما هي.';
+
+  @override
+  String get hadithErrorUnsupported =>
+      'يحتاج هذا الكتاب إلى إصدار أحدث من التطبيق.';
+
+  @override
+  String get hadithErrorMismatch => 'الملف ليس الكتاب المعلن عنه فلم يُثبَّت.';
+
+  @override
+  String get hadithErrorBase =>
+      'يحتاج هذا التحديث إلى نسخة مثبتة مختلفة. نزّل الكتاب كاملًا.';
+
+  @override
+  String get hadithErrorNetwork =>
+      'لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.';
+
+  @override
+  String get hadithRelatedContent => 'محتوى مرتبط';
+
+  @override
+  String get hadithRelationExactNarration => 'الرواية نفسها';
+
+  @override
+  String get hadithRelationExcerpt => 'جزء من حديث';
+
+  @override
+  String get hadithRelationRelatedNarration => 'رواية قريبة';
+
+  @override
+  String get hadithRelationSupportingEvidence => 'دليل مساند';
+
+  @override
+  String get hadithRelationThematic => 'موضوع مشترك';
+
+  @override
+  String get hadithTargetQuranVerse => 'آية قرآنية';
+
+  @override
+  String get hadithTargetTafsir => 'تفسير';
+
+  @override
+  String get hadithTargetFiqhIssue => 'مسألة في الفقه المقارن';
+
+  @override
+  String get hadithTargetAdhkar => 'أذكار';
+
+  @override
+  String get hadithTargetHisn => 'حصن المسلم';
+
+  @override
+  String get hadithTargetMerit => 'فضل الذكر';
+
+  @override
+  String get hadithTargetArticle => 'مقال';
+
+  @override
+  String get hadithTargetLesson => 'درس';
+
+  @override
+  String get hadithTargetQuiz => 'اختبار';
+
+  @override
+  String get hadithTargetNameOfAllah => 'اسم من أسماء الله';
+
+  @override
+  String get hadithTargetSeerahEpisode => 'حلقة من السيرة';
+
+  @override
+  String get hadithTargetCompanionStory => 'قصة صحابي';
+
+  @override
+  String get hadithTargetHadith => 'حديث';
+
+  @override
+  String get hadithRelationUnavailableOffline =>
+      'يتوفر عند الاتصال بالإنترنت أو بتثبيت الكتاب.';
+
+  @override
+  String hadithRelationEvidence(String text) {
+    return 'الدليل: $text';
+  }
+
+  @override
+  String get hadithRelationNotOnDevice =>
+      'هذا المحتوى غير متاح على هذا الجهاز الآن.';
+
+  @override
+  String hadithWithdrawnNotice(String titles) {
+    return 'سُحب «$titles» من قِبل الناشر وأُزيل من هذا الجهاز. تبقى مفضلتك وتقدمك كما هما.';
+  }
+
+  @override
+  String get hadithWithdrawnDismiss => 'إخفاء';
+
+  @override
+  String get hadithWithdrawnReplaced => 'نسخة مصحَّحة متاحة للتنزيل.';
 }

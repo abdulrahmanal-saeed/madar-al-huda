@@ -13,7 +13,7 @@ require_once __DIR__ . '/hadith-storage.php';
 
 require_once __DIR__ . '/hadith-merge.php';
 
-const HADITH_IMPORT_KINDS = ['hadith', 'book', 'chapter', 'topic'];
+const HADITH_IMPORT_KINDS = ['hadith', 'book', 'chapter', 'topic', 'relationship'];
 const HADITH_IMPORT_MAX_ITEMS = 200;
 const HADITH_IMPORT_MAX_BYTES = 4 * 1024 * 1024;
 
@@ -33,11 +33,13 @@ function hadithImportContract(): array
         'bookFields' => ['id', 'slug', 'title', 'author', 'description', 'edition', 'coverUrl', 'sortOrder', 'expectedCount', 'visibility'],
         'chapterFields' => ['id', 'bookId', 'parentId', 'title', 'description', 'intro', 'sortOrder', 'quranRefs[{surah, from, to}]'],
         'topicFields' => ['id', 'parentId', 'title', 'sortOrder'],
+        'relationshipFields' => ['id (rel-<24 hex>, derived from hadith, target and relation type; the relationship tools fill it in)', 'sourceHadithId', 'targetType', 'targetId', 'relationType', 'description{ar,en}', 'evidence[{sourceId, reference, note}]'],
         'rules' => [
             'Drafts only. Review, approval and publication are separate human steps in the dashboard.',
             'Never invent hadith text, numbers, takhrij or gradings. Leave a field empty when the source does not give it.',
             'Imported wording from a source that forbids modification is kept verbatim; it can change only by importing the source\'s newer sourceVersion.',
             'A hadith may appear in several books through entries; each entry keeps that book\'s own number and wording. Similar wording is never merged.',
+            'Relationships (kind relationship) link a hadith to a verse, tafsir, fiqh issue, adhkar, article, lesson, quiz, name of Allah, seerah episode, companion story or another hadith. They need evidence, are saved as drafts only, and a target must exist. Never link records because their wording is similar.',
             'Sources and licences are managed by the owner in the dashboard; reference them by id in sources.* and sourceId.',
             'Editorial notes (editorNote.ar / editorNote.en): an explicit update, with expectedRevision, fills an EMPTY note only; a stored note is never replaced or deleted, and a general upsert never writes one. What is not applied is listed in the preview (warnings, ignored), never reported as plain unchanged.',
         ],

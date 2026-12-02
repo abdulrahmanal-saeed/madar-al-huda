@@ -231,6 +231,7 @@ function hadithSave(PDO $db, string $kind, array $body, int $expected, string $a
         if ($item !== null && $item['content_hash'] === $hash) {
             return ['id' => $id, 'kind' => $kind, 'revision' => (int) $item['revision'], 'created' => false, 'changed' => false];
         }
+        if ($kind === 'relationship') hadithRelationshipAssertDraftable($db, $body);
         if ($kind === 'hadith') {
             if ($item !== null) {
                 $errors = hadithProtectedChanges(hadithLatestBody($db, 'hadith', $id) ?? [], $body, hadithSources($db),
@@ -291,6 +292,10 @@ function hadithLookup(PDO $db): callable
 {
     return static function (string $what, string $key) use ($db): mixed {
         if ($what === 'source') return hadithLatestBody($db, 'source', $key);
+        if ($what === 'target') {
+            [$type, $targetId] = explode('|', $key, 2);
+            return hadithRelationshipResolver($db)($type, $targetId);
+        }
         [$kind, $id] = explode(':', $key, 2);
         $item = hadithItem($db, $kind, $id);
         if ($what === 'exists') return $item !== null;

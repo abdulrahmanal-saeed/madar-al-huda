@@ -20,6 +20,7 @@ import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/hadith/data/hadeeth_enc.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
+import 'package:madar_al_huda/features/hadith/data/online/hadith_online_source.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
 import 'package:madar_al_huda/features/worship/application/cairo_radio_stream.dart';
@@ -69,6 +70,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   FiqhCatalog? fiqhCatalog,
   ArticleCatalog? articleCatalog,
   Uri? cairoRadioStream,
+  HadithOnlineSource? hadithOnline,
+  Map<String, Object?>? managedLibrary,
   List<Override> additionalOverrides = const [],
 }) async {
   final kv = store ?? InMemoryKeyValueStore();
@@ -95,7 +98,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
           (_) => adhkarCatalog ?? _testAdhkar!,
         ),
         quranDuaIndexProvider.overrideWith((_) => quranDuaIndex),
-        managedLibraryProvider.overrideWith((_) => null),
+        managedLibraryProvider.overrideWith((_) => managedLibrary),
         articleCatalogProvider.overrideWith((_) => articleCatalog),
         // Widget tests must not wait on the hosted fiqh feed or disk cache.
         fiqhCatalogProvider.overrideWith((_) => fiqhCatalog),
@@ -104,6 +107,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         hadeethEncProvider.overrideWithValue(OfflineHadeethEnc()),
         // No device database in widget tests; store tests open their own.
         hadithLocalProvider.overrideWith((_) => null),
+        // Nor the network: online reading is tested with its own fake.
+        hadithOnlineSourceProvider.overrideWithValue(hadithOnline),
         // No platform link plugin in widget tests.
         appLinkStreamProvider.overrideWithValue(const Stream.empty()),
         if (quranApi != null) quranApiProvider.overrideWithValue(quranApi),

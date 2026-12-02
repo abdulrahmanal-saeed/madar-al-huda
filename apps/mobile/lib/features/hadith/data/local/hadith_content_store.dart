@@ -36,9 +36,34 @@ List<HadithQuranRef> _readQuranRefs(Object? stored) {
 final List<Future<void> Function(DatabaseExecutor)> hadithContentMigrations = [
   _contentV1,
   _contentV2,
+  _contentV3,
 ];
 
 int get hadithContentSchemaVersion => hadithContentMigrations.length;
+
+/// Verified relationships between a hadith and other content (verses,
+/// tafsir, fiqh issues, adhkar, articles, lessons, other hadiths…). Only
+/// published, approved links arrive in a package.
+Future<void> _contentV3(DatabaseExecutor db) async {
+  await db.execute('''CREATE TABLE hadith_relationships(
+      package_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      hadith_id TEXT NOT NULL,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      relation_type TEXT NOT NULL,
+      description_ar TEXT NOT NULL DEFAULT '',
+      description_en TEXT NOT NULL DEFAULT '',
+      label_ar TEXT NOT NULL DEFAULT '',
+      label_en TEXT NOT NULL DEFAULT '',
+      evidence TEXT NOT NULL DEFAULT '',
+      locator TEXT NOT NULL DEFAULT '',
+      revision INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY(package_id, id))''');
+  await db.execute(
+    'CREATE INDEX relationships_hadith ON hadith_relationships(hadith_id)',
+  );
+}
 
 /// Chapters can name the verses their introduction refers to (a JSON list).
 Future<void> _contentV2(DatabaseExecutor db) => db.execute(
@@ -163,6 +188,7 @@ Future<void> _contentV1(DatabaseExecutor db) async {
 }
 
 const _childTables = [
+  'hadith_relationships',
   'hadith_references',
   'hadith_gradings',
   'hadith_benefits',
@@ -553,6 +579,33 @@ class HadithContentStore {
         'text_en': e.text.en,
       });
     }
+    for (final r in package.relationships) {
+      batch.insert('hadith_relationships', {
+        'package_id': pid,
+        'id': r.id,
+        'hadith_id': r.hadithId,
+        'target_type': r.targetType.wire,
+        'target_id': r.targetId,
+        'relation_type': r.relationType.wire,
+        'description_ar': r.description.ar,
+        'description_en': r.description.en,
+        'label_ar': r.targetLabel.ar,
+        'label_en': r.targetLabel.en,
+        'evidence': r.evidence.isEmpty
+            ? ''
+            : jsonEncode([
+                for (final e in r.evidence)
+                  {
+                    'sourceId': e.sourceId,
+                    'reference': e.reference,
+                    'ar': e.note.ar,
+                    'en': e.note.en,
+                  },
+              ]),
+        'locator': r.locator.isEmpty ? '' : jsonEncode(r.locator),
+        'revision': r.revision,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
     await batch.commit(noResult: true);
   }
 
@@ -800,6 +853,41 @@ class HadithContentStore {
     ),
   );
 
+  /// How many entries a book (or one chapter of it) lists.
+  Future<int> entryCount(String bookId, {String? chapterId}) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(*) FROM hadith_book_entries WHERE book_id = ?'
+          '${chapterId == null ? '' : ' AND chapter_id = ?'}',
+          [bookId, ?chapterId],
+        ),
+      ) ??
+      0;
+
+  /// The zero-based position of [stableId] in the book's list (or the
+  /// chapter's), in the same order [entries] uses. Null when it is not there.
+  Future<int?> entryIndex(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    final scope =
+        'book_id = ?${chapterId == null ? '' : ' AND chapter_id = ?'}';
+    final args = [bookId, ?chapterId];
+    final me = await _db.rawQuery(
+      'SELECT sort_order, id FROM hadith_book_entries WHERE hadith_id = ? AND $scope '
+      'ORDER BY sort_order, id LIMIT 1',
+      [stableId, ...args],
+    );
+    if (me.isEmpty) return null;
+    final before = await _db.rawQuery(
+      'SELECT COUNT(*) FROM hadith_book_entries WHERE $scope AND '
+      '(sort_order < ? OR (sort_order = ? AND id < ?))',
+      [...args, me.first['sort_order'], me.first['sort_order'], me.first['id']],
+    );
+    return Sqflite.firstIntValue(before);
+  }
+
   /// The stable ids of a book's hadiths in the edition's order.
   Future<List<String>> bookHadithIds(String bookId) async => [
     for (final row in await _db.rawQuery(
@@ -859,6 +947,77 @@ class HadithContentStore {
     return hadith(rows.first['stable_id']! as String);
   }
 
+  /// The approved links of [stableId] to other content.
+  Future<List<HadithRelationship>> relationshipsOf(String stableId) async =>
+      _relationships(
+        await _db.query(
+          'hadith_relationships',
+          where: 'hadith_id = ?',
+          whereArgs: [stableId],
+          orderBy: 'relation_type, id',
+        ),
+      );
+
+  List<HadithRelationship> _relationships(List<Map<String, Object?>> rows) => [
+    for (final r in rows)
+      if (HadithTargetType.fromWire(r['target_type'] as String?) case final t?)
+        if (HadithRelationType.fromWire(r['relation_type'] as String?)
+            case final k?)
+          HadithRelationship(
+            id: r['id']! as String,
+            hadithId: r['hadith_id']! as String,
+            targetType: t,
+            targetId: r['target_id']! as String,
+            relationType: k,
+            description: _text(r, 'description'),
+            targetLabel: _text(r, 'label'),
+            revision: r['revision']! as int,
+            evidence: _readEvidence(r['evidence']),
+            locator: _readLocator(r['locator']),
+          ),
+  ];
+
+  Map<String, String> _readLocator(Object? raw) {
+    if (raw is! String || raw.isEmpty) return const {};
+    try {
+      final map = jsonDecode(raw);
+      return map is Map
+          ? {for (final e in map.entries) '${e.key}': '${e.value}'}
+          : const {};
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  List<HadithRelationEvidence> _readEvidence(Object? raw) {
+    if (raw is! String || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      return [
+        for (final e in list)
+          if (e is Map)
+            HadithRelationEvidence(
+              sourceId: (e['sourceId'] as String?) ?? '',
+              reference: (e['reference'] as String?) ?? '',
+              note: LocalizedText.of(e['ar'] as String?, e['en'] as String?),
+            ),
+      ];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  /// Hadiths installed for [packageId]; 0 means the package is empty.
+  Future<int> hadithCountOf(String packageId) async =>
+      Sqflite.firstIntValue(
+        await _db.rawQuery(
+          'SELECT COUNT(*) FROM hadiths WHERE package_id = ?',
+          [packageId],
+        ),
+      ) ??
+      0;
+
   Future<HadithRecord?> _record(
     DatabaseExecutor db,
     String pid,
@@ -910,7 +1069,16 @@ class HadithContentStore {
             whereArgs: [pid, ...sourceIds],
           );
     final seenEntries = <String>{};
+    final relationships = _relationships(
+      await db.query(
+        'hadith_relationships',
+        where: 'hadith_id = ?',
+        whereArgs: [id],
+        orderBy: 'relation_type, id',
+      ),
+    );
     return HadithRecord(
+      relationships: relationships,
       stableId: id,
       packageId: pid,
       legacyId: row['legacy_id'] as String?,

@@ -8,6 +8,12 @@
         "titles": {
             "ar": "كتاب اختبار",
             "en": "Test book"
+        },
+        "counts": {
+            "hadiths": 2,
+            "entries": 2,
+            "chapters": 1,
+            "relationships": 0
         }
     },
     "sources": [
@@ -309,5 +315,6 @@
                 "en": ""
             }
         }
-    ]
+    ],
+    "relationships": []
 }

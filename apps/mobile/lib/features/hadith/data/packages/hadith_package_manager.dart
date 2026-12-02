@@ -16,8 +16,23 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show AssetBundle;
 import 'package:http/http.dart' as http;
 
+import '../../domain/hadith_records.dart';
 import '../local/hadith_content_store.dart';
 import 'hadith_package.dart';
+
+/// An installed book removed because the publisher withdrew its version.
+final class HadithWithdrawnBook {
+  const HadithWithdrawnBook({
+    required this.id,
+    required this.title,
+    this.replacement = false,
+  });
+  final String id;
+  final LocalizedText title;
+
+  /// A newer eligible version is listed and can be downloaded instead.
+  final bool replacement;
+}
 
 /// The bundled seed list, shipped with the app.
 const hadithBundledIndexAsset = 'assets/hadith/packages/index.json';
@@ -72,7 +87,10 @@ final class _CappedSink implements Sink<List<int>> {
   @override
   void add(List<int> data) {
     if (bytes.length + data.length > limit) {
-      throw const HadithPackageException('package expands beyond the limit');
+      throw const HadithPackageException(
+        'package expands beyond the limit',
+        problem: HadithPackageProblem.invalid,
+      );
     }
     bytes.addAll(data);
   }
@@ -170,7 +188,10 @@ class HadithPackageManager {
         await for (final chunk in response.stream.timeout(timeout)) {
           have += chunk.length;
           if (have > entry.bytes) {
-            throw const HadithPackageException('package is larger than listed');
+            throw const HadithPackageException(
+              'package is larger than listed',
+              problem: HadithPackageProblem.checksum,
+            );
           }
           sink.add(chunk);
           onProgress?.call(have, entry.bytes);
@@ -182,11 +203,17 @@ class HadithPackageManager {
     }
     if (await part.length() != entry.bytes) {
       // Incomplete: the partial file stays so the next attempt resumes.
-      throw const HadithPackageException('download incomplete');
+      throw const HadithPackageException(
+        'download incomplete',
+        problem: HadithPackageProblem.incomplete,
+      );
     }
     if (await _sha256Of(part) != entry.sha256) {
       await part.delete();
-      throw const HadithPackageException('SHA-256 does not match the manifest');
+      throw const HadithPackageException(
+        'SHA-256 does not match the manifest',
+        problem: HadithPackageProblem.checksum,
+      );
     }
     return part;
   }
@@ -211,13 +238,44 @@ class HadithPackageManager {
         if (full == null) {
           throw HadithPackageException(
             '${entry.id}: delta needs ${entry.baseVersion}; no full package',
+            problem: HadithPackageProblem.base,
           );
         }
         target = full;
       }
     }
     final file = await download(target, onProgress: onProgress);
-    await installFile(file, sha256: target.sha256);
+    await installFile(file, sha256: target.sha256, expected: target);
+  }
+
+  /// The file must be the package the list promised: same id and version,
+  /// and the hadith count the server counted in it.
+  static void _verify(HadithPackage package, HadithManifestEntry? expected) {
+    if (expected == null) return;
+    if (package.id != expected.id || package.version != expected.version) {
+      throw HadithPackageException(
+        'file is ${package.id} ${package.version}, listed '
+        '${expected.id} ${expected.version}',
+        problem: HadithPackageProblem.mismatch,
+      );
+    }
+    if (package.isDelta) return;
+    if (expected.hadithCount > 0 &&
+        package.hadiths.length != expected.hadithCount) {
+      throw HadithPackageException(
+        'file holds ${package.hadiths.length} hadiths, listed '
+        '${expected.hadithCount}',
+        problem: HadithPackageProblem.mismatch,
+      );
+    }
+    if (expected.entryCount > 0 &&
+        package.entries.length != expected.entryCount) {
+      throw HadithPackageException(
+        'file holds ${package.entries.length} entries, listed '
+        '${expected.entryCount}',
+        problem: HadithPackageProblem.mismatch,
+      );
+    }
   }
 
   /// Verifies, parses and installs [file]. On success the file is kept as
@@ -227,12 +285,17 @@ class HadithPackageManager {
     File file, {
     required String sha256,
     bool bundled = false,
+    HadithManifestEntry? expected,
   }) async {
     if (await _sha256Of(file) != sha256) {
-      throw const HadithPackageException('SHA-256 does not match');
+      throw const HadithPackageException(
+        'SHA-256 does not match',
+        problem: HadithPackageProblem.checksum,
+      );
     }
     final bytes = await file.readAsBytes();
     final package = await Isolate.run(() => decodeHadithPackage(bytes));
+    _verify(package, expected);
     await content.install(
       package,
       sha256: sha256,
@@ -258,7 +321,10 @@ class HadithPackageManager {
   }) async {
     final digest = _digest(bytes);
     if (digest != sha256) {
-      throw const HadithPackageException('SHA-256 does not match');
+      throw const HadithPackageException(
+        'SHA-256 does not match',
+        problem: HadithPackageProblem.checksum,
+      );
     }
     final package = await Isolate.run(() => decodeHadithPackage(bytes));
     await content.install(
@@ -291,6 +357,77 @@ class HadithPackageManager {
     }
   }
 
+  File get _withdrawnFile => File('${root.path}/withdrawn.json');
+
+  /// Withdrawn package versions, as `id@version`.
+  Future<Set<String>> _withdrawnVersions() async {
+    try {
+      final data = jsonDecode(await _withdrawnFile.readAsString());
+      return data is List ? {for (final id in data) '$id'} : {};
+    } on Object {
+      return {};
+    }
+  }
+
+  /// The policy for content the publisher withdrew (a hadith unpublished, a
+  /// book hidden, a source that stopped allowing redistribution, a link or its
+  /// evidence no longer publishable). Withdrawal is by BOOK AND VERSION: when
+  /// the manifest names the installed version as withdrawn, that package is
+  /// removed from the device with its stored files, even if a newer eligible
+  /// version exists (it is then offered as the replacement). A different
+  /// installed version is left alone. Favorites, progress and reading
+  /// positions are kept (they live in `user.sqlite`). Offline nothing can be
+  /// known, so an installed book stays readable until the next check.
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(
+    HadithManifest manifest,
+  ) async {
+    final withdrawn = await _withdrawnVersions();
+    final before = withdrawn.length;
+    withdrawn.removeAll({
+      for (final p in manifest.packages) '${p.id}@${p.version}',
+    });
+    final removed = <HadithWithdrawnBook>[];
+    for (final item in manifest.withdrawn) {
+      withdrawn.add('${item.id}@${item.version}');
+      final installed = await content.installed(item.id);
+      if (installed == null ||
+          (item.version.isNotEmpty && installed.version != item.version)) {
+        continue;
+      }
+      await remove(item.id);
+      removed.add(
+        HadithWithdrawnBook(
+          id: item.id,
+          title: installed.title,
+          replacement: manifest.packages.any((p) => p.id == item.id),
+        ),
+      );
+    }
+    if (withdrawn.length != before || removed.isNotEmpty) {
+      try {
+        await _withdrawnFile.writeAsString(jsonEncode(withdrawn.toList()));
+      } on Object {
+        // The list only stops a withdrawn bundled book from coming back.
+      }
+    }
+    return removed;
+  }
+
+  /// Removes an installed package that holds no hadiths, with its stored
+  /// files, so a book left empty by an earlier faulty package is offered for
+  /// download again instead of showing nothing to read. User progress is in
+  /// a separate database and is not touched. Returns the ids removed.
+  Future<List<String>> purgeEmptyInstalled() async {
+    final removed = <String>[];
+    for (final package in await content.installedPackages()) {
+      if (await content.hadithCountOf(package.id) == 0) {
+        await remove(package.id);
+        removed.add(package.id);
+      }
+    }
+    return removed;
+  }
+
   /// Removes an optional package and its stored files. User progress is in
   /// a separate database and is not touched.
   Future<void> remove(String packageId) async {
@@ -312,6 +449,7 @@ class HadithPackageManager {
     if (index is! Map || index['schemaVersion'] != 1) return;
     final packages = index['packages'];
     if (packages is! List) return;
+    final withdrawn = await _withdrawnVersions();
     for (final item in packages) {
       if (item is! Map) continue;
       final file = item['file'];
@@ -319,7 +457,7 @@ class HadithPackageManager {
       final id = item['id'];
       final version = item['version'];
       if (file is! String || sha is! String || id is! String) continue;
-      if (version is! String) continue;
+      if (version is! String || withdrawn.contains('$id@$version')) continue;
       final installed = await content.installed(id);
       if (installed != null &&
           (compareHadithVersions(installed.version, version) >= 0 ||

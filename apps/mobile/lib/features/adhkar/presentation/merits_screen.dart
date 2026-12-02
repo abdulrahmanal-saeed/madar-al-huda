@@ -29,7 +29,8 @@ class MeritsScreen extends StatelessWidget {
               leading: const Icon(Icons.auto_awesome_outlined),
               title: Text(entry.title.inLanguage(language)),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => openAdhkarPage(context, _MeritDetail(entry: entry)),
+              onTap: () =>
+                  openAdhkarPage(context, MeritDetailScreen(entry: entry)),
             ),
           );
         },
@@ -38,8 +39,8 @@ class MeritsScreen extends StatelessWidget {
   }
 }
 
-class _MeritDetail extends ConsumerWidget {
-  const _MeritDetail({required this.entry});
+class MeritDetailScreen extends ConsumerWidget {
+  const MeritDetailScreen({required this.entry, super.key});
 
   final DhikrEntry entry;
 
@@ -84,6 +85,35 @@ class _MeritDetail extends ConsumerWidget {
               selected ? l10n.adhkarRemoveFromWird : l10n.adhkarAddToWird,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One remembrance (a daily dhikr or an entry of Hisn al-Muslim) by itself,
+/// with its wording, source and audio: where a link to that exact item opens.
+class DhikrEntryScreen extends StatelessWidget {
+  const DhikrEntryScreen({required this.entry, super.key});
+
+  final DhikrEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = entry.title.inLanguage(context.adhkarLanguage);
+    return AdhkarPage(
+      title: title,
+      body: ListView(
+        key: Key('dhikr-entry-${entry.id}'),
+        padding: const EdgeInsets.all(16),
+        children: [
+          AdhkarHero(
+            child: SizedBox(width: double.infinity, child: Text(title)),
+          ),
+          const SizedBox(height: 14),
+          DhikrContent(hadith: entry.variants.first.hadith, entry: entry),
+          if (entry.variants.first.recording case final recording?)
+            DevotionalAudioButton(recording: recording, title: title),
         ],
       ),
     );

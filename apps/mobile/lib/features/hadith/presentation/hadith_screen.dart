@@ -50,7 +50,6 @@ class HadithScreen extends ConsumerStatefulWidget {
 }
 
 class _HadithScreenState extends ConsumerState<HadithScreen> {
-  String _query = '';
   String? _handledLink;
 
   @override
@@ -77,134 +76,167 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
       return const SectionDetailScaffold(section: AppSection.hadith);
     }
     final language = _language(context);
+    final l10n = context.l10n;
+    final favorites = ref.watch(hadithFavoritesProvider);
+    // Books first: the library of books is the main way into the section;
+    // the topics stay one tab away, unchanged.
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.sectionHadithTitle),
+          actions: [
+            IconButton(
+              key: const Key('hadith-open-text-search'),
+              tooltip: l10n.hadithSearchTitle,
+              onPressed: () => openHadithSearch(context),
+              icon: const Icon(Icons.manage_search),
+            ),
+            IconButton(
+              tooltip: l10n.hadithFavoritesTitle,
+              onPressed: () => _open(context, const _HadithFavoritesScreen()),
+              icon: Badge(
+                isLabelVisible: favorites.isNotEmpty,
+                label: Text(decimalFormat(language).format(favorites.length)),
+                child: const Icon(Icons.favorite_border),
+              ),
+            ),
+          ],
+          bottom: TabBar(
+            tabs: [
+              Tab(
+                key: const Key('hadith-tab-books'),
+                text: l10n.hadithTabBooks,
+              ),
+              Tab(
+                key: const Key('hadith-tab-topics'),
+                text: l10n.hadithTabTopics,
+              ),
+            ],
+          ),
+        ),
+        body: const TabBarView(children: [HadithBooksTab(), _TopicsTab()]),
+      ),
+    );
+  }
+}
+
+/// The topics: categories, subcategories and their hadith lists, with the
+/// topic search. This is the original topic browsing, unchanged.
+class _TopicsTab extends ConsumerStatefulWidget {
+  const _TopicsTab();
+
+  @override
+  ConsumerState<_TopicsTab> createState() => _TopicsTabState();
+}
+
+class _TopicsTabState extends ConsumerState<_TopicsTab> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final language = _language(context);
     final catalog = hadithCatalogProvider(language);
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final favorites = ref.watch(hadithFavoritesProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.sectionHadithTitle),
-        actions: [
-          IconButton(
-            key: const Key('hadith-open-text-search'),
-            tooltip: l10n.hadithSearchTitle,
-            onPressed: () => openHadithSearch(context),
-            icon: const Icon(Icons.manage_search),
-          ),
-          IconButton(
-            tooltip: l10n.hadithFavoritesTitle,
-            onPressed: () => _open(context, const _HadithFavoritesScreen()),
-            icon: Badge(
-              isLabelVisible: favorites.isNotEmpty,
-              label: Text(decimalFormat(language).format(favorites.length)),
-              child: const Icon(Icons.favorite_border),
-            ),
-          ),
-        ],
-      ),
-      body: ref
-          .watch(catalog)
-          .when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, _) =>
-                _HadithUnavailable(onRetry: () => ref.invalidate(catalog)),
-            data: (data) {
-              final needle = normalizeSearch(_query);
-              final matches = needle.isEmpty
-                  ? const <HadithCategory>[]
-                  : data.categories
-                        .where(
-                          (category) =>
-                              normalizeSearch(category.title).contains(needle),
-                        )
-                        .toList();
-              return CustomScrollView(
-                slivers: [
-                  SliverResponsiveContent(
-                    sliver: SliverList.list(
-                      children: [
-                        TextFormField(
-                          key: const Key('hadith-search'),
-                          initialValue: _query,
-                          decoration: InputDecoration(
-                            prefixIcon: const Icon(Icons.search),
-                            hintText: l10n.hadithSearchHint,
-                            border: const OutlineInputBorder(
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(28),
-                              ),
-                            ),
-                            isDense: true,
+    return ref
+        .watch(catalog)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) =>
+              _HadithUnavailable(onRetry: () => ref.invalidate(catalog)),
+          data: (data) {
+            final needle = normalizeSearch(_query);
+            final matches = needle.isEmpty
+                ? const <HadithCategory>[]
+                : data.categories
+                      .where(
+                        (category) =>
+                            normalizeSearch(category.title).contains(needle),
+                      )
+                      .toList();
+            return CustomScrollView(
+              key: const Key('hadith-topics-tab'),
+              slivers: [
+                SliverResponsiveContent(
+                  sliver: SliverList.list(
+                    children: [
+                      TextFormField(
+                        key: const Key('hadith-search'),
+                        initialValue: _query,
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: l10n.hadithSearchHint,
+                          border: const OutlineInputBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(28)),
                           ),
-                          onChanged: (value) => setState(() => _query = value),
+                          isDense: true,
                         ),
-                        const SizedBox(height: AppSpacing.lg),
-                        if (needle.isNotEmpty) ...[
-                          Card(
-                            key: const Key('hadith-search-texts'),
-                            child: ListTile(
-                              leading: const Icon(Icons.manage_search),
-                              title: Text(
-                                l10n.hadithSearchInTexts(_query.trim()),
-                              ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => openHadithSearch(
-                                context,
-                                query: _query.trim(),
-                              ),
+                        onChanged: (value) => setState(() => _query = value),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (needle.isNotEmpty) ...[
+                        Card(
+                          key: const Key('hadith-search-texts'),
+                          child: ListTile(
+                            leading: const Icon(Icons.manage_search),
+                            title: Text(
+                              l10n.hadithSearchInTexts(_query.trim()),
+                            ),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () =>
+                                openHadithSearch(context, query: _query.trim()),
+                          ),
+                        ),
+                        if (matches.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xl),
+                            child: Text(
+                              l10n.hadithNoTopics,
+                              textAlign: TextAlign.center,
                             ),
                           ),
-                          if (matches.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.all(AppSpacing.xl),
-                              child: Text(
-                                l10n.hadithNoTopics,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          for (final category in matches.take(60))
-                            _TopicTile(
-                              category: category,
-                              parent: data.byId(category.parentId),
-                              catalog: data,
-                            ),
-                        ] else ...[
-                          const HadithBooksHeader(),
-                          Text(
-                            l10n.hadithTopicsTitle,
-                            style: theme.textTheme.titleMedium,
+                        for (final category in matches.take(60))
+                          _TopicTile(
+                            category: category,
+                            parent: data.byId(category.parentId),
+                            catalog: data,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
+                      ] else ...[
+                        Text(
+                          l10n.hadithTopicsTitle,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
                       ],
-                    ),
+                    ],
                   ),
-                  if (needle.isEmpty)
-                    SliverResponsiveContent(
-                      sliver: SliverGrid.builder(
-                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 240,
-                          mainAxisSpacing: AppSpacing.md,
-                          crossAxisSpacing: AppSpacing.md,
-                          mainAxisExtent: MediaQuery.textScalerOf(context)
-                              .scale(150),
-                        ),
-                        itemCount: data.roots.length,
-                        itemBuilder: (context, index) => _RootTopicCard(
-                          category: data.roots[index],
-                          index: index,
-                          catalog: data,
-                        ),
+                ),
+                if (needle.isEmpty)
+                  SliverResponsiveContent(
+                    sliver: SliverGrid.builder(
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 240,
+                        mainAxisSpacing: AppSpacing.md,
+                        crossAxisSpacing: AppSpacing.md,
+                        mainAxisExtent: MediaQuery.textScalerOf(context)
+                            .scale(150),
+                      ),
+                      itemCount: data.roots.length,
+                      itemBuilder: (context, index) => _RootTopicCard(
+                        category: data.roots[index],
+                        index: index,
+                        catalog: data,
                       ),
                     ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpacing.xl),
                   ),
-                ],
-              );
-            },
-          ),
-    );
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.xl),
+                ),
+              ],
+            );
+          },
+        );
   }
 }
 

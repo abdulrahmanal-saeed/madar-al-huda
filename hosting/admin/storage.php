@@ -4,6 +4,7 @@ require_once __DIR__ . '/bulk.php';
 require_once __DIR__ . '/fiqh-legacy.php';
 require_once __DIR__ . '/articles-model.php';
 require_once __DIR__ . '/library-sync.php';
+require_once __DIR__ . '/hisn-ids.php';
 
 const ROOT = __DIR__ . '/..';
 // The app refuses a library feed above this size (HostedFeed.maxBytes).
@@ -88,6 +89,8 @@ function database(): PDO
     if (!in_array('published_at', $columns, true)) {
         $db->exec('ALTER TABLE publications ADD COLUMN published_at INTEGER');
     }
+    // Hisn al-Muslim topics keep a stable id; the stored library is completed once (idempotent).
+    hisnIdsMigrate($db);
     return $db;
 }
 
@@ -191,6 +194,7 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             articleValidatePublication($payload,json_decode($row['published']??'null',true,64,JSON_THROW_ON_ERROR));
             // Freeze legacy fiqh at its already-published value; new structured fiqh is separate.
             $payload = fiqhGeneralPublication($payload,json_decode($row['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR));
+            $payload = hisnTopicsEnsureIds($payload);
             $draft = encode($payload);
             if (strlen($draft) > libraryPublishLimit()) {
                 throw new InvalidArgumentException('حجم المكتبة ' . feedSizeLabel(strlen($draft)) .
@@ -240,7 +244,8 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             } else {
                 $content = $apply($content);
             }
-            $draft = encode($content);
+            // A topic added or imported without an id gets one now; existing ids never change.
+            $draft = encode(hisnTopicsEnsureIds($content));
         }
         $save = $db->prepare('UPDATE library SET draft = ?, revision = revision + 1 WHERE id = 1');
         $save->execute([$draft]);

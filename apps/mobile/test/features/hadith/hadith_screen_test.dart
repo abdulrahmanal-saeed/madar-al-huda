@@ -70,6 +70,10 @@ void main() {
         ),
       ],
     );
+    // Books come first; the topics are one tab away.
+    expect(find.byKey(const Key('hadith-books-tab')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('hadith-tab-topics')));
+    await tester.pumpAndSettle();
 
     // Main topics only, each with its count: no flat list of 493 topics.
     expect(find.text('The Quran'), findsOneWidget);
@@ -144,6 +148,8 @@ void main() {
         hadithCatalogProvider('en').overrideWith((_) => _catalog),
       ],
     );
+    await tester.tap(find.byKey(const Key('hadith-tab-topics')));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('hadith-search')), 'recit');
     await tester.pumpAndSettle();
     expect(find.text('Recitation'), findsOneWidget);

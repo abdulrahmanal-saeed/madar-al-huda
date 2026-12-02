@@ -441,3 +441,22 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Review focus: the stale rules (`hadithReviewResolve`, `hadithReviewOnHadithSaved`), the confirmation token (`hadithReviewToken`), the rights rules, and that no public module refers to reviews (a test scans for it).
 - Review round 1 on #149: a batch writes each review once (conflicts otherwise; duplicate inspections handled); inspections are kept per content version and counted only while current, approvals only while their target is current (flags kept by the save hook, bypassed changes checked up to a bound); rights are granted or released only by the owner's action with a basis that is stored and re-checked (wording, source, references, content, source licence facts), and every change is in the history; the confirmation binds decisions, warnings and final records; coverage no longer multiplies a hadith listed several times in a book; a 100,000-review scale test with timings.
 - Final fixes on #149: exact `unverified` counts (bounded checking, exact counting); resolved/rejected reviews lose a permission when their target changes, in one revision (no duplicate history revisions); a review records how many identical list elements existed and is unconfirmed when a new identical one appears.
+
+### 2026-12-02 — Hadith Library: tabs, online reading, empty-package fix, relationships (P05H-25)
+
+- Root cause of the 327-byte package: a published book record with no published hadiths was built, listed and accepted as a package (`docs/hadith/LIBRARY_ROOT_CAUSE.md`). Server: builder refuses it, manifest/serve expose only valid packages with real counts, migration v3 invalidates stored empty ones, migration v4 adds the published index for online feeds. App: parser refuses empty/mismatched packages with a typed, localized problem; empty installed packages are purged at start.
+- Online reading: `hosting/admin/hadith-feed.php` (`hadith-books|book|entries|record|search`, published only) and `apps/mobile/.../data/online/hadith_online_source.dart`; `LocalFirstHadithRepository` reads installed first, online otherwise (`docs/hadith/ONLINE_READING.md`).
+- Relationships: new kind `relationship` (`hosting/admin/hadith-relationship.php`), derived stable id, target resolvers for 13 types, publish gates, 4 draft-only MCP tools, dashboard tab, package/online-record inclusion, app «Related content» section (`docs/hadith/RELATIONSHIPS.md`).
+- Review focus: `hadithAssemble`/`hadithManifest` guards, `HadithPackage._checkReadable`, the repository's installed-vs-online choice, that nothing approves or publishes, and that hadith revisions and editorial reviews are untouched (tests assert it).
+
+### 2026-12-02 — #151 review round 1 (P05H-25)
+
+- Leakage: `hadithRelationshipResolver` returns labels from published revisions only. Eligibility: `hadith_published_index.eligible` (rights) is the single rule for every feed; the index re-derives it when any source's right changes. Withdrawal: `hadith_package_members` + `hadithPackageWithdrawal()` (book_unavailable / hadith_withdrawn / rights_changed), manifest `withdrawn`, app removes withdrawn packages (`docs/hadith/WITHDRAWAL_POLICY.md`).
+- Targets: tafsir registry, series `contentType` (dashboard) and visibility, narration relations to adhkar/hisn/merit, `targetLocator` for episodes. App: `openHadithRelationTarget` opens exact items; `HadithEntryList` + `hadith-position` remove the 5,000 cap.
+- Production checklist: `docs/hadith/PRODUCTION_CHECKLIST.md`.
+
+### 2026-12-02 — #151 review round 2 (P05H-25)
+
+- Hisn: `hosting/admin/hisn-ids.php` (ids never positional; one-time idempotent migration of draft+published; ensured on dashboard save/publish); resolver and app by id.
+- Withdrawal: manifest judges every package version (`hadithManifest`), embedded relationships/evidence recorded in `hadith_package_relationships`/`rel_source_ids` and judged (`relationship_withdrawn`); app `applyWithdrawals` is by book+version with a replacement notice.
+- Ops: `hosting/tools/library-backup.php` (consistent backup + verification), `hosting/tools/hadith-rebuild-derived.php` + `hadithRebuildDerived()`; `hadithFeedMigrate`/`hadithPackageEnsureMembers` trust the tables that exist, not the migration record. Checklist updated.

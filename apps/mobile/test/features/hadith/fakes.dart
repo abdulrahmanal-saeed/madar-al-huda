@@ -7,6 +7,8 @@ import 'package:madar_al_huda/features/hadith/data/hadith_repository.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_content_store.dart';
 import 'package:madar_al_huda/features/hadith/data/local/hadith_user_store.dart';
 import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
+import 'package:madar_al_huda/features/hadith/data/packages/hadith_package_manager.dart'
+    show HadithWithdrawnBook;
 import 'package:madar_al_huda/features/hadith/domain/hadith_grade.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart';
 import 'package:madar_al_huda/features/hadith/domain/hadith_review.dart';
@@ -213,6 +215,10 @@ class FakeHadithRepository implements HadithRepository {
       installed && id == testBook.id ? testBook : null;
 
   @override
+  Future<bool> isInstalled(String bookId) async =>
+      installed && bookId == testBook.id;
+
+  @override
   Future<List<HadithChapterInfo>> chapters(String bookId) async =>
       installed ? testChapters : [];
 
@@ -229,6 +235,26 @@ class FakeHadithRepository implements HadithRepository {
 
   @override
   Future<HadithRecord?> hadith(String stableId) async => testRecords[stableId];
+
+  @override
+  Future<int> entryCount(String bookId, {String? chapterId}) async => [
+    for (final e in testEntries)
+      if (chapterId == null || e.chapterId == chapterId) e,
+  ].length;
+
+  @override
+  Future<int?> entryIndex(
+    String bookId,
+    String stableId, {
+    String? chapterId,
+  }) async {
+    final rows = [
+      for (final e in testEntries)
+        if (chapterId == null || e.chapterId == chapterId) e,
+    ];
+    final index = rows.indexWhere((e) => e.hadithId == stableId);
+    return index < 0 ? null : index;
+  }
 
   @override
   Future<List<String>> bookHadithIds(String bookId) async => [
@@ -441,8 +467,12 @@ class FakePackages implements HadithPackages {
     this.listed = const [],
     this.failList = false,
     this.failInstall = false,
+    this.withdrawnByServer = const [],
     Map<String, String>? installed,
   }) : versions = {...?installed};
+
+  /// Packages the pretend server lists as withdrawn.
+  final List<HadithWithdrawal> withdrawnByServer;
 
   List<HadithManifestEntry> listed;
   bool failList;
@@ -454,7 +484,7 @@ class FakePackages implements HadithPackages {
   @override
   Future<HadithManifest> manifest() async {
     if (failList) throw StateError('offline');
-    return HadithManifest(listed);
+    return HadithManifest(listed, withdrawn: withdrawnByServer);
   }
 
   @override
@@ -481,6 +511,28 @@ class FakePackages implements HadithPackages {
     if (failInstall) throw StateError('offline');
     installs.add(entry.id);
     versions[entry.id] = entry.version;
+  }
+
+  @override
+  Future<List<HadithWithdrawnBook>> applyWithdrawals(
+    HadithManifest manifest,
+  ) async {
+    final removed = <HadithWithdrawnBook>[];
+    for (final item in manifest.withdrawn) {
+      // By book AND version: another installed version stays.
+      if (versions[item.id] == item.version) {
+        versions.remove(item.id);
+        removals.add(item.id);
+        removed.add(
+          HadithWithdrawnBook(
+            id: item.id,
+            title: const LocalizedText(ar: 'كتاب اختبار', en: 'Test Book'),
+            replacement: manifest.packages.any((p) => p.id == item.id),
+          ),
+        );
+      }
+    }
+    return removed;
   }
 
   @override

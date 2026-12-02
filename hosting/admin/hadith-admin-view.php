@@ -4,7 +4,7 @@ if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 hadithMigrate($db);
 $tabs = ['dashboard' => 'نظرة عامة', 'books' => 'الكتب والأبواب', 'hadiths' => 'الأحاديث', 'sources' => 'المصادر والتراخيص',
-    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'reviews' => 'المراجعات التحريرية | Editorial Reviews'];
+    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'relationships' => 'العلاقات | Relationships', 'reviews' => 'المراجعات التحريرية | Editorial Reviews'];
 /** A bilingual text input pair for the structured editor. */
 $formPair = static function (string $name, string $label, array $value, bool $long = true): void {
     $field = static fn (string $lang, string $dir): string => '<label>' . e($label) . ' (' . strtoupper($lang) . ')'
@@ -28,6 +28,8 @@ $templates = [
         'edition' => '', 'sortOrder' => 1, 'expectedCount' => null, 'visibility' => 'visible'],
     'chapter' => ['id' => 'example-chapter', 'bookId' => '', 'parentId' => null, 'title' => ['ar' => '', 'en' => ''], 'sortOrder' => 1],
     'topic' => ['id' => 'example-topic', 'parentId' => null, 'title' => ['ar' => '', 'en' => ''], 'sortOrder' => 1],
+    'relationship' => ['sourceHadithId' => 'mh:example-1', 'targetType' => 'article', 'targetId' => '', 'relationType' => 'thematic',
+        'description' => ['ar' => '', 'en' => ''], 'evidence' => [['sourceId' => null, 'reference' => '', 'note' => ['ar' => '', 'en' => '']]]],
     'source' => ['id' => 'example-source', 'name' => ['ar' => '', 'en' => ''], 'publisher' => '', 'url' => '', 'license' => '', 'version' => '',
         'redistribution' => 'unknown', 'modification' => 'unknown', 'credit' => ['ar' => '', 'en' => ''], 'notes' => ''],
 ];
@@ -63,7 +65,32 @@ $stepForms = static function (string $kind, array $item) use ($canReview, $db): 
 </section>
 
 <?php if ($tab === 'dashboard'): ?>
-<?php $cov = hadithCoverage($db); ?>
+<?php $cov = hadithCoverage($db); $pipeline = hadithPipeline($db); ?>
+<?php if ($pipeline['warnings']): ?>
+<section class="panel" id="hadith-warnings" role="alert">
+  <h2>تنبيهات تحتاج إجراءً</h2>
+  <?php foreach ($pipeline['warnings'] as $warning): ?>
+    <p class="notice error"><strong><bdi><?= e($warning['book']) ?></bdi>:</strong> <?= e($warning['text']) ?></p>
+  <?php endforeach; ?>
+</section>
+<?php endif; ?>
+<section class="panel" id="hadith-pipeline">
+  <h2>مراحل المحتوى لكل كتاب</h2>
+  <p>كل رقم يعني شيئًا مختلفًا: <strong>المستورد</strong> كل السجلات؛ <strong>المسودات</strong> لم تُرسل للمراجعة؛ <strong>قيد المراجعة الشرعية</strong>؛ <strong>معتمد شرعيًا</strong> ولم يُنشر؛ <strong>منشور</strong> هو ما يصل المستخدمين؛ <strong>الملاحظات التحريرية</strong> سجلات منفصلة لا تغيّر الحديث ولا تعني اعتمادًا؛ <strong>راجعها إنسان</strong> أحاديث لها مراجعة تحريرية معتمدة ما زال محتواها الحالي؛ <strong>الحزمة</strong> آخر حزمة تنزيل صالحة.</p>
+  <?php foreach ($pipeline['books'] as $book): ?>
+    <div class="row">
+      <span><a href="<?= e($hLink(['tab' => 'books', 'id' => $book['id']])) ?>"><?= e(hadithText($book['title'], 'ar') ?: $book['id']) ?></a>
+        <span class="badge <?= $book['bookPublished'] ? 'published' : 'warn' ?>"><?= $book['bookPublished'] ? 'الكتاب منشور' : 'الكتاب غير منشور' ?></span></span>
+      <span>
+        مستورد <bdi><?= e($book['imported']) ?></bdi> · مسودات <bdi><?= e($book['drafts']) ?></bdi> · قيد المراجعة <bdi><?= e($book['inReview']) ?></bdi>
+        · معتمد <bdi><?= e($book['approved']) ?></bdi> · <strong>منشور <bdi><?= e($book['published']) ?></bdi></strong>
+        · ملاحظات تحريرية <bdi><?= e($book['observations']) ?></bdi> (على <bdi><?= e($book['observedHadiths']) ?></bdi> حديث) · راجعها إنسان <bdi><?= e($book['reviewed']) ?></bdi>
+        · <?= $book['package'] === null ? '<strong>لا حزمة صالحة</strong>' : 'حزمة v' . e($book['package']['version']) . ' · <bdi>' . e($book['package']['hadiths']) . '</bdi> حديث · ' . e(number_format($book['package']['bytes'] / 1024, 1)) . ' KB' ?>
+      </span>
+    </div>
+  <?php endforeach; ?>
+  <?php if (!$pipeline['books']): ?><p>لا كتب بعد.</p><?php endif; ?>
+</section>
 <section class="panel">
   <h2>نظرة عامة</h2>
   <?php foreach (['hadiths' => 'الأحاديث', 'published' => 'المنشورة', 'drafts' => 'المسودات', 'needReview' => 'تحتاج مراجعة', 'books' => 'الكتب',
@@ -348,13 +375,55 @@ $record = $selected === null ? $templates['source'] : hadithLatestBody($db, 'sou
     <div class="row"><span><bdi><?= e($package['id']) ?> v<?= e($package['version']) ?></bdi> · <?= e($package['hadithCount']) ?> حديث</span>
       <span><?= e(number_format($package['bytes'] / 1024, 1)) ?> KB · <bdi dir="ltr"><?= e(substr($package['sha256'], 0, 16)) ?>…</bdi></span></div>
   <?php endforeach; ?>
-  <?php if (!$manifest['packages']): ?><p>لا حزم معروضة للتطبيق حاليًا.</p><?php endif; ?>
+  <?php if (!$manifest['packages']): ?><p>لا حزم معروضة للتطبيق حاليًا. لا تُبنى حزمة لكتاب ليس فيه حديث منشور.</p><?php endif; ?>
+  <?php $plan = hadithPackagePlan($db); ?>
+  <h3>ماذا سيحدث عند إعادة البناء</h3>
+  <?php foreach ($plan as $step): ?>
+    <div class="row"><span><bdi><?= e($step['book']) ?></bdi></span>
+      <span><?= e(['build' => 'سيُبنى إصدار جديد', 'unchanged' => 'دون تغيير', 'blocked' => 'متوقف'][$step['action']]) ?> · <bdi><?= e($step['hadiths']) ?></bdi> حديث منشور
+        <?= $step['reasons'] ? ' · ' . e(implode(' · ', array_slice($step['reasons'], 0, 3))) : '' ?></span></div>
+  <?php endforeach; ?>
+  <?php if (!$plan): ?><p>لا كتب منشورة لبناء حزمها.</p><?php endif; ?>
   <?php if ($canReview): ?>
     <form method="post"><?php controls('hadith_package_build'); ?>
       <label><input type="checkbox" name="hadith_confirm" value="yes" required> أؤكد بناء حزم من المحتوى المنشور وإتاحتها للتطبيق</label>
       <button class="primary">بناء الحزم</button></form>
   <?php endif; ?>
 </section>
+<?php elseif ($tab === 'relationships'): ?>
+<?php
+$relFilter = ['hadithId' => is_string($_GET['hadith'] ?? null) && hadithStableId($_GET['hadith']) ? $_GET['hadith'] : null,
+    'status' => is_string($_GET['status'] ?? null) && in_array($_GET['status'], HADITH_STATUSES, true) ? $_GET['status'] : null];
+$relPage = hadithRelationshipList($db, array_filter($relFilter, static fn (?string $v): bool => $v !== null), 100, 0);
+$relCounts = array_fill_keys(HADITH_STATUSES, 0);
+foreach ($db->query("SELECT status, COUNT(*) AS n FROM hadith_items WHERE kind = 'relationship' GROUP BY status")->fetchAll() as $row) $relCounts[$row['status']] = (int) $row['n'];
+$relLookup = hadithLookup($db);
+?>
+<section class="panel">
+  <h2>العلاقات الموثّقة | Verified relationships</h2>
+  <p>رابط محرَّر بين حديث ومحتوى آخر (آية، تفسير، مسألة فقهية، ذكر، مقال، درس، اختبار، اسم من الأسماء الحسنى، حلقة سيرة، قصة صحابي، أو حديث آخر) له معرّف ثابت ودليل ومراجعة بشرية. لا يُعتمد ولا يُنشر إلا بخطوة بشرية منفصلة، ولا يظهر للمستخدمين قبل ذلك، ولا يربط سجلين لتشابه نصيهما.</p>
+  <div class="row"><?php foreach ($relCounts as $status => $n): ?><span><?= e(hadithStatusLabel($status)) ?>: <strong><?= e(arabicDigits((string) $n)) ?></strong></span><?php endforeach; ?></div>
+  <form method="get" class="row"><input type="hidden" name="section" value="hadith_editor"><input type="hidden" name="tab" value="relationships">
+    <label>الحديث <input name="hadith" value="<?= e((string) ($relFilter['hadithId'] ?? '')) ?>" dir="ltr" maxlength="90"></label>
+    <label>الحالة <select name="status"><option value="">الكل</option><?php foreach (HADITH_STATUSES as $st): ?><option value="<?= e($st) ?>" <?= ($relFilter['status'] ?? '') === $st ? 'selected' : '' ?>><?= e(hadithStatusLabel($st)) ?></option><?php endforeach; ?></select></label>
+    <button class="quiet">تصفية</button></form>
+  <?php if ($relPage['rows'] === []): ?><p>لا علاقات بهذه المعايير.</p><?php endif; ?>
+  <?php foreach ($relPage['rows'] as $relRow): $rb = $relRow['record']; $blockers = $relRow['status'] === 'published' ? [] : hadithPublishErrors('relationship', $rb, $relLookup); ?>
+    <div class="row"><span><bdi><?= e($rb['sourceHadithId']) ?></bdi> → <strong><?= e($rb['targetType']) ?></strong> <bdi><?= e($rb['targetId']) ?></bdi> · <?= e($rb['relationType']) ?>
+      <span class="badge <?= $relRow['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($relRow['status'])) ?></span>
+      <br><small><?= e(hadithText($rb['description'], 'ar') ?: hadithText($rb['description'], 'en')) ?> · <bdi><?= e($relRow['id']) ?> · r<?= e((string) $relRow['revision']) ?></bdi></small>
+      <?php foreach ($blockers as $blocker): ?><br><small class="hint">⚠ <?= e($blocker) ?></small><?php endforeach; ?></span>
+      <span><?php $stepForms('relationship', ['id' => $relRow['id'], 'status' => $relRow['status'], 'revision' => $relRow['revision'], 'published_revision' => $relRow['publishedRevision']]); ?></span></div>
+  <?php endforeach; ?>
+</section>
+<section class="panel">
+  <h2>علاقة جديدة (مسودة) | New relationship (draft)</h2>
+  <p>يُحسب المعرّف تلقائيًا من الحديث والهدف ونوع العلاقة فلا تتكرر العلاقة نفسها. يجب أن يكون الحديث والهدف موجودين. أنواع العلاقة <bdi>exact_narration / excerpt / related_narration</bdi> بين حديثين فقط. صيغ الأهداف: آية <bdi>2:255</bdi> أو <bdi>2:255-257</bdi>، تفسير <bdi>ibn-kathir:2:255</bdi>، حلقة <bdi>section-id/episode-id</bdi>.</p>
+  <form method="post"><?php controls('hadith_save'); ?><input type="hidden" name="kind" value="relationship"><input type="hidden" name="revision" value="0">
+    <label>السجل (JSON)<textarea name="record" rows="14" dir="ltr" spellcheck="false"><?= e($pretty($templates['relationship'])) ?></textarea></label>
+    <button class="primary">حفظ مسودة العلاقة</button></form>
+</section>
+
 <?php elseif ($tab === 'reviews'): ?>
 <?php require __DIR__ . '/hadith-review-view.php'; ?>
 <?php endif; ?>

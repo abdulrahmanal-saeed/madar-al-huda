@@ -238,6 +238,93 @@ final class HadithTopicInfo {
   final int sortOrder;
 }
 
+/// What a relationship points at. The wire names are the server's.
+enum HadithTargetType {
+  quranVerse('quran_verse'),
+  tafsir('tafsir'),
+  fiqhIssue('fiqh_issue'),
+  adhkar('adhkar'),
+  hisn('hisn'),
+  merit('merit'),
+  article('article'),
+  lesson('lesson'),
+  quiz('quiz'),
+  nameOfAllah('name_of_allah'),
+  seerahEpisode('seerah_episode'),
+  companionStory('companion_story'),
+  hadith('hadith');
+
+  const HadithTargetType(this.wire);
+  final String wire;
+
+  /// Null for a type this app version does not know: such a link is left out,
+  /// never guessed at.
+  static HadithTargetType? fromWire(String? wire) =>
+      values.where((t) => t.wire == wire).firstOrNull;
+}
+
+/// How a relationship links its hadith to the target.
+enum HadithRelationType {
+  exactNarration('exact_narration'),
+  excerpt('excerpt'),
+  relatedNarration('related_narration'),
+  supportingEvidence('supporting_evidence'),
+  thematic('thematic');
+
+  const HadithRelationType(this.wire);
+  final String wire;
+
+  static HadithRelationType? fromWire(String? wire) =>
+      values.where((t) => t.wire == wire).firstOrNull;
+}
+
+/// What supports a relationship: a source, a reference, an editorial note.
+final class HadithRelationEvidence {
+  const HadithRelationEvidence({
+    this.sourceId = '',
+    this.reference = '',
+    this.note = LocalizedText.empty,
+  });
+
+  final String sourceId;
+  final String reference;
+  final LocalizedText note;
+}
+
+/// A verified link from a hadith to other content, approved and published by
+/// a person. Links are never inferred from similar wording.
+final class HadithRelationship {
+  const HadithRelationship({
+    required this.id,
+    required this.hadithId,
+    required this.targetType,
+    required this.targetId,
+    required this.relationType,
+    this.description = LocalizedText.empty,
+    this.evidence = const [],
+    this.targetLabel = LocalizedText.empty,
+    this.locator = const {},
+    this.revision = 1,
+  });
+
+  /// `rel-<24 hex>`, derived from the hadith, target and relation type.
+  final String id;
+  final String hadithId;
+  final HadithTargetType targetType;
+  final String targetId;
+  final HadithRelationType relationType;
+  final LocalizedText description;
+  final List<HadithRelationEvidence> evidence;
+
+  /// The target's title when the server knew it; may be empty.
+  final LocalizedText targetLabel;
+
+  /// Extra facts the app needs to open the exact item (for a library episode:
+  /// its `season` id and `episode` number). Empty for most targets.
+  final Map<String, String> locator;
+  final int revision;
+}
+
 /// A complete hadith record from an installed package.
 final class HadithRecord {
   const HadithRecord({
@@ -266,6 +353,7 @@ final class HadithRecord {
     this.topics = const [],
     this.entries = const [],
     this.sources = const [],
+    this.relationships = const [],
   });
 
   final String stableId;
@@ -301,6 +389,9 @@ final class HadithRecord {
 
   /// The sources this record's fields came from, for attribution.
   final List<HadithSourceInfo> sources;
+
+  /// Approved, published links to other content.
+  final List<HadithRelationship> relationships;
 }
 
 /// A search request. [bookId] limits it to one book.

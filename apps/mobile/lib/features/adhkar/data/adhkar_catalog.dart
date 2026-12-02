@@ -209,7 +209,8 @@ class DhikrGroup {
 
 class HisnTopic {
   HisnTopic.fromJson(Map<String, Object?> data)
-    : title = _label(data['title']),
+    : id = data['id'] is String ? data['id'] as String : null,
+      title = _label(data['title']),
       chapters = _list<int>(data['chapterIds']),
       hadiths = _list<int>(data['hadiths'] ?? []),
       entries = [
@@ -217,6 +218,9 @@ class HisnTopic {
           DhikrEntry.fromJson(entry),
       ];
 
+  /// The topic's stable id (never its position in the list); null for a
+  /// topic published before ids existed.
+  final String? id;
   final LocalizedLabel title;
   final List<int> chapters;
   final List<int> hadiths;

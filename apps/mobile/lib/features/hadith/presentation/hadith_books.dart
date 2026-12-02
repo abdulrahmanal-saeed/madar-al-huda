@@ -9,9 +9,13 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../data/hadith_app_data.dart';
+import '../data/hadith_entry_list.dart';
+import '../data/hadith_repository.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_records.dart';
+import '../domain/hadith_share.dart';
 import 'hadith_downloads_screen.dart';
+import 'hadith_errors.dart';
 import 'hadith_learning.dart';
 import 'hadith_record_reader.dart';
 import 'hadith_search_screen.dart';
@@ -33,87 +37,175 @@ void openHadithSearch(
   String? bookId,
 }) => _push(context, HadithSearchScreen(initialQuery: query, bookId: bookId));
 
-/// What the hadith home shows above the topics: where the reader stopped,
-/// the installed books, and a way to get more. Nothing appears for a book
-/// that is not installed, and counts come from the installed entries.
-class HadithBooksHeader extends ConsumerWidget {
-  const HadithBooksHeader({super.key});
+/// The Books tab: where the reader stopped, and every published book. A
+/// book that is not installed can still be read online; installed books
+/// open without a connection. Counts are the published hadiths only.
+class HadithBooksTab extends ConsumerWidget {
+  const HadithBooksTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final language = _language(context);
-    final books = ref.watch(hadithBooksProvider).asData?.value ?? const [];
+    final library = ref.watch(hadithLibraryProvider);
+    final books = library.asData?.value.books ?? const <HadithLibraryBook>[];
+    final offline = library.asData?.value.onlineAvailable == false;
+    final installedBooks = [
+      for (final b in books)
+        if (b.installed != null) b.installed!,
+    ];
     final latest = ref.watch(hadithLatestPositionProvider).asData?.value;
     final latestBook = latest == null
         ? null
-        : books.where((b) => b.id == latest.bookId).firstOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const HadithDayCard(),
-        if (latest != null && latestBook != null)
-          Card(
-            key: const Key('hadith-continue'),
-            child: ListTile(
-              leading: const Icon(Icons.play_circle_outline),
-              title: Text(l10n.hadithContinueReading),
-              subtitle: Text(latestBook.title.pick(language)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _continueReading(context, ref, latestBook, latest),
-            ),
-          ),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.hadithBooksTitle,
-                style: theme.textTheme.titleMedium,
+        : installedBooks.where((b) => b.id == latest.bookId).firstOrNull ??
+              books
+                  .where((b) => b.id == latest.bookId)
+                  .map((b) => b.info)
+                  .firstOrNull;
+    final language = _language(context);
+    return CustomScrollView(
+      key: const Key('hadith-books-tab'),
+      slivers: [
+        SliverResponsiveContent(
+          sliver: SliverList.list(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const HadithDayCard(),
+                  if (latest != null && latestBook != null)
+                    Card(
+                      key: const Key('hadith-continue'),
+                      child: ListTile(
+                        leading: const Icon(Icons.play_circle_outline),
+                        title: Text(l10n.hadithContinueReading),
+                        subtitle: Text(latestBook.title.pick(language)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () =>
+                            _continueReading(context, ref, latestBook, latest),
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.hadithBooksTitle,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('hadith-open-downloads'),
+                        tooltip: l10n.hadithDownloadsTitle,
+                        onPressed: () => openHadithDownloads(context),
+                        icon: const Icon(Icons.download_outlined),
+                      ),
+                    ],
+                  ),
+                  if (ref.watch(hadithWithdrawalNoticeProvider)
+                      case final notice when notice.isNotEmpty)
+                    Card(
+                      key: const Key('hadith-withdrawn-notice'),
+                      child: ListTile(
+                        leading: const Icon(Icons.info_outline),
+                        title: Text(
+                          [
+                            l10n.hadithWithdrawnNotice(
+                              notice
+                                  .map((b) => b.title.pick(language))
+                                  .join('، '),
+                            ),
+                            if (notice.any((b) => b.replacement))
+                              l10n.hadithWithdrawnReplaced,
+                          ].join(' '),
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => ref
+                              .read(hadithWithdrawalNoticeProvider.notifier)
+                              .dismiss(),
+                          child: Text(l10n.hadithWithdrawnDismiss),
+                        ),
+                      ),
+                    ),
+                  if (offline)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Row(
+                        key: const Key('hadith-books-offline'),
+                        children: [
+                          const Icon(Icons.cloud_off_outlined, size: 18),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              l10n.hadithBooksOfflineNote,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (library.isLoading && books.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(AppSpacing.xl),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  if (library.hasError)
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Column(
+                        children: [
+                          Text(
+                            l10n.hadithUnavailable,
+                            textAlign: TextAlign.center,
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                ref.invalidate(hadithLibraryProvider),
+                            child: Text(l10n.readerRetry),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (!library.isLoading && !library.hasError && books.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Text(
+                        l10n.hadithBooksEmpty,
+                        key: const Key('hadith-books-empty'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                ],
               ),
-            ),
-            IconButton(
-              key: const Key('hadith-open-downloads'),
-              tooltip: l10n.hadithDownloadsTitle,
-              onPressed: () => openHadithDownloads(context),
-              icon: const Icon(Icons.download_outlined),
-            ),
-          ],
-        ),
-        if (books.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Text(
-              l10n.hadithSearchNoBooks,
-              style: theme.textTheme.bodyMedium,
-            ),
+              for (final book in books) _BookCard(book: book),
+              const SizedBox(height: AppSpacing.lg),
+            ],
           ),
-        for (final book in books) _BookCard(book: book),
-        const SizedBox(height: AppSpacing.lg),
+        ),
       ],
     );
   }
 }
 
-/// Opens the reader at [position], with the whole book as its list.
+/// Opens the reader at [position], with the whole book as its list. The list
+/// is paged, so a collection of any size opens at the right hadith without
+/// loading the ones before it.
 Future<void> _continueReading(
   BuildContext context,
   WidgetRef ref,
   HadithBookInfo book,
   HadithReadingPosition position,
 ) async {
-  final entries = await ref.read(
-    hadithEntriesProvider((bookId: book.id, chapterId: null)).future,
+  final repository = await ref.read(hadithRepositoryProvider.future);
+  final index = await repository.entryIndex(book.id, position.stableId);
+  final list = await ref.read(
+    hadithEntryListProvider((bookId: book.id, chapterId: null)).future,
   );
-  if (!context.mounted || entries.isEmpty) return;
-  final index = entries.indexWhere((e) => e.hadithId == position.stableId);
+  if (!context.mounted || list.total == 0) return;
   _push(
     context,
     HadithRecordReaderScreen(
-      items: [
-        for (final e in entries) (stableId: e.hadithId, number: e.number),
-      ],
-      initialIndex: index < 0 ? 0 : index,
+      source: HadithEntryListSource(list),
+      initialIndex: index ?? 0,
       bookId: book.id,
     ),
   );
@@ -121,29 +213,227 @@ Future<void> _continueReading(
 
 class _BookCard extends ConsumerWidget {
   const _BookCard({required this.book});
-  final HadithBookInfo book;
+  final HadithLibraryBook book;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     final language = _language(context);
     final digits = decimalFormat(language);
-    final author = book.author.pick(language);
+    final info = book.info;
+    final author = info.author.pick(language);
+    // Both languages are shown; the one the app speaks comes first.
+    final other = language == 'ar' ? info.title.en : info.title.ar;
+    final downloads = ref.watch(hadithDownloadsProvider);
+    final status = downloads[book.id];
+    final manifest = ref.watch(hadithManifestProvider).asData?.value;
+    final entry = manifest?.packages
+        .where((p) => p.id == book.id && !p.isDelta)
+        .firstOrNull;
+    final position = ref
+        .watch(hadithBookPositionProvider(book.id))
+        .asData
+        ?.value;
+    final progress = book.isInstalled
+        ? ref.watch(hadithBookProgressProvider(book.id)).asData?.value
+        : null;
+    final needsAction = !book.isInstalled || book.updateAvailable;
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ListTile(
+      child: InkWell(
         key: Key('hadith-book-${book.id}'),
-        leading: const Icon(Icons.menu_book_outlined),
-        title: Text(book.title.pick(language)),
-        subtitle: Text(
-          [
-            if (author.isNotEmpty) author,
-            l10n.hadithCount(digits.format(book.hadithCount), book.hadithCount),
-          ].join(' · '),
-        ),
-        trailing: const Icon(Icons.chevron_right),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _push(context, HadithBookScreen(bookId: book.id)),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Cover(url: info.coverUrl),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          info.title.pick(language),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (other.isNotEmpty &&
+                            other != info.title.pick(language))
+                          Text(
+                            other,
+                            key: Key('hadith-book-other-title-${book.id}'),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          [
+                            if (author.isNotEmpty) author,
+                            l10n.hadithCount(
+                              digits.format(info.hadithCount),
+                              info.hadithCount,
+                            ),
+                          ].join(' · '),
+                          key: Key('hadith-book-count-${book.id}'),
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        _StatusLine(book: book),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              if (progress != null && progress.total > 0) ...[
+                const SizedBox(height: AppSpacing.sm),
+                LinearProgressIndicator(value: progress.read / progress.total),
+                Text(
+                  l10n.hadithReadProgress(
+                    digits.format(progress.read),
+                    digits.format(progress.total),
+                  ),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              if (position?.entryId case final number? when number.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: Text(
+                    l10n.hadithLastRead(localizedDigits(number, language)),
+                    key: Key('hadith-book-last-read-${book.id}'),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              if (status != null && status.error == null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                LinearProgressIndicator(
+                  value: status.total > 0
+                      ? status.received / status.total
+                      : null,
+                ),
+              ],
+              if (status?.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    hadithErrorMessage(l10n, status!.error!),
+                    key: Key('hadith-download-error-${book.id}'),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+              if (needsAction && (status == null || status.error != null))
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: entry != null && manifest != null
+                        ? FilledButton.icon(
+                            key: Key('hadith-install-${book.id}'),
+                            onPressed: () => ref
+                                .read(hadithDownloadsProvider.notifier)
+                                .install(entry, manifest),
+                            icon: const Icon(Icons.download_outlined),
+                            label: Text(
+                              book.isInstalled
+                                  ? l10n.hadithUpdate
+                                  : l10n.hadithDownload,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({required this.url});
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final icon = Icon(
+      Icons.menu_book_outlined,
+      color: scheme.onPrimaryContainer,
+    );
+    return Container(
+      key: const Key('hadith-book-cover'),
+      width: 52,
+      height: 68,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: url.startsWith('https://')
+          ? Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Center(child: icon),
+            )
+          : Center(child: icon),
+    );
+  }
+}
+
+/// «Available offline», «Read online» or «Update available», with the size
+/// of the download when there is one to make.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.book});
+  final HadithLibraryBook book;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final language = _language(context);
+    final (IconData icon, String label) = book.updateAvailable
+        ? (Icons.system_update_alt, l10n.hadithBookUpdateAvailable)
+        : book.isInstalled
+        ? (Icons.offline_pin_outlined, l10n.hadithBookOffline)
+        : (Icons.cloud_outlined, l10n.hadithBookOnlineOnly);
+    final bytes = book.downloadBytes;
+    return Wrap(
+      spacing: AppSpacing.md,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width - 140,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: theme.colorScheme.primary),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  key: Key('hadith-book-status-${book.id}'),
+                  style: theme.textTheme.labelMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (bytes != null && (!book.isInstalled || book.updateAvailable))
+          Text(
+            l10n.hadithPackageSize(hadithByteSize(bytes, language)),
+            key: Key('hadith-book-size-${book.id}'),
+            style: theme.textTheme.bodySmall,
+          ),
+      ],
     );
   }
 }
@@ -205,6 +495,17 @@ class HadithBookScreen extends ConsumerWidget {
               const <HadithChapterInfo>[];
           final author = info.author.pick(language);
           final description = info.description.pick(language);
+          final installed = ref
+              .watch(hadithBookInstalledProvider(bookId))
+              .asData
+              ?.value;
+          final canInstall =
+              ref.watch(hadithPackagesProvider).asData?.value != null;
+          final manifest = ref.watch(hadithManifestProvider).asData?.value;
+          final entry = manifest?.packages
+              .where((p) => p.id == info.packageId && !p.isDelta)
+              .firstOrNull;
+          final download = ref.watch(hadithDownloadsProvider)[info.packageId];
           return ListView(
             padding: const EdgeInsets.all(AppSpacing.lg),
             children: [
@@ -212,6 +513,68 @@ class HadithBookScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Without a device database (the web) nothing can be installed,
+                    // so there is nothing to offer.
+                    if (installed == false && canInstall)
+                      Card(
+                        key: const Key('hadith-reading-online'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.cloud_outlined),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      entry == null
+                                          ? l10n.hadithBookNoDownload
+                                          : l10n.hadithReadingOnlineNote,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (download?.error != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.sm,
+                                  ),
+                                  child: Text(
+                                    hadithErrorMessage(l10n, download!.error!),
+                                    style: TextStyle(
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                              if (entry != null &&
+                                  manifest != null &&
+                                  (download == null || download.error != null))
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.sm,
+                                  ),
+                                  child: FilledButton.icon(
+                                    key: const Key('hadith-book-download'),
+                                    onPressed: () => ref
+                                        .read(hadithDownloadsProvider.notifier)
+                                        .install(entry, manifest),
+                                    icon: const Icon(Icons.download_outlined),
+                                    label: Text(
+                                      '${l10n.hadithDownload} · ${hadithByteSize(entry.bytes, language)}',
+                                    ),
+                                  ),
+                                ),
+                              if (download != null && download.error == null)
+                                const Padding(
+                                  padding: EdgeInsets.only(top: AppSpacing.sm),
+                                  child: LinearProgressIndicator(),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (author.isNotEmpty)
                       Text(author, style: theme.textTheme.titleMedium),
                     if (description.isNotEmpty) ...[
@@ -358,7 +721,7 @@ class HadithEntriesScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final language = _language(context);
     final entries = ref.watch(
-      hadithEntriesProvider((bookId: book.id, chapterId: chapter?.id)),
+      hadithEntryListProvider((bookId: book.id, chapterId: chapter?.id)),
     );
     return Scaffold(
       appBar: AppBar(
@@ -367,43 +730,23 @@ class HadithEntriesScreen extends ConsumerWidget {
       body: entries.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(child: Text(l10n.hadithUnavailable)),
-        data: (rows) => ListView.builder(
+        data: (list) => ListView.builder(
+          key: const Key('hadith-entries-list'),
           padding: const EdgeInsets.all(AppSpacing.lg),
-          itemCount: rows.length + (chapter == null ? 0 : 1),
+          // Rows are built as they scroll into view, and each reads its page
+          // of 100 once: a book of any size is reachable to its last entry.
+          itemCount: list.total + (chapter == null ? 0 : 1),
           itemBuilder: (context, position) {
             final header = chapter;
             if (header != null && position == 0) {
               return _ChapterHeader(chapter: header);
             }
             final index = header == null ? position : position - 1;
-            final entry = rows[index];
-            final label = entry.title.pick(language).isNotEmpty
-                ? entry.title.pick(language)
-                : entry.preview.pick(language);
-            return Card(
-              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: ListTile(
-                key: Key('hadith-entry-${entry.number}'),
-                leading: CircleAvatar(
-                  child: Text(localizedDigits(entry.number, language)),
-                ),
-                title: Text(
-                  label,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => _push(
-                  context,
-                  HadithRecordReaderScreen(
-                    items: [
-                      for (final e in rows)
-                        (stableId: e.hadithId, number: e.number),
-                    ],
-                    initialIndex: index,
-                    bookId: book.id,
-                  ),
-                ),
-              ),
+            return _EntryRow(
+              key: ValueKey('hadith-entry-row-$index'),
+              list: list,
+              index: index,
+              bookId: book.id,
             );
           },
         ),
@@ -412,9 +755,61 @@ class HadithEntriesScreen extends ConsumerWidget {
   }
 }
 
-/// A chapter's introduction (often Quran verses), the verses it refers to with a way
-/// into the Quran reader, and the source's guidance from those verses. Only what the
-/// source has is drawn.
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.list,
+    required this.index,
+    required this.bookId,
+    super.key,
+  });
+
+  final HadithEntryList list;
+  final int index;
+  final String bookId;
+
+  @override
+  Widget build(BuildContext context) {
+    final language = _language(context);
+    return FutureBuilder<HadithEntry?>(
+      future: list.at(index),
+      builder: (context, snapshot) {
+        final entry = snapshot.data;
+        if (entry == null) {
+          return Card(
+            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: ListTile(
+              title: snapshot.connectionState == ConnectionState.done
+                  ? Text(context.l10n.hadithUnavailable)
+                  : const LinearProgressIndicator(),
+            ),
+          );
+        }
+        final label = entry.title.pick(language).isNotEmpty
+            ? entry.title.pick(language)
+            : entry.preview.pick(language);
+        return Card(
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: ListTile(
+            key: Key('hadith-entry-${entry.number}'),
+            leading: CircleAvatar(
+              child: Text(localizedDigits(entry.number, language)),
+            ),
+            title: Text(label, maxLines: 3, overflow: TextOverflow.ellipsis),
+            onTap: () => _push(
+              context,
+              HadithRecordReaderScreen(
+                source: HadithEntryListSource(list),
+                initialIndex: index,
+                bookId: bookId,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _ChapterHeader extends ConsumerWidget {
   const _ChapterHeader({required this.chapter});
 
