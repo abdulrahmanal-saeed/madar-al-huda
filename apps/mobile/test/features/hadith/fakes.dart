@@ -213,6 +213,10 @@ class FakeHadithRepository implements HadithRepository {
       installed && id == testBook.id ? testBook : null;
 
   @override
+  Future<bool> isInstalled(String bookId) async =>
+      installed && bookId == testBook.id;
+
+  @override
   Future<List<HadithChapterInfo>> chapters(String bookId) async =>
       installed ? testChapters : [];
 

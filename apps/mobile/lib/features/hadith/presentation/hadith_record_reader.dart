@@ -16,6 +16,7 @@ import '../domain/hadith_grade.dart';
 import '../domain/hadith_records.dart';
 import '../domain/hadith_review.dart';
 import '../domain/hadith_share.dart';
+import 'hadith_relationships.dart';
 
 /// One hadith in a reading list, with its number in the book it is read from.
 typedef HadithReaderItem = ({String stableId, String? number});
@@ -646,6 +647,15 @@ class _RecordBody extends ConsumerWidget {
                             ),
                           ),
                       ],
+                    ),
+                  ),
+                if (record.relationships.isNotEmpty)
+                  _section(
+                    context,
+                    l10n.hadithRelatedContent,
+                    Icons.hub_outlined,
+                    HadithRelationshipsList(
+                      relationships: record.relationships,
                     ),
                   ),
                 if (citingFiqh.isNotEmpty)

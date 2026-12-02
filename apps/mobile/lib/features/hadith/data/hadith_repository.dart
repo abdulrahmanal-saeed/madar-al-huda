@@ -22,6 +22,7 @@ import 'hadeeth_enc.dart';
 import 'hadith_favorites.dart';
 import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
+import 'online/hadith_online_source.dart';
 import 'packages/hadith_package_manager.dart';
 
 /// The Madar server's list of published hadith packages.
@@ -32,6 +33,9 @@ final hadithManifestUrl = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
 abstract interface class HadithRepository {
   Future<List<HadithBookInfo>> books();
   Future<HadithBookInfo?> book(String id);
+
+  /// Whether [bookId] is installed on this device (readable offline).
+  Future<bool> isInstalled(String bookId);
   Future<List<HadithChapterInfo>> chapters(String bookId);
   Future<List<HadithEntry>> entries(
     String bookId, {
@@ -56,21 +60,46 @@ abstract interface class HadithRepository {
 }
 
 class LocalFirstHadithRepository implements HadithRepository {
-  LocalFirstHadithRepository({required this.local, required this.legacy});
+  LocalFirstHadithRepository({
+    required this.local,
+    required this.legacy,
+    this.online,
+  });
 
   /// Null on the web, or when the device database could not be opened.
   final HadithContentStore? local;
   final HadeethEnc legacy;
 
+  /// The published feeds, for reading a book that is not installed. Null
+  /// when there is no connection layer (tests, or a build without it).
+  final HadithOnlineSource? online;
+
+  /// The most hadiths listed online for one book in one go.
+  static const _onlineWindow = 5000;
+
   @override
   Future<List<HadithBookInfo>> books() async => await local?.books() ?? [];
 
+  /// An installed book is always read from the device; only a book that is
+  /// not installed is read online. A book's installed copy and the online
+  /// copy are never mixed in one list.
   @override
-  Future<HadithBookInfo?> book(String id) async => local?.book(id);
+  Future<HadithBookInfo?> book(String id) async {
+    if (await local?.book(id) case final installed?) return installed;
+    return (await online?.book(id))?.book;
+  }
+
+  Future<bool> _installed(String bookId) async =>
+      await local?.book(bookId) != null;
 
   @override
-  Future<List<HadithChapterInfo>> chapters(String bookId) async =>
-      await local?.chapters(bookId) ?? [];
+  Future<bool> isInstalled(String bookId) => _installed(bookId);
+
+  @override
+  Future<List<HadithChapterInfo>> chapters(String bookId) async {
+    if (await _installed(bookId)) return await local!.chapters(bookId);
+    return (await online?.book(bookId))?.chapters ?? [];
+  }
 
   @override
   Future<List<HadithEntry>> entries(
@@ -78,22 +107,50 @@ class LocalFirstHadithRepository implements HadithRepository {
     String? chapterId,
     int offset = 0,
     int limit = 50,
-  }) async =>
-      await local?.entries(
+  }) async {
+    if (await _installed(bookId)) {
+      return await local!.entries(
         bookId,
         chapterId: chapterId,
         offset: offset,
         limit: limit,
-      ) ??
-      [];
+      );
+    }
+    final source = online;
+    if (source == null) return [];
+    final found = <HadithEntry>[];
+    var next = offset;
+    while (found.length < limit) {
+      final page = await source.entries(
+        bookId,
+        chapterId: chapterId,
+        offset: next,
+        limit: limit - found.length,
+      );
+      if (page.entries.isEmpty) break;
+      found.addAll(page.entries);
+      next += page.entries.length;
+      if (next >= page.total) break;
+    }
+    return found;
+  }
+
+  /// An installed record first; a published one that is not installed is
+  /// read online. Nothing else is ever returned.
+  @override
+  Future<HadithRecord?> hadith(String stableId) async {
+    if (await local?.hadith(stableId) case final installed?) return installed;
+    return online?.record(stableId);
+  }
 
   @override
-  Future<HadithRecord?> hadith(String stableId) async =>
-      local?.hadith(stableId);
-
-  @override
-  Future<List<String>> bookHadithIds(String bookId) async =>
-      await local?.bookHadithIds(bookId) ?? [];
+  Future<List<String>> bookHadithIds(String bookId) async {
+    if (await _installed(bookId)) return await local!.bookHadithIds(bookId);
+    final entries = await this.entries(bookId, limit: _onlineWindow);
+    return [
+      for (final id in {for (final e in entries) e.hadithId}) id,
+    ];
+  }
 
   @override
   Future<List<({String stableId, LocalizedText title})>> related(
@@ -115,9 +172,24 @@ class LocalFirstHadithRepository implements HadithRepository {
     return fetchHadeethEncDetail(legacy, language: language, id: legacyId);
   }
 
+  /// Searches the published books online when there is a connection (the
+  /// whole library, installed or not) and the installed books otherwise, so
+  /// search works in airplane mode. A search inside an installed book, or by
+  /// grade tone, stays on the device.
   @override
-  Future<HadithSearchPage> search(HadithQuery query) async =>
-      await local?.search(query) ?? HadithSearchPage.empty;
+  Future<HadithSearchPage> search(HadithQuery query) async {
+    final installedBook =
+        query.bookId != null && await _installed(query.bookId!);
+    final source = online;
+    if (source != null && !installedBook && query.gradeTone == null) {
+      try {
+        return await source.search(query);
+      } on Object {
+        // Offline or the server is down: the installed books answer below.
+      }
+    }
+    return await local?.search(query) ?? HadithSearchPage.empty;
+  }
 }
 
 /// Shows an installed record in the current reader. Fields the record does
@@ -230,10 +302,19 @@ Future<HadithLocal> openHadithLocal({
   return HadithLocal(content: content, user: user, packages: packages);
 }
 
+/// The published feeds, shared by the repository and the Books tab. Tests
+/// and builds without a connection layer override it with null.
+final hadithOnlineSourceProvider = Provider<HadithOnlineSource?>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return HadithOnlineSource(client: client);
+});
+
 final hadithRepositoryProvider = FutureProvider<HadithRepository>((ref) async {
   final local = await ref.watch(hadithLocalProvider.future);
   return LocalFirstHadithRepository(
     local: local?.content,
     legacy: ref.watch(hadeethEncProvider),
+    online: ref.watch(hadithOnlineSourceProvider),
   );
 });

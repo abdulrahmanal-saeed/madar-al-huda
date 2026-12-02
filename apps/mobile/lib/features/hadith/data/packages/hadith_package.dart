@@ -594,7 +594,10 @@ final class HadithPackage {
         targetLabel: _text(row['targetLabel'], '$where.targetLabel'),
         revision: _int(row['revision'], '$where.revision', fallback: 1),
         evidence: [
-          for (final (j, e) in _list(row['evidence'], '$where.evidence').indexed)
+          for (final (j, e) in _list(
+            row['evidence'],
+            '$where.evidence',
+          ).indexed)
             HadithRelationEvidence(
               sourceId: _string(e['sourceId'], '$where.evidence[$j].sourceId'),
               reference: _string(
@@ -638,6 +641,60 @@ final class HadithPackage {
     return package;
   }
 
+  /// The record of [stableId] as the reader shows it: its entries in this
+  /// package, the sources it cites, its topics with their titles and its
+  /// approved relationships. Null when the package does not hold it.
+  HadithRecord? recordOf(String stableId) {
+    final record = hadiths.where((h) => h.stableId == stableId).firstOrNull;
+    if (record == null) return null;
+    final cited = {
+      record.textSourceId,
+      record.translationSourceId,
+      record.explanationSourceId,
+      for (final g in record.gradings) g.sourceId,
+      for (final b in record.benefits) b.sourceId,
+      for (final w in record.words) w.sourceId,
+    }..remove('');
+    final topicById = {for (final t in topics) t.id: t};
+    return HadithRecord(
+      stableId: record.stableId,
+      packageId: record.packageId,
+      legacyId: record.legacyId,
+      revision: record.revision,
+      title: record.title,
+      text: record.text,
+      intro: record.intro,
+      narratorId: record.narratorId,
+      narrator: record.narrator,
+      isnad: record.isnad,
+      explanation: record.explanation,
+      editorNote: record.editorNote,
+      takhrij: record.takhrij,
+      textSourceId: record.textSourceId,
+      translationSourceId: record.translationSourceId,
+      explanationSourceId: record.explanationSourceId,
+      sourceVersion: record.sourceVersion,
+      updatedAt: record.updatedAt,
+      references: record.references,
+      gradings: record.gradings,
+      benefits: record.benefits,
+      words: record.words,
+      topics: [for (final t in record.topics) topicById[t.id] ?? t],
+      entries: [
+        for (final e in entries)
+          if (e.hadithId == stableId) e,
+      ],
+      sources: [
+        for (final s in sources)
+          if (cited.contains(s.id)) s,
+      ],
+      relationships: [
+        for (final r in relationships)
+          if (r.hadithId == stableId) r,
+      ],
+    );
+  }
+
   /// A full package must hold something to read, say which book it holds,
   /// and say true things about its own size. A metadata-only package (a book
   /// record with no hadiths) is refused here, whatever the server listed.
@@ -651,10 +708,7 @@ final class HadithPackage {
     // Every entry's book is in the package (checked with the links), and a
     // package with no book record cannot say what it is.
     if (books.isEmpty) {
-      _fail(
-        'package "$id" has no book record',
-        HadithPackageProblem.mismatch,
-      );
+      _fail('package "$id" has no book record', HadithPackageProblem.mismatch);
     }
     if (declared is Map) {
       void same(String key, int actual) {

@@ -104,6 +104,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         hadeethEncProvider.overrideWithValue(OfflineHadeethEnc()),
         // No device database in widget tests; store tests open their own.
         hadithLocalProvider.overrideWith((_) => null),
+        // Nor the network: online reading is tested with its own fake.
+        hadithOnlineSourceProvider.overrideWithValue(null),
         // No platform link plugin in widget tests.
         appLinkStreamProvider.overrideWithValue(const Stream.empty()),
         if (quranApi != null) quranApiProvider.overrideWithValue(quranApi),

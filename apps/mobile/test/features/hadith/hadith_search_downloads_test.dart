@@ -142,6 +142,8 @@ void main() {
       tester,
     ) async {
       await pumpHadith(tester);
+      await tester.tap(find.byKey(const Key('hadith-tab-topics')));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('hadith-search')), 'prayer');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-search-texts')));
