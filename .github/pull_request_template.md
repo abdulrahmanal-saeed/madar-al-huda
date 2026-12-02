@@ -56,6 +56,10 @@ mark it "N/A" with a reason. Never claim a check ran unless it did.
 - [ ] Qualified scholarly review (name, date) where required: <!-- reference -->
 - [ ] Language review per language: <!-- AR / EN reviewer -->
 
+## Public content and discovery
+- [ ] New features have an explicit access classification and a completed [discovery assessment](../docs/seo-geo/FEATURE_TEMPLATE.md), or this PR changes no feature exposure.
+- [ ] Public content types are registered and fixtures cover eligible and forbidden records, languages, sources and withdrawal, or no public content type was added.
+
 ## Risks, limitations, blockers
 <!-- Link RISKS_AND_BLOCKERS.md IDs where relevant. -->
 

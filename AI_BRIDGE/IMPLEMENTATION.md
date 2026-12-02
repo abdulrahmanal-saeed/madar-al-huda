@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-03 — Public web discovery foundation (SEO-01)
+
+Added the audit, staged plan, adapter/registry contract and a PHP metadata and eligibility engine. The Academy test adapter exercises extension, publication and withdrawal with synthetic records. See [SEO/GEO progress](../docs/seo-geo/PROGRESS.md) for local and production evidence.
+
 ## 2026-12-01 — Protected fields judged field by field (P05H-21)
 - ChatGPT, managing the Forty through MCP, found that adding a narrator to an empty `narrator` field was refused by `hadithProtectedChanges` (text, introduction, narrator and isnad were one block). Fixed: every independent field is judged against its own source; empty fields may be completed, existing protected values may not change or be blanked. Tests added (storage rule, importer, MCP, dashboard save). No source rights and no production data were changed. **The fix reaches production only after the PR is merged and the admin deploy runs.**
 

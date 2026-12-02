@@ -98,6 +98,7 @@ jobs:
           php hosting/tests/fiqh_bulk_publish_test.php
           php hosting/tests/episode_texts_test.php
           php hosting/tests/web_app_htaccess_test.php
+          php hosting/tests/public_web_core_test.php
           php hosting/tests/release_required_test.php
           php hosting/tests/library_promo_test.php
           php hosting/tests/fiqh_legacy_test.php
