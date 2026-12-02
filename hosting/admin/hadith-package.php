@@ -119,7 +119,8 @@ function hadithPackageEnsureMembers(PDO $db): void
  * Why a stored package must no longer be listed or served, or null when it is still fully eligible:
  *   book_unavailable - its book is no longer published and visible;
  *   hadith_withdrawn - a hadith it holds is no longer published (unpublished, archived);
- *   rights_changed   - a source it relies on no longer allows redistribution;
+ *   rights_changed   - a source it relies on no longer allows redistribution or its rights clearance lapsed;
+ *   editorial_clearance_changed - scholarly or language clearance for an embedded revision is missing;
  *   relationship_withdrawn - a relationship written into it (or its evidence, or its target) is no longer publishable.
  * A package is judged by what is published now, never by what was published when it was built.
  */
@@ -145,7 +146,9 @@ function hadithPackageWithdrawal(PDO $db, array $row): ?string
         foreach ($managedMembers as $member) {
             $revision = (int) $member['revision'];
             $body = hadithRevisionBody($db, 'hadith', $member['stable_id'], $revision);
-            if ($body === null || !hadithPublicationReleaseRights($db, $member['stable_id'], $revision, $body, $versions)) return 'rights_changed';
+            if ($body === null) return 'hadith_withdrawn';
+            $block = hadithPublicationReleaseBlock($db, $member['stable_id'], $revision, $body, $versions);
+            if ($block !== null) return $block;
         }
     }
     // The relationships written into the file, and the sources their evidence cites, are judged the same way: one that is no longer published,
@@ -234,8 +237,8 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
         $body = hadithRevisionBody($db, 'hadith', (string) $row['id'], (int) $row['published_revision']);
         $mine = array_values(array_filter($body['entries'], static fn (array $e): bool => $e['bookId'] === $bookId));
         if ($mine === []) continue;
-        if ((int) $row['managed'] === 1 && !hadithPublicationReleaseRights($db, $row['id'], (int) $row['published_revision'], $body, $versions)) {
-            $errors[] = $row['id'] . ': current editorial rights clearance is required';
+        if ((int) $row['managed'] === 1 && hadithPublicationReleaseBlock($db, $row['id'], (int) $row['published_revision'], $body, $versions) !== null) {
+            $errors[] = $row['id'] . ': current scholarly, language and rights clearances are required';
             continue;
         }
         foreach ($mine as $entry) {

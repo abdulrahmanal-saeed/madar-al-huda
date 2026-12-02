@@ -4,6 +4,16 @@ declare(strict_types=1);
 const HADITH_PRIVATE_DECISIONS = ['in_review', 'approved', 'needs_changes', 'rejected', 'resolved'];
 const HADITH_REVIEW_MATERIAL = ['madar_original', 'third_party_verbatim', 'third_party_adapted'];
 
+// Ownership is registered by exact source ID, independent of licences or display names.
+const HADITH_REVIEW_FIRST_PARTY_SOURCES = ['madar-hadith-glossary'];
+
+function hadithReviewSourceProvenance(?string $id, array $sources): string
+{
+    if ($id === null) return 'unattributed';
+    if (!isset($sources[$id])) return 'unregistered';
+    return in_array($id, HADITH_REVIEW_FIRST_PARTY_SOURCES, true) ? 'first_party' : 'third_party';
+}
+
 function hadithReviewBatchSelection(mixed $posted): array
 {
     if (!is_array($posted) || $posted === [] || count($posted) > 50) throw new InvalidArgumentException('Select one to fifty private reviews');
@@ -44,14 +54,20 @@ function hadithReviewBatchPlan(PDO $db, array $user, array $items, string $opera
         $body = hadithLatestBody($db, 'hadith', $row['hadith_id']) ?? [];
         $ids = array_unique(array_filter([...hadithRecordSourceIds($body), $review['sourceId'], ...array_column($review['references'], 'sourceId')]));
         $facts = [];
-        foreach ($ids as $sourceId) $facts[$sourceId] = ['revision' => $versions[$sourceId] ?? null, 'record' => $sources[$sourceId] ?? null];
+        foreach ($ids as $sourceId) {
+            $facts[$sourceId] = ['revision' => $versions[$sourceId] ?? null, 'record' => $sources[$sourceId] ?? null,
+                'provenance' => hadithReviewSourceProvenance($sourceId, $sources)];
+        }
+        $materialId = $review['sourceId'];
+        $materialProvenance = hadithReviewSourceProvenance($materialId, $sources);
         if ($operation === 'rights' && $decision === 'permitted') {
             if (!$target['current'] || in_array($row['status'], ['stale', 'rejected'], true)) {
                 throw new InvalidArgumentException('Review is no longer current and usable: ' . $id);
             }
-            $materialId = $review['sourceId'];
-            if (($origin === 'madar_original') !== ($materialId === null)) {
-                throw new InvalidArgumentException('Declare the proposed wording’s source on the review, or use original Madar authorship with citation references: ' . $id);
+            $accepted = $origin === 'madar_original'
+                ? in_array($materialProvenance, ['unattributed', 'first_party'], true) : $materialProvenance === 'third_party';
+            if (!$accepted) {
+                throw new InvalidArgumentException('The proposed wording’s source does not match the declared provenance: ' . $id);
             }
             if ($materialId !== null) {
                 $usage = $origin === 'third_party_adapted' ? 'adapted' : 'verbatim';
@@ -71,7 +87,7 @@ function hadithReviewBatchPlan(PDO $db, array $user, array $items, string $opera
             }
         }
         $plan[$id] = ['revision' => $revision, 'hadithRevision' => (int) (hadithItem($db, 'hadith', $row['hadith_id'])['revision'] ?? 0), 'review' => $review, 'status' => $row['status'],
-            'current' => $target['resolved']['value'] ?? null, 'sources' => $facts];
+            'current' => $target['resolved']['value'] ?? null, 'sources' => $facts, 'materialProvenance' => $materialProvenance];
     }
     return $plan;
 }
@@ -85,7 +101,7 @@ function hadithReviewBatchCommit(PDO $db, array $user, array $preview): void
         if (!hash_equals($hash, hadithHash($plan))) throw new InvalidArgumentException('Reviews, underlying content or source permissions changed; preview the selection again');
         foreach ($items as $id => $revision) {
             if ($op === 'rights') {
-                hadithReviewSetRights($db, $user, $id, $decision, $revision, $note, ['origin' => $origin,
+                hadithReviewSetRights($db, $user, $id, $decision, $revision, $note, ['origin' => $origin, 'materialProvenance' => $plan[$id]['materialProvenance'],
                     'sources' => array_map(static fn (array $source): ?int => $source['revision'], $plan[$id]['sources'])]);
             } else {
                 $result = hadithReviewTransition($db, $user, $id, $decision, $revision, $note);

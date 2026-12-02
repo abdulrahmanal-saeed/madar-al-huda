@@ -429,7 +429,7 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
     $groupId = array_key_exists('groupId', $item) ? $item['groupId'] : ($existing['group_id'] ?? null);
     if ($groupId !== null && !hadithId($groupId)) $errors[] = 'groupId: a lowercase id';
     // Rights are the owner's decision, made in the dashboard with a noted basis (hadithReviewSetRights). No create or update, from any channel,
-    // can grant "permitted" or lift "restricted"; wording that changes returns to pending.
+    // can grant "permitted" or lift "restricted"; wording changes invalidate a permission.
     $rights = array_key_exists('rightsStatus', $item) ? $item['rightsStatus'] : ($existing['rights_status'] ?? 'pending');
     $rightsExplicit = array_key_exists('rightsStatus', $item);
     if (!in_array($rights, HADITH_REVIEW_RIGHTS, true)) {
@@ -510,7 +510,7 @@ function hadithReviewNormalize(PDO $db, array $item, array $sources, string $cha
     if ($resolved['copies'] > 1) $warnings[] = 'this element has ' . $resolved['copies'] . ' identical copies in the list; the review is tied to the one at ' . $path . ' and is not confirmed if another copy appears';
     // A permitted decision holds only while what it rests on is unchanged: the wording, the source and its licence facts, the references,
     // the content it is about. Anything else, even an owner's own edit, sends it back to pending; only the owner's rights action grants it again.
-    if ($existing !== null && $record['rightsStatus'] !== 'pending' && ($existing['rights_basis'] !== null || $record['rightsStatus'] === 'permitted')) {
+    if ($existing !== null && $record['rightsStatus'] === 'permitted') {
         if (($existing['rights_basis'] ?? null) !== hadithReviewRightsBasis($record, $sources)) {
             $record['rightsStatus'] = 'pending';
             $warnings[] = 'what the permission rested on changed (wording, source, references or content), so the rights return to pending until the owner confirms them again';
@@ -607,7 +607,7 @@ function hadithReviewWrite(PDO $db, ?array $existing, array $record, string $act
 {
     $now = time();
     $hadithRevision = (int) (hadithItem($db, 'hadith', $record['hadithId'])['revision'] ?? 0);
-    $basis = $record['rightsStatus'] !== 'pending' ? ($existing['rights_basis'] ?? null) : null;
+    $basis = $record['rightsStatus'] === 'permitted' ? ($existing['rights_basis'] ?? null) : null;
     $params = [$record['hadithId'], $record['fieldPath'], $record['language'], $record['category'], $record['issueType'], $record['severity'], $record['originalExcerpt'],
         $record['originalHash'], $record['suggestedText']['ar'], $record['suggestedText']['en'], $record['reason']['ar'], $record['reason']['en'],
         hadithJson($record['references']), $record['sourceId'], $record['sourceRevision'], $record['groupId'],
@@ -1034,7 +1034,7 @@ function hadithReviewSetRights(PDO $db, array $user, string $id, string $rights,
             if (!in_array($row['status'], ['draft', 'in_review', 'needs_changes', 'approved', 'resolved'], true)) throw new InvalidArgumentException('Rights cannot be granted to a review that is ' . $row['status']);
             if (!hadithReviewTargetCurrent($db, $row)['current']) throw new InvalidArgumentException('The reviewed content changed: compare the review again before granting rights');
         }
-        $basis = ($rights === 'permitted' || ($rights === 'restricted' && $provenance !== [])) ? hadithReviewRightsBasis(hadithReviewAuthored($row), hadithSources($db)) : null;
+        $basis = $rights === 'permitted' ? hadithReviewRightsBasis(hadithReviewAuthored($row), hadithSources($db)) : null;
         if ($provenance === [] && $row['rights_status'] === $rights && ($rights !== 'permitted' || $row['rights_basis'] === $basis)) {
             return ['id' => $id, 'rightsStatus' => $rights, 'reviewRevision' => (int) $row['review_revision']];
         }
@@ -1053,7 +1053,7 @@ function hadithReviewSetRights(PDO $db, array $user, string $id, string $rights,
  */
 function hadithReviewRightsRevalidate(PDO $db, array $row, array $sources, string $actor, string $why): array
 {
-    if ($row['rights_status'] !== 'permitted' && $row['rights_basis'] === null) return $row;
+    if ($row['rights_status'] !== 'permitted') return $row;
     // A permission is for the content the review was about: if that is gone (a change nothing reported), it lapses too.
     if ($row['rights_basis'] === hadithReviewRightsBasis(hadithReviewAuthored($row), $sources) && hadithReviewTargetCurrent($db, $row)['current']) return $row;
     $revision = (int) $row['review_revision'] + 1;
@@ -1067,10 +1067,10 @@ function hadithReviewMarkStale(PDO $db, array $row, string $actor, ?int $hadithR
 {
     if (!in_array($row['status'], HADITH_REVIEW_LIVE, true)) return;
     $revision = (int) $row['review_revision'] + 1;
-    $withdrawn = $row['rights_status'] === 'permitted' || $row['rights_basis'] !== null;
+    $withdrawn = $row['rights_status'] === 'permitted';
     $db->prepare("UPDATE hadith_reviews SET status = 'stale', review_revision = ?, updated_at = ?, reviewed_at = NULL, reviewed_by = NULL, target_current = 0,
-        checked_revision = COALESCE(?, checked_revision), rights_status = CASE WHEN rights_status = 'permitted' OR rights_basis IS NOT NULL THEN 'pending' ELSE rights_status END,
-        rights_basis = CASE WHEN rights_status = 'permitted' OR rights_basis IS NOT NULL THEN NULL ELSE rights_basis END WHERE id = ?")->execute([$revision, time(), $hadithRevision, $row['id']]);
+        checked_revision = COALESCE(?, checked_revision), rights_status = CASE WHEN rights_status = 'permitted' THEN 'pending' ELSE rights_status END,
+        rights_basis = NULL WHERE id = ?")->execute([$revision, time(), $hadithRevision, $row['id']]);
     hadithReviewHistoryAdd($db, (string) $row['id'], $revision, 'stale', $actor, (string) $row['status'], 'stale',
         ['status' => $row['status'], 'rightsStatus' => $row['rights_status']], ['status' => 'stale', 'rightsStatus' => $withdrawn ? 'pending' : $row['rights_status']],
         'the reviewed content changed' . ($withdrawn ? '; the permission for the suggested wording is withdrawn' : ''));
@@ -1106,14 +1106,14 @@ function hadithReviewOnHadithSaved(PDO $db, string $hadithId, array $body, int $
             continue;
         }
         $historical = in_array($row['status'], ['resolved', 'rejected'], true);
-        if (!$current && $historical && ((int) $row['target_current'] === 1 || $row['rights_status'] === 'permitted' || $row['rights_basis'] !== null)) {
+        if (!$current && $historical && ((int) $row['target_current'] === 1 || $row['rights_status'] === 'permitted')) {
             // One change of the record, one revision: the review is kept as it was decided, marked as no longer about the current text, and a
             // permission it held (for the content that changed) is withdrawn.
             $next = (int) $row['review_revision'] + 1;
-            $withdrawn = $row['rights_status'] === 'permitted' || $row['rights_basis'] !== null;
+            $withdrawn = $row['rights_status'] === 'permitted';
             $db->prepare("UPDATE hadith_reviews SET target_current = 0, checked_revision = ?, review_revision = ?, updated_at = ?,
-                rights_status = CASE WHEN rights_status = 'permitted' OR rights_basis IS NOT NULL THEN 'pending' ELSE rights_status END,
-                rights_basis = CASE WHEN rights_status = 'permitted' OR rights_basis IS NOT NULL THEN NULL ELSE rights_basis END WHERE id = ?")->execute([$revision, $next, time(), $row['id']]);
+                rights_status = CASE WHEN rights_status = 'permitted' THEN 'pending' ELSE rights_status END,
+                rights_basis = NULL WHERE id = ?")->execute([$revision, $next, time(), $row['id']]);
             hadithReviewHistoryAdd($db, (string) $row['id'], $next, 'target_changed', 'system:stale-detector', (string) $row['status'], (string) $row['status'],
                 ['targetCurrent' => true, 'rightsStatus' => $row['rights_status']], ['targetCurrent' => false, 'rightsStatus' => $withdrawn ? 'pending' : $row['rights_status']],
                 'the content this review was about changed after it was decided; it no longer counts for the current text' . ($withdrawn ? '; the permission for the suggested wording is withdrawn' : ''));
@@ -1137,7 +1137,7 @@ function hadithReviewOnHadithSaved(PDO $db, string $hadithId, array $body, int $
 function hadithReviewOnSourceSaved(PDO $db, string $sourceId): void
 {
     if (!hadithReviewTablesReady($db)) return;
-    $q = $db->prepare("SELECT * FROM hadith_reviews WHERE (rights_status = 'permitted' OR rights_basis IS NOT NULL) AND (source_id = ? OR refs LIKE ?)");
+    $q = $db->prepare("SELECT * FROM hadith_reviews WHERE rights_status = 'permitted' AND (source_id = ? OR refs LIKE ?)");
     $q->execute([$sourceId, '%"sourceId":"' . $sourceId . '"%']);
     $rows = $q->fetchAll(PDO::FETCH_ASSOC);
     if ($rows === []) return;

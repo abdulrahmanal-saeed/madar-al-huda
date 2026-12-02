@@ -8,6 +8,7 @@ $wsBookId = is_string($_GET['book'] ?? null) && hadithId($_GET['book']) ? $_GET[
 $wsPage = max(1, min(100000, (int) (is_string($_GET['page'] ?? null) ? $_GET['page'] : 1)));
 $wsMode = in_array($_GET['view'] ?? '', ['draft', 'online', 'offline'], true) ? $_GET['view'] : '';
 $wsLang = ($_GET['lang'] ?? '') === 'en' ? 'en' : 'ar';
+$wsPublished = $wsMode === '' && ($_GET['scope'] ?? '') === 'published';
 $wsOwner = ($user['role'] ?? '') === 'owner';
 $wsLink = static fn (array $params = []): string => $hLink(['tab' => 'workspace'] + $params + ['book' => $wsBookId]);
 $wsState = ['pending' => 'قيد الانتظار', 'approved' => 'معتمد', 'changes_required' => 'يحتاج تعديلًا', 'outdated' => 'تغيّر أساس القرار'];
@@ -26,7 +27,7 @@ $wsPreview = $hadithWorkspacePreview ?? null;
 <?php
 if ($wsBookId === '') return;
 try {
-    $ws = hadithWorkspaceBook($db, $wsBookId, ($wsPage - 1) * HADITH_WORKSPACE_PAGE);
+    $ws = hadithWorkspaceBook($db, $wsBookId, ($wsPage - 1) * HADITH_WORKSPACE_PAGE, $wsPublished);
 } catch (InvalidArgumentException $error) {
     echo '<p class="notice error">' . e($error->getMessage()) . '</p>';
     return;
@@ -38,7 +39,7 @@ $wsOfflineRecords = array_column($wsOffline['hadiths'] ?? [], null, 'stableId');
 $wsOnline = $wsMode === 'online'
     ? hadithFeedEntries($db, $wsBookId, null, ($wsPage - 1) * HADITH_WORKSPACE_PAGE, HADITH_WORKSPACE_PAGE) : null;
 $wsDeliveryEntries = $wsMode === 'offline' ? ($wsOffline['entries'] ?? []) : ($wsOnline['entries'] ?? []);
-$wsCount = $ws['coverage']['hadiths']['total'];
+$wsCount = $wsPublished ? (int) $ws['delivery']['published'] : $ws['coverage']['hadiths']['total'];
 if ($wsMode === 'online') $wsCount = $wsOnline['total'] ?? 0;
 if ($wsMode === 'offline') {
     $wsCount = count($wsDeliveryEntries);
@@ -55,6 +56,7 @@ if (in_array($wsMode, ['online', 'offline'], true)) {
   <h2><?= e($title($ws['book'])) ?></h2>
   <p>
     <a class="button quiet" href="<?= e($wsLink()) ?>">حالة الجاهزية</a>
+    <a class="button quiet" href="<?= e($wsLink(['scope' => 'published'])) ?>">اعتماد الإصدارات المنشورة</a>
     <a class="button quiet" href="<?= e($hLink(['tab' => 'reviews', 'book' => $wsBookId])) ?>">المراجعات الخاصة والحقوق</a>
     <?php foreach (['draft' => 'معاينة المسودة', 'online' => 'القراءة المنشورة', 'offline' => 'الحزمة المتاحة'] as $mode => $label): ?>
       <a class="button quiet" href="<?= e($wsLink(['view' => $mode, 'lang' => $wsLang])) ?>"><?= e($label) ?></a>
@@ -100,9 +102,24 @@ if (in_array($wsMode, ['online', 'offline'], true)) {
   <p>الأحاديث <bdi><?= e($ws['coverage']['hadiths']['total']) ?></bdi> · حقول مفحوصة <bdi><?= e($ws['coverage']['inspection']['fieldsInspected']) ?></bdi>
     · أحاديث عليها ملاحظات <bdi><?= e($ws['coverage']['hadiths']['withReviews']) ?></bdi>
     · حقوق اقتراحات معلّقة <bdi><?= e($ws['coverage']['observations']['rightsPending']) ?></bdi></p>
-  <h3>الجاهزية في الصفحة الحالية</h3>
-  <?php foreach (['prepared' => 'أُعدّت واعتمدت للتحرير', ...$wsAxes, 'structured' => 'تتضمن إضافات منظّمة',
-      'relationshipBlocks' => 'علاقات عليها عوائق', 'eligible' => 'إصدارات مؤهلة', 'published' => 'أحاديث لها إصدار منشور'] as $key => $label): ?>
+  <p>أحاديث منشورة <bdi><?= e($ws['delivery']['published']) ?></bdi>
+    · متاحة في القارئ الآن <bdi><?= e($ws['delivery']['readable']) ?></bdi></p>
+  <?php if ($wsOwner && !$wsPublished): ?>
+    <details><summary>متطلبات اكتمال هذا الكتاب</summary>
+      <form method="post"><?php controls('hadith_workspace_policy', (int) $bookItem['revision']); ?>
+        <input type="hidden" name="book" value="<?= e($wsBookId) ?>">
+        <input type="hidden" name="policy_event" value="<?= e($ws['policy']['event']) ?>">
+        <label>المتطلبات <textarea dir="ltr" name="policy" rows="12" required><?= e($pretty($ws['policy']['rules'])) ?></textarea></label>
+        <label>سبب تعديل المتطلبات <input name="note" maxlength="1000" required></label>
+        <label><input type="checkbox" name="hadith_confirm" value="yes" required> أؤكد تطبيق المتطلبات على قرارات النشر القادمة</label>
+        <button>حفظ المتطلبات</button>
+      </form>
+    </details>
+  <?php endif; ?>
+  <h3><?= $wsPublished ? 'الإصدارات المنشورة في الصفحة الحالية' : 'الجاهزية في الصفحة الحالية' ?></h3>
+  <?php if ($wsPublished): ?><p>طلب تعديل على اعتماد علمي أو لغوي لهذا الإصدار يوقف إتاحته في القارئ والحزم حتى تسجيل اعتماد جديد.</p><?php endif; ?>
+  <?php foreach (['prepared' => 'تستوفي متطلبات الإعداد', 'reviewed' => 'مراجعة علمية ولغوية مكتملة', ...$wsAxes, 'structured' => 'تتضمن إضافات منظّمة',
+      'readerStructured' => 'إضافاتها متاحة في القارئ', 'relationshipBlocks' => 'علاقات عليها عوائق', 'eligible' => 'إصدارات مؤهلة', 'published' => 'أحاديث لها إصدار منشور'] as $key => $label): ?>
     <div class="row"><span><?= e($label) ?></span><strong><bdi><?= e($ws['totals'][$key]) ?></bdi></strong></div>
   <?php endforeach; ?>
   <?php if ($canReview && $wsRows !== []): ?>
@@ -162,10 +179,11 @@ if (in_array($wsMode, ['online', 'offline'], true)) {
       <?php endif; ?>
   <?php else:
       $decisionIds = array_column($row['decisions'], 'event');
-      $selector = implode('|', [$id, $revision, $item['content_hash'], ...$decisionIds, $row['decisions']['rights']['basis']]); ?>
+      $selector = implode('|', [$id, $revision, $item['content_hash'], ...$decisionIds, $row['decisions']['rights']['basis'], $wsPublished ? 'published' : 'latest']); ?>
     <?php if ($canReview): ?><label><input type="checkbox" form="hadith-workspace-decision" name="workspace_items[]" value="<?= e($selector) ?>"> تحديد الإصدار <bdi>r<?= e($revision) ?></bdi></label><?php endif; ?>
-    <p><bdi><?= e($item['status']) ?></bdi> · <?= $row['eligible'] ? 'مؤهل' : 'بانتظار استيفاء الشروط' ?>
-      · الإصدار المنشور <bdi><?= e($item['published_revision'] ?? '—') ?></bdi>
+    <p><?php if (!$wsPublished): ?><bdi><?= e($item['status']) ?></bdi> · <?= $row['eligible'] ? 'مؤهل للنشر' : 'بانتظار استيفاء الشروط' ?> · <?php endif; ?>
+      الإصدار المنشور <bdi><?= e($item['published_in_book'] ?? '—') ?></bdi>
+      <?= $row['readable'] ? ' · متاح في القارئ' : ' · غير متاح في القارئ' ?>
       · <?= $row['managed'] ? 'الاعتمادات الثلاثة مطلوبة' : 'مسار النشر المعتاد' ?></p>
     <p><?php foreach ($wsAxes as $axis => $label): ?><?= e($label . ' · ' . $wsState[$row['decisions'][$axis]['state']]) ?> · <?php endforeach; ?></p>
     <p><a href="<?= e($hLink(['tab' => 'reviews', 'book' => $wsBookId, 'hadith' => $id])) ?>">المراجعات والمقترحات (<?= e($row['entryReviews']['total']) ?>)</a>
@@ -178,13 +196,41 @@ if (in_array($wsMode, ['online', 'offline'], true)) {
       <p>حقوق المقترحات <bdi><?= e($pretty($row['entryReviews']['rightsStatus'])) ?></bdi></p>
       <p>الإضافات المحفوظة <bdi><?= e($pretty($row['structured'])) ?></bdi></p>
     </details>
+    <details<?= $row['completeness']['blocking'] !== [] && !$wsPublished ? ' open' : '' ?>>
+      <summary>اكتمال إعداد المحتوى</summary>
+      <p dir="ltr"><?= e($pretty($row['completeness']['counts'])) ?></p>
+      <?php if ($row['readerStructured'] !== []): ?>
+        <p>الإضافات المتاحة للقارئ <bdi><?= e(implode(' · ', array_keys($row['readerStructured']))) ?></bdi></p>
+      <?php endif; ?>
+      <?php if ($row['completeness']['missing'] !== []): ?>
+        <?php if ($canReview && !$wsPublished): ?>
+          <form method="post"><?php controls('hadith_workspace_exception', $revision); ?>
+            <input type="hidden" name="book" value="<?= e($wsBookId) ?>">
+            <input type="hidden" name="id" value="<?= e($id) ?>">
+            <input type="hidden" name="completeness_basis" value="<?= e($row['completeness']['basis']) ?>">
+        <?php endif; ?>
+        <?php foreach ($row['completeness']['missing'] as $requirement => $gap): ?>
+          <?php $exception = $row['completeness']['exceptions'][$requirement] ?? null; ?>
+          <label><?php if ($canReview && !$wsPublished): ?><input type="checkbox" name="exception_fields[]" value="<?= e($requirement) ?>"><?php endif; ?>
+            <bdi><?= e($requirement . ' · ' . (is_string($gap) ? $gap : $pretty($gap))) ?></bdi>
+            <?= $exception === null ? '' : ' · استثناء موثّق ' . e($exception) ?></label>
+        <?php endforeach; ?>
+        <?php if ($canReview && !$wsPublished): ?>
+            <label>القرار <select name="exception_decision"><option value="allow">تسجيل استثناء</option><option value="withdraw">سحب استثناء</option></select></label>
+            <label>سبب الاستثناء أو سحبه <textarea name="note" maxlength="1000" rows="2" required></textarea></label>
+            <label><input type="checkbox" name="hadith_confirm" value="yes" required> أؤكّد القرار للإصدار المعروض</label>
+            <button>حفظ قرار الاكتمال</button>
+          </form>
+        <?php endif; ?>
+      <?php endif; ?>
+    </details>
     <details<?= $row['issues'] !== [] ? ' open' : '' ?>>
       <summary>المسائل الجوهرية المفتوحة (<?= e(count($row['issues'])) ?>)</summary>
       <?php foreach ($row['issues'] as $issue): ?>
         <p><a href="<?= e($hLink(['tab' => 'reviews', 'book' => $wsBookId, 'hadith' => $id, 'review' => $issue['id']])) ?>"><bdi><?= e($issue['field_path']) ?></bdi></a>
           · <?= e(hadithReviewSeverityLabel($issue['severity'])) ?> · <bdi><?= e($issue['issue_type']) ?></bdi></p>
       <?php endforeach; ?>
-      <?php if (!$row['materialReady'] && $canReview): ?>
+      <?php if (!$row['materialReady'] && $canReview && !$wsPublished): ?>
         <form method="post"><?php controls('hadith_editorial_ready', $revision); ?>
           <input name="id" type="hidden" value="<?= e($id) ?>"><input name="issues_hash" type="hidden" value="<?= e(hadithEditorialReadinessHash($row['issues'])) ?>">
           <label>القرار الموثق بشأن المسائل في هذا الإصدار <input name="note" maxlength="900" required></label>
@@ -214,5 +260,5 @@ if (in_array($wsMode, ['online', 'offline'], true)) {
   <?php endif; ?>
 </section>
 <?php endforeach; ?>
-<?php if ($wsPage > 1): ?><a class="button quiet" href="<?= e($wsLink(['page' => $wsPage - 1, 'view' => $wsMode, 'lang' => $wsLang])) ?>">السابق</a><?php endif; ?>
-<?php if ($wsPage * HADITH_WORKSPACE_PAGE < $wsCount): ?><a class="button quiet" href="<?= e($wsLink(['page' => $wsPage + 1, 'view' => $wsMode, 'lang' => $wsLang])) ?>">التالي</a><?php endif; ?>
+<?php if ($wsPage > 1): ?><a class="button quiet" href="<?= e($wsLink(['page' => $wsPage - 1, 'view' => $wsMode, 'lang' => $wsLang, 'scope' => $wsPublished ? 'published' : 'latest'])) ?>">السابق</a><?php endif; ?>
+<?php if ($wsPage * HADITH_WORKSPACE_PAGE < $wsCount): ?><a class="button quiet" href="<?= e($wsLink(['page' => $wsPage + 1, 'view' => $wsMode, 'lang' => $wsLang, 'scope' => $wsPublished ? 'published' : 'latest'])) ?>">التالي</a><?php endif; ?>

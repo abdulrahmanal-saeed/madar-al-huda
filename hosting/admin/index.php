@@ -535,7 +535,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($section === 'hadith_editor') {
                 // Stay on the same tab and record after an action.
-                foreach (['tab', 'id', 'chapter', 'status', 'book', 'q', 'page', 'after', 'hadith', 'number', 'category', 'language', 'issue', 'severity', 'rights', 'group', 'source', 'review'] as $keepKey) {
+                foreach (['tab', 'id', 'chapter', 'status', 'book', 'q', 'page', 'after', 'hadith', 'number', 'category', 'language', 'issue', 'severity', 'rights', 'group', 'source', 'review', 'scope'] as $keepKey) {
                     if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
                         $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
                     }

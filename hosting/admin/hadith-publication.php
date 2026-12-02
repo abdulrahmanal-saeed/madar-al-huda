@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/hadith-completeness.php';
 
 const HADITH_EDITORIAL_PILOT_BOOK = 'forty-hadith-shah-waliullah';
 const HADITH_EDITORIAL_DECISIONS = ['scholarly', 'language', 'rights'];
@@ -82,6 +83,26 @@ function hadithPublicationDecision(PDO $db, string $id, int $revision, string $a
     return ['state' => $decision['basis'] === $basis ? $decision['decision'] : 'outdated', 'event' => (int) $event['id']];
 }
 
+/** Resolve the exact selected revision while preserving the distinction between the two item pointers. */
+function hadithPublicationSelection(PDO $db, string $bookId, string $id, array $selection): array
+{
+    $item = hadithItem($db, 'hadith', $id);
+    $revision = $selection['revision'];
+    $pointer = match ($selection['target'] ?? 'latest') {
+        'latest' => 'revision',
+        'published' => 'published_revision',
+        default => throw new InvalidArgumentException('Invalid revision target'),
+    };
+    if ($item === null || (int) $item[$pointer] !== $revision || $revision < 1) {
+        throw new InvalidArgumentException('Hadith revision changed: ' . $id);
+    }
+    $body = hadithRevisionBody($db, 'hadith', $id, $revision);
+    if ($body === null || !in_array($bookId, array_column($body['entries'], 'bookId'), true)) {
+        throw new InvalidArgumentException('Hadith is outside this book: ' . $id);
+    }
+    return [['revision' => $revision, 'content_hash' => hadithHash($body)] + $item, $body];
+}
+
 function hadithPublicationRecordDecisions(PDO $db, array $user, string $bookId, array $selection, string $axis, string $decision, string $note): void
 {
     if (!in_array($axis, HADITH_EDITORIAL_DECISIONS, true) || !in_array($decision, ['approved', 'changes_required'], true)
@@ -92,14 +113,11 @@ function hadithPublicationRecordDecisions(PDO $db, array $user, string $bookId, 
     hadithTx($db, static function () use ($db, $user, $bookId, $selection, $axis, $decision, $note): void {
         $sources = $axis === 'rights' ? hadithSources($db) : [];
         $versions = $axis === 'rights' ? hadithPublicationSourceVersions($db) : [];
+        $publishedSelections = [];
         foreach ($selection as $id => $selectionRow) {
-            $item = hadithItem($db, 'hadith', $id);
+            [$item, $body] = hadithPublicationSelection($db, $bookId, $id, $selectionRow);
             $revision = $selectionRow['revision'];
-            if ($item === null || (int) $item['revision'] !== $revision) throw new InvalidArgumentException('Hadith revision changed: ' . $id);
-            $body = hadithRevisionBody($db, 'hadith', $id, $revision);
-            if ($body === null || !in_array($bookId, array_column($body['entries'], 'bookId'), true)) {
-                throw new InvalidArgumentException('Hadith is outside this book: ' . $id);
-            }
+            if ($revision === (int) $item['published_revision']) $publishedSelections[$id] = $revision;
             $basis = $axis === 'rights' ? hadithPublicationRightsBasis($body, $versions) : $item['content_hash'];
             if (!hash_equals($basis, $selectionRow['basis'])) throw new InvalidArgumentException('Content or sources changed: ' . $id);
             $current = hadithPublicationDecision($db, $id, $revision, $axis, $basis);
@@ -111,7 +129,12 @@ function hadithPublicationRecordDecisions(PDO $db, array $user, string $bookId, 
             if ($axis === 'rights') $audit['sourceRevisions'] = array_intersect_key($versions, array_flip(hadithRecordSourceIds($body)));
             hadithEvent($db, 'hadith', $id, $revision, 'editorial_' . $axis, hadithActor($user), hadithJson($audit));
         }
-        if ($axis === 'rights' && $db->query("SELECT 1 FROM sqlite_master WHERE name = 'hadith_feed_meta'")->fetchColumn()) {
+        if ($publishedSelections !== [] && $db->query("SELECT 1 FROM sqlite_master WHERE name = 'hadith_feed_meta'")->fetchColumn()) {
+            if ($decision === 'changes_required') {
+                // Remove affected rows from public reads in the same transaction as the withdrawal.
+                $hide = $db->prepare('UPDATE hadith_published_index SET eligible = 0 WHERE stable_id = ? AND revision = ?');
+                foreach ($publishedSelections as $id => $revision) $hide->execute([$id, $revision]);
+            }
             $db->exec("DELETE FROM hadith_feed_meta WHERE k = 'rights'");
         }
     });
@@ -128,8 +151,15 @@ function hadithPublicationDecisions(PDO $db, array $item, array $body, array $ve
     return $result;
 }
 
-/** Published legacy snapshots keep their existing release rules. Managed releases are rechecked against current rights. */
-function hadithPublicationReleaseRights(PDO $db, string $id, int $revision, array $body, array $versions): bool
+/** For revisions carrying a managed release event, return the manifest withdrawal reason, or null when cleared. */
+function hadithPublicationReleaseBlock(PDO $db, string $id, int $revision, array $body, array $versions): ?string
 {
-    return hadithPublicationDecision($db, $id, $revision, 'rights', hadithPublicationRightsBasis($body, $versions))['state'] === 'approved';
+    if (hadithPublicationDecision($db, $id, $revision, 'rights', hadithPublicationRightsBasis($body, $versions))['state'] !== 'approved') {
+        return 'rights_changed';
+    }
+    $contentHash = hadithHash($body);
+    foreach (['scholarly', 'language'] as $axis) {
+        if (hadithPublicationDecision($db, $id, $revision, $axis, $contentHash)['state'] !== 'approved') return 'editorial_clearance_changed';
+    }
+    return null;
 }

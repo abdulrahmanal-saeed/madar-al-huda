@@ -653,7 +653,9 @@ void main() {
         final m = manager();
         await m.installBundled(assets);
         expect(await content.hadithCountOf(_id), 42);
-        await m.applyWithdrawals(manifest());
+        await m.applyWithdrawals(
+          manifest(reason: 'editorial_clearance_changed'),
+        );
         expect(await content.installed(_id), isNull);
         await m.installBundled(assets);
         expect(
@@ -662,7 +664,13 @@ void main() {
           reason: 'withdrawn stays withdrawn until the server lists it again',
         );
         await m.applyWithdrawals(
-          manifest(listed: true, listedVersion: '1.0.0'),
+          manifest(
+            listed: true,
+            listedVersion: '1.0.0',
+            withdrawnToo: true,
+            withdrawnVersion: '1.0.1',
+            reason: 'editorial_clearance_changed',
+          ),
         );
         await m.installBundled(assets);
         expect(await content.hadithCountOf(_id), 42);

@@ -117,6 +117,14 @@ $decision($hadithId, 'language', $reviewer);
 hreject(fn () => $decision($hadithId, 'rights', $reviewer), 'role');
 hreject(fn () => hadithTransition($db, $reviewer, 'hadith', $hadithId, 'publish', 2), 'rights approval');
 $decision($hadithId, 'rights', $owner);
+hreject(fn () => hadithTransition($db, $reviewer, 'hadith', $hadithId, 'publish', 2), 'Editorial completeness');
+$check = hadithWorkspaceBook($db, $book, 0)['rows'][$hadithId]['completeness'];
+hcheck(array_keys($check['blocking']) === ['benefits', 'glossary', 'warning:translation_discrepancy'], 'missing bilingual benefit, glossary and necessary warning block publication');
+hreject(fn () => hadithCompletenessRecordException($db, $editor, $book, $hadithId, 2, $check['basis'], ['benefits'], true, 'Fixture reason'), 'role');
+hadithCompletenessRecordException($db, $reviewer, $book, $hadithId, 2, $check['basis'], array_keys($check['blocking']), true, 'Fixture scholarly rationale for each listed omission');
+hadithCompletenessRecordException($db, $reviewer, $book, $hadithId, 2, $check['basis'], ['glossary'], false, 'Fixture reconsideration');
+hreject(fn () => hadithTransition($db, $reviewer, 'hadith', $hadithId, 'publish', 2), 'glossary');
+hadithCompletenessRecordException($db, $reviewer, $book, $hadithId, 2, $check['basis'], ['glossary'], true, 'Fixture glossary exception reviewed again');
 hcheck(hadithWorkspaceBook($db, $book, 0)['totals']['eligible'] === 1 && hadithFeedRecord($db, $hadithId) === null, 'eligibility precedes public delivery');
 hadithTransition($db, $reviewer, 'hadith', $hadithId, 'publish', 2);
 $online = hadithFeedRecord($db, $hadithId)['hadiths'][0];
@@ -187,3 +195,5 @@ foreach (['online', 'offline'] as $view) {
 restore_error_handler();
 
 echo "Hadith Phase 06 workflow checks passed\n";
+
+require __DIR__ . '/hadith_phase06_collection.php';

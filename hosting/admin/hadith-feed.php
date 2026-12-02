@@ -117,15 +117,16 @@ function hadithFeedPreview(string $text): string
 }
 
 /** A fingerprint of every source's redistribution right: when it changes, eligibility is worked out again. */
-function hadithFeedRightsSignature(PDO $db): string
+function hadithFeedRightsSignature(array $sourceVersions): string
 {
-    return hadithHash(hadithPublicationSourceVersions($db));
+    // An earlier build cached eligibility using only rights clearance.
+    return hadithHash(['release-approvals-v1', $sourceVersions]);
 }
 
 /**
- * Brings the published index in step with the published revisions and the sources' current rights: rows for hadiths that are no longer
+ * Brings the published index in step with the published revisions, clearance decisions and source rights: rows for hadiths that are no longer
  * published are removed, new or changed ones are read, and `eligible` (every source the hadith relies on allows redistribution) is refreshed
- * for all rows when any source's right changed. Every public feed reads only eligible rows. Works in batches until nothing is left
+ * for all rows when a published clearance or a source licence changes. Every public feed reads only eligible rows. Works in batches until nothing is left
  * (at most [$maxBatches] per call) and returns how many are still to do.
  */
 function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $maxBatches = 200): int
@@ -135,7 +136,7 @@ function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $
         WHERE i.kind = 'hadith' AND i.published_revision IS NOT NULL AND (p.stable_id IS NULL OR p.revision <> i.published_revision)")->fetchColumn();
     $gone = static fn (): int => (int) $db->query("SELECT COUNT(*) FROM hadith_published_index p LEFT JOIN hadith_items i ON i.kind = 'hadith' AND i.id = p.stable_id
         WHERE i.id IS NULL OR i.published_revision IS NULL")->fetchColumn();
-    $signature = hadithFeedRightsSignature($db);
+    $signature = hadithFeedRightsSignature(hadithPublicationSourceVersions($db));
     $meta = $db->query("SELECT v FROM hadith_feed_meta WHERE k = 'rights'")->fetchColumn();
     if ($pending() === 0 && $gone() === 0 && $meta === $signature) return 0;
     $remaining = 0;
@@ -143,14 +144,14 @@ function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $
         $remaining = hadithTx($db, function () use ($db, $limit, $pending): int {
             $sources = hadithSources($db);
             $versions = hadithPublicationSourceVersions($db);
-            $signature = hadithHash($versions);
+            $signature = hadithFeedRightsSignature($versions);
             $released = $db->query("SELECT e.item_id, e.revision FROM hadith_events e JOIN hadith_items i
                 ON i.kind = 'hadith' AND i.id = e.item_id AND i.published_revision = e.revision
                 WHERE e.kind = 'hadith' AND e.event = 'editorial_release'")->fetchAll(PDO::FETCH_KEY_PAIR);
             $releaseAllowed = static function (string $id, int $revision, ?array $body = null) use ($db, $released, $versions): bool {
                 if (!isset($released[$id])) return true;
                 $body ??= hadithRevisionBody($db, 'hadith', $id, $revision);
-                return $body !== null && hadithPublicationReleaseRights($db, $id, $revision, $body, $versions);
+                return $body !== null && hadithPublicationReleaseBlock($db, $id, $revision, $body, $versions) === null;
             };
             $allowed = static function (array $ids) use ($sources): bool {
                 foreach ($ids as $id) if (($sources[$id]['redistribution'] ?? 'unknown') !== 'allowed') return false;

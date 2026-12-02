@@ -94,7 +94,11 @@ $rvPaths = ['title.ar', 'title.en', 'text.ar', 'text.en', 'narrator.ar', 'narrat
     <?php foreach ($review['references'] as $reference): ?>
       <p><bdi><?= e(($reference['sourceId'] ?? '—') . ' · ' . $reference['title'] . ' · ' . $reference['locator'] . ' · ' . $reference['url']) ?></bdi></p>
     <?php endforeach; ?>
-    <?php foreach ($entry['sources'] as $sourceId => $facts) hadithWorkspaceSourceFacts($sourceId, $facts['record']); ?>
+    <p>تصنيف مصدر الاقتراح <bdi><?= e($entry['materialProvenance']) ?></bdi></p>
+    <?php foreach ($entry['sources'] as $sourceId => $facts): ?>
+      <p><bdi><?= e($facts['provenance']) ?></bdi></p>
+      <?php hadithWorkspaceSourceFacts($sourceId, $facts['record']); ?>
+    <?php endforeach; ?>
   <?php endforeach; ?>
   <form method="post"><?php controls('hadith_review_batch_commit'); ?>
     <input type="hidden" name="review_token" value="<?= e($rvBatch['token']) ?>">

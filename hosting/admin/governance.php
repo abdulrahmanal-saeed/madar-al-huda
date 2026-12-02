@@ -89,6 +89,8 @@ const ACTION_ROLES = [
     'hadith_workspace_preview' => ['owner', 'reviewer'],
     'hadith_workspace_commit' => ['owner', 'reviewer'],
     'hadith_workspace_enroll' => ['owner'],
+    'hadith_workspace_policy' => ['owner'],
+    'hadith_workspace_exception' => ['owner', 'reviewer'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -151,6 +153,7 @@ const AUDIT_ACTIONS = [
     'hadith_review_changes' => 'طلب تعديل مراجعة تحريرية', 'hadith_review_reject' => 'رفض مراجعة تحريرية', 'hadith_review_resolve' => 'إنهاء معالجة مراجعة تحريرية',
     'hadith_review_reopen' => 'إعادة فتح مراجعة تحريرية', 'hadith_review_batch_preview' => 'معاينة قرارات مراجعات تحريرية', 'hadith_review_batch_commit' => 'تسجيل قرارات مراجعات تحريرية',
     'hadith_workspace_commit' => 'اعتماد إصدارات تحريرية', 'hadith_workspace_enroll' => 'تفعيل مسار اعتماد الكتاب',
+    'hadith_workspace_policy' => 'تعديل متطلبات اكتمال الكتاب', 'hadith_workspace_exception' => 'تسجيل استثناء من متطلبات الاكتمال',
 ];
 
 /** What the audit line says about a request, without secrets. */

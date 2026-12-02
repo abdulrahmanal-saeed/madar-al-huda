@@ -100,6 +100,19 @@ function hadithAdminChange(PDO $db, array $user, string $action): string
     };
     $revision = static fn (): int => integer(field('revision') === '' ? '0' : field('revision'), 0, PHP_INT_MAX);
     switch ($action) {
+        case 'hadith_workspace_policy':
+            $needConfirm();
+            hadithCompletenessRecordPolicy($db, $user, field('book'), $revision(), integer(field('policy_event'), 0, PHP_INT_MAX),
+                hadithAdminJson(field('policy')), field('note'));
+            return 'حُفظت متطلبات اكتمال الكتاب.';
+        case 'hadith_workspace_exception':
+            $needConfirm();
+            $fields = $_POST['exception_fields'] ?? [];
+            $action = field('exception_decision');
+            if (!is_array($fields) || !in_array($action, ['allow', 'withdraw'], true)) throw new InvalidArgumentException('Invalid exception decision');
+            hadithCompletenessRecordException($db, $user, field('book'), field('id'), $revision(), field('completeness_basis'),
+                $fields, $action === 'allow', field('note'));
+            return 'سُجّل قرار الاستثناء للإصدار.';
         case 'hadith_workspace_enroll':
             $needConfirm();
             hadithPublicationEnroll($db, $user, field('book'), $revision());

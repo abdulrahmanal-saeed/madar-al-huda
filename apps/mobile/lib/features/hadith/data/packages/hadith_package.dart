@@ -190,8 +190,8 @@ final class HadithManifestEntry {
 
 /// A package the server no longer lets users keep: its book is no longer
 /// published or visible, a hadith in it was unpublished, or a source stopped
-/// allowing redistribution. [reason] is `book_unavailable`, `hadith_withdrawn`
-/// or `rights_changed`.
+/// allowing redistribution. [reason] is `book_unavailable`, `hadith_withdrawn`,
+/// `rights_changed`, `editorial_clearance_changed` or `relationship_withdrawn`.
 final class HadithWithdrawal {
   const HadithWithdrawal({
     required this.id,
