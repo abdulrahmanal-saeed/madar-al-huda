@@ -223,6 +223,9 @@ Future<HadithLocal> openHadithLocal({
     manifestUrl: manifestUrl ?? hadithManifestUrl,
   );
   if (content.rebuilt) await packages.rebuildFromStoredFiles();
+  // A package that installed with no hadiths (built by an earlier server)
+  // is removed, so the book is offered for download again.
+  await packages.purgeEmptyInstalled();
   await user.syncLegacyFavorites(HadithFavorites.parse(legacyFavorites));
   return HadithLocal(content: content, user: user, packages: packages);
 }

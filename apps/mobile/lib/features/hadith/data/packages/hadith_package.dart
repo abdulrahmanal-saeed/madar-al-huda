@@ -12,11 +12,40 @@ import '../../domain/quran_verse_counts.dart';
 
 const hadithPackageSchemaVersion = 1;
 
+/// What went wrong with a package, so the screens can say it in the user's
+/// language (the exception's own message is for logs and developers).
+enum HadithPackageProblem {
+  /// The package has no hadiths: nothing to read, so nothing is installed.
+  empty,
+
+  /// The downloaded file is not the one the server listed (size or SHA-256).
+  checksum,
+
+  /// The download stopped before the end; it resumes next time.
+  incomplete,
+
+  /// The file is not a readable package, or breaks a rule of the format.
+  invalid,
+
+  /// The package needs a newer app.
+  unsupported,
+
+  /// The file is not the package (id, version or counts) the list promised.
+  mismatch,
+
+  /// Only a part of the book arrived or the update needs another version.
+  base,
+}
+
 /// Thrown when a package or manifest breaks a rule. The message names the
 /// first problem found; the installed data is left untouched.
 final class HadithPackageException implements Exception {
-  const HadithPackageException(this.message);
+  const HadithPackageException(
+    this.message, {
+    this.problem = HadithPackageProblem.invalid,
+  });
   final String message;
+  final HadithPackageProblem problem;
   @override
   String toString() => 'HadithPackageException: $message';
 }
@@ -26,8 +55,12 @@ final _stableId = RegExp(r'^[a-z][a-z0-9]{1,15}:[A-Za-z0-9_.-]{1,64}$');
 final _localId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$');
 final _version = RegExp(r'^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$');
 final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+final _relationshipId = RegExp(r'^rel-[a-f0-9]{24}$');
 
-Never _fail(String message) => throw HadithPackageException(message);
+Never _fail(
+  String message, [
+  HadithPackageProblem problem = HadithPackageProblem.invalid,
+]) => throw HadithPackageException(message, problem: problem);
 
 Map<String, Object?> _map(Object? value, String where) =>
     value is Map ? value.cast<String, Object?>() : _fail('$where: object');
@@ -118,6 +151,8 @@ final class HadithManifestEntry {
     this.baseVersion,
     this.minSchema = hadithPackageSchemaVersion,
     this.hadithCount = 0,
+    this.entryCount = 0,
+    this.chapterCount = 0,
   });
 
   final String id;
@@ -130,7 +165,12 @@ final class HadithManifestEntry {
   final String sha256;
   final Uri url;
   final int minSchema;
+
+  /// Hadiths the package really holds, counted by the server from the file.
+  /// 0 when an older server did not say.
   final int hadithCount;
+  final int entryCount;
+  final int chapterCount;
   final LocalizedText title;
 
   bool get isDelta => kind == 'delta';
@@ -173,6 +213,13 @@ final class HadithManifest {
       }
       final bytes = _int(row['bytes'], '$where.bytes');
       if (bytes <= 0 || bytes > maxPackageBytes) _fail('$where.bytes: range');
+      // A package the server itself counts as empty is never offered: it
+      // would install a book with nothing to read.
+      if (kind != 'delta' &&
+          row.containsKey('hadithCount') &&
+          _int(row['hadithCount'], '$where.hadithCount') < 1) {
+        continue;
+      }
       final sha = _string(row['sha256'], '$where.sha256', required: true);
       if (!_sha256.hasMatch(sha)) _fail('$where.sha256: invalid');
       final url = base.resolve(
@@ -192,6 +239,8 @@ final class HadithManifest {
           url: url,
           minSchema: _int(row['minSchema'], '$where.minSchema', fallback: 1),
           hadithCount: _int(row['hadithCount'], '$where.hadithCount'),
+          entryCount: _int(row['entryCount'], '$where.entryCount'),
+          chapterCount: _int(row['chapterCount'], '$where.chapterCount'),
           title: _text(row['titles'], '$where.titles'),
         ),
       );
@@ -212,6 +261,7 @@ final class HadithPackage {
     required this.topics,
     required this.hadiths,
     required this.entries,
+    this.relationships = const [],
     this.kind = 'full',
     this.baseVersion,
     this.deletes = const HadithPackageDeletes(),
@@ -231,6 +281,9 @@ final class HadithPackage {
   /// topic links. Entries are in [entries].
   final List<HadithRecord> hadiths;
   final List<HadithEntry> entries;
+
+  /// Approved, published links from these hadiths to other content.
+  final List<HadithRelationship> relationships;
   final HadithPackageDeletes deletes;
 
   bool get isDelta => kind == 'delta';
@@ -241,7 +294,10 @@ final class HadithPackage {
     final schema = root['schemaVersion'];
     if (schema is! int || schema < 1) _fail('schemaVersion: invalid');
     if (schema > hadithPackageSchemaVersion) {
-      _fail('schemaVersion $schema is newer than this app supports');
+      _fail(
+        'schemaVersion $schema is newer than this app supports',
+        HadithPackageProblem.unsupported,
+      );
     }
     if (root['kind'] != 'hadith_package') _fail('kind: not a hadith package');
     final info = _map(root['package'], 'package');
@@ -501,6 +557,56 @@ final class HadithPackage {
       entries[entry.id] = entry;
     }
 
+    final relationships = <String, HadithRelationship>{};
+    for (final (i, row) in _list(
+      root['relationships'],
+      'relationships',
+    ).indexed) {
+      final where = 'relationships[$i]';
+      final relId = _string(row['id'], '$where.id', required: true);
+      if (!_relationshipId.hasMatch(relId)) _fail('$where.id: invalid');
+      if (relationships.containsKey(relId)) _fail('$where.id: duplicate');
+      final hadithId = _string(
+        row['hadithId'],
+        '$where.hadithId',
+        required: true,
+      );
+      if (kind != 'delta' && !hadiths.containsKey(hadithId)) {
+        _fail('$where.hadithId: "$hadithId" is not in this package');
+      }
+      final target = HadithTargetType.fromWire(
+        _string(row['targetType'], '$where.targetType'),
+      );
+      final relation = HadithRelationType.fromWire(
+        _string(row['relationType'], '$where.relationType'),
+      );
+      // A type this app does not know is left out; it is never guessed.
+      if (target == null || relation == null) continue;
+      final description = _text(row['description'], '$where.description');
+      if (description.isEmpty) _fail('$where.description: required');
+      relationships[relId] = HadithRelationship(
+        id: relId,
+        hadithId: hadithId,
+        targetType: target,
+        targetId: _string(row['targetId'], '$where.targetId', required: true),
+        relationType: relation,
+        description: description,
+        targetLabel: _text(row['targetLabel'], '$where.targetLabel'),
+        revision: _int(row['revision'], '$where.revision', fallback: 1),
+        evidence: [
+          for (final (j, e) in _list(row['evidence'], '$where.evidence').indexed)
+            HadithRelationEvidence(
+              sourceId: _string(e['sourceId'], '$where.evidence[$j].sourceId'),
+              reference: _string(
+                e['reference'],
+                '$where.evidence[$j].reference',
+              ),
+              note: _text(e['note'], '$where.evidence[$j].note'),
+            ),
+        ],
+      );
+    }
+
     final deletes = root['deletes'] == null
         ? const HadithPackageDeletes()
         : HadithPackageDeletes.parse(_map(root['deletes'], 'deletes'));
@@ -520,12 +626,52 @@ final class HadithPackage {
       topics: topics.values.toList(),
       hadiths: hadiths.values.toList(),
       entries: entries.values.toList(),
+      relationships: relationships.values.toList(),
       deletes: deletes,
     );
     // A full package must be complete on its own. A delta's links are
     // checked against the installed rows inside the install transaction.
-    if (!package.isDelta) package._checkLinks();
+    if (!package.isDelta) {
+      package._checkLinks();
+      package._checkReadable(info['counts']);
+    }
     return package;
+  }
+
+  /// A full package must hold something to read, say which book it holds,
+  /// and say true things about its own size. A metadata-only package (a book
+  /// record with no hadiths) is refused here, whatever the server listed.
+  void _checkReadable(Object? declared) {
+    if (hadiths.isEmpty || entries.isEmpty) {
+      _fail(
+        'package "$id" has no hadiths; it cannot be installed',
+        HadithPackageProblem.empty,
+      );
+    }
+    // Every entry's book is in the package (checked with the links), and a
+    // package with no book record cannot say what it is.
+    if (books.isEmpty) {
+      _fail(
+        'package "$id" has no book record',
+        HadithPackageProblem.mismatch,
+      );
+    }
+    if (declared is Map) {
+      void same(String key, int actual) {
+        final said = declared[key];
+        if (said is int && said != actual) {
+          _fail(
+            'package says $said $key but holds $actual',
+            HadithPackageProblem.mismatch,
+          );
+        }
+      }
+
+      same('hadiths', hadiths.length);
+      same('entries', entries.length);
+      same('chapters', chapters.length);
+      same('relationships', relationships.length);
+    }
   }
 
   void _checkLinks() {

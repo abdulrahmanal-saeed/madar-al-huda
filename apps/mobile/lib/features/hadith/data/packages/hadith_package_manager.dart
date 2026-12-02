@@ -72,7 +72,10 @@ final class _CappedSink implements Sink<List<int>> {
   @override
   void add(List<int> data) {
     if (bytes.length + data.length > limit) {
-      throw const HadithPackageException('package expands beyond the limit');
+      throw const HadithPackageException(
+        'package expands beyond the limit',
+        problem: HadithPackageProblem.invalid,
+      );
     }
     bytes.addAll(data);
   }
@@ -170,7 +173,10 @@ class HadithPackageManager {
         await for (final chunk in response.stream.timeout(timeout)) {
           have += chunk.length;
           if (have > entry.bytes) {
-            throw const HadithPackageException('package is larger than listed');
+            throw const HadithPackageException(
+              'package is larger than listed',
+              problem: HadithPackageProblem.checksum,
+            );
           }
           sink.add(chunk);
           onProgress?.call(have, entry.bytes);
@@ -182,11 +188,17 @@ class HadithPackageManager {
     }
     if (await part.length() != entry.bytes) {
       // Incomplete: the partial file stays so the next attempt resumes.
-      throw const HadithPackageException('download incomplete');
+      throw const HadithPackageException(
+        'download incomplete',
+        problem: HadithPackageProblem.incomplete,
+      );
     }
     if (await _sha256Of(part) != entry.sha256) {
       await part.delete();
-      throw const HadithPackageException('SHA-256 does not match the manifest');
+      throw const HadithPackageException(
+        'SHA-256 does not match the manifest',
+        problem: HadithPackageProblem.checksum,
+      );
     }
     return part;
   }
@@ -211,13 +223,44 @@ class HadithPackageManager {
         if (full == null) {
           throw HadithPackageException(
             '${entry.id}: delta needs ${entry.baseVersion}; no full package',
+            problem: HadithPackageProblem.base,
           );
         }
         target = full;
       }
     }
     final file = await download(target, onProgress: onProgress);
-    await installFile(file, sha256: target.sha256);
+    await installFile(file, sha256: target.sha256, expected: target);
+  }
+
+  /// The file must be the package the list promised: same id and version,
+  /// and the hadith count the server counted in it.
+  static void _verify(HadithPackage package, HadithManifestEntry? expected) {
+    if (expected == null) return;
+    if (package.id != expected.id || package.version != expected.version) {
+      throw HadithPackageException(
+        'file is ${package.id} ${package.version}, listed '
+        '${expected.id} ${expected.version}',
+        problem: HadithPackageProblem.mismatch,
+      );
+    }
+    if (package.isDelta) return;
+    if (expected.hadithCount > 0 &&
+        package.hadiths.length != expected.hadithCount) {
+      throw HadithPackageException(
+        'file holds ${package.hadiths.length} hadiths, listed '
+        '${expected.hadithCount}',
+        problem: HadithPackageProblem.mismatch,
+      );
+    }
+    if (expected.entryCount > 0 &&
+        package.entries.length != expected.entryCount) {
+      throw HadithPackageException(
+        'file holds ${package.entries.length} entries, listed '
+        '${expected.entryCount}',
+        problem: HadithPackageProblem.mismatch,
+      );
+    }
   }
 
   /// Verifies, parses and installs [file]. On success the file is kept as
@@ -227,12 +270,17 @@ class HadithPackageManager {
     File file, {
     required String sha256,
     bool bundled = false,
+    HadithManifestEntry? expected,
   }) async {
     if (await _sha256Of(file) != sha256) {
-      throw const HadithPackageException('SHA-256 does not match');
+      throw const HadithPackageException(
+        'SHA-256 does not match',
+        problem: HadithPackageProblem.checksum,
+      );
     }
     final bytes = await file.readAsBytes();
     final package = await Isolate.run(() => decodeHadithPackage(bytes));
+    _verify(package, expected);
     await content.install(
       package,
       sha256: sha256,
@@ -258,7 +306,10 @@ class HadithPackageManager {
   }) async {
     final digest = _digest(bytes);
     if (digest != sha256) {
-      throw const HadithPackageException('SHA-256 does not match');
+      throw const HadithPackageException(
+        'SHA-256 does not match',
+        problem: HadithPackageProblem.checksum,
+      );
     }
     final package = await Isolate.run(() => decodeHadithPackage(bytes));
     await content.install(
@@ -289,6 +340,21 @@ class HadithPackageManager {
         }
       }
     }
+  }
+
+  /// Removes an installed package that holds no hadiths, with its stored
+  /// files, so a book left empty by an earlier faulty package is offered for
+  /// download again instead of showing nothing to read. User progress is in
+  /// a separate database and is not touched. Returns the ids removed.
+  Future<List<String>> purgeEmptyInstalled() async {
+    final removed = <String>[];
+    for (final package in await content.installedPackages()) {
+      if (await content.hadithCountOf(package.id) == 0) {
+        await remove(package.id);
+        removed.add(package.id);
+      }
+    }
+    return removed;
   }
 
   /// Removes an optional package and its stored files. User progress is in
