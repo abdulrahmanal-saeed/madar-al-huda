@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/bulk.php';
 
 function storyName(string $name): string
 {
@@ -22,7 +23,7 @@ function listStoryFiles(string $directory, bool $archived): array
 /**
  * One row per episode: «آدم · الحلقة ١» with its audio and video files.
  *
- * @return list<array{label: string, files: array<string, string>}>
+ * @return list<array{key: string, label: string, files: array<string, string>}>
  */
 function groupStoryFiles(array $files, bool $archived): array
 {
@@ -34,6 +35,7 @@ function groupStoryFiles(array $files, bool $archived): array
         }
         $key = $parts[1] . '-' . $parts[2];
         $episodes[$key] ??= [
+            'key' => $key,
             'label' => str_replace('-', ' ', $parts[1]) . ' · الحلقة ' . arabicDigits((string) (int) $parts[2]),
             'files' => [],
         ];
@@ -46,10 +48,60 @@ function groupStoryFiles(array $files, bool $archived): array
     return array_values($episodes);
 }
 
+/**
+ * Archives (hides from the app) or restores every file of the selected episodes, all or nothing: every episode must exist and no
+ * destination may be taken before anything moves, and if a move fails the ones already made are undone. Nothing is deleted.
+ *
+ * @param list<string> $episodes keys such as "Idris-007"
+ * @return int how many files were moved
+ */
+function changeStoryBulk(string $action, string $media, string $archive, array $episodes): int
+{
+    if ($episodes === []) throw new InvalidArgumentException('حدّد حلقة واحدة على الأقل.');
+    $restore = $action === 'restore_stories';
+    $keyOf = static function (string $file) use ($restore): ?string {
+        $name = $restore ? substr($file, 18) : $file;
+        return preg_match('/\AMadar-([A-Za-z][A-Za-z-]*-[0-9]{1,6})\.(mp3|mp4)\z/', $name, $m) === 1 ? $m[1] : null;
+    };
+    foreach ($episodes as $key) {
+        if (preg_match('/\A[A-Za-z][A-Za-z-]*-[0-9]{1,6}\z/', $key) !== 1) throw new InvalidArgumentException('اسم حلقة غير صالح.');
+    }
+    $moves = [];
+    $found = [];
+    foreach (listStoryFiles($restore ? $archive : $media, $restore) as $file) {
+        $key = $keyOf($file);
+        if ($key === null || !in_array($key, $episodes, true)) continue;
+        $found[$key] = true;
+        $from = ($restore ? $archive : $media) . '/' . $file;
+        $to = $restore ? $media . '/' . storyName(substr($file, 18)) : $archive . '/' . bin2hex(random_bytes(8)) . '--' . storyName($file);
+        if (!is_file($from) || is_link($from) || file_exists($to) || is_link($to)) {
+            throw new InvalidArgumentException('تعذّر نقل التسجيل. تحقّق من وجوده ومن عدم تكرار الاسم.');
+        }
+        $moves[] = [$from, $to];
+    }
+    foreach ($episodes as $key) {
+        if (!isset($found[$key])) throw new InvalidArgumentException('الحلقة ' . $key . ' غير موجودة.');
+    }
+    $done = [];
+    foreach ($moves as [$from, $to]) {
+        if (!rename($from, $to)) {
+            foreach (array_reverse($done) as [$was, $now]) @rename($now, $was);
+            throw new RuntimeException('The recordings could not be moved; nothing was changed');
+        }
+        $done[] = [$from, $to];
+    }
+    return count($moves);
+}
+
 function changeStory(string $action): void
 {
     $media = storyMedia();
     $archive = storyStaging();
+
+    if ($action === 'archive_stories' || $action === 'restore_stories') {
+        changeStoryBulk($action, $media, $archive, bulkSelection('episodes'));
+        return;
+    }
 
     if ($action === 'upload_story') {
         $file = $_FILES['recording'] ?? [];

@@ -10,6 +10,7 @@ if (($_GET['privacy'] ?? '') === '1') {
     require __DIR__ . '/privacy-public.php';
 }
 require __DIR__ . '/content.php';
+require __DIR__ . '/bulk.php';
 require __DIR__ . '/content-news.php';
 require __DIR__ . '/advanced.php';
 require __DIR__ . '/appearance.php';
@@ -269,6 +270,7 @@ const CONFIRMATIONS = [
     'delete' => 'سيُحذف هذا العنصر من المسودة. هل تريد المتابعة؟',
     'restore' => 'ستُستبدل المسودة الحالية بالإصدار المختار، وتضيع أي تغييرات لم تُنشر. هل تريد المتابعة؟',
     'archive_story' => 'سيُخفى هذا التسجيل من التطبيق وينتقل إلى الأرشيف. هل تريد المتابعة؟',
+    'archive_stories' => 'ستُخفى الحلقات المحددة من التطبيق وتنتقل إلى الأرشيف. هل تريد المتابعة؟',
     'release_publish' => 'سيصبح هذا الإصدار متاحًا للتنزيل لكل مستخدمي القناة. هل تريد المتابعة؟',
     'release_notify' => 'سيظهر إشعار التحديث على أجهزة المستخدمين. هل تريد المتابعة؟',
     'release_required' => 'سيتغيّر نوع هذا الإصدار. الإصدار الإجباري يمنع الأجهزة الأقدم من استخدام التطبيق حتى تُحدِّث. هل تريد المتابعة؟',
@@ -327,7 +329,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
+            require_once __DIR__ . '/bulk-view.php';
+            $selectedCount = count(bulkSelection($action === 'archive_stories' ? 'episodes' : 'selected'));
+            if (field('multi') === '1' && $selectedCount === 0) throw new InvalidArgumentException('حدّد عنصرًا واحدًا على الأقل.');
             $confirming = ['action' => $action, 'message' => match (true) {
+                bulkConfirmMessage($section, $action, field('op'), $selectedCount) !== null
+                    => bulkConfirmMessage($section, $action, field('op'), $selectedCount),
                 $section === 'appearance' && $action === 'delete'
                     => 'سترجع ألوان اللوحة المختارة إلى الهوية الأصلية في المسودة. هل تريد المتابعة؟',
                 $section === 'library_sections' && $action === 'delete'
@@ -419,10 +426,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $publishedNewsId = updateLibrary($db, $action, $seed, $section, $topic, $user);
             }
+            $bulkCount = $action === 'delete' ? count(bulkSelection()) : 0;
             $_SESSION['notice'] = match ($action) {
                 'publish' => 'تم نشر تحديث المكتبة.',
                 'restore' => 'استُعيد الإصدار إلى المسودة.',
-                'delete' => 'حُذف العنصر من المسودة.',
+                'delete' => $bulkCount > 0 ? 'حُذف ' . arabicDigits((string) $bulkCount) . ' من المسودة.' : 'حُذف العنصر من المسودة.',
                 'review_approve' => 'اعتُمدت المسألة شرعيًا ويمكن نشرها.',
                 default => $isDuaDrive ? 'تم جلب التسجيل من Google Drive وحفظه في المسودة.' : 'حُفظت المسودة.',
             };
@@ -459,11 +467,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             session_start();
             $_SESSION['notice'] = 'نُقل من Google Drive: ' . implode('، ', $names) . '.';
-        } elseif (in_array($action, ['upload_story', 'archive_story', 'restore_story'], true)) {
+        } elseif (in_array($action, ['upload_story', 'archive_story', 'restore_story', 'archive_stories', 'restore_stories'], true)) {
+            $episodeCount = in_array($action, ['archive_stories', 'restore_stories'], true) ? count(bulkSelection('episodes')) : 0;
             locked($db, fn () => changeStory($action));
             $_SESSION['notice'] = match ($action) {
                 'upload_story' => 'رُفع التسجيل، ويظهر في الفهرس حسب رقمه.',
                 'archive_story' => 'أُرشف التسجيل وأُخفي من الفهرس.',
+                'archive_stories' => 'أُرشفت ' . arabicDigits((string) $episodeCount) . ' حلقة وأُخفيت من الفهرس.',
+                'restore_stories' => 'استُعيدت ' . arabicDigits((string) $episodeCount) . ' حلقة إلى الفهرس.',
                 default => 'استُعيد التسجيل إلى الفهرس.',
             };
         } elseif (in_array($action, ['user_add', 'user_role', 'user_disable', 'user_enable', 'user_reset'], true)) {
@@ -695,6 +706,8 @@ if ($active) {
             <?php foreach ($_POST as $name => $value): ?>
               <?php if (is_string($name) && is_string($value) && !in_array($name, ['csrf', 'confirmed'], true)): ?>
                 <input type="hidden" name="<?= e($name) ?>" value="<?= e($value) ?>">
+              <?php elseif (is_string($name) && is_array($value) && in_array($name, ['selected', 'episodes'], true)): ?>
+                <?php foreach ($value as $one): ?><?php if (is_string($one)): ?><input type="hidden" name="<?= e($name) ?>[]" value="<?= e($one) ?>"><?php endif; ?><?php endforeach; ?>
               <?php endif; ?>
             <?php endforeach; ?>
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
@@ -702,7 +715,7 @@ if ($active) {
             <?php if ($confirming['action'] === 'publish'): ?>
               <?php $optionalNews = true; $newsContent = $draft; require __DIR__ . '/content-news-fields.php'; ?>
             <?php endif; ?>
-            <button class="primary<?= in_array($confirming['action'], ['delete', 'archive_story'], true) ? ' danger' : '' ?>">نعم، تابع</button>
+            <button class="primary<?= in_array($confirming['action'], ['delete', 'archive_story', 'archive_stories'], true) ? ' danger' : '' ?>">نعم، تابع</button>
           </form>
           <a class="button quiet" href="<?= e(route($section, $topic, is_string($_GET['edit'] ?? null) ? $_GET['edit'] : '')) ?>">إلغاء</a>
         </div>
@@ -776,14 +789,20 @@ if ($active) {
         </form>
         <div id="drive-progress" class="uploads" hidden></div>
       </section>
+      <?php require_once __DIR__ . '/bulk-view.php'; ?>
       <?php foreach (['archive_story' => ['التسجيلات الحالية', ROOT . '/Prophet Stories', 'أرشفة'], 'restore_story' => ['الأرشيف', storage() . '/stories-archive', 'استعادة']] as $action => [$heading, $folder, $verb]): ?>
         <section class="panel">
           <h2><?= e($heading) ?></h2>
           <?php $recordings = listStoryFiles($folder, $action === 'restore_story'); ?>
           <?php if ($recordings === []): ?><p>لا توجد تسجيلات.</p><?php endif; ?>
+          <?php $bulkId = $action === 'restore_story' ? 'bulk-stories-archive' : 'bulk-stories'; ?>
+          <?php if ($recordings !== []): ?>
+            <?php bulkForm($bulkId, $action === 'restore_story' ? 'restore_stories' : 'archive_stories', null, [], $action === 'restore_story' ? 'استعادة المحدد' : 'أرشفة المحدد (تُخفى من التطبيق)', 'تحديد كل الحلقات', $action === 'restore_story' ? 'quiet' : 'quiet danger'); ?>
+          <?php endif; ?>
           <?php foreach (groupStoryFiles($recordings, $action === 'restore_story') as $episode): ?>
             <div class="row">
               <span class="section-name">
+                <?php bulkCheckbox($bulkId, $episode['key'], 'تحديد ' . $episode['label'], 'episodes'); ?>
                 <strong><?= e($episode['label']) ?></strong>
                 <?php foreach ($episode['files'] as $format => $recording): ?><span class="badge"><?= $format === 'mp3' ? 'صوت' : 'فيديو' ?></span><?php endforeach; ?>
               </span>
@@ -884,13 +903,18 @@ if ($active) {
             </label>
             <p data-entry-empty role="status" hidden>لا توجد عناصر تطابق البحث.</p>
           <?php endif; ?>
+          <?php require_once __DIR__ . '/bulk-view.php'; $selectable = $rows !== [] && bulkSectionListable($section) && allowedAction($user, 'delete', $section); ?>
+          <?php if ($selectable): bulkForm('bulk-items', 'delete', $revision, [], 'حذف المحدد من المسودة'); endif; ?>
           <div class="entry-list">
           <?php foreach ($rows as $index => $row): ?>
           <?php $key = $row['id'] ?? (string) $index; ?>
+          <div class="entry-row" data-entry-row>
+          <?php if ($selectable) bulkCheckbox('bulk-items', $key, 'تحديد ' . ($section === 'duas' ? verseRangeLabel($row) : $row['title']['ar'])); ?>
           <a class="entry" href="<?= e(route($section, $topic, $key)) ?>#entry-editor" <?= $key === $edit ? 'aria-current="true"' : '' ?>>
             <strong><?= $section === 'duas' ? e(verseRangeLabel($row)) : e($row['title']['ar']) ?></strong>
             <?php if ($section !== 'duas'): ?><span lang="en" dir="ltr"><?= e($row['title']['en']) ?></span><?php endif; ?>
           </a>
+          </div>
           <?php endforeach; ?>
           </div>
         </section>
@@ -1021,5 +1045,6 @@ if ($active) {
 </div>
 <?php endif; ?>
 <script src="admin.js?v=<?= e((string) @filemtime(__DIR__ . '/admin.js')) ?>" defer></script>
+<script src="bulk-select.js?v=<?= e((string) @filemtime(__DIR__ . '/bulk-select.js')) ?>" defer></script>
 </body>
 </html>
