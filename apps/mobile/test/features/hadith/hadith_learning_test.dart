@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -177,18 +178,19 @@ void main() {
       expect(find.byKey(const Key('hadith-arabic')), findsNothing);
     });
 
-    testWidgets('shows two lines, then the topics, and opens the full text', (
-      tester,
-    ) async {
+    testWidgets('previews the matn and opens the full hadith', (tester) async {
       final id = todaysId();
-      final text = List.filled(
-        15,
-        'متن تجريبي للتحقق من بطاقة الحديث',
-      ).join(' ');
+      const matn =
+          'أَنَا عِنْدَ ظَنِّ عَبْدِي بِي، وَأَنَا مَعَهُ إِذَا ذَكَرَنِي، '
+          'فَإِنْ ذَكَرَنِي فِي نَفْسِهِ، ذَكَرْتُهُ فِي نَفْسِي';
+      const text =
+          'عَنْ أَبِي هُرَيْرَةَ رَضِيَ اللَّهُ عَنْهُ قَالَ: '
+          'قَالَ النَّبِيُّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ : '
+          '"يَقُولُ اللَّهُ تَعَالَى: $matn"';
       final record = HadithRecord(
         stableId: id,
         packageId: testBook.id,
-        text: LocalizedText(ar: text),
+        text: const LocalizedText(ar: text),
         topics: const [
           HadithTopicInfo(
             id: 'a',
@@ -209,9 +211,13 @@ void main() {
       expect(find.byKey(const Key('hadith-day')), findsOneWidget);
       final preview = find.byKey(const Key('hadith-day-text'));
       final subject = find.text('عن النية، الإخلاص');
-      expect(tester.widget<Text>(preview).data, text);
+      expect(tester.widget<Text>(preview).data, startsWith(matn));
       expect(tester.widget<Text>(preview).maxLines, 2);
       expect(tester.widget<Text>(preview).overflow, TextOverflow.ellipsis);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: preview, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
       expect(
         tester.getBottomLeft(preview).dy,
         lessThan(tester.getTopLeft(subject).dy),
