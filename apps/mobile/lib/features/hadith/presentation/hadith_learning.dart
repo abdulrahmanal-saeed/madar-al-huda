@@ -9,6 +9,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
+import '../domain/hadith_preview.dart';
 import '../domain/hadith_records.dart';
 import '../domain/hadith_review.dart';
 import '../domain/hadith_share.dart';
@@ -99,7 +100,9 @@ class HadithDayCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Text(
-                      arabic.isNotEmpty ? arabic : record.text.pick(language),
+                      arabic.isNotEmpty
+                          ? hadithMatnPreview(arabic)
+                          : record.text.pick(language),
                       key: const Key('hadith-day-text'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
