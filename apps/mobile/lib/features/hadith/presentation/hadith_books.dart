@@ -126,7 +126,10 @@ class HadithBooksTab extends ConsumerWidget {
                         );
                       }
                       return Row(
-                        children: [Expanded(child: title), downloads],
+                        children: [
+                          Expanded(child: title),
+                          downloads,
+                        ],
                       );
                     },
                   ),
