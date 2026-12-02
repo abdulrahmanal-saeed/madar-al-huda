@@ -94,8 +94,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     ref.read(appRouterProvider).go(route);
   }
 
-  /// Titles of the hadiths the next days will show, from the installed books
-  /// only. A day whose hadith cannot be read is left out, never filled in.
+  /// Titles of the hadiths the next days will show. A day whose hadith cannot
+  /// be read is left out.
   Future<Map<String, String>> _hadithTitles(
     List<String> ids,
     String language,

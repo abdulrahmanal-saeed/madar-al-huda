@@ -4358,6 +4358,12 @@ abstract class AppLocalizations {
   /// **'Hadith of the day'**
   String get hadithOfTheDay;
 
+  /// Topics of the hadith of the day.
+  ///
+  /// In en, this message translates to:
+  /// **'About {subject}'**
+  String hadithDayAbout(String subject);
+
   /// Screen for memorizing and reviewing hadiths.
   ///
   /// In en, this message translates to:

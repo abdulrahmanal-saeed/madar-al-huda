@@ -2491,6 +2491,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hadithOfTheDay => 'Hadith of the day';
 
   @override
+  String hadithDayAbout(String subject) {
+    return 'About $subject';
+  }
+
+  @override
   String get hadithLearningTitle => 'Learning and review';
 
   @override

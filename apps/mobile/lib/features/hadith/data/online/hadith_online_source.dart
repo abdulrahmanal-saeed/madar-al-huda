@@ -68,6 +68,9 @@ class HadithOnlineSource {
   final Uri Function(String feed, [Map<String, String> query]) _url;
 
   static const _maxBytes = 4 * 1024 * 1024;
+  static final _stableId = RegExp(
+    r'^[a-z][a-z0-9]{1,15}:[A-Za-z0-9_.-]{1,64}$',
+  );
 
   /// Page size the server accepts for entries.
   static const entryPage = 100;
@@ -167,6 +170,17 @@ class HadithOnlineSource {
       );
     }
     return books;
+  }
+
+  /// All published daily candidates, without fetching the books' entry pages.
+  Future<List<String>> dailyIds() async {
+    final json = await _get('hadith-daily-ids', const {}, 'hadith_daily_ids');
+    final ids = json?['ids'];
+    if (ids is! List ||
+        ids.any((id) => id is! String || !_stableId.hasMatch(id))) {
+      throw const HadithFeedException('invalid daily hadith catalogue');
+    }
+    return List<String>.from(ids);
   }
 
   /// One published book with its chapters, or null when it is not published.

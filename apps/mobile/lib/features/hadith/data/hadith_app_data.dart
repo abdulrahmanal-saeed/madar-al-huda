@@ -7,7 +7,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleListener, BuildContext;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' show RequestAbortedException;
 
+import '../../../core/connectivity/offline_banner.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../domain/hadith_day.dart';
 import '../domain/hadith_records.dart';
@@ -17,7 +19,8 @@ import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
 import 'online/hadith_online_source.dart';
 import 'packages/hadith_package.dart';
-import 'packages/hadith_package_manager.dart' show HadithWithdrawnBook;
+import 'packages/hadith_package_manager.dart'
+    show HadithWithdrawnBook, compareHadithVersions;
 
 // ---------------------------------------------------------------- content
 
@@ -27,9 +30,12 @@ final hadithContentVersionProvider = NotifierProvider<_Counter, int>(
   _Counter.new,
 );
 
-final hadithBooksProvider = FutureProvider.autoDispose<List<HadithBookInfo>>(
-  (ref) async => (await ref.watch(hadithRepositoryProvider.future)).books(),
-);
+final hadithBooksProvider = FutureProvider.autoDispose<List<HadithBookInfo>>((
+  ref,
+) async {
+  ref.watch(hadithContentVersionProvider);
+  return (await ref.watch(hadithRepositoryProvider.future)).books();
+});
 
 /// One row of the Books tab: a published book, whether it can be read
 /// online, and what is installed on this device.
@@ -274,12 +280,13 @@ final hadithSearchProvider = FutureProvider.autoDispose
 /// Package listing, install and removal, apart from the screens so tests
 /// can supply their own.
 abstract interface class HadithPackages {
-  Future<HadithManifest> manifest();
+  Future<HadithManifest> manifest({Future<void>? abortTrigger});
   Future<List<InstalledHadithPackage>> installed();
   Future<void> install(
     HadithManifestEntry entry,
     HadithManifest manifest, {
     void Function(int received, int total)? onProgress,
+    Future<void>? abortTrigger,
   });
   Future<void> remove(String packageId);
 
@@ -292,7 +299,8 @@ final class DeviceHadithPackages implements HadithPackages {
   final HadithLocal _local;
 
   @override
-  Future<HadithManifest> manifest() => _local.packages.fetchManifest();
+  Future<HadithManifest> manifest({Future<void>? abortTrigger}) =>
+      _local.packages.fetchManifest(abortTrigger: abortTrigger);
 
   @override
   Future<List<InstalledHadithPackage>> installed() =>
@@ -303,8 +311,13 @@ final class DeviceHadithPackages implements HadithPackages {
     HadithManifestEntry entry,
     HadithManifest manifest, {
     void Function(int received, int total)? onProgress,
-  }) =>
-      _local.packages.update(entry, manifest: manifest, onProgress: onProgress);
+    Future<void>? abortTrigger,
+  }) => _local.packages.update(
+    entry,
+    manifest: manifest,
+    onProgress: onProgress,
+    abortTrigger: abortTrigger,
+  );
 
   @override
   Future<void> remove(String packageId) => _local.packages.remove(packageId);
@@ -333,21 +346,50 @@ final hadithManifestProvider = FutureProvider.autoDispose<HadithManifest>((
   ref,
 ) async {
   final packages = await ref.watch(hadithPackagesProvider.future);
+  return _loadHadithManifest(ref, packages);
+});
+
+Future<HadithManifest> _loadHadithManifest(
+  Ref ref,
+  HadithPackages? packages, {
+  Future<void>? abortTrigger,
+}) async {
   if (packages == null) return HadithManifest.empty;
-  final manifest = await packages.manifest();
+  final manifest = await packages.manifest(abortTrigger: abortTrigger);
   // Content the publisher withdrew is removed from this device (see
   // HadithPackageManager.applyWithdrawals); the reader is told once.
   final removed = await packages.applyWithdrawals(manifest);
   if (removed.isNotEmpty) {
     unawaited(
       Future.microtask(() {
+        if (!ref.mounted) return;
         ref.read(hadithContentVersionProvider.notifier).bump();
         ref.read(hadithWithdrawalNoticeProvider.notifier).add(removed);
       }),
     );
   }
   return manifest;
-});
+}
+
+/// Latest package for each book, with a delta only when its base is installed.
+Map<String, HadithManifestEntry> hadithDownloadChoices(
+  HadithManifest? manifest,
+  Map<String, InstalledHadithPackage> installed,
+) {
+  final listed = <String, HadithManifestEntry>{};
+  for (final entry in manifest?.packages ?? const <HadithManifestEntry>[]) {
+    if (entry.isDelta && installed[entry.id]?.version != entry.baseVersion) {
+      continue;
+    }
+    final previous = listed[entry.id];
+    if (previous == null ||
+        compareHadithVersions(previous.version, entry.version) < 0 ||
+        (previous.version == entry.version && entry.isDelta)) {
+      listed[entry.id] = entry;
+    }
+  }
+  return listed;
+}
 
 /// Titles of books removed because the publisher withdrew them, until the
 /// reader dismisses the notice.
@@ -367,10 +409,15 @@ final hadithWithdrawalNoticeProvider =
 typedef HadithDownloadStatus = ({int received, int total, Object? error});
 
 class HadithDownloads extends Notifier<Map<String, HadithDownloadStatus>> {
+  static const excludedKey = 'hadith.autoDownloadExcluded.v1';
+  final _installations = <String, Future<void>>{};
+  final _removing = <String>{};
+
   @override
   Map<String, HadithDownloadStatus> build() => const {};
 
   void _set(String id, HadithDownloadStatus? status) {
+    if (!ref.mounted) return;
     final next = {...state};
     status == null ? next.remove(id) : next[id] = status;
     state = next;
@@ -378,11 +425,68 @@ class HadithDownloads extends Notifier<Map<String, HadithDownloadStatus>> {
 
   void _refresh() => ref.read(hadithContentVersionProvider.notifier).bump();
 
+  Set<String> get _excluded => {
+    ...(ref.read(keyValueStoreProvider).getString(excludedKey) ?? '').split(
+      ',',
+    ),
+  }..remove('');
+
+  Future<void> _setExcluded(String id, {required bool exclude}) async {
+    final ids = _excluded;
+    final changed = exclude ? ids.add(id) : ids.remove(id);
+    if (changed) {
+      await ref
+          .read(keyValueStoreProvider)
+          .setString(excludedKey, ids.join(','));
+    }
+  }
+
+  /// Prepare missing books and updates. An explicitly removed book stays off
+  /// the device until it is installed again from the Download Center.
+  Future<void> syncAvailable(Completer<void> stop) async {
+    final packages = await ref.read(hadithPackagesProvider.future);
+    if (packages == null || stop.isCompleted) return;
+    final manifest = await _loadHadithManifest(
+      ref,
+      packages,
+      abortTrigger: stop.future,
+    );
+    if (stop.isCompleted) return;
+    final installed = {for (final p in await packages.installed()) p.id: p};
+    for (final entry in hadithDownloadChoices(manifest, installed).values) {
+      if (stop.isCompleted) return;
+      final current = installed[entry.id];
+      if (!_excluded.contains(entry.id) &&
+          entry.minSchema <= hadithPackageSchemaVersion &&
+          (current == null ||
+              compareHadithVersions(current.version, entry.version) < 0)) {
+        await install(entry, manifest, abortTrigger: stop.future);
+      }
+    }
+  }
+
   Future<void> install(
     HadithManifestEntry entry,
+    HadithManifest manifest, {
+    Future<void>? abortTrigger,
+  }) async {
+    if (_removing.contains(entry.id) || _installations.containsKey(entry.id)) {
+      return;
+    }
+    final work = _install(entry, manifest, abortTrigger);
+    _installations[entry.id] = work;
+    try {
+      await work;
+    } finally {
+      unawaited(_installations.remove(entry.id));
+    }
+  }
+
+  Future<void> _install(
+    HadithManifestEntry entry,
     HadithManifest manifest,
+    Future<void>? abortTrigger,
   ) async {
-    if (state[entry.id] case final busy? when busy.error == null) return;
     _set(entry.id, (received: 0, total: entry.bytes, error: null));
     try {
       final packages = await ref.read(hadithPackagesProvider.future);
@@ -392,18 +496,30 @@ class HadithDownloads extends Notifier<Map<String, HadithDownloadStatus>> {
         manifest,
         onProgress: (received, total) =>
             _set(entry.id, (received: received, total: total, error: null)),
+        abortTrigger: abortTrigger,
       );
-      _set(entry.id, null);
+      if (!ref.mounted) return;
       _refresh();
+      if (abortTrigger == null) await _setExcluded(entry.id, exclude: false);
+      _set(entry.id, null);
+    } on RequestAbortedException {
+      _set(entry.id, null);
     } on Object catch (error) {
       _set(entry.id, (received: 0, total: entry.bytes, error: error));
     }
   }
 
   Future<void> remove(String packageId) async {
-    final packages = await ref.read(hadithPackagesProvider.future);
-    await packages?.remove(packageId);
-    _refresh();
+    if (!_removing.add(packageId)) return;
+    try {
+      await _installations[packageId];
+      final packages = await ref.read(hadithPackagesProvider.future);
+      await _setExcluded(packageId, exclude: true);
+      await packages?.remove(packageId);
+      _refresh();
+    } finally {
+      _removing.remove(packageId);
+    }
   }
 }
 
@@ -506,12 +622,27 @@ final hadithTextScaleProvider = NotifierProvider<HadithTextScale, double>(
 
 // ------------------------------------------------------------------ learning
 
-/// Every hadith of the installed books, once each: what «hadith of the day»
-/// and the daily reminder choose from.
+/// The card and reminder use the same pool: the published catalogue when
+/// reachable, or the books on the device when offline.
 final hadithDayCandidatesProvider = FutureProvider.autoDispose<List<String>>((
   ref,
 ) async {
   ref.watch(hadithContentVersionProvider);
+  ref.watch(hadithTodayProvider);
+  final offline = ref.watch(
+    offlineProvider.select((state) => state.asData?.value ?? false),
+  );
+  final online = ref.watch(hadithOnlineSourceProvider);
+  if (online != null && !offline) {
+    try {
+      final ids = await online.dailyIds();
+      if (ref.mounted) ref.keepAlive();
+      return ids;
+    } on Object {
+      // Installed books still work if the feed is unavailable.
+    }
+  }
+  if (!ref.mounted) return const [];
   final repository = await ref.watch(hadithRepositoryProvider.future);
   final ids = <String>{};
   for (final book in await repository.books()) {
@@ -564,10 +695,11 @@ class HadithToday extends Notifier<DateTime> {
   }
 }
 
-/// The id of today's hadith, or null when no book is installed.
+/// The id of today's hadith, or null when no book is readable.
 final hadithOfTheDayProvider = FutureProvider.autoDispose<String?>((ref) async {
+  final today = ref.watch(hadithTodayProvider);
   final ids = await ref.watch(hadithDayCandidatesProvider.future);
-  return hadithOfTheDay(ref.watch(hadithTodayProvider), ids);
+  return hadithOfTheDay(today, ids);
 });
 
 /// The user's reading and memorization at a glance.

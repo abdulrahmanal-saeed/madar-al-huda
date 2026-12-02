@@ -562,5 +562,6 @@ class _Failing extends FakePackages {
     HadithManifestEntry entry,
     HadithManifest manifest, {
     void Function(int received, int total)? onProgress,
+    Future<void>? abortTrigger,
   }) async => throw error;
 }

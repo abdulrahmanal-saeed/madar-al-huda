@@ -1931,6 +1931,8 @@
   "@hadithEditorNote": {"description":"A note written by the Madar team, apart from the publisher's text."},
   "hadithOfTheDay": "Hadith of the day",
   "@hadithOfTheDay": {"description": "Title of the daily hadith."},
+  "hadithDayAbout": "About {subject}",
+  "@hadithDayAbout": {"description": "Topics of the hadith of the day.", "placeholders": {"subject": {"type": "String"}}},
   "hadithLearningTitle": "Learning and review",
   "@hadithLearningTitle": {"description": "Screen for memorizing and reviewing hadiths."},
   "hadithDueToday": "{count, plural, =1{1 hadith to review today} other{{countText} hadiths to review today}}",

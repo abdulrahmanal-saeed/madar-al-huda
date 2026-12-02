@@ -482,7 +482,7 @@ class FakePackages implements HadithPackages {
   final removals = <String>[];
 
   @override
-  Future<HadithManifest> manifest() async {
+  Future<HadithManifest> manifest({Future<void>? abortTrigger}) async {
     if (failList) throw StateError('offline');
     return HadithManifest(listed, withdrawn: withdrawnByServer);
   }
@@ -506,6 +506,7 @@ class FakePackages implements HadithPackages {
     HadithManifestEntry entry,
     HadithManifest manifest, {
     void Function(int received, int total)? onProgress,
+    Future<void>? abortTrigger,
   }) async {
     onProgress?.call(entry.bytes ~/ 2, entry.bytes);
     if (failInstall) throw StateError('offline');

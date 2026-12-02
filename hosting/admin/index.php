@@ -45,7 +45,7 @@ try {
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
     if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
-    if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-position', 'hadith-search'], true)) {
+    if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-daily-ids', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-position', 'hadith-search'], true)) {
         serveHadithFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
     }
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);

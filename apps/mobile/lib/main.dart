@@ -13,6 +13,7 @@ import 'core/audio/audio_handler.dart';
 import 'core/audio/audio_playback.dart';
 import 'core/auth/google_account.dart';
 import 'core/content/content_news.dart';
+import 'core/content/feature_preview.dart';
 import 'core/diagnostics/error_log.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/storage_providers.dart';
@@ -23,6 +24,7 @@ import 'features/articles/data/article_reading.dart';
 import 'features/fiqh/data/fiqh_reading.dart';
 import 'features/hadith/data/hadith_app_data.dart';
 import 'features/hadith/data/hadith_favorites.dart';
+import 'features/hadith/presentation/hadith_auto_download.dart';
 import 'features/library/application/library_texts_sync.dart';
 import 'features/prayer/application/prayer_preferences.dart';
 import 'features/prayer/application/prayer_widget_sync.dart';
@@ -91,6 +93,11 @@ Future<void> main() async {
           prayerWidgetProvider.overrideWithValue(HomePrayerWidget()),
         if (defaultTargetPlatform == TargetPlatform.android)
           mushafAutoDownloadProvider.overrideWithValue(true),
+        if (!kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.android ||
+                defaultTargetPlatform == TargetPlatform.iOS) &&
+            managedReleaseEnabled)
+          hadithAutoDownloadProvider.overrideWithValue(true),
         if (!kIsWeb) libraryTextsSyncProvider.overrideWithValue(true),
       ],
       child: const MadarApp(),
@@ -115,6 +122,7 @@ final Set<String> storageAllowList = {
   HadithTextScale.key,
   HadithGridPreference.key,
   HadithGoalPreference.key,
+  HadithDownloads.excludedKey,
   FiqhReadingController.key,
   ArticleReadingController.key,
   'quran.lastRead.v1',

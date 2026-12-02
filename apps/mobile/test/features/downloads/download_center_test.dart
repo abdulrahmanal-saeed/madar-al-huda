@@ -1,12 +1,21 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/downloads/data/download_usage.dart';
 import 'package:madar_al_huda/features/downloads/presentation/download_center_screen.dart';
+import 'package:madar_al_huda/features/hadith/data/hadith_app_data.dart';
+import 'package:madar_al_huda/features/hadith/data/packages/hadith_package.dart';
+import 'package:madar_al_huda/features/hadith/domain/hadith_records.dart'
+    as hadith
+    show LocalizedText;
+import 'package:madar_al_huda/features/hadith/presentation/hadith_auto_download.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/learning_files.dart';
 import 'package:madar_al_huda/features/learning/data/prophet_stories.dart';
@@ -15,6 +24,40 @@ import 'package:madar_al_huda/features/quran/data/offline_recitations.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
+import '../hadith/fakes.dart';
+
+HadithManifestEntry _package(String id, {String version = '1.0.0'}) =>
+    HadithManifestEntry(
+      id: id,
+      version: version,
+      bytes: 100,
+      sha256: '',
+      url: Uri.https('example.com', '/$id'),
+      title: hadith.LocalizedText(en: id),
+    );
+
+class _InterruptedPackages extends FakePackages {
+  _InterruptedPackages() : super(listed: [_package('first'), _package('next')]);
+
+  final attempts = <String>[];
+  bool firstRequestAborted = false;
+
+  @override
+  Future<void> install(
+    HadithManifestEntry entry,
+    HadithManifest manifest, {
+    void Function(int received, int total)? onProgress,
+    Future<void>? abortTrigger,
+  }) async {
+    attempts.add(entry.id);
+    if (attempts.length == 1) {
+      await abortTrigger!;
+      firstRequestAborted = true;
+      throw http.RequestAbortedException();
+    }
+    await super.install(entry, manifest, onProgress: onProgress);
+  }
+}
 
 /// Lets real file I/O finish between frames; widget tests run on fake time.
 Future<void> _settleIo(WidgetTester tester) async {
@@ -28,6 +71,86 @@ Future<void> _settleIo(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('startup installs missing or updated books only on Wi-Fi', (
+    tester,
+  ) async {
+    final networks = StreamController<bool>.broadcast();
+    addTearDown(networks.close);
+    final first = _package('first');
+    final older = _package('older', version: '1.1.0');
+    final excluded = _package('excluded');
+    final packages = FakePackages(
+      installed: {'older': '1.0.0', 'current': '1.0.0'},
+      listed: [first, older, excluded, _package('current')],
+    );
+    final store = InMemoryKeyValueStore({
+      HadithDownloads.excludedKey: 'excluded',
+    });
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.home,
+      store: store,
+      additionalOverrides: [
+        hadithPackagesProvider.overrideWith((_) => packages),
+        hadithAutoDownloadProvider.overrideWithValue(true),
+        hadithWifiProvider.overrideWithValue(() => networks.stream),
+      ],
+    );
+    networks.add(false);
+    await tester.pumpAndSettle();
+    expect(packages.installs, isEmpty);
+
+    networks.add(true);
+    await tester.pumpAndSettle();
+    expect(packages.installs, ['first', 'older']);
+    expect(packages.versions['older'], '1.1.0');
+
+    final downloads = ProviderScope.containerOf(
+      tester.element(find.byType(HadithAutoDownload)),
+    ).read(hadithDownloadsProvider.notifier);
+    await downloads.remove(first.id);
+    networks.add(false);
+    await tester.pumpAndSettle();
+    networks.add(true);
+    await tester.pumpAndSettle();
+    expect(packages.installs, ['first', 'older']);
+    expect(packages.versions, isNot(contains(first.id)));
+
+    await downloads.install(first, HadithManifest(packages.listed));
+    expect(packages.versions[first.id], first.version);
+    expect(store.getString(HadithDownloads.excludedKey), excluded.id);
+  });
+
+  testWidgets('losing Wi-Fi stops the current request and pauses the queue', (
+    tester,
+  ) async {
+    final networks = StreamController<bool>.broadcast();
+    addTearDown(networks.close);
+    final packages = _InterruptedPackages();
+    await pumpMadarApp(
+      tester,
+      additionalOverrides: [
+        hadithPackagesProvider.overrideWith((_) => packages),
+        hadithAutoDownloadProvider.overrideWithValue(true),
+        hadithWifiProvider.overrideWithValue(() => networks.stream),
+      ],
+    );
+    networks.add(true);
+    await tester.pumpAndSettle();
+    expect(packages.attempts, ['first']);
+
+    networks.add(false);
+    await tester.pumpAndSettle();
+    expect(packages.firstRequestAborted, isTrue);
+    expect(packages.installs, isEmpty);
+    expect(packages.attempts, ['first']);
+
+    networks.add(true);
+    await tester.pumpAndSettle();
+    expect(packages.attempts, ['first', 'first', 'next']);
+    expect(packages.installs, ['first', 'next']);
+  });
+
   test('sizes read as people say them', () {
     String fmt(int bytes, String language) =>
         formatBytes(bytes, language, (value) => '$value');

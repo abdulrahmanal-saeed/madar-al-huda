@@ -21,9 +21,7 @@ String _language(BuildContext context) =>
 void _push(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
-/// «Hadith of the day» and the way into learning and review. It shows only
-/// what the installed books hold, so it works with no connection and is
-/// hidden when no book is installed.
+/// «Hadith of the day» and the way into learning and review.
 class HadithDayCard extends ConsumerWidget {
   const HadithDayCard({
     this.showDay = true,
@@ -39,11 +37,26 @@ class HadithDayCard extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final language = _language(context);
-    final id = ref.watch(hadithOfTheDayProvider).asData?.value;
-    final due = ref.watch(hadithDueCountProvider).asData?.value ?? 0;
+    final id = showDay ? ref.watch(hadithOfTheDayProvider).asData?.value : null;
+    final due = showLearning
+        ? ref.watch(hadithDueCountProvider).asData?.value ?? 0
+        : 0;
+    final hasInstalledBooks =
+        showLearning &&
+        (ref.watch(hadithBooksProvider).asData?.value.isNotEmpty ?? false);
     final record = id == null
         ? null
         : ref.watch(hadithRecordProvider(id)).asData?.value;
+    final arabic = record?.text.ar ?? '';
+    final topics = {
+      for (final topic in record?.topics ?? const <HadithTopicInfo>[])
+        if (topic.title.pick(language).trim() case final label
+            when label.isNotEmpty)
+          label,
+    };
+    final subject = topics.isEmpty
+        ? record?.title.pick(language).trim() ?? ''
+        : topics.join(language == 'ar' ? '، ' : ', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -85,34 +98,29 @@ class HadithDayCard extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    if (record.text.ar.isNotEmpty)
-                      Text(
-                        record.text.ar,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        textDirection: TextDirection.rtl,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontFamily: AppTheme.readingFontFamily,
-                          fontSize: 22,
-                          height: 1.8,
-                        ),
-                      )
-                    else
-                      Text(
-                        record.text.pick(language).isNotEmpty
-                            ? record.text.pick(language)
-                            : record.title.pick(language),
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    if (record.narrator.pick(language).isNotEmpty) ...[
+                    Text(
+                      arabic.isNotEmpty ? arabic : record.text.pick(language),
+                      key: const Key('hadith-day-text'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: arabic.isNotEmpty
+                          ? TextDirection.rtl
+                          : null,
+                      style: arabic.isEmpty
+                          ? theme.textTheme.bodyLarge
+                          : theme.textTheme.bodyLarge?.copyWith(
+                              fontFamily: AppTheme.readingFontFamily,
+                              fontSize: 22,
+                              height: 1.6,
+                            ),
+                    ),
+                    if (subject.isNotEmpty) ...[
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        l10n.hadithNarrator(record.narrator.pick(language)),
+                        l10n.hadithDayAbout(subject),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
+                        style: theme.textTheme.bodyMedium,
                       ),
                     ],
                     if (record.references.firstOrNull case final source?)
@@ -140,7 +148,9 @@ class HadithDayCard extends ConsumerWidget {
                           ),
                         ),
                         Icon(
-                          Icons.chevron_right,
+                          Directionality.of(context) == TextDirection.rtl
+                              ? Icons.chevron_left
+                              : Icons.chevron_right,
                           color: theme.colorScheme.primary,
                         ),
                       ],
@@ -151,7 +161,7 @@ class HadithDayCard extends ConsumerWidget {
               ),
             ),
           ),
-        if (showLearning && (record != null || due > 0))
+        if (showLearning && (hasInstalledBooks || due > 0))
           Card(
             margin: EdgeInsets.zero,
             child: ListTile(

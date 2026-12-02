@@ -1,9 +1,9 @@
-/// «Hadith of the day»: the same hadith all day, on every device, with no
-/// server and no connection. Every hadith comes up once before any comes up
-/// again, and the same hadith never appears on two days in a row.
+/// «Hadith of the day»: the same hadith all day for a given catalogue.
+/// Every hadith in that catalogue comes up once before any comes up again,
+/// and with more than one hadith there are no consecutive repeats.
 ///
 /// How: the days are cut into cycles of `n` days (`n` = how many hadiths are
-/// installed). Each cycle shows every hadith exactly once, in a fixed shuffled
+/// available). Each cycle shows every hadith exactly once, in a fixed shuffled
 /// order that depends only on the cycle number and `n`. The only extra rule
 /// is that a cycle may not start with the hadith the previous cycle ended on;
 /// it is applied by swapping the first two places of the whole order, so the
@@ -36,9 +36,8 @@ Duration hadithUntilNextDay(DateTime now) {
 
 /// The hadith for [day] among [ids], or null when there are none. [ids] are
 /// sorted first, so the choice does not depend on the order they arrive in.
-/// The answer is always one of [ids], so installing or removing a book never
-/// leaves a day empty; the "every hadith once" promise holds for as long as
-/// the installed set stays the same.
+/// The answer is always one of [ids]. The rotation guarantees hold while the
+/// candidate set stays the same.
 String? hadithOfTheDay(DateTime day, Iterable<String> ids) {
   final sorted = ids.toSet().toList()..sort();
   if (sorted.isEmpty) return null;
@@ -46,7 +45,7 @@ String? hadithOfTheDay(DateTime day, Iterable<String> ids) {
 }
 
 /// The index (0..n-1) shown on civil day [number] when [n] hadiths are
-/// installed. Exposed so tests can check whole cycles.
+/// available. Exposed so tests can check whole cycles.
 int hadithDayIndex(int number, int n) {
   if (n <= 1) return 0;
   final cycle = number ~/ n;

@@ -721,6 +721,7 @@
   "hadithRecordUnavailable": "هذا الحديث غير متاح على هذا الجهاز.",
   "hadithEditorNote": "ملاحظة المحرر",
   "hadithOfTheDay": "حديث اليوم",
+  "hadithDayAbout": "عن {subject}",
   "hadithLearningTitle": "التعلم والمراجعة",
   "hadithDueToday": "{count, plural, =1{حديث واحد للمراجعة اليوم} other{{countText} أحاديث للمراجعة اليوم}}",
   "hadithReviewStart": "ابدأ المراجعة",
