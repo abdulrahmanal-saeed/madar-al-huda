@@ -291,24 +291,23 @@ void main() {
         (await progress.progress('hadeethenc:9001')).read,
         HadithReadStatus.unread,
       );
-      await tester.drag(
-        find.byKey(const Key('hadith-record-scroll')),
-        const Offset(0, -5000),
-      );
+      // The action bar is near the top of the reader. Use its controls before
+      // scrolling to the end, just as a reader can do in the app.
+      await tester.tap(find.byKey(const Key('hadith-bookmark')));
       await tester.pumpAndSettle();
-      expect(
-        (await progress.progress('hadeethenc:9001')).read,
-        HadithReadStatus.read,
-      );
-      await tester.ensureVisible(
-        find.byKey(const Key('hadith-memorization-menu')),
-      );
-      await tester.pumpAndSettle();
+      expect((await progress.progress('hadeethenc:9001')).bookmarked, isTrue);
       await tester.tap(find.byKey(const Key('hadith-memorization-menu')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('I have memorized it'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('hadith-bookmark')));
+      expect(
+        (await progress.progress('hadeethenc:9001')).read,
+        HadithReadStatus.unread,
+      );
+      await tester.drag(
+        find.byKey(const Key('hadith-record-scroll')),
+        const Offset(0, -5000),
+      );
       await tester.pumpAndSettle();
       final saved = await progress.progress('hadeethenc:9001');
       expect(saved.read, HadithReadStatus.read);
