@@ -471,6 +471,8 @@ class HadithBookScreen extends ConsumerWidget {
               .watch(hadithBookInstalledProvider(bookId))
               .asData
               ?.value;
+          final canInstall =
+              ref.watch(hadithPackagesProvider).asData?.value != null;
           final manifest = ref.watch(hadithManifestProvider).asData?.value;
           final entry = manifest?.packages
               .where((p) => p.id == info.packageId && !p.isDelta)
@@ -483,7 +485,9 @@ class HadithBookScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (installed == false)
+                    // Without a device database (the web) nothing can be installed,
+                    // so there is nothing to offer.
+                    if (installed == false && canInstall)
                       Card(
                         key: const Key('hadith-reading-online'),
                         child: Padding(

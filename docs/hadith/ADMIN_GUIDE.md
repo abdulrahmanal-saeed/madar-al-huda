@@ -53,6 +53,7 @@ Twenty tools, all in `hadith-agent.php`, behind the same keys, per-key rate limi
 | `hadith_review_contract`, `hadith_list_reviews`, `hadith_get_review`, `hadith_review_coverage` | Read editorial reviews (observations about fields), their counts and coverage |
 | `hadith_preview_reviews`, `hadith_commit_reviews` | Preview, then save as **draft** reviews with the preview token and the owner's explicit approval; see [EDITORIAL_REVIEWS](EDITORIAL_REVIEWS.md) |
 | `hadith_list_sources` | Read sources and licence facts (read-only) |
+| `hadith_list_relationships` / `hadith_validate_relationships` / `hadith_preview_relationships` / `hadith_commit_relationships` | List, check, preview and save relationship **drafts** (see RELATIONSHIPS.md); never approve or publish |
 | `hadith_preview_import` | Validate a batch; nothing saved; returns errors, warnings, duplicates and a token |
 | `hadith_commit_import` | Save the previewed batch as drafts; needs the token and the owner's explicit approval |
 | `hadith_export_drafts` | Re-importable export with revision tokens |

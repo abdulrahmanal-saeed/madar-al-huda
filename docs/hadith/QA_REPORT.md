@@ -306,3 +306,15 @@ Not covered: browsers (no screenshots or RTL visual check of the dashboard), ano
 - [ ] iOS readiness: same checks when an iOS build exists.
 - [ ] RTL/LTR and light/dark on the credit line (PR 1) and the new screens (PR 4, PR 6).
 - [ ] Android: hadith-of-the-day notification arrives at 08:30 and opens the hadith; leave the app open across midnight and after a time zone change.
+
+## Hadith library (books/topics tabs, online reading, empty-package fix, relationships)
+
+| Check | Where | Result |
+|---|---|---|
+| Root cause reproduced; empty book refused, not listed, not served; legacy empty rows invalidated; real counts; published-only feeds; Arabic normalization; hidden book; pipeline stages and warning; protection of revisions and editorial reviews; concurrent migration | `hosting/tests/hadith_library_test.php` (42-record fixture, 30 published) | pass |
+| Relationship validation, target resolution (all 13 types), duplicates, broken links, lifecycle (draft/review/approved never visible), publication gates, packages and online record, MCP list/validate/preview/commit (draft only, owner + token) | `hosting/tests/hadith_relationship_test.php` | pass |
+| Books default tab, Topics preserved, Arabic RTL, both titles, published count, size, status, update, offline note, zero-published book hidden, online reading without install, reader, relationships, localized install error | `test/features/hadith/hadith_library_tabs_test.dart` | pass |
+| Online feeds parsing, 42-record install and offline reading/search, empty/corrupt/mismatched/damaged package refused with the old version kept, update, empty-installed purge, favorites and progress survive update and removal | `test/features/hadith/local/hadith_library_flow_test.dart` | pass |
+| Relationship parsing (all types), unknown types left out, broken ones refuse the package, honest counts, target routes | `test/features/hadith/local/hadith_relationships_test.dart` | pass |
+
+Not provable in this environment: a real airplane-mode run on a phone and production data (the content team publishes hadiths and rebuilds packages).
