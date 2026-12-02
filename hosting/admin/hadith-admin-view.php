@@ -227,11 +227,17 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     <label>ينقصه <select name="missing"><option value="">—</option><?php foreach (['translation' => 'الترجمة', 'explanation' => 'الشرح', 'takhrij' => 'التخريج', 'grading' => 'الدرجة', 'narrator' => 'الراوي', 'benefits' => 'الفوائد', 'words' => 'معاني الكلمات', 'reference' => 'المرجع'] as $value => $label): ?><option value="<?= e($value) ?>" <?= ($filter['missing'] ?? '') === $value ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
     <button class="quiet">تصفية</button>
   </form>
-  <form method="post" class="fiqh-bulk">
+  <form method="post" class="fiqh-bulk" id="hadith-bulk-form" data-bulk>
     <?php controls('hadith_bulk_submit'); ?>
+    <?php if ($list['rows']): ?>
+      <div class="row">
+        <label hidden><input type="checkbox" data-bulk-all> تحديد كل أحاديث الصفحة</label>
+        <span data-bulk-count role="status" aria-live="polite">لم يُحدَّد شيء</span>
+      </div>
+    <?php endif; ?>
     <?php foreach ($list['rows'] as $row): $body = hadithRevisionBody($db, 'hadith', $row['id'], (int) $row['revision']); ?>
       <div class="row">
-        <label><input type="checkbox" name="items[]" value="<?= e('hadith|' . $row['id'] . '|' . $row['revision']) ?>">
+        <label><input type="checkbox" data-bulk-item form="hadith-bulk-form" name="items[]" aria-label="تحديد الحديث <?= e($row['id']) ?>" value="<?= e('hadith|' . $row['id'] . '|' . $row['revision']) ?>">
           <a href="<?= e($hLink(['tab' => 'hadiths', 'id' => $row['id'], 'status' => $filter['status'], 'book' => $filter['bookId']])) ?>#hadith-record"><bdi><?= e($row['id']) ?></bdi> — <?= e($title($body)) ?></a></label>
         <span><span class="badge <?= $row['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($row['status'])) ?></span>
           · <bdi>r<?= e($row['revision']) ?></bdi><?= $row['published_revision'] !== null && (int) $row['published_revision'] !== (int) $row['revision'] ? ' · المنشور r' . e($row['published_revision']) : '' ?></span>
@@ -239,10 +245,10 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     <?php endforeach; ?>
     <?php if (!$list['rows']): ?><p>لا توجد أحاديث مطابقة.</p><?php else: ?>
       <p>على المحدد (كل سجل يُفحص على حدة):
-        <button class="quiet" name="action" value="hadith_bulk_submit">إرسال للمراجعة</button>
-        <?php if ($canReview): ?><button class="quiet" name="action" value="hadith_bulk_approve">اعتماد</button>
+        <button class="quiet" name="action" value="hadith_bulk_submit" data-bulk-submit>إرسال للمراجعة</button>
+        <?php if ($canReview): ?><button class="quiet" name="action" value="hadith_bulk_approve" data-bulk-submit>اعتماد</button>
         <label><input type="checkbox" name="hadith_confirm" value="yes"> أؤكد النشر</label>
-        <button class="primary" name="action" value="hadith_bulk_publish">نشر</button><?php endif; ?></p>
+        <button class="primary" name="action" value="hadith_bulk_publish" data-bulk-submit>نشر</button><?php endif; ?></p>
     <?php endif; ?>
   </form>
   <?php if ($page > 1): ?><a class="button quiet" href="<?= e($hLink(['tab' => 'hadiths', 'page' => $page - 1] + array_filter(['status' => $filter['status'], 'book' => $filter['bookId'], 'q' => $filter['query']] + $advancedLinks))) ?>">السابق</a><?php endif; ?>

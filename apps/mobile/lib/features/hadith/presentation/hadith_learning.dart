@@ -22,7 +22,14 @@ void _push(BuildContext context, Widget screen) =>
 /// what the installed books hold, so it works with no connection and is
 /// hidden when no book is installed.
 class HadithDayCard extends ConsumerWidget {
-  const HadithDayCard({super.key});
+  const HadithDayCard({
+    this.showDay = true,
+    this.showLearning = true,
+    super.key,
+  });
+
+  final bool showDay;
+  final bool showLearning;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +44,7 @@ class HadithDayCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (record != null)
+        if (showDay && record != null)
           Card(
             key: const Key('hadith-day'),
             color: theme.colorScheme.primaryContainer,
@@ -85,7 +92,7 @@ class HadithDayCard extends ConsumerWidget {
               ),
             ),
           ),
-        if (record != null || due > 0)
+        if (showLearning && (record != null || due > 0))
           Card(
             child: ListTile(
               key: const Key('hadith-open-learning'),

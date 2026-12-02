@@ -15,7 +15,8 @@ Future<void> pumpHadith(
   FakePackages? packages,
   List<Locale> locales = const [Locale('en', 'US')],
   Size size = phoneSize,
-}) => pumpMadarApp(
+}) async {
+  await pumpMadarApp(
   tester,
   size: size,
   deviceLocales: locales,
@@ -31,7 +32,10 @@ Future<void> pumpHadith(
     ),
     hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
   ],
-);
+  );
+  await tester.tap(find.byKey(const Key('hadith-tab-books')));
+  await tester.pumpAndSettle();
+}
 
 /// Scrolls to [finder] first: on a small screen with large text it may be
 /// below the fold.

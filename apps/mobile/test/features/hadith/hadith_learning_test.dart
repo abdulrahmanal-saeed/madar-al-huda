@@ -49,7 +49,8 @@ Future<void> pumpHadith(
   FiqhCatalog? fiqh,
   List<Override> extra = const [],
   List<Locale> locales = const [Locale('en', 'US')],
-}) => pumpMadarApp(
+}) async {
+  await pumpMadarApp(
   tester,
   deviceLocales: locales,
   initialLocation: location,
@@ -59,7 +60,12 @@ Future<void> pumpHadith(
     progress: progress,
     extra: extra,
   ),
-);
+  );
+  if (location == AppRoutes.hadith) {
+    await tester.tap(find.byKey(const Key('hadith-tab-books')));
+    await tester.pumpAndSettle();
+  }
+}
 
 /// A repository whose reads can be held back, made to fail, or made to
 /// report that a hadith's book was removed.
@@ -120,11 +126,12 @@ void main() {
     testWidgets('shows a hadith from the installed books and opens it', (
       tester,
     ) async {
-      await pumpHadith(tester);
+      await pumpHadith(tester, location: AppRoutes.home);
       expect(find.byKey(const Key('hadith-day')), findsOneWidget);
       expect(find.text('Hadith of the day'), findsOneWidget);
       final record = testRecords[todaysId()]!;
       expect(find.text(record.text.ar), findsWidgets);
+      await tester.ensureVisible(find.byKey(const Key('hadith-day')));
       await tester.tap(find.byKey(const Key('hadith-day')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-arabic')), findsOneWidget);
@@ -636,7 +643,7 @@ void main() {
     testWidgets('the card moves to the next hadith at midnight', (
       tester,
     ) async {
-      await pumpHadith(tester, extra: clock());
+      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
       final before = arabicOf(DateTime(2026, 12, 5));
       final after = arabicOf(DateTime(2026, 12, 6));
       expect(before, isNot(after));
@@ -666,7 +673,7 @@ void main() {
     testWidgets('coming back to the app after a long sleep refreshes it', (
       tester,
     ) async {
-      await pumpHadith(tester, extra: clock());
+      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
       final before = arabicOf(DateTime(2026, 12, 5));
       expect(find.text(before), findsWidgets);
       // The phone slept through midnight, so the timer never ran.
@@ -686,7 +693,7 @@ void main() {
     ) async {
       // Flying west: the same instant is still the 5th, hours earlier. The
       // clock now reads the 5th at 11:00, so the card keeps the 5th.
-      await pumpHadith(tester, extra: clock());
+      await pumpHadith(tester, extra: clock(), location: AppRoutes.home);
       clockNow = DateTime(2026, 12, 5, 11);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

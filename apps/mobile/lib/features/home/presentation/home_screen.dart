@@ -25,6 +25,7 @@ import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../adhkar/data/quran_dua_index.dart';
+import '../../hadith/presentation/hadith_learning.dart';
 import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/iqama.dart';
@@ -195,6 +196,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: AppSpacing.md),
                       _DuaOfDay(day: date),
                     ],
+                    if (shows(AppFeature.hadith) &&
+                        (!AppSection.hadith.status.isGated ||
+                            managedReleaseEnabled))
+                      const HadithDayCard(showLearning: false),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       l10n.homeQuickAccess,

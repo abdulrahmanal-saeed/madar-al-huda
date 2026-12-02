@@ -78,8 +78,7 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
     final language = _language(context);
     final l10n = context.l10n;
     final favorites = ref.watch(hadithFavoritesProvider);
-    // Books first: the library of books is the main way into the section;
-    // the topics stay one tab away, unchanged.
+    // Topics are the default entry point; books remain one tab away.
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -105,17 +104,17 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
           bottom: TabBar(
             tabs: [
               Tab(
-                key: const Key('hadith-tab-books'),
-                text: l10n.hadithTabBooks,
-              ),
-              Tab(
                 key: const Key('hadith-tab-topics'),
                 text: l10n.hadithTabTopics,
+              ),
+              Tab(
+                key: const Key('hadith-tab-books'),
+                text: l10n.hadithTabBooks,
               ),
             ],
           ),
         ),
-        body: const TabBarView(children: [HadithBooksTab(), _TopicsTab()]),
+        body: const TabBarView(children: [_TopicsTab(), HadithBooksTab()]),
       ),
     );
   }
@@ -761,293 +760,297 @@ class _HadithBody extends ConsumerWidget {
       ),
     );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      children: [
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: AppBreakpoints.maxContentWidth,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  hadith.title,
-                  style: theme.textTheme.titleLarge?.copyWith(height: 1.5),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    if (hadith.grade.isNotEmpty)
-                      Chip(
-                        key: const Key('hadith-grade'),
-                        avatar: Icon(
-                          switch (grade.tone) {
-                            HadithGradeTone.authentic => Icons.verified,
-                            HadithGradeTone.weak => Icons.error_outline,
-                            _ => Icons.info_outline,
-                          },
-                          size: 18,
-                          color: switch (grade.tone) {
-                            HadithGradeTone.authentic => scheme.primary,
-                            HadithGradeTone.good => scheme.tertiary,
-                            HadithGradeTone.weak => scheme.error,
-                            HadithGradeTone.neutral => scheme.onSurfaceVariant,
-                          },
+    return HadithReadOnScroll(
+      stableId: 'hadeethenc:${hadith.id}',
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppBreakpoints.maxContentWidth,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    hadith.title,
+                    style: theme.textTheme.titleLarge?.copyWith(height: 1.5),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      if (hadith.grade.isNotEmpty)
+                        Chip(
+                          key: const Key('hadith-grade'),
+                          avatar: Icon(
+                            switch (grade.tone) {
+                              HadithGradeTone.authentic => Icons.verified,
+                              HadithGradeTone.weak => Icons.error_outline,
+                              _ => Icons.info_outline,
+                            },
+                            size: 18,
+                            color: switch (grade.tone) {
+                              HadithGradeTone.authentic => scheme.primary,
+                              HadithGradeTone.good => scheme.tertiary,
+                              HadithGradeTone.weak => scheme.error,
+                              HadithGradeTone.neutral => scheme.onSurfaceVariant,
+                            },
+                          ),
+                          label: Text(hadith.grade),
                         ),
-                        label: Text(hadith.grade),
+                      if (hadith.attribution.isNotEmpty)
+                        Chip(
+                          avatar: const Icon(Icons.bookmark_outline, size: 18),
+                          label: Text(hadith.attribution),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest,
+                      borderRadius: const BorderRadiusDirectional.only(
+                        topStart: Radius.circular(24),
+                        topEnd: Radius.circular(24),
+                        bottomStart: Radius.circular(24),
+                        bottomEnd: Radius.circular(7),
                       ),
-                    if (hadith.attribution.isNotEmpty)
-                      Chip(
-                        avatar: const Icon(Icons.bookmark_outline, size: 18),
-                        label: Text(hadith.attribution),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: const BorderRadiusDirectional.only(
-                      topStart: Radius.circular(24),
-                      topEnd: Radius.circular(24),
-                      bottomStart: Radius.circular(24),
-                      bottomEnd: Radius.circular(7),
                     ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (arabic != null && arabic.intro.isNotEmpty) ...[
-                          Text(
-                            arabic.intro.trim(),
-                            textDirection: TextDirection.rtl,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontFamily: AppTheme.readingFontFamily,
-                              color: scheme.onSurfaceVariant,
-                              height: 1.7,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                        ],
-                        if (arabicText != null)
-                          SelectableText(
-                            arabic != null ? arabic.body : arabicText,
-                            textDirection: TextDirection.rtl,
-                            style: reading,
-                          ),
-                        if (language != 'ar') ...[
-                          const Divider(height: AppSpacing.xl),
-                          Text(
-                            l10n.hadithTranslation,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: scheme.primary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          SelectableText(
-                            hadith.text,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              height: 1.6,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    IconButton.filledTonal(
-                      key: const Key('hadith-favorite'),
-                      tooltip: favorite
-                          ? l10n.hadithRemoveFavorite
-                          : l10n.hadithAddFavorite,
-                      isSelected: favorite,
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(hadithFavoritesProvider.notifier)
-                              .toggle(hadith.id);
-                        } on Object {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.localSaveFailed)),
-                            );
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.favorite_border),
-                      selectedIcon: const Icon(Icons.favorite),
-                    ),
-                    IconButton(
-                      tooltip: l10n.hadithCopy,
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: shareText));
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(l10n.hadithCopied)),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.copy_outlined),
-                    ),
-                    IconButton(
-                      tooltip: l10n.hadithShare,
-                      onPressed: () async {
-                        try {
-                          await const MethodChannel('madar/share')
-                              .invokeMethod<void>('shareText', shareText);
-                        } on Exception {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.readerShareFailed)),
-                            );
-                          }
-                        }
-                      },
-                      icon: const Icon(Icons.share_outlined),
-                    ),
-                  ],
-                ),
-                if (hadith.explanation.isNotEmpty)
-                  section(
-                    l10n.hadithExplanationTitle,
-                    Icons.lightbulb_outline,
-                    SelectableText(
-                      hadith.explanation,
-                      style: theme.textTheme.bodyLarge?.copyWith(height: 1.7),
-                    ),
-                  ),
-                if (hadith.hints.isNotEmpty)
-                  section(
-                    l10n.hadithBenefits,
-                    Icons.checklist,
-                    Column(
-                      children: [
-                        for (final hint in hadith.hints)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 9),
-                                  child: Icon(
-                                    Icons.circle,
-                                    size: 7,
-                                    color: scheme.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    hint,
-                                    style: theme.textTheme.bodyLarge?.copyWith(
-                                      height: 1.6,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (hadith.words.isNotEmpty)
-                  section(
-                    l10n.hadithWords,
-                    Icons.translate,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final word in hadith.words)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.sm,
-                            ),
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${word.word}: ',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.primary,
-                                    ),
-                                  ),
-                                  TextSpan(text: word.meaning),
-                                ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (arabic != null && arabic.intro.isNotEmpty) ...[
+                            Text(
+                              arabic.intro.trim(),
+                              textDirection: TextDirection.rtl,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontFamily: AppTheme.readingFontFamily,
+                                color: scheme.onSurfaceVariant,
+                                height: 1.7,
                               ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                          ],
+                          if (arabicText != null)
+                            SelectableText(
+                              arabic != null ? arabic.body : arabicText,
+                              textDirection: TextDirection.rtl,
+                              style: reading,
+                            ),
+                          if (language != 'ar') ...[
+                            const Divider(height: AppSpacing.xl),
+                            Text(
+                              l10n.hadithTranslation,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.primary,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            SelectableText(
+                              hadith.text,
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 height: 1.6,
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (_hasPublisherWork)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      top: AppSpacing.md,
-                      start: AppSpacing.xs,
-                    ),
-                    child: Text(
-                      l10n.hadithSourceNote,
-                      key: const Key('hadith-publisher-credit'),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                          ],
+                        ],
                       ),
                     ),
                   ),
-                if (hadith.reference case final reference?
-                    when reference.isNotEmpty)
-                  Card(
-                    margin: const EdgeInsets.only(top: AppSpacing.md),
-                    clipBehavior: Clip.antiAlias,
-                    child: ExpansionTile(
-                      leading: Icon(
-                        Icons.library_books_outlined,
-                        color: scheme.primary,
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      IconButton.filledTonal(
+                        key: const Key('hadith-favorite'),
+                        tooltip: favorite
+                            ? l10n.hadithRemoveFavorite
+                            : l10n.hadithAddFavorite,
+                        isSelected: favorite,
+                        onPressed: () async {
+                          try {
+                            await ref
+                                .read(hadithFavoritesProvider.notifier)
+                                .toggle(hadith.id);
+                          } on Object {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.localSaveFailed)),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.favorite_border),
+                        selectedIcon: const Icon(Icons.favorite),
                       ),
-                      title: Text(l10n.hadithSourceTitle),
-                      shape: const Border(),
-                      childrenPadding: const EdgeInsetsDirectional.fromSTEB(
-                        AppSpacing.lg,
-                        0,
-                        AppSpacing.lg,
-                        AppSpacing.lg,
+                      IconButton(
+                        tooltip: l10n.hadithCopy,
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: shareText));
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.hadithCopied)),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.copy_outlined),
                       ),
-                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SelectableText(
-                          reference,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            height: 1.6,
-                          ),
+                      IconButton(
+                        tooltip: l10n.hadithShare,
+                        onPressed: () async {
+                          try {
+                            await const MethodChannel('madar/share')
+                                .invokeMethod<void>('shareText', shareText);
+                          } on Exception {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(l10n.readerShareFailed)),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.share_outlined),
+                      ),
+                    ],
+                  ),
+                  if (hadith.explanation.isNotEmpty)
+                    section(
+                      l10n.hadithExplanationTitle,
+                      Icons.lightbulb_outline,
+                      SelectableText(
+                        hadith.explanation,
+                        style: theme.textTheme.bodyLarge?.copyWith(height: 1.7),
+                      ),
+                    ),
+                  if (hadith.hints.isNotEmpty)
+                    section(
+                      l10n.hadithBenefits,
+                      Icons.checklist,
+                      Column(
+                        children: [
+                          for (final hint in hadith.hints)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 9),
+                                    child: Icon(
+                                      Icons.circle,
+                                      size: 7,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.sm),
+                                  Expanded(
+                                    child: Text(
+                                      hint,
+                                      style: theme.textTheme.bodyLarge?.copyWith(
+                                        height: 1.6,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (hadith.words.isNotEmpty)
+                    section(
+                      l10n.hadithWords,
+                      Icons.translate,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final word in hadith.words)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.sm,
+                              ),
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: '${word.word}: ',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.primary,
+                                      ),
+                                    ),
+                                    TextSpan(text: word.meaning),
+                                  ],
+                                ),
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  height: 1.6,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (_hasPublisherWork)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        top: AppSpacing.md,
+                        start: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        l10n.hadithSourceNote,
+                        key: const Key('hadith-publisher-credit'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-              ],
+                  if (hadith.reference case final reference?
+                      when reference.isNotEmpty)
+                    Card(
+                      margin: const EdgeInsets.only(top: AppSpacing.md),
+                      clipBehavior: Clip.antiAlias,
+                      child: ExpansionTile(
+                        leading: Icon(
+                          Icons.library_books_outlined,
+                          color: scheme.primary,
+                        ),
+                        title: Text(l10n.hadithSourceTitle),
+                        shape: const Border(),
+                        childrenPadding: const EdgeInsetsDirectional.fromSTEB(
+                          AppSpacing.lg,
+                          0,
+                          AppSpacing.lg,
+                          AppSpacing.lg,
+                        ),
+                        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SelectableText(
+                            reference,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              height: 1.6,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
