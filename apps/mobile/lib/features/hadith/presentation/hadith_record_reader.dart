@@ -519,7 +519,9 @@ class _RecordBody extends ConsumerWidget {
                             _GradeRow(grading: grading, language: language),
                           if (tones.length > 1)
                             Padding(
-                              padding: const EdgeInsets.only(top: AppSpacing.xs),
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xs,
+                              ),
                               child: Text(
                                 l10n.hadithGradesDiffer,
                                 key: const Key('hadith-grades-differ'),

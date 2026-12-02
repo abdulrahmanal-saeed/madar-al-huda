@@ -21,21 +21,21 @@ Future<InMemoryKeyValueStore> pumpHadith(
   List<Locale> locales = const [Locale('en', 'US')],
 }) async {
   final result = await pumpMadarApp(
-  tester,
-  store: store,
-  deviceLocales: locales,
-  initialLocation: AppRoutes.hadith,
-  additionalOverrides: [
-    hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
-    hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
-    hadithRepositoryProvider.overrideWith(
-      (_) => repository ?? FakeHadithRepository(),
-    ),
-    hadithProgressStoreProvider.overrideWith(
-      (_) => progress ?? FakeProgressStore(),
-    ),
-    hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
-  ],
+    tester,
+    store: store,
+    deviceLocales: locales,
+    initialLocation: AppRoutes.hadith,
+    additionalOverrides: [
+      hadithCatalogProvider('en').overrideWith((_) => HadithCatalog(const [])),
+      hadithCatalogProvider('ar').overrideWith((_) => HadithCatalog(const [])),
+      hadithRepositoryProvider.overrideWith(
+        (_) => repository ?? FakeHadithRepository(),
+      ),
+      hadithProgressStoreProvider.overrideWith(
+        (_) => progress ?? FakeProgressStore(),
+      ),
+      hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
+    ],
   );
   await tester.tap(find.byKey(const Key('hadith-tab-books')));
   await tester.pumpAndSettle();

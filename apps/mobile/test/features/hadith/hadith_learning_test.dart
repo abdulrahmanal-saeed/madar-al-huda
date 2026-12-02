@@ -51,15 +51,15 @@ Future<void> pumpHadith(
   List<Locale> locales = const [Locale('en', 'US')],
 }) async {
   await pumpMadarApp(
-  tester,
-  deviceLocales: locales,
-  initialLocation: location,
-  fiqhCatalog: fiqh,
-  additionalOverrides: overrides(
-    repository: repository,
-    progress: progress,
-    extra: extra,
-  ),
+    tester,
+    deviceLocales: locales,
+    initialLocation: location,
+    fiqhCatalog: fiqh,
+    additionalOverrides: overrides(
+      repository: repository,
+      progress: progress,
+      extra: extra,
+    ),
   );
   if (location == AppRoutes.hadith) {
     await tester.tap(find.byKey(const Key('hadith-tab-books')));

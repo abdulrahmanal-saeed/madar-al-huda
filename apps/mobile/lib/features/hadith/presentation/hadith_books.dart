@@ -363,11 +363,7 @@ class _BookCard extends ConsumerWidget {
 }
 
 class _Cover extends StatelessWidget {
-  const _Cover({
-    required this.url,
-    required this.title,
-    required this.bookId,
-  });
+  const _Cover({required this.url, required this.title, required this.bookId});
 
   final String url;
   final String title;
@@ -384,9 +380,9 @@ class _Cover extends StatelessWidget {
       Color(0xFF513C5B),
       Color(0xFF5A451E),
     ];
-    final color = colors[
-      bookId.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % colors.length
-    ];
+    final color =
+        colors[bookId.codeUnits.fold<int>(0, (sum, unit) => sum + unit) %
+            colors.length];
     const gold = Color(0xFFE8CB83);
     final artwork = ExcludeSemantics(
       child: DecoratedBox(

@@ -176,31 +176,31 @@ Future<void> _pump(
   bool openBooks = true,
 }) async {
   await pumpMadarApp(
-  tester,
-  deviceLocales: [locale],
-  initialLocation: AppRoutes.hadith,
-  hadithOnline: online,
-  additionalOverrides: [
-    hadithCatalogProvider('en').overrideWith(
-      (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'Faith')]),
-    ),
-    hadithCatalogProvider('ar').overrideWith(
-      (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'الإيمان')]),
-    ),
-    hadithRepositoryProvider.overrideWith(
-      (_) =>
-          repository ??
-          LocalFirstHadithRepository(
-            local: null,
-            legacy: OfflineHadeethEnc(),
-            online: online,
-          ),
-    ),
-    hadithProgressStoreProvider.overrideWith(
-      (_) => progress ?? FakeProgressStore(),
-    ),
-    hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
-  ],
+    tester,
+    deviceLocales: [locale],
+    initialLocation: AppRoutes.hadith,
+    hadithOnline: online,
+    additionalOverrides: [
+      hadithCatalogProvider('en').overrideWith(
+        (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'Faith')]),
+      ),
+      hadithCatalogProvider('ar').overrideWith(
+        (_) => HadithCatalog(const [HadithCategory(id: '1', title: 'الإيمان')]),
+      ),
+      hadithRepositoryProvider.overrideWith(
+        (_) =>
+            repository ??
+            LocalFirstHadithRepository(
+              local: null,
+              legacy: OfflineHadeethEnc(),
+              online: online,
+            ),
+      ),
+      hadithProgressStoreProvider.overrideWith(
+        (_) => progress ?? FakeProgressStore(),
+      ),
+      hadithPackagesProvider.overrideWith((_) => packages ?? FakePackages()),
+    ],
   );
   if (openBooks) {
     await tester.tap(find.byKey(const Key('hadith-tab-books')));

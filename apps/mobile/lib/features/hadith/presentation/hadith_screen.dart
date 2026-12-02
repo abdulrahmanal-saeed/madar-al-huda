@@ -802,7 +802,8 @@ class _HadithBody extends ConsumerWidget {
                               HadithGradeTone.authentic => scheme.primary,
                               HadithGradeTone.good => scheme.tertiary,
                               HadithGradeTone.weak => scheme.error,
-                              HadithGradeTone.neutral => scheme.onSurfaceVariant,
+                              HadithGradeTone.neutral =>
+                                scheme.onSurfaceVariant,
                             },
                           ),
                           label: Text(hadith.grade),
@@ -896,7 +897,9 @@ class _HadithBody extends ConsumerWidget {
                       IconButton(
                         tooltip: l10n.hadithCopy,
                         onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: shareText));
+                          await Clipboard.setData(
+                            ClipboardData(text: shareText),
+                          );
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text(l10n.hadithCopied)),
@@ -958,9 +961,8 @@ class _HadithBody extends ConsumerWidget {
                                   Expanded(
                                     child: Text(
                                       hint,
-                                      style: theme.textTheme.bodyLarge?.copyWith(
-                                        height: 1.6,
-                                      ),
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(height: 1.6),
                                     ),
                                   ),
                                 ],
