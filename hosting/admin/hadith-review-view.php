@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
+require_once __DIR__ . '/hadith-workspace-components.php';
 
 /*
  * Editorial Reviews tab (المراجعات التحريرية) inside the hadith editor. Included by hadith-admin-view.php, so it shares its variables
@@ -17,13 +18,13 @@ try {
 }
 $rvAfter = isset($_GET['after']) && is_string($_GET['after']) && ctype_digit($_GET['after']) ? (int) $_GET['after'] : 0;
 $rvId = isset($_GET['review']) && is_string($_GET['review']) && preg_match('/^rv-[a-z0-9][a-z0-9-]{2,60}$/D', $_GET['review']) === 1 ? $_GET['review'] : '';
-$rvQuery = static fn (array $extra = []): string => $hLink(['tab' => 'reviews'] + $extra + array_intersect_key($_GET, array_flip(['book', 'hadith', 'number', 'category', 'language', 'issue', 'severity', 'status', 'rights', 'group', 'q'])));
+$rvQuery = static fn (array $extra = []): string => $hLink(['tab' => 'reviews'] + $extra + array_intersect_key($_GET, array_flip(['book', 'hadith', 'number', 'category', 'language', 'issue', 'severity', 'status', 'rights', 'group', 'source', 'q'])));
 $rvOptions = static function (array $values, string $selected, callable $label): void {
     echo '<option value="">—</option>';
     foreach ($values as $value) echo '<option value="' . e($value) . '"' . ($value === $selected ? ' selected' : '') . '>' . e($label($value)) . '</option>';
 };
 $rvStats = $rvError === null ? hadithReviewStats($db, $rvFilters) : null;
-$rvCoverage = hadithReviewCoverage($db);
+$rvCoverage = hadithReviewCoverage($db, $rvFilters['bookId'] ?? null);
 $rvBooks = hadithList($db, 'book', [], 200)['rows'];
 $rvCanEdit = in_array($user['role'], HADITH_ROLES_EDIT, true);
 $rvPaths = ['title.ar', 'title.en', 'text.ar', 'text.en', 'narrator.ar', 'narrator.en', 'narrator.id', 'isnad', 'explanation.ar', 'explanation.en', 'takhrij.ar', 'takhrij.en',
@@ -65,6 +66,10 @@ $rvPaths = ['title.ar', 'title.en', 'text.ar', 'text.en', 'narrator.ar', 'narrat
       <label>الحالة <select name="status"><?php $rvOptions(HADITH_REVIEW_STATUSES, $rvFilters['status'] ?? '', 'hadithReviewStatusLabel'); ?></select></label>
       <label>حقوق الاستخدام <select name="rights"><?php $rvOptions(HADITH_REVIEW_RIGHTS, $rvFilters['rightsStatus'] ?? '', 'hadithReviewRightsLabel'); ?></select></label>
     </div>
+    <div class="row">
+      <label>معرّف المصدر <input name="source" value="<?= e($rvFilters['sourceId'] ?? '') ?>" maxlength="90" dir="ltr"></label>
+      <label>مجموعة المراجعة <input name="group" value="<?= e($rvFilters['groupId'] ?? '') ?>" maxlength="90" dir="ltr"></label>
+    </div>
     <button class="primary">تصفية</button>
     <?php if ($canReview): ?>
       <a class="button quiet" href="<?= e($rvQuery(['hadith_review_export' => 'json'])) ?>">تصدير JSON</a>
@@ -76,15 +81,69 @@ $rvPaths = ['title.ar', 'title.en', 'text.ar', 'text.en', 'narrator.ar', 'narrat
   <?php endif; ?>
 </section>
 
+<?php if (($rvBatch = $hadithReviewBatchPreview ?? null) !== null): ?>
+<section class="panel">
+  <h2>معاينة قرار المراجعات</h2>
+  <p><?= e($rvBatch['operation'] === 'rights' ? hadithReviewRightsLabel($rvBatch['decision']) : hadithReviewStatusLabel($rvBatch['decision'])) ?>
+    · <bdi><?= e($rvBatch['origin']) ?></bdi> · <?= e($rvBatch['note']) ?></p>
+  <?php foreach ($rvBatch['plan'] as $id => $entry): $review = $entry['review']; ?>
+    <h3><bdi><?= e($id . ' · r' . $entry['revision'] . ' · ' . $review['hadithId'] . ' · ' . $review['fieldPath']) ?></bdi></h3>
+    <div class="row"><label>النص الحالي<textarea rows="4" readonly dir="auto"><?= e(is_string($entry['current']) ? $entry['current'] : $pretty($entry['current'])) ?></textarea></label>
+      <label>الاقتراح<textarea rows="4" readonly dir="auto"><?= e(implode("
+", $review['suggestedText'])) ?></textarea></label></div>
+    <?php foreach ($review['references'] as $reference): ?>
+      <p><bdi><?= e(($reference['sourceId'] ?? '—') . ' · ' . $reference['title'] . ' · ' . $reference['locator'] . ' · ' . $reference['url']) ?></bdi></p>
+    <?php endforeach; ?>
+    <p>تصنيف مصدر الاقتراح <bdi><?= e($entry['materialProvenance']) ?></bdi></p>
+    <?php foreach ($entry['sources'] as $sourceId => $facts): ?>
+      <p><bdi><?= e($facts['provenance']) ?></bdi></p>
+      <?php hadithWorkspaceSourceFacts($sourceId, $facts['record']); ?>
+    <?php endforeach; ?>
+  <?php endforeach; ?>
+  <form method="post"><?php controls('hadith_review_batch_commit'); ?>
+    <input type="hidden" name="review_token" value="<?= e($rvBatch['token']) ?>">
+    <label><input type="checkbox" name="hadith_confirm" value="yes" required> أؤكّد القرار بعد فحص النصوص والمراجع والتراخيص المعروضة</label>
+    <button class="primary">تسجيل القرار</button>
+  </form>
+</section>
+<?php endif; ?>
+
 <?php
 $rvPage = $rvError === null ? hadithReviewList($db, $rvFilters, 25, $rvAfter) : ['items' => [], 'nextCursor' => null];
 ?>
 <section class="panel">
   <h2>المراجعات</h2>
+  <?php if ($rvPage['items'] !== []): ?>
+    <form method="post" id="hadith-review-batch" class="structured"><?php controls('hadith_review_batch_preview'); ?>
+      <label>الإجراء <select name="review_operation"><option value="review">قرار مراجعة</option>
+        <?php if ($user['role'] === 'owner'): ?><option value="rights">حقوق الاقتراح</option><?php endif; ?>
+      </select></label>
+      <div class="row">
+        <label>قرار المراجعة <select name="review_decision"><option value="in_review">إرسال للمراجعة</option>
+          <?php if ($canReview): foreach (array_slice(HADITH_PRIVATE_DECISIONS, 1) as $decision): ?>
+            <option value="<?= e($decision) ?>"><?= e(hadithReviewStatusLabel($decision)) ?></option>
+          <?php endforeach; endif; ?>
+        </select></label>
+        <?php if ($user['role'] === 'owner'): ?>
+          <label>قرار الحقوق <select name="rights"><?php foreach (HADITH_REVIEW_RIGHTS as $rights): ?>
+            <option value="<?= e($rights) ?>"><?= e(hadithReviewRightsLabel($rights)) ?></option>
+          <?php endforeach; ?></select></label>
+          <label>منشأ نص الاقتراح <select name="origin">
+            <option value="">—</option><option value="madar_original">تحرير أصلي من مدار</option>
+            <option value="third_party_verbatim">نقل حرفي من طرف ثالث</option><option value="third_party_adapted">اقتباس معدّل من طرف ثالث</option>
+          </select></label>
+        <?php endif; ?>
+        <label>توثيق أساس القرار <input name="note" maxlength="1000" required></label>
+      </div>
+      <button>معاينة القرار للمراجعات المحددة أدناه</button>
+    </form>
+  <?php endif; ?>
   <?php if (!$rvPage['items']): ?><p>لا مراجعات مطابقة.</p><?php endif; ?>
   <?php foreach ($rvPage['items'] as $row): ?>
     <div class="row">
-      <span><a href="<?= e($rvQuery(['review' => $row['id']])) ?>"><bdi><?= e($row['hadithId']) ?></bdi> · <bdi><?= e($row['fieldPath']) ?></bdi></a>
+      <span><input type="checkbox" name="review_items[]" form="hadith-review-batch" aria-label="<?= e('تحديد ' . $row['id']) ?>"
+        value="<?= e($row['id'] . '|' . $row['reviewRevision']) ?>">
+      <a href="<?= e($rvQuery(['review' => $row['id']])) ?>"><bdi><?= e($row['hadithId']) ?></bdi> · <bdi><?= e($row['fieldPath']) ?></bdi></a>
         <span class="badge <?= $row['status'] === 'stale' ? 'danger' : ($row['status'] === 'approved' || $row['status'] === 'resolved' ? 'published' : 'warn') ?>"><?= e(hadithReviewStatusLabel($row['status'])) ?></span>
         <span class="badge"><?= e(hadithReviewSeverityLabel($row['severity'])) ?></span></span>
       <span><bdi><?= e($row['issueType']) ?></bdi> · <?= e($row['language']) ?> · <?= e(hadithReviewRightsLabel($row['rightsStatus'])) ?></span>
@@ -164,14 +223,8 @@ if ($rvDetail !== null):
     ?>
     <p><small>الاعتماد هنا اعتماد للملاحظة وليس نشرًا ولا تطبيقًا للاقتراح. تعديل نص الحديث يتم من محرر الحديث وفق حقوق مصدره.</small></p>
   </div>
-  <?php if (($user['role'] ?? '') === 'owner'): ?>
-    <form method="post" class="inline">
-      <?php controls('hadith_review_rights'); ?><input type="hidden" name="id" value="<?= e($rvDetail['id']) ?>"><input type="hidden" name="revision" value="<?= e($rvRevision) ?>">
-      <label>حقوق الاقتراح <select name="rights"><?php foreach (HADITH_REVIEW_RIGHTS as $r): ?><option value="<?= e($r) ?>" <?= $r === $rvDetail['rightsStatus'] ? 'selected' : '' ?>><?= e(hadithReviewRightsLabel($r)) ?></option><?php endforeach; ?></select></label>
-      <label>على أي أساس <input name="note" maxlength="1000" required></label>
-      <button class="quiet">حفظ حالة الحقوق</button>
-    </form>
-    <p><small>موافقتك على حفظ دفعة ليست دليلًا على امتلاك حقوق نص طرف ثالث؛ هذه خطوة منفصلة بتوثيق.</small></p>
+  <?php if ($user['role'] === 'owner'): ?>
+    <p><a href="<?= e($rvQuery(['hadith' => $rvDetail['hadithId']])) ?>#hadith-review-batch">تحديد مراجعة من القائمة وتوثيق حقوقها</a></p>
   <?php endif; ?>
 
   <h3>سجل التغييرات</h3>

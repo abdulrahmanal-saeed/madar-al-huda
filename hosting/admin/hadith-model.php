@@ -514,3 +514,12 @@ function hadithPublishErrors(string $kind, array $body, callable $lookup): array
     }
     return $errors;
 }
+
+/** The sources a published hadith relies on (the ones its record cites), as the record feed and the publication gate see them. */
+function hadithRecordSourceIds(array $body): array
+{
+    $ids = [];
+    foreach (['text', 'translation', 'explanation'] as $part) if (($body['sources'][$part] ?? null) !== null) $ids[$body['sources'][$part]] = true;
+    foreach (['benefits', 'words', 'gradings'] as $list) foreach ($body[$list] ?? [] as $item) if (($item['sourceId'] ?? null) !== null) $ids[$item['sourceId']] = true;
+    return array_values(array_unique([...array_keys($ids), ...hadithEditorialSources($body)]));
+}

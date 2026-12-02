@@ -17,6 +17,41 @@ import 'local/fixtures.dart';
 const _id = 'mh:editorial-fixture';
 const _reference = {'sourceId': 'test-source', 'citation': 'Synthetic page 12'};
 const _editorial = {
+  'editorialEnrichment': [
+    {
+      'id': 'fixture-explanation',
+      'type': 'explanation',
+      'text': {
+        'ar': 'شرح مستقل تجريبي',
+        'en': 'Synthetic independent explanation',
+      },
+      'origin': 'madar_original',
+      'references': [_reference],
+    },
+    {
+      'id': 'fixture-parallel',
+      'type': 'parallel_narration',
+      'text': {
+        'ar': 'بيانات الرواية التجريبية',
+        'en': 'Synthetic parallel citation',
+      },
+      'narrators': [
+        {'ar': 'اسم موازٍ تجريبي', 'en': 'Synthetic parallel narrator'},
+      ],
+      'origin': 'madar_original',
+      'references': [_reference],
+    },
+    {
+      'id': 'fixture-grading',
+      'type': 'grading',
+      'text': {'ar': 'حكم تجريبي', 'en': 'Synthetic judgment'},
+      'scope': 'parallel_narration',
+      'parallelId': 'fixture-parallel',
+      'scholar': {'ar': 'باحث تجريبي', 'en': 'Synthetic researcher'},
+      'origin': 'madar_original',
+      'references': [_reference],
+    },
+  ],
   'editorialNarrators': [
     {
       'id': 'fixture-companion',
@@ -56,6 +91,7 @@ HadithPackage _package() => HadithPackage.parse(
   testPackage(
     hadiths: [
       testHadith(_id)
+        ..['text'] = {'ar': 'کلمة فارسیة للاختبار', 'en': 'Synthetic wording'}
         ..['narrator'] = {'ar': 'راوي المصدر', 'en': 'Imported narrator'}
         ..['editorNote'] = {'ar': 'ملاحظة مستقلة', 'en': 'Independent note'}
         ..addAll(_editorial),
@@ -101,6 +137,23 @@ void main() {
       expect(offline.editorial.toJson(), _editorial);
       expect(offline.editorNote.en, 'Independent note');
       expect(offline.narrator.en, record.narrator.en);
+      expect(offline.text.ar, 'کلمة فارسیة للاختبار');
+      expect(offline.text.en, 'Synthetic wording');
+      for (final query in ['كلمة فارسية', 'independent explanation']) {
+        expect(
+          (await content.search(HadithQuery(query))).hits.single.stableId,
+          _id,
+        );
+      }
+      final grading = offline.editorial.enrichment.last;
+      expect(grading.scope, 'parallel_narration');
+      expect(grading.parallelId, 'fixture-parallel');
+      expect(
+        (await content.search(
+          const HadithQuery('Synthetic parallel narrator', narratorOnly: true),
+        )).hits,
+        isEmpty,
+      );
       for (final query in ['ناقل تجريبي', 'synthetic transmitter']) {
         final results = await content.search(
           HadithQuery(query, narratorOnly: true),
@@ -139,6 +192,38 @@ void main() {
       throwsA(isA<HadithPackageException>()),
     );
   });
+
+  test(
+    'a private revision and a dangling parallel grading fail package admission',
+    () {
+      final unpublished = testHadith(_id)
+        ..addAll(_editorial)
+        ..['reviewStatus'] = 'approved';
+      expect(
+        () => HadithPackage.parse(testPackage(hadiths: [unpublished])),
+        throwsA(isA<HadithPackageException>()),
+      );
+      final adapted = testHadith(_id)
+        ..['editorialEnrichment'] = [
+          {
+            ..._editorial['editorialEnrichment']!.first,
+            'origin': 'third_party',
+            'usage': 'adapted',
+            'materialSourceIds': ['test-source'],
+          },
+        ];
+      expect(
+        () => HadithPackage.parse(testPackage(hadiths: [adapted])),
+        throwsA(isA<HadithPackageException>()),
+      );
+      final dangling = testHadith(_id)
+        ..['editorialEnrichment'] = [_editorial['editorialEnrichment']!.last];
+      expect(
+        () => HadithPackage.parse(testPackage(hadiths: [dangling])),
+        throwsA(isA<HadithPackageException>()),
+      );
+    },
+  );
 
   for (final arabic in [false, true]) {
     testWidgets(
@@ -182,6 +267,8 @@ void main() {
         for (final label in [
           arabic ? 'صحابي تجريبي' : 'Synthetic companion',
           arabic ? 'معنى تجريبي' : 'Synthetic meaning',
+          arabic ? 'شرح مستقل تجريبي' : 'Synthetic independent explanation',
+          arabic ? 'حكم العالم على الرواية الموازية · fixture-parallel' : 'Scholarly grading of the parallel narration · fixture-parallel',
           arabic ? 'ملاحظة مستقلة' : 'Independent note',
         ]) {
           final text = find.text(label);

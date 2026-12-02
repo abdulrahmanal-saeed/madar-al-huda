@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/hadith-model.php';
+require_once __DIR__ . '/hadith-publication.php';
 
 /*
  * Hadith encyclopedia storage (SQLite, same file as the rest of the admin).
@@ -349,8 +350,28 @@ function hadithTransition(PDO $db, array $user, string $kind, string $id, string
                 if ($status !== 'approved' || $item['approved_hash'] !== $item['content_hash']) {
                     throw new InvalidArgumentException('Only the approved revision can be published');
                 }
-                if ($kind === 'hadith' && !hadithEditorialReady($db, $id, $revision, hadithEditorialBlockers($db, $id))) {
-                    throw new InvalidArgumentException('Record a scholarly publication readiness decision for the current material issues first');
+                if ($kind === 'hadith') {
+                    $issues = hadithEditorialBlockers($db, $id);
+                    if (!hadithEditorialReady($db, $id, $revision, $issues)) {
+                        throw new InvalidArgumentException('Record a scholarly publication readiness decision for the current material issues first');
+                    }
+                }
+                if ($kind === 'hadith' && hadithPublicationManaged($db, $body)) {
+                    $decisions = hadithPublicationDecisions($db, $item, $body, hadithPublicationSourceVersions($db));
+                    foreach ($decisions as $axis => $decision) {
+                        if ($decision['state'] !== 'approved') throw new InvalidArgumentException('Current editorial ' . $axis . ' approval is required');
+                    }
+                    $rightsErrors = hadithPublicationRightsErrors($body, hadithSources($db));
+                    if ($rightsErrors !== []) throw new InvalidArgumentException(implode(' · ', $rightsErrors));
+                    hadithEvent($db, $kind, $id, $revision, 'editorial_release', $actor);
+                }
+                if ($kind === 'hadith') {
+                    foreach (array_unique(array_column($body['entries'], 'bookId')) as $bookId) {
+                        $check = hadithCompletenessCheck($db, $bookId, $id, $revision, $body, $issues, hadithCompletenessPolicy($db, $bookId));
+                        if ($check['blocking'] !== []) {
+                            throw new InvalidArgumentException('Editorial completeness for ' . $bookId . ': ' . implode(', ', array_keys($check['blocking'])));
+                        }
+                    }
                 }
                 $errors = hadithPublishErrors($kind, $body, hadithLookup($db));
                 if ($errors !== []) throw new InvalidArgumentException('Cannot publish: ' . implode('; ', array_slice($errors, 0, 8)));

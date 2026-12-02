@@ -267,6 +267,8 @@ $error = null;
 $fiqhImportPreview = null;
 $hadithImportPreview = null;
 $hadithEditorialPreview = null;
+$hadithReviewBatchPreview = null;
+$hadithWorkspacePreview = null;
 $articleImportPreview = null;
 $confirming = null;
 $publishedNewsId = null;
@@ -378,6 +380,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'حُفظ نص الحلقة في المسودة (' . $saved['chars'] . ' حرف). انشر المسودة ليظهر في التطبيق.';
             header('Location: ' . route($section, $topic) . '&series=' . rawurlencode($saved['series']) . '#episode-' . $saved['episode'], true, 303);
             exit;
+        } elseif ($action === 'hadith_review_batch_preview') {
+            $hadithReviewBatchPreview = hadithAdminReviewBatchPreview($db, $user);
+        } elseif ($action === 'hadith_workspace_preview') {
+            $hadithWorkspacePreview = hadithAdminWorkspacePreview($db, $user);
         } elseif ($action === 'hadith_editorial_preview') {
             $hadithEditorialPreview = hadithAdminEditorialPreview($db, $user);
         } elseif ($action === 'hadith_import_preview') {
@@ -509,7 +515,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
             audit($db, $who, $action, $section, auditDetail($action));
         }
-        if ($confirming === null && wantsJson() && $fiqhImportPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && wantsJson() && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -519,7 +525,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -529,7 +535,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($section === 'hadith_editor') {
                 // Stay on the same tab and record after an action.
-                foreach (['tab', 'id', 'chapter', 'status', 'book', 'q', 'page'] as $keepKey) {
+                foreach (['tab', 'id', 'chapter', 'status', 'book', 'q', 'page', 'after', 'hadith', 'number', 'category', 'language', 'issue', 'severity', 'rights', 'group', 'source', 'review', 'scope'] as $keepKey) {
                     if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
                         $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
                     }

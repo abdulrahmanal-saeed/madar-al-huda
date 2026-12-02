@@ -26,6 +26,8 @@ String normalizeHadithSearch(String text) {
       .replaceAll(_apostrophes, '')
       .replaceAll(_marks, '')
       .replaceAll('ـ', '')
+      .replaceAll('ی', 'ي')
+      .replaceAll('ک', 'ك')
       .replaceAll(_nonWord, ' ')
       .replaceAll(_space, ' ');
   return normalizeSearch(bare)

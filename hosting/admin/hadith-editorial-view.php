@@ -16,17 +16,23 @@ if ($editorialItem !== null) {
   <h2>البيانات التحريرية للأحاديث</h2>
   <p>أضف حديثًا واحدًا أو مجموعة أحاديث. الحقول المرسلة تستبدل القوائم التحريرية المحددة. ترك الحقل خارج الطلب يحفظه كما هو. المعاينة ثم الحفظ ينشئان مسودات فقط.</p>
   <?php if ($editorialItem !== null): ?>
-    <?php $reviews = hadithEditorialGlossarySuggestions($db, $editorialId); ?>
-    <?php if ($reviews): ?><h3>مقترحات المعجم الداخلية</h3>
-      <p>انقل المصطلحات المختارة تحريرياً إلى المسودة وأضف معرّفات المقترحات المسموح باستخدامها في <code>reviewIds</code>. يبقى المقترح الخاص منفصلاً.</p>
-      <?php foreach ($reviews as $review): ?><details>
-        <summary><bdi><?= e($review['id']) ?></bdi> · <?= e($review['rights_status'] . ' · ' . $review['status']) ?></summary>
-        <p lang="ar" dir="rtl"><?= nl2br(e($review['suggested_ar'])) ?></p>
-        <p lang="en" dir="ltr"><?= nl2br(e($review['suggested_en'])) ?></p>
-      </details><?php endforeach; ?>
+    <?php $reviews = array_filter(hadithReviewList($db, ['hadithId' => $editorialId, 'rightsStatus' => 'permitted'], 50)['items'],
+        static fn (array $review): bool => in_array($review['status'], ['approved', 'resolved'], true)); ?>
+    <?php if ($reviews): ?><h3>المراجعات المعتمدة ذات الحقوق المسموحة</h3>
+      <p>حدّد المراجعات التي تستند إليها الإضافات المؤلفة يدويًا، أو أدرج معرّفاتها في <code>reviewIds</code>. أضف المصدر والإحالة لكل إضافة.</p>
+      <?php foreach ($reviews as $review):
+          $detail = hadithReviewDetail($db, $review['id'], 1, false);
+          if (!$detail['target']['current'] || !$detail['rightsBasisCurrent']) continue; ?>
+        <details><summary><bdi><?= e($review['fieldPath'] . ' · ' . $review['id']) ?></bdi></summary>
+          <label><input type="checkbox" form="hadith-annotation-draft" name="editorial_reviews[]" value="<?= e($review['id'] . '|' . $review['reviewRevision']) ?>"> الاستناد إلى هذه المراجعة</label>
+          <p lang="ar" dir="rtl"><?= nl2br(e($detail['suggestedText']['ar'])) ?></p>
+          <p lang="en" dir="ltr"><?= nl2br(e($detail['suggestedText']['en'])) ?></p>
+        </details>
+      <?php endforeach; ?>
     <?php endif; ?>
   <?php endif; ?>
-  <form method="post"><?php controls('hadith_editorial_preview'); ?>
+  <form method="post" id="hadith-annotation-draft"><?php controls('hadith_editorial_preview'); ?>
+    <input name="editorial_hadith" type="hidden" value="<?= e($editorialId ?? '') ?>">
     <label>السجل أو الدفعة (JSON)<textarea name="editorial_payload" rows="16" dir="ltr" spellcheck="false" required><?= e(($_POST['action'] ?? '') === 'hadith_editorial_preview' ? (string) ($_POST['editorial_payload'] ?? '') : $pretty($sample)) ?></textarea></label>
     <button>معاينة البيانات التحريرية</button>
   </form>

@@ -381,8 +381,8 @@ class HadithPackageManager {
   }
 
   /// The policy for content the publisher withdrew (a hadith unpublished, a
-  /// book hidden, a source that stopped allowing redistribution, a link or its
-  /// evidence no longer publishable). Withdrawal is by BOOK AND VERSION: when
+  /// book hidden, a source that stopped allowing redistribution, a scholarly or
+  /// language clearance revoked, a link or its evidence no longer publishable). Withdrawal is by BOOK AND VERSION: when
   /// the manifest names the installed version as withdrawn, that package is
   /// removed from the device with its stored files, even if a newer eligible
   /// version exists (it is then offered as the replacement). A different
@@ -393,7 +393,7 @@ class HadithPackageManager {
     HadithManifest manifest,
   ) async {
     final withdrawn = await _withdrawnVersions();
-    final before = withdrawn.length;
+    final before = Set<String>.of(withdrawn);
     withdrawn.removeAll({
       for (final p in manifest.packages) '${p.id}@${p.version}',
     });
@@ -414,7 +414,7 @@ class HadithPackageManager {
         ),
       );
     }
-    if (withdrawn.length != before || removed.isNotEmpty) {
+    if (withdrawn.length != before.length || !before.containsAll(withdrawn)) {
       try {
         await _withdrawnFile.writeAsString(jsonEncode(withdrawn.toList()));
       } on Object {

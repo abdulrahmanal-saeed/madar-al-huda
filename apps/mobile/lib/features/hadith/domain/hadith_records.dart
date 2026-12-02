@@ -347,17 +347,45 @@ typedef HadithEditorialWarning = ({
   List<HadithEditorialReference> references,
 });
 
+enum HadithEnrichmentType {
+  explanation('explanation'),
+  benefit('benefit'),
+  parallelNarration('parallel_narration'),
+  takhrij('takhrij'),
+  grading('grading'),
+  translationClarification('translation_clarification');
+
+  const HadithEnrichmentType(this.wireName);
+  final String wireName;
+}
+
+typedef HadithEnrichment = ({
+  String id,
+  HadithEnrichmentType type,
+  LocalizedText text,
+  String origin,
+  String? usage,
+  List<String> materialSourceIds,
+  String? scope,
+  String? parallelId,
+  LocalizedText? scholar,
+  List<LocalizedText> narrators,
+  List<HadithEditorialReference> references,
+});
+
 /// Reviewed annotations carried only by published records and packages.
 final class HadithEditorial {
   const HadithEditorial({
     this.narrators = const [],
     this.glossary = const [],
     this.warnings = const [],
+    this.enrichment = const [],
   });
 
   final List<HadithEditorialNarrator> narrators;
   final List<HadithGlossaryTerm> glossary;
   final List<HadithEditorialWarning> warnings;
+  final List<HadithEnrichment> enrichment;
 
   Iterable<String> get sourceIds sync* {
     for (final item in narrators) {
@@ -368,6 +396,9 @@ final class HadithEditorial {
       yield* item.references.map((r) => r.sourceId);
     }
     for (final item in warnings) {
+      yield* item.references.map((r) => r.sourceId);
+    }
+    for (final item in enrichment) {
       yield* item.references.map((r) => r.sourceId);
     }
   }
@@ -417,7 +448,83 @@ final class HadithEditorial {
       return value;
     }
 
+    final enrichment = <HadithEnrichment>[];
+    final ids = <String>{};
+    for (final row in rows(json['editorialEnrichment'])) {
+      final id = text(row['id']);
+      if (!ids.add(id)) throw const FormatException('Duplicate enrichment ID');
+      final type = HadithEnrichmentType.values.firstWhere(
+        (type) => type.wireName == row['type'],
+        orElse: () => throw const FormatException('Unknown enrichment type'),
+      );
+      final refs = references(row['references']);
+      final origin = oneOf(row['origin'], const {
+        'madar_original',
+        'third_party',
+      });
+      final rawSources = row['materialSourceIds'] ?? const [];
+      if (rawSources is! List || rawSources.length > 20) {
+        throw const FormatException('Invalid material sources');
+      }
+      final sources = rawSources.map(text).toList();
+      final usage = row['usage'] == null
+          ? null
+          : oneOf(row['usage'], const {'verbatim', 'adapted'});
+      final thirdParty = origin == 'third_party';
+      if (thirdParty != (usage != null) ||
+          thirdParty != sources.isNotEmpty ||
+          sources.any((source) => !refs.any((ref) => ref.sourceId == source))) {
+        throw const FormatException('Invalid enrichment provenance');
+      }
+      final scope = row['scope'] == null
+          ? null
+          : oneOf(row['scope'], const {
+              'collection_chain',
+              'parallel_narration',
+            });
+      final parallelId = row['parallelId'] == null
+          ? null
+          : text(row['parallelId']);
+      final scholar = row['scholar'] == null ? null : pair(row['scholar']);
+      final isGrading = type == HadithEnrichmentType.grading;
+      if (isGrading != (scope != null) ||
+          isGrading != (scholar != null) ||
+          (scope == 'parallel_narration') != (parallelId != null)) {
+        throw const FormatException('Invalid grading scope');
+      }
+      final narrators = rows(row['narrators']).map(pair).toList();
+      if (narrators.length > 20 ||
+          (row.containsKey('narrators') &&
+              type != HadithEnrichmentType.parallelNarration)) {
+        throw const FormatException('Invalid parallel narrators');
+      }
+      enrichment.add((
+        id: id,
+        type: type,
+        text: pair(row['text']),
+        origin: origin,
+        usage: usage,
+        materialSourceIds: sources,
+        scope: scope,
+        parallelId: parallelId,
+        scholar: scholar,
+        narrators: narrators,
+        references: refs,
+      ));
+    }
+    final parallelIds = {
+      for (final item in enrichment)
+        if (item.type == HadithEnrichmentType.parallelNarration) item.id,
+    };
+    if (enrichment.any(
+      (item) =>
+          item.parallelId != null && !parallelIds.contains(item.parallelId),
+    )) {
+      throw const FormatException('Unresolved parallel narration');
+    }
+
     return HadithEditorial(
+      enrichment: enrichment,
       narrators: [
         for (final row in rows(json['editorialNarrators']))
           (
@@ -484,6 +591,25 @@ final class HadithEditorial {
               'meaning': pair(g.meaning),
               'sourceId': g.sourceId,
               'references': refs(g.references),
+            },
+        ],
+      if (enrichment.isNotEmpty)
+        'editorialEnrichment': [
+          for (final item in enrichment)
+            {
+              'id': item.id,
+              'type': item.type.wireName,
+              'text': pair(item.text),
+              'origin': item.origin,
+              'references': refs(item.references),
+              if (item.usage != null) 'usage': item.usage,
+              if (item.materialSourceIds.isNotEmpty)
+                'materialSourceIds': item.materialSourceIds,
+              if (item.scope != null) 'scope': item.scope,
+              if (item.parallelId != null) 'parallelId': item.parallelId,
+              if (item.scholar case final scholar?) 'scholar': pair(scholar),
+              if (item.narrators.isNotEmpty)
+                'narrators': item.narrators.map(pair).toList(),
             },
         ],
       if (warnings.isNotEmpty)

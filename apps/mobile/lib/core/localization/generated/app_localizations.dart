@@ -4820,6 +4820,60 @@ abstract class AppLocalizations {
   /// **'Editorial glossary'**
   String get hadithEditorialGlossary;
 
+  /// Hadith reader label for editorial annotations.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial annotations'**
+  String get hadithEditorialEnrichment;
+
+  /// Hadith reader label for editorial explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial explanation'**
+  String get hadithEditorialExplanation;
+
+  /// Hadith reader label for editorial benefit.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial benefit'**
+  String get hadithEditorialBenefit;
+
+  /// Hadith reader label for parallel narration.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel narration'**
+  String get hadithEditorialParallel;
+
+  /// Hadith reader label for editorial takhrij.
+  ///
+  /// In en, this message translates to:
+  /// **'Editorial takhrij'**
+  String get hadithEditorialTakhrij;
+
+  /// Hadith reader label for scholarly grading of the collection’s chain.
+  ///
+  /// In en, this message translates to:
+  /// **'Scholarly grading of the collection’s chain'**
+  String get hadithEditorialCollectionGrading;
+
+  /// Hadith reader label for scholarly grading of the parallel narration.
+  ///
+  /// In en, this message translates to:
+  /// **'Scholarly grading of the parallel narration'**
+  String get hadithEditorialParallelGrading;
+
+  /// Hadith reader label for narrators of the parallel report.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrators of the parallel report'**
+  String get hadithEditorialParallelNarrators;
+
+  /// Hadith reader label for translation clarification.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation clarification'**
+  String get hadithEditorialTranslationClarification;
+
   /// Hadith reader and search label for: Editorial warnings.
   ///
   /// In en, this message translates to:

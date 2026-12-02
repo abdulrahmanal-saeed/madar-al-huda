@@ -37,6 +37,37 @@ void main() {
     expect(store.rebuilt, isFalse);
   });
 
+  test(
+    'schema v5 folds old Persian search keys without changing stored text',
+    () async {
+      const id = 'mh:persian-search-fixture';
+      const text = 'کلمة فارسیة';
+      await install(
+        testPackage(
+          hadiths: [
+            testHadith(id)..['text'] = {'ar': text, 'en': 'Synthetic wording'},
+          ],
+        ),
+      );
+      await store.close();
+      final path = '${folder.path}/content.sqlite';
+      final previous = await factory.openDatabase(path);
+      await previous.update('hadith_search', {'body': 'کلمه فارسیه'});
+      await previous.setVersion(4);
+      await previous.close();
+      store = await HadithContentStore.open(factory, path);
+      expect(store.rebuilt, isFalse);
+      expect((await store.hadith(id))?.text.ar, text);
+      expect(
+        (await store.search(const HadithQuery('كلمة فارسية')))
+            .hits
+            .single
+            .stableId,
+        id,
+      );
+    },
+  );
+
   test('installs books, chapters and entries with counted totals', () async {
     await install(testPackage(count: 4));
     final books = await store.books();

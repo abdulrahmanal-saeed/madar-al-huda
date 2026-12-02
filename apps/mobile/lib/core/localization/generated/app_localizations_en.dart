@@ -2762,6 +2762,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hadithEditorialGlossary => 'Editorial glossary';
 
   @override
+  String get hadithEditorialEnrichment => 'Editorial annotations';
+
+  @override
+  String get hadithEditorialExplanation => 'Editorial explanation';
+
+  @override
+  String get hadithEditorialBenefit => 'Editorial benefit';
+
+  @override
+  String get hadithEditorialParallel => 'Parallel narration';
+
+  @override
+  String get hadithEditorialTakhrij => 'Editorial takhrij';
+
+  @override
+  String get hadithEditorialCollectionGrading =>
+      'Scholarly grading of the collection’s chain';
+
+  @override
+  String get hadithEditorialParallelGrading =>
+      'Scholarly grading of the parallel narration';
+
+  @override
+  String get hadithEditorialParallelNarrators =>
+      'Narrators of the parallel report';
+
+  @override
+  String get hadithEditorialTranslationClarification =>
+      'Translation clarification';
+
+  @override
   String get hadithEditorialWarnings => 'Editorial warnings';
 
   @override

@@ -601,7 +601,7 @@ hcheck($db->query("SELECT COUNT(*) FROM hadith_reviews WHERE suggested_en = 'Par
 
 // --- 17. Who may do what in the dashboard -------------------------------------------------------------------------------------------------------------
 $matrix = ['hadith_review_save' => [1, 1, 1, 0], 'hadith_review_submit' => [1, 1, 1, 0], 'hadith_review_approve' => [1, 1, 0, 0], 'hadith_review_changes' => [1, 1, 0, 0],
-    'hadith_review_reject' => [1, 1, 0, 0], 'hadith_review_resolve' => [1, 1, 0, 0], 'hadith_review_reopen' => [1, 1, 0, 0], 'hadith_review_rights' => [1, 0, 0, 0]];
+    'hadith_review_reject' => [1, 1, 0, 0], 'hadith_review_resolve' => [1, 1, 0, 0], 'hadith_review_reopen' => [1, 1, 0, 0], 'hadith_review_batch_preview' => [1, 1, 1, 0], 'hadith_review_batch_commit' => [1, 1, 1, 0]];
 foreach ($matrix as $action => $expected) {
     foreach ([$owner, $reviewer, $editor, $viewer] as $i => $who) {
         hcheck(allowedAction($who, $action, 'hadith_editor') === (bool) $expected[$i], $who['role'] . ($expected[$i] ? ' may ' : ' may not ') . $action);
@@ -626,9 +626,15 @@ hreject(fn () => $adminAct($editor, 'hadith_review_save', ['alignment' => '{bad'
 hreject(fn () => $adminAct($editor, 'hadith_review_save', ['rightsStatus' => 'permitted'] + ['field_path' => 'nope.x'] + $form), 'allowed path');
 $adminAct($editor, 'hadith_review_submit', ['id' => $formRow['id'], 'revision' => '1']);
 hreject(fn () => $adminAct($editor, 'hadith_review_approve', ['id' => $formRow['id'], 'revision' => '2']), 'role');
-hreject(fn () => $adminAct($reviewer, 'hadith_review_rights', ['id' => $formRow['id'], 'revision' => '2', 'rights' => 'permitted', 'note' => 'x']), 'role');
+$rightsPost = ['review_items' => [$formRow['id'] . '|2'], 'review_operation' => 'rights', 'rights' => 'permitted', 'origin' => 'madar_original', 'note' => 'Fixture rights'];
+$_POST = $rightsPost;
+hreject(fn () => hadithAdminReviewBatchPreview($db, $reviewer), 'role');
 hcheck(str_contains($adminAct($reviewer, 'hadith_review_approve', ['id' => $formRow['id'], 'revision' => '2']), 'لا يعني النشر'), 'a reviewer approves, and is told approval is not publication');
-hcheck(str_contains($adminAct($owner, 'hadith_review_rights', ['id' => $formRow['id'], 'revision' => '3', 'rights' => 'permitted', 'note' => 'the owner of the wording agreed']), 'مسموح'), 'only the owner sets rights');
+$_POST = ['review_items' => [$formRow['id'] . '|3']] + $rightsPost;
+$rightsPreview = hadithAdminReviewBatchPreview($db, $owner);
+hcheck(hadithReviewRow($db, $formRow['id'])['rights_status'] === 'pending', 'preview leaves private rights pending');
+$adminAct($owner, 'hadith_review_batch_commit', ['review_token' => $rightsPreview['token'], 'hadith_confirm' => 'yes']);
+hcheck(hadithReviewRow($db, $formRow['id'])['rights_status'] === 'permitted', 'only the owner sets rights after preview');
 hreject(fn () => $adminAct($reviewer, 'hadith_review_resolve', ['id' => $formRow['id'], 'revision' => '4', 'note' => '']), 'how the issue');
 $adminAct($reviewer, 'hadith_review_resolve', ['id' => $formRow['id'], 'revision' => '4', 'note' => 'Applied in the hadith editor.']);
 hcheck($state($formRow['id']) === 'resolved', 'resolved with the way it was dealt with');
@@ -689,15 +695,15 @@ hcheck(!str_contains($hrender($owner, ['review' => $sText]), '<style') && !str_c
 $html = $hrender($owner, ['review' => $alignedIds[1]]);
 hcheck(str_contains($html, 'تنبيه') && str_contains($html, 'تغيّر المحتوى'), 'a stale review carries a clear warning');
 $html = $hrender($reviewer, ['review' => $sTakhrij]);
-hcheck(str_contains($html, 'hadith_review_reject') && !str_contains($html, 'hadith_review_approve') && !str_contains($html, 'hadith_review_rights'), 'a reviewer sees what the status allows, and not the rights form');
+hcheck(str_contains($html, 'hadith_review_reject') && !str_contains($html, 'hadith_review_approve') && !str_contains($html, 'name="origin"'), 'a reviewer sees what the status allows, and not the rights form');
 $inReview = $commit($payload($item('mh:rv-4', ['suggestedText' => ['ar' => '', 'en' => 'For the buttons.']])))['results'][0]['id'];
 $tr($editor, $inReview, 'in_review', $rev($inReview));
 $html = $hrender($reviewer, ['review' => $inReview]);
-hcheck(str_contains($html, 'hadith_review_approve') && str_contains($html, 'hadith_review_changes') && !str_contains($html, 'hadith_review_rights'), 'a reviewer may approve a review in review');
+hcheck(str_contains($html, 'hadith_review_approve') && str_contains($html, 'hadith_review_changes') && !str_contains($html, 'name="origin"'), 'a reviewer may approve a review in review');
 $html = $hrender($editor, ['review' => $inReview]);
-hcheck(!str_contains($html, 'hadith_review_approve') && !str_contains($html, 'hadith_review_rights') && !str_contains($html, 'تصدير JSON'), 'an editor may not, and sees no export');
+hcheck(!str_contains($html, 'hadith_review_approve') && !str_contains($html, 'name="origin"') && !str_contains($html, 'تصدير JSON'), 'an editor may not, and sees no export');
 $html = $hrender($owner, ['review' => $inReview]);
-hcheck(str_contains($html, 'hadith_review_rights') && str_contains($html, 'تصدير JSON') && str_contains($html, 'تصدير CSV'), 'the owner sees the rights form and the exports');
+hcheck(str_contains($html, 'name="origin"') && str_contains($html, 'تصدير JSON') && str_contains($html, 'تصدير CSV'), 'the owner sees the rights form and the exports');
 $html = $hrender($owner);
 hcheck(str_contains($html, 'after=') && str_contains($html, 'dir="rtl"') && str_contains($html, 'dir="ltr"') && str_contains($html, 'lang="en"'), 'pagination links and both text directions');
 $html = $hrender($owner, ['after' => '25']);

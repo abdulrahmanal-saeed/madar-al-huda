@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/hadith-review.php';
+require_once __DIR__ . '/hadith-review-batch.php';
 
 /*
  * Dashboard actions for editorial reviews. Roles are checked by ACTION_ROLES before an action runs and again by the review layer.
@@ -82,9 +83,15 @@ function hadithReviewAdminChange(PDO $db, array $user, string $action): string
             $result = hadithReviewTransition($db, $user, $id, $to, $revision(), field('note'));
             if (($result['stale'] ?? false) === true) return 'تغيّر المحتوى الذي كُتبت عنه المراجعة، فصارت قديمة ولم تُعتمد. قارنها من جديد ثم حدّثها.';
             return 'أصبحت المراجعة: ' . hadithReviewStatusLabel($to) . '. الاعتماد لا يعني النشر ولا تطبيق الاقتراح.';
-        case 'hadith_review_rights':
-            $result = hadithReviewSetRights($db, $user, $id, field('rights'), $revision(), field('note'));
-            return 'حالة الحقوق: ' . hadithReviewRightsLabel($result['rightsStatus']) . '.';
+        case 'hadith_review_batch_commit':
+            $preview = $_SESSION['hadith_review_batch'] ?? null;
+            if (!is_array($preview) || $preview['actor'] !== hadithActor($user) || $preview['expires'] < time()
+                || !hash_equals($preview['token'], field('review_token')) || field('hadith_confirm') !== 'yes') {
+                throw new InvalidArgumentException('Preview and confirm the review batch first');
+            }
+            hadithReviewBatchCommit($db, $user, $preview);
+            unset($_SESSION['hadith_review_batch']);
+            return 'سُجّل القرار لكل مراجعة في الاختيار (' . count($preview['items']) . ').';
     }
     throw new InvalidArgumentException('Unknown review action');
 }
@@ -93,7 +100,7 @@ function hadithReviewAdminChange(PDO $db, array $user, string $action): string
 function hadithReviewFiltersFromQuery(array $query): array
 {
     $names = ['bookId' => 'book', 'hadithId' => 'hadith', 'hadithNumber' => 'number', 'category' => 'category', 'language' => 'language', 'issueType' => 'issue',
-        'severity' => 'severity', 'status' => 'status', 'rightsStatus' => 'rights', 'groupId' => 'group', 'query' => 'q'];
+        'severity' => 'severity', 'status' => 'status', 'rightsStatus' => 'rights', 'groupId' => 'group', 'sourceId' => 'source', 'query' => 'q'];
     $in = [];
     foreach ($names as $filter => $param) {
         if (isset($query[$param]) && is_string($query[$param]) && $query[$param] !== '') $in[$filter] = $query[$param];

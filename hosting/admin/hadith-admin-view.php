@@ -3,8 +3,10 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 hadithMigrate($db);
+require_once __DIR__ . '/hadith-workspace-components.php';
 $tabs = ['dashboard' => 'نظرة عامة', 'books' => 'الكتب والأبواب', 'hadiths' => 'الأحاديث', 'sources' => 'المصادر والتراخيص',
-    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'relationships' => 'العلاقات | Relationships', 'reviews' => 'المراجعات التحريرية | Editorial Reviews', 'editorial' => 'بيانات تحريرية | Editorial metadata'];
+    'import' => 'استيراد وتصدير', 'packages' => 'حزم التطبيق', 'relationships' => 'العلاقات | Relationships', 'reviews' => 'المراجعات التحريرية | Editorial Reviews', 'editorial' => 'بيانات تحريرية | Editorial metadata',
+    'workspace' => 'اعتماد الكتاب | Book approval'];
 /** A bilingual text input pair for the structured editor. */
 $formPair = static function (string $name, string $label, array $value, bool $long = true): void {
     $field = static fn (string $lang, string $dir): string => '<label>' . e($label) . ' (' . strtoupper($lang) . ')'
@@ -290,7 +292,7 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     <?php foreach (['ar' => 'ملاحظة تحريرية', 'en' => 'Editorial note'] as $lang => $heading): ?>
       <?php if (hadithText($record['editorNote'], $lang) !== ''): ?><section lang="<?= e($lang) ?>" dir="<?= $lang === 'ar' ? 'rtl' : 'ltr' ?>"><h4><?= e($heading) ?></h4><p><?= e(hadithText($record['editorNote'], $lang)) ?></p></section><?php endif; ?>
     <?php endforeach; ?>
-    <p><a href="<?= e($hLink(['tab' => 'editorial', 'id' => $selected['id']])) ?>">تحرير الرواة والمعجم والتنبيهات لهذا الحديث</a></p>
+    <p><a href="<?= e($hLink(['tab' => 'editorial', 'id' => $selected['id']])) ?>">إعداد الإضافات التحريرية لهذا الحديث</a></p>
     <?php
     $issues = hadithEditorialBlockers($db, $selected['id']);
     $ready = hadithEditorialReady($db, $selected['id'], (int) $selected['revision'], $issues);
@@ -457,4 +459,6 @@ $relLookup = hadithLookup($db);
 
 <?php elseif ($tab === 'reviews'): ?>
 <?php require __DIR__ . '/hadith-review-view.php'; ?>
+<?php elseif ($tab === 'workspace'): ?>
+<?php require __DIR__ . '/hadith-workspace-view.php'; ?>
 <?php endif; ?>

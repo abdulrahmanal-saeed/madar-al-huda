@@ -30,7 +30,8 @@ function hadithFeedMigrate(PDO $db): void
     $present = static fn (): array => $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('" . implode("','", HADITH_FEED_TABLES) . "')")->fetchAll(PDO::FETCH_COLUMN);
     $columns = static fn (): array => array_column($db->query('PRAGMA table_info(hadith_published_index)')->fetchAll(PDO::FETCH_ASSOC), 'name');
     $complete = static fn (): bool => count($present()) === count(HADITH_FEED_TABLES)
-        && array_diff(['eligible', 'source_ids', 'narrator_norm'], $columns()) === [];
+        && array_diff(['eligible', 'source_ids', 'narrator_norm'], $columns()) === []
+        && (bool) $db->query('SELECT 1 FROM hadith_migrations WHERE version = 6')->fetchColumn();
     if ($complete()) return;
     $db->exec('BEGIN IMMEDIATE');
     try {
@@ -52,15 +53,15 @@ function hadithFeedMigrate(PDO $db): void
             }
             if (!in_array('narrator_norm', $columns(), true)) {
                 $db->exec("ALTER TABLE hadith_published_index ADD COLUMN narrator_norm TEXT NOT NULL DEFAULT ''");
-                $db->exec('DELETE FROM hadith_published_index');
-                $db->exec('DELETE FROM hadith_published_entries');
             }
+            $db->exec('DELETE FROM hadith_published_index');
+            $db->exec('DELETE FROM hadith_published_entries');
             $db->exec('CREATE INDEX IF NOT EXISTS hadith_published_entries_order ON hadith_published_entries(book_id, ord, number)');
             $db->exec('CREATE INDEX IF NOT EXISTS hadith_published_entries_hadith ON hadith_published_entries(stable_id)');
             $db->exec('CREATE INDEX IF NOT EXISTS hadith_published_entries_chapter ON hadith_published_entries(book_id, chapter_id, ord)');
             // A rebuilt index starts empty: the rights fingerprint is cleared too so eligibility is worked out for every row.
             $db->exec("DELETE FROM hadith_feed_meta WHERE k = 'rights'");
-            $db->exec('INSERT OR IGNORE INTO hadith_migrations(version, applied_at) VALUES (4, ' . time() . '), (5, ' . time() . ')');
+            $db->exec('INSERT OR IGNORE INTO hadith_migrations(version, applied_at) VALUES (4, ' . time() . '), (5, ' . time() . '), (6, ' . time() . ')');
         }
         $db->exec('COMMIT');
     } catch (Throwable $error) {
@@ -104,7 +105,7 @@ function hadithSearchNormalize(string $text): string
     $text = mb_strtolower($text, 'UTF-8');
     $text = preg_replace('/[\p{Mn}\x{0640}]/u', '', $text) ?? $text;
     $text = preg_replace('/[أإآٱ]/u', 'ا', $text) ?? $text;
-    $text = str_replace(['ى', 'ة', 'ؤ', 'ئ'], ['ي', 'ه', 'و', 'ي'], $text);
+    $text = str_replace(['ى', 'ة', 'ؤ', 'ئ', 'ی', 'ک'], ['ي', 'ه', 'و', 'ي', 'ي', 'ك'], $text);
     $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text) ?? $text;
     return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
 }
@@ -115,28 +116,17 @@ function hadithFeedPreview(string $text): string
     return mb_strlen($text) > 160 ? mb_substr($text, 0, 160) . '…' : $text;
 }
 
-/** The sources a published hadith relies on (the ones its record cites), as the record feed and the publication gate see them. */
-function hadithFeedSourceIds(array $body): array
-{
-    $ids = [];
-    foreach (['text', 'translation', 'explanation'] as $part) if (($body['sources'][$part] ?? null) !== null) $ids[$body['sources'][$part]] = true;
-    foreach (['benefits', 'words', 'gradings'] as $list) foreach ($body[$list] ?? [] as $item) if (($item['sourceId'] ?? null) !== null) $ids[$item['sourceId']] = true;
-    return array_values(array_unique([...array_keys($ids), ...hadithEditorialSources($body)]));
-}
-
 /** A fingerprint of every source's redistribution right: when it changes, eligibility is worked out again. */
-function hadithFeedRightsSignature(PDO $db): string
+function hadithFeedRightsSignature(array $sourceVersions): string
 {
-    $rights = [];
-    foreach (hadithSources($db) as $id => $source) $rights[$id] = $source['redistribution'] ?? 'unknown';
-    ksort($rights);
-    return hadithHash($rights);
+    // An earlier build cached eligibility using only rights clearance.
+    return hadithHash(['release-approvals-v1', $sourceVersions]);
 }
 
 /**
- * Brings the published index in step with the published revisions and the sources' current rights: rows for hadiths that are no longer
+ * Brings the published index in step with the published revisions, clearance decisions and source rights: rows for hadiths that are no longer
  * published are removed, new or changed ones are read, and `eligible` (every source the hadith relies on allows redistribution) is refreshed
- * for all rows when any source's right changed. Every public feed reads only eligible rows. Works in batches until nothing is left
+ * for all rows when a published clearance or a source licence changes. Every public feed reads only eligible rows. Works in batches until nothing is left
  * (at most [$maxBatches] per call) and returns how many are still to do.
  */
 function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $maxBatches = 200): int
@@ -146,13 +136,23 @@ function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $
         WHERE i.kind = 'hadith' AND i.published_revision IS NOT NULL AND (p.stable_id IS NULL OR p.revision <> i.published_revision)")->fetchColumn();
     $gone = static fn (): int => (int) $db->query("SELECT COUNT(*) FROM hadith_published_index p LEFT JOIN hadith_items i ON i.kind = 'hadith' AND i.id = p.stable_id
         WHERE i.id IS NULL OR i.published_revision IS NULL")->fetchColumn();
-    $signature = hadithFeedRightsSignature($db);
+    $signature = hadithFeedRightsSignature(hadithPublicationSourceVersions($db));
     $meta = $db->query("SELECT v FROM hadith_feed_meta WHERE k = 'rights'")->fetchColumn();
     if ($pending() === 0 && $gone() === 0 && $meta === $signature) return 0;
     $remaining = 0;
     for ($batch = 0; $batch < $maxBatches; $batch++) {
-        $remaining = hadithTx($db, function () use ($db, $limit, $pending, $signature): int {
+        $remaining = hadithTx($db, function () use ($db, $limit, $pending): int {
             $sources = hadithSources($db);
+            $versions = hadithPublicationSourceVersions($db);
+            $signature = hadithFeedRightsSignature($versions);
+            $released = $db->query("SELECT e.item_id, e.revision FROM hadith_events e JOIN hadith_items i
+                ON i.kind = 'hadith' AND i.id = e.item_id AND i.published_revision = e.revision
+                WHERE e.kind = 'hadith' AND e.event = 'editorial_release'")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $releaseAllowed = static function (string $id, int $revision, ?array $body = null) use ($db, $released, $versions): bool {
+                if (!isset($released[$id])) return true;
+                $body ??= hadithRevisionBody($db, 'hadith', $id, $revision);
+                return $body !== null && hadithPublicationReleaseBlock($db, $id, $revision, $body, $versions) === null;
+            };
             $allowed = static function (array $ids) use ($sources): bool {
                 foreach ($ids as $id) if (($sources[$id]['redistribution'] ?? 'unknown') !== 'allowed') return false;
                 return $ids !== [];
@@ -172,10 +172,11 @@ function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $
                 $body = hadithRevisionBody($db, 'hadith', (string) $row['id'], (int) $row['published_revision']);
                 if ($body === null) continue;
                 $norm = hadithSearchNormalize(implode(' ', [$body['title']['ar'], $body['title']['en'], $body['text']['ar'], $body['text']['en'], hadithEditorialNarratorText($body),
-                    $body['stableId'], implode(' ', array_column($body['entries'], 'number'))]));
-                $ids = hadithFeedSourceIds($body);
+                    $body['stableId'], implode(' ', array_column($body['entries'], 'number')), hadithEditorialSearchText($body),
+                    ...array_map(static fn (array $entry): string => implode(' ', $entry['text']), $body['entries'])]));
+                $ids = hadithRecordSourceIds($body);
                 $upsert->execute([$body['stableId'], (int) $row['published_revision'], $body['legacyId'], $body['title']['ar'], $body['title']['en'],
-                    hadithFeedPreview($body['text']['ar']), hadithFeedPreview($body['text']['en']), $norm, hadithSearchNormalize(hadithEditorialNarratorText($body)), json_encode($ids), $allowed($ids) ? 1 : 0]);
+                    hadithFeedPreview($body['text']['ar']), hadithFeedPreview($body['text']['en']), $norm, hadithSearchNormalize(hadithEditorialNarratorText($body)), json_encode($ids), $allowed($ids) && $releaseAllowed($body['stableId'], (int) $row['published_revision'], $body) ? 1 : 0]);
                 $dropEntries->execute([$body['stableId']]);
                 foreach ($body['entries'] as $e) $addEntry->execute([$e['bookId'], $e['edition'], $e['number'], $body['stableId'], $e['chapterId'], $e['order']]);
             }
@@ -185,8 +186,9 @@ function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $
                 $meta = $db->query("SELECT v FROM hadith_feed_meta WHERE k = 'rights'")->fetchColumn();
                 if ($meta !== $signature) {
                     $set = $db->prepare('UPDATE hadith_published_index SET eligible = ? WHERE stable_id = ?');
-                    foreach ($db->query('SELECT stable_id, source_ids, eligible FROM hadith_published_index')->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                        $now = $allowed(json_decode((string) $r['source_ids'], true) ?: []) ? 1 : 0;
+                    foreach ($db->query('SELECT stable_id, revision, source_ids, eligible FROM hadith_published_index')->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                        $now = $allowed(json_decode((string) $r['source_ids'], true) ?: [])
+                            && $releaseAllowed($r['stable_id'], (int) $r['revision']) ? 1 : 0;
                         if ($now !== (int) $r['eligible']) $set->execute([$now, $r['stable_id']]);
                     }
                     $db->prepare("INSERT INTO hadith_feed_meta(k, v) VALUES ('rights', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")->execute([$signature]);
@@ -357,7 +359,7 @@ function hadithFeedRecord(PDO $db, string $stableId): ?array
     if ($mine === []) return null;
     $sourcesAll = hadithSources($db);
     $sources = [];
-    foreach (hadithFeedSourceIds($body) as $id) {
+    foreach (hadithRecordSourceIds($body) as $id) {
         $source = $sourcesAll[$id] ?? null;
         // A record whose wording rests on a source that is not cleared for redistribution is not served.
         if ($source === null || $source['redistribution'] !== 'allowed') return null;
@@ -386,10 +388,7 @@ function hadithFeedRecord(PDO $db, string $stableId): ?array
     $firstBook = $mine[0]['bookId'];
     return ['schemaVersion' => HADITH_PACKAGE_SCHEMA, 'kind' => 'hadith_package', 'package' => ['id' => $firstBook, 'version' => '0.0.0', 'kind' => 'full', 'titles' => $books[$firstBook]['title']],
         'sources' => $sources, 'books' => array_values($books), 'chapters' => array_values($chapters), 'topics' => array_values($topics),
-        'hadiths' => [['stableId' => $body['stableId'], 'legacyId' => $body['legacyId'], 'revision' => (int) $item['published_revision'], 'reviewStatus' => 'published', 'updatedAt' => hadithIso(hadithRevisionTime($db, $stableId, (int) $item['published_revision'])),
-            'title' => $body['title'], 'text' => $body['text'], 'intro' => $body['intro'], 'narrator' => $body['narrator'], 'isnad' => $body['isnad'], 'explanation' => $body['explanation'],
-            'editorNote' => $body['editorNote'], 'takhrij' => $body['takhrij'], 'sources' => $body['sources'], 'sourceVersion' => $body['sourceVersion'], 'references' => $body['references'],
-            'gradings' => $body['gradings'], 'benefits' => $body['benefits'], 'words' => $body['words'], 'topics' => $body['topics']] + hadithEditorialFields($body)],
+        'hadiths' => [hadithPublicRecordFields($body, (int) $item['published_revision'], hadithRevisionTime($db, $stableId, (int) $item['published_revision']))],
         'entries' => $entries,
         'relationships' => array_map(static fn (array $r): array => ['hadithId' => $stableId] + $r, hadithPublishedRelationships($db, [$stableId])[$stableId] ?? [])];
 }

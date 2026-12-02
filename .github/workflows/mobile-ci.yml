@@ -123,6 +123,7 @@ jobs:
           php hosting/tests/hadith_merge_test.php
           php hosting/tests/hadith_editor_notes_test.php
           php hosting/tests/hadith_phase05_editorial_test.php
+          php hosting/tests/hadith_phase06_workflow_test.php
           php hosting/tests/hadith_quran_test.php
           php hosting/tests/hadith_protected_fields_test.php
           php hosting/tests/hadith_matcher_e2e_test.php

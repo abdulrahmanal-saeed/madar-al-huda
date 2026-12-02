@@ -190,8 +190,8 @@ final class HadithManifestEntry {
 
 /// A package the server no longer lets users keep: its book is no longer
 /// published or visible, a hadith in it was unpublished, or a source stopped
-/// allowing redistribution. [reason] is `book_unavailable`, `hadith_withdrawn`
-/// or `rights_changed`.
+/// allowing redistribution. [reason] is `book_unavailable`, `hadith_withdrawn`,
+/// `rights_changed`, `editorial_clearance_changed` or `relationship_withdrawn`.
 final class HadithWithdrawal {
   const HadithWithdrawal({
     required this.id,
@@ -478,6 +478,14 @@ final class HadithPackage {
       for (final id in editorial.sourceIds) {
         if (!sources.containsKey(id)) {
           _fail('$where: unknown editorial source "$id"');
+        }
+      }
+      for (final item in editorial.enrichment) {
+        if (item.usage != 'adapted') continue;
+        for (final id in item.materialSourceIds) {
+          if (sources[id]?.modification != 'allowed') {
+            _fail('$where: source "$id" does not permit adaptation');
+          }
         }
       }
       hadiths[stableId] = HadithRecord(
