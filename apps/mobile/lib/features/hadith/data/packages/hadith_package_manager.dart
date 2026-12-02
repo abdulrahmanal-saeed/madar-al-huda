@@ -350,7 +350,7 @@ class HadithPackageManager {
     await staging.rename('${folder.path}/$name');
     if (!package.isDelta) {
       await for (final old in folder.list()) {
-        if (old is File && !old.path.endsWith('/$name')) {
+        if (old is File && old.uri.pathSegments.last != name) {
           await old.delete();
         }
       }

@@ -53,6 +53,7 @@ final class HadithPackageException implements Exception {
 final _packageId = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
 final _stableId = RegExp(r'^[a-z][a-z0-9]{1,15}:[A-Za-z0-9_.-]{1,64}$');
 final _localId = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$');
+final _entryIdControl = RegExp(r'[\x00-\x1f\x7f]');
 final _version = RegExp(r'^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$');
 final _sha256 = RegExp(r'^[0-9a-f]{64}$');
 final _relationshipId = RegExp(r'^rel-[a-f0-9]{24}$');
@@ -584,14 +585,31 @@ final class HadithPackage {
     final entries = <String, HadithEntry>{};
     for (final (i, row) in _list(root['entries'], 'entries').indexed) {
       final where = 'entries[$i]';
+      final id = _string(row['id'], '$where.id', required: true);
+      final bookId = _id(row['bookId'], '$where.bookId');
+      final number = _string(row['number'], '$where.number', required: true);
+      final edition = _string(row['edition'], '$where.edition');
+      // The server builds entry IDs from the book, edition and displayed
+      // number. The edition and number are text and can contain spaces.
+      if (!_localId.hasMatch(id)) {
+        final serverId = edition.isEmpty
+            ? '$bookId:$number'
+            : '$bookId:$edition:$number';
+        if (id != serverId ||
+            edition.runes.length > 200 ||
+            number.runes.length > 40 ||
+            _entryIdControl.hasMatch(id)) {
+          _fail('$where.id: invalid id');
+        }
+      }
       final entry = HadithEntry(
-        id: _id(row['id'], '$where.id'),
+        id: id,
         hadithId: _string(row['hadithId'], '$where.hadithId', required: true),
-        bookId: _id(row['bookId'], '$where.bookId'),
+        bookId: bookId,
         chapterId: _optionalId(row['chapterId'], '$where.chapterId'),
-        number: _string(row['number'], '$where.number', required: true),
+        number: number,
         order: _int(row['order'], '$where.order'),
-        edition: _string(row['edition'], '$where.edition'),
+        edition: edition,
         text: _text(row['text'], '$where.text'),
       );
       if (entries.containsKey(entry.id)) _fail('$where.id: duplicate');

@@ -17,8 +17,7 @@ import 'local/hadith_content_store.dart';
 import 'local/hadith_user_store.dart';
 import 'online/hadith_online_source.dart';
 import 'packages/hadith_package.dart';
-import 'packages/hadith_package_manager.dart'
-    show HadithWithdrawnBook, compareHadithVersions;
+import 'packages/hadith_package_manager.dart' show HadithWithdrawnBook;
 
 // ---------------------------------------------------------------- content
 
@@ -38,9 +37,7 @@ final class HadithLibraryBook {
   const HadithLibraryBook({
     required this.id,
     required this.info,
-    this.online,
     this.installed,
-    this.package,
   });
 
   final String id;
@@ -48,25 +45,9 @@ final class HadithLibraryBook {
   /// What the tab shows: the published figures when the server answered,
   /// the installed ones when it did not.
   final HadithBookInfo info;
-  final HadithOnlineBook? online;
   final HadithBookInfo? installed;
-  final InstalledHadithPackage? package;
 
   bool get isInstalled => installed != null;
-
-  /// Published and readable without installing it.
-  bool get readableOnline => online != null;
-
-  /// Size of the download the server offers; null when it offers none.
-  int? get downloadBytes => online?.package?.bytes;
-  String? get availableVersion => online?.package?.version;
-
-  bool get updateAvailable =>
-      package != null &&
-      availableVersion != null &&
-      compareHadithVersions(package!.version, availableVersion!) < 0;
-
-  bool get canDownload => !isInstalled && downloadBytes != null;
 }
 
 /// The Books tab's data. [onlineAvailable] is false when the server could
@@ -93,10 +74,6 @@ final hadithLibraryProvider = FutureProvider.autoDispose<HadithLibrary>((
   }
   final repository = await ref.watch(hadithRepositoryProvider.future);
   final installed = {for (final b in await repository.books()) b.id: b};
-  final packages = {
-    for (final p in await ref.watch(hadithInstalledPackagesProvider.future))
-      p.id: p,
-  };
   final source = ref.watch(hadithOnlineSourceProvider);
   var onlineAvailable = false;
   final online = <String, HadithOnlineBook>{};
@@ -116,9 +93,7 @@ final hadithLibraryProvider = FutureProvider.autoDispose<HadithLibrary>((
           HadithLibraryBook(
             id: id,
             info: online[id]?.info ?? installed[id]!,
-            online: online[id],
             installed: installed[id],
-            package: packages[installed[id]?.packageId],
           ),
       ]..sort((a, b) {
         final order = a.info.sortOrder.compareTo(b.info.sortOrder);
@@ -201,14 +176,6 @@ final hadithProgressProvider = FutureProvider.autoDispose
       final store = await ref.watch(hadithProgressStoreProvider.future);
       return await store?.progress(stableId) ??
           HadithProgress(stableId: stableId);
-    });
-
-/// Whether a book is installed (readable without a connection).
-final hadithBookInstalledProvider = FutureProvider.autoDispose
-    .family<bool, String>((ref, bookId) async {
-      ref.watch(hadithContentVersionProvider);
-      return (await ref.watch(hadithRepositoryProvider.future))
-          .isInstalled(bookId);
     });
 
 final hadithBookProgressProvider = FutureProvider.autoDispose

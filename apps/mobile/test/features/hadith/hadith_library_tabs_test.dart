@@ -174,11 +174,12 @@ Future<void> _pump(
   Locale locale = const Locale('en', 'US'),
   FakeProgressStore? progress,
   bool openBooks = true,
+  String initialLocation = AppRoutes.hadith,
 }) async {
   await pumpMadarApp(
     tester,
     deviceLocales: [locale],
-    initialLocation: AppRoutes.hadith,
+    initialLocation: initialLocation,
     hadithOnline: online,
     additionalOverrides: [
       hadithCatalogProvider('en').overrideWith(
@@ -268,22 +269,23 @@ void main() {
   });
 
   group('books tab', () {
-    testWidgets('a published book shows both titles, its real count and size', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        online: _FakeOnline(published: 30),
-        packages: FakePackages(listed: [_entry()]),
-      );
-      expect(find.text('Forty Hadith'), findsOneWidget);
-      expect(find.text('الأربعون النووية'), findsOneWidget);
-      expect(find.textContaining('30 hadiths'), findsOneWidget);
-      expect(find.text('Read online'), findsOneWidget);
-      expect(find.textContaining('Download size: 2.0 MB'), findsOneWidget);
-      expect(find.byKey(const Key('hadith-install-$_bookId')), findsOneWidget);
-      expect(find.byKey(const Key('hadith-book-cover')), findsOneWidget);
-    });
+    testWidgets(
+      'the catalogue shows both titles and counts without download controls',
+      (tester) async {
+        await _pump(
+          tester,
+          online: _FakeOnline(published: 30),
+          packages: FakePackages(listed: [_entry()]),
+        );
+        expect(find.text('Forty Hadith'), findsOneWidget);
+        expect(find.text('الأربعون النووية'), findsOneWidget);
+        expect(find.textContaining('30 hadiths'), findsOneWidget);
+        expect(find.text('Read online'), findsOneWidget);
+        expect(find.textContaining('Download size'), findsNothing);
+        expect(find.byKey(const Key('hadith-install-$_bookId')), findsNothing);
+        expect(find.byKey(const Key('hadith-book-cover')), findsOneWidget);
+      },
+    );
 
     testWidgets('a book with no published hadith is not listed at all', (
       tester,
@@ -314,7 +316,9 @@ void main() {
       expect(find.text('Available offline'), findsOneWidget);
     });
 
-    testWidgets('a newer version is offered as an update', (tester) async {
+    testWidgets('online and installed books show their reading availability', (
+      tester,
+    ) async {
       final packages = FakePackages(
         listed: [_entry(version: '1.1.0')],
         installed: {'test-book': '1.0.0'},
@@ -409,8 +413,24 @@ void main() {
         ),
         listed: [_entry()],
       );
-      await _pump(tester, online: _FakeOnline(), packages: packages);
-      await tester.tap(find.byKey(const Key('hadith-install-$_bookId')));
+      await _pump(
+        tester,
+        online: _FakeOnline(),
+        packages: packages,
+        openBooks: false,
+        initialLocation: AppRoutes.downloads,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('downloads-tabs')),
+          matching: find.text('Library'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final install = find.byKey(const Key('hadith-install-$_bookId'));
+      await tester.ensureVisible(install);
+      await tester.pumpAndSettle();
+      await tester.tap(install);
       await tester.pumpAndSettle();
       expect(
         find.text(
@@ -435,12 +455,10 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('hadith-book-$_bookId')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('hadith-reading-online')), findsOneWidget);
-      expect(find.byKey(const Key('hadith-book-download')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-book-download')), findsNothing);
+      expect(find.text('All hadiths'), findsNothing);
       expect(find.textContaining('42 hadiths'), findsOneWidget);
-      expect(find.text('First chapter'), findsOneWidget);
-      await tester.tap(find.text('All hadiths'));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('hadith-book-chapters')), findsOneWidget);
       expect(find.byKey(const Key('hadith-entry-1')), findsOneWidget);
       await tester.tap(find.byKey(const Key('hadith-entry-1')));
       await tester.pumpAndSettle();
@@ -461,8 +479,6 @@ void main() {
       await _pump(tester, online: _FakeOnline());
       await tester.tap(find.byKey(const Key('hadith-book-$_bookId')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('All hadiths'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-entry-1')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(
@@ -481,8 +497,6 @@ void main() {
       await _pump(tester, online: _FakeOnline(published: 5200));
       expect(find.textContaining('5,200 hadiths'), findsOneWidget);
       await tester.tap(find.byKey(const Key('hadith-book-$_bookId')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('All hadiths'));
       await tester.pumpAndSettle();
       // Rows are read a page at a time as the list scrolls: no ceiling.
       final last = find.byKey(const Key('hadith-entry-5200'));

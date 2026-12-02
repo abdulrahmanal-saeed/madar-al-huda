@@ -153,8 +153,13 @@ class HadithDayCard extends ConsumerWidget {
           ),
         if (showLearning && (record != null || due > 0))
           Card(
+            margin: EdgeInsets.zero,
             child: ListTile(
               key: const Key('hadith-open-learning'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
               leading: Badge(
                 isLabelVisible: due > 0,
                 label: Text(decimalFormat(language).format(due)),
@@ -169,7 +174,11 @@ class HadithDayCard extends ConsumerWidget {
                       ),
                     )
                   : null,
-              trailing: const Icon(Icons.chevron_right),
+              trailing: Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left
+                    : Icons.chevron_right,
+              ),
               onTap: () => _push(context, const HadithLearningScreen()),
             ),
           ),

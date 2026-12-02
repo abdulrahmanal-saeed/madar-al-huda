@@ -49,8 +49,6 @@ Future<void> openBook(WidgetTester tester) async {
 
 Future<void> openFirstHadith(WidgetTester tester) async {
   await openBook(tester);
-  await tester.tap(find.text('All hadiths'));
-  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('hadith-entry-1')));
   await tester.pumpAndSettle();
 }
@@ -66,16 +64,14 @@ void main() {
       expect(find.byKey(const Key('hadith-continue')), findsNothing);
     });
 
-    testWidgets('with no book installed it says so and offers downloads', (
-      tester,
-    ) async {
+    testWidgets('with no books it shows an empty catalogue', (tester) async {
       await pumpHadith(
         tester,
         repository: FakeHadithRepository(installed: false),
       );
       expect(find.byKey(const Key('hadith-book-test-book')), findsNothing);
       expect(find.text('No published books yet.'), findsOneWidget);
-      expect(find.byKey(const Key('hadith-open-downloads')), findsOneWidget);
+      expect(find.byKey(const Key('hadith-open-downloads')), findsNothing);
     });
 
     testWidgets('the book page shows details, chapters and progress', (
@@ -94,6 +90,10 @@ void main() {
       );
       expect(find.text('1 of 3 read'), findsOneWidget);
       expect(find.byKey(const Key('hadith-book-search')), findsOneWidget);
+      expect(find.text('All hadiths'), findsNothing);
+      expect(find.byKey(const Key('hadith-entry-1')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('hadith-book-chapters')));
+      await tester.pumpAndSettle();
       // A sub-chapter is listed under its parent.
       expect(find.text('First chapter'), findsOneWidget);
       expect(find.text('Sub chapter'), findsOneWidget);
@@ -103,6 +103,8 @@ void main() {
     testWidgets('a chapter lists only its own hadiths', (tester) async {
       await pumpHadith(tester);
       await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-book-chapters')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-chapter-ch2')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-entry-3')), findsOneWidget);
@@ -116,6 +118,8 @@ void main() {
     ) async {
       await pumpHadith(tester);
       await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-book-chapters')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-chapter-ch2')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-chapter-header')), findsOneWidget);
@@ -133,6 +137,8 @@ void main() {
     ) async {
       await pumpHadith(tester);
       await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-book-chapters')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-chapter-ch2')));
       await tester.pumpAndSettle();
       expect(find.byType(MushafScreen), findsNothing);
@@ -156,6 +162,8 @@ void main() {
     ) async {
       await pumpHadith(tester);
       await openBook(tester);
+      await tester.tap(find.byKey(const Key('hadith-book-chapters')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-chapter-ch1')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-chapter-header')), findsNothing);
@@ -198,8 +206,6 @@ void main() {
     ) async {
       await pumpHadith(tester);
       await openBook(tester);
-      await tester.tap(find.text('All hadiths'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-entry-3')));
       await tester.pumpAndSettle();
       expect(find.text('نص مختصر'), findsWidgets);
@@ -255,8 +261,6 @@ void main() {
       final store = InMemoryKeyValueStore();
       await pumpHadith(tester, progress: progress, store: store);
       await openBook(tester);
-      await tester.tap(find.text('All hadiths'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-entry-2')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-favorite')));
@@ -334,8 +338,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute(); // the system back button
       await tester.pumpAndSettle();
-      await tester.binding.handlePopRoute(); // the system back button
-      await tester.pumpAndSettle();
       expect(find.text('1 of 3 read'), findsOneWidget);
       await tester.tap(find.byKey(const Key('hadith-book-continue')));
       await tester.pumpAndSettle();
@@ -378,8 +380,6 @@ void main() {
       addTearDown(() => testRecords['mh:sparse'] = removed!);
       await pumpHadith(tester);
       await openBook(tester);
-      await tester.tap(find.text('All hadiths'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-entry-3')));
       await tester.pumpAndSettle();
       expect(
@@ -395,8 +395,7 @@ void main() {
       await tester.tap(find.byKey(const Key('hadith-book-test-book')));
       await tester.pumpAndSettle();
       expect(find.text('مؤلف اختبار'), findsOneWidget);
-      await tester.tap(find.text('كل الأحاديث'));
-      await tester.pumpAndSettle();
+      expect(find.text('كل الأحاديث'), findsNothing);
       await tester.tap(find.byKey(const Key('hadith-entry-1')));
       await tester.pumpAndSettle();
       expect(find.text('الحديث ١'), findsOneWidget);

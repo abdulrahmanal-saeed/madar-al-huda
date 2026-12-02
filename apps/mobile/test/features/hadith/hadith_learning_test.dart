@@ -309,8 +309,6 @@ void main() {
       await pumpHadith(tester, progress: progress);
       await tester.tap(find.byKey(const Key('hadith-book-test-book')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('All hadiths'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-entry-2')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-memorization-menu')));
