@@ -11,6 +11,7 @@ use Madar\PublicWeb\PublicPath;
 use Madar\PublicWeb\Registry;
 use Madar\PublicWeb\Route;
 use Madar\PublicWeb\Seo;
+use Madar\PublicWeb\SitemapProvider;
 
 require __DIR__ . '/../public-web/src/bootstrap.php';
 
@@ -48,13 +49,23 @@ function fixture(string $path, array $overrides = []): Page
     ], $overrides));
 }
 
-$provider = new class implements ContentProvider {
+$provider = new class implements SitemapProvider {
     /** @var array<string, Page> */
     public array $pages = [];
 
     public function find(string $path): ?Page
     {
         return $this->pages[$path] ?? null;
+    }
+
+    public function sitemapPartitions(): iterable
+    {
+        return ['lessons'];
+    }
+
+    public function sitemapPaths(string $partition): iterable
+    {
+        return array_keys($this->pages);
     }
 };
 
@@ -84,6 +95,10 @@ rejects(fn() => new Feature('missing-type', Access::Public, [$type], ['ar'], [
 rejects(fn() => new Feature('missing-route', Access::Public, [
     $type, new ContentType('module', 'LearningResource', true, true, true),
 ], ['ar'], [$route], $provider, 'fixture:missing'), 'Public type without route was accepted');
+rejects(fn() => new Feature('no-sitemap-provider', Access::Public, [$type], ['ar'], [$route],
+    new class implements ContentProvider {
+        public function find(string $path): ?Page { return null; }
+    }, 'fixture:missing-sitemap'), 'Sitemap-enabled type without a sitemap provider was accepted');
 
 $resolved = $seo->resolve(rtrim($ar, '/'));
 check($resolved !== null && $resolved->inSitemap(), 'Eligible record must resolve at the canonical path');
@@ -136,6 +151,15 @@ check($seo->metadata($seo->resolve($ar))['alternates'] === ['ar' => Seo::ORIGIN 
 check($seo->resolve('/ar/student-records/') === null, 'Private registration must not claim routes');
 check($seo->resolve('https://other.example' . $ar) === null, 'A foreign URL must not resolve');
 check($seo->resolve($ar . '?other=1') === null, 'The resolver only accepts paths');
+
+$registry->register(new Feature('optional-sources-fixture', Access::Public, [
+    new ContentType('tool', 'WebPage', false, true, false),
+], ['ar'], [new Route('tool', '/tools/{id}')], $provider, 'fixture:tools'));
+$tool = '/ar/tools/sample/';
+$provider->pages[$tool] = fixture($tool, ['type' => 'tool', 'sources' => []]);
+check($seo->resolve($tool) !== null, 'An optional source list may be empty');
+$provider->pages[$tool] = fixture($tool, ['type' => 'tool', 'sources' => [['raw' => 'projection was skipped']]]);
+check($seo->resolve($tool) === null, 'Optional sources must still be rendered as verified text');
 
 $maxPath = '/ar/' . str_repeat(str_repeat('a', 96) . '/', 10) . str_repeat('b', 49) . '/';
 check(strlen($maxPath) === 1024, 'Canonical path limit fixture');

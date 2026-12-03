@@ -1,0 +1,5 @@
+# PHP internals and the activation flag are private.
+Options -Indexes -MultiViews
+RewriteEngine On
+RewriteRule ^(?:index\.php|site\.css)$ - [L]
+RewriteRule ^ - [F,L]

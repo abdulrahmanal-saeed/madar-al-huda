@@ -47,7 +47,7 @@ final class Seo
             || $page->publication !== Publication::Published || !$page->approved || !$page->licensedForWeb
             || !self::hasText([$page->id, $page->title, $page->description])
             || !self::hasText($page->paragraphs)
-            || ($type->requiresSources && !self::hasText($page->sources))) {
+            || (($type->requiresSources || $page->sources !== []) && !self::hasText($page->sources))) {
             return null;
         }
 

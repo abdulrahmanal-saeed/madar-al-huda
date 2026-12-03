@@ -21,7 +21,7 @@
 | ID | Task | Status | Evidence |
 |---|---|---|---|
 | SEO-01 | Audit and PHP feature registry foundation | REVIEW | [SEO/GEO progress](../docs/seo-geo/PROGRESS.md) |
-| SEO-02 | Bilingual public web, crawler policy and sitemap | TODO | [Implementation plan](../docs/seo-geo/IMPLEMENTATION_PLAN.md) |
+| SEO-02 | Bilingual public web, crawler policy and sitemap | REVIEW | [Staged verification](../docs/seo-geo/PROGRESS.md) |
 
 ## Phase 00 — Foundation — التأسيس وتجهيز المنتج
 

@@ -1,0 +1,201 @@
+<?php
+declare(strict_types=1);
+
+namespace Madar\PublicWeb;
+
+final class Renderer
+{
+    public function __construct(private readonly Seo $seo)
+    {
+    }
+
+    public function page(ResolvedPage $resolved): string
+    {
+        $page = $resolved->page;
+        $meta = $this->seo->metadata($resolved);
+        $ar = $meta['language'] === 'ar';
+        $brand = $ar ? 'مدار الهدى' : 'Madar Al-Huda';
+        $home = '/' . $meta['language'] . '/';
+        $escape = self::escape(...);
+
+        $alternates = [];
+        $switcher = '';
+        foreach ($meta['alternates'] as $locale => $url) {
+            $alternates[] = '<link rel="alternate" hreflang="' . $escape($locale) . '" href="' . $escape($url) . '">';
+            if ($locale !== $meta['language']) {
+                $switcher = '<a lang="' . $escape($locale) . '" hreflang="' . $escape($locale) . '" href="'
+                    . $escape(substr($url, strlen(Seo::ORIGIN))) . '">' . ($locale === 'ar' ? 'العربية' : 'English') . '</a>';
+            }
+        }
+
+        $paragraphs = '';
+        foreach ($page->paragraphs as $paragraph) {
+            $paragraphs .= '<p>' . $escape($paragraph) . '</p>';
+        }
+        $references = '';
+        if ($page->sources !== []) {
+            $references = '<section aria-labelledby="references"><h2 id="references">'
+                . ($ar ? 'المصادر' : 'Sources') . '</h2><ul>';
+            foreach ($page->sources as $source) {
+                $references .= '<li>' . $escape($source) . '</li>';
+            }
+            $references .= '</ul></section>';
+        }
+
+        $dates = '';
+        foreach ([
+            [$page->publishedAt, $ar ? 'تاريخ النشر' : 'Published'],
+            [$page->modifiedAt, $ar ? 'آخر تحديث' : 'Updated'],
+        ] as [$date, $label]) {
+            if ($date !== null) {
+                $dates .= '<p class="date">' . $label . ' <time datetime="' . $escape($date->format(DATE_ATOM)) . '">'
+                    . $escape($date->format('Y-m-d')) . '</time></p>';
+            }
+        }
+
+        $schema = [$meta['structuredData']];
+        $breadcrumbs = $this->breadcrumbs($page, $meta['language'], $schema);
+        if ($page->path === $home) {
+            $schema[] = [
+                '@type' => 'WebSite',
+                '@id' => Seo::ORIGIN . '/#website',
+                'name' => 'Madar Al-Huda',
+                'alternateName' => 'مدار الهدى',
+                'url' => Seo::ORIGIN . '/',
+                'inLanguage' => PublicPath::LOCALES,
+            ];
+        }
+        unset($schema[0]['@context']);
+        $json = json_encode(['@context' => 'https://schema.org', '@graph' => $schema],
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        $links = $page->path === $home ? $this->hubLinks($ar) : '';
+        $socialImage = $page->path === $home
+            ? '<meta property="og:image" content="' . Seo::ORIGIN . '/madar-web/mark.png">'
+                . '<meta name="twitter:image" content="' . Seo::ORIGIN . '/madar-web/mark.png">'
+            : '';
+        $alternateHead = implode("\n  ", $alternates);
+        $language = $escape($meta['language']);
+        $direction = $escape($meta['direction']);
+        $description = $escape($meta['description']);
+        $title = $escape($meta['title']);
+        $canonical = $escape($meta['canonical']);
+        $headline = $escape($page->title);
+        $robots = $meta['indexable'] ? 'index,follow' : 'noindex,follow';
+        $navLabel = $ar ? 'روابط الموقع' : 'Site navigation';
+        $browserLabel = $ar ? 'افتح التطبيق في المتصفح' : 'Open the web app';
+        $privacyLabel = $ar ? 'سياسة الخصوصية' : 'Privacy policy';
+        $skip = $ar ? 'انتقل إلى المحتوى' : 'Skip to content';
+
+        return <<<HTML
+<!doctype html>
+<html lang="$language" dir="$direction">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title</title>
+  <meta name="description" content="$description">
+  <meta name="robots" content="$robots">
+  <link rel="canonical" href="$canonical">
+  $alternateHead
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="$title">
+  <meta property="og:description" content="$description">
+  <meta property="og:url" content="$canonical">
+  <meta property="og:site_name" content="$brand">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="$title">
+  <meta name="twitter:description" content="$description">
+  $socialImage
+  <link rel="icon" href="/madar-web/mark.png">
+  <link rel="stylesheet" href="/madar-web/brand.css">
+  <link rel="stylesheet" href="/madar-public/site.css">
+  <script type="application/ld+json">$json</script>
+</head>
+<body>
+  <a class="skip" href="#main">$skip</a>
+  <header class="site-header wrap">
+    <a class="brand" href="$home"><img src="/madar-web/mark.png" width="44" height="44" alt=""><span>$brand</span></a>
+    <nav aria-label="$navLabel"><a href="/home">$browserLabel</a>$switcher</nav>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+    $breadcrumbs
+    <article><h1>$headline</h1><p class="intro">$description</p>$dates$paragraphs$references</article>
+    $links
+  </main>
+  <footer class="wrap"><a href="/privacy/">$privacyLabel</a></footer>
+</body>
+</html>
+HTML;
+    }
+
+    public static function error(int $status, bool $arabic): string
+    {
+        $title = match ($status) {
+            405 => $arabic ? 'طريقة الطلب غير متاحة' : 'Method not allowed',
+            503 => $arabic ? 'الخدمة غير متاحة مؤقتًا' : 'Service temporarily unavailable',
+            default => $arabic ? 'الصفحة غير موجودة' : 'Page not found',
+        };
+        $language = $arabic ? 'ar' : 'en';
+        $direction = $arabic ? 'rtl' : 'ltr';
+        $home = $arabic ? 'مدار الهدى' : 'Madar Al-Huda';
+
+        return '<!doctype html><html lang="' . $language . '" dir="' . $direction
+            . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<title>' . $title . '</title><main><h1>' . $title . '</h1><a href="/'
+            . $language . '/">' . $home . '</a></main></html>';
+    }
+
+    private function hubLinks(bool $ar): string
+    {
+        $heading = $ar ? 'ابدأ باستخدام مدار الهدى' : 'Explore Madar Al-Huda';
+        $items = [
+            ['/quran', $ar ? 'قراءة القرآن والاستماع إليه' : 'Read and listen to the Quran'],
+            ['/worship/adhkar', $ar ? 'الأذكار والأدعية' : 'Adhkar and supplications'],
+            ['/worship/prayer-times', $ar ? 'مواقيت الصلاة' : 'Prayer times'],
+            ['/library', $ar ? 'المكتبة' : 'Library'],
+            ['/download/', $ar ? 'تنزيل تطبيق أندرويد' : 'Download for Android'],
+        ];
+        $html = '<section aria-labelledby="explore"><h2 id="explore">' . $heading . '</h2><ul class="explore">';
+        foreach ($items as [$path, $label]) {
+            $html .= '<li><a href="' . self::escape($path) . '">' . self::escape($label) . '</a></li>';
+        }
+        return $html . '</ul></section>';
+    }
+
+    private function breadcrumbs(Page $page, string $language, array &$schema): string
+    {
+        $parts = explode('/', trim($page->path, '/'));
+        $chain = [];
+        while (count($parts) > 1) {
+            array_pop($parts);
+            $path = '/' . implode('/', $parts) . '/';
+            $parent = $this->seo->resolve($path);
+            if ($parent !== null) {
+                $chain[] = $parent->page;
+            }
+        }
+        if ($chain === []) {
+            return '';
+        }
+
+        $items = [];
+        $label = $language === 'ar' ? 'مسار التنقل' : 'Breadcrumb';
+        $html = '<nav aria-label="' . $label . '"><ol class="breadcrumbs">';
+        foreach ([...array_reverse($chain), $page] as $index => $crumb) {
+            $title = self::escape($crumb->title);
+            $html .= $crumb === $page
+                ? '<li aria-current="page">' . $title . '</li>'
+                : '<li><a href="' . self::escape($crumb->path) . '">' . $title . '</a></li>';
+            $items[] = ['@type' => 'ListItem', 'position' => $index + 1,
+                'name' => $crumb->title, 'item' => Seo::ORIGIN . $crumb->path];
+        }
+        $schema[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
+
+        return $html . '</ol></nav>';
+    }
+
+    private static function escape(string $value): string
+    {
+        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+}
