@@ -86,3 +86,8 @@ h2 { margin-block-start: 2rem; }
   font-weight: 700;
 }
 footer { border-block-start: 1px solid var(--line); padding-block: 1.25rem 2rem; }
+.catalog-list, .verses { padding-inline-start: 1.5rem; }
+.catalog-list a, .verse-jump a { display: inline-block; padding-block: .25rem; }
+.verse-jump { display: flex; flex-wrap: wrap; gap: .25rem .75rem; padding: .5rem 0; list-style: none; }
+.verses li { scroll-margin-block-start: 1rem; }
+.verses li:target { outline: 2px solid var(--link); outline-offset: .25rem; }

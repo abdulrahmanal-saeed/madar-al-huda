@@ -1,5 +1,11 @@
 # Independent review
 
+## SEO-03 catalog navigation and review candidates (#166)
+
+An independent engineering reviewer found that the numbered HTML placed the opening basmala inside the first ayah for ordinary surahs. The fix renders the opening separately, including the two chapter-specific spellings in the pinned Tanzil file. The original verse rows and their approval hashes remain intact. The navigation test renders all 114 chapters with synthetic approvals. Al-Fatihah and At-Tawbah retain their original first numbered verse.
+
+The staged controller registers only the hubs. The changed paths avoid the direct production deployment workflows. The code-only merge uses the Dev release opt-out.
+
 ## SEO-03 approved-content adapters (#165)
 
 Two independent engineering agents reviewed draft head 92bf7bd against main 5ecdb2f. They identified the missing Names section visibility check, explicit null values inheriting publication and access defaults, and loss of Arabic identity or transliteration on the localized Names pages. They also flagged incomplete validation of unsupported adhkar input shapes.
