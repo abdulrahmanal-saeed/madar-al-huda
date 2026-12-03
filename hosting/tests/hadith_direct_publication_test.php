@@ -88,7 +88,7 @@ hadithSave($legacy, 'source', hsource(), 0, 'user:1');
 hadithSave($legacy, 'source', hsource($internal, 'allowed', 'allowed'), 0, 'user:1');
 hadithSave($legacy, 'book', hbook($book), 0, 'user:3');
 $legacyId = 'mh:forty-hadith-shah-waliullah-1';
-hadithSave($legacy, 'hadith', hhadith($legacyId, ['topics' => [],
+hadithSave($legacy, 'hadith', hhadith($legacyId, ['topics' => [], 'explanation' => ['ar' => '', 'en' => ''], 'benefits' => [], 'words' => [],
     'entries' => [['bookId' => $book, 'number' => '1', 'order' => 1]]]), 0, 'user:3');
 $legacyRows = [
     ['explanation', 'explanation.ar', 'ar', 'phase-5-dehlawi', 'شرح اصطناعي', ''],
