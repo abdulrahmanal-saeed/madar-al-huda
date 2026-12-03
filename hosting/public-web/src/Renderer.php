@@ -134,7 +134,7 @@ HTML;
     {
         if (!$page->numberedVerses) {
             return implode('', array_map(
-                static fn (string $text): string => '<p>' . self::escape($text) . '</p>',
+                static fn (string $text): string => '<p>' . nl2br(self::escape($text), false) . '</p>',
                 $page->paragraphs,
             ));
         }

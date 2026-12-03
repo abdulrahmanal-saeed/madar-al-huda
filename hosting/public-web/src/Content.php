@@ -33,7 +33,7 @@ final class SourceLink
 
     public static function fromHttps(string $label, mixed $url): ?self
     {
-        if (!is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
+        if (preg_match('/[^\p{Z}\p{C}]/u', $label) !== 1 || !is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
             return null;
         }
         $parts = parse_url($url);

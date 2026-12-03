@@ -47,8 +47,10 @@ def check(port, allowed_agents):
         status, headers, _ = request(port, path)
         assert status == 404 and headers["X-Robots-Tag"] == "noindex"
     for locale in ("ar", "en"):
-        for path in ("quran/", "quran/1/", "adhkar/", "adhkar/sample/", "names-of-allah/", "names-of-allah/sample/"):
-            assert request(port, f"/{locale}/{path}")[0] == 404
+        for feature in ("quran", "adhkar", "names-of-allah", "duas", "articles", "lessons", "fiqh", "hadith"):
+            for identifier in ("", "1/" if feature == "quran" else "sample/"):
+                status, headers, _ = request(port, f"/{locale}/{feature}/{identifier}")
+                assert status == 404 and headers["X-Robots-Tag"] == "noindex"
     status, headers, _ = request(port, "/en/", "POST")
     assert status == 405 and headers["Allow"] == "GET, HEAD"
     status, _, body = request(port, "/ar/", "HEAD")

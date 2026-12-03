@@ -45,8 +45,20 @@ final class PublishedLibrary
     /** @return iterable<CatalogEntry> */
     public function adhkar(): iterable
     {
-        foreach (self::publicRows($this->snapshot['adhkar']['daily']['entries'] ?? null) as $row) {
-            // The first adapter supports complete, directly authored daily entries.
+        return self::devotionalEntries($this->snapshot['adhkar']['daily']['entries'] ?? null, 'نص الذكر ومصدره: ');
+    }
+
+    /** @return iterable<CatalogEntry> */
+    public function dailyDuas(): iterable
+    {
+        return self::devotionalEntries($this->snapshot['dailyDuas'] ?? null, 'نص الدعاء ومصدره: ');
+    }
+
+    /** @return iterable<CatalogEntry> */
+    private static function devotionalEntries(mixed $rows, string $arabicSummary): iterable
+    {
+        foreach (self::publicRows($rows) as $row) {
+            // Project direct daily wording. Linked records need their own source resolver.
             $row += ['variants' => [], 'quran' => [], 'repeat' => []];
             if (array_key_exists('hadith', $row) || $row['variants'] !== [] || $row['quran'] !== []) {
                 continue;
@@ -66,16 +78,19 @@ final class PublishedLibrary
                 }
 
                 $ar = $locale === 'ar';
-                $summary = $ar ? 'نص الذكر ومصدره: ' . $title : 'Text and source for ' . $title;
+                $summary = ($ar ? $arabicSummary : 'Text and source for ') . $title;
                 yield new CatalogEntry($row['id'], $locale, $title, $summary, [$wording, ...$repeat], [$source]);
             }
         }
     }
 
-    /** @return iterable<CatalogEntry> */
-    public function names(): iterable
+    /**
+     * @param array<string, array{evidenceSha256: string, sourceUrl: string}> $references
+     * @return iterable<CatalogEntry>
+     */
+    public function names(array $references = []): iterable
     {
-        if (!$this->namesSectionVisible()) {
+        if (!$this->sectionVisible('names')) {
             return;
         }
         foreach (self::publicRows($this->snapshot['library']['names'] ?? null) as $row) {
@@ -85,12 +100,13 @@ final class PublishedLibrary
             }
             $arabicName = self::text($row['vocalized'] ?? null) ?? $arabicName;
             $transliteration = self::localized($row, 'title', 'en');
+            $url = $row['source'] ?? self::verifiedEvidenceUrl($row, $references[$row['id']] ?? []);
             foreach (PublicPath::LOCALES as $locale) {
                 $ar = $locale === 'ar';
                 $title = $ar ? $arabicName : $transliteration;
                 $meaning = self::localized($row, 'body', $locale);
                 $evidence = self::localized($row, 'evidence', $locale);
-                $link = SourceLink::fromHttps($ar ? 'مرجع المصدر' : 'Source reference', $row['source'] ?? null);
+                $link = SourceLink::fromHttps($ar ? 'مرجع المصدر' : 'Source reference', $url);
                 if ($title === null || $meaning === null || $evidence === null || $link === null) {
                     continue;
                 }
@@ -109,7 +125,65 @@ final class PublishedLibrary
         }
     }
 
-    private function namesSectionVisible(): bool
+    private static function verifiedEvidenceUrl(array $row, array $reference): ?string
+    {
+        $ar = self::localized($row, 'evidence', 'ar');
+        $en = self::localized($row, 'evidence', 'en');
+        if ($ar === null || $en === null || !is_string($reference['evidenceSha256'] ?? null)
+            || !is_string($reference['sourceUrl'] ?? null)) {
+            return null;
+        }
+        $digest = hash('sha256', json_encode([$ar, $en], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return hash_equals($digest, $reference['evidenceSha256']) ? $reference['sourceUrl'] : null;
+    }
+
+    /** @return iterable<CatalogEntry> */
+    public function lessons(): iterable
+    {
+        if (!$this->sectionVisible('lessons')) {
+            return;
+        }
+        foreach (self::publicRows($this->snapshot['library']['lessons'] ?? null) as $row) {
+            foreach (PublicPath::LOCALES as $locale) {
+                $ar = $locale === 'ar';
+                $title = self::localized($row, 'title', $locale);
+                $body = self::localized($row, 'body', $locale);
+                $source = SourceLink::fromHttps($ar ? 'مرجع الدرس' : 'Lesson source', $row['source'] ?? null);
+                if ($title === null || $body === null || $source === null) {
+                    continue;
+                }
+                $summary = ($ar ? 'درس من مكتبة مدار الهدى: ' : 'A lesson from the Madar Al-Huda library: ') . $title;
+                yield new CatalogEntry($row['id'], $locale, $title, $summary, [$body], [], $source);
+            }
+        }
+    }
+
+    /** @return iterable<array> Current published article rows, subject to section and category visibility. */
+    public function articles(): iterable
+    {
+        $library = $this->snapshot['library'] ?? null;
+        if (!is_array($library) || !$this->sectionVisible('articles')) {
+            return;
+        }
+        $visible = null;
+        if (array_key_exists('articleCategories', $library)) {
+            $visible = [];
+            foreach (self::publicRows($library['articleCategories']) as $category) {
+                if (($category['visible'] ?? true) === true) {
+                    $visible[$category['id']] = true;
+                }
+            }
+        }
+        foreach (self::publicRows($library['articles'] ?? null) as $row) {
+            $category = $row['categoryId'] ?? null;
+            if (($row['sharePage'] ?? true) === true
+                && ($category === null || (is_string($category) && ($visible === null || isset($visible[$category]))))) {
+                yield $row;
+            }
+        }
+    }
+
+    public function sectionVisible(string $id): bool
     {
         $appearance = ($this->snapshot + ['appearance' => []])['appearance'];
         if (!is_array($appearance)) {
@@ -120,7 +194,7 @@ final class PublishedLibrary
             return false;
         }
         foreach ($sections as $section) {
-            if (is_array($section) && ($section['id'] ?? null) === 'names'
+            if (is_array($section) && ($section['id'] ?? null) === $id
                 && ($section + ['visible' => true])['visible'] !== true) {
                 return false;
             }

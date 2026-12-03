@@ -103,6 +103,7 @@ jobs:
           php hosting/tests/public_web_catalog_test.php
           php hosting/tests/public_web_catalog_navigation_test.php
           php hosting/tests/public_web_catalog_inventory_test.php
+          php hosting/tests/public_web_editorial_feeds_test.php
           python3 hosting/tests/public_web_http_test.py
           php hosting/tests/release_required_test.php
           php hosting/tests/library_promo_test.php

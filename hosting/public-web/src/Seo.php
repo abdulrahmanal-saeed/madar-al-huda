@@ -48,7 +48,9 @@ final class Seo
             || !self::hasText([$page->id, $page->title, $page->description])
             || (!self::hasText($page->paragraphs)
                 && ($page->paragraphs !== [] || $type->schemaType !== 'CollectionPage' || $page->childPaths === []))
-            || (($type->requiresSources || $page->sources !== []) && !self::hasText($page->sources))) {
+            || ($page->sources !== []
+                ? !self::hasText($page->sources)
+                : ($type->requiresSources && $page->sourceLink === null))) {
             return null;
         }
 

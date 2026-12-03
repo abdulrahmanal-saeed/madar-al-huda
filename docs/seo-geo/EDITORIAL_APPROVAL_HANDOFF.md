@@ -20,7 +20,9 @@ This catalog configuration makes approved pages indexable. Content with display-
 
 - **Arabic Quran.** Confirm the first chapter scope, including whether to review all 114 chapters in one batch. The project already pins Tanzil Uthmani 1.1 text and metadata and records their SHA-256 values. Provide an editorial sign-off on that exact Arabic edition, the selected chapter hashes and the intended presentation. For the Arabic text, record Tanzil's site-use terms, visible attribution link and copyright notice. A translation, tafsir or recording needs its own identified release, reviewer and rights record. [Tanzil terms](https://tanzil.net/docs/Text_License) · [Project source register](../CONTENT_SOURCES.md)
 - **Daily adhkar.** Select the stable IDs and approved locales. Provide the exact wording and translation decisions, primary citation, count and variant basis, and grading attribution where the record includes it. Record authorship or rights evidence for each wording, translation and commentary. A source decision may cover multiple entries with the same edition and terms. [Existing adhkar source handoff](../content/adhkar/README.md)
-- **Names of Allah.** Select names and locales. For each entry provide the evidence locator and an HTTPS source reference of the evidence or source edition. Review the Arabic name, transliteration, meaning, proof and all displayed optional explanation, impact or supplication. Record rights for each authored or borrowed explanatory field and translation. The current published snapshot has 99 records and lacks a source URL on these rows. The web projection requires this link before it produces a candidate. Each decision applies to its reviewed entry. [Publication governance](../CONTENT_GOVERNANCE.md)
+- **Names of Allah.** Reuse evidence locators from the existing published Arabic and English records. A verified source map can supply HTTPS links when the feed has no source URL. Review the Arabic name, transliteration, meaning, proof and all displayed optional explanation, impact or supplication. Record rights for each authored or borrowed explanatory field and translation. A citation link supports source verification. The wording, translation and other displayed fields still require a web rights decision. [Publication governance](../CONTENT_GOVERNANCE.md)
+
+The publisher can approve the entire current published scope as one batch. Record that decision against the exact exported candidates and the published input digest. Preserve existing source flags and qualified reviewer decisions in their original form. Verify published provider terms against the edition and exact wording in use.
 
 ## Build an inventory privately
 
@@ -29,6 +31,8 @@ Run from the repository root. Running the tool without an option inventories the
 ~~~sh
 php hosting/tools/catalog-approval-inventory.php --published-json=/path/to/published-library.json
 ~~~
+
+For Names with evidence text and no source URL, add `--names-source-map=/path/to/names-source-map.json` after the input option. Supply a trusted local JSON file with `kind: "madar-names-source-mapping"`, `schemaVersion: 1` and an `entries` array. Each entry contains the stable `id`, verified HTTPS `sourceUrl` and `evidenceSha256`, the SHA-256 of the JSON array of the Arabic and English evidence strings encoded without escaping Unicode or slashes. A change to either evidence string makes that link ineligible. Store the audit locally. The map supplies a citation, and web approval remains a separate input.
 
 The operator can instead use a local SQLite copy with `--library-db=FILE`. The tool opens the copy read-only and selects only the published column. Its output includes feature, ID, locale, route and SHA-256. It emits review candidates without decision references or religious wording. Keep database copies private. Share selected candidate IDs, hashes and evidence references through the private review process.
 
