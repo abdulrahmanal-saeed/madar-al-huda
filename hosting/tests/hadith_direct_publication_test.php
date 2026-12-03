@@ -72,6 +72,49 @@ hcheck($record['text']['en'] === 'Synthetic wording 1' && count($record['editori
     && count($record['editorialWarnings']) === 3 && $record['gradings'] === hadithRevisionBody($db, 'hadith', $ids[0], 1)['gradings'],
     'conversion preserves imported wording and grades and labels uncertain research');
 
+// Verify the schema exposed to real MCP clients, not just direct PHP dispatch.
+$advertised = array_column(hadithAgentTools(), null, 'name');
+foreach (['hadith_preview_import', 'hadith_commit_import'] as $name) {
+    hcheck(in_array('patch', $advertised[$name]['inputSchema']['properties']['payload']['properties']['items']['items']['properties']['operation']['enum'], true),
+        'MCP discovery advertises patch for ' . $name);
+}
+hcheck(isset($advertised['hadith_commit_import']['inputSchema']['properties']['confirmDraft']), 'MCP discovery advertises draft confirmation');
+
+// Reproduce the actual archived Dehlawi layout: one-language explanation rows,
+// one packed benefits review, and a glossary review with matched headwords.
+$legacy = hdb();
+hadithReviewMigrate($legacy);
+hadithSave($legacy, 'source', hsource(), 0, 'user:1');
+hadithSave($legacy, 'source', hsource($internal, 'allowed', 'allowed'), 0, 'user:1');
+hadithSave($legacy, 'book', hbook($book), 0, 'user:3');
+$legacyId = 'mh:forty-hadith-shah-waliullah-1';
+hadithSave($legacy, 'hadith', hhadith($legacyId, ['topics' => [], 'explanation' => ['ar' => '', 'en' => ''], 'benefits' => [], 'words' => [],
+    'entries' => [['bookId' => $book, 'number' => '1', 'order' => 1]]]), 0, 'user:3');
+$legacyRows = [
+    ['explanation', 'explanation.ar', 'ar', 'phase-5-dehlawi', 'شرح اصطناعي', ''],
+    ['explanation', 'explanation.en', 'en', 'phase-5-dehlawi', '', 'Synthetic explanation'],
+    ['benefits', 'benefits', 'both', 'phase-5-dehlawi', 'أولى؛ ثانية', 'First; Second'],
+    ['words', 'words', 'both', 'phase-4-dehlawi', "الأول: معنى أول\nالثاني: معنى ثان", "الأول: First meaning\nالثاني: Second meaning"],
+];
+foreach ($legacyRows as [$category, $field, $language, $group, $ar, $en]) {
+    $result = hadithReviewSave($legacy, $editor, [
+        'op' => 'create', 'hadithId' => $legacyId, 'fieldPath' => $field, 'category' => $category,
+        'language' => $language, 'originalExcerpt' => '', 'issueType' => 'style_improvement', 'severity' => 'medium',
+        'suggestedText' => ['ar' => $ar, 'en' => $en], 'reason' => ['ar' => 'سبب اصطناعي', 'en' => 'Synthetic rationale'],
+        'sourceId' => $internal, 'references' => [], 'groupId' => $group,
+    ]);
+    hcheck($result['status'] === 'created', 'legacy review fixture saved');
+}
+$legacyPreview = hadithMigrationRun($legacy);
+$legacyDraft = $legacyPreview['drafts'][$legacyId];
+hcheck(count($legacyDraft['reviewIds']) === 4
+    && count($legacyDraft['record']['editorialEnrichment']) === 3
+    && count($legacyDraft['record']['editorialGlossary']) === 2, 'legacy layout converts all five bilingual entries and preserves four review IDs');
+hcheck(hadithItem($legacy, 'hadith', $legacyId)['revision'] === 1, 'legacy preview is read only');
+hadithMigrationRun($legacy, $legacyPreview['confirmation']);
+hcheck(hadithMigrationRun($legacy)['drafts'] === [], 'legacy conversion is idempotent');
+hcheck(hadithMigrationCounts($legacy)['reviews'] === 4 && hadithFeedRecord($legacy, $legacyId) === null, 'legacy history stays private and no hadith is published');
+
 $patch = ['schemaVersion' => 1, 'items' => [
     ['kind' => 'hadith', 'operation' => 'patch', 'expectedRevision' => 2, 'record' => ['stableId' => $ids[0],
         'title' => ['en' => 'Direct MCP searchable title'], 'editorialEnrichment' => [...$record['editorialEnrichment'], [

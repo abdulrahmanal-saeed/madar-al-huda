@@ -150,3 +150,35 @@ the dashboard. If rebuilding database-derived indexes is necessary, run the
 documented [online index recovery](ONLINE_READING.md) and use the dashboard's
 package build retry. Validate the online book, search results, manifest and
 offline package revision before reopening writes.
+
+
+## MCP schema and production migration follow-up
+
+The MCP server advertises `patch` in both import tools. If a connected client
+still rejects it before sending the request, refresh its registered tool
+definitions (or reconnect the client) and compare tool discovery against
+`hadith_import_contract`. The server continues accepting `ownerConfirmed`
+for existing draft confirmation callers.
+
+The actual Dehlawi phase-4 and phase-5 groups are different from the original
+synthetic fixture: the first-party glossary proposals pack matched Arabic and
+English headword lines; benefits pack two bilingual items; explanations use two
+language-specific reviews. The converter now recognizes only those known
+first-party groups on the 40 stable Dehlawi IDs, requires current non-restricted
+proposals and a registered modifiable, redistributable internal source, and
+preserves both original review IDs for combined explanations. Ambiguous,
+restricted, conflicting and unverifiable proposals stay in the private archive.
+The independent editorial citation describes authorship, not a verified external
+scholarly authority. Unverified research without registered material provenance
+is not converted into public grading or narrator facts.
+
+GitHub Actions workflow **Preview or apply Hadith editorial draft migration**
+runs a read-only production preview on a relevant main-branch update. It may also
+be run manually on main with `mode=preview`. Its log contains only aggregate
+counts and the confirmation hash; the full report is private on Hostinger.
+The `apply` mode requires the exact reviewed preview hash, uses the existing
+verified SSH connection, creates and checks a fresh private SQLite backup before
+the draft-only conversion, and refuses a changed preview. It then reruns the
+preview for idempotency. No production migration is performed on a pull request,
+and neither mode publishes a hadith, relationship, or package. The production
+preview, not the synthetic fixture, determines actual conversion counts.
