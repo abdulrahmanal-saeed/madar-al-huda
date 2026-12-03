@@ -2,6 +2,8 @@
 
 **Task:** `P05H-18` · After the merge and the code release. Everything here is a **draft-only** workflow: no tool approves or publishes.
 
+Use [direct draft enrichment](DIRECT_PUBLICATION.md#mcp-draft-contract) for normal edits. The private review namespace remains available for historical records.
+
 ## The 20 MCP tools that exist (from `hosting/admin/hadith-agent.php`; a test fails if one is added, renamed or becomes a review/publish tool)
 | Tool | Access | What it does | Arguments |
 |---|---|---|---|
@@ -9,7 +11,7 @@
 | `hadith_list_reviews` | read | editorial reviews with counts, ≤ 50 per page, `nextCursor` | `bookId`, `hadithId`, `hadithNumber`, `category`, `language`, `issueType`, `severity`, `status`, `rightsStatus`, `groupId`, `query`, `limit`, `cursor` |
 | `hadith_get_review` | read | one review in full with revision, status, stale or not, history | `id` |
 | `hadith_preview_reviews` | read (saves nothing) | validates up to 200 review items (create, update, inspect); statuses, warnings and a confirmation | `payload` |
-| `hadith_commit_reviews` | **writes draft reviews only** | saves exactly the previewed batch, all or nothing; needs the confirmation (bound to key, payload and preview; 15 min) **and** `ownerConfirmed: true` | `payload`, `confirmation`, `ownerConfirmed` |
+| `hadith_commit_reviews` | **writes draft reviews only** | saves exactly the previewed batch, all or nothing; needs the confirmation (bound to key, payload and preview; 15 min) **and** `confirmDraft: true` | `payload`, `confirmation`, `confirmDraft` |
 | `hadith_review_coverage` | read | observations, inspection and human approval counted apart | `bookId` |
 | `hadith_import_contract` | read | the record shapes, operations and rules — **start here** | – |
 | `hadith_list_books` | read | books with status, revision, entry counts, expected count | – |
@@ -39,7 +41,7 @@ Dashboard → ChatGPT → each link shows **used / limit per hour, remaining, wh
 | Request size | 256 KiB | **4 MiB** (+64 KiB JSON-RPC envelope) when "large requests" is ticked for the key | A larger request is refused with HTTP **413** and `maxBytes`; it is never cut off and processed |
 | Simultaneous requests | 4 per key | 1–16 (24 across all keys) | Excess: HTTP 429, `Retry-After: 1`; a slot that never finished expires after 120 s |
 
-The 200-records-per-import-batch limit, the preview token, `ownerConfirmed`, draft-only saving and every source/protection rule are **unchanged**. Changing a limit is an owner action; it cannot be done through MCP. A client that gets 429 should wait `Retry-After` seconds, not retry in a loop.
+The 200-records-per-import-batch limit, the preview token, explicit draft confirmation, draft-only saving and every source/protection rule are **unchanged**. Changing a limit is an owner action; it cannot be done through MCP. A client that gets 429 should wait `Retry-After` seconds, not retry in a loop.
 
 ## Editorial reviews over MCP
 Reviews are observations kept apart from the hadith (see [EDITORIAL_REVIEWS](EDITORIAL_REVIEWS.md)). The six review tools can read them and save **draft** reviews after preview and the owner's explicit confirmation. They cannot approve, reject, resolve, set rights or publish, and they never change a hadith, its revision, its editorial note or its publication. The owner's confirmation to save is not a scholarly approval and not a rights decision.

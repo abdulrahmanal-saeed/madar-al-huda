@@ -1,5 +1,11 @@
 # Independent review
 
+## SEO-01 public web foundation (#161)
+
+An independent engineering agent reviewed head 2dde1a3 against main 6b2cfb1. The core tests passed. The reviewer found that invisible-only Unicode text could earn sitemap eligibility and that the slashless form could exceed the canonical length limit. The revision adds canonical-length and visible-text checks with regression fixtures.
+
+The rollout review also found that successful main CI can publish a Dev APK to the live Hostinger update channel. The revision adds a release-only opt-out to use on both SEO merge commits. Direct Hostinger workflow path filters exclude these PRs. Final merge eligibility follows independent re-review and GitHub checks on the updated head.
+
 ## P05H-16 / P05H-17 review checklist (SunnahSource, PR 8; review fixes)
 
 Status: **open**. Drafts only; nothing imported, approved or published.

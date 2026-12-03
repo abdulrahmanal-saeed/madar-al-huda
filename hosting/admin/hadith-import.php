@@ -24,7 +24,8 @@ function hadithImportContract(): array
         'maxItems' => HADITH_IMPORT_MAX_ITEMS,
         'kinds' => HADITH_IMPORT_KINDS,
         'operations' => ['create' => 'expectedRevision must be 0 (or omitted)', 'update' => 'needs the exact latest revision',
-            'upsert' => 'creates, or updates by stable id; expectedRevision optional, checked when given; identical content saves nothing'],
+            'upsert' => 'additive source import by stable ID; identical content saves nothing',
+            'patch' => 'update the exact revision with only the supplied fields; bilingual members merge and supplied lists replace'],
         'envelope' => ['schemaVersion' => 1, 'items' => [['kind' => 'hadith', 'operation' => 'upsert', 'expectedRevision' => 0, 'record' => '{…}']]],
         'hadithFields' => ['stableId (namespace:id)', 'legacyId', 'title{ar,en}', 'text{ar,en}', 'intro', 'narrator{id,ar,en}', 'isnad',
             'explanation', 'editorNote', 'takhrij', 'sources{text,translation,explanation}', 'sourceVersion', 'references[]',
@@ -32,7 +33,7 @@ function hadithImportContract(): array
             'entries[{bookId, chapterId, number, order, edition, text}]'],
         'editorialMetadata' => [
             'fields' => HADITH_EDITORIAL_FIELDS,
-            'workflow' => 'Use the human dashboard Editorial metadata tab to preview and save drafts. Private reviews and readiness are not publication fields.',
+            'workflow' => 'Send structured fields directly with create or patch. Registered source references are required. Declare authorship for enrichment.',
             'notes' => 'editorNote remains an independent bilingual revision field with the import behavior below.',
         ],
         'bookFields' => ['id', 'slug', 'title', 'author', 'description', 'edition', 'coverUrl', 'sortOrder', 'expectedCount', 'visibility'],
@@ -40,7 +41,7 @@ function hadithImportContract(): array
         'topicFields' => ['id', 'parentId', 'title', 'sortOrder'],
         'relationshipFields' => ['id (rel-<24 hex>, derived from hadith, target and relation type; the relationship tools fill it in)', 'sourceHadithId', 'targetType', 'targetId', 'relationType', 'description{ar,en}', 'evidence[{sourceId, reference, note}]'],
         'rules' => [
-            'Drafts only. Review, approval and publication are separate human steps in the dashboard.',
+            'Preview then commit to save actual drafts. Only a signed-in dashboard publisher can publish.',
             'Never invent hadith text, numbers, takhrij or gradings. Leave a field empty when the source does not give it.',
             'Imported wording from a source that forbids modification is kept verbatim; it can change only by importing the source\'s newer sourceVersion.',
             'A hadith may appear in several books through entries; each entry keeps that book\'s own number and wording. Similar wording is never merged.',
@@ -66,16 +67,17 @@ function hadithImportItems(array $payload): array
         $where = 'item ' . ($i + 1);
         if (!is_array($row) || array_diff(array_keys($row), ['kind', 'operation', 'expectedRevision', 'record', 'removeEntries']) !== []
             || !in_array($row['kind'] ?? '', HADITH_IMPORT_KINDS, true) || !is_array($row['record'] ?? null)
-            || !in_array($row['operation'] ?? '', ['create', 'update', 'upsert'], true)) {
+            || !in_array($row['operation'] ?? '', ['create', 'update', 'upsert', 'patch'], true)) {
             throw new InvalidArgumentException('Invalid ' . $where . ' (kind, operation and record are required; sources are not importable)');
         }
-        if ($row['kind'] === 'hadith' && hadithEditorialFields($row['record']) !== []) {
-            throw new InvalidArgumentException('Structured editorial metadata uses the dashboard editorial preview, not source import');
+        if ($row['kind'] === 'hadith' && hadithEditorialFields($row['record']) !== []
+            && !in_array($row['operation'], ['create', 'patch'], true)) {
+            throw new InvalidArgumentException('Use create or a revision-bound patch for structured enrichment');
         }
         $expected = $row['expectedRevision'] ?? null;
         if ($expected !== null && (!is_int($expected) || $expected < 0)) throw new InvalidArgumentException('Invalid expectedRevision at ' . $where);
         if ($row['operation'] === 'create' && ($expected ?? 0) !== 0) throw new InvalidArgumentException('create needs expectedRevision 0 at ' . $where);
-        if ($row['operation'] === 'update' && ($expected === null || $expected < 1)) {
+        if (in_array($row['operation'], ['update', 'patch'], true) && ($expected === null || $expected < 1)) {
             throw new InvalidArgumentException('update needs the exact latest revision at ' . $where);
         }
         $removals = $row['removeEntries'] ?? [];
@@ -132,13 +134,28 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                 $newVersion = false;
                 // A chapter id belongs to ONE book: a book importing a chapter with an id another book already uses would silently move the
                 // other book's chapter (and every hadith filed in it). Chapter ids must carry their book (for example "<book>-k1").
+                if ($row['operation'] === 'patch') {
+                    $old = hadithLatestBody($db, $kind, $id) ?? throw new InvalidArgumentException('Cannot patch a missing record');
+                    if ($kind === 'hadith') {
+                        // Entry/edition changes and source version upgrades use the existing source-import path.
+                        if (array_intersect_key($record, array_flip(['legacyId', 'entries', 'sourceVersion', 'text'])) !== []) {
+                            throw new InvalidArgumentException('Use source import for original wording, version and collection entries');
+                        }
+                    }
+                    foreach (['title', 'author', 'description', 'narrator', 'intro', 'explanation', 'editorNote', 'takhrij', 'sources'] as $field) {
+                        if (is_array($record[$field] ?? null) && is_array($old[$field] ?? null)) {
+                            $record[$field] = array_replace($old[$field], $record[$field]);
+                        }
+                    }
+                    $record += $old;
+                }
                 if ($kind === 'chapter' && $existing !== null) {
                     $oldChapter = hadithLatestBody($db, 'chapter', $id) ?? [];
                     if (($oldChapter['bookId'] ?? null) !== null && ($record['bookId'] ?? null) !== $oldChapter['bookId']) {
                         throw new InvalidArgumentException('Chapter "' . $id . '" already belongs to book "' . $oldChapter['bookId'] . '"; a chapter id may not be reused by another book');
                     }
                 }
-                if ($kind === 'hadith' && $existing !== null) {
+                if ($kind === 'hadith' && $existing !== null && $row['operation'] !== 'patch') {
                     $old = hadithLatestBody($db, 'hadith', $id) ?? [];
                     $invalid = hadithValidate('hadith', $record);
                     if ($invalid === []) {
@@ -165,6 +182,16 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                             && hadithVersionOrder((string) ($old['sourceVersion'] ?? ''), (string) $incoming['sourceVersion']) === 'newer';
                     }
                 }
+                if ($kind === 'hadith' && in_array($row['operation'], ['create', 'patch'], true)) {
+                    $invalid = hadithValidate('hadith', $record);
+                    if ($invalid !== []) throw new InvalidArgumentException(implode('; ', array_slice($invalid, 0, 8)));
+                    $known = hadithPublicationSourceVersions($db);
+                    $result['sourceRevisions'] = [];
+                    foreach (hadithRecordSourceIds(hadithNormalize('hadith', $record)) as $sourceId) {
+                        if (!isset($known[$sourceId])) throw new InvalidArgumentException('Unregistered source: ' . $sourceId);
+                        $result['sourceRevisions'][$sourceId] = $known[$sourceId];
+                    }
+                }
                 $saved = hadithSave($db, $kind, $record, (int) $expected, $actor, ['newSourceVersion' => $newVersion]);
                 $result['status'] = !$saved['changed'] ? 'unchanged' : ($saved['created'] ? 'created' : 'updated');
                 $result['revision'] = $saved['revision'];
@@ -177,7 +204,7 @@ function hadithImportRun(PDO $db, array $payload, string $actor, ?string $confir
                             $result['warnings'][] = 'same Arabic wording as ' . $other . ' (kept separate: different narrations are never merged automatically)';
                         }
                     }
-                    foreach (hadithValidateEntryCoverage($db, $row['record']) as $warning) $result['warnings'][] = $warning;
+                    foreach (hadithValidateEntryCoverage($db, $record) as $warning) $result['warnings'][] = $warning;
                 }
             } catch (RuntimeException $conflict) {
                 $result['errors'][] = $conflict->getMessage();

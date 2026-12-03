@@ -1,0 +1,121 @@
+name: Preview or apply Hadith editorial draft migration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'hosting/admin/hadith-review-migration.php'
+      - 'hosting/hadith-review-migration.php'
+      - '.github/workflows/hadith-editorial-migration.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Preview only, or apply the exact reviewed preview to drafts'
+        type: choice
+        options: [preview, apply]
+        default: preview
+      confirmation:
+        description: 'Required for apply: exact 64-character confirmation from the preview'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: madar-hostinger-admin-production
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test migration and schema
+        run: |
+          set -euo pipefail
+          php -l hosting/hadith-review-migration.php
+          php hosting/tests/hadith_direct_publication_test.php
+      - name: Run private migration on verified Hostinger
+        shell: bash
+        env:
+          HOST: ${{ secrets.HOSTINGER_SSH_HOST }}
+          USER: ${{ secrets.HOSTINGER_SSH_USER }}
+          KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          MODE: ${{ inputs.mode || 'preview' }}
+          CONFIRMATION: ${{ inputs.confirmation || '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${HOST:?}" "${USER:?}" "${KEY:?}"
+          [[ "$HOST" =~ ^[a-zA-Z0-9.-]+$ && "$USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          [[ "$MODE" = preview || "$MODE" = apply ]]
+          if [[ "$MODE" = apply ]]; then
+            [[ "$CONFIRMATION" =~ ^[a-f0-9]{64}$ ]]
+          else
+            test -z "$CONFIRMATION"
+          fi
+          key="$RUNNER_TEMP/hadith-migration-key"
+          known="$RUNNER_TEMP/hadith-migration-known-hosts"
+          printf '%s\n' "$KEY" | tr -d '\r' > "$key"
+          unset KEY
+          chmod 600 "$key"
+          trap 'rm -f "$key" "$known"' EXIT
+          ssh-keyscan -T 15 -p 65002 -t ed25519 "$HOST" > "$known"
+          fingerprint=$(ssh-keygen -E sha256 -lf "$known" | awk '{print $2}' | sort -u)
+          test "$fingerprint" = 'SHA256:4bu/oKsT8DDL7MCC81qLK+ZdKYS8XFne24v/qd13dfs'
+          opts=(-i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" -o ConnectTimeout=15)
+          target="$USER@$HOST"
+          stage=$(ssh "${opts[@]}" -p 65002 "$target" 'umask 077; mktemp -d "$HOME/.madar-migrate.XXXXXX"')
+          [[ "$stage" =~ ^/home/[a-zA-Z0-9_-]+/\.madar-migrate\.[a-zA-Z0-9]+$ ]]
+          cleanup() {
+            ssh "${opts[@]}" -p 65002 "$target" "rm -rf -- '$stage'" >/dev/null 2>&1 || true
+            rm -f "$key" "$known"
+          }
+          trap cleanup EXIT
+          tar -czf "$RUNNER_TEMP/hadith-migration.tar.gz" -C hosting admin hadith-review-migration.php
+          scp "${opts[@]}" -P 65002 "$RUNNER_TEMP/hadith-migration.tar.gz" "$target:$stage/migration.tar.gz"
+          ssh "${opts[@]}" -p 65002 "$target" bash -s -- "$stage" "$MODE" "${CONFIRMATION:-none}" <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          stage="$1"
+          mode="$2"
+          confirmation="$3"
+          private="$HOME/domains/quran.abdulrahmanalsaeed.com/.madar-admin"
+          db="$private/library.sqlite3"
+          test -d "$private" && test ! -L "$private" && test -f "$db" && test ! -L "$db"
+          mkdir -p "$private/backups"
+          test ! -L "$private/backups"
+          reportdir=$(mktemp -d "$private/backups/hadith-editorial.XXXXXX")
+          tar -xzf "$stage/migration.tar.gz" -C "$stage"
+          cli="$stage/hadith-review-migration.php"
+          # Full private reports and errors never enter Actions logs or artifacts.
+          if [[ "$mode" = preview ]]; then
+            if ! php "$cli" --db="$db" > "$reportdir/preview.json" 2>"$reportdir/error.log"; then
+              echo 'Migration preview failed; private diagnostic retained.' >&2
+              exit 1
+            fi
+            report="$reportdir/preview.json"
+          else
+            [[ "$confirmation" =~ ^[a-f0-9]{64}$ ]]
+            if ! php "$cli" --db="$db" --apply="$confirmation" --backup="$reportdir/before.sqlite3" > "$reportdir/apply.json" 2>"$reportdir/error.log"; then
+              echo 'Migration apply refused or failed; private diagnostic and any backup retained.' >&2
+              exit 1
+            fi
+            report="$reportdir/apply.json"
+            if ! php "$cli" --db="$db" > "$reportdir/after-preview.json" 2>>"$reportdir/error.log"; then
+              echo 'Draft migration applied, but verification preview failed.' >&2
+              exit 1
+            fi
+          fi
+          # Only aggregate counts, book IDs and the preview hash are safe for the run log.
+          php -r '$r=json_decode(file_get_contents($argv[1]),true,64,JSON_THROW_ON_ERROR); echo json_encode(array_intersect_key($r,array_flip(["before","collections","expectedAfter","after","confirmation"])),JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR),PHP_EOL;' "$report"
+          if [[ "$mode" = apply ]]; then
+            php -r '$r=json_decode(file_get_contents($argv[1]),true,64,JSON_THROW_ON_ERROR); $n=$r["expectedAfter"]["revisions"]-$r["before"]["revisions"]; echo "Remaining draft revisions proposed: ",$n,PHP_EOL; if($n!==0)exit(1);' "$reportdir/after-preview.json"
+          fi
+          echo "Private report directory: ${reportdir##*/}"
+          REMOTE

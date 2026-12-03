@@ -377,6 +377,15 @@ function hadithTransition(PDO $db, array $user, string $kind, string $id, string
                 if ($errors !== []) throw new InvalidArgumentException('Cannot publish: ' . implode('; ', array_slice($errors, 0, 8)));
                 $set('published', ['published_revision' => $revision]);
                 break;
+            case 'publish_direct':
+                if ($item['published_revision'] !== null && (int) $item['published_revision'] === $revision) {
+                    throw new InvalidArgumentException('The current revision is already published');
+                }
+                $errors = hadithDirectPublicationErrors($db, $kind, $body);
+                if ($errors !== []) throw new InvalidArgumentException(implode(' · ', $errors));
+                $set('published', ['published_revision' => $revision, 'approved_hash' => null]);
+                if ($kind === 'hadith') hadithEvent($db, $kind, $id, $revision, 'direct_release', $actor);
+                break;
             case 'archive':
                 if ($item['published_revision'] === null) throw new InvalidArgumentException('Only a published record can be withdrawn');
                 $set('archived', ['published_revision' => null, 'approved_hash' => null]);
@@ -385,7 +394,7 @@ function hadithTransition(PDO $db, array $user, string $kind, string $id, string
                 throw new InvalidArgumentException('Unknown step');
         }
         hadithEvent($db, $kind, $id, $revision, $action === 'submit' ? 'submitted' : ($action === 'approve' ? 'approved'
-            : ($action === 'reject' ? 'rejected' : ($action === 'publish' ? 'published' : 'archived'))), $actor, $note);
+            : ($action === 'reject' ? 'rejected' : (in_array($action, ['publish', 'publish_direct'], true) ? 'published' : 'archived'))), $actor, $note);
         return ['id' => $id, 'kind' => $kind, 'revision' => $revision, 'status' => hadithItem($db, $kind, $id)['status']];
     });
 }
@@ -394,11 +403,11 @@ function hadithTransition(PDO $db, array $user, string $kind, string $id, string
  * Publishes an earlier revision again as a new revision. Only a revision
  * that was published before can be restored, so rollback never skips review.
  */
-function hadithRollback(PDO $db, array $user, string $kind, string $id, int $toRevision, int $expected, string $note = ''): array
+function hadithRollback(PDO $db, array $user, string $kind, string $id, int $toRevision, int $expected, string $note = '', bool $direct = false): array
 {
     hadithAssertHuman($user, HADITH_ROLES_REVIEW);
     $actor = hadithActor($user);
-    return hadithTx($db, function () use ($db, $user, $kind, $id, $toRevision, $expected, $note, $actor): array {
+    return hadithTx($db, function () use ($db, $user, $kind, $id, $toRevision, $expected, $note, $actor, $direct): array {
         $was = $db->prepare("SELECT 1 FROM hadith_events WHERE kind=? AND item_id=? AND revision=? AND event='published'");
         $was->execute([$kind, $id, $toRevision]);
         if (!$was->fetchColumn()) throw new InvalidArgumentException('Only a revision that was published can be restored');
@@ -412,6 +421,7 @@ function hadithRollback(PDO $db, array $user, string $kind, string $id, int $toR
         }
         $text = 'restored revision ' . $toRevision . ($note !== '' ? ': ' . $note : '');
         $revision = (int) hadithItem($db, $kind, $id)['revision'];
+        if ($direct) return hadithTransition($db, $user, $kind, $id, 'publish_direct', $revision, $text);
         foreach (['submit', 'approve', 'publish'] as $step) {
             $current = hadithItem($db, $kind, $id);
             if ($step === 'submit' && !in_array($current['status'], ['draft', 'rejected'], true)) continue;
@@ -474,7 +484,19 @@ function hadithList(PDO $db, string $kind, array $filters = [], int $limit = 50,
 {
     $where = ['i.kind = :kind'];
     $params = [':kind' => $kind];
-    if (isset($filters['status']) && in_array($filters['status'], HADITH_STATUSES, true)) {
+    $books = $kind === 'hadith' ? ($filters['bookIds'] ?? []) : [];
+    if ($books !== []) {
+        $bookParams = [];
+        foreach ($books as $index => $bookId) {
+            $name = ':selectedBook' . $index;
+            $params[$name] = $bookId;
+            $bookParams[] = $name;
+        }
+        $where[] = 'i.id IN (SELECT stable_id FROM hadith_entry_index WHERE book_id IN (' . implode(',', $bookParams) . '))';
+    }
+    if (($filters['lifecycle'] ?? null) === 'draft') {
+        $where[] = "i.status NOT IN ('archived', 'published')";
+    } elseif (isset($filters['status']) && in_array($filters['status'], HADITH_STATUSES, true)) {
         $where[] = 'i.status = :status';
         $params[':status'] = $filters['status'];
     }
@@ -495,20 +517,22 @@ function hadithList(PDO $db, string $kind, array $filters = [], int $limit = 50,
             WHERE ' . implode(' AND ', $where) . ' ORDER BY i.sort_order, i.id');
         $all->execute($params);
         $hits = [];
-        foreach ($all->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        while ($row = $all->fetch(PDO::FETCH_ASSOC)) {
             $body = json_decode((string) $row['body'], true) ?: [];
             unset($row['body']);
             if (hadithMatchesAdvanced($body, $advanced)) $hits[] = $row;
         }
-        return ['rows' => array_slice($hits, max(0, $offset), max(1, min(200, $limit))), 'total' => count($hits)];
+        return ['rows' => array_slice($hits, max(0, $offset), $limit === 0 ? null : max(1, min(200, $limit))), 'total' => count($hits)];
     }
     $count = $db->prepare('SELECT COUNT(*) FROM hadith_items i WHERE ' . implode(' AND ', $where));
     $count->execute($params);
     $rows = $db->prepare('SELECT i.* FROM hadith_items i WHERE ' . implode(' AND ', $where)
-        . ' ORDER BY i.sort_order, i.id LIMIT :limit OFFSET :offset');
+        . ' ORDER BY i.sort_order, i.id' . ($limit === 0 ? '' : ' LIMIT :limit OFFSET :offset'));
     foreach ($params as $key => $value) $rows->bindValue($key, $value);
-    $rows->bindValue(':limit', max(1, min(200, $limit)), PDO::PARAM_INT);
-    $rows->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+    if ($limit !== 0) {
+        $rows->bindValue(':limit', max(1, min(200, $limit)), PDO::PARAM_INT);
+        $rows->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+    }
     $rows->execute();
     return ['rows' => $rows->fetchAll(PDO::FETCH_ASSOC), 'total' => (int) $count->fetchColumn()];
 }

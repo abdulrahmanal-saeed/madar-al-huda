@@ -2,6 +2,8 @@
 
 **Tasks:** `P05H-05`, `P05H-06` · **Code:** `hosting/admin/hadith-import.php` · Dashboard: «استيراد وتصدير» · MCP: `hadith_preview_import` / `hadith_commit_import`
 
+Use [revision-bound patches](DIRECT_PUBLICATION.md#mcp-draft-contract) to update actual draft fields. This guide covers additive source import.
+
 ## Pipeline
 1. **Upload** a JSON, CSV or ZIP file, or paste JSON/CSV.
 2. **Parse** into the canonical model ([DATA_SCHEMA.md](DATA_SCHEMA.md)).
