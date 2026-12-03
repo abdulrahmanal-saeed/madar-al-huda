@@ -71,6 +71,7 @@ final class Page
         public readonly ?SourceLink $sourceLink = null,
         public readonly array $childPaths = [],
         public readonly bool $numberedVerses = false,
+        public readonly ?string $openingBasmala = null,
     ) {
     }
 }

@@ -18,6 +18,7 @@ final class CatalogEntry
         public readonly array $sources,
         public readonly ?SourceLink $sourceLink = null,
         public readonly bool $numberedVerses = false,
+        public readonly ?string $openingBasmala = null,
     ) {
     }
 
@@ -125,6 +126,7 @@ final class ReviewedCatalog implements SitemapProvider
                     translations: $paths,
                     sourceLink: $entry->sourceLink,
                     numberedVerses: $entry->numberedVerses,
+                    openingBasmala: $entry->openingBasmala,
                 );
                 $children[$locale][] = $path;
             }

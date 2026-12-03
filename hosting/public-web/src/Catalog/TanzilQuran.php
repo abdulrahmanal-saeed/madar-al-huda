@@ -30,12 +30,27 @@ final class TanzilQuran
         $notice = preg_replace('/^# ?/m', '', substr($text, $marker));
         $sourceLink = SourceLink::fromHttps('Tanzil Project', 'https://tanzil.net/');
         $verses = self::readVerses(substr($text, 0, $marker));
+        $basmala = $verses[1][0];
+        // Two first rows in this edition add a shadda to the first letter.
+        $basmalaVariants = [$basmala, str_replace('بِسْمِ', 'بِّسْمِ', $basmala)];
 
         foreach ($metadata->suras->sura as $sura) {
             $chapter = (int) $sura['index'];
             $name = (string) $sura['name'];
             if (!isset($verses[$chapter]) || count($verses[$chapter]) !== (int) $sura['ayas']) {
                 throw new \UnexpectedValueException('Chapter does not match the pinned Tanzil metadata');
+            }
+            $opening = null;
+            if ($chapter !== 1 && $chapter !== 9) {
+                foreach ($basmalaVariants as $variant) {
+                    if (str_starts_with($verses[$chapter][0], $variant . ' ')) {
+                        $opening = $variant;
+                        break;
+                    }
+                }
+                if ($opening === null) {
+                    throw new \UnexpectedValueException('Missing opening basmala in the pinned Tanzil text');
+                }
             }
             yield new CatalogEntry(
                 (string) $chapter,
@@ -46,6 +61,7 @@ final class TanzilQuran
                 [$notice],
                 $sourceLink,
                 numberedVerses: true,
+                openingBasmala: $opening,
             );
         }
     }
