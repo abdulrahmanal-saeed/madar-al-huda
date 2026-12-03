@@ -1,5 +1,7 @@
 # Hadith Phase 05 editorial enrichment
 
+This document records a historical workflow. The active editor and draft conversion are described in [Direct publication](DIRECT_PUBLICATION.md).
+
 ## Revision and wire format
 
 The three optional lists live in each immutable hadith revision. A legacy revision without these fields keeps its current hash and meaning. A draft replaces only the specified editorial lists. An explicit empty list clears that list in the new draft. Imported `narrator`, `isnad`, `words`, wording, translations, source versions, citations and credits retain the existing protections. Notes in `editorNote.ar` and `editorNote.en` remain separate from imported wording, graded assessments, explanations and structured warnings.

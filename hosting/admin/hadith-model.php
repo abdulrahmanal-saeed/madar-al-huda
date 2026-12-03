@@ -402,6 +402,11 @@ function hadithProtectedChanges(array $old, array $new, array $sources, bool $ne
             if (!$newSourceVersion) $errors[] = $label . ' is imported from a source that forbids modification; change it only by importing the source\'s newer version';
         }
     };
+    foreach (['text', 'translation', 'explanation'] as $part) {
+        if ($locked($oldSources[$part]) && $oldSources[$part] !== $newSources[$part]) {
+            $errors[] = $part . ' provenance is protected by the imported source';
+        }
+    }
     // Every independent field is judged on its own, against the source that stands behind it: a protected value that exists must not change
     // (and must not be blanked), but a field that is still empty may be completed, whatever its neighbours hold. Adding a narrator or an isnad
     // to a record whose Arabic text is already there is completing it, not modifying the text.

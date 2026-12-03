@@ -1,5 +1,7 @@
 # Editorial and linguistic reviews of hadiths (P05H-24)
 
+This document records a historical workflow. The active editor and draft conversion are described in [Direct publication](DIRECT_PUBLICATION.md).
+
 A **review** is an observation about one field, or one list element, of a hadith: what is wrong, what is suggested, why, with what reference. It lives in its own tables with its own revision and history. It is **not** a change to the hadith.
 
 | A review can | A review can never |

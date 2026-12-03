@@ -1,5 +1,7 @@
 # Hadith Phase 06 editorial approval and publication
 
+This document records a historical workflow. The active editor and draft conversion are described in [Direct publication](DIRECT_PUBLICATION.md).
+
 ## What was already in place
 
 Phase 05 introduced independent narrator, glossary and warning lists, private field inspections and reviews, a draft preview, a scholarly disposition for unresolved material issues, and explicit Seerah and Companions section types. The regular hadith lifecycle already required submission, approval and an explicit publish action. The feed and package builder already used published revisions. [Phase 05 and PR #157](PHASE_05_EDITORIAL.md)
