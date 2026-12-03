@@ -600,15 +600,14 @@ hreject(fn () => hadithReviewRun($db, $withError, $ctx + ['ownerConfirmed' => tr
 hcheck($db->query("SELECT COUNT(*) FROM hadith_reviews WHERE suggested_en = 'Partial?'")->fetchColumn() == 0, 'even with a forged token, nothing of it is saved');
 
 // --- 17. Who may do what in the dashboard -------------------------------------------------------------------------------------------------------------
-$matrix = ['hadith_review_save' => [1, 1, 1, 0], 'hadith_review_submit' => [1, 1, 1, 0], 'hadith_review_approve' => [1, 1, 0, 0], 'hadith_review_changes' => [1, 1, 0, 0],
-    'hadith_review_reject' => [1, 1, 0, 0], 'hadith_review_resolve' => [1, 1, 0, 0], 'hadith_review_reopen' => [1, 1, 0, 0], 'hadith_review_batch_preview' => [1, 1, 1, 0], 'hadith_review_batch_commit' => [1, 1, 1, 0]];
-foreach ($matrix as $action => $expected) {
-    foreach ([$owner, $reviewer, $editor, $viewer] as $i => $who) {
-        hcheck(allowedAction($who, $action, 'hadith_editor') === (bool) $expected[$i], $who['role'] . ($expected[$i] ? ' may ' : ' may not ') . $action);
+foreach (['hadith_review_save', 'hadith_review_submit', 'hadith_review_approve', 'hadith_review_changes', 'hadith_review_reject',
+    'hadith_review_resolve', 'hadith_review_reopen', 'hadith_review_batch_preview', 'hadith_review_batch_commit'] as $action) {
+    foreach ([$owner, $reviewer, $editor, $viewer] as $who) {
+        hcheck(!allowedAction($who, $action, 'hadith_editor'), 'retired action is not dispatched: ' . $action);
     }
-    hcheck(isset(ACTION_ROLES[$action]) && isset(AUDIT_ACTIONS[$action]), $action . ' is registered and labelled for the audit log');
+    hcheck(isset(AUDIT_ACTIONS[$action]), 'historical action keeps its audit label');
 }
-hcheck(!allowedAction($reviewer, 'hadith_review_unknown', 'hadith_editor'), 'an unregistered review action is for the owner only by default');
+hcheck(!allowedAction($owner, 'hadith_review_unknown', 'hadith_editor'), 'unknown Hadith actions are denied');
 hreject(function () use ($db, $owner): void { $_POST = ['action' => 'hadith_review_unknown']; hadithAdminChange($db, $owner, 'hadith_review_unknown'); }, 'Unknown review action');
 $adminAct = static function (array $who, string $action, array $post) use ($db): string {
     $_POST = $post + ['action' => $action];
@@ -651,7 +650,7 @@ hcheck($state($staleId) === 'draft', 'with the current hash, the form brings it 
 // --- 25. HTML injection, CSRF and the dashboard page ---------------------------------------------------------------------------------------------------------
 set_error_handler(static function (int $level, string $message, string $file, int $line): never { throw new ErrorException($message, 0, $level, $file, $line); });
 $hrender = static function (array $who, array $get = []) use ($db): string {
-    $_GET = ['section' => 'hadith_editor', 'tab' => 'reviews'] + $get;
+    $_GET = ['section' => 'hadith_editor', 'tab' => 'archive'] + $get;
     $_POST = [];
     $_SESSION = ['csrf' => 'x'];
     $user = $who;
@@ -669,46 +668,19 @@ $evil = '<img src=x onerror=alert(1)>';
 $save($open(60, ['text' => ['ar' => 'نص', 'en' => 'Look ' . $evil . ' here, brotherhood.']]));
 $evilId = $commit($payload($item('mh:rv-60', ['originalExcerpt' => $evil, 'suggestedText' => ['ar' => '"><svg onload=alert(2)>', 'en' => 'Look <b>here</b>'], 'reason' => ['ar' => '<script>alert(3)</script>', 'en' => "'; DROP TABLE x;--"],
     'references' => [['title' => '<i>title</i>', 'locator' => '"x"', 'url' => 'https://example.org/a?b=1&c=<2>']], 'groupId' => 'grp-one'])))['results'][0]['id'];
-foreach ([$owner, $reviewer, $editor] as $who) {
-    $html = $hrender($who);
-    hcheck(str_contains($html, 'المراجعات التحريرية') && str_contains($html, 'Editorial Reviews'), $who['role'] . ': the tab renders');
-    $html = $hrender($who, ['review' => $evilId]);
+foreach ([$owner, $reviewer] as $who) {
+    $html = $hrender($who, ['id' => 'mh:rv-60']);
+    hcheck(str_contains($html, 'الأرشيف التحريري') && str_contains($html, $evilId), 'private archive renders the original ID');
     foreach (['<img src=x', '<svg onload', '<script>alert', '<b>here</b>', '<i>title</i>', "onerror=alert(1)>"] as $raw) {
         hcheck(!str_contains($html, $raw), $who['role'] . ': "' . $raw . '" is never written unescaped');
     }
-    hcheck(str_contains($html, '&lt;img src=x onerror=alert(1)&gt;') && str_contains($html, '&lt;script&gt;alert(3)&lt;/script&gt;'), 'it appears escaped');
-    preg_match_all('#<form\b[^>]*method="post"[^>]*>(.*?)</form>#s', $html, $forms);
-    hcheck(count($forms[1]) >= 1, 'there are forms');
-    foreach ($forms[1] as $f) hcheck(str_contains($f, 'name="csrf"') && str_contains($f, 'name="action"'), 'every form carries the CSRF token and its action');
+    hcheck(str_contains($html, '&lt;img src=x onerror=alert(1)&gt;') && str_contains($html, '&lt;script&gt;alert(3)&lt;/script&gt;'), 'archived content is escaped');
+    hcheck(!str_contains($html, 'method="post"') && !str_contains($html, 'tab=reviews') && str_contains($html, 'تصدير JSON'),
+        'archive is read-only with private export');
 }
-$html = $hrender($owner, ['q' => '<script>alert(9)</script>', 'status' => 'draft', 'book' => 'rv-book', 'category' => 'text', 'language' => 'en', 'severity' => 'medium', 'rights' => 'pending', 'issue' => 'terminology']);
-hcheck(!str_contains($html, '<script>alert(9)') && str_contains($html, '&lt;script&gt;alert(9)&lt;/script&gt;'), 'a search text is shown escaped');
-$html = $hrender($owner, ['status' => "x' OR 1=1"]);
-hcheck(str_contains($html, 'notice error') && !str_contains($html, "x' OR 1=1\""), 'a bad filter shows an error, not a query');
-$html = $hrender($owner, ['review' => "rv-x';--", 'after' => 'abc', 'hadith' => "<b>"]);
-hcheck(!str_contains($html, '<b>') && str_contains($html, 'notice error'), 'bad address parameters are ignored or refused');
-$html = $hrender($owner, ['review' => 'rv-nothere-0000']);
-hcheck(str_contains($html, 'المراجعات'), 'an unknown review id renders the list');
-$html = $hrender($owner, ['review' => $sText]);
-hcheck(str_contains($html, 'readonly') && str_contains($html, '<ins>') || str_contains($html, '<del>'), 'the text and the suggestion are shown side by side, with the differences marked');
-hcheck(!str_contains($hrender($owner, ['review' => $sText]), '<style') && !str_contains($hrender($owner, ['review' => $sText]), ' style="'), 'no inline style: the dashboard\'s content security policy allows stylesheets from the site only');
-$html = $hrender($owner, ['review' => $alignedIds[1]]);
-hcheck(str_contains($html, 'تنبيه') && str_contains($html, 'تغيّر المحتوى'), 'a stale review carries a clear warning');
-$html = $hrender($reviewer, ['review' => $sTakhrij]);
-hcheck(str_contains($html, 'hadith_review_reject') && !str_contains($html, 'hadith_review_approve') && !str_contains($html, 'name="origin"'), 'a reviewer sees what the status allows, and not the rights form');
-$inReview = $commit($payload($item('mh:rv-4', ['suggestedText' => ['ar' => '', 'en' => 'For the buttons.']])))['results'][0]['id'];
-$tr($editor, $inReview, 'in_review', $rev($inReview));
-$html = $hrender($reviewer, ['review' => $inReview]);
-hcheck(str_contains($html, 'hadith_review_approve') && str_contains($html, 'hadith_review_changes') && !str_contains($html, 'name="origin"'), 'a reviewer may approve a review in review');
-$html = $hrender($editor, ['review' => $inReview]);
-hcheck(!str_contains($html, 'hadith_review_approve') && !str_contains($html, 'name="origin"') && !str_contains($html, 'تصدير JSON'), 'an editor may not, and sees no export');
-$html = $hrender($owner, ['review' => $inReview]);
-hcheck(str_contains($html, 'name="origin"') && str_contains($html, 'تصدير JSON') && str_contains($html, 'تصدير CSV'), 'the owner sees the rights form and the exports');
-$html = $hrender($owner);
-hcheck(str_contains($html, 'after=') && str_contains($html, 'dir="rtl"') && str_contains($html, 'dir="ltr"') && str_contains($html, 'lang="en"'), 'pagination links and both text directions');
-$html = $hrender($owner, ['after' => '25']);
-hcheck(str_contains($html, 'من البداية'), 'a later page links back to the start');
-hcheck(substr_count($hrender($owner), 'href="./?section=hadith_editor&amp;tab=reviews&amp;review=') <= 25, 'a page lists at most 25 reviews');
+hcheck(!str_contains($hrender($editor, ['id' => 'mh:rv-60']), $evilId), 'editor cannot read the private archive');
+hcheck(!str_contains($hrender($owner, ['id' => '<script>alert(9)</script>']), '<script>alert(9)'), 'malformed archive filter is safe');
+hcheck(str_contains($hrender($owner, ['page' => '2']), 'page=1'), 'archive pagination links back');
 restore_error_handler();
 
 // --- Exports: staff only, paged, and safe in a spreadsheet ---------------------------------------------------------------------------------------------------------
@@ -747,7 +719,8 @@ hcheck($packageText !== '' && !str_contains($packageText, 'rv-') && !str_contain
 $dump = hadithJson([hadithExportDrafts($db2, 'hadith', 50, 0), hadithImportContract(), hadithCoverage($db2)]);
 hcheck(!str_contains($dump, 'rv-') && !str_contains($dump, 'suggestedText') && !str_contains($dump, 'Suggestion'), 'nor the draft export, the import contract or the coverage');
 hcheck(!str_contains(hadithJson($call('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:rv-60'])), 'Look <b>here</b>'), 'nor hadith_get_item');
-$allowed = ['hadith-review.php', 'hadith-review-query.php', 'hadith-review-admin.php', 'hadith-review-view.php', 'hadith-agent.php', 'hadith-storage.php', 'hadith-admin.php', 'hadith-admin-view.php', 'governance.php', 'index.php'];
+$allowed = ['hadith-review.php', 'hadith-review-query.php', 'hadith-review-admin.php', 'hadith-review-view.php', 'hadith-agent.php', 'hadith-storage.php', 'hadith-admin.php', 'hadith-admin-view.php', 'governance.php', 'index.php', 'hadith-archive-view.php', 'hadith-editorial-view.php', 'hadith-release-admin.php',
+    'hadith-review-migration.php', 'hadith-review-batch.php', 'hadith-workspace.php', 'hadith-workspace-view.php'];
 $leaks = [];
 foreach (array_merge(glob(__DIR__ . '/../*.php') ?: [], glob(__DIR__ . '/../admin/*.php') ?: [], glob(__DIR__ . '/../*/*.php') ?: []) as $file) {
     if (in_array(basename($file), $allowed, true) || str_contains($file, '/tests/')) continue;

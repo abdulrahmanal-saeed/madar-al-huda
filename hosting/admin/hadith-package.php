@@ -137,17 +137,19 @@ function hadithPackageWithdrawal(PDO $db, array $row): ?string
         $source = is_string($sourceId) ? hadithLatestBody($db, 'source', $sourceId) : null;
         if ($source === null || ($source['redistribution'] ?? 'unknown') !== 'allowed') return 'rights_changed';
     }
-    $managed = $db->prepare("SELECT m.stable_id, m.revision FROM hadith_package_members m WHERE m.package_id = ? AND m.version = ?
-        AND EXISTS (SELECT 1 FROM hadith_events e WHERE e.kind = 'hadith' AND e.item_id = m.stable_id AND e.revision = m.revision AND e.event = 'editorial_release')");
-    $managed->execute([$row['id'], $row['version']]);
-    $managedMembers = $managed->fetchAll(PDO::FETCH_ASSOC);
-    if ($managedMembers !== []) {
+    $releaseEvent = hadithReleaseEventSql('m.stable_id', 'm.revision');
+    $release = $db->prepare("SELECT m.stable_id, m.revision, $releaseEvent AS release_event FROM hadith_package_members m
+        WHERE m.package_id = ? AND m.version = ? AND release_event IS NOT NULL");
+    $release->execute([$row['id'], $row['version']]);
+    $members = $release->fetchAll(PDO::FETCH_ASSOC);
+    if ($members !== []) {
         $versions = hadithPublicationSourceVersions($db);
-        foreach ($managedMembers as $member) {
+        $sources = hadithSources($db);
+        foreach ($members as $member) {
             $revision = (int) $member['revision'];
             $body = hadithRevisionBody($db, 'hadith', $member['stable_id'], $revision);
             if ($body === null) return 'hadith_withdrawn';
-            $block = hadithPublicationReleaseBlock($db, $member['stable_id'], $revision, $body, $versions);
+            $block = hadithReleaseRestriction($db, $member['release_event'], $member['stable_id'], $revision, $body, $sources, $versions);
             if ($block !== null) return $block;
         }
     }
@@ -228,8 +230,8 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
     $hadiths = [];
     $entries = [];
     $topicIds = [];
-    $ordered = $db->query("SELECT i.id, i.published_revision, r.created_at,
-        EXISTS (SELECT 1 FROM hadith_events e WHERE e.kind = i.kind AND e.item_id = i.id AND e.revision = i.published_revision AND e.event = 'editorial_release') AS managed
+    $releaseEvent = hadithReleaseEventSql('i.id', 'i.published_revision');
+    $ordered = $db->query("SELECT i.id, i.published_revision, r.created_at, $releaseEvent AS release_event
         FROM hadith_items i
         JOIN hadith_revisions r ON r.kind = i.kind AND r.id = i.id AND r.revision = i.published_revision
         WHERE i.kind='hadith' AND i.published_revision IS NOT NULL ORDER BY i.id")->fetchAll(PDO::FETCH_ASSOC);
@@ -237,8 +239,9 @@ function hadithAssemble(PDO $db, string $bookId, string $version = '0.0.0'): arr
         $body = hadithRevisionBody($db, 'hadith', (string) $row['id'], (int) $row['published_revision']);
         $mine = array_values(array_filter($body['entries'], static fn (array $e): bool => $e['bookId'] === $bookId));
         if ($mine === []) continue;
-        if ((int) $row['managed'] === 1 && hadithPublicationReleaseBlock($db, $row['id'], (int) $row['published_revision'], $body, $versions) !== null) {
-            $errors[] = $row['id'] . ': current scholarly, language and rights clearances are required';
+        if ($row['release_event'] !== null && hadithReleaseRestriction($db, $row['release_event'], $row['id'],
+            (int) $row['published_revision'], $body, $sourcesAll, $versions) !== null) {
+            $errors[] = $row['id'] . ': current release restrictions prevent packaging';
             continue;
         }
         foreach ($mine as $entry) {

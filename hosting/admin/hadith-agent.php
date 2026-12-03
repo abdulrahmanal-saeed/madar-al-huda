@@ -6,7 +6,7 @@ require_once __DIR__ . '/hadith-review.php';
 
 /*
  * MCP tools for the hadith encyclopedia. They read, propose and save DRAFTS.
- * Review, approval, publication, source licences and package building are
+ * Publication, withdrawal and source licence changes are
  * human steps in the dashboard and have no tool here, so an AI assistant can
  * never approve or publish religious content.
  */
@@ -29,7 +29,7 @@ function hadithAgentTools(): array
         'schemaVersion' => ['type' => 'integer', 'enum' => [1]],
         'items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_IMPORT_MAX_ITEMS, 'items' => [
             'type' => 'object', 'required' => ['kind', 'operation', 'record'], 'additionalProperties' => false, 'properties' => [
-                'kind' => $kind, 'operation' => ['type' => 'string', 'enum' => ['create', 'update', 'upsert']],
+                'kind' => $kind, 'operation' => ['type' => 'string', 'enum' => ['create', 'update', 'upsert', 'patch']],
                 'expectedRevision' => ['type' => 'integer', 'minimum' => 0],
                 'record' => ['type' => 'object', 'description' => 'Canonical record. Read hadith_import_contract. No status, review or publication fields.'],
             ]]],
@@ -97,18 +97,18 @@ function hadithAgentTools(): array
                 'relationType' => ['type' => 'string', 'enum' => HADITH_REL_TYPES], 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES]] + $paging, []), 'annotations' => $read],
         ['name' => 'hadith_validate_relationships', 'description' => 'Check up to 200 relationship drafts without saving: structure, that the hadith and the target exist (a broken link is never saved), the derived id (the same link cannot be saved twice), duplicates in the batch, and what would still block publication (an unpublished target, missing evidence). Target ids: quran_verse "2:255" or "2:255-257"; tafsir "<tafsir-id>:2:255"; hadith a stable id; other types the id of the library record; seerah_episode and companion_story "<section-id>/<episode-id>".',
             'inputSchema' => $schema(['payload' => $relPayload], ['payload']), 'annotations' => $read],
-        ['name' => 'hadith_preview_relationships', 'description' => 'Preview saving up to 200 relationship drafts through the real write path (created/updated/unchanged/error) and get a confirmation token. Nothing is saved or published. Show the owner the proposed links, evidence and warnings before asking for approval.',
+        ['name' => 'hadith_preview_relationships', 'description' => 'Preview saving up to 200 relationship drafts through the real write path (created/updated/unchanged/error) and get a confirmation token. Nothing is saved or published. Check the target and evidence before confirming the draft write.',
             'inputSchema' => $schema(['payload' => $relPayload], ['payload']), 'annotations' => $read],
-        ['name' => 'hadith_commit_relationships', 'description' => 'Save exactly the previewed batch as DRAFT relationships, all or nothing. Needs the preview token and the owner\'s explicit approval. It cannot review, approve or publish: a person does that in the dashboard, and an unapproved relationship is never shown to users.',
+        ['name' => 'hadith_commit_relationships', 'description' => 'Save exactly the previewed batch as DRAFT relationships, all or nothing. Send the preview token with confirmDraft=true. A human publisher releases eligible relationships from the dashboard.',
             'inputSchema' => $schema(['payload' => $relPayload, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
-                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+                'confirmDraft' => ['type' => 'boolean', 'enum' => [true]], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation']), 'annotations' => $write],
         ['name' => 'hadith_list_sources', 'description' => 'List registered sources with their licence facts. Read-only: licences are set by the owner in the dashboard.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
-        ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Show the owner the proposed records, errors and warnings before asking for approval.',
+        ['name' => 'hadith_preview_import', 'description' => 'Validate and preview a batch of drafts. Nothing is saved. Read the current revision first. Use create or patch for structured hadith enrichment; a patch only changes the supplied fields. Report any validation errors.',
             'inputSchema' => $schema(['payload' => $payload], ['payload']), 'annotations' => $read],
-        ['name' => 'hadith_commit_import', 'description' => 'Save exactly the previewed batch as DRAFTS. Needs the preview token and the owner\'s explicit approval. Cannot approve or publish.',
+        ['name' => 'hadith_commit_import', 'description' => 'Save exactly the previewed batch as DRAFTS. Send confirmDraft=true with the preview token. Publication is a separate action available to human dashboard publishers.',
             'inputSchema' => $schema(['payload' => $payload, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
-                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+                'confirmDraft' => ['type' => 'boolean', 'enum' => [true]], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['payload', 'confirmation']), 'annotations' => $write],
         ['name' => 'hadith_export_drafts', 'description' => 'Export up to 50 latest records of a kind as a re-importable batch with revision tokens.',
             'inputSchema' => $schema(['kind' => $kind] + $paging, []), 'annotations' => $read],
         ['name' => 'hadith_get_coverage', 'description' => 'Counts and per-book coverage: hadiths by status, missing translations and explanations, expected counts, packages.',
@@ -290,8 +290,10 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                 if (!is_array($args['payload'])) throw new InvalidArgumentException('Payload object required');
                 $confirmation = null;
                 if ($tool === 'hadith_commit_relationships') {
-                    if (($args['ownerConfirmed'] ?? null) !== true || !is_string($args['confirmation']) || $args['confirmation'] === '') {
-                        throw new InvalidArgumentException('Explicit owner confirmation and the preview token are required');
+                    if ((($args['confirmDraft'] ?? null) !== true && ($args['ownerConfirmed'] ?? null) !== true) || !is_string($args['confirmation']) || $args['confirmation'] === '') {
+                        throw new InvalidArgumentException(array_key_exists('ownerConfirmed', $args)
+                            ? 'Explicit owner confirmation and the preview token are required'
+                            : 'Invalid or missing draft confirmation or preview token');
                     }
                     $confirmation = $args['confirmation'];
                 }
@@ -307,8 +309,11 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                 if (!is_array($args['payload'])) throw new InvalidArgumentException('Payload object required');
                 $confirmation = null;
                 if ($tool === 'hadith_commit_import') {
-                    if (($args['ownerConfirmed'] ?? null) !== true || !is_string($args['confirmation']) || $args['confirmation'] === '') {
-                        throw new InvalidArgumentException('Explicit owner confirmation and the preview token are required');
+                    if ((($args['confirmDraft'] ?? null) !== true && ($args['ownerConfirmed'] ?? null) !== true)
+                        || !is_string($args['confirmation']) || $args['confirmation'] === '') {
+                        throw new InvalidArgumentException(array_key_exists('ownerConfirmed', $args)
+                            ? 'Explicit owner confirmation and the preview token are required'
+                            : 'Invalid or missing draft confirmation or preview token');
                     }
                     $confirmation = $args['confirmation'];
                 }

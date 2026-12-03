@@ -163,3 +163,40 @@ function hadithPublicationReleaseBlock(PDO $db, string $id, int $revision, array
     }
     return null;
 }
+
+/** Validate publication rights and dependencies without requiring an editorial decision. */
+function hadithDirectPublicationErrors(PDO $db, string $kind, array $body): array
+{
+    $errors = hadithPublishErrors($kind, $body, hadithLookup($db));
+    if ($kind === 'hadith') {
+        foreach ($body['entries'] as $entry) {
+            if ($entry['chapterId'] !== null
+                && (hadithPublishedBody($db, 'chapter', $entry['chapterId'])['bookId'] ?? null) !== $entry['bookId']) {
+                $errors[] = 'Chapter does not belong to book: ' . $entry['chapterId'];
+            }
+        }
+        return array_values(array_unique([...$errors, ...hadithPublicationRightsErrors($body, hadithSources($db))]));
+    }
+    if ($kind === 'relationship') {
+        foreach ($body['evidence'] as $evidence) {
+            $id = $evidence['sourceId'] ?? null;
+            if ($id !== null && (hadithLatestBody($db, 'source', $id)['redistribution'] ?? '') !== 'allowed') {
+                $errors[] = 'Evidence source lacks redistribution permission: ' . $id;
+            }
+        }
+    }
+    return $errors;
+}
+
+/** The last release type distinguishes historical clearances from direct publication. */
+function hadithReleaseEventSql(string $id, string $revision): string
+{
+    return "(SELECT event FROM hadith_events WHERE kind = 'hadith' AND item_id = $id AND revision = $revision
+        AND event IN ('editorial_release', 'direct_release') ORDER BY id DESC LIMIT 1)";
+}
+
+function hadithReleaseRestriction(PDO $db, string $event, string $id, int $revision, array $body, array $sources, array $versions): ?string
+{
+    if ($event === 'direct_release') return hadithPublicationRightsErrors($body, $sources) === [] ? null : 'rights_changed';
+    return hadithPublicationReleaseBlock($db, $id, $revision, $body, $versions);
+}
