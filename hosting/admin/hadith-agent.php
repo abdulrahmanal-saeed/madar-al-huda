@@ -29,7 +29,7 @@ function hadithAgentTools(): array
         'schemaVersion' => ['type' => 'integer', 'enum' => [1]],
         'items' => ['type' => 'array', 'minItems' => 1, 'maxItems' => HADITH_IMPORT_MAX_ITEMS, 'items' => [
             'type' => 'object', 'required' => ['kind', 'operation', 'record'], 'additionalProperties' => false, 'properties' => [
-                'kind' => $kind, 'operation' => ['type' => 'string', 'enum' => ['create', 'update', 'upsert']],
+                'kind' => $kind, 'operation' => ['type' => 'string', 'enum' => ['create', 'update', 'upsert', 'patch']],
                 'expectedRevision' => ['type' => 'integer', 'minimum' => 0],
                 'record' => ['type' => 'object', 'description' => 'Canonical record. Read hadith_import_contract. No status, review or publication fields.'],
             ]]],
