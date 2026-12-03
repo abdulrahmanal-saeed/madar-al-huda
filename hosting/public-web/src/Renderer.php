@@ -28,10 +28,8 @@ final class Renderer
             }
         }
 
-        $paragraphs = '';
-        foreach ($page->paragraphs as $paragraph) {
-            $paragraphs .= '<p>' . $escape($paragraph) . '</p>';
-        }
+        $paragraphs = $this->paragraphs($page, $ar);
+        $children = $this->childLinks($page);
         $references = '';
         if ($page->sources !== [] || $page->sourceLink !== null) {
             $references = '<section aria-labelledby="references"><h2 id="references">'
@@ -123,13 +121,49 @@ final class Renderer
   </header>
   <main id="main" class="wrap" tabindex="-1">
     $breadcrumbs
-    <article><h1>$headline</h1><p class="intro">$description</p>$dates$paragraphs$references</article>
+    <article><h1>$headline</h1><p class="intro">$description</p>$dates$paragraphs$children$references</article>
     $links
   </main>
   <footer class="wrap"><a href="/privacy/">$privacyLabel</a></footer>
 </body>
 </html>
 HTML;
+    }
+
+    private function paragraphs(Page $page, bool $arabic): string
+    {
+        if (!$page->numberedVerses) {
+            return implode('', array_map(
+                static fn (string $text): string => '<p>' . self::escape($text) . '</p>',
+                $page->paragraphs,
+            ));
+        }
+
+        $label = $arabic ? 'انتقل إلى آية' : 'Jump to a verse';
+        $jump = '<details><summary>' . $label . '</summary><ol class="verse-jump">';
+        $verses = '<ol class="verses">';
+        foreach ($page->paragraphs as $index => $text) {
+            $number = $index + 1;
+            $anchor = 'ayah-' . $number;
+            $jump .= '<li><a href="#' . $anchor . '">' . $number . '</a></li>';
+            $verses .= '<li id="' . $anchor . '"><p>' . self::escape($text) . '</p></li>';
+        }
+        return $jump . '</ol></details>' . $verses . '</ol>';
+    }
+
+    private function childLinks(Page $page): string
+    {
+        $items = '';
+        foreach ($page->childPaths as $path) {
+            if (!is_string($path) || $path === $page->path || !str_starts_with($path, $page->path)) {
+                continue;
+            }
+            $child = $this->seo->resolve($path);
+            if ($child !== null && $child->page->path === $path && $child->indexable()) {
+                $items .= '<li><a href="' . self::escape($path) . '">' . self::escape($child->page->title) . '</a></li>';
+            }
+        }
+        return $items === '' ? '' : '<ul class="catalog-list">' . $items . '</ul>';
     }
 
     public static function error(int $status, bool $arabic): string

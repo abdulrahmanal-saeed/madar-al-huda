@@ -26,7 +26,13 @@ final class PublishedLibrary
         if ($raw === null || $raw === false) {
             return new self([]);
         }
-        if (!is_string($raw) || strlen($raw) > self::MAX_BYTES) {
+        return self::fromPublishedJson($raw);
+    }
+
+    /** Read a local export of the published column or the existing public library feed. */
+    public static function fromPublishedJson(string $raw): self
+    {
+        if (strlen($raw) > self::MAX_BYTES) {
             throw new \UnexpectedValueException('Invalid published library snapshot');
         }
         $data = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);

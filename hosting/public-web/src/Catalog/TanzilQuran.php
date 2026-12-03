@@ -45,6 +45,7 @@ final class TanzilQuran
                 $verses[$chapter],
                 [$notice],
                 $sourceLink,
+                numberedVerses: true,
             );
         }
     }

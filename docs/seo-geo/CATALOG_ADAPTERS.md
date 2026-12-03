@@ -1,6 +1,6 @@
 # First approved-content adapters
 
-The current web entry point registers the informational hubs. The adapters below are available for isolated testing. Their runtime wiring and the Hostinger deployment remain pending.
+The current web entry point registers the informational hubs. The adapters below are available for isolated testing. Their runtime wiring and the Hostinger deployment remain pending. See the [editorial and web rights handoff](EDITORIAL_APPROVAL_HANDOFF.md) for the evidence needed from the owner and reviewers.
 
 | Feature | Draft adapter scope | Publication evidence still needed |
 |---|---|---|
@@ -16,3 +16,5 @@ The current web entry point registers the informational hubs. The adapters below
 4. Call ReviewedCatalog::register with the selected feature, its projections and the trusted WebApprovals. Only previously approved, exact records can register a route, a sitemap entry or a localized alternate. Use fresh published content and current decisions on each request when runtime wiring is added. Publish and withdraw through the existing source and approval process.
 
 The audit observed 71 daily adhkar records and 99 Names records in the app's published feed. Neither collection provided explicit web-rights evidence in that feed. Quran source integrity is verified, and the project publication review remains open. The PHP tests read the pinned Quran assets for integrity and use synthetic records for approval and publication tests. [Publication policy](../CONTENT_GOVERNANCE.md)
+
+Pass localized site copy as the optional last argument to ReviewedCatalog::register to build an index at the catalog root. It is generated only for locales with approved, renderable records. The Quran adapter adds stable links such as /ar/quran/2/#ayah-255 and a jump list that works without JavaScript. Sitemaps list the parent chapter URL.

@@ -46,7 +46,8 @@ final class Seo
             || $page->access !== Access::Public
             || $page->publication !== Publication::Published || !$page->approved || !$page->licensedForWeb
             || !self::hasText([$page->id, $page->title, $page->description])
-            || !self::hasText($page->paragraphs)
+            || (!self::hasText($page->paragraphs)
+                && ($page->paragraphs !== [] || $type->schemaType !== 'CollectionPage' || $page->childPaths === []))
             || (($type->requiresSources || $page->sources !== []) && !self::hasText($page->sources))) {
             return null;
         }
@@ -116,7 +117,7 @@ final class Seo
         return $links;
     }
 
-    private static function hasText(array $items): bool
+    public static function hasText(array $items): bool
     {
         if ($items === [] || !array_is_list($items)) {
             return false;

@@ -50,6 +50,7 @@ final class Page
      * @param list<string> $paragraphs Visible plain-text content.
      * @param list<string> $sources Visible, verified references.
      * @param array<string, string> $translations Locale to canonical path.
+     * @param list<string> $childPaths Canonical children of a catalog index.
      */
     public function __construct(
         public readonly string $id,
@@ -68,6 +69,8 @@ final class Page
         public readonly ?\DateTimeImmutable $publishedAt = null,
         public readonly ?\DateTimeImmutable $modifiedAt = null,
         public readonly ?SourceLink $sourceLink = null,
+        public readonly array $childPaths = [],
+        public readonly bool $numberedVerses = false,
     ) {
     }
 }

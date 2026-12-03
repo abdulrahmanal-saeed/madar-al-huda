@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Madar\PublicWeb\Catalog;
 
-use Madar\PublicWeb\{Access, ContentType, Feature, Page, Publication, PublicPath, Registry, Route, SitemapProvider, SourceLink};
+use Madar\PublicWeb\{Access, ContentType, Feature, Page, Publication, PublicPath, Registry, Route, Seo, SitemapProvider, SourceLink};
 
 /** A localized projection from existing source data. It carries no publication authority. */
 final class CatalogEntry
@@ -17,12 +17,24 @@ final class CatalogEntry
         public readonly array $paragraphs,
         public readonly array $sources,
         public readonly ?SourceLink $sourceLink = null,
+        public readonly bool $numberedVerses = false,
     ) {
     }
 
     public function path(string $feature): string
     {
         return '/' . $this->locale . '/' . $feature . '/' . $this->id . '/';
+    }
+
+    public function hasPublicShape(string $feature): bool
+    {
+        $path = $this->path($feature);
+        return in_array($this->locale, PublicPath::LOCALES, true)
+            && preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $feature) === 1
+            && PublicPath::normalize($path) === $path
+            && preg_match('~\A' . PublicPath::SEGMENT . '\z~', $this->id) === 1
+            && Seo::hasText([$this->title, $this->description])
+            && Seo::hasText($this->paragraphs) && Seo::hasText($this->sources);
     }
 
     /** Bind the decision to the exact visible text, source, locale and route. */
@@ -69,15 +81,22 @@ final class ReviewedCatalog implements SitemapProvider
     {
     }
 
-    /** @param iterable<CatalogEntry> $entries */
-    public static function register(Registry $registry, string $feature, iterable $entries, WebApprovals $approvals): void
-    {
+    /**
+     * @param iterable<CatalogEntry> $entries
+     * @param array<string, array{title: string, description: string}> $indexCopy Reviewed site interface text by locale.
+     */
+    public static function register(
+        Registry $registry,
+        string $feature,
+        iterable $entries,
+        WebApprovals $approvals,
+        array $indexCopy = [],
+    ): void {
         $seen = [];
         $approved = [];
         foreach ($entries as $entry) {
             $path = $entry->path($feature);
-            if (PublicPath::normalize($path) !== $path
-                || !preg_match('~\A' . PublicPath::SEGMENT . '\z~', $entry->id)) {
+            if (!$entry->hasPublicShape($feature)) {
                 continue;
             }
             if (isset($seen[$path])) {
@@ -90,7 +109,7 @@ final class ReviewedCatalog implements SitemapProvider
         }
 
         $pages = [];
-        $languages = [];
+        $children = [];
         foreach ($approved as $translations) {
             $paths = [];
             foreach ($translations as $locale => $entry) {
@@ -103,18 +122,40 @@ final class ReviewedCatalog implements SitemapProvider
                     $entry->title, $entry->description, $entry->paragraphs, $entry->sources,
                     translations: $paths,
                     sourceLink: $entry->sourceLink,
+                    numberedVerses: $entry->numberedVerses,
                 );
-                $languages[$locale] = true;
+                $children[$locale][] = $path;
             }
         }
 
-        if ($pages !== []) {
-            $registry->register(new Feature(
-                $feature, Access::Public, [new ContentType('entry', 'WebPage', true, true, true)],
-                array_keys($languages), [new Route('entry', '/' . $feature . '/{id}')],
-                new self($pages), 'docs/seo-geo/CATALOG_ADAPTERS.md',
-            ));
+        if ($pages === []) {
+            return;
         }
+        $types = [new ContentType('entry', 'WebPage', true, true, true)];
+        $routes = [new Route('entry', '/' . $feature . '/{id}')];
+        $indexPaths = [];
+        foreach (array_intersect_key($indexCopy, $children) as $locale => $copy) {
+            if (Seo::hasText([$copy['title'] ?? null, $copy['description'] ?? null])) {
+                $indexPaths[$locale] = '/' . $locale . '/' . $feature . '/';
+            }
+        }
+        if ($indexPaths !== []) {
+            $types[] = new ContentType('index', 'CollectionPage', false, true, true);
+            $routes[] = new Route('index', '/' . $feature);
+        }
+        foreach ($indexPaths as $locale => $path) {
+            $copy = $indexCopy[$locale];
+            $pages[$path] = new Page(
+                $feature, 'index', $path, Access::Public, Publication::Published, true, true,
+                $copy['title'], $copy['description'], [],
+                translations: $indexPaths,
+                childPaths: $children[$locale],
+            );
+        }
+        $registry->register(new Feature(
+            $feature, Access::Public, $types, array_keys($children), $routes,
+            new self($pages), 'docs/seo-geo/CATALOG_ADAPTERS.md',
+        ));
     }
 
     public function find(string $path): ?Page
