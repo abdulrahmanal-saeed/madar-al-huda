@@ -1,5 +1,13 @@
 # Independent review
 
+## SEO-03 approved-content adapters (#165)
+
+Two independent engineering agents reviewed draft head 92bf7bd against main 5ecdb2f. They identified the missing Names section visibility check, explicit null values inheriting publication and access defaults, and loss of Arabic identity or transliteration on the localized Names pages. They also flagged incomplete validation of unsupported adhkar input shapes.
+
+The revision follows the published Names visibility control, rejects malformed supplied fields, preserves both Names identity fields in the localized approval digest, and tests revocation with unchanged prior approvals. The staged HTTP test checks both locale trees and the sitemap index for disabled catalogs.
+
+The code-only merge requires re-review and passing CI. Catalog runtime registration remains disabled pending documented editorial approval and web rights. Use the existing Dev release opt-out on the merge commit to keep Hostinger deployment pending.
+
 ## SEO-01 public web foundation (#161)
 
 An independent engineering agent reviewed head 2dde1a3 against main 6b2cfb1. The core tests passed. The reviewer found that invisible-only Unicode text could earn sitemap eligibility and that the slashless form could exceed the canonical length limit. The revision adds canonical-length and visible-text checks with regression fixtures.

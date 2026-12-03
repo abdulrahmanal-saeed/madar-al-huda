@@ -33,11 +33,15 @@ final class Renderer
             $paragraphs .= '<p>' . $escape($paragraph) . '</p>';
         }
         $references = '';
-        if ($page->sources !== []) {
+        if ($page->sources !== [] || $page->sourceLink !== null) {
             $references = '<section aria-labelledby="references"><h2 id="references">'
                 . ($ar ? 'المصادر' : 'Sources') . '</h2><ul>';
+            if ($page->sourceLink !== null) {
+                $references .= '<li><a href="' . $escape($page->sourceLink->url) . '">'
+                    . $escape($page->sourceLink->label) . '</a></li>';
+            }
             foreach ($page->sources as $source) {
-                $references .= '<li>' . $escape($source) . '</li>';
+                $references .= '<li>' . nl2br($escape($source), false) . '</li>';
             }
             $references .= '</ul></section>';
         }

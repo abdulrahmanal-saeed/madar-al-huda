@@ -25,6 +25,25 @@ interface ContentProvider
     public function find(string $path): ?Page;
 }
 
+final class SourceLink
+{
+    private function __construct(public readonly string $label, public readonly string $url)
+    {
+    }
+
+    public static function fromHttps(string $label, mixed $url): ?self
+    {
+        if (!is_string($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (($parts['scheme'] ?? null) !== 'https' || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+        return new self($label, $url);
+    }
+}
+
 final class Page
 {
     /**
@@ -48,6 +67,7 @@ final class Page
         public readonly bool $allowIndexing = true,
         public readonly ?\DateTimeImmutable $publishedAt = null,
         public readonly ?\DateTimeImmutable $modifiedAt = null,
+        public readonly ?SourceLink $sourceLink = null,
     ) {
     }
 }

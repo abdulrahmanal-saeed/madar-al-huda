@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-03 — Approved-content adapters (SEO-03)
+
+Started adapters for the pinned Arabic Quran, daily adhkar and Names of Allah. The library adapter reads only the published snapshot. The tests validate Quran source integrity, exact localized approvals, draft exclusion and withdrawal. Runtime registration and approved content decisions remain pending. SEO-01 and SEO-02 were independently reviewed and merged with the Dev release opt-out.
+
 ## 2026-12-03 — Staged public HTML and discovery (SEO-02)
 
 Added Arabic and English hubs, shared rendering, an opt-in local Apache package, robots and partitioned XML discovery. Local HTTP and native Apache fixture checks covered enabled/disabled routes and fallback. The synthetic catalog test covered 60,000 rows and immediate withdrawal. Hostinger activation remains separate.
