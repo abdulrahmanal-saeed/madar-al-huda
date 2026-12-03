@@ -14,6 +14,8 @@ For each selected feature, stable ID and locale, record the exact SHA-256 from t
 
 If an official licence clearly covers the intended website use, record that licence and its conditions. If the scope is unclear, record clarification from the rights holder or leave the rights decision pending. Keep names, correspondence and signed decisions in the private review tracker. Record only references to them in the runtime decision map.
 
+This catalog configuration makes approved pages indexable. Content with display-only rights stays pending until there is a suitable non-indexed configuration.
+
 ## What is needed by catalog
 
 - **Arabic Quran.** Confirm the first chapter scope, including whether to review all 114 chapters in one batch. The project already pins Tanzil Uthmani 1.1 text and metadata and records their SHA-256 values. Provide an editorial sign-off on that exact Arabic edition, the selected chapter hashes and the intended presentation. For the Arabic text, record Tanzil's site-use terms, visible attribution link and copyright notice. A translation, tafsir or recording needs its own identified release, reviewer and rights record. [Tanzil terms](https://tanzil.net/docs/Text_License) · [Project source register](../CONTENT_SOURCES.md)

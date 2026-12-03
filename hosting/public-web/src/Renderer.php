@@ -141,14 +141,19 @@ HTML;
 
         $label = $arabic ? 'انتقل إلى آية' : 'Jump to a verse';
         $jump = '<details><summary>' . $label . '</summary><ol class="verse-jump">';
+        $opening = '';
         $verses = '<ol class="verses">';
         foreach ($page->paragraphs as $index => $text) {
             $number = $index + 1;
             $anchor = 'ayah-' . $number;
+            if ($index === 0 && $page->openingBasmala !== null && str_starts_with($text, $page->openingBasmala . ' ')) {
+                $opening = '<p class="basmala">' . self::escape($page->openingBasmala) . '</p>';
+                $text = substr($text, strlen($page->openingBasmala) + 1);
+            }
             $jump .= '<li><a href="#' . $anchor . '">' . $number . '</a></li>';
             $verses .= '<li id="' . $anchor . '"><p>' . self::escape($text) . '</p></li>';
         }
-        return $jump . '</ol></details>' . $verses . '</ol>';
+        return $jump . '</ol></details>' . $opening . $verses . '</ol>';
     }
 
     private function childLinks(Page $page): string
