@@ -26,7 +26,7 @@ Pass localized site copy as the optional `indexCopy` argument to ReviewedCatalog
 
 ## Additional input contracts
 
-- Use the same published library snapshot for the article feed and its section visibility. The articles and fiqh adapters accept associative arrays decoded from the existing `published_articles` and `published_fiqh` JSON responses. Fetching, configuring and refreshing production feeds are deferred. Editorial review must cover the web adapter's excerpt and citation context.
+- Supply the current published library with the public article feed. The article adapter checks the public share flag and category in the article response, then reads the article and visibility from the current library. The articles and fiqh adapters accept associative arrays decoded from the existing `published_articles` and `published_fiqh` JSON responses. Fetching, configuring and refreshing production feeds are deferred. Editorial review must cover the web adapter's excerpt and citation context.
 - Pass the issued single-hadith response decoded as an associative array to the hadith adapter. The handler that generates this response can synchronize the published index. The public-web projection does not invoke that handler or the database. Book titles and edition locators come from the published response. Arabic text and English translation use their respective credited sources.
 - All projections share the exact-record publication gate. Existing app publication and source redistribution flags are additional prerequisites. Record a separate web publication decision for each released projection and locale.
 

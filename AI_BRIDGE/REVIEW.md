@@ -1,5 +1,11 @@
 # Independent review
 
+## SEO-03 editorial projections and sources (#167)
+
+An independent engineering review reproduced a withdrawn article resolving from an old share feed when the current library no longer contained it. The revised projection reconciles published share flags and category with the current library, which supplies the text and visibility. The renderer labels fiqh conditions, exceptions and other opinions separately. Hadith attribution uses the version recorded for the imported text source and preserves the separate translation source's version. A citation link now requires a visible label.
+
+The staged HTTP tests cover closed catalog routes and absent sitemap entries. The code-only merge uses the Dev release opt-out.
+
 ## SEO-03 catalog navigation and review candidates (#166)
 
 An independent engineering reviewer found that the numbered HTML placed the opening basmala inside the first ayah for ordinary surahs. The fix renders the opening separately, including the two chapter-specific spellings in the pinned Tanzil file. The original verse rows and their approval hashes remain intact. The navigation test renders all 114 chapters with synthetic approvals. Al-Fatihah and At-Tawbah retain their original first numbered verse.

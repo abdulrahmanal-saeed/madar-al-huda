@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Madar\PublicWeb\{Registry, Renderer, Seo, Sitemap};
+use Madar\PublicWeb\{Registry, Renderer, Seo, Sitemap, SourceLink};
 use Madar\PublicWeb\Catalog\{EditorialFeeds, PublishedLibrary, ReviewedCatalog, WebApprovals};
 
 require __DIR__ . '/../public-web/src/bootstrap.php';
@@ -66,14 +66,25 @@ $articleFeed = [
         ['id' => 'held-article', 'sharePage' => false] + $article, ['id' => 'draft-article', 'status' => 'draft'] + $article,
         ['id' => 'unsafe-link', 'source' => 'https://user:password@example.org/reference'] + $article],
 ];
-$articles = entries(EditorialFeeds::articles($articleFeed, $library));
+$currentArticles = $libraryData;
+$currentArticles['library']['articleCategories'] = $articleFeed['categories'];
+$currentArticles['library']['articles'] = $articleFeed['articles'];
+$articleLibrary = PublishedLibrary::fromPublishedJson(json_encode($currentArticles, JSON_THROW_ON_ERROR));
+$hiddenArticles = [
+    'appearance' => ['sections' => [['id' => 'articles', 'visible' => false]]],
+] + $currentArticles;
+$articles = entries(EditorialFeeds::articles($articleFeed, $articleLibrary));
 check(array_column($articles, 'id') === ['first-article', 'first-article'], 'A hidden, held or invalid article was projected');
-check(entries(EditorialFeeds::articles($articleFeed, $hidden)) === [], 'Articles must respect published library visibility');
-check(entries(EditorialFeeds::articles(['kind' => 'draft_articles'] + $articleFeed, $library)) === [], 'Accepted a draft envelope');
+check(entries(EditorialFeeds::articles($articleFeed, PublishedLibrary::fromPublishedJson(json_encode($hiddenArticles, JSON_THROW_ON_ERROR)))) === [],
+    'Articles must respect published library visibility');
+check(entries(EditorialFeeds::articles(['kind' => 'draft_articles'] + $articleFeed, $articleLibrary)) === [], 'Accepted a draft envelope');
+check(SourceLink::fromHttps(" \u{200B}", 'https://example.org/reference') === null, 'A source link must have a visible label');
 
 $position = [
     'ruling' => languages('Ruling'),
     'conditions' => [languages('Condition')],
+    'exceptions' => [languages('Exception')],
+    'alternativeOpinions' => [languages('Alternative')],
     'sourceReferences' => [['sourceId' => 'source-one', 'locator' => languages('Volume 1, page 2')]],
 ];
 $issue = [
@@ -97,7 +108,9 @@ $fiqhFeed = [
 $fiqh = entries(EditorialFeeds::fiqh($fiqhFeed));
 check(array_column($fiqh, 'id') === ['issue-one', 'issue-one', 'untranslated-exception'], 'Hidden, sparse or incompletely translated issue projected');
 check($fiqh[2]->locale === 'ar', 'A translated comparison dropped an unreviewed exception');
-check($fiqh[1]->paragraphs[0] === 'Existing disclaimer EN' && in_array("Hanafi\nRuling EN\nCondition EN", $fiqh[1]->paragraphs, true)
+check($fiqh[1]->paragraphs[0] === 'Existing disclaimer EN'
+    && in_array("Hanafi\nRuling EN\nConditions\nCondition EN\nExceptions\nException EN\nOther opinions\nAlternative EN", $fiqh[1]->paragraphs, true)
+    && in_array("الحنفي\nRuling AR\nالشروط\nCondition AR\nالاستثناءات\nException AR\nأقوال أخرى\nAlternative AR", $fiqh[0]->paragraphs, true)
     && $fiqh[1]->sources[0] === 'Hanafi · Fiqh source EN · Edition 2 · Volume 1, page 2 EN',
     'Fiqh lost the disclaimer, qualification or locator');
 
@@ -105,6 +118,7 @@ $hadith = [
     'stableId' => 'fixture:Edition.01', 'reviewStatus' => 'published', 'title' => languages('Hadith'),
     'text' => languages('Hadith wording'), 'narrator' => languages('Narrator'),
     'sources' => ['text' => 'original', 'translation' => 'translation'],
+    'sourceVersion' => 'Imported release',
     'editorNote' => languages('HELD note'), 'gradings' => [['grade' => languages('HELD grading')]],
 ];
 $source = ['id' => 'original', 'redistribution' => 'allowed', 'credit' => languages('Original credit'),
@@ -120,6 +134,12 @@ check(count($hadiths) === 2 && $hadiths[0]->id === 'h-' . hash('sha256', $hadith
 check($hadiths[1]->paragraphs === ['Narrator EN', 'Hadith wording EN']
     && $hadiths[1]->sources === ['Translation credit EN · 1 · Fixture terms', 'Book EN · E1 · 0', $hadith['stableId']],
     'Hadith dropped attribution or leaked non-projected content');
+check($hadiths[0]->sources[0] === 'Original credit AR · Imported release · Fixture terms',
+    'Hadith credited the current source version instead of the imported release');
+$bilingualHadith = array_replace($hadith, ['sources' => ['text' => 'original', 'translation' => 'original']]);
+$sameSource = entries(EditorialFeeds::hadithRecord(['hadiths' => [$bilingualHadith]] + $hadithFeed));
+check($sameSource[1]->sources[0] === 'Original credit EN · Imported release · Fixture terms',
+    'A translation from the same source lost the imported release');
 check(entries(EditorialFeeds::hadithRecord(['sources' => [['redistribution' => 'unknown'] + $source]] + $hadithFeed)) === [],
     'Accepted a source with pending redistribution');
 check(entries(EditorialFeeds::hadithRecord(['books' => [['id' => 'book', 'visibility' => 'hidden']]] + $hadithFeed)) === [],
@@ -143,13 +163,20 @@ $html = (new Renderer($seo))->page($page);
 check(str_contains($html, "AR first line<br>\nAR &lt;second&gt; line") && !str_contains($html, 'unpublished editorial'),
     'Line breaks or text escaping were lost, or editorial fields leaked');
 
-$changed = $articleFeed;
-$changed['articles'][0]['references']['ar'] = 'Updated reference';
-$withdrawn = new Registry();
-ReviewedCatalog::register($withdrawn, 'articles', EditorialFeeds::articles($changed, $library), $approvals, schemaType: 'Article');
-$withdrawnSeo = new Seo($withdrawn);
-check($withdrawnSeo->resolve('/ar/articles/first-article/') === null
-    && (new Sitemap($withdrawn, $withdrawnSeo))->section('articles', 'pages') === null,
-    'Changed citation retained a stale route or sitemap entry');
+$edited = $currentArticles;
+$edited['library']['articles'][0]['references']['ar'] = 'Updated reference';
+$removed = $currentArticles;
+array_shift($removed['library']['articles']);
+$hiddenCategory = $currentArticles;
+$hiddenCategory['library']['articleCategories'][0]['visible'] = false;
+foreach ([$edited, $removed, $hiddenCategory] as $snapshot) {
+    $latest = PublishedLibrary::fromPublishedJson(json_encode($snapshot, JSON_THROW_ON_ERROR));
+    $withdrawn = new Registry();
+    ReviewedCatalog::register($withdrawn, 'articles', EditorialFeeds::articles($articleFeed, $latest), $approvals, schemaType: 'Article');
+    $withdrawnSeo = new Seo($withdrawn);
+    check($withdrawnSeo->resolve('/ar/articles/first-article/') === null
+        && (new Sitemap($withdrawn, $withdrawnSeo))->section('articles', 'pages') === null,
+        'An old public feed retained a stale article route or sitemap entry');
+}
 
 echo "published editorial feed projections and approval isolation passed\n";

@@ -18,16 +18,24 @@ final class EditorialFeeds
     /** @return iterable<CatalogEntry> */
     public static function articles(array $feed, PublishedLibrary $library): iterable
     {
-        if (!self::isFeed($feed, 'published_articles') || !$library->sectionVisible('articles')) {
+        if (!self::isFeed($feed, 'published_articles')) {
             return;
         }
         $categories = self::visibleCategories($feed['categories'] ?? null);
-        foreach (self::rows($feed['articles'] ?? null) as $row) {
-            if (($row['status'] ?? null) !== 'published' || ($row['sharePage'] ?? null) !== true
-                || ($row['access'] ?? 'public') !== 'public' || !is_string($row['id'] ?? null)
-                || !self::knownCategory($categories, $row['categoryId'] ?? null, true)) {
+        $current = [];
+        foreach ($library->articles() as $row) {
+            $current[$row['id']] = $row;
+        }
+        foreach (self::rows($feed['articles'] ?? null) as $published) {
+            $id = $published['id'] ?? null;
+            $category = $published['categoryId'] ?? null;
+            if (($published['status'] ?? null) !== 'published' || ($published['sharePage'] ?? null) !== true
+                || ($published['access'] ?? 'public') !== 'public' || !is_string($id) || !isset($current[$id])
+                || !self::knownCategory($categories, $category, true)
+                || ($current[$id]['categoryId'] ?? null) !== $category) {
                 continue;
             }
+            $row = $current[$id];
             foreach (PublicPath::LOCALES as $locale) {
                 $title = self::localized($row, 'title', $locale);
                 $body = self::localized($row, 'body', $locale);
@@ -99,13 +107,23 @@ final class EditorialFeeds
     private static function fiqhQualifiers(array $position, string $locale): ?array
     {
         $qualifiers = [];
-        foreach (['conditions', 'exceptions', 'alternativeOpinions'] as $field) {
+        $labels = [
+            'conditions' => ['ar' => 'الشروط', 'en' => 'Conditions'],
+            'exceptions' => ['ar' => 'الاستثناءات', 'en' => 'Exceptions'],
+            'alternativeOpinions' => ['ar' => 'أقوال أخرى', 'en' => 'Other opinions'],
+        ];
+        foreach ($labels as $field => $label) {
+            $items = [];
             foreach (self::rows($position[$field] ?? null) as $pair) {
                 $value = self::localeValue($pair, $locale);
                 if ($value === null) {
                     return null;
                 }
-                $qualifiers[] = $value;
+                $items[] = $value;
+            }
+            if ($items !== []) {
+                $qualifiers[] = $label[$locale];
+                array_push($qualifiers, ...$items);
             }
         }
         return $qualifiers;
@@ -189,8 +207,9 @@ final class EditorialFeeds
             if ($sourceUrl !== '' && $link === null) {
                 continue;
             }
+            $recordVersion = $sourceId === ($sourceIds['text'] ?? null) ? self::value($record['sourceVersion'] ?? null) : null;
             $credit = implode(' · ', array_filter([
-                $credit, self::value($source['publisher'] ?? null), self::value($source['version'] ?? null),
+                $credit, self::value($source['publisher'] ?? null), $recordVersion ?? self::value($source['version'] ?? null),
                 self::value($source['license'] ?? null),
             ], static fn (?string $part): bool => $part !== null));
             $body = [...self::localizedFields($record, $locale, ['narrator']), $wording];

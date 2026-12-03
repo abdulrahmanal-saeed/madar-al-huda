@@ -158,6 +158,31 @@ final class PublishedLibrary
         }
     }
 
+    /** @return iterable<array> Current published article rows, subject to section and category visibility. */
+    public function articles(): iterable
+    {
+        $library = $this->snapshot['library'] ?? null;
+        if (!is_array($library) || !$this->sectionVisible('articles')) {
+            return;
+        }
+        $visible = null;
+        if (array_key_exists('articleCategories', $library)) {
+            $visible = [];
+            foreach (self::publicRows($library['articleCategories']) as $category) {
+                if (($category['visible'] ?? true) === true) {
+                    $visible[$category['id']] = true;
+                }
+            }
+        }
+        foreach (self::publicRows($library['articles'] ?? null) as $row) {
+            $category = $row['categoryId'] ?? null;
+            if (($row['sharePage'] ?? true) === true
+                && ($category === null || (is_string($category) && ($visible === null || isset($visible[$category]))))) {
+                yield $row;
+            }
+        }
+    }
+
     public function sectionVisible(string $id): bool
     {
         $appearance = ($this->snapshot + ['appearance' => []])['appearance'];
