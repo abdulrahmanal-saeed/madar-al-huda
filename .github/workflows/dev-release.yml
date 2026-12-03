@@ -35,12 +35,15 @@ jobs:
   publish:
     name: Build & publish dev APK
     # Only after a successful CI run triggered by a push to main
-    # (never for pull requests), or when started manually.
+    # (never for pull requests), or when started manually. The release-only
+    # marker leaves Mobile CI running for a main merge that must not publish.
     if: >-
       (github.event_name == 'workflow_dispatch' &&
        (inputs.verify_only || github.ref == 'refs/heads/main')) ||
       (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push')
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_commit.message != '' &&
+       !contains(github.event.workflow_run.head_commit.message, '[skip dev release]'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

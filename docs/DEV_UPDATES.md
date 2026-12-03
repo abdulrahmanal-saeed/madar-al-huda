@@ -31,6 +31,7 @@ GitHub ← الريبو ← **Settings ← Secrets and variables ← Actions ←
 ## 3. إمتى بتطلع نسخة جديدة؟
 
 - تلقائيًا بعد كل push على `main` (يعني بعد دمج PR) **لو** workflow ‏`Mobile CI` نجح على نفس الـ commit.
+- لو مطلوب تأجيل نشر نسخة التطوير، حط `[skip dev release]` في رسالة الـ commit اللي هينزل على `main`. اختبارات `Mobile CI` هتفضل شغالة.
 - أو يدويًا: Actions ← **Dev release** ← **Run workflow**. ده بيشتغل بس بعد ما الملف `dev-release.yml` يكون على `main`.
 - اسم الإصدار `v0.1.0-dev.N`، ونفس الرقم بيظهر كـ versionName جوه التطبيق.
 - بنحتفظ بآخر 10 نسخ تطوير بس، والأقدم بيتمسح تلقائيًا. إصدارات المتجر (`vX.Y.Z`) عمرها ما بتتمسح.
@@ -38,6 +39,8 @@ GitHub ← الريبو ← **Settings ← Secrets and variables ← Actions ←
 ---
 
 ## English summary
+
+Add `[skip dev release]` to the commit message on `main` when a merge must keep the Dev APK and its Hostinger mirror pending. Mobile CI still runs. Manual verification remains available.
 
 - **Workflow:** `.github/workflows/dev-release.yml`. It runs only after `Mobile CI` succeeds for a push to `main` (or on manual dispatch), builds `flutter build apk --release` with `MADAR_CHANNEL=dev`, verifies the package ID, version and signature, and publishes the APK as a GitHub prerelease tagged `v<version>-dev.<run>`. It keeps the newest 10 dev releases. It repeats no CI checks.
 - **Gradle** (`android/app/build.gradle.kts`): channel, version suffix and signing all come from environment variables. A dev build without signing variables **fails** rather than shipping an unrecognisable signature. Local and CI debug builds are unchanged.

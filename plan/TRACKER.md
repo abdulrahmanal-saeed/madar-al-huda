@@ -16,6 +16,13 @@
 - [Phase 06 — Android Release & iOS](PHASE_06_RELEASE.md): **TODO**, 7 tasks
 - [Phase 05 (Hadith) — Hadith Encyclopedia](PHASE_05_HADITH_ENCYCLOPEDIA.md): **IN_PROGRESS**, 13 tasks (`P05H-xx`; extends P03-01/02/03)
 
+## Public web discovery
+
+| ID | Task | Status | Evidence |
+|---|---|---|---|
+| SEO-01 | Audit and PHP feature registry foundation | REVIEW | [SEO/GEO progress](../docs/seo-geo/PROGRESS.md) |
+| SEO-02 | Bilingual public web, crawler policy and sitemap | TODO | [Implementation plan](../docs/seo-geo/IMPLEMENTATION_PLAN.md) |
+
 ## Phase 00 — Foundation — التأسيس وتجهيز المنتج
 
 | ID | المهمة | Status | Dependencies | Evidence / Issue |

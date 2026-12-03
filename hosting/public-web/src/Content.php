@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+
+namespace Madar\PublicWeb;
+
+enum Access: string
+{
+    case Public = 'public';
+    case Restricted = 'restricted';
+    case Private = 'private';
+}
+
+enum Publication: string
+{
+    case Draft = 'draft';
+    case Approved = 'approved';
+    case Published = 'published';
+    case Withdrawn = 'withdrawn';
+    case Archived = 'archived';
+}
+
+interface ContentProvider
+{
+    /** Read the current public projection using the canonical, localized path. */
+    public function find(string $path): ?Page;
+}
+
+final class Page
+{
+    /**
+     * @param list<string> $paragraphs Visible plain-text content.
+     * @param list<string> $sources Visible, verified references.
+     * @param array<string, string> $translations Locale to canonical path.
+     */
+    public function __construct(
+        public readonly string $id,
+        public readonly string $type,
+        public readonly string $path,
+        public readonly Access $access,
+        public readonly Publication $publication,
+        public readonly bool $approved,
+        public readonly bool $licensedForWeb,
+        public readonly string $title,
+        public readonly string $description,
+        public readonly array $paragraphs,
+        public readonly array $sources = [],
+        public readonly array $translations = [],
+        public readonly bool $allowIndexing = true,
+        public readonly ?\DateTimeImmutable $publishedAt = null,
+        public readonly ?\DateTimeImmutable $modifiedAt = null,
+    ) {
+    }
+}
+
+final class ContentType
+{
+    public function __construct(
+        public readonly string $id,
+        public readonly string $schemaType,
+        public readonly bool $requiresSources,
+        public readonly bool $allowIndexing,
+        public readonly bool $includeInSitemap,
+    ) {
+        if (!preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $id)
+            || !preg_match('/\A[A-Z][A-Za-z0-9]{0,63}\z/', $schemaType)
+            || ($includeInSitemap && !$allowIndexing)) {
+            throw new \InvalidArgumentException('Invalid content type policy');
+        }
+    }
+}
