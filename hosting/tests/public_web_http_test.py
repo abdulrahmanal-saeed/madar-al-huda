@@ -46,6 +46,8 @@ def check(port, allowed_agents):
     for path in ("/ar/missing/", "/en/missing/", "/sitemap-site.missing.xml", "/madar-public/index.php"):
         status, headers, _ = request(port, path)
         assert status == 404 and headers["X-Robots-Tag"] == "noindex"
+    for path in ("/ar/quran/1/", "/ar/adhkar/sample/", "/ar/names-of-allah/sample/"):
+        assert request(port, path)[0] == 404
     status, headers, _ = request(port, "/en/", "POST")
     assert status == 405 and headers["Allow"] == "GET, HEAD"
     status, _, body = request(port, "/ar/", "HEAD")

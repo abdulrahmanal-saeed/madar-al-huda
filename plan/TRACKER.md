@@ -20,8 +20,9 @@
 
 | ID | Task | Status | Evidence |
 |---|---|---|---|
-| SEO-01 | Audit and PHP feature registry foundation | REVIEW | [SEO/GEO progress](../docs/seo-geo/PROGRESS.md) |
-| SEO-02 | Bilingual public web, crawler policy and sitemap | REVIEW | [Staged verification](../docs/seo-geo/PROGRESS.md) |
+| SEO-01 | Audit and PHP feature registry foundation | DONE | [PR #161](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/161) merged after independent review and CI |
+| SEO-02 | Bilingual public web, crawler policy and sitemap | DONE | [PR #162](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/162) merged after independent review and CI. Hostinger rollout pending. |
+| SEO-03 | Quran, adhkar and Names of Allah adapters | IN_PROGRESS | [Scope and publication evidence](../docs/seo-geo/CATALOG_ADAPTERS.md) |
 
 ## Phase 00 — Foundation — التأسيس وتجهيز المنتج
 
