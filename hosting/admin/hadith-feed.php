@@ -145,13 +145,13 @@ function hadithPublishedSync(PDO $db, int $limit = HADITH_FEED_SYNC_BATCH, int $
             $sources = hadithSources($db);
             $versions = hadithPublicationSourceVersions($db);
             $signature = hadithFeedRightsSignature($versions);
-            $released = $db->query("SELECT e.item_id, e.revision FROM hadith_events e JOIN hadith_items i
-                ON i.kind = 'hadith' AND i.id = e.item_id AND i.published_revision = e.revision
-                WHERE e.kind = 'hadith' AND e.event = 'editorial_release'")->fetchAll(PDO::FETCH_KEY_PAIR);
-            $releaseAllowed = static function (string $id, int $revision, ?array $body = null) use ($db, $released, $versions): bool {
+            $releaseEvent = hadithReleaseEventSql('i.id', 'i.published_revision');
+            $released = $db->query("SELECT i.id, $releaseEvent FROM hadith_items i
+                WHERE i.kind = 'hadith' AND i.published_revision IS NOT NULL")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $releaseAllowed = static function (string $id, int $revision, ?array $body = null) use ($db, $released, $versions, $sources): bool {
                 if (!isset($released[$id])) return true;
                 $body ??= hadithRevisionBody($db, 'hadith', $id, $revision);
-                return $body !== null && hadithPublicationReleaseBlock($db, $id, $revision, $body, $versions) === null;
+                return $body !== null && hadithReleaseRestriction($db, $released[$id], $id, $revision, $body, $sources, $versions) === null;
             };
             $allowed = static function (array $ids) use ($sources): bool {
                 foreach ($ids as $id) if (($sources[$id]['redistribution'] ?? 'unknown') !== 'allowed') return false;

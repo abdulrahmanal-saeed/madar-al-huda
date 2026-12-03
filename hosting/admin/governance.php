@@ -60,37 +60,14 @@ const ACTION_ROLES = [
     'agent_publish_reject' => ['owner'],
     'agent_publish_mode' => ['owner'],
     'hadith_save' => ['owner', 'reviewer', 'editor'],
-    'hadith_editorial_preview' => ['owner', 'reviewer', 'editor'],
-    'hadith_editorial_commit' => ['owner', 'reviewer', 'editor'],
-    'hadith_editorial_ready' => ['owner', 'reviewer'],
+    'hadith_release_preview' => ['owner', 'reviewer'],
+    'hadith_release_commit' => ['owner', 'reviewer'],
     'hadith_save_form' => ['owner', 'reviewer', 'editor'],
-    'hadith_submit' => ['owner', 'reviewer', 'editor'],
-    'hadith_bulk_submit' => ['owner', 'reviewer', 'editor'],
     'hadith_import_preview' => ['owner', 'reviewer', 'editor'],
     'hadith_import_commit' => ['owner', 'reviewer', 'editor'],
-    'hadith_approve' => ['owner', 'reviewer'],
-    'hadith_reject' => ['owner', 'reviewer'],
-    'hadith_publish' => ['owner', 'reviewer'],
-    'hadith_archive' => ['owner', 'reviewer'],
-    'hadith_bulk_approve' => ['owner', 'reviewer'],
-    'hadith_bulk_publish' => ['owner', 'reviewer'],
     'hadith_rollback' => ['owner', 'reviewer'],
     'hadith_source_save' => ['owner', 'reviewer'],
     'hadith_package_build' => ['owner', 'reviewer'],
-    'hadith_review_save' => ['owner', 'reviewer', 'editor'],
-    'hadith_review_submit' => ['owner', 'reviewer', 'editor'],
-    'hadith_review_approve' => ['owner', 'reviewer'],
-    'hadith_review_changes' => ['owner', 'reviewer'],
-    'hadith_review_reject' => ['owner', 'reviewer'],
-    'hadith_review_resolve' => ['owner', 'reviewer'],
-    'hadith_review_reopen' => ['owner', 'reviewer'],
-    'hadith_review_batch_preview' => ['owner', 'reviewer', 'editor'],
-    'hadith_review_batch_commit' => ['owner', 'reviewer', 'editor'],
-    'hadith_workspace_preview' => ['owner', 'reviewer'],
-    'hadith_workspace_commit' => ['owner', 'reviewer'],
-    'hadith_workspace_enroll' => ['owner'],
-    'hadith_workspace_policy' => ['owner'],
-    'hadith_workspace_exception' => ['owner', 'reviewer'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -106,6 +83,7 @@ function canSee(array $user, string $section): bool
 
 function allowedAction(array $user, string $action, string $section): bool
 {
+    if (str_starts_with($action, 'hadith_') && !isset(ACTION_ROLES[$action])) return false;
     $roles = ACTION_ROLES[$action] ?? ['owner'];
     // Account actions work from any page; the rest need the page too.
     $anywhere = in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true);
@@ -147,6 +125,7 @@ const AUDIT_ACTIONS = [
     'hadith_save' => 'حفظ مسودة حديث', 'hadith_save_form' => 'حفظ مسودة من النموذج', 'hadith_source_save' => 'حفظ مصدر حديث', 'hadith_submit' => 'إرسال حديث للمراجعة',
     'hadith_approve' => 'اعتماد حديث', 'hadith_reject' => 'رفض حديث', 'hadith_publish' => 'نشر حديث', 'hadith_archive' => 'سحب حديث من النشر',
     'hadith_bulk_submit' => 'إرسال جماعي للمراجعة', 'hadith_bulk_approve' => 'اعتماد جماعي', 'hadith_bulk_publish' => 'نشر جماعي',
+    'hadith_release_preview' => 'معاينة نشر أو سحب أحاديث', 'hadith_release_commit' => 'تنفيذ نشر أو سحب أحاديث',
     'hadith_rollback' => 'استعادة إصدار حديث', 'hadith_import_preview' => 'معاينة استيراد أحاديث',
     'hadith_import_commit' => 'استيراد أحاديث كمسودات', 'hadith_package_build' => 'بناء حزم الأحاديث',
     'hadith_review_save' => 'حفظ مراجعة تحريرية', 'hadith_review_submit' => 'إرسال مراجعة تحريرية للمراجعة', 'hadith_review_approve' => 'اعتماد مراجعة تحريرية',

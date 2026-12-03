@@ -169,8 +169,8 @@ function controls(string $action, ?int $revision = null): void
     echo '<input name="csrf" value="synthetic"><input name="action" value="' . e($action) . '">';
     if ($revision !== null) echo '<input name="revision" value="' . e($revision) . '">';
 }
-$render = static function (string $view = '', string $lang = 'ar') use ($db, $owner, $book): string {
-    $_GET = ['tab' => 'workspace', 'book' => $book, 'view' => $view, 'lang' => $lang];
+$render = static function (string $tab, array $query) use ($db, $owner): string {
+    $_GET = ['tab' => $tab] + $query;
     $active = true;
     $error = null;
     $user = $owner;
@@ -183,15 +183,12 @@ $render = static function (string $view = '', string $lang = 'ar') use ($db, $ow
     return $html;
 };
 set_error_handler(static function (int $level, string $message, string $file, int $line): never { throw new ErrorException($message, 0, $level, $file, $line); });
-$readinessHtml = $render();
-hcheck(str_contains($readinessHtml, 'hadith_workspace_preview') && str_contains($readinessHtml, 'ep-8bfe17e323d8bd40'), 'dashboard exposes revision selection and candidate locators');
-$draftHtml = $render('draft', 'ar');
-hcheck(str_contains($draftHtml, 'mh:pilot-test-40') && str_contains($draftHtml, 'اختبار کلمة فارسیة 1'), 'Arabic candidate preview renders all 40 with preserved text');
-foreach (['online', 'offline'] as $view) {
-    $publicHtml = $render($view, 'en');
-    hcheck(str_contains($publicHtml, 'Published fixture explanation') && !str_contains($publicHtml, 'Unapproved replacement fixture')
-        && !str_contains($publicHtml, 'mh:pilot-test-40'), 'public channel previews render only their actual published snapshots');
-}
+$editorHtml = $render('hadiths', ['id' => $hadithId]);
+hcheck(str_contains($editorHtml, 'hadith_release_preview') && !str_contains($editorHtml, 'hadith_workspace_preview')
+    && str_contains($editorHtml, 'Unapproved replacement fixture') && str_contains($editorHtml, 'lang="ar"')
+    && str_contains($editorHtml, 'lang="en"'), 'ordinary editor renders exact revision in both languages');
+$archive = $render('archive', ['id' => $hadithId]);
+hcheck(str_contains($archive, $review) && str_contains($archive, 'Private fixture proposal'), 'archival view retains review attribution and contents');
 restore_error_handler();
 
 echo "Hadith Phase 06 workflow checks passed\n";

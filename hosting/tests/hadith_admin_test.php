@@ -33,15 +33,17 @@ function hact(PDO $db, array $user, string $action, array $post): string
 }
 
 // --- Roles ---------------------------------------------------------------------
-foreach (['hadith_save', 'hadith_submit', 'hadith_import_preview', 'hadith_import_commit', 'hadith_bulk_submit'] as $action) {
+foreach (['hadith_save', 'hadith_import_preview', 'hadith_import_commit'] as $action) {
     foreach ([$owner, $reviewer, $editor] as $who) hcheck(allowedAction($who, $action, 'hadith_editor'), $who['role'] . ' may ' . $action);
 }
-foreach (['hadith_approve', 'hadith_reject', 'hadith_publish', 'hadith_archive', 'hadith_rollback', 'hadith_source_save', 'hadith_package_build',
-    'hadith_bulk_approve', 'hadith_bulk_publish'] as $action) {
+foreach (['hadith_release_preview', 'hadith_release_commit', 'hadith_rollback', 'hadith_source_save', 'hadith_package_build'] as $action) {
     hcheck(allowedAction($owner, $action, 'hadith_editor') && allowedAction($reviewer, $action, 'hadith_editor'), 'reviewers may ' . $action);
     hcheck(!allowedAction($editor, $action, 'hadith_editor'), 'editors may not ' . $action);
 }
 hcheck(canSee($editor, 'hadith_editor'), 'every role sees the section');
+foreach (['hadith_submit', 'hadith_approve', 'hadith_publish', 'hadith_editorial_ready', 'hadith_workspace_commit'] as $legacy) {
+    hcheck(!allowedAction($owner, $legacy, 'hadith_editor'), 'historical action is unavailable on the dashboard: ' . $legacy);
+}
 
 // --- Actions -------------------------------------------------------------------
 hact($db, $owner, 'hadith_source_save', ['record' => hadithJson(hsource()), 'revision' => '0']);
@@ -56,29 +58,22 @@ hreject(fn () => hact($db, $editor, 'hadith_save', ['kind' => 'nonsense', 'recor
 hreject(fn () => hact($db, $editor, 'hadith_approve', ['kind' => 'hadith', 'id' => 'mh:test-1', 'revision' => '1']), 'role');
 hreject(fn () => hact($db, $editor, 'hadith_source_save', ['record' => hadithJson(hsource('z')), 'revision' => '0']), 'role') ;
 
-hact($db, $editor, 'hadith_submit', ['kind' => 'hadith', 'id' => 'mh:test-1', 'revision' => '1']);
-hact($db, $reviewer, 'hadith_approve', ['kind' => 'hadith', 'id' => 'mh:test-1', 'revision' => '1']);
-hreject(fn () => hact($db, $reviewer, 'hadith_publish', ['kind' => 'hadith', 'id' => 'mh:test-1', 'revision' => '1']), 'أكّد');
-// Dependencies publish through bulk steps, each checked on its own.
-foreach (['topic' => 'topic-1', 'book' => 'test-book', 'chapter' => 'test-book-ch1'] as $kind => $id) {
-    foreach (['submit', 'approve', 'publish'] as $step) {
-        hact($db, $reviewer, 'hadith_' . $step, ['kind' => $kind, 'id' => $id, 'revision' => '1', 'hadith_confirm' => 'yes']);
-    }
-}
-$notice = hact($db, $reviewer, 'hadith_publish', ['kind' => 'hadith', 'id' => 'mh:test-1', 'revision' => '1', 'hadith_confirm' => 'yes']);
-hcheck(str_contains($notice, 'تم النشر'), 'published');
+$_SESSION = [];
+$_POST = ['items' => ['book|test-book|1', 'chapter|test-book-ch1|1', 'topic|topic-1|1', 'hadith|mh:test-1|1']];
+$release = hadithAdminReleasePreview($db, $reviewer);
+hcheck(count($release['changed']) === 4 && $release['blocked'] === [] && hadithPublishedBody($db, 'hadith', 'mh:test-1') === null,
+    'preview follows dependency order and rolls back');
+$_POST = ['release_token' => $release['token']];
+$released = hadithAdminReleaseCommit($db, $reviewer);
+hcheck(isset($released['changed']['hadith:mh:test-1']) && count($released['packages']['built']) === 1, 'published and built package');
 hact($db, $editor, 'hadith_save', ['kind' => 'hadith', 'record' => hadithJson(hhadith('mh:test-2', ['entries' => [['bookId' => 'test-book', 'number' => '2', 'order' => 2, 'edition' => '']]])), 'revision' => '0']);
-$_POST = ['items' => ['hadith|mh:test-2|1', 'hadith|mh:missing|1'], 'note' => ''];
-$notice = hadithAdminChange($db, $editor, 'hadith_bulk_submit');
-hcheck(str_contains($notice, 'تمت المعالجة: 1') && str_contains($notice, 'mh:missing'), 'bulk reports what was skipped');
-$_POST = ['items' => ['hadith|mh:test-2|1', 'not-a-selection']];
-hreject(fn () => hadithAdminChange($db, $reviewer, 'hadith_bulk_approve'), 'selection');
-hact($db, $reviewer, 'hadith_bulk_approve', ['items' => ['hadith|mh:test-2|1']]);
-hreject(fn () => hact($db, $reviewer, 'hadith_bulk_publish', ['items' => ['hadith|mh:test-2|1']]), 'أكّد');
-hact($db, $reviewer, 'hadith_bulk_publish', ['items' => ['hadith|mh:test-2|1'], 'hadith_confirm' => 'yes']);
+$_POST = ['items' => ['hadith|mh:test-2|1', 'hadith|mh:missing|1']];
+$release = hadithAdminReleasePreview($db, $reviewer);
+hcheck(count($release['changed']) === 1 && isset($release['blocked']['hadith:mh:missing']), 'preview reports what was skipped');
+$_POST = ['release_token' => $release['token']];
+hadithAdminReleaseCommit($db, $reviewer);
 hreject(fn () => hact($db, $reviewer, 'hadith_package_build', []), 'أكّد');
-$notice = hact($db, $reviewer, 'hadith_package_build', ['hadith_confirm' => 'yes']);
-hcheck(str_contains($notice, 'بُنيت 1'), 'package built: ' . $notice);
+hcheck(str_contains(hact($db, $reviewer, 'hadith_package_build', ['hadith_confirm' => 'yes']), 'دون تغيير 1'), 'manual package rebuild still available');
 
 // --- Import through the dashboard ---------------------------------------------
 $_FILES = [];
@@ -110,7 +105,7 @@ function hrender(PDO $db, array $user, string $tab, array $get = [], ?array $imp
     return $html;
 }
 foreach ([$owner, $reviewer, $editor] as $who) {
-    foreach (['dashboard', 'books', 'hadiths', 'sources', 'import', 'packages', 'relationships'] as $tab) {
+    foreach (['dashboard', 'books', 'hadiths', 'sources', 'import', 'packages', 'relationships', 'archive'] as $tab) {
         $html = hrender($db, $who, $tab);
         hcheck(str_contains($html, 'موسوعة الحديث النبوي'), $who['role'] . ' ' . $tab . ' renders');
     }
@@ -133,7 +128,7 @@ hcheck(str_contains(hrender($db, $reviewer, 'books', ['id' => 'test-book']), 'ا
 hcheck(str_contains(hrender($db, $reviewer, 'sources', ['id' => 'test-source']), 'redistribution'), 'source editor');
 hcheck(!str_contains(hrender($db, $editor, 'sources'), 'name="record"'), 'editors cannot edit licences');
 hcheck(str_contains(hrender($db, $reviewer, 'import', [], $preview), 'حفظ كمسودات'), 'import result with commit');
-hcheck(str_contains(hrender($db, $reviewer, 'packages'), 'test-book v1.0.0'), 'packages');
+hcheck(str_contains(hrender($db, $reviewer, 'packages'), 'test-book v1.0.1'), 'packages');
 $html = hrender($db, $reviewer, 'hadiths', ['id' => 'mh:test-1', 'status' => 'published', 'q' => "x'<script>"]);
 hcheck(!str_contains($html, '<script>'), 'filters are escaped');
 

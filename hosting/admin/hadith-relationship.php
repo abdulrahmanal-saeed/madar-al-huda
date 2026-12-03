@@ -281,6 +281,19 @@ function hadithRelationshipPublishErrors(array $body, callable $lookup): array
     return $errors;
 }
 
+/** IDs that can be opened in a visible public book. Call after syncing the published index. */
+function hadithRelationshipReadableHadiths(PDO $db): array
+{
+    $visible = iterator_to_array(hadithFeedVisibleBooks($db));
+    $ids = [];
+    $rows = $db->query('SELECT DISTINCT e.stable_id, e.book_id FROM hadith_published_entries e
+        JOIN hadith_published_index p ON p.stable_id = e.stable_id AND p.eligible = 1');
+    while ($row = $rows->fetch(PDO::FETCH_ASSOC)) {
+        if (isset($visible[$row['book_id']])) $ids[$row['stable_id']] = true;
+    }
+    return $ids;
+}
+
 /**
  * Published relationships, by hadith. A relationship is returned only when its own record is published AND both its hadith and its target
  * are still published, so a link never points at something users cannot open.
@@ -294,7 +307,7 @@ function hadithPublishedRelationships(PDO $db, ?array $hadithIds = null): array
     $wanted = $hadithIds === null ? null : array_flip($hadithIds);
     // Only hadiths users may receive now: published AND every source they cite still allows redistribution.
     hadithPublishedSync($db);
-    $eligible = array_flip($db->query('SELECT stable_id FROM hadith_published_index WHERE eligible = 1')->fetchAll(PDO::FETCH_COLUMN));
+    $eligible = hadithRelationshipReadableHadiths($db);
     $sources = hadithSources($db);
     $out = [];
     $rows = $db->query("SELECT i.id, i.published_revision FROM hadith_items i WHERE i.kind = 'relationship' AND i.published_revision IS NOT NULL ORDER BY i.id")->fetchAll(PDO::FETCH_ASSOC);

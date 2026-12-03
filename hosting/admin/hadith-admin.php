@@ -5,11 +5,19 @@ require_once __DIR__ . '/hadith-import.php';
 require_once __DIR__ . '/hadith-review-admin.php';
 require_once __DIR__ . '/hadith-pipeline.php';
 require_once __DIR__ . '/hadith-workspace.php';
+require_once __DIR__ . '/hadith-release-admin.php';
 
 /*
  * Dashboard actions for the hadith encyclopedia. Roles are checked twice:
  * by ACTION_ROLES before an action runs, and again by the storage layer.
  */
+
+const HADITH_EDITOR_LIST_FIELDS = [
+    'editorialNarrators' => 'الرواة الموثّقون', 'benefits' => 'الفوائد', 'words' => 'معاني الكلمات',
+    'gradings' => 'أحكام العلماء', 'references' => 'المراجع', 'topics' => 'الموضوعات', 'entries' => 'مواضع الحديث في الكتب',
+    'editorialGlossary' => 'معجم الألفاظ', 'editorialEnrichment' => 'شروح وفوائد وروايات موازية وتوضيحات الترجمة',
+    'editorialWarnings' => 'التنبيهات العلمية',
+];
 
 function hadithAdminJson(string $raw): array
 {
@@ -52,6 +60,13 @@ function hadithApplyForm(PDO $db, string $kind, string $id, int $expected): arra
             $body['narrator'] = ['id' => field('narrator_id') === '' ? ($body['narrator']['id'] ?? null) : field('narrator_id'),
                 'ar' => field('narrator_ar'), 'en' => field('narrator_en')];
             $body['isnad'] = field('isnad');
+            foreach (HADITH_EDITOR_LIST_FIELDS as $name => $_label) {
+                if (!array_key_exists('hadith_' . $name, $_POST)) continue;
+                try { $value = json_decode(field('hadith_' . $name), true, 64, JSON_THROW_ON_ERROR); }
+                catch (JsonException) { throw new InvalidArgumentException('راجع صيغة ' . $name); }
+                if (!is_array($value) || !array_is_list($value)) throw new InvalidArgumentException($name . ' must be a list');
+                $body[$name] = $value;
+            }
             $body += ['legacyId' => null, 'sources' => [], 'sourceVersion' => '', 'references' => [], 'gradings' => [], 'benefits' => [],
                 'words' => [], 'topics' => [], 'entries' => []];
             break;
@@ -81,7 +96,7 @@ function hadithAdminBulkItems(mixed $posted): array
     if (count($posted) > 200) throw new InvalidArgumentException('الحد الأقصى 200 سجل في المرة.');
     $items = [];
     foreach ($posted as $value) {
-        if (!is_string($value) || preg_match('/^(hadith|book|chapter|topic)\|([A-Za-z0-9:_.-]{1,90})\|(\d{1,9})$/D', $value, $m) !== 1) {
+        if (!is_string($value) || preg_match('/^(hadith|book|chapter|topic|relationship)\|([A-Za-z0-9:_.-]{1,90})\|(\d{1,9})$/D', $value, $m) !== 1) {
             throw new InvalidArgumentException('Invalid selection');
         }
         $items[] = ['kind' => $m[1], 'id' => $m[2], 'revision' => (int) $m[3]];
@@ -142,12 +157,6 @@ function hadithAdminChange(PDO $db, array $user, string $action): string
             $kind = hadithAdminKind(field('kind'));
             if ($kind === 'source') throw new InvalidArgumentException('Sources are saved from the sources tab');
             $record = hadithAdminJson(field('record'));
-            if ($kind === 'hadith' && hadithStableId($record['stableId'] ?? null)) {
-                $stored = hadithLatestBody($db, 'hadith', $record['stableId']);
-                if (($record['editorialEnrichment'] ?? []) !== ($stored['editorialEnrichment'] ?? [])) {
-                    throw new InvalidArgumentException('Preview structured enrichment in the editorial metadata tab before saving it');
-                }
-            }
             // The id of a relationship is derived from what it links, so the form fills it in (a wrong one is still refused).
             if ($kind === 'relationship' && !isset($record['id']) && is_string($record['sourceHadithId'] ?? null) && is_string($record['targetType'] ?? null) && is_string($record['relationType'] ?? null)
                 && in_array($record['targetType'], HADITH_REL_TARGETS, true) && ($target = hadithRelationshipTargetId($record['targetType'], $record['targetId'] ?? null)) !== null) {
@@ -197,9 +206,16 @@ function hadithAdminChange(PDO $db, array $user, string $action): string
         case 'hadith_rollback':
             $needConfirm();
             $kind = hadithAdminKind(field('kind'));
-            $result = hadithRollback($db, $user, $kind, field('id'), integer(field('to_revision'), 1, PHP_INT_MAX),
-                integer(field('revision'), 1, PHP_INT_MAX), field('note'));
-            return 'أُعيد نشر الإصدار المختار كإصدار جديد ' . $result['revision'] . '. السجل السابق محفوظ.';
+            hadithFeedMigrate($db);
+            [$result, $packages] = hadithTx($db, static function () use ($db, $user, $kind): array {
+                $restored = hadithRollback($db, $user, $kind, field('id'), integer(field('to_revision'), 1, PHP_INT_MAX),
+                    integer(field('revision'), 1, PHP_INT_MAX), field('note'), true);
+                hadithPublishedSync($db);
+                return [$restored, hadithBuildPackages($db, $user)];
+            });
+            $text = 'أُعيد نشر الإصدار المختار كإصدار جديد ' . $result['revision'] . ' · حزم محدّثة ' . count($packages['built']);
+            foreach ($packages['errors'] as $book => $errors) $text .= ' · ' . $book . ' · ' . implode('، ', $errors);
+            return $text;
         case 'hadith_package_build':
             $needConfirm();
             $result = hadithBuildPackages($db, $user);
@@ -242,8 +258,8 @@ function hadithAdminCommit(PDO $db, array $user): string
 /** Arabic label for a status. */
 function hadithStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'pending_review' => 'بانتظار المراجعة', 'approved' => 'معتمد', 'published' => 'منشور',
-        'rejected' => 'مرفوض', 'archived' => 'مؤرشف'][$status] ?? $status;
+    return ['draft' => 'مسودة', 'pending_review' => 'مسودة', 'approved' => 'مسودة', 'published' => 'منشور',
+        'rejected' => 'مسودة', 'archived' => 'مسحوب'][$status] ?? $status;
 }
 
 
