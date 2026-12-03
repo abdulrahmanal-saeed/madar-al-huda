@@ -24,7 +24,7 @@ When activated, reserve /ar and /en and children, /robots.txt, /sitemap.xml and 
 | article with lang, fiqh_page with fiqh_slug, privacy=1 | Legacy public HTML/XML dispatch |
 | report, ci=release, mcp and /admin/mcp/… | Submission and separately authorized integration routes, always outside the public metadata layer |
 
-The staged crawler routes are /robots.txt, /sitemap.xml and /sitemaps/{feature}/{partition}.xml. The current hub partition is /sitemaps/site/pages.xml.
+The staged crawler routes are /robots.txt, /sitemap.xml and /sitemap-{feature}.{partition}.xml. The current hub partition is /sitemap-site.pages.xml. Keep child sitemaps at the site root so they can list both localized route trees. [Sitemap location rules](https://www.sitemaps.org/protocol.html#location)
 
 Start with /ar/ and /en/. Later modules include quran, tafsir, recitations, adhkar, hisnul-muslim, duas, names-of-allah, hadith, fiqh, prophets, seerah, companions, prayer-times, articles, lessons, download, about, sources, editorial-policy, corrections and contact. Register actual eligible translations only.
 

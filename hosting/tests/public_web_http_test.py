@@ -43,7 +43,7 @@ def check(port, allowed_agents):
     for path in ("/ar", "/ar/?utm_source=example"):
         status, headers, _ = request(port, path)
         assert status == 308 and headers["Location"] == "/ar/"
-    for path in ("/ar/missing/", "/en/missing/", "/sitemaps/site/missing.xml", "/madar-public/index.php"):
+    for path in ("/ar/missing/", "/en/missing/", "/sitemap-site.missing.xml", "/madar-public/index.php"):
         status, headers, _ = request(port, path)
         assert status == 404 and headers["X-Robots-Tag"] == "noindex"
     status, headers, _ = request(port, "/en/", "POST")
@@ -61,8 +61,9 @@ def check(port, allowed_agents):
 
     status, headers, index = request(port, "/sitemap.xml")
     assert status == 200 and headers["Content-Type"].startswith("application/xml")
-    assert ET.fromstring(index).findtext("s:sitemap/s:loc", namespaces=NS) == f"{ORIGIN}/sitemaps/site/pages.xml"
-    status, _, sitemap = request(port, "/sitemaps/site/pages.xml")
+    child = "/sitemap-site.pages.xml"
+    assert ET.fromstring(index).findtext("s:sitemap/s:loc", namespaces=NS) == f"{ORIGIN}{child}"
+    status, _, sitemap = request(port, child)
     assert status == 200
     assert [node.text for node in ET.fromstring(sitemap).findall("s:url/s:loc", NS)] == [
         f"{ORIGIN}/ar/", f"{ORIGIN}/en/"

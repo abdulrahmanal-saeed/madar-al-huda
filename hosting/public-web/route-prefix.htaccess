@@ -1,4 +1,4 @@
 # Local staging. Promote these rules into the managed block only during rollout.
 RewriteRule ^madar-public(?:/|$) - [L]
 RewriteCond %{DOCUMENT_ROOT}/madar-public/.enabled -f
-RewriteRule ^(?:(?:ar|en|sitemaps)(?:/.*)?|robots\.txt|sitemap\.xml)$ /madar-public/index.php [L]
+RewriteRule ^(?:(?:ar|en)(?:/.*)?|robots\.txt|sitemap\.xml|sitemap-[a-z0-9][a-z0-9-]{0,63}\.[a-z0-9][a-z0-9-]{0,63}\.xml)$ /madar-public/index.php [L]

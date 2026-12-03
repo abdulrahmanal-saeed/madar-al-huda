@@ -18,7 +18,7 @@ final class Sitemap
     private const MAX_ENTRIES = 50_000;
     private const MAX_BYTES = 52_428_800;
     private const PARTITION_PATTERN = '[a-z0-9][a-z0-9-]{0,63}';
-    public const CHILD_ROUTE = '~\A/sitemaps/(' . self::PARTITION_PATTERN . ')/(' . self::PARTITION_PATTERN . ')\.xml\z~';
+    public const CHILD_ROUTE = '~\A/sitemap-(' . self::PARTITION_PATTERN . ')\.(' . self::PARTITION_PATTERN . ')\.xml\z~';
 
     public function __construct(private readonly Registry $registry, private readonly Seo $seo)
     {
@@ -38,7 +38,7 @@ final class Sitemap
                 }
                 self::checkLimits(++$count);
                 $xml->startElement('sitemap');
-                $xml->writeElement('loc', Seo::ORIGIN . '/sitemaps/' . $feature->id . '/' . $partition . '.xml');
+                $xml->writeElement('loc', Seo::ORIGIN . '/sitemap-' . $feature->id . '.' . $partition . '.xml');
                 $xml->endElement();
             }
         }

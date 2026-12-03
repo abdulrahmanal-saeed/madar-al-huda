@@ -6,6 +6,10 @@ An independent engineering agent reviewed head 2dde1a3 against main 6b2cfb1. The
 
 The rollout review also found that successful main CI can publish a Dev APK to the live Hostinger update channel. The revision adds a release-only opt-out to use on both SEO merge commits. Direct Hostinger workflow path filters exclude these PRs. Final merge eligibility follows independent re-review and GitHub checks on the updated head.
 
+## SEO-02 staged public site (#162)
+
+A second engineering agent reviewed head 47fa26b. The registry, sitemap load test and HTTP tests passed. The reviewer identified that nested child sitemaps could not list URLs in the separate locale trees under the sitemap location rules. The revision emits and serves root-level child XML. The [SEO-01 release guard](#seo-01-public-web-foundation-161) also applies to this merge.
+
 ## P05H-16 / P05H-17 review checklist (SunnahSource, PR 8; review fixes)
 
 Status: **open**. Drafts only; nothing imported, approved or published.

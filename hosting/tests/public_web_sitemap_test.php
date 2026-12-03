@@ -74,7 +74,9 @@ $sitemap = new Sitemap($registry, $seo);
 
 $index = simplexml_load_string($sitemap->index());
 check(count($index->sitemap) === 12, 'Large catalog should split into 12 nonempty partitions');
-check((string) $index->sitemap[11]->loc === Seo::ORIGIN . '/sitemaps/catalog/12.xml', 'Canonical sitemap child');
+check((string) $index->sitemap[11]->loc === Seo::ORIGIN . '/sitemap-catalog.12.xml', 'Root-level sitemap child');
+check(preg_match(Sitemap::CHILD_ROUTE, '/sitemap-feature-name.set-one.xml', $parts) === 1
+    && array_slice($parts, 1) === ['feature-name', 'set-one'], 'Feature and partition labels must be unambiguous');
 check($sitemap->section('catalog', 'empty') === null, 'Empty sitemap should not serve a document');
 check($sitemap->section('catalog', 'unknown') === null, 'Unknown partition should not serve a document');
 
