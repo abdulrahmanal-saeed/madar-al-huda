@@ -10,12 +10,13 @@ final class PublicPath
 
     public static function normalize(string $path): ?string
     {
-        if (strlen($path) > 1024
-            || !preg_match('~\A/(ar|en)(?:/' . self::SEGMENT . ')*/?\z~', $path)) {
+        $canonical = str_ends_with($path, '/') ? $path : $path . '/';
+        if (strlen($canonical) > 1024
+            || !preg_match('~\A/(ar|en)(?:/' . self::SEGMENT . ')*/\z~', $canonical)) {
             return null;
         }
 
-        return str_ends_with($path, '/') ? $path : $path . '/';
+        return $canonical;
     }
 
     public static function locale(string $path): string

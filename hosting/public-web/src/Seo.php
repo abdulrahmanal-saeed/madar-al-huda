@@ -43,9 +43,9 @@ final class Seo
         [$feature, $type] = $match;
         $page = $feature->provider?->find($canonical);
         if ($page === null || $page->path !== $canonical || $page->type !== $type->id
-            || trim($page->id) === '' || $page->access !== Access::Public
+            || $page->access !== Access::Public
             || $page->publication !== Publication::Published || !$page->approved || !$page->licensedForWeb
-            || !self::hasText([$page->title, $page->description])
+            || !self::hasText([$page->id, $page->title, $page->description])
             || !self::hasText($page->paragraphs)
             || ($type->requiresSources && !self::hasText($page->sources))) {
             return null;
@@ -122,7 +122,7 @@ final class Seo
             return false;
         }
         foreach ($items as $item) {
-            if (!is_string($item) || trim($item) === '' || preg_match('//u', $item) !== 1) {
+            if (!is_string($item) || preg_match('/[^\p{Z}\p{C}]/u', $item) !== 1) {
                 return false;
             }
         }

@@ -7,6 +7,7 @@ use Madar\PublicWeb\ContentType;
 use Madar\PublicWeb\Feature;
 use Madar\PublicWeb\Page;
 use Madar\PublicWeb\Publication;
+use Madar\PublicWeb\PublicPath;
 use Madar\PublicWeb\Registry;
 use Madar\PublicWeb\Route;
 use Madar\PublicWeb\Seo;
@@ -105,6 +106,11 @@ foreach ([
     ['approved' => false],
     ['licensedForWeb' => false],
     ['sources' => []],
+    ['id' => "\u{00A0}"],
+    ['title' => "\u{200B}"],
+    ['description' => "\u{202F}\u{FEFF}"],
+    ['sources' => ["\u{00A0}\u{2060}"]],
+    ['paragraphs' => ["\u{200B}\t\n"]],
     ['paragraphs' => [' ']],
     ['path' => $ar],
     ['type' => 'undeclared'],
@@ -130,5 +136,11 @@ check($seo->metadata($seo->resolve($ar))['alternates'] === ['ar' => Seo::ORIGIN 
 check($seo->resolve('/ar/student-records/') === null, 'Private registration must not claim routes');
 check($seo->resolve('https://other.example' . $ar) === null, 'A foreign URL must not resolve');
 check($seo->resolve($ar . '?other=1') === null, 'The resolver only accepts paths');
+
+$maxPath = '/ar/' . str_repeat(str_repeat('a', 96) . '/', 10) . str_repeat('b', 49) . '/';
+check(strlen($maxPath) === 1024, 'Canonical path limit fixture');
+check(PublicPath::normalize($maxPath) === $maxPath, 'Path at canonical limit must normalize');
+check(PublicPath::normalize(rtrim($maxPath, '/')) === $maxPath, 'Maximum path with missing slash must normalize');
+check(PublicPath::normalize(substr($maxPath, 0, -1) . 'b') === null, 'Slashless alias beyond canonical limit');
 
 echo "public web registry, access and SEO checks passed\n";
