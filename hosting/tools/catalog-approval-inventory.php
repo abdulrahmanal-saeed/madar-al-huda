@@ -13,13 +13,15 @@ require __DIR__ . '/../public-web/src/Catalog/ReviewedCatalog.php';
 require __DIR__ . '/../public-web/src/Catalog/PublishedLibrary.php';
 require __DIR__ . '/../public-web/src/Catalog/TanzilQuran.php';
 
-$usage = "Usage: php hosting/tools/catalog-approval-inventory.php [--published-json=FILE | --library-db=FILE]\n";
+$usage = "Usage: php hosting/tools/catalog-approval-inventory.php [--published-json=FILE | --library-db=FILE] [--names-source-map=FILE]\n";
 $input = $argv[1] ?? '';
 if ($input === '--help' && $argc === 2) {
     echo $usage;
     exit;
 }
-if ($argc > 2 || ($input !== '' && !preg_match('/\A--(published-json|library-db)=(.+)\z/', $input, $matches))) {
+$nameSourceMap = $argv[2] ?? '';
+if ($argc > 3 || ($input !== '' && !preg_match('/\A--(published-json|library-db)=(.+)\z/', $input, $matches))
+    || ($argc === 3 && ($input === '' || !preg_match('/\A--names-source-map=(.+)\z/', $nameSourceMap, $namesMatches)))) {
     fwrite(STDERR, $usage);
     exit(2);
 }
@@ -44,8 +46,28 @@ try {
             }
             $library = PublishedLibrary::fromPublishedJson($json);
         }
+        $references = [];
+        if ($nameSourceMap !== '') {
+            $mapPath = $namesMatches[1];
+            $json = is_file($mapPath) ? file_get_contents($mapPath, false, null, 0, 1024 * 1024 + 1) : false;
+            if ($json === false || strlen($json) > 1024 * 1024) {
+                throw new \RuntimeException('Could not read Names source map.');
+            }
+            $map = json_decode($json, true, 32, JSON_THROW_ON_ERROR);
+            if (($map['kind'] ?? null) !== 'madar-names-source-mapping' || ($map['schemaVersion'] ?? null) !== 1
+                || !is_array($map['entries'] ?? null) || !array_is_list($map['entries'])) {
+                throw new \UnexpectedValueException('Invalid Names source map.');
+            }
+            foreach ($map['entries'] as $reference) {
+                $id = $reference['id'] ?? null;
+                if (!is_string($id) || isset($references[$id])) {
+                    throw new \UnexpectedValueException('Invalid or duplicate Names source map ID.');
+                }
+                $references[$id] = $reference;
+            }
+        }
         $sources['adhkar'] = $library->adhkar();
-        $sources['names-of-allah'] = $library->names();
+        $sources['names-of-allah'] = $library->names($references);
     }
 
     $counts = [];

@@ -84,8 +84,11 @@ final class PublishedLibrary
         }
     }
 
-    /** @return iterable<CatalogEntry> */
-    public function names(): iterable
+    /**
+     * @param array<string, array{evidenceSha256: string, sourceUrl: string}> $references
+     * @return iterable<CatalogEntry>
+     */
+    public function names(array $references = []): iterable
     {
         if (!$this->sectionVisible('names')) {
             return;
@@ -97,12 +100,13 @@ final class PublishedLibrary
             }
             $arabicName = self::text($row['vocalized'] ?? null) ?? $arabicName;
             $transliteration = self::localized($row, 'title', 'en');
+            $url = $row['source'] ?? self::verifiedEvidenceUrl($row, $references[$row['id']] ?? []);
             foreach (PublicPath::LOCALES as $locale) {
                 $ar = $locale === 'ar';
                 $title = $ar ? $arabicName : $transliteration;
                 $meaning = self::localized($row, 'body', $locale);
                 $evidence = self::localized($row, 'evidence', $locale);
-                $link = SourceLink::fromHttps($ar ? 'مرجع المصدر' : 'Source reference', $row['source'] ?? null);
+                $link = SourceLink::fromHttps($ar ? 'مرجع المصدر' : 'Source reference', $url);
                 if ($title === null || $meaning === null || $evidence === null || $link === null) {
                     continue;
                 }
@@ -119,6 +123,18 @@ final class PublishedLibrary
                 yield new CatalogEntry($row['id'], $locale, $title, $summary, $body, [$evidence], $link);
             }
         }
+    }
+
+    private static function verifiedEvidenceUrl(array $row, array $reference): ?string
+    {
+        $ar = self::localized($row, 'evidence', 'ar');
+        $en = self::localized($row, 'evidence', 'en');
+        if ($ar === null || $en === null || !is_string($reference['evidenceSha256'] ?? null)
+            || !is_string($reference['sourceUrl'] ?? null)) {
+            return null;
+        }
+        $digest = hash('sha256', json_encode([$ar, $en], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return hash_equals($digest, $reference['evidenceSha256']) ? $reference['sourceUrl'] : null;
     }
 
     /** @return iterable<CatalogEntry> */
