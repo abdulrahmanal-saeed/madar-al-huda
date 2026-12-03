@@ -101,6 +101,88 @@ function hadithMigrationDuplicate(string $field, array $value, array $candidate,
     return isset($value['text']) || isset($value['note']) ? 'duplicate' : null;
 }
 
+/**
+ * Actual Dehlawi phase 4/5 reviews used separate language rows and packed lists.
+ * Interpret only the known first-party groups, never arbitrary research or third-party wording.
+ * Each candidate retains the private originating review IDs in the conversion event.
+ */
+function hadithMigrationLegacyCandidates(PDO $db, array $row, array $sources): ?array
+{
+    $group = $row['group_id'];
+    $category = $row['category'];
+    $source = 'madar-hadith-glossary';
+    if ($row['source_id'] !== $source || !in_array($row['hadith_id'], array_map(
+        static fn (int $n): string => 'mh:forty-hadith-shah-waliullah-' . $n, range(1, 40)), true)
+        || !(($group === 'phase-4-dehlawi' && $category === 'words')
+            || ($group === 'phase-5-dehlawi' && in_array($category, ['explanation', 'benefits'], true)))) return null;
+    $valid = static fn (array $r): bool => $r['source_id'] === $source
+        && $r['rights_status'] !== 'restricted' && !in_array($r['status'], ['rejected', 'stale'], true)
+        && $r['issue_type'] === 'style_improvement' && hadithReviewTargetCurrent($db, $r)['current'];
+    if (!$valid($row) || hadithReviewSourceProvenance($source, $sources) !== 'first_party'
+        || ($sources[$source]['redistribution'] ?? '') !== 'allowed'
+        || ($sources[$source]['modification'] ?? '') !== 'allowed') {
+        return ['restricted', 'Legacy proposal is not current or its first-party rights are unavailable', null, [], []];
+    }
+    $ids = [$row['id']];
+    $pair = ['ar' => trim($row['suggested_ar']), 'en' => trim($row['suggested_en'])];
+    $citation = 'Madar Al-Huda independent editorial draft / مسودة مدار الهدى التحريرية المستقلة — ' . $row['hadith_id'] . ' — ' . $category;
+    // This is an authorship citation, not an external scholarly citation. Original external leads stay in the private archive.
+    $refs = [['sourceId' => $source, 'citation' => $citation]];
+    $base = 'migrated-' . substr(hash('sha256', $row['id']), 0, 24);
+    if ($category === 'explanation') {
+        $query = $db->prepare("SELECT * FROM hadith_reviews WHERE hadith_id = ? AND group_id = ? AND category = 'explanation' AND field_path IN ('explanation.ar','explanation.en') ORDER BY seq");
+        $query->execute([$row['hadith_id'], $group]);
+        $peers = $query->fetchAll(PDO::FETCH_ASSOC);
+        if (count($peers) !== 2 || array_column($peers, 'field_path') !== ['explanation.ar', 'explanation.en']
+            || !$valid($peers[0]) || !$valid($peers[1])
+            || trim($peers[0]['suggested_ar']) === '' || trim($peers[0]['suggested_en']) !== ''
+            || trim($peers[1]['suggested_en']) === '' || trim($peers[1]['suggested_ar']) !== '') {
+            return ['archive', 'No unique current Arabic/English explanation pair', null, [], []];
+        }
+        if ($row['id'] !== $peers[0]['id']) return ['archive', 'Paired explanation evaluated with the Arabic review', null, [], []];
+        $ids = array_column($peers, 'id');
+        $pair = ['ar' => trim($peers[0]['suggested_ar']), 'en' => trim($peers[1]['suggested_en'])];
+        return ['convert', 'Combined independent bilingual explanation; not a scholarly approval', 'editorialEnrichment', [
+            ['id' => $base, 'type' => 'explanation', 'text' => $pair, 'origin' => 'madar_original', 'references' => $refs]], $ids];
+    }
+    if ($category === 'benefits' && $row['field_path'] === 'benefits') {
+        $ar = array_map('trim', explode('؛', $pair['ar']));
+        $en = array_map('trim', explode(';', $pair['en']));
+        if (count($ar) !== 2 || count($en) !== 2 || in_array('', [...$ar, ...$en], true)) {
+            return ['archive', 'Packed benefits do not contain two aligned bilingual entries', null, [], []];
+        }
+        $values = [];
+        foreach ($ar as $i => $part) $values[] = ['id' => $base . '-' . ($i + 1), 'type' => 'benefit',
+            'text' => ['ar' => $part, 'en' => $en[$i]], 'origin' => 'madar_original', 'references' => $refs];
+        return ['convert', 'Split two independent bilingual benefits', 'editorialEnrichment', $values, $ids];
+    }
+    if ($category === 'words' && $row['field_path'] === 'words') {
+        $ar = preg_split('/\R/u', $pair['ar']);
+        $en = preg_split('/\R/u', $pair['en']);
+        if (count($ar) !== count($en) || count($ar) < 1 || count($ar) > 10) {
+            return ['archive', 'Packed glossary lines cannot be aligned', null, [], []];
+        }
+        $values = [];
+        $terms = [];
+        foreach ($ar as $i => $line) {
+            if (preg_match('/^([^:\n]{1,200}):\s*(.+)$/u', trim($line), $a) !== 1
+                || preg_match('/^([^:\n]{1,200}):\s*(.+)$/u', trim($en[$i]), $e) !== 1
+                || trim($a[1]) !== trim($e[1]) || preg_match('/^[\p{Arabic}\p{M}\s-]+$/u', trim($a[1])) !== 1
+                || trim($a[2]) === '' || trim($e[2]) === '') {
+                return ['archive', 'Glossary headwords or meanings are ambiguous', null, [], []];
+            }
+            $term = trim($a[1]);
+            $key = hadithEditorialTermKey($term);
+            if (isset($terms[$key])) return ['conflict', 'Repeated glossary headword in the proposal', null, [], []];
+            $terms[$key] = true;
+            $values[] = ['id' => $base . '-' . ($i + 1), 'word' => $term,
+                'meaning' => ['ar' => trim($a[2]), 'en' => trim($e[2])], 'sourceId' => $source, 'references' => $refs];
+        }
+        return ['convert', 'Split explicitly aligned first-party glossary entries', 'editorialGlossary', $values, $ids];
+    }
+    return ['archive', 'Unexpected legacy field', null, [], []];
+}
+
 /** All collections, including orphaned archival records. No historical records are updated by conversion. */
 function hadithMigrationPlan(PDO $db): array
 {
@@ -113,34 +195,44 @@ function hadithMigrationPlan(PDO $db): array
         $original = $item === null ? [] : hadithRevisionBody($db, 'hadith', $id, (int) $item['revision']);
         $body = $report['drafts'][$id]['record'] ?? $original;
         $books = array_values(array_unique(array_column($original['entries'] ?? [], 'bookId'))) ?: ['unassigned'];
-        $decision = $item === null ? ['archive', 'Hadith record unavailable'] : hadithMigrationProposal($db, $row, $sources, $original);
+        $legacy = $item === null ? null : hadithMigrationLegacyCandidates($db, $row, $sources);
+        $decision = $item === null ? ['archive', 'Hadith record unavailable'] : ($legacy ?? hadithMigrationProposal($db, $row, $sources, $original));
         [$status, $reason] = $decision;
         $field = $decision[2] ?? null;
         $annotation = $decision[3] ?? null;
+        $candidates = $legacy !== null ? ($annotation ?? []) : ($annotation === null ? [] : [$annotation]);
+        $reviewIds = $legacy !== null ? ($decision[4] ?? []) : [$row['id']];
         if ($status === 'convert') {
-            $rows = $body[$field] ?? [];
-            $duplicate = null;
-            if ($field === 'editorialGlossary') $duplicate = hadithMigrationDuplicate($field, $annotation, [], $body);
-            foreach ($rows as $candidate) {
-                $duplicate ??= hadithMigrationDuplicate($field, $annotation, $candidate, $body);
-            }
-            // Base fields can already contain this independently managed material.
-            if (($annotation['type'] ?? '') === 'explanation' && $body['explanation'] === $annotation['text']) $duplicate ??= 'duplicate';
-            if (($annotation['type'] ?? '') === 'benefit') {
-                foreach ($body['benefits'] as $benefit) {
-                    if ($benefit['text'] === $annotation['text']) $duplicate ??= 'duplicate';
+            $next = $body;
+            $added = 0;
+            foreach ($candidates as $value) {
+                $duplicate = null;
+                if ($field === 'editorialGlossary') $duplicate = hadithMigrationDuplicate($field, $value, [], $next);
+                foreach ($next[$field] ?? [] as $candidate) $duplicate ??= hadithMigrationDuplicate($field, $value, $candidate, $next);
+                if (($value['type'] ?? '') === 'explanation' && $next['explanation'] === $value['text']) $duplicate ??= 'duplicate';
+                if (($value['type'] ?? '') === 'benefit') {
+                    foreach ($next['benefits'] as $benefit) if ($benefit['text'] === $value['text']) $duplicate ??= 'duplicate';
                 }
+                if ($duplicate === 'conflict') {
+                    $status = 'conflict';
+                    $reason = 'The destination already has different content';
+                    break;
+                }
+                if ($duplicate === 'duplicate') continue;
+                $next[$field][] = $value;
+                $added++;
             }
-            if ($duplicate !== null) {
-                $status = $duplicate;
-                $reason = $duplicate === 'conflict' ? 'The destination already has different content' : 'The destination already contains this content';
-            } else {
+            if ($status === 'convert' && $added === 0) {
+                $status = 'duplicate';
+                $reason = 'The destination already contains this content';
+            }
+            if ($status === 'convert') {
                 try {
-                    $body[$field][] = $annotation;
-                    $normalized = hadithEditorialNormalize($body);
-                    $body[$field] = $normalized[$field];
+                    $normalized = hadithEditorialNormalize($next);
+                    $next[$field] = $normalized[$field];
                     $draft = $report['drafts'][$id] ?? ['revision' => (int) $item['revision'], 'reviewIds' => []];
-                    $report['drafts'][$id] = array_replace($draft, ['record' => $body, 'reviewIds' => [...$draft['reviewIds'], $row['id']]]);
+                    $report['drafts'][$id] = array_replace($draft, ['record' => $next,
+                        'reviewIds' => array_values(array_unique([...$draft['reviewIds'], ...$reviewIds]))]);
                 } catch (InvalidArgumentException $error) {
                     $status = 'conflict';
                     $reason = $error->getMessage();
