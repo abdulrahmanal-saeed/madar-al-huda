@@ -41,11 +41,12 @@ final class PublishedLibrary
     {
         foreach (self::publicRows($this->snapshot['adhkar']['daily']['entries'] ?? null) as $row) {
             // The first adapter supports complete, directly authored daily entries.
-            if (isset($row['hadith']) || !empty($row['variants']) || !empty($row['quran'])) {
+            $row += ['variants' => [], 'quran' => [], 'repeat' => []];
+            if (array_key_exists('hadith', $row) || $row['variants'] !== [] || $row['quran'] !== []) {
                 continue;
             }
 
-            $repeat = self::repeat($row['repeat'] ?? []);
+            $repeat = self::repeat($row['repeat']);
             if ($repeat === null) {
                 continue;
             }
@@ -68,10 +69,19 @@ final class PublishedLibrary
     /** @return iterable<CatalogEntry> */
     public function names(): iterable
     {
+        if (!$this->namesSectionVisible()) {
+            return;
+        }
         foreach (self::publicRows($this->snapshot['library']['names'] ?? null) as $row) {
+            $arabicName = self::localized($row, 'title', 'ar');
+            if ($arabicName === null) {
+                continue;
+            }
+            $arabicName = self::text($row['vocalized'] ?? null) ?? $arabicName;
+            $transliteration = self::localized($row, 'title', 'en');
             foreach (PublicPath::LOCALES as $locale) {
                 $ar = $locale === 'ar';
-                $title = self::localized($row, 'title', $locale);
+                $title = $ar ? $arabicName : $transliteration;
                 $meaning = self::localized($row, 'body', $locale);
                 $evidence = self::localized($row, 'evidence', $locale);
                 $link = SourceLink::fromHttps($ar ? 'مرجع المصدر' : 'Source reference', $row['source'] ?? null);
@@ -79,8 +89,8 @@ final class PublishedLibrary
                     continue;
                 }
 
-                $title = ($ar ? self::text($row['vocalized'] ?? null) : null) ?? $title;
-                $body = [$meaning];
+                $alternateName = $ar ? $transliteration : $arabicName;
+                $body = $alternateName === null ? [$meaning] : [$alternateName, $meaning];
                 foreach (['description', 'impact', 'dua'] as $field) {
                     $paragraph = self::localized($row, $field, $locale);
                     if ($paragraph !== null) {
@@ -93,14 +103,36 @@ final class PublishedLibrary
         }
     }
 
+    private function namesSectionVisible(): bool
+    {
+        $appearance = ($this->snapshot + ['appearance' => []])['appearance'];
+        if (!is_array($appearance)) {
+            return false;
+        }
+        $sections = ($appearance + ['sections' => []])['sections'];
+        if (!is_array($sections) || !array_is_list($sections)) {
+            return false;
+        }
+        foreach ($sections as $section) {
+            if (is_array($section) && ($section['id'] ?? null) === 'names'
+                && ($section + ['visible' => true])['visible'] !== true) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static function publicRows(mixed $rows): iterable
     {
         if (!is_array($rows) || !array_is_list($rows)) {
             return;
         }
         foreach ($rows as $row) {
-            if (is_array($row) && is_string($row['id'] ?? null)
-                && ($row['status'] ?? 'published') === 'published' && ($row['access'] ?? 'public') === 'public') {
+            if (!is_array($row) || !is_string($row['id'] ?? null)) {
+                continue;
+            }
+            $row += ['status' => 'published', 'access' => 'public'];
+            if ($row['status'] === 'published' && $row['access'] === 'public') {
                 yield $row;
             }
         }
@@ -120,13 +152,13 @@ final class PublishedLibrary
     /** @return list<string>|null */
     private static function repeat(mixed $steps): ?array
     {
-        if (!is_array($steps) || !array_is_list($steps)) {
+        if (!is_array($steps) || !array_is_list($steps) || count($steps) > 25) {
             return null;
         }
 
         $text = [];
         foreach ($steps as $step) {
-            if (!is_array($step) || self::text($step['unit'] ?? null) === null
+            if (!is_array($step) || self::text($step['unit'] ?? null) === null || strlen($step['unit']) > 120
                 || !is_int($step['count'] ?? null) || $step['count'] < 1 || $step['count'] > 1000) {
                 return null;
             }

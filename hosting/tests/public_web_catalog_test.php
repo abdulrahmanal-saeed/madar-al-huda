@@ -48,7 +48,7 @@ $name = [
     'title' => pair('عنوان للاختبار', 'Fixture name'),
     'vocalized' => 'عُنوان للاختبار',
     'body' => pair('تعريف تجريبي', 'Synthetic definition'),
-    'evidence' => ['ar' => 'دليل اختباري'],
+    'evidence' => pair('دليل اختباري', 'Fixture evidence'),
     'source' => 'https://example.org/reference',
     'description' => pair('شرح اختباري', 'Synthetic explanation'),
     'privateNotes' => 'private fixture source notes',
@@ -61,14 +61,31 @@ $snapshot = $draft;
 $snapshot['adhkar']['daily']['entries'][] = array_replace($adhkar, ['id' => 'fixture-remote', 'hadith' => 1]);
 $snapshot['adhkar']['daily']['entries'][] = array_replace($adhkar, ['id' => 'fixture-with-verses', 'quran' => [[1, 1, 1]]]);
 $snapshot['adhkar']['daily']['entries'][] = array_replace($adhkar, ['id' => 'fixture-private', 'access' => 'private']);
+$unsupportedAdhkar = [
+    'fixture-null-hadith' => ['hadith' => null],
+    'fixture-malformed-variants' => ['variants' => false],
+    'fixture-malformed-verses' => ['quran' => '0'],
+    'fixture-null-repeat' => ['repeat' => null],
+    'fixture-too-many-steps' => ['repeat' => array_fill(0, 26, ['count' => 3, 'unit' => 'step'])],
+    'fixture-too-long-unit' => ['repeat' => [['count' => 3, 'unit' => str_repeat('a', 121)]]],
+];
+foreach ($unsupportedAdhkar as $id => $fields) {
+    $snapshot['adhkar']['daily']['entries'][] = array_replace($adhkar, ['id' => $id], $fields);
+}
 $snapshot['library']['names'][] = array_replace($name, ['id' => 'fixture-bad-source', 'source' => 'http://example.org/reference']);
+$snapshot['library']['names'][] = array_replace($name, [
+    'id' => 'fixture-ar-only',
+    'evidence' => ['ar' => 'دليل اختباري'],
+]);
 $statement = $db->prepare('UPDATE library SET published = ? WHERE id = 1');
 $statement->execute([json_encode($snapshot, JSON_THROW_ON_ERROR)]);
 $published = PublishedLibrary::read($db);
 $adhkarEntries = iterator_to_array($published->adhkar(), false);
 $nameEntries = iterator_to_array($published->names(), false);
 check(count($adhkarEntries) === 2, 'The first adapter only supports direct public wording');
-check(count($nameEntries) === 1 && $nameEntries[0]->locale === 'ar', 'A localized source and evidence are required');
+check(array_map(fn (CatalogEntry $entry) => $entry->path('names-of-allah'), $nameEntries) === [
+    '/ar/names-of-allah/fixture-name/', '/en/names-of-allah/fixture-name/', '/ar/names-of-allah/fixture-ar-only/',
+], 'Names require a safe source link and evidence in the requested locale');
 
 $quranFixture = new CatalogEntry('1', 'ar', 'عنوان تجريبي', 'وصف تجريبي', ['نص تجريبي'], ['مصدر تجريبي']);
 $registry = new Registry();
@@ -83,7 +100,10 @@ $approvals = [
         'ar' => ['fixture-dhikr' => decision('adhkar', $adhkarEntries[0])],
         'en' => ['fixture-dhikr' => decision('adhkar', $adhkarEntries[1])],
     ],
-    'names-of-allah' => ['ar' => ['fixture-name' => decision('names-of-allah', $nameEntries[0])]],
+    'names-of-allah' => [
+        'ar' => ['fixture-name' => decision('names-of-allah', $nameEntries[0])],
+        'en' => ['fixture-name' => decision('names-of-allah', $nameEntries[1])],
+    ],
 ];
 $grants = new WebApprovals($approvals);
 ReviewedCatalog::register($registry, 'quran', [$quranFixture], $grants);
@@ -97,17 +117,55 @@ $adhkarPage = $seo->resolve('/en/adhkar/fixture-dhikr/');
 check($adhkarPage?->page->paragraphs === ['Synthetic body', 'step × 3'], 'Approved wording and count should survive projection');
 check(isset($seo->metadata($adhkarPage)['alternates']['ar']), 'Two approved locales should discover each other');
 $namePage = $seo->resolve('/ar/names-of-allah/fixture-name/');
+$englishNamePage = $seo->resolve('/en/names-of-allah/fixture-name/');
 check($namePage?->page->title === 'عُنوان للاختبار', 'Approved vocalized name should survive projection');
-check($seo->resolve('/en/names-of-allah/fixture-name/') === null, 'A missing English reference must not fall back to Arabic');
+check($englishNamePage?->page->title === 'Fixture name', 'English title must use the existing transliteration');
 $html = (new Renderer($seo))->page($namePage);
+check(str_contains($html, '<p>Fixture name</p>'), 'Arabic HTML must retain the approved transliteration');
+check(str_contains((new Renderer($seo))->page($englishNamePage), '<p>عُنوان للاختبار</p>'),
+    'English HTML must retain the approved Arabic name');
 check(str_contains($html, 'href="https://example.org/reference"'), 'Verified source should be a visible link');
 check(!str_contains($html, 'private fixture'), 'Private notes or approval metadata leaked');
 check(str_contains($sitemap->section('adhkar', 'pages'), '/en/adhkar/fixture-dhikr/'), 'Approved locale missing from sitemap');
 
+// Owner visibility changes must be honored even while the text approvals match.
+foreach ([false, null] as $hidden) {
+    $hiddenSnapshot = $snapshot;
+    $hiddenSnapshot['appearance']['sections'] = [['id' => 'names', 'kind' => 'builtin', 'visible' => $hidden]];
+    $statement->execute([json_encode($hiddenSnapshot, JSON_THROW_ON_ERROR)]);
+    $fresh = new Registry();
+    $hiddenLibrary = PublishedLibrary::read($db);
+    ReviewedCatalog::register($fresh, 'names-of-allah', $hiddenLibrary->names(), $grants);
+    $hiddenSeo = new Seo($fresh);
+    check($hiddenSeo->resolve('/ar/names-of-allah/fixture-name/') === null
+        && $hiddenSeo->resolve('/en/names-of-allah/fixture-name/') === null, 'Hidden Names section leaked an approved entry');
+    check((new Sitemap($fresh, $hiddenSeo))->section('names-of-allah', 'pages') === null, 'Hidden Names appeared in the sitemap');
+}
+
+foreach (['status', 'access'] as $key) {
+    $malformed = $snapshot;
+    $malformed['library']['names'][0][$key] = null;
+    $malformed['adhkar']['daily']['entries'][0][$key] = null;
+    $statement->execute([json_encode($malformed, JSON_THROW_ON_ERROR)]);
+    $fresh = new Registry();
+    $malformedLibrary = PublishedLibrary::read($db);
+    ReviewedCatalog::register($fresh, 'names-of-allah', $malformedLibrary->names(), $grants);
+    ReviewedCatalog::register($fresh, 'adhkar', $malformedLibrary->adhkar(), $grants);
+    check($fresh->features() === [], 'Explicit null publication fields must not inherit legacy defaults');
+}
+
+$renamed = $snapshot;
+$renamed['library']['names'][0]['title']['en'] = 'New transliteration';
+$statement->execute([json_encode($renamed, JSON_THROW_ON_ERROR)]);
+$fresh = new Registry();
+ReviewedCatalog::register($fresh, 'names-of-allah', PublishedLibrary::read($db)->names(), $grants);
+check($fresh->features() === [], 'A changed transliteration must invalidate approval in both languages');
+
 $snapshot['adhkar']['daily']['entries'][0]['wording']['ar'] = 'تعديل اختباري';
 $statement->execute([json_encode($snapshot, JSON_THROW_ON_ERROR)]);
 $approvals['adhkar']['en']['fixture-dhikr']['state'] = 'withdrawn';
-unset($approvals['names-of-allah']['ar']['fixture-name']['webRightsReference']);
+unset($approvals['names-of-allah']['ar']['fixture-name']['webRightsReference'],
+    $approvals['names-of-allah']['en']['fixture-name']['webRightsReference']);
 $fresh = new Registry();
 $published = PublishedLibrary::read($db);
 ReviewedCatalog::register($fresh, 'adhkar', $published->adhkar(), new WebApprovals($approvals));
