@@ -34,7 +34,8 @@ final class CatalogEntry
             && PublicPath::normalize($path) === $path
             && preg_match('~\A' . PublicPath::SEGMENT . '\z~', $this->id) === 1
             && Seo::hasText([$this->title, $this->description])
-            && Seo::hasText($this->paragraphs) && Seo::hasText($this->sources);
+            && Seo::hasText($this->paragraphs)
+            && ($this->sources === [] ? $this->sourceLink !== null : Seo::hasText($this->sources));
     }
 
     /** Bind the decision to the exact visible text, source, locale and route. */
@@ -91,6 +92,7 @@ final class ReviewedCatalog implements SitemapProvider
         iterable $entries,
         WebApprovals $approvals,
         array $indexCopy = [],
+        string $schemaType = 'WebPage',
     ): void {
         $seen = [];
         $approved = [];
@@ -131,7 +133,7 @@ final class ReviewedCatalog implements SitemapProvider
         if ($pages === []) {
             return;
         }
-        $types = [new ContentType('entry', 'WebPage', true, true, true)];
+        $types = [new ContentType('entry', $schemaType, true, true, true)];
         $routes = [new Route('entry', '/' . $feature . '/{id}')];
         $indexPaths = [];
         foreach (array_intersect_key($indexCopy, $children) as $locale => $copy) {

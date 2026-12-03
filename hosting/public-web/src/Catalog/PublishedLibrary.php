@@ -45,8 +45,20 @@ final class PublishedLibrary
     /** @return iterable<CatalogEntry> */
     public function adhkar(): iterable
     {
-        foreach (self::publicRows($this->snapshot['adhkar']['daily']['entries'] ?? null) as $row) {
-            // The first adapter supports complete, directly authored daily entries.
+        return self::devotionalEntries($this->snapshot['adhkar']['daily']['entries'] ?? null, 'نص الذكر ومصدره: ');
+    }
+
+    /** @return iterable<CatalogEntry> */
+    public function dailyDuas(): iterable
+    {
+        return self::devotionalEntries($this->snapshot['dailyDuas'] ?? null, 'نص الدعاء ومصدره: ');
+    }
+
+    /** @return iterable<CatalogEntry> */
+    private static function devotionalEntries(mixed $rows, string $arabicSummary): iterable
+    {
+        foreach (self::publicRows($rows) as $row) {
+            // Project direct daily wording. Linked records need their own source resolver.
             $row += ['variants' => [], 'quran' => [], 'repeat' => []];
             if (array_key_exists('hadith', $row) || $row['variants'] !== [] || $row['quran'] !== []) {
                 continue;
@@ -66,7 +78,7 @@ final class PublishedLibrary
                 }
 
                 $ar = $locale === 'ar';
-                $summary = $ar ? 'نص الذكر ومصدره: ' . $title : 'Text and source for ' . $title;
+                $summary = ($ar ? $arabicSummary : 'Text and source for ') . $title;
                 yield new CatalogEntry($row['id'], $locale, $title, $summary, [$wording, ...$repeat], [$source]);
             }
         }
@@ -75,7 +87,7 @@ final class PublishedLibrary
     /** @return iterable<CatalogEntry> */
     public function names(): iterable
     {
-        if (!$this->namesSectionVisible()) {
+        if (!$this->sectionVisible('names')) {
             return;
         }
         foreach (self::publicRows($this->snapshot['library']['names'] ?? null) as $row) {
@@ -109,7 +121,28 @@ final class PublishedLibrary
         }
     }
 
-    private function namesSectionVisible(): bool
+    /** @return iterable<CatalogEntry> */
+    public function lessons(): iterable
+    {
+        if (!$this->sectionVisible('lessons')) {
+            return;
+        }
+        foreach (self::publicRows($this->snapshot['library']['lessons'] ?? null) as $row) {
+            foreach (PublicPath::LOCALES as $locale) {
+                $ar = $locale === 'ar';
+                $title = self::localized($row, 'title', $locale);
+                $body = self::localized($row, 'body', $locale);
+                $source = SourceLink::fromHttps($ar ? 'مرجع الدرس' : 'Lesson source', $row['source'] ?? null);
+                if ($title === null || $body === null || $source === null) {
+                    continue;
+                }
+                $summary = ($ar ? 'درس من مكتبة مدار الهدى: ' : 'A lesson from the Madar Al-Huda library: ') . $title;
+                yield new CatalogEntry($row['id'], $locale, $title, $summary, [$body], [], $source);
+            }
+        }
+    }
+
+    public function sectionVisible(string $id): bool
     {
         $appearance = ($this->snapshot + ['appearance' => []])['appearance'];
         if (!is_array($appearance)) {
@@ -120,7 +153,7 @@ final class PublishedLibrary
             return false;
         }
         foreach ($sections as $section) {
-            if (is_array($section) && ($section['id'] ?? null) === 'names'
+            if (is_array($section) && ($section['id'] ?? null) === $id
                 && ($section + ['visible' => true])['visible'] !== true) {
                 return false;
             }

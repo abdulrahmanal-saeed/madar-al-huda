@@ -1,4 +1,4 @@
-# First approved-content adapters
+# Phase 3 approved-content adapters
 
 The current web entry point registers the informational hubs. The adapters below are available for isolated testing. Their runtime wiring and the Hostinger deployment remain pending. See the [editorial and web rights handoff](EDITORIAL_APPROVAL_HANDOFF.md) for the evidence needed from the owner and reviewers.
 
@@ -7,6 +7,11 @@ The current web entry point registers the informational hubs. The adapters below
 | Quran | Arabic chapter pages at /ar/quran/{chapter}/. The loader verifies the two pinned Tanzil inputs, the chapter and verse counts, and preserves each verse's exact text. The page includes the publisher notice and an attribution link. | Editorial publication decision for each approved chapter. English translations, tafsir and audio need their own edition, review and web rights. [Tanzil terms](https://tanzil.net/docs/Text_License) · [Source register](../CONTENT_SOURCES.md) |
 | Adhkar | /{locale}/adhkar/{id}/ for daily entries with direct wording, source credit and any recorded repeat steps. Each locale uses its own text. | Review and web rights for each projected record and locale. Hadith lookup, alternate wordings and verse ranges need dedicated projections. [Adhkar handoff](../content/adhkar/README.md) |
 | Names of Allah | /{locale}/names-of-allah/{id}/ for entries with localized meaning, evidence and an HTTPS reference. The page carries the existing Arabic name and transliteration when available, plus localized explanation, impact and supplication. Hiding Names in the published library removes the entire section from the projection. | Review and web rights for each projected record and locale. The route uses the existing ID and makes no claim about a fixed enumeration. |
+| Daily duas | /{locale}/duas/{id}/ for entries with direct wording and source text from the published library. | Exact wording and sources, locale review and public-web rights. Recordings and references that require another content resolver remain pending. |
+| Articles | /{locale}/articles/{id}/ for entries from the article publisher's public feed, using its visible categories and share-page flags alongside the published articles section setting. The page carries the published body, references and optional HTTPS source. | Web rights and editorial approval of the projected article and each locale. Category pages and redirects from the existing article reader need review before rollout. |
+| Lessons | /{locale}/lessons/{id}/ for published library lessons with a localized body and HTTPS source. | Separate review for each text and language. Media and quizzes remain in the existing reader. |
+| Comparative fiqh | /{locale}/fiqh/{id}/, a comparison excerpt from the public structured fiqh feed with the existing disclaimer, four school rulings, their published conditions and exceptions, and source locators. | Review the projected excerpt and its web rights. The fuller evidence layout, sparse rulings and category navigation remain in the existing reader. |
+| Hadith | /{locale}/hadith/h-{hash}/, a single-record projection of published wording, narrator, edition locators and attribution from the issued public record response. The URL uses the SHA-256 of the canonical stable ID. | Review and rights for the projected Arabic or translated wording. Grading, explanation and book/chapter navigation require their own reviewed layouts. |
 
 ## How the gate works
 
@@ -17,4 +22,14 @@ The current web entry point registers the informational hubs. The adapters below
 
 The audit observed 71 daily adhkar records and 99 Names records in the app's published feed. Neither collection provided explicit web-rights evidence in that feed. Quran source integrity is verified, and the project publication review remains open. The PHP tests read the pinned Quran assets for integrity and use synthetic records for approval and publication tests. [Publication policy](../CONTENT_GOVERNANCE.md)
 
-Pass localized site copy as the optional last argument to ReviewedCatalog::register to build an index at the catalog root. It is generated only for locales with approved, renderable records. The Quran adapter adds stable links such as /ar/quran/2/#ayah-255 and a jump list that works without JavaScript. Sitemaps list the parent chapter URL.
+Pass localized site copy as the optional `indexCopy` argument to ReviewedCatalog::register to build an index at the catalog root. It is generated only for locales with approved, renderable records. Call the article projection with `schemaType: 'Article'`. The Quran adapter adds stable links such as /ar/quran/2/#ayah-255 and a jump list that works without JavaScript. Sitemaps list the parent chapter URL.
+
+## Additional input contracts
+
+- Use the same published library snapshot for the article feed and its section visibility. The articles and fiqh adapters accept associative arrays decoded from the existing `published_articles` and `published_fiqh` JSON responses. Fetching, configuring and refreshing production feeds are deferred. Editorial review must cover the web adapter's excerpt and citation context.
+- Pass the issued single-hadith response decoded as an associative array to the hadith adapter. The handler that generates this response can synchronize the published index. The public-web projection does not invoke that handler or the database. Book titles and edition locators come from the published response. Arabic text and English translation use their respective credited sources.
+- All projections share the exact-record publication gate. Existing app publication and source redistribution flags are additional prerequisites. Record a separate web publication decision for each released projection and locale.
+
+Hisn editions, Quran translations and tafsir, recitation media, the expanded hadith and fiqh layouts, and the UAE/Egypt prayer-time pilot are pending. The prayer pilot needs a verified web calculation or feed and dated comparison with the existing [prayer fixtures](../prayer/README.md) before any city route is registered.
+
+An inspection of the existing public feeds on 2026-12-03 found 307 daily duas and 100 articles with candidates in both languages, and zero published lessons. These are input counts for review. Only synthetic fiqh and hadith data were used to check their projected pages.
