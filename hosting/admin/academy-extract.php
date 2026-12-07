@@ -651,10 +651,10 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
     $head = "/^({$L}-Q\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\/O\\d+)*)\\s*\\|\\s*(.+)$/u";
     $detected = false;
     foreach ($lines as [, $t]) {
-        if (preg_match('/^Key\s+[A-Z][A-Z0-9_]*\.\s*صواب:/u', axStrip($t)) === 1) $detected = true;
+        if (preg_match('/^Key\s+[A-Z][A-Z0-9_]*\.\s+/u', axStrip($t)) === 1) $detected = true;
         if (preg_match('/^Aggregate key:/u', axStrip($t)) === 1) return null;
     }
-    if (!$detected) return null;
+    if (!$detected || !array_filter($lines, static fn(array $line): bool => preg_match('/^[A-Z][A-Z0-9_]*\s+—\s+/u', axStrip($line[1])) === 1) || !array_filter($lines, static fn(array $line): bool => preg_match('/اجتياز\s+[\d٠-٩]+\s*\/\s*[\d٠-٩]+/u', $line[1]) === 1)) return null;
     $questions = $problems = $intro = [];
     $pass = $total = null;
     $i = -1;
@@ -689,6 +689,13 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
             $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[4])], 'incorrect' => ['ar' => axStrip($m[3]), 'en' => axStrip($m[5])]];
             preg_match_all('/\bE\d{2}\b/u', $m[6], $refs);
             $q['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
+        } elseif (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*(?!صواب:)(.*?)\s+\/\s+(.*?)\s+(E\d{2}(?:\s*[\/،,]\s*E\d{2})*)\.?$/', $t)) !== null) {
+            if (isset($q['answer'])) $problems[] = "{$q['id']}: duplicate key";
+            $q['answer'] = $m[1];
+            // The source supplies a single explanation, not a separate retry message.
+            $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])]];
+            preg_match_all('/\bE\d{2}\b/u', $m[4], $refs);
+            $q['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
         } elseif (!isset($q['prompt']) && !str_starts_with($t, 'Key ')) {
             $q['prompt'] = $pair($t);
         } elseif (!isset($q['answer']) || !preg_match('/^التوزيع\b/u', $t)) {
@@ -699,7 +706,7 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
     foreach ($questions as $q) {
         $ids = array_column($q['options'], 'id');
         if (count($ids) < 2 || count(array_unique($ids)) !== count($ids) || !in_array($q['answer'] ?? '', $ids, true)) $problems[] = "{$q['id']}: missing or invalid key/options";
-        foreach (array_merge([$q['prompt'] ?? [], $q['feedback']['correct'] ?? [], $q['feedback']['incorrect'] ?? []], array_column($q['options'], 'text')) as $bi) {
+        foreach (array_merge([$q['prompt'] ?? [], $q['feedback']['correct'] ?? []], isset($q['feedback']['incorrect']) ? [$q['feedback']['incorrect']] : [], array_column($q['options'], 'text')) as $bi) {
             if (empty($bi['ar']) || empty($bi['en'])) $problems[] = "{$q['id']}: missing bilingual text";
         }
         if ($q['evidence'] === []) $problems[] = "{$q['id']}: evidence locator missing";

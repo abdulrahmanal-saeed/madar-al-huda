@@ -746,9 +746,11 @@ def _parse_letter_key_quiz(lines, lesson_id):
 def _parse_inline_word_quiz(lines, lesson_id):
     """Pipe-headed MCQs: word IDs, slash-separated options, explicit bilingual Key line."""
     head = re.compile(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*(.+)$")
-    if not any(re.match(r"^Key\s+[A-Z][A-Z0-9_]*\.\s*صواب:", t.strip()) for _, t in lines):
+    if not any(re.match(r"^Key\s+[A-Z][A-Z0-9_]*\.\s+", t.strip()) for _, t in lines):
         return None
     if any(t.strip().startswith("Aggregate key:") for _, t in lines):
+        return None
+    if not any(re.match(r"^[A-Z][A-Z0-9_]*\s+—\s+", t.strip()) for _, t in lines) or not any(re.search(r"اجتياز\s+[\d٠-٩]+\s*/\s*[\d٠-٩]+", t) for _, t in lines):
         return None
     questions, problems, intro = [], [], []
     pass_mark = total = None
@@ -779,6 +781,7 @@ def _parse_inline_word_quiz(lines, lesson_id):
         q["sourceText"].append(t)
         opt = re.match(r"^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$", t)
         key = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$", t)
+        compact_key = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*(?!صواب:)(.*?)\s+/\s+(.*?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$", t)
         if opt and "answer" not in q:
             q["options"].append({"id": opt[1], "text": pair(opt[2])})
         elif key:
@@ -788,6 +791,12 @@ def _parse_inline_word_quiz(lines, lesson_id):
             q["feedback"] = {"correct": {"ar": key[2].strip(), "en": key[4].strip()},
                              "incorrect": {"ar": key[3].strip(), "en": key[5].strip()}}
             q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", key[6])))
+        elif compact_key:
+            if "answer" in q:
+                problems.append(f"{q['id']}: duplicate key")
+            q["answer"] = compact_key[1]
+            q["feedback"] = {"correct": {"ar": compact_key[2].strip(), "en": compact_key[3].strip()}}
+            q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", compact_key[4])))
         elif "prompt" not in q and not t.startswith("Key "):
             q["prompt"] = pair(t)
         elif "answer" not in q or not re.match(r"^التوزيع\b", t):
@@ -796,7 +805,7 @@ def _parse_inline_word_quiz(lines, lesson_id):
         ids = [o["id"] for o in q["options"]]
         if len(ids) < 2 or len(set(ids)) != len(ids) or q.get("answer", "") not in ids:
             problems.append(f"{q['id']}: missing or invalid key/options")
-        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), q["feedback"].get("incorrect", {}), *[o["text"] for o in q["options"]]]:
+        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), *([q["feedback"]["incorrect"]] if "incorrect" in q["feedback"] else []), *[o["text"] for o in q["options"]]]:
             if not bi.get("ar") or not bi.get("en"):
                 problems.append(f"{q['id']}: missing bilingual text")
         if not q["evidence"]:

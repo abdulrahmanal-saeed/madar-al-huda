@@ -833,5 +833,29 @@ class InlineWordLayoutRegression(unittest.TestCase):
         self.assertTrue(x.parse_flashcards(rows[:-1], l)[1])
 
 
+def compact_word_quiz_doc(lid="INT-SAL-08"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, "اجتياز 1/1"),
+        (n, lid + "-Q01 | O1 | فهم / comparison"),
+        (n, "سؤال؟ / Question?"),
+        (n, "ONE — أول / First"), (n, "TWO — ثان / Second"),
+        (n, "Key TWO. شرح. / Explanation. E01/E02."),
+        (n, "التوزيع: مثال."))
+
+
+class CompactWordQuizRegression(unittest.TestCase):
+    def test_source_has_one_explanation_only(self):
+        l = "INT-SAL-08"
+        rows = x.doc_lines(compact_word_quiz_doc(l))
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(qs[0]["answer"], "TWO")
+        self.assertEqual(qs[0]["feedback"], {"correct": {"ar": "شرح.", "en": "Explanation."}})
+        self.assertEqual(qs[0]["evidence"], [l + "-E01", l + "-E02"])
+        self.assertTrue(x.parse_quiz([(s, t.replace("Key TWO.", "Key WRONG.")) for s, t in rows], l)[2])
+
+
 if __name__ == "__main__":
     unittest.main()
