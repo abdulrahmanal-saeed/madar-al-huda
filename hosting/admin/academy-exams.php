@@ -381,6 +381,7 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         $answer = $k['answer'] ?? null;
         if ($answer === null || !isset($q['options'][$answer])) { $problems[] = "{$id}: the key names an option the question does not have"; continue; }
         $stable = !empty($keyFacts['stableOptions']) && isset($k['answerId']);
+        if (!empty($keyFacts['stableOptions']) && !$stable) $problems[] = "{$id}: missing declared stable answer identifier";
         if ($stable) {
             foreach ($q['options'] as $oid => $_) {
                 if (!in_array($oid, ['a','b','c'], true)) $problems[] = "{$id}: option {$oid} is outside declared stable mapping";
