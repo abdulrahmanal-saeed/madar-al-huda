@@ -61,7 +61,7 @@ function academyAgentTools(): array
             'inputSchema' => $schema(['level' => $level] + $paging, []), 'annotations' => $read],
         ['name' => 'academy_list_relationships', 'description' => 'References from lessons to Quran verses, hadith, fiqh issues, remembrance groups, articles and story episodes, by status. Read-only: a person marks a reference resolved in the dashboard.',
             'inputSchema' => $schema(['status' => ['type' => 'string', 'enum' => ACADEMY_RELATION_STATUSES]], []), 'annotations' => $read],
-        ['name' => 'academy_review_queue', 'description' => 'Records waiting for a human: drafts and anything past draft but not approved, by level. Read-only; review is done in the dashboard.',
+        ['name' => 'academy_review_queue', 'description' => 'Records waiting for owner publication, by level. Read-only; publishing is done in the dashboard.',
             'inputSchema' => $schema(['level' => $level] + $paging, []), 'annotations' => $read],
     ];
 }
@@ -79,7 +79,7 @@ function academyAgentContract(): array
             'Send an existing record with baseRevision to be sure nobody changed it since you read it.',
             'Never write or rewrite lesson, question or source text: carry what the owner\'s documents contain, unchanged.',
             'Preview first, show the owner, then commit with the preview token and ownerConfirmed=true.',
-            'A save that changes a record returns it to draft and drops an earlier approval.',
+            'A save that changes a record returns it to draft; only the owner can publish it.',
         ],
     ];
 }
@@ -216,7 +216,7 @@ function academyAgentCall(PDO $db, array $key, string $tool, array $args): array
             case 'academy_list_relationships':
                 return ['relationships' => academyRelationList($db, isset($args['status']) ? (string) $args['status'] : null, 100)];
             case 'academy_review_queue':
-                return $page($db, "WHERE status <> 'approved' AND status <> 'published'" . ($level === null ? '' : ' AND level = ?'), $level === null ? [] : [$level], $limit, $offset);
+                return $page($db, "WHERE status <> 'published'" . ($level === null ? '' : ' AND level = ?'), $level === null ? [] : [$level], $limit, $offset);
         }
     } catch (InvalidArgumentException | RuntimeException $error) {
         throw new AgentError($error->getMessage());
