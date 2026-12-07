@@ -99,6 +99,11 @@ function academyValidateRelationships(PDO $db): array
             $add('relationship', $r['from_id'], "link {$r['id']} has an invalid target {$r['target_type']} {$r['target_ref']}");
         }
     }
+    foreach ($db->query("SELECT id, from_id, target_type, target_ref, status FROM academy_relationships")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if (academyRelationTargetExists($db, $r['target_type'], $r['target_ref']) === false) {
+            $add('relationship', $r['from_id'], "link {$r['id']} points to {$r['target_type']} {$r['target_ref']}, which does not exist on this server" . ($r['status'] === 'resolved' ? ' (marked resolved)' : ''));
+        }
+    }
     foreach ($db->query("SELECT id, lesson_id FROM academy_media")->fetchAll(PDO::FETCH_ASSOC) as $m) {
         if (!isset($exists['lesson'][$m['lesson_id']])) $add('media', $m['id'], 'slot for a lesson that does not exist');
     }
