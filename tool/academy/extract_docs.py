@@ -397,11 +397,70 @@ def _parse_flashcards_inline_sides(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_combined_back(lines, lesson_id):
+    """Separate front labels, combined bilingual back, explicit source locator."""
+    if not any(re.match(r"^ظهر\s*/\s*Back:", t.strip()) for _, t in lines):
+        return None
+    cards, problems, cur = {}, [], None
+    for _, raw in lines:
+        t = raw.strip()
+        if not t:
+            continue
+        m = re.match(rf"^({re.escape(lesson_id)}-R\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*(.+)$", t)
+        if m:
+            cur = m[1]
+            if cur in cards:
+                problems.append(f"{cur}: duplicate card id")
+                continue
+            cards[cur] = {"id": cur, "objective": m[2], "kind": _local_text(m[3]), "front": {}, "back": {}, "evidence": [], "sourceText": [t]}
+            continue
+        if cur is None:
+            continue
+        c = cards[cur]
+        c["sourceText"].append(t)
+        m = re.match(r"^(وجه|Front):\s*(.+)$", t)
+        back = re.match(r"^ظهر\s*/\s*Back:\s*(.+?)\s+/\s+(.+)$", t)
+        if m:
+            lang = "ar" if m[1] == "وجه" else "en"
+            if lang in c["front"]:
+                problems.append(f"{cur}: duplicate front {lang}")
+            c["front"][lang] = m[2]
+        elif back:
+            if c["back"]:
+                problems.append(f"{cur}: duplicate back")
+            c["back"] = {"ar": back[1].strip(), "en": back[2].strip()}
+        elif re.match(r"^المصدر\s*/\s*evidence:", t, re.I):
+            if "locator" in c:
+                problems.append(f"{cur}: duplicate source locator")
+            c["locator"] = t
+            c["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", t)))
+        elif re.match(r"^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل)", t) and c["evidence"]:
+            cur = None
+        else:
+            problems.append(f"{cur}: line not placed: {t[:80]}")
+    out = []
+    for c in cards.values():
+        ok = True
+        for side in ("front", "back"):
+            for lang in ("ar", "en"):
+                if not c[side].get(lang):
+                    problems.append(f"{c['id']}: missing {side} {lang}")
+                    ok = False
+        if not c["evidence"]:
+            problems.append(f"{c['id']}: evidence locator missing")
+            ok = False
+        if ok:
+            out.append(c)
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    labelled = _parse_flashcards_language_labels(lines, lesson_id)
+    labelled = _parse_flashcards_combined_back(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_language_labels(lines, lesson_id)
     if labelled is None:
         labelled = _parse_flashcards_inline_sides(lines, lesson_id)
     if labelled is not None:
@@ -746,9 +805,11 @@ def _parse_letter_key_quiz(lines, lesson_id):
 def _parse_inline_word_quiz(lines, lesson_id):
     """Pipe-headed MCQs: word IDs, slash-separated options, explicit bilingual Key line."""
     head = re.compile(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*(.+)$")
-    if not any(re.match(r"^Key\s+[A-Z][A-Z0-9_]*\.\s*صواب:", t.strip()) for _, t in lines):
+    if not any(re.match(r"^Key\s+[A-Z][A-Z0-9_]*\.\s+", t.strip()) for _, t in lines):
         return None
     if any(t.strip().startswith("Aggregate key:") for _, t in lines):
+        return None
+    if not any(re.match(r"^[A-Z][A-Z0-9_]*\s+—\s+", t.strip()) for _, t in lines) or not any(re.search(r"اجتياز\s+[\d٠-٩]+\s*/\s*[\d٠-٩]+", t) for _, t in lines):
         return None
     questions, problems, intro = [], [], []
     pass_mark = total = None
@@ -779,6 +840,7 @@ def _parse_inline_word_quiz(lines, lesson_id):
         q["sourceText"].append(t)
         opt = re.match(r"^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$", t)
         key = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$", t)
+        compact_key = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*(?!صواب:)(.*?)\s+/\s+(.*?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$", t)
         if opt and "answer" not in q:
             q["options"].append({"id": opt[1], "text": pair(opt[2])})
         elif key:
@@ -788,6 +850,12 @@ def _parse_inline_word_quiz(lines, lesson_id):
             q["feedback"] = {"correct": {"ar": key[2].strip(), "en": key[4].strip()},
                              "incorrect": {"ar": key[3].strip(), "en": key[5].strip()}}
             q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", key[6])))
+        elif compact_key:
+            if "answer" in q:
+                problems.append(f"{q['id']}: duplicate key")
+            q["answer"] = compact_key[1]
+            q["feedback"] = {"correct": {"ar": compact_key[2].strip(), "en": compact_key[3].strip()}}
+            q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", compact_key[4])))
         elif "prompt" not in q and not t.startswith("Key "):
             q["prompt"] = pair(t)
         elif "answer" not in q or not re.match(r"^التوزيع\b", t):
@@ -796,7 +864,7 @@ def _parse_inline_word_quiz(lines, lesson_id):
         ids = [o["id"] for o in q["options"]]
         if len(ids) < 2 or len(set(ids)) != len(ids) or q.get("answer", "") not in ids:
             problems.append(f"{q['id']}: missing or invalid key/options")
-        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), q["feedback"].get("incorrect", {}), *[o["text"] for o in q["options"]]]:
+        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), *([q["feedback"]["incorrect"]] if "incorrect" in q["feedback"] else []), *[o["text"] for o in q["options"]]]:
             if not bi.get("ar") or not bi.get("en"):
                 problems.append(f"{q['id']}: missing bilingual text")
         if not q["evidence"]:
@@ -1334,10 +1402,145 @@ def _parse_scenario_classification(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_audio_text_matching(lines, lesson_id):
+    """Text fallback for audio matching, with independent application choices."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    if not any(re.match(r"^lesson_id\s+.*\|\s*audio_text_matching\s*\|", t) for t in source):
+        return None
+    act = None
+    items, key, feedback, ev, bank, cards = [], {}, {}, {}, {}, {}
+    used, problems, unparsed = set(), [], []
+    instructions = {"ar": "", "en": ""}
+    section, card, cur = "", None, None
+
+    def pair(s):
+        p = s.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 and all(x.strip() for x in p) else None
+
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return
+        iid = cur["id"]
+        ids = [o["id"] for o in cur["options"]]
+        if not cur.get("text") or len(ids) < 2 or len(set(ids)) != len(ids) or iid not in key or key[iid][0] not in ids or iid not in feedback or iid not in ev:
+            problems.append(f"{iid}: incomplete choice item")
+        if "text" in cur:
+            items.append(cur)
+        cur = None
+
+    for t in source:
+        h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*—\s*(.*?)\s*\|\s*(.+)$", t)
+        if act is None and h:
+            act = {"id": h[1], "lessonId": lesson_id, "type": "matching", "title": {"ar": h[2], "en": h[3]}}
+            continue
+        if act is None:
+            unparsed.append(t)
+            continue
+        if t.startswith("lesson_id "):
+            continue
+        m = re.match(r"^(?:تعليمات|التعليمات):\s*(.+)$", t)
+        if m:
+            instructions["ar"] = m[1]
+            continue
+        if t.startswith("Instructions:"):
+            instructions["en"] = t[13:].strip()
+            continue
+        if t.startswith("بنك الأوصاف"):
+            section = "bank"
+            continue
+        if t.startswith("بطاقات المادة"):
+            section = "cards"
+            continue
+        if t.startswith("مفاتيح المطابقة"):
+            section = "keys"
+            continue
+        m = re.match(r"^(D\d{2})\s+—\s+(.+)$", t)
+        if section == "bank" and m:
+            p = pair(m[2])
+            if p is None or m[1] in bank:
+                problems.append("invalid or duplicate description " + m[1])
+            else:
+                bank[m[1]] = p
+            continue
+        if section == "cards":
+            if re.fullmatch(r"M\d{2}", t):
+                if t in cards:
+                    problems.append("duplicate stimulus " + t)
+                card = t
+                cards.setdefault(card, [])
+                continue
+            if card is not None:
+                cards[card].append(t)
+                continue
+        m = re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(M\d{{2}})\s*→\s*(D\d{{2}})\s*\|\s*(E\d{{2}}(?:/E\d{{2}})*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.+)$", t)
+        if section == "keys" and m:
+            iid, mid, did = m[1], m[2], m[3]
+            correct, right = pair(m[5]), pair(m[7])
+            if iid in key or mid in used or not cards.get(mid) or did not in bank or correct is None or right is None:
+                problems.append(f"{iid}: invalid matching row")
+                continue
+            used.add(mid)
+            text = "\n".join(cards[mid])
+            items.append({"id": iid, "text": {"ar": text, "en": text}, "options": [{"id": oid, "text": label} for oid, label in bank.items()], "type": "multiple_choice", "stimulusId": mid})
+            key[iid] = [did]
+            feedback[iid] = {"correct": {"ar": correct["ar"], "en": right["en"]}, "incorrect": {"ar": m[6], "en": m[8]}}
+            ev[iid] = [f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[4])]
+            continue
+        m = re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(O\d+)(?:\s*\|.*)?$", t)
+        if m:
+            finish()
+            section = "choice"
+            if m[1] in key:
+                problems.append("duplicate item " + m[1])
+            cur = {"id": m[1], "options": [], "type": "multiple_choice"}
+            continue
+        if t.startswith("الإتمام:"):
+            finish()
+            act["completion"] = t
+            continue
+        if cur is not None:
+            iid = cur["id"]
+            m = re.match(r"^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$", t)
+            if m:
+                p = pair(m[2])
+                if p is None:
+                    problems.append(f"{iid}: missing bilingual choice")
+                else:
+                    cur["options"].append({"id": m[1], "text": p})
+                continue
+            m = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:/E\d{2})*)\.?$", t)
+            if m:
+                if iid in key:
+                    problems.append(f"{iid}: duplicate key")
+                key[iid] = [m[1]]
+                feedback[iid] = {"correct": {"ar": m[2], "en": m[4]}, "incorrect": {"ar": m[3], "en": m[5]}}
+                ev[iid] = [f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[6])]
+                continue
+            if "text" not in cur and not t.startswith("Key "):
+                p = pair(t)
+                if p is not None:
+                    cur["text"] = p
+                    continue
+        unparsed.append(t)
+    finish()
+    if act is None:
+        return None, unparsed, ["audio-text activity header missing"]
+    if len(bank) < 2 or len(cards) != len(used) or len(items) <= len(used) or len(items) != len(key):
+        problems.append("incomplete matching or application items")
+    if not instructions["ar"] or not instructions["en"]:
+        problems.append("missing bilingual instructions")
+    act.update(instructions=instructions, items=items, key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    audio = _parse_audio_text_matching(lines, lesson_id)
+    if audio is not None:
+        return audio
     scenario = _parse_scenario_classification(lines, lesson_id)
     if scenario is not None:
         return scenario
@@ -2010,10 +2213,11 @@ def _parse_inline_metadata_card(lines, lesson_id):
         t = raw.strip()
         if not t or style == "TITLE":
             continue
-        m = re.match(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s*([^،]+)،\s*الترتيب\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\.\s*(.*?)\s+/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$", t)
+        m = re.match(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*(?:الوحدة\s*([^،]+)،\s*)?الترتيب\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\.\s*(.*?)\s+/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$", t)
         if m:
             for i, f in enumerate(("level", "track", "unit"), 1):
-                card[f] = {"ar": m[i].strip()}
+                if m[i]:
+                    card[f] = {"ar": m[i].strip()}
             card["trackOrder"], card["trackSize"] = int(m[4].translate(DIGITS)), int(m[5].translate(DIGITS))
             card["title"] = {"ar": m[6].strip(), "en": m[7].strip()}
             card["version"], card["placementText"] = m[8], t
@@ -2053,11 +2257,69 @@ def _parse_inline_metadata_card(lines, lesson_id):
     return card, problems
 
 
+def _parse_draft_metadata_card(lines, lesson_id):
+    """Source explicitly supplies Arabic-only outcomes and an unconfirmed unit."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    if not any(t.startswith("هدف المنهج:") for t in source) or not any(t.startswith(("البيانات:", "عنوان المنهج:")) for t in source):
+        return None
+    card = {"lessonId": lesson_id}
+    internal = {"recording": [], "review": list(source)}
+    problems = []
+    for t in source:
+        title = re.match(r"^عنوان المنهج:\s*(.*?)\s*\|\s*(.*?)\.?$", t)
+        data = re.match(r"^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)،\s*course_code=([A-Z]+)،\s*order=(\d+)/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
+        place = re.match(r"^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*الوحدة:\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
+        ob = re.match(r"^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+المحاور بالترتيب:\s*(.*)$", t)
+        if title:
+            card["title"] = {"ar": title[1].strip(), "en": title[2].strip()}
+        elif data:
+            card["title"] = {"ar": data[1].strip(), "en": data[2].strip()}
+            card["level"], card["track"] = {"ar": data[3]}, {"ar": data[4]}
+            card["trackOrder"], card["trackSize"] = int(data[5]), int(data[6])
+            card["description"] = {"ar": data[8].strip(), "en": data[9].strip()}
+            card["placementText"] = t
+        elif place:
+            card["level"], card["track"] = {"ar": place[1]}, {"ar": place[2]}
+            card["trackOrder"], card["trackSize"] = int(place[3]), int(place[4])
+            card["description"] = {"ar": place[6].strip(), "en": place[7].strip()}
+            card["placementText"] = t
+        elif ob:
+            card["objective"] = {"ar": ob[1].strip() + " " + ob[2].strip(), "en": ""}
+            card["outline"] = ob[3]
+            pre = re.search(r"(?:المتطلبات المساندة|متطلبات مساندة|متطلب مساند)\s*:?\s*(.*)$", ob[3])
+            if pre:
+                card["prerequisitesText"] = pre[1].strip()
+                card["prerequisites"] = list(dict.fromkeys(re.findall(ID, pre[1])))
+        elif t.startswith(("القراءة:", "المقالات:")):
+            internal["recording"].append(t)
+        v = re.search(r"\bv(\d+(?:\.\d+)*)\b", t)
+        if "version" not in card and v:
+            card["version"] = "v" + v[1]
+    for f in ("title", "description"):
+        for lang in ("ar", "en"):
+            if not card.get(f, {}).get(lang):
+                problems.append(f"{lesson_id}: missing {f} {lang}")
+    if not card.get("objective", {}).get("ar"):
+        problems.append(f"{lesson_id}: missing Arabic objective")
+    elif not card["objective"]["en"]:
+        internal["review"].append("Source objective is Arabic-only; English objective requires human review.")
+    if not 1 <= card.get("trackOrder", 0) <= card.get("trackSize", 0):
+        problems.append(f"{lesson_id}: invalid placement")
+    level, track, order = lesson_id.split("-")
+    if card.get("level", {}).get("ar") != level or card.get("track", {}).get("ar") != track or card.get("trackOrder", 0) != int(order):
+        problems.append(f"{lesson_id}: placement disagrees with lesson id")
+    card["internal"] = internal
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    draft = _parse_draft_metadata_card(lines, lesson_id)
+    if draft is not None:
+        return draft
     inline = _parse_inline_metadata_card(lines, lesson_id)
     if inline is not None:
         return inline
