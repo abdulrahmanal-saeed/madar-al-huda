@@ -2484,5 +2484,11 @@
   "searchFilterAll": "All",
   "@searchFilterAll": {"description": "Search filter chip showing every kind of result."},
   "searchFilterQuran": "Quran",
-  "@searchFilterQuran": {"description": "Search filter chip showing surahs and verses only."}
+  "@searchFilterQuran": {"description": "Search filter chip showing surahs and verses only."},
+  "academyAccountPromptTitle": "Your progress stays on this device",
+  "@academyAccountPromptTitle": {"description": "Title of the one-time Academy note that progress is kept on the device only."},
+  "academyAccountPromptBody": "Your lessons, quiz results and certificates are saved on this device only and are not uploaded anywhere, so deleting the app or changing phones can lose them. Saving progress to an account is not available yet; you can sign in with Google now so your account is ready when it is.",
+  "@academyAccountPromptBody": {"description": "Body of the one-time Academy note. Must not claim that signing in saves or syncs progress."},
+  "academyAccountPromptLater": "Not now",
+  "@academyAccountPromptLater": {"description": "Dismisses the one-time Academy account note."}
 }

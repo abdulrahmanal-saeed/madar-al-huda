@@ -485,3 +485,13 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - No new route, feed, permission or content; no religious text added or changed. New strings in AR and EN.
 - Hadith: pill tabs and search field, the hadith of the day above the topics, topic cards with badges. Mushaf: centred surah title with a direct reading-settings button, recitation player as a floating card; page rendering and reading modes unchanged.
 - Not done: no device or TalkBack check; dark mode not captured.
+
+### 2026-12-08 — Redesign follow-ups from the owner's device check (branch `claude/gifted-hopper-wnlpc7`)
+
+- One player style: the shared mini player (radio, recitation, lessons) is now the same floating card as the Mushaf's player; a live stream's big round button stops it.
+- Prayer times: the day stepper's chevrons pointed the wrong way in Arabic (they already mirror; the code mirrored them twice). Home opens prayer times and Qibla with `push`, so Back returns to Home instead of the old prayer hub.
+- Home prayer card lists sunrise with the five prayers.
+- Page titles: app bar title style 20 sp (was headlineSmall, 24 sp, w800).
+- Academy: one-time note that progress is kept on this device only, with the existing Google sign-in. Honest by design: it says saving to an account is not available yet (D-11 unchanged, no data sent).
+- Evidence: `test/app/redesign_fixes_test.dart` (5; the Back test fails on the old `go` navigation), theme test updated to the new size; analyze clean; full `flutter test` passing.
+- Not done: device, dark mode and TalkBack checks; a deep link straight to prayer times still has the prayer hub under it.

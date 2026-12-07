@@ -985,5 +985,8 @@
   "tasbihStatToday": "اليوم",
   "tasbihStatTotal": "الإجمالي",
   "searchFilterAll": "الكل",
-  "searchFilterQuran": "القرآن"
+  "searchFilterQuran": "القرآن",
+  "academyAccountPromptTitle": "تقدّمك محفوظ على هذا الجهاز",
+  "academyAccountPromptBody": "دروسك ونتائج اختباراتك وشهاداتك تُحفظ على هذا الجهاز فقط ولا تُرفع إلى أي خادم، فقد تفقدها إذا حذفت التطبيق أو غيّرت هاتفك. حفظ التقدّم في الحساب غير متاح بعد؛ يمكنك تسجيل الدخول بحساب Google الآن ليكون حسابك جاهزًا عند إتاحته.",
+  "academyAccountPromptLater": "ليس الآن"
 }

@@ -369,17 +369,17 @@ class PrayerHeroCard extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
+                    // Sunrise too: it ends the time of Fajr.
                     for (final event in schedule.today)
-                      if (event.slot != PrayerSlot.sunrise)
-                        Expanded(
-                          child: _DayDot(
-                            key: ValueKey('hero-prayer-${event.slot.name}'),
-                            name: prayerName(event.slot, l10n),
-                            time: clock.format(event.time),
-                            next: iqama == null && event == next,
-                            passed: !event.time.isAfter(now),
-                          ),
+                      Expanded(
+                        child: _DayDot(
+                          key: ValueKey('hero-prayer-${event.slot.name}'),
+                          name: prayerName(event.slot, l10n),
+                          time: clock.format(event.time),
+                          next: iqama == null && event == next,
+                          passed: !event.time.isAfter(now),
                         ),
+                      ),
                   ],
                 ),
               ],
@@ -442,20 +442,25 @@ class _DayDot extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: next ? colors.glow : faded,
-              fontWeight: next ? FontWeight.w700 : FontWeight.w500,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              name,
+              maxLines: 1,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: next ? colors.glow : faded,
+                fontWeight: next ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
-          Text(
-            time,
-            maxLines: 1,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: next ? colors.ink : faded,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              time,
+              maxLines: 1,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: next ? colors.ink : faded,
+              ),
             ),
           ),
         ],

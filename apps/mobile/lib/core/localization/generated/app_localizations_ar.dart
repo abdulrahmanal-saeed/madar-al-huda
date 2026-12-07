@@ -3435,4 +3435,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get searchFilterQuran => 'القرآن';
+
+  @override
+  String get academyAccountPromptTitle => 'تقدّمك محفوظ على هذا الجهاز';
+
+  @override
+  String get academyAccountPromptBody =>
+      'دروسك ونتائج اختباراتك وشهاداتك تُحفظ على هذا الجهاز فقط ولا تُرفع إلى أي خادم، فقد تفقدها إذا حذفت التطبيق أو غيّرت هاتفك. حفظ التقدّم في الحساب غير متاح بعد؛ يمكنك تسجيل الدخول بحساب Google الآن ليكون حسابك جاهزًا عند إتاحته.';
+
+  @override
+  String get academyAccountPromptLater => 'ليس الآن';
 }

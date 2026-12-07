@@ -15,6 +15,7 @@ import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_models.dart';
 import '../domain/academy_path.dart';
+import 'academy_account_prompt.dart';
 import 'academy_labels.dart';
 import 'academy_path_actions.dart';
 import 'academy_path_widgets.dart';
@@ -45,18 +46,20 @@ class AcademyScreen extends ConsumerWidget {
     final l10n = context.l10n;
     return KeyedSubtree(
       key: switchedOnKey,
-      child: AcademyPage(
-        title: AppSection.academy.title(l10n),
-        builder: (context, ref, catalog) {
-          final path = ref.watch(academyPathProvider).asData?.value;
-          if (path == null) {
-            return const Padding(
-              padding: EdgeInsets.all(AppSpacing.xxl),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          return AcademyLevelPathView(catalog: catalog, path: path);
-        },
+      child: AcademyAccountPrompt(
+        child: AcademyPage(
+          title: AppSection.academy.title(l10n),
+          builder: (context, ref, catalog) {
+            final path = ref.watch(academyPathProvider).asData?.value;
+            if (path == null) {
+              return const Padding(
+                padding: EdgeInsets.all(AppSpacing.xxl),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return AcademyLevelPathView(catalog: catalog, path: path);
+          },
+        ),
       ),
     );
   }

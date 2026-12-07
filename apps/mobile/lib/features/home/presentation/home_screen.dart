@@ -171,7 +171,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           now,
                           ref.watch(iqamaOffsetsProvider),
                         ),
-                        onTap: () => context.go(AppRoutes.prayerTimes),
+                        onTap: () => context.push(AppRoutes.prayerTimes),
                       )
                     else if (showPrayer)
                       const _PrayerSetupHero(),
@@ -358,6 +358,7 @@ class _HomeShortcut extends StatelessWidget {
       tone: calm ? MadarTone.calm : MadarTone.warm,
       onTap: () {
         if (route == AppRoutes.dailyReading ||
+            route == AppRoutes.qibla ||
             route == AppRoutes.tasbih ||
             route == AppRoutes.memorize ||
             route.startsWith(AppRoutes.settings)) {
@@ -381,7 +382,7 @@ class _PrayerSetupHero extends StatelessWidget {
     final colors = madarHeroColors(context);
     return MadarHero(
       key: const Key('prayer-setup-hero'),
-      onTap: () => context.go(AppRoutes.prayerTimes),
+      onTap: () => context.push(AppRoutes.prayerTimes),
       child: Row(
         children: [
           MadarBadge(
