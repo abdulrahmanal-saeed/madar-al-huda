@@ -171,15 +171,118 @@ function academyExamBlueprint(PDO $db, string $examId): array
 }
 
 /**
+ * Load only the immutable form referenced by the published blueprint.
+ * The present client accepts single stable option IDs. Compound or explicitly held
+ * questions must not be silently reduced to single choice.
+ */
+function academyExamFixedForm(PDO $db, string $examId, array $blueprint): array
+{
+    $rev = $blueprint['fixedForm'] ?? null;
+    if (!is_int($rev) || $rev < 1) throw new RuntimeException('Invalid fixed form reference');
+    $stmt = $db->prepare('SELECT question_count, pass_mark, pass_total, questions, keys FROM academy_exam_forms WHERE exam_id = ? AND revision = ?');
+    $stmt->execute([$examId, $rev]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) throw new RuntimeException('Published fixed form is missing');
+    $questions = json_decode((string) $row['questions'], true);
+    $keys = json_decode((string) $row['keys'], true);
+    $count = (int) $row['question_count'];
+    $pass = (int) $row['pass_mark'];
+    if (!is_array($questions) || !array_is_list($questions) || !is_array($keys) ||
+        $count < 1 || $count > ACADEMY_EXAM_MAX_ANSWERS || count($questions) !== $count ||
+        count($keys) !== $count || $count !== (int) $blueprint['questionCount'] ||
+        (int) $row['pass_total'] !== $count || $pass < 1 || $pass > $count ||
+        $pass !== (int) $blueprint['passMark']) throw new RuntimeException('Fixed form count or pass mark is inconsistent');
+    $ids = [];
+    foreach ($questions as $q) {
+        $id = $q['id'] ?? '';
+        if (!is_string($id) || preg_match('/^' . preg_quote($examId, '/') . '-Q\d{2,3}$/D', $id) !== 1 || isset($ids[$id])) {
+            throw new RuntimeException('Invalid or repeated fixed form question');
+        }
+        $ids[$id] = true;
+        if (!empty($q['held'])) throw new RuntimeException('Fixed form contains held questions');
+        $type = $q['type'] ?? 'multiple_choice';
+        if (!in_array($type, ['multiple_choice','true_false','scenario','single_choice'], true)) throw new RuntimeException('Fixed form contains an unsupported compound question type');
+        $optionIds = [];
+        foreach ($q['options'] ?? [] as $o) {
+            $oid = $o['id'] ?? null;
+            if (!is_string($oid) || $oid === '' || isset($optionIds[$oid]) || !is_array($o['text'] ?? null) ||
+                empty($o['text']['ar']) || empty($o['text']['en'])) throw new RuntimeException('Invalid fixed form option');
+            $optionIds[$oid] = true;
+        }
+        $k = $keys[$id] ?? null;
+        if (!is_array($k) || !is_string($k['answer'] ?? null) || !isset($optionIds[$k['answer']]) ||
+            count($optionIds) < 2 || empty($q['prompt']['ar']) || empty($q['prompt']['en'])) {
+            throw new RuntimeException('Fixed form is incomplete or has an invalid key');
+        }
+        if (!academyIdValid('lesson', (string) ($q['lessonId'] ?? ''))) throw new RuntimeException('Fixed form has no valid linked lesson');
+        [$level, $track] = academyParts($q['lessonId']);
+        [$examLevel, $examTrack] = academyParts($examId);
+        if ($level !== $examLevel || (academyIdValid('track_exam', $examId) && $track !== $examTrack)) {
+            throw new RuntimeException('Fixed form includes a question outside its scope');
+        }
+    }
+    return ['revision' => $rev, 'questions' => $questions, 'keys' => $keys, 'passMark' => $pass];
+}
+
+/** No source notes, answers, explanation or internal IDs beyond the stable question/option identifiers. */
+function academyExamBuildFixed(PDO $db, string $examId, array $blueprint): array
+{
+    $form = academyExamFixedForm($db, $examId, $blueprint);
+    return ['examId' => $examId, 'examRevision' => (int) academyItem($db, 'exam', $examId)['published_revision'],
+        'questionCount' => count($form['questions']), 'passMark' => $form['passMark'],
+        'questions' => array_map(static function (array $q) use ($form): array {
+            $public = academyPublicQuestion($q, $form['revision']);
+            $public['type'] = ($public['type'] ?? '') === 'single_choice' ? 'multiple_choice' : ($public['type'] ?? 'multiple_choice');
+            return $public;
+        }, $form['questions'])];
+}
+
+/**
+ * Grades the exact complete set shown to the learner. Stale form revisions
+ * require restarting, rather than grading an attempt with a different key.
+ */
+function academyExamGradeFixed(PDO $db, string $examId, array $blueprint, array $answers): array
+{
+    $form = academyExamFixedForm($db, $examId, $blueprint);
+    $questions = array_column($form['questions'], null, 'id');
+    if (count($answers) !== count($questions)) throw new InvalidArgumentException('An attempt must contain the entire fixed form');
+    $seen = $breakdown = $review = [];
+    $breakdown = ['level' => [], 'track' => []];
+    $score = 0;
+    foreach ($answers as $entry) {
+        if (!is_array($entry)) throw new InvalidArgumentException('Invalid fixed form answer');
+        $id = $entry['id'] ?? null;
+        if (!is_string($id) || !isset($questions[$id]) || isset($seen[$id]) || ($entry['revision'] ?? null) !== $form['revision']) {
+            throw new InvalidArgumentException('Unknown, repeated or stale fixed form question; restart the attempt');
+        }
+        $seen[$id] = true;
+        $q = $questions[$id]; $k = $form['keys'][$id];
+        $given = $entry['answer'] ?? null;
+        if ($given !== null && (!is_string($given) || !in_array($given, array_column($q['options'], 'id'), true))) {
+            throw new InvalidArgumentException('Invalid fixed form option');
+        }
+        $correct = $given !== null && $given === $k['answer'];
+        $score += $correct ? 1 : 0;
+        [$level, $track] = academyParts($q['lessonId']);
+        foreach (['level' => $level, 'track' => $track] as $dimension => $value) {
+            $breakdown[$dimension][$value]['correct'] = ($breakdown[$dimension][$value]['correct'] ?? 0) + ($correct ? 1 : 0);
+            $breakdown[$dimension][$value]['total'] = ($breakdown[$dimension][$value]['total'] ?? 0) + 1;
+        }
+        $review[] = ['id' => $id, 'revision' => $form['revision'], 'given' => $given, 'correct' => $correct,
+            'answer' => $k['answer'], 'feedback' => $correct ? ($k['explanation'] ?? null) : ($k['incorrect'] ?? $k['explanation'] ?? null)];
+    }
+    return ['examId' => $examId, 'score' => $score, 'total' => count($questions), 'passMark' => $form['passMark'],
+        'passed' => $score >= $form['passMark'], 'breakdown' => $breakdown, 'review' => $review];
+}
+
+/**
  * One exam attempt: questions without keys, options in a fresh order (ids kept).
  * Never partial: a pool that cannot fill the blueprint is refused.
  */
 function academyExamBuild(PDO $db, string $examId): array
 {
     $blueprint = academyExamBlueprint($db, $examId);
-    // A fixed form read from Drive is answered as written, not drawn from the pool; online delivery of fixed forms
-    // is not built yet, so such an exam is refused rather than replaced by a different set of questions.
-    if (isset($blueprint['fixedForm'])) throw new RuntimeException('This exam uses a fixed form that is not available online yet');
+    if (isset($blueprint['fixedForm'])) return academyExamBuildFixed($db, $examId, $blueprint);
     $pool = academyExamPool($db, $examId);
     $rules = $blueprint['distribution'] ?? [['count' => $blueprint['questionCount']]];
     $chosen = [];
@@ -223,6 +326,7 @@ function academyExamGrade(PDO $db, string $examId, array $answers): array
 {
     $blueprint = academyExamBlueprint($db, $examId);
     if (count($answers) > ACADEMY_EXAM_MAX_ANSWERS) throw new InvalidArgumentException('Too many answers');
+    if (isset($blueprint['fixedForm'])) return academyExamGradeFixed($db, $examId, $blueprint, $answers);
     if (count($answers) !== (int) $blueprint['questionCount']) throw new InvalidArgumentException('An attempt must contain exactly ' . $blueprint['questionCount'] . ' questions');
     $poolIds = array_column(academyExamPool($db, $examId), 'id');
     $seen = [];
