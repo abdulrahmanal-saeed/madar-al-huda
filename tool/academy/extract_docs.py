@@ -755,6 +755,8 @@ def _parse_open_task(lines, lesson_id):
 
 def _parse_compact_matching(lines, lesson_id):
     """Compact matching and study cards, preserving their explicit keys."""
+    if not any(re.match(r"^(?:[LS]\d+\s*—\s*|الوجوه\s*/\s*Fronts$)", raw.strip()) for _, raw in lines):
+        return None
     L = re.escape(lesson_id)
     act = title = None
     items, targets, key, feedback, ev = {}, {}, {}, {}, {}
