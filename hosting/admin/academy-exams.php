@@ -243,17 +243,26 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
                 'originalId' => preg_match('/\boriginal\s+(\S+)/u', $head, $om) === 1 ? $om[1] : null, 'header' => $head !== '' ? $head : null,
                 'optionIds' => []], static fn(mixed $v): bool => $v !== null);
             $field = null;
+            // Compact exam key: answer | linked lesson | evidence ids | bilingual skill.
+            if (preg_match('/^([A-Da-d])\s*\|\s*((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*\|\s*(E\d{2}(?:\s*[,،]\s*E\d{2})*)\s*\|\s*(.+)$/u', $head, $compact) === 1) {
+                $keys[$cur]['answer'] = strtolower($compact[1]);
+                $keys[$cur]['lessonId'] = $compact[2];
+                $keys[$cur]['evidence'] = $compact[3];
+                $keys[$cur]['skill'] = academyExamBi($compact[4]);
+                $field = 'explanation';
+            }
             $section = 'items';
             continue;
         }
-        if (preg_match('/^(?:تغطية الدروس|Coverage)/u', $text) === 1) { $cur = null; $section = 'coverage'; continue; }
+        if (preg_match('/^(?:تغطية الدروس|خريطة التغطية|Coverage)/u', $text) === 1) { $cur = null; $section = 'coverage'; continue; }
         if (preg_match('/مفتاح نسخة العرض|Display-order key/u', $text) === 1) { $cur = null; $section = 'display'; continue; }
         if ($section === 'display' && preg_match_all('/\bQ(\d{2,3})\s+([A-Da-d])\b/u', $text, $dm, PREG_SET_ORDER) > 0) {
             foreach ($dm as $d) $facts['display']["{$examId}-Q{$d[1]}"] = strtolower($d[2]);
             continue;
         }
         if ($section === 'coverage') {
-            if (preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*:\s*([\d٠-٩]+)/u', $text, $cm) === 1) $facts['coverage'][$cm[1]] = axDigits($cm[2]);
+            if (preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*:\s*([\d٠-٩]+)/u', $text, $cm) === 1
+                || preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*—\s*.+?\s*—\s*([\d٠-٩]+)\s*(?:أسئلة|سؤال)/u', $text, $cm) === 1) $facts['coverage'][$cm[1]] = axDigits($cm[2]);
             continue;
         }
         if ($cur === null) continue;
@@ -333,7 +342,7 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         $options = [];
         foreach ($q['options'] as $oid => $o) $options[] = ['id' => (string) $oid, 'text' => $o];
         $questions[] = array_filter(['id' => $id, 'lessonId' => $k['lessonId'] ?? null, 'originalId' => $k['originalId'] ?? null,
-            'held' => $isHeld ?: null, 'prompt' => $q['prompt'], 'options' => $options], static fn(mixed $v): bool => $v !== null);
+            'held' => $isHeld ?: null, 'skill' => $k['skill'] ?? null, 'prompt' => $q['prompt'], 'options' => $options], static fn(mixed $v): bool => $v !== null);
         $keyed[$id] = array_filter(['answer' => $answer, 'answerId' => $k['answerId'] ?? null, 'answerText' => $k['answerText'] ?? null,
             'explanation' => $k['explanation'] ?? null, 'incorrect' => $k['incorrect'] ?? null, 'evidence' => $k['evidence'] ?? null,
             'links' => $k['links'] ?? null], static fn(mixed $v): bool => $v !== null);
