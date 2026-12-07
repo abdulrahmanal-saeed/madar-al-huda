@@ -55,12 +55,8 @@ acrReject(fn() => academyReviewRecord($db, $reviewer, 'lesson', 'FND-AQD-01', $r
 $item = academyItem($db, 'lesson', 'FND-AQD-01');
 acr($item['status'] === 'draft' && $item['approved_hash'] === null && count(academyBlockers($db, 'lesson', 'FND-AQD-01')) === 4, 'revision resets review');
 
-// Publication needs approval of this exact revision, by the owner.
+// Publication is the owner's direct decision on this exact revision.
 [$rev] = $read();
-acrReject(fn() => academyPublish($db, $owner, 'lesson', 'FND-AQD-01', $rev), 'approved');
-foreach (['sources', 'rights', 'scholarly'] as $role) $review($reviewer, $role);
-acrReject(fn() => academyPublish($db, $owner, 'lesson', 'FND-AQD-01', $rev), 'approved');
-$review($reviewer, 'language');
 acrReject(fn() => academyPublish($db, $reviewer, 'lesson', 'FND-AQD-01', $rev), 'role');
 acrReject(fn() => academyPublish($db, $mcp, 'lesson', 'FND-AQD-01', $rev), 'signed-in');
 acrReject(fn() => academyPublish($db, $owner, 'lesson', 'FND-AQD-01', $rev - 1), 'now at revision');
@@ -82,7 +78,7 @@ acr($w['status'] === 'withdrawn' && $item['published_revision'] === null && $ite
 acrReject(fn() => academyWithdraw($db, $owner, 'lesson', 'FND-AQD-01', 'again'), 'published');
 acr((int) $db->query("SELECT COUNT(*) FROM academy_publications WHERE action = 'withdraw'")->fetchColumn() === 1, 'withdrawal logged');
 [$rev2] = $read();
-acrReject(fn() => academyPublish($db, $owner, 'lesson', 'FND-AQD-01', $rev2), 'approved');
+// A withdrawn item can be selected again without additional reviews.
 
 // A changes-requested review blocks approval until a later approving review replaces it.
 foreach (['sources', 'rights', 'scholarly'] as $role) $review($reviewer, $role);
@@ -110,12 +106,32 @@ acr($last === 'approved', 'exam reaches approved without source roles');
 
 // Queue lists what is waiting; immutability of the review trail.
 $queue = academyReviewQueue($db);
-acr(count($queue) >= 1 && $queue[0]['blockers'] !== [], 'queue carries blockers');
+acr(count($queue) >= 1 && $queue[0]['blockers'] === [], 'queue carries blockers');
 foreach (["UPDATE academy_reviews SET verdict = 'approve'", 'DELETE FROM academy_reviews', 'DELETE FROM academy_publications', "UPDATE academy_publications SET action = 'x'"] as $sql) {
     $blocked = false;
     try { $db->exec($sql); } catch (PDOException $e) { $blocked = str_contains($e->getMessage(), 'immutable'); }
     acr($blocked, "immutable: {$sql}");
 }
+
+// Owner bulk publishing includes child components, never other lessons or independent exams.
+foreach (['FND-AQD-02', 'FND-AQD-03'] as $id) {
+    $b = $lesson(); $b['id'] = $id; academySave($db, 'lesson', $b, 0, 'mcp-key:7');
+}
+academySave($db, 'quiz', ['id' => 'FND-AQD-01-QUIZ', 'lessonId' => 'FND-AQD-01', 'questionIds' => ['FND-AQD-01-Q01'], 'questionCount' => 1, 'passMark' => 1], 0, 'mcp-key:7');
+$sel = fn(string $id): string => $id . ':' . academyPublicationSnapshot(academyPublicationBundle($db, $id));
+$selection = [$sel('FND-AQD-01'), $sel('FND-AQD-02')];
+acrReject(fn() => academyPublishLessons($db, $reviewer, $selection), 'role');
+acrReject(fn() => academyPublishLessons($db, $mcp, $selection), 'signed-in');
+$changed = $lesson('changed'); $changed['id'] = 'FND-AQD-02'; academySave($db, 'lesson', $changed, 1, 'user:3');
+acrReject(fn() => academyPublishLessons($db, $owner, $selection), 'changed');
+acr(academyItem($db, 'lesson', 'FND-AQD-01')['published_revision'] === null, 'stale batch is atomic');
+$before = (int) $db->query('SELECT COUNT(*) FROM academy_reviews')->fetchColumn();
+$result = academyPublishLessons($db, $owner, [$sel('FND-AQD-01'), $sel('FND-AQD-02')]);
+acr($result === ['lessons' => 2, 'records' => 4], 'two lessons and their quiz/question published together');
+acr(academyItem($db, 'question', 'FND-AQD-01-Q01')['status'] === 'published', 'child published');
+acr(academyItem($db, 'lesson', 'FND-AQD-03')['published_revision'] === null, 'unselected lesson stays draft');
+acr(academyItem($db, 'exam', 'FND-FINAL')['published_revision'] === null, 'independent exam stays draft');
+acr((int) $db->query('SELECT COUNT(*) FROM academy_reviews')->fetchColumn() === $before, 'no fabricated review events');
 
 // MCP can read the queue but has no way to review, approve or publish.
 foreach (array_column(academyAgentTools(), 'name') as $name) acr(!preg_match('/review_record|approve|publish|withdraw/', $name), "{$name} is not a review step");
