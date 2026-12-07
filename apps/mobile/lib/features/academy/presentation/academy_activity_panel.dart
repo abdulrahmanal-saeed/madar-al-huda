@@ -161,6 +161,7 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
                 targets,
                 outcome,
               ),
+              AcademyActivityMode.choice => _choiceView(context, outcome),
               AcademyActivityMode.order => _orderView(context, outcome),
               AcademyActivityMode.write => _writeView(context, private: false),
               AcademyActivityMode.reflect => _writeView(context, private: true),
@@ -285,6 +286,66 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
                   if (v != null) _assign(item.id, v);
                 },
               ),
+              if (outcome != null)
+                _ItemFeedback(
+                  right: outcome.perItem[item.id] ?? false,
+                  text: _feedback(activity, item.id, outcome, lang),
+                ),
+            ],
+          ),
+        ),
+      Wrap(
+        spacing: AppSpacing.sm,
+        children: [
+          FilledButton(
+            key: AcademyActivityCard.checkKey(activity.id),
+            onPressed: _check,
+            child: Text(_string('check', l10n.academyActivityCheck)),
+          ),
+          if (outcome != null && outcome.correct < outcome.total)
+            TextButton(
+              onPressed: () => setState(() {
+                _answers.clear();
+                _outcome = null;
+              }),
+              child: Text(_string('retry', l10n.academyActivityRetry)),
+            ),
+        ],
+      ),
+      ..._resultLine(context, outcome),
+    ];
+  }
+
+  List<Widget> _choiceView(
+    BuildContext context,
+    AcademyActivityOutcome? outcome,
+  ) {
+    final l10n = context.l10n;
+    final activity = widget.activity;
+    final lang = l10n.localeName;
+    return [
+      for (final item in activity.items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item.text.forLanguage(lang) ?? item.id),
+              const SizedBox(height: AppSpacing.xs),
+              for (final option in activity.itemOptions[item.id]!)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: ChoiceChip(
+                    key: ValueKey(
+                      'academy-choice-${activity.id}-${item.id}-${option.id}',
+                    ),
+                    label: Text(option.text.forLanguage(lang) ?? option.id),
+                    selected: _answers[item.id] == option.id,
+                    onSelected: (selected) {
+                      if (selected) _assign(item.id, option.id);
+                    },
+                  ),
+                ),
               if (outcome != null)
                 _ItemFeedback(
                   right: outcome.perItem[item.id] ?? false,

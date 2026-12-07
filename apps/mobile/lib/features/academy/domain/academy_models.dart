@@ -634,6 +634,7 @@ final class AcademyActivity {
     this.objective,
     this.isPrivate = false,
     this.strings = const {},
+    this.itemOptions = const {},
   });
   final String id;
   final int revision;
@@ -649,6 +650,9 @@ final class AcademyActivity {
   final AcademyText? instructions;
   final List<AcademyOption> items;
   final List<AcademyOption> categories;
+
+  /// Explicit choices for each item in a mixed or scenario activity.
+  final Map<String, List<AcademyOption>> itemOptions;
 
   /// Item id to the target ids that are right for it.
   final Map<String, List<String>> key;
@@ -700,6 +704,12 @@ final class AcademyActivity {
       instructions: AcademyText.parse(raw['instructions']),
       items: options(raw['items']),
       categories: options(raw['categories']),
+      itemOptions: {
+        if (raw['items'] case final List<Object?> items)
+          for (final item in items)
+            if (item is Map && item['id'] is String && item['options'] is List)
+              item['id'] as String: options(item['options']),
+      },
       key: key,
       feedback: feedback,
       title: AcademyText.parse(raw['title']),

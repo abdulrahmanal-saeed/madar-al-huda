@@ -188,6 +188,62 @@ void main() {
     });
   });
 
+  group('per-item choices', () {
+    Map<String, Object?> raw() => {
+      ..._raw(type: 'scenario'),
+      'items': [
+        {
+          'id': 'I01',
+          'text': 'First',
+          'options': [
+            {'id': 'A', 'text': 'Alpha'},
+            {'id': 'B', 'text': 'Beta'},
+          ],
+        },
+        {
+          'id': 'I02',
+          'text': 'Second',
+          'options': [
+            {'id': 'X', 'text': 'Ex'},
+            {'id': 'Y', 'text': 'Why'},
+          ],
+        },
+      ],
+      'key': {
+        'I01': ['A'],
+        'I02': ['Y'],
+      },
+    };
+
+    test('each item uses its own explicit choices and key', () {
+      final a = AcademyActivity.parse(raw())!;
+      expect(academyActivityMode(a), AcademyActivityMode.choice);
+      expect(a.itemOptions['I01']!.map((o) => o.id), ['A', 'B']);
+      expect(a.itemOptions['I02']!.map((o) => o.id), ['X', 'Y']);
+      expect(academyActivityCheck(a, {'I01': 'A', 'I02': 'Y'}).correct, 2);
+      expect(academyActivityCheck(a, {'I01': 'A', 'I02': 'A'}).correct, 1);
+      expect(academyActivityCheck(a, {'I01': 'A'}).correct, 1);
+    });
+
+    test('an invalid or missing item key never enables grading', () {
+      final a = AcademyActivity.parse({
+        ...raw(),
+        'key': {
+          'I01': ['A'],
+          'I02': ['B'],
+        },
+      })!;
+      expect(academyActivityMode(a), AcademyActivityMode.study);
+      final missing = AcademyActivity.parse({
+        ...raw(),
+        'key': {
+          'I01': ['A'],
+        },
+      })!;
+      expect(academyActivityMode(missing), AcademyActivityMode.study);
+    });
+  });
+
   group('ordering, short answers and reflections', () {
     AcademyActivity ordering(Map<String, Object?> key) =>
         AcademyActivity.parse({
