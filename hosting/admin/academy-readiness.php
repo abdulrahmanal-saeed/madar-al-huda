@@ -57,7 +57,7 @@ function academyLessonCompleteness(PDO $db, ?string $level = null): array
         $l['missing'] = array_values(array_filter(ACADEMY_COMPONENTS, static fn (string $c): bool => $l['have'][$c] === 0));
         $l['media'] = ['ready' => $media[$id]['ready'] ?? 0, 'missing' => $media[$id]['missing'] ?? 0];
         $l['unresolvedLinks'] = $links[$id] ?? 0;
-        $l['blockers'] = in_array($l['status'], ['approved', 'published'], true) ? 0 : count(academyBlockers($db, 'lesson', $id));
+        $l['blockers'] = 0;
     }
     return $lessons;
 }
@@ -137,10 +137,10 @@ function academyReadinessReport(PDO $db): array
     if (($media['missing'] ?? 0) > 0) $next[] = ($media['missing']) . ' media slot(s) have no file';
     if ($validation['unresolvedLinks'] > 0) $next[] = $validation['unresolvedLinks'] . ' link(s) wait for a person to resolve them';
     if (!$validation['ok']) $next[] = $validation['problemCount'] . ' referential problem(s); see academy_validate_relationships';
-    $next[] = 'named reviewers must review every lesson revision (sources, rights, scholarly, language) before anything can be approved';
+    $next[] = 'The owner can publish selected lesson bundles directly from the dashboard.';
     return ['levels' => $levels, 'missingComponents' => $missing, 'media' => $media + ['ready' => 0, 'missing' => 0],
         'itemsByKind' => academyCounts($db), 'referentialProblems' => $validation['problemCount'], 'unresolvedLinks' => $validation['unresolvedLinks'],
-        'humanReview' => ['lessonsAwaitingReview' => count(array_filter($lessons, static fn (array $l): bool => !in_array($l['status'], ['approved', 'published'], true)))],
+        'humanReview' => ['lessonsAwaitingReview' => count(array_filter($lessons, static fn (array $l): bool => $l['status'] !== 'published'))],
         'nextSteps' => $next,
-        'disclaimer' => 'Complete means every expected component exists as a draft. It does not mean correct, reviewed, approved or publishable.'];
+        'disclaimer' => 'Complete means every expected component exists as a draft. The owner decides whether to publish; no separate approval stages are required.'];
 }
