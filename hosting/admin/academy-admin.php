@@ -64,16 +64,6 @@ function academyAdminImportCommit(PDO $db, array $user): string
     return "حُفظت مسودات الأكاديمية: جديد {$done['created']}، محدّث {$done['updated']}، دون تغيير {$done['unchanged']}، محجوز {$done['quarantined']}. لم يُعتمد أو يُنشر شيء.";
 }
 
-function academyAdminReview(PDO $db, array $user): string
-{
-    academyMigrate($db);
-    $revision = filter_var(academyPost('revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($revision === false) throw new InvalidArgumentException('رقم النسخة غير صالح.');
-    $result = academyReviewRecord($db, $user, academyPost('kind'), academyPost('id'), $revision, academyPost('hash'),
-        academyPost('role'), academyPost('verdict'), academyPost('reviewer_name'), academyPost('qualification'), academyPost('note'));
-    return 'سُجّلت المراجعة. الحالة الآن: ' . academyStatusLabel($result['status']) . ($result['blockers'] ? ' — ما زال ينقص: ' . implode('، ', $result['blockers']) : '');
-}
-
 function academyAdminPublish(PDO $db, array $user): string
 {
     academyMigrate($db);
@@ -161,7 +151,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                     'allowUpdate' => academyPost('allow_update') === 'yes', 'allowMedia' => academyPost('allow_media') === 'yes',
                     'allowMediaSelect' => academyPost('allow_media_select') === 'yes', 'allowExams' => academyPost('allow_exams') === 'yes',
                     'maxLessons' => (int) academyPost('max_lessons'), 'days' => (int) academyPost('days')]);
-                return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا يعتمد ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
+                return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
             })(),
             'academy_grant_revoke' => (static function () use ($db, $user): string {
                 academyGrantRevoke($db, $user, academyPost('grant_id'));
