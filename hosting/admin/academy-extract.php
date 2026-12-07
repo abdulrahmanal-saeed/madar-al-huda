@@ -160,10 +160,18 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
             continue;
         }
         if (str_starts_with($style, 'HEADING')) { $ci = -1; continue; }
+        // The closing review-schedule note belongs to the deck, not to the last card.
+        if (preg_match('/^(?:مواعيد المراجعة|جدول المراجعة|Review schedule)\s*:/u', $text) === 1) { $ci = -1; continue; }
         if ($ci < 0 || $style === 'TITLE') continue;
         $m = axM('/^(الوجه|وجه|الأمام|أمام|Front|الظهر|ظهر|الخلف|خلف|Back|س|ج|Q|A)\s*:\s*(.*)$/', $text);
         if ($m !== null) {
-            $cards[$ci]['side'][in_array($m[1], ACADEMY_X_FRONT, true) ? 'front' : 'back'] = axLocal($m[2]);
+            $sideText = $m[2];
+            if (preg_match("/\\s*•\\s*({$L}-E\\d{2}(?:\\s*[،,]\\s*{$L}-E\\d{2})*)\\.?\\s*$/u", $sideText, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                preg_match_all("/{$L}-E\\d{2}/u", $tail[1][0], $e);
+                $cards[$ci]['evidence'] = array_values(array_unique(array_merge($cards[$ci]['evidence'], $e[0])));
+                $sideText = substr($sideText, 0, $tail[0][1]);
+            }
+            $cards[$ci]['side'][in_array($m[1], ACADEMY_X_FRONT, true) ? 'front' : 'back'] = axLocal($sideText);
             continue;
         }
         $m = axM('/^(?:المهارة|مهارة|Skill)\s*:\s*(.*)$/', $text);
@@ -526,7 +534,7 @@ function axBi(string $text): array
 
 function axStripLabels(array $side): array
 {
-    $side['ar'] = axStrip(preg_replace('/^(?:صواب|عند الخطأ|إذا أصاب [A-Z]\d+|إذا أخطأ [A-Z]\d+):\s*/u', '', $side['ar'], 1));
+    $side['ar'] = axStrip(preg_replace('/^(?:صواب|صحيح|عند الخطأ|إذا أصاب [A-Z]\d+|إذا أخطأ [A-Z]\d+):\s*/u', '', $side['ar'], 1));
     $side['en'] = axStrip(preg_replace('/^(?:Correct|Recheck|Locate|Try again)[^:]*:\s*/u', '', $side['en'], 1));
     return $side;
 }
@@ -537,7 +545,7 @@ function academyParseActivity(array $lines, string $lessonId): array
     $L = axQ($lessonId);
     $act = null;
     $unparsed = $problems = $items = $instructions = $completion = [];
-    $cats = $key = $fb = $ev = [];
+    $cats = $key = $fb = $ev = $catHints = [];
     $curItem = null;
     $section = '';
     $delivery = $strings = $fullKey = $pre = [];
@@ -563,7 +571,9 @@ function academyParseActivity(array $lines, string $lessonId): array
                         }
                     }
                 }
-                if (preg_match('/^(?:O|OBJ)\d+(?:\s*[\/،,]\s*(?:O|OBJ)\d+)*$/u', $label) === 1) {
+                if (($ob = axM('/^(?:هدف التدريب|الهدف|هدف)\s*:\s*(.*)$/', $label)) !== null) {
+                    $act['objective'] = axBi($ob[1]);
+                } elseif (preg_match('/^(?:O|OBJ)\d+(?:\s*[\/،,]\s*(?:O|OBJ)\d+)*$/u', $label) === 1) {
                     preg_match_all('/(?:OBJ|O)\d+/u', $label, $o);
                     $act['objectives'] = $o[0];
                 } elseif (preg_match('/\d+\s*(?:دقائق|دقيقة|minutes?)|دقيقتان|minutes/u', $label) === 1) {
@@ -575,9 +585,14 @@ function academyParseActivity(array $lines, string $lessonId): array
         if ($act === null) continue;
         if (str_starts_with($style, 'HEADING')) {
             if (preg_match('/مفتاح|Key|key/u', $text) === 1) $section = 'key';
-            elseif (preg_match('/فئات|Categories/u', $text) === 1) $section = 'cats';
+            elseif (preg_match('/فئات|Categories|الأفرع|أفرع|Branch/u', $text) === 1) $section = 'cats';
+            elseif (preg_match('/^(?:الإتمام|Completion)/u', $text) === 1) $section = 'completion';
             elseif (preg_match('/التشغيل|Delivery/u', $text) === 1) $section = 'delivery';
             else $section = 'body';
+            continue;
+        }
+        if ($section === 'completion') {
+            $completion[] = $text;
             continue;
         }
         if ($section === 'delivery') {
@@ -648,6 +663,24 @@ function academyParseActivity(array $lines, string $lessonId): array
             $fb[$ff[2]][$ff[1] === 'أصاب' ? 'correct' : 'incorrect'] = axBi($ff[3]);
             continue;
         }
+        if (($kp = axM('/^([A-Z]\d+)\s*→\s*([A-Z]+\d*)\.\s+((?:صحيح|صواب)\s*:.*)$/', $text)) !== null) {
+            $key[$kp[1]][] = $kp[2];
+            $curItem = $kp[1];
+            $rest = $kp[3];
+            if (preg_match("/\\s*•\\s*((?:{$L}-)?E\\d{2}(?:\\s*[،,]\\s*(?:{$L}-)?E\\d{2})*)\\.?\\s*$/u", $rest, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                preg_match_all('/E(\d{2})/u', $tail[1][0], $en);
+                $ev[$curItem] = array_map(static fn(string $n): string => "{$lessonId}-E{$n}", $en[1]);
+                $rest = substr($rest, 0, $tail[0][1]);
+            }
+            [$right, $wrong] = array_pad(preg_split('/\s+(?=عند الخطأ\s*:)/u', $rest, 2), 2, '');
+            $pair = static function (string $s, string $enLabel): array {
+                $parts = preg_split('/\s+\/\s+(?=' . $enLabel . '\s*:)/u', $s, 2);
+                return count($parts) === 2 ? ['ar' => axStrip($parts[0]), 'en' => axStrip($parts[1])] : axBi($s);
+            };
+            $fb[$curItem]['correct'] = axStripLabels($pair($right, 'Correct'));
+            if ($wrong !== '') $fb[$curItem]['incorrect'] = axStripLabels($pair($wrong, '(?:Try again|Recheck|Locate)'));
+            continue;
+        }
         if (($kf = axM('/^([A-Z]\d+)\s*→\s*([A-Z]+\d*)\s*•\s*((?:صواب|Correct)\s*:.*)$/', $text)) !== null) {
             $key[$kf[1]][] = $kf[2];
             $curItem = $kf[1];
@@ -676,6 +709,17 @@ function academyParseActivity(array $lines, string $lessonId): array
         if (($ib = axM("/^{$L}-A\\d{2}-(I\\d{2})$/", $text)) !== null) {
             $curItem = $ib[1];
             $items[] = ['id' => $curItem, '_lines' => []];
+            continue;
+        }
+        if (($cb = axM('/^([A-Z]{1,2}\d+)\s+(?![•→=])(.+)$/', $text)) !== null && in_array($section, ['cats', 'body'], true) && preg_match('/^[A-Z]{1,2}\d+\s*•/u', $text) !== 1) {
+            if ($section === 'cats') {
+                $bits = preg_split('/\s+•\s+/u', $cb[2], 2);
+                $cats[$cb[1]] = axBi($bits[0]);
+                if (isset($bits[1])) $catHints[$cb[1]] = axBi($bits[1]);
+            } else {
+                $items[] = ['id' => $cb[1], 'text' => axBi($cb[2]), '_lines' => []];
+                $curItem = $cb[1];
+            }
             continue;
         }
         if (($it = axM('/^([A-Z]{1,2}\d+)\s*•\s*(.*)$/', $text)) !== null && $section === 'cats') {
@@ -727,7 +771,7 @@ function academyParseActivity(array $lines, string $lessonId): array
     $act['items'] = $items;
     if ($cats !== []) {
         $act['categories'] = [];
-        foreach ($cats as $k => $v) $act['categories'][] = ['id' => (string) $k, 'text' => $v];
+        foreach ($cats as $k => $v) $act['categories'][] = ['id' => (string) $k, 'text' => $v] + (isset($catHints[$k]) ? ['hint' => $catHints[$k]] : []);
     }
     $act['key'] = $key;
     foreach ($ev as $k => $v) $act['itemEvidence'][$k] = $v;
@@ -906,7 +950,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
 const ACADEMY_X_REVIEW_FIELDS = [
     ['العنوان', 'titleAr', false], ['English title', 'titleEn', false], ['الوصف', 'descriptionAr', false],
     ['Description', 'descriptionEn', false], ['الهدف المعتمد|الهدف', 'objective', true],
-    ['مؤشرات الفهم', 'indicators', true], ['المدة', 'duration', false],
+    ['مؤشرات الفهم|المؤشرات', 'indicators', true], ['المدة', 'duration', false], ['وصف', 'description', true],
 ];
 
 /**
@@ -927,7 +971,8 @@ function academyParseReviewLog(array $lines, string $lessonId): array
         $text = axStrip($text);
         if ($text === '' || $style === 'TITLE') continue;
         if (str_starts_with($style, 'HEADING')) {
-            if (preg_match('/مواد|assets/iu', $text) === 1) $section = 'assets';
+            if (preg_match('/مواد|assets|فهرس|ملفات/iu', $text) === 1) $section = 'assets';
+            elseif (preg_match('/زمن التعلم|Timing/u', $text) === 1) $section = 'recording';
             elseif (preg_match('/التسجيل|Recording/u', $text) === 1) $section = 'recording';
             elseif (preg_match('/سجل المراجعة|Review record|المراجعة/u', $text) === 1) $section = 'review';
             else $section = 'meta';
@@ -937,12 +982,13 @@ function academyParseReviewLog(array $lines, string $lessonId): array
         if ($head !== null && !isset($card['version'])) {
             $parts = array_map('axStrip', explode('•', $head[1]));
             if (preg_match('/^v[\d.]+$/u', $parts[0]) === 1) $card['version'] = $parts[0];
+            elseif (preg_match('/^الإصدار\s*([\d.]+)$/u', $parts[0], $vm) === 1) $card['version'] = 'v' . $vm[1];
             if (count($parts) > 1) $card['status'] = $parts[count($parts) - 1];
             continue;
         }
         if ($section === 'assets') {
             if (preg_match('/https:\/\/docs\.google\.com\/[a-z]+\/d\/([A-Za-z0-9_-]+)/u', $text, $u, PREG_OFFSET_CAPTURE) === 1) {
-                $assets[] = ['label' => axStrip(substr($text, 0, $u[0][1])), 'fileId' => $u[1][0]];
+                $assets[] = ['label' => rtrim(axStrip(substr($text, 0, $u[0][1])), ' <'), 'fileId' => $u[1][0]];
             } else {
                 $problems[] = 'asset line without a document link: ' . mb_substr($text, 0, 80);
             }
@@ -959,6 +1005,31 @@ function academyParseReviewLog(array $lines, string $lessonId): array
             }
         }
         if ($placed) continue;
+        if (preg_match('/([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المسار\s*و\s*([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المستوى\.?/u', $text, $o, PREG_OFFSET_CAPTURE) === 1) {
+            [$arPart, $enPart] = array_pad(explode(' | ', $text, 2), 2, '');
+            $card['trackOrder'] = axDigits($o[1][0]);
+            $card['trackSize'] = axDigits($o[2][0]);
+            $card['levelOrder'] = axDigits($o[3][0]);
+            $card['levelSize'] = axDigits($o[4][0]);
+            $bits = array_values(array_filter(array_map('axStrip', explode('•', substr($text, 0, $o[0][1]))), static fn(string $x): bool => $x !== ''));
+            foreach (['level', 'track', 'unit'] as $i => $name) if (isset($bits[$i])) $card[$name] = ['ar' => $bits[$i]];
+            $after = axStrip(substr($arPart, $o[0][1] + strlen($o[0][0])));
+            if ($after !== '') {
+                $card['prerequisitesText'] = $after;
+                preg_match_all('/' . ACADEMY_X_ID . '/u', $after, $ids);
+                $card['prerequisites'] = $ids[0];
+            }
+            if (axStrip($enPart) !== '') $card['placementEn'] = axStrip($enPart);
+            continue;
+        }
+        // Compact card: a placement line "… • ٢ من ١٠ في المسار و٢ من ٨٠ في المستوى. …" (handled above), then the title.
+        // Compact card: the first other line "عنوان | Title" is the title.
+        if (!isset($card['titleAr']) && !isset($card['title']) && str_contains($text, ' | ') && preg_match('/[\x{0600}-\x{06FF}]/u', $text) === 1) {
+            [$ar, $en] = explode(' | ', $text, 2);
+            $card['titleAr'] = axStrip($ar);
+            $card['titleEn'] = axStrip($en);
+            continue;
+        }
         if (preg_match('/الترتيب\s*:\s*([\d٠-٩]+)\s*من\s*([\d٠-٩]+)[^،.]*(?:،\s*و?([\d٠-٩]+)\s*من\s*([\d٠-٩]+))?/u', $text, $o, PREG_OFFSET_CAPTURE) === 1) {
             $card['trackOrder'] = axDigits($o[1][0]);
             $card['trackSize'] = axDigits($o[2][0]);
@@ -978,7 +1049,8 @@ function academyParseReviewLog(array $lines, string $lessonId): array
         $problems[] = 'line not placed: ' . mb_substr($text, 0, 80);
     }
     $title = ['ar' => $card['titleAr'] ?? '', 'en' => $card['titleEn'] ?? ''];
-    $description = ['ar' => $card['descriptionAr'] ?? '', 'en' => $card['descriptionEn'] ?? ''];
+    $description = isset($card['description']) && is_array($card['description'])
+        ? $card['description'] : ['ar' => $card['descriptionAr'] ?? '', 'en' => $card['descriptionEn'] ?? ''];
     unset($card['titleAr'], $card['titleEn'], $card['descriptionAr'], $card['descriptionEn']);
     $card['title'] = $title;
     $card['description'] = $description;
