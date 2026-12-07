@@ -382,8 +382,107 @@ function axFlashcardsLabeled(array $lines, string $lessonId): array
 
 // ---------- quiz ----------
 
+/** Compact Foundation quizzes with letter/word codes, explicit keys and a header pass mark. */
+function axCompactQuiz(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $detected = false;
+    foreach ($lines as [, $t]) {
+        if (preg_match('/^المفتاح\s+[A-Z][A-Z0-9_]*\.\s*/u', $t) === 1 || preg_match('/^[A-Z][A-Z0-9_]*\s+✓\s*/u', $t) === 1) {
+            if (preg_match('/^المفتاح\s+(?:O\d{2}|T|F)\./u', $t) !== 1) $detected = true;
+        }
+    }
+    if (!$detected) return null;
+    // Do not steal established layouts that have explicit type metadata or English key labels.
+    foreach ($lines as [, $t]) if (preg_match("/^{$L}-Q\\d{2}\\s*•\\s*(?:multiple_choice|true_false|scenario|matching|ordering|short_answer)\\b/u", $t) === 1) return null;
+    $questions = $problems = [];
+    $pass = $total = null;
+    $i = -1;
+    $refs = static function (string $s) use ($lessonId): array {
+        preg_match_all('/\bE\d{2}\b/u', $s, $m);
+        return array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $m[0])));
+    };
+    foreach ($lines as [$style, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '' || $style === 'TITLE') continue;
+        if ($i < 0 && preg_match('/(?:النجاح(?: المقترح)?\s*([\d٠-٩]+)\s*(?:\/|من)\s*([\d٠-٩]+)|([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\s*للنجاح)/u', $text, $m) === 1) {
+            $pass = axDigits($m[1] !== '' ? $m[1] : $m[3]);
+            $total = axDigits($m[2] !== '' ? $m[2] : $m[4]);
+            continue;
+        }
+        if (($h = axM("/^(?:{$L}-)?(Q\\d{2})\\s*•\\s*(.*)$/u", $text)) !== null) {
+            $parts = array_map('axStrip', explode(' • ', $h[2]));
+            $q = ['id' => "{$lessonId}-{$h[1]}", 'type' => 'multiple_choice', 'options' => [], 'feedback' => [], 'evidence' => $refs($h[2])];
+            if (preg_match('/^(?:OBJ|O)\d+$/u', $parts[0]) === 1) {
+                $q['objective'] = array_shift($parts);
+                if ($parts !== [] && preg_match('/^E\d{2}(?:\s*[,،\/]\s*E\d{2})*$/u', end($parts)) === 1) array_pop($parts);
+            }
+            if ($parts !== []) $q['skill'] = axLocal(array_shift($parts));
+            if ($parts !== [] && in_array($parts[0], ['سهل', 'متوسط', 'صعب'], true)) $q['difficultyLabel'] = array_shift($parts);
+            foreach ($parts as $part) if (preg_match('/^الدرس(?:\/المسار)?(?:\/النهائي)?$/u', $part) === 1) {
+                $q['eligibleFor'] = [];
+                foreach (explode('/', $part) as $use) $q['eligibleFor'][] = ['الدرس' => 'lesson_quiz', 'المسار' => 'course_exam', 'النهائي' => 'final_exam'][$use];
+            }
+            $questions[] = $q;
+            $i++;
+            continue;
+        }
+        if ($i < 0) continue;
+        $q = &$questions[$i];
+        if (preg_match('/^معرف(?:ات| كل)/u', $text) === 1 && isset($q['answer'])) { unset($q); continue; }
+        $key = axM('/^المفتاح\s+([A-Z][A-Z0-9_]*)\.\s*(.*)$/u', $text) ?? axM('/^([A-Z][A-Z0-9_]*)\s+✓\s*(.*)$/u', $text);
+        if ($key !== null) {
+            if (isset($q['answer'])) $problems[] = "{$q['id']}: repeated key";
+            $q['answer'] = $key[1];
+            $body = $key[2];
+            if (preg_match('/\s*•\s*(E\d{2}(?:\s*[,،\/]\s*E\d{2})*)\.?$/u', $body, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                $q['evidence'] = array_values(array_unique(array_merge($q['evidence'], $refs($tail[1][0]))));
+                $body = substr($body, 0, $tail[0][1]);
+            }
+            $fb = axLocal($body);
+            $fb['en'] = preg_replace('/^(?:Key\s+)?' . preg_quote($key[1], '/') . '\.\s*/u', '', $fb['en']);
+            $q['feedback']['correct'] = $fb;
+            unset($q);
+            continue;
+        }
+        if (!isset($q['prompt'])) {
+            $q['prompt'] = axLocal($text);
+            unset($q);
+            continue;
+        }
+        $opts = [];
+        if (($one = axM('/^([A-Z][A-Z0-9_]*)\s*•\s*(.*)$/u', $text)) !== null) {
+            $opts[] = ['id' => $one[1], 'text' => axLocal($one[2])];
+        } else {
+            foreach (preg_split('/\s+[•·]\s+/u', $text) ?: [] as $part) {
+                $o = axM('/^([A-Z][A-Z0-9_]*)\s+(.+)$/u', $part);
+                if ($o === null || !str_contains($o[2], ' / ')) { $opts = []; break; }
+                $opts[] = ['id' => $o[1], 'text' => axLocal($o[2])];
+            }
+        }
+        if ($opts !== [] && !isset($q['answer'])) $q['options'] = array_merge($q['options'], $opts);
+        else $problems[] = "{$q['id']}: unplaced line: " . mb_substr($text, 0, 80);
+        unset($q);
+    }
+    foreach ($questions as $q) {
+        $ids = array_column($q['options'], 'id');
+        if (count($ids) < 2 || count(array_unique($ids)) !== count($ids)) $problems[] = "{$q['id']}: missing or duplicate options";
+        if (!isset($q['answer']) || !in_array($q['answer'], $ids, true)) $problems[] = "{$q['id']}: missing or invalid answer";
+        foreach (array_merge([$q['prompt'] ?? [], $q['feedback']['correct'] ?? []], array_column($q['options'], 'text')) as $bi) {
+            if (empty($bi['ar']) || empty($bi['en'])) $problems[] = "{$q['id']}: missing bilingual text";
+        }
+    }
+    if ($pass === null || $total !== count($questions) || $pass < 1 || $pass > $total) $problems[] = 'compact quiz header count or pass mark does not agree with the extracted questions';
+    if ($questions === []) $problems[] = 'no questions were recognised in the compact quiz';
+    $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'), 'questionCount' => count($questions)];
+    if ($pass !== null) $quiz['passMark'] = $pass;
+    return [$quiz, $questions, array_merge($problems, axDuplicates(array_column($questions, 'id'), 'question id appears more than once'))];
+}
+
 function academyParseQuiz(array $lines, string $lessonId): array
 {
+    $compact = axCompactQuiz($lines, $lessonId);
+    if ($compact !== null) return $compact;
     $L = axQ($lessonId);
     foreach ($lines as [, $t]) {
         if (axM("/^(?:{$L}-)?Q\\d{2}\\s*[|•]\\s*O(?:BJ)?\\d+\\b/", $t) !== null) return axQuizWords($lines, $lessonId);

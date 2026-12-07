@@ -527,6 +527,38 @@ class ProductionLayouts2026(unittest.TestCase):
         self.assertEqual(len(self.case("review log empty")["expected"]["problems"]), 5)
 
 
+class CompactQuizRegression(unittest.TestCase):
+    def test_letter_ids_and_inline_feedback(self):
+        l = "FND-AQD-04"
+        n = "NORMAL_TEXT"
+        rows = [(n, "النجاح ١ من ١"),
+                (n, l + "-Q01 • فهم | Understanding • سهل • الدرس/المسار"),
+                (n, "سؤال؟ | Question?"), (n, "A • أ | A"), (n, "B • ب | B"),
+                (n, "المفتاح B. شرح. | Key B. Explanation. • E01، E02")]
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(qs[0]["answer"], "B")
+        self.assertEqual(qs[0]["eligibleFor"], ["lesson_quiz", "course_exam"])
+        self.assertEqual(qs[0]["feedback"]["correct"]["en"], "Explanation.")
+        self.assertEqual(qs[0]["evidence"], [l + "-E01", l + "-E02"])
+
+    def test_compact_word_codes(self):
+        for sep, key, header in [(" • ", "المفتاح TWO. شرح. / Explanation.", "النجاح المقترح ١/١"),
+                                 (" · ", "TWO ✓ شرح. / Explanation.", "١/١ للنجاح المقترح")]:
+            l = "FND-AQD-05"
+            n = "NORMAL_TEXT"
+            rows = [(n, header), (n, "Q01 • O1 • فهم / Understanding • E01"),
+                    (n, "سؤال؟ / Question?"), (n, "ONE أ / One" + sep + "TWO ب / Two"),
+                    (n, key)]
+            quiz, qs, problems = x.parse_quiz(rows, l)
+            self.assertEqual(problems, [])
+            self.assertEqual(qs[0]["answer"], "TWO")
+            self.assertEqual(qs[0]["options"][1]["text"]["en"], "Two")
+            self.assertEqual(quiz["questionCount"], 1)
+            self.assertTrue(x.parse_quiz(rows[:-1], l)[2])
+
+
 class SplitLayoutRegression(unittest.TestCase):
     def test_split_question_heading(self):
         l = "FND-AQD-02"
