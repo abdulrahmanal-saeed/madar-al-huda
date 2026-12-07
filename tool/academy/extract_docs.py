@@ -881,8 +881,134 @@ def _parse_inline_word_quiz(lines, lesson_id):
     return quiz, questions, problems
 
 
+def _parse_numbered_quiz(lines, lesson_id):
+    """Numbered options and separate prompts; validate the explicit aggregate key."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    if not any(re.match(r"^key=O\d{2}(?:\.|$)", t) for t in source) or not any(re.match(r"^O\d{2}:?\s+.+\s+/\s+.+$", t) for t in source):
+        return None
+    questions, problems, intro = [], [], []
+    cur = pass_mark = total = aggregate = closing = None
+
+    def pair(t):
+        p = t.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 and all(x.strip() for x in p) else None
+
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return
+        iid = cur["id"]
+        ids = [o["id"] for o in cur["options"]]
+        if len(ids) < 2 or len(set(ids)) != len(ids) or cur.get("answer", "") not in ids:
+            problems.append(f"{iid}: missing or invalid answer/options")
+        for bi in [cur.get("prompt", {}), cur["feedback"].get("correct", {}), cur["feedback"].get("incorrect", {}), *[o["text"] for o in cur["options"]]]:
+            if not bi.get("ar") or not bi.get("en"):
+                problems.append(f"{iid}: missing bilingual text")
+        if not cur["evidence"]:
+            problems.append(f"{iid}: missing evidence")
+        questions.append(cur)
+        cur = None
+
+    def refs(t):
+        return list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", t)))
+
+    for t in source:
+        m = re.match(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*(.+)$", t)
+        if m:
+            finish()
+            cur = {"id": m[1], "objective": m[2], "sourceHeading": t, "type": "multiple_choice", "options": [], "feedback": {}, "evidence": [], "sourceText": [t]}
+            continue
+        if re.match(r"^(?:مراجعة المفاتيح|المفاتيح):", t):
+            finish()
+            closing, aggregate = t, {}
+            for qid, opt in re.findall(r"\b(Q\d{2})\s+(O\d{2})\b", t):
+                qid = f"{lesson_id}-{qid}"
+                if qid in aggregate:
+                    problems.append("duplicate aggregate quiz key")
+                aggregate[qid] = opt
+            continue
+        if cur is None:
+            if questions:
+                problems.append("unplaced quiz line: " + t[:80])
+                continue
+            intro.append(t)
+            m = re.search(r"النجاح\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)", t)
+            if m:
+                if pass_mark is not None:
+                    problems.append("duplicate pass mark")
+                pass_mark, total = int(m[1].translate(DIGITS)), int(m[2].translate(DIGITS))
+            continue
+        cur["sourceText"].append(t)
+        iid = cur["id"]
+        m = re.match(r"^(O\d{2}):?\s+(.+)$", t)
+        if m and "answer" not in cur:
+            p = pair(m[2])
+            if p is None:
+                problems.append(f"{iid}: invalid bilingual option")
+            else:
+                cur["options"].append({"id": m[1], "text": p})
+            continue
+        m = re.match(r"^key=(O\d{2})(?:\.\s*صحيح:\s*(.*?)\s*Correct:\s*(.+))?$", t)
+        if m:
+            if "answer" in cur:
+                problems.append(f"{iid}: duplicate answer")
+            cur["answer"] = m[1]
+            if m[2] is not None:
+                cur["feedback"]["correct"] = {"ar": m[2].strip(), "en": m[3].strip()}
+            continue
+        m = re.match(r"^(صحيح\s*/\s*correct|عند الخطأ\s*/\s*retry):\s*(.+)$", t, re.I)
+        if m:
+            field = "correct" if m[1].startswith("صحيح") else "incorrect"
+            label = "correct feedback" if field == "correct" else "retry"
+            if field in cur["feedback"]:
+                problems.append(f"{iid}: duplicate {label}")
+            p = pair(m[2])
+            if p is None:
+                problems.append(f"{iid}: invalid {label}" + (" feedback" if field == "incorrect" else ""))
+            else:
+                cur["feedback"][field] = p
+            continue
+        m = re.match(r"^عند الخطأ:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}\b.*)$", t)
+        if m:
+            if "incorrect" in cur["feedback"] or cur["evidence"]:
+                problems.append(f"{iid}: duplicate retry or evidence")
+            cur["feedback"]["incorrect"] = {"ar": m[1].strip(), "en": m[2].strip()}
+            cur["locator"], cur["evidence"] = m[3], refs(m[3])
+            continue
+        if re.match(r"^التوثيق\s*/\s*source:", t, re.I):
+            if cur["evidence"]:
+                problems.append(f"{iid}: duplicate evidence")
+            cur["locator"], cur["evidence"] = t, refs(t)
+            continue
+        if "answer" not in cur and not cur["options"]:
+            prompt = cur.setdefault("prompt", {})
+            if "ar" not in prompt:
+                prompt["ar"] = t
+                continue
+            if "en" not in prompt:
+                prompt["en"] = t
+                continue
+        problems.append(f"{iid}: unplaced line: {t[:80]}")
+    finish()
+    ids = [q["id"] for q in questions]
+    keys = {q["id"]: q.get("answer", "") for q in questions}
+    if aggregate is None or aggregate != keys:
+        problems.append("aggregate quiz key disagrees with item keys")
+    if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
+        problems.append("quiz pass mark or question count is inconsistent")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": ids, "questionCount": len(questions), "sourceInstructions": "\n".join(intro)}
+    if closing is not None:
+        quiz["sourceReview"] = closing
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems + [f"{i}: question id appears more than once" for i in sorted(set(ids)) if ids.count(i) > 1]
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    numbered = _parse_numbered_quiz(lines, lesson_id)
+    if numbered is not None:
+        return numbered
     letter = _parse_letter_key_quiz(lines, lesson_id)
     if letter is not None:
         return letter

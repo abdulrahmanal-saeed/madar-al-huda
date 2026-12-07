@@ -1108,5 +1108,35 @@ class CaseDecisionRegression(unittest.TestCase):
         self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
 
 
+def numbered_quiz_doc(lid="INT-SAL-13", inline=False):
+    n = "NORMAL_TEXT"
+    header = [(n, "النجاح 1/1"), (n, lid + "-Q01 | O1 | فهم / Understanding | tags=test"),
+              (n, "سؤال؟"), (n, "Question?")]
+    if inline:
+        body = [(n, "O01 نعم / Yes"), (n, "O02 لا / No"),
+                (n, "key=O01. صحيح: جواب. Correct: Answer."),
+                (n, "عند الخطأ: راجع. Retry: Review. E01/SRC-X؛ مصدر.")]
+    else:
+        body = [(n, "O01: نعم / Yes"), (n, "O02: لا / No"), (n, "key=O01"),
+                (n, "صحيح / correct: جواب. / Answer."),
+                (n, "عند الخطأ / retry: راجع. / Review."),
+                (n, "التوثيق / source: E01؛ مصدر.")]
+    return doc(*(header + body + [(n, "المفاتيح: Q01 O01؛ لا تفعيل قبل الإقرار.")]))
+
+
+class NumberedQuizRegression(unittest.TestCase):
+    def test_both_numbered_formats(self):
+        for inline in (True, False):
+            l = "INT-SAL-13"
+            rows = x.doc_lines(numbered_quiz_doc(l, inline))
+            quiz, qs, problems = x.parse_quiz(rows, l)
+            self.assertEqual(problems, [])
+            self.assertEqual(quiz["passMark"], 1)
+            self.assertEqual(qs[0]["answer"], "O01")
+            self.assertEqual(qs[0]["feedback"]["incorrect"]["en"], "Review.")
+            self.assertEqual(qs[0]["evidence"], [l + "-E01"])
+            self.assertTrue(x.parse_quiz([(s, t.replace("Q01 O01", "Q01 O02")) for s, t in rows], l)[2])
+
+
 if __name__ == "__main__":
     unittest.main()
