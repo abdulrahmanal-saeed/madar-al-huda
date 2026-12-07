@@ -81,7 +81,8 @@ $call = static fn (string $tool, array $args = []): array => academyDriveAgentCa
 $names = array_column(academyDriveAgentTools(), 'name');
 adi($names === ['academy_drive_status', 'academy_drive_scan', 'academy_drive_job_step', 'academy_drive_job', 'academy_drive_job_control',
     'academy_drive_inventory', 'academy_drive_extract', 'academy_drive_import_preview', 'academy_drive_import_commit',
-    'academy_media_status', 'academy_media_verify', 'academy_media_import_from_drive'], 'tool names ' . implode(',', $names));
+    'academy_media_status', 'academy_media_verify', 'academy_media_import_from_drive',
+    'academy_list_missing_content', 'academy_validate_relationships', 'academy_readiness_report'], 'tool names ' . implode(',', $names));
 adi(!preg_grep('/publish|approve|withdraw|delete/', $names), 'no publish/approve/delete tool');
 foreach (academyDriveAgentTools() as $t) adi($t['inputSchema']['additionalProperties'] === false && isset($t['annotations']['readOnlyHint']), $t['name'] . ' closed schema + annotation');
 adi(in_array('academy_drive_scan', array_column(agentTools(), 'name'), true), 'registered with the MCP server');

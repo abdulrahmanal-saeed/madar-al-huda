@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/academy-drive-import.php';
 require_once __DIR__ . '/academy-grants.php';
 require_once __DIR__ . '/academy-media-drive.php';
+require_once __DIR__ . '/academy-readiness.php';
 require_once __DIR__ . '/agent-limits.php';
 
 /*
@@ -74,6 +75,12 @@ function academyDriveAgentTools(): array
         ['name' => 'academy_media_import_from_drive', 'description' => 'Match the audio/video files found in Drive to lesson slots by file name (e.g. FND-AQD-01-AR.mp3) and, unless dryRun, download, verify by content and fill them (up to 5 files per call; repeat until remaining is 0). The lesson must already be imported. Ambiguous, unmatched and unsupported files are reported, never guessed. Real runs need ownerConfirmed=true or a grantId that allows media. Nothing is published.',
             'inputSchema' => $schema(['lessons' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => $lesson], 'prefix' => ['type' => 'string', 'maxLength' => 20],
                 'dryRun' => ['type' => 'boolean'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['dryRun']), 'annotations' => $write],
+        ['name' => 'academy_list_missing_content', 'description' => 'Imported lessons that lack a component (Arabic or English article, quiz, questions, review cards, activity, evidence), optionally for one level or one component. Paged.',
+            'inputSchema' => $schema(['level' => ['type' => 'string', 'enum' => array_keys(ACADEMY_LEVELS)], 'component' => ['type' => 'string', 'enum' => ACADEMY_COMPONENTS]] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_validate_relationships', 'description' => 'Referential checks over the whole Academy: quizzes, questions, cards, activities and media slots without their lesson or quiz, links that start at nothing or have an invalid target. Unresolved links are counted, not treated as errors.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'academy_readiness_report', 'description' => 'Where the Academy stands: lessons planned vs imported vs complete per level, missing components, media, links, items by status, and the next steps. Complete never means reviewed, approved or publishable.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
     ];
 }
 
@@ -131,6 +138,12 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
             return $job;
         };
         switch ($tool) {
+            case 'academy_list_missing_content':
+                return academyMissingContent($db, isset($args['level']) ? (string) $args['level'] : null, isset($args['component']) ? (string) $args['component'] : null, $limit, $offset);
+            case 'academy_validate_relationships':
+                return academyValidateRelationships($db);
+            case 'academy_readiness_report':
+                return academyReadinessReport($db);
             case 'academy_media_status':
                 return academyMediaStatus($db, isset($args['status']) ? (string) $args['status'] : null, isset($args['prefix']) ? (string) $args['prefix'] : null, $limit, $offset);
             case 'academy_media_verify':

@@ -160,3 +160,29 @@ amd($g['committed'] === true && $g['attached'] + $g['unchanged'] >= 1, 'grant al
 academyGrantRevoke($db, $owner, $good);
 amdReject(fn() => $call('academy_media_import_from_drive', ['dryRun' => false, 'grantId' => $good, 'lessons' => ['FND-AQD-01']]), 'revoked');
 echo "Academy media drive tests passed\n";
+// ---- Readiness tools ----
+amd(in_array('academy_readiness_report', array_column(agentTools(), 'name'), true), 'readiness tools registered');
+$rep = $call('academy_readiness_report');
+amd($rep['levels']['FND']['imported'] === 2 && $rep['levels']['INT']['imported'] === 1 && $rep['levels']['ADV']['imported'] === 0, 'levels ' . json_encode($rep['levels']));
+amd($rep['levels']['FND']['planned'] === 80 && $rep['levels']['FND']['complete'] === 2 && $rep['levels']['FND']['published'] === 0, 'complete lessons counted, none published');
+amd($rep['referentialProblems'] === 0 && str_contains($rep['disclaimer'], 'not mean correct'), 'clean references and honest disclaimer');
+amd($rep['humanReview']['lessonsAwaitingReview'] === 3 && $rep['nextSteps'] !== [], 'review and next steps');
+amd(array_sum($rep['missingComponents']) === 0, 'no missing components in the synthetic lessons');
+
+// Remove a component from a lesson: it shows up as missing.
+$db->prepare("DELETE FROM academy_items WHERE kind = 'flashcard' AND id LIKE 'FND-AQD-02-%'")->execute();
+$m = $call('academy_list_missing_content');
+amd($m['total'] === 1 && $m['lessons'][0]['lessonId'] === 'FND-AQD-02' && $m['lessons'][0]['missing'] === ['flashcards'], 'missing flashcards ' . json_encode($m));
+amd($call('academy_list_missing_content', ['level' => 'INT'])['total'] === 0 && $call('academy_list_missing_content', ['component' => 'quiz'])['total'] === 0, 'filters');
+amd($call('academy_list_missing_content', ['component' => 'flashcards', 'limit' => 1])['lessons'][0]['lessonId'] === 'FND-AQD-02', 'component filter and paging');
+
+// Referential validation catches orphans and bad links.
+$ok = $call('academy_validate_relationships');
+amd($ok['ok'] === true, 'consistent before tampering');
+$db->prepare("DELETE FROM academy_items WHERE kind = 'quiz' AND id = 'FND-AQD-01-QUIZ'")->execute();
+$db->prepare("INSERT INTO academy_relationships(from_id, target_type, target_ref, status) VALUES ('FND-AQD-09', 'hadith', 'h1', 'unresolved')")->execute();
+$db->prepare("INSERT INTO academy_relationships(from_id, target_type, target_ref, status) VALUES ('FND-AQD-01', 'quran_verse', '2:999', 'resolved')")->execute();
+$bad = $call('academy_validate_relationships');
+$why = implode(' | ', array_column($bad['problems'], 'problem'));
+amd($bad['ok'] === false && str_contains($why, 'question without its quiz') && str_contains($why, 'does not exist') && str_contains($why, 'invalid target') && $bad['unresolvedLinks'] === 1, 'problems found: ' . $why);
+echo "Academy readiness tests passed\n";

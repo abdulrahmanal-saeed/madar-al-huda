@@ -57,3 +57,11 @@ The owner can create a grant in the dashboard (Academy → Overview): Drive fold
 | `academy_media_import_from_drive` | Match audio/video in the Drive inventory to lesson slots by file name and, unless `dryRun`, download, verify by content and fill the slots (5 files per call; repeat until `remaining` is 0). Needs `ownerConfirmed=true` or a `grantId` with media allowed. |
 
 Rules: the lesson must already be imported; ambiguous names (two files, one slot), unmatched names, images/PDFs (not imported yet) and files whose content is not the declared type are reported and never guessed; a file already imported with the same Drive modified time is not downloaded again; the disk reserve is checked first. A filled slot is served only after its lesson is published by a person. Durations are not read from the file yet and stay empty. Grants need the media box ticked and are checked for key, expiry, levels, folders and size.
+
+## Readiness tools (read-only)
+
+| Tool | Purpose |
+|---|---|
+| `academy_list_missing_content` | Imported lessons that lack an Arabic or English article, quiz, questions, review cards, activity or evidence; filter by level or component; paged. |
+| `academy_validate_relationships` | Orphans (quiz/question/card/activity/media without their lesson or quiz), links that start at nothing or have an invalid target. Unresolved links are counted, not errors. |
+| `academy_readiness_report` | Planned vs imported vs complete lessons per level, missing components, media, links, items by status, next steps. "Complete" means all components exist as drafts, never that anything is reviewed, approved or publishable. |
