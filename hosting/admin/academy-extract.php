@@ -1285,8 +1285,76 @@ function axReviewObjectives(string $value): ?array
  *
  * @return array{0:array,1:list<string>} [card, problems]
  */
+/** Plain paragraph lesson cards with an ordinal or code header and numbered bilingual outcomes. */
+function axOutcomeLessonCard(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $card = ['lessonId' => $lessonId];
+    $internal = ['recording' => [], 'review' => []];
+    $problems = []; $indicators = ['ar' => [], 'en' => []]; $seen = [];
+    $header = false;
+    foreach ($lines as [$style, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '' || $style === 'TITLE') continue;
+        if (!$header) {
+            $m = axM('/^([^•|]+)\s*•\s*([^•|]+)\s*•\s*الدرس\s+([^|]+)\s*\|\s*([^•]+)\s*•\s*([^•]+)\s*•\s*Lesson\s+(\d+)$/u', $text);
+            $n = axM("/^{$L}\\s*•\\s*([^•]+)\\s*•\\s*([^•]+)\\s*•\\s*(\\d+)\\s*•\\s*(v[\\d.]+)\\s*•\\s*(.+)$/u", $text);
+            if ($m === null && $n === null) return null;
+            if ($m !== null) {
+                $card['level'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[4])];
+                $card['track'] = ['ar' => axStrip($m[2]), 'en' => axStrip($m[5])];
+                $card['trackOrder'] = (int) $m[6];
+            } else {
+                $card['track'] = axLocal($n[1]); $card['level'] = axLocal($n[2]); $card['trackOrder'] = (int) $n[3]; $card['version'] = $n[4];
+            }
+            if ($card['trackOrder'] !== (int) substr($lessonId, -2)) $problems[] = 'lesson card order disagrees with identifier';
+            $internal['review'][] = $text; $header = true; continue;
+        }
+        if (!isset($card['title'])) {
+            $parts = array_map('axStrip', explode(' • ', $text));
+            $card['title'] = axLocal($parts[0]);
+            foreach (array_slice($parts, 1) as $part) if (preg_match('/^v[\d.]+$/u', $part) === 1) $card['version'] = $part;
+            if (count($parts) > 1) $internal['review'][] = $text;
+            continue;
+        }
+        if (!isset($card['description']) && (preg_match('/^وصف\s*:\s*(.+)$/u', $text, $m) === 1 || preg_match('/^(يتعلم\s+.+)$/u', $text, $m) === 1)) {
+            $card['description'] = $card['objective'] = axLocal($m[1]); continue;
+        }
+        if (($m = axM('/^((?:OBJ|O)\d+)\s+(.+)$/u', $text)) !== null) {
+            if (isset($seen[$m[1]])) $problems[] = 'duplicate objective ' . $m[1];
+            $seen[$m[1]] = true; $bi = axLocal($m[2]);
+            foreach (['ar', 'en'] as $lang) {
+                if ($bi[$lang] === '') $problems[] = 'objective is missing ' . $lang . ': ' . $m[1];
+                $indicators[$lang][] = $m[1] . ' ' . $bi[$lang];
+            }
+            continue;
+        }
+        if (preg_match('/^(?:للمراجعة السابقة|مراجعة سابقة):/u', $text) === 1) {
+            $card['prerequisitesText'] = $text;
+            preg_match_all('/' . ACADEMY_X_ID . '/u', $text, $ids);
+            $card['prerequisites'] = array_values(array_unique($ids[0]));
+            $internal['recording'][] = $text; continue;
+        }
+        if (preg_match('/^(?:خريطة 03:|المادة البصرية:|Visual production:)/u', $text) === 1) { $internal['recording'][] = $text; continue; }
+        if (preg_match('/^(?:الأدلة E|التحرير الأولي:|المطابقة التحريرية:|Editorial checks completed|Human scholarly and language approval)/u', $text) === 1) {
+            $internal['review'][] = $text; continue;
+        }
+        $problems[] = 'line not placed: ' . mb_substr($text, 0, 80);
+    }
+    if (!$header) return null;
+    if ($seen !== []) $card['indicators'] = ['ar' => implode("\n", $indicators['ar']), 'en' => implode("\n", $indicators['en'])];
+    foreach (['title','description','objective'] as $field) foreach (['ar','en'] as $lang) {
+        if (empty($card[$field][$lang])) $problems[] = "{$lessonId}: missing {$field} {$lang}";
+    }
+    if ($seen === []) $problems[] = 'no numbered outcomes read';
+    $card['internal'] = $internal;
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $outcome = axOutcomeLessonCard($lines, $lessonId);
+    if ($outcome !== null) return $outcome;
     $L = axQ($lessonId);
     $card = ['lessonId' => $lessonId];
     $internal = ['recording' => [], 'review' => []];
