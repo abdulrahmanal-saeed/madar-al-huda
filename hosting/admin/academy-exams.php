@@ -159,11 +159,16 @@ function axHasArabic(string $text): bool
 function academyExamBi(string $text): array
 {
     $text = axStrip($text);
-    $numeric = static fn(string $v): bool => preg_match('/^[0-9٠-٩]+(?:[.,:][0-9٠-٩]+)*(?:\s*(?:g|kg|%|U))?$/uD', axStrip($v)) === 1;
+    $numeric = static fn(string $v): bool => preg_match('/^[0-9٠-٩]+(?:[.,:][0-9٠-٩]+)*(?:\s*(?:g|kg|%|U))?(?:\s*\([\d٠-٩]+\/[\d٠-٩]+\))?$/uD', axStrip($v)) === 1;
     $separator = str_contains($text, ' | ') ? ' | ' : (str_contains($text, ' / ') ? ' / ' : null);
     if ($separator !== null) {
         [$ar, $en] = explode($separator, $text, 2);
-        if ((axHasArabic($ar) && !axHasArabic($en)) || ($numeric($ar) && $numeric($en) && axStrip($ar) === axStrip($en))) {
+        // Explicit bilingual delimiter can legitimately contain a quoted Arabic
+        // Quranic term on the English side, or a numeral on the Arabic side.
+        // Do not infer a missing translation when no explicit delimiter exists.
+        $english = preg_match('/[A-Za-z]/u', $en) === 1;
+        if ((axHasArabic($ar) && (!axHasArabic($en) || $english)) ||
+            ($numeric($ar) && ($english || ($numeric($en) && axStrip($ar) === axStrip($en))))) {
             return ['ar' => axStrip($ar), 'en' => axStrip($en)];
         }
     }
@@ -209,7 +214,7 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             $cur = null;
             continue;
         }
-        if (preg_match('/^(?:نهاية الامتحان|انتهت الأسئلة|End of (?:the )?exam)/iu', $text) === 1) { $cur = null; continue; }
+        if (preg_match('/^(?:نهاية الامتحان|نهاية (?:ورقة )?الأسئلة|انتهت الأسئلة|End of (?:the )?(?:exam|paper))/iu', $text) === 1) { $cur = null; continue; }
         if ($cur === null) {
             if (!isset($facts['pass']) && preg_match('/(?:النجاح(?: المقترح(?: بعد الاعتماد)?)?|Pass(?:ing)?(?:\s*mark)?|Pass at|Proposed pass after approval)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/iu', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
             if (!isset($facts['count']) && preg_match('/([\d٠-٩]+)\s*(?:سؤال|questions?)/u', $text, $c) === 1) $facts['count'] = axDigits($c[1]);
@@ -218,7 +223,7 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             continue;
         }
         $q = &$questions[$cur];
-        if (($o = axM('/^(O\d{2}|[A-Da-d])\s*(?:—|–|\.|\))\s+(.+)$/u', $text) ?? axM('/^(O\d{2}|[A-D])\s+(.+\s+\/\s+.+)$/u', $text)) !== null) {
+        if (($o = axM('/^(O\d{2}|[A-Da-d])\s*(?:—|–|\.|\))\s+(.+)$/u', $text) ?? axM('/^(O\d{2}|[A-D])\s+(.+\s+\/\s+.+)$/u', $text) ?? axM('/^(O\d{2})\s+([0-9٠-٩]+(?:[.,:][0-9٠-٩]+)*(?:\s*(?:g|kg|%|U))?(?:\s*\([\d٠-٩]+\/[\d٠-٩]+\))?)$/uD', $text)) !== null) {
             $oid = str_starts_with($o[1], 'O') ? $o[1] : strtolower($o[1]);
             if (isset($q['options'][$oid])) $problems[] = "{$cur}: option {$oid} appears twice";
             $q['options'][$oid] = academyExamBi($o[2]);
