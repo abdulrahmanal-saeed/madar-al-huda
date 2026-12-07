@@ -40,6 +40,13 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("assigned evidence ids", "evidence", "INT-SAL-08", doc(
+        (N, "E01 = INT-SAL-08-E01 | دليل | SRC-X. نص المصدر."),
+        (N, "https://example.org/source"), (N, "المقارنة الفقهية | Comparative framework"), (N, "ملاحظة.")))
+    add("inline metadata and numbered outcomes", "review", "INT-SAL-08", doc(
+        (N, "المستوى INT، المسار SAL، الوحدة الثانية، الترتيب 8/15. عنوان / Title. v0.1، تاريخ."),
+        (N, "وصف AR: وصف. EN: Description. هدف المنهج: هدف. O1 نتيجة / Outcome. O2 تطبيق / Apply. المحاور: نص. المتطلبات المنهجية INT-SAL-03/04/06، ملاحظة."),
+        (N, "المقال AR 1000 كلمة."), (N, "الحالة: مسودة.")))
     add("quiz foundation", "quiz", "FND-AQD-01", t.quiz_doc())
     add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
     add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
