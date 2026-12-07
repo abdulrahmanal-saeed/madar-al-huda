@@ -1225,10 +1225,145 @@ def _parse_shared_category_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_audio_text_matching(lines, lesson_id):
+    """Text fallback for audio matching, with independent application choices."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    if not any(re.match(r"^lesson_id\s+.*\|\s*audio_text_matching\s*\|", t) for t in source):
+        return None
+    act = None
+    items, key, feedback, ev, bank, cards = [], {}, {}, {}, {}, {}
+    used, problems, unparsed = set(), [], []
+    instructions = {"ar": "", "en": ""}
+    section, card, cur = "", None, None
+
+    def pair(s):
+        p = s.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 and all(x.strip() for x in p) else None
+
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return
+        iid = cur["id"]
+        ids = [o["id"] for o in cur["options"]]
+        if not cur.get("text") or len(ids) < 2 or len(set(ids)) != len(ids) or iid not in key or key[iid][0] not in ids or iid not in feedback or iid not in ev:
+            problems.append(f"{iid}: incomplete choice item")
+        if "text" in cur:
+            items.append(cur)
+        cur = None
+
+    for t in source:
+        h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*—\s*(.*?)\s*\|\s*(.+)$", t)
+        if act is None and h:
+            act = {"id": h[1], "lessonId": lesson_id, "type": "matching", "title": {"ar": h[2], "en": h[3]}}
+            continue
+        if act is None:
+            unparsed.append(t)
+            continue
+        if t.startswith("lesson_id "):
+            continue
+        m = re.match(r"^(?:تعليمات|التعليمات):\s*(.+)$", t)
+        if m:
+            instructions["ar"] = m[1]
+            continue
+        if t.startswith("Instructions:"):
+            instructions["en"] = t[13:].strip()
+            continue
+        if t.startswith("بنك الأوصاف"):
+            section = "bank"
+            continue
+        if t.startswith("بطاقات المادة"):
+            section = "cards"
+            continue
+        if t.startswith("مفاتيح المطابقة"):
+            section = "keys"
+            continue
+        m = re.match(r"^(D\d{2})\s+—\s+(.+)$", t)
+        if section == "bank" and m:
+            p = pair(m[2])
+            if p is None or m[1] in bank:
+                problems.append("invalid or duplicate description " + m[1])
+            else:
+                bank[m[1]] = p
+            continue
+        if section == "cards":
+            if re.fullmatch(r"M\d{2}", t):
+                if t in cards:
+                    problems.append("duplicate stimulus " + t)
+                card = t
+                cards.setdefault(card, [])
+                continue
+            if card is not None:
+                cards[card].append(t)
+                continue
+        m = re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(M\d{{2}})\s*→\s*(D\d{{2}})\s*\|\s*(E\d{{2}}(?:/E\d{{2}})*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.+)$", t)
+        if section == "keys" and m:
+            iid, mid, did = m[1], m[2], m[3]
+            correct, right = pair(m[5]), pair(m[7])
+            if iid in key or mid in used or not cards.get(mid) or did not in bank or correct is None or right is None:
+                problems.append(f"{iid}: invalid matching row")
+                continue
+            used.add(mid)
+            text = "\n".join(cards[mid])
+            items.append({"id": iid, "text": {"ar": text, "en": text}, "options": [{"id": oid, "text": label} for oid, label in bank.items()], "type": "multiple_choice", "stimulusId": mid})
+            key[iid] = [did]
+            feedback[iid] = {"correct": {"ar": correct["ar"], "en": right["en"]}, "incorrect": {"ar": m[6], "en": m[8]}}
+            ev[iid] = [f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[4])]
+            continue
+        m = re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(O\d+)(?:\s*\|.*)?$", t)
+        if m:
+            finish()
+            section = "choice"
+            if m[1] in key:
+                problems.append("duplicate item " + m[1])
+            cur = {"id": m[1], "options": [], "type": "multiple_choice"}
+            continue
+        if t.startswith("الإتمام:"):
+            finish()
+            act["completion"] = t
+            continue
+        if cur is not None:
+            iid = cur["id"]
+            m = re.match(r"^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$", t)
+            if m:
+                p = pair(m[2])
+                if p is None:
+                    problems.append(f"{iid}: missing bilingual choice")
+                else:
+                    cur["options"].append({"id": m[1], "text": p})
+                continue
+            m = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:/E\d{2})*)\.?$", t)
+            if m:
+                if iid in key:
+                    problems.append(f"{iid}: duplicate key")
+                key[iid] = [m[1]]
+                feedback[iid] = {"correct": {"ar": m[2], "en": m[4]}, "incorrect": {"ar": m[3], "en": m[5]}}
+                ev[iid] = [f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[6])]
+                continue
+            if "text" not in cur and not t.startswith("Key "):
+                p = pair(t)
+                if p is not None:
+                    cur["text"] = p
+                    continue
+        unparsed.append(t)
+    finish()
+    if act is None:
+        return None, unparsed, ["audio-text activity header missing"]
+    if len(bank) < 2 or len(cards) != len(used) or len(items) <= len(used) or len(items) != len(key):
+        problems.append("incomplete matching or application items")
+    if not instructions["ar"] or not instructions["en"]:
+        problems.append("missing bilingual instructions")
+    act.update(instructions=instructions, items=items, key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    audio = _parse_audio_text_matching(lines, lesson_id)
+    if audio is not None:
+        return audio
     shared = _parse_shared_category_activity(lines, lesson_id)
     if shared is not None:
         return shared

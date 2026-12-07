@@ -1152,8 +1152,96 @@ function axSharedCategoryActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Text fallback of audio matching, followed by explicit single-choice items. */
+function axAudioTextMatching(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!array_filter($source, static fn(string $s): bool => preg_match('/^lesson_id\s+.*\|\s*audio_text_matching\s*\|/u', $s) === 1)) return null;
+    $act = null;
+    $items = $key = $feedback = $ev = $bank = $cards = $used = $problems = $unparsed = [];
+    $instructions = ['ar' => '', 'en' => ''];
+    $section = ''; $card = null; $cur = null;
+    $pair = static function (string $s): ?array {
+        $p = explode(' / ', $s, 2);
+        return count($p) === 2 && axStrip($p[0]) !== '' && axStrip($p[1]) !== '' ? ['ar' => axStrip($p[0]), 'en' => axStrip($p[1])] : null;
+    };
+    $finish = static function () use (&$cur, &$items, &$key, &$feedback, &$ev, &$problems): void {
+        if ($cur === null) return;
+        $id = $cur['id']; $ids = array_column($cur['options'], 'id');
+        if (empty($cur['text']) || count($ids) < 2 || count(array_unique($ids)) !== count($ids) || !isset($key[$id]) || !in_array($key[$id][0], $ids, true) || !isset($feedback[$id], $ev[$id])) $problems[] = "{$id}: incomplete choice item";
+        if (isset($cur['text'])) $items[] = $cur;
+        $cur = null;
+    };
+    foreach ($source as $t) {
+        if ($act === null && ($h = axM("/^({$L}-A\\d{2})\\s*—\\s*(.*?)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'matching', 'title' => ['ar' => $h[2], 'en' => $h[3]]]; continue;
+        }
+        if ($act === null) { $unparsed[] = $t; continue; }
+        if (str_starts_with($t, 'lesson_id ')) continue;
+        if (($m = axM('/^(?:تعليمات|التعليمات):\s*(.+)$/', $t)) !== null) { $instructions['ar'] = $m[1]; continue; }
+        if (str_starts_with($t, 'Instructions:')) { $instructions['en'] = axStrip(substr($t, 13)); continue; }
+        if (str_starts_with($t, 'بنك الأوصاف')) { $section = 'bank'; continue; }
+        if (str_starts_with($t, 'بطاقات المادة')) { $section = 'cards'; continue; }
+        if (str_starts_with($t, 'مفاتيح المطابقة')) { $section = 'keys'; continue; }
+        if ($section === 'bank' && ($m = axM('/^(D\d{2})\s+—\s+(.+)$/', $t)) !== null) {
+            $p = $pair($m[2]);
+            if ($p === null || isset($bank[$m[1]])) $problems[] = 'invalid or duplicate description ' . $m[1];
+            else $bank[$m[1]] = $p;
+            continue;
+        }
+        if ($section === 'cards') {
+            if (preg_match('/^M\d{2}$/u', $t)) {
+                if (isset($cards[$t])) $problems[] = 'duplicate stimulus ' . $t;
+                $card = $t; $cards[$card] ??= []; continue;
+            }
+            if ($card !== null) { $cards[$card][] = $t; continue; }
+        }
+        if ($section === 'keys' && ($m = axM('/^' . axQ($act['id']) . '-(I\d{2})\s*\|\s*(M\d{2})\s*→\s*(D\d{2})\s*\|\s*(E\d{2}(?:\/E\d{2})*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.+)$/', $t)) !== null) {
+            $id = $m[1]; $correct = $pair($m[5]); $right = $pair($m[7]);
+            if (isset($key[$id]) || isset($used[$m[2]]) || empty($cards[$m[2]]) || !isset($bank[$m[3]]) || $correct === null || $right === null) { $problems[] = "{$id}: invalid matching row"; continue; }
+            $used[$m[2]] = true;
+            $text = implode("\n", $cards[$m[2]]);
+            $options = []; foreach ($bank as $oid => $label) $options[] = ['id' => $oid, 'text' => $label];
+            // The recited Arabic is intentionally the same in both UI languages.
+            $items[] = ['id' => $id, 'text' => ['ar' => $text, 'en' => $text], 'options' => $options, 'type' => 'multiple_choice', 'stimulusId' => $m[2]];
+            $key[$id] = [$m[3]];
+            $feedback[$id] = ['correct' => ['ar' => $correct['ar'], 'en' => $right['en']], 'incorrect' => ['ar' => $m[6], 'en' => $m[8]]];
+            preg_match_all('/\bE\d{2}\b/u', $m[4], $refs); $ev[$id] = array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]);
+            continue;
+        }
+        if (($m = axM('/^' . axQ($act['id']) . '-(I\d{2})\s*\|\s*(O\d+)(?:\s*\|.*)?$/', $t)) !== null) {
+            $finish(); $section = 'choice';
+            if (isset($key[$m[1]])) $problems[] = 'duplicate item ' . $m[1];
+            $cur = ['id' => $m[1], 'options' => [], 'type' => 'multiple_choice']; continue;
+        }
+        if (str_starts_with($t, 'الإتمام:')) { $finish(); $act['completion'] = $t; continue; }
+        if ($cur !== null) {
+            $id = $cur['id'];
+            if (($m = axM('/^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$/', $t)) !== null) {
+                $p = $pair($m[2]); if ($p === null) $problems[] = "{$id}: missing bilingual choice"; else $cur['options'][] = ['id' => $m[1], 'text' => $p]; continue;
+            }
+            if (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\/E\d{2})*)\.?$/', $t)) !== null) {
+                if (isset($key[$id])) $problems[] = "{$id}: duplicate key";
+                $key[$id] = [$m[1]]; $feedback[$id] = ['correct' => ['ar' => $m[2], 'en' => $m[4]], 'incorrect' => ['ar' => $m[3], 'en' => $m[5]]];
+                preg_match_all('/\bE\d{2}\b/u', $m[6], $refs); $ev[$id] = array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]); continue;
+            }
+            if (!isset($cur['text']) && !str_starts_with($t, 'Key ') && ($p = $pair($t)) !== null) { $cur['text'] = $p; continue; }
+        }
+        $unparsed[] = $t;
+    }
+    $finish();
+    if ($act === null) return [null, $unparsed, ['audio-text activity header missing']];
+    if (count($bank) < 2 || count($cards) !== count($used) || count($items) <= count($used) || count($items) !== count($key)) $problems[] = 'incomplete matching or application items';
+    if ($instructions['ar'] === '' || $instructions['en'] === '') $problems[] = 'missing bilingual instructions';
+    $act['instructions'] = $instructions; $act['items'] = $items; $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $audio = axAudioTextMatching($lines, $lessonId);
+    if ($audio !== null) return $audio;
     $shared = axSharedCategoryActivity($lines, $lessonId);
     if ($shared !== null) return $shared;
     $compact = axCompactMatching($lines, $lessonId);

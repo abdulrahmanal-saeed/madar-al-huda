@@ -805,5 +805,38 @@ class InlineWordLayoutRegression(unittest.TestCase):
         self.assertTrue(x.parse_flashcards(rows[:-1], l)[1])
 
 
+def audio_text_matching_doc(lid="INT-SAL-07"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-A01 — مطابقة | Match"),
+        (n, "lesson_id " + lid + " | O1 | audio_text_matching | draft"),
+        (n, "تعليمات: طابق."), (n, "Instructions: Match."),
+        (n, "بنك الأوصاف / Description bank:"),
+        (n, "D01 — أول / First"), (n, "D02 — ثان / Second"),
+        (n, "بطاقات المادة / Stimulus cards:"),
+        (n, "M02"), (n, "نص ثان."), (n, "M01"), (n, "نص أول."), (n, "سطر آخر."),
+        (n, "مفاتيح المطابقة / Matching keys:"),
+        (n, lid + "-A01-I01 | M01 → D01 | E01. صواب: أول / First. خطأ: راجع. / Correct: أول / First. Retry: Review."),
+        (n, lid + "-A01-I02 | M02 → D02 | E02. صواب: ثان / Second. خطأ: راجع. / Correct: ثان / Second. Retry: Review."),
+        (n, lid + "-A01-I03 | O1 | تطبيق / application"), (n, "سؤال؟ / Question?"),
+        (n, "YES — نعم / Yes"), (n, "NO — لا / No"),
+        (n, "Key YES. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+        (n, "الإتمام: انتهى."))
+
+
+class AudioTextMatchingRegression(unittest.TestCase):
+    def test_explicit_mixed_choices(self):
+        l = "INT-SAL-07"
+        rows = x.doc_lines(audio_text_matching_doc(l))
+        a, un, problems = x.parse_activity(rows, l)
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["key"], {"I01": ["D01"], "I02": ["D02"], "I03": ["YES"]})
+        self.assertEqual(a["items"][0]["text"]["ar"], "نص أول.\nسطر آخر.")
+        self.assertEqual(a["items"][0]["text"]["en"], a["items"][0]["text"]["ar"])
+        self.assertEqual(a["feedback"]["I01"]["correct"]["en"], "First.")
+        self.assertEqual([o["id"] for o in a["items"][2]["options"]], ["YES", "NO"])
+        self.assertTrue(x.parse_activity([(s, t.replace("M01 → D01", "M99 → D01")) for s, t in rows], l)[2])
+
+
 if __name__ == "__main__":
     unittest.main()

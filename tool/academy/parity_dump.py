@@ -283,6 +283,7 @@ def cases():
         (N, "INT-SAL-07-R01 | O1: وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02."),
         (N, "INT-SAL-07-R02 | O2 | دليل / evidence"),
         (N, "وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02.")))
+    add("audio text matching and application", "activity", "INT-SAL-07", t.audio_text_matching_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
