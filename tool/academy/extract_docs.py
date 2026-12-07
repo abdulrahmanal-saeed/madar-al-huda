@@ -1225,10 +1225,122 @@ def _parse_shared_category_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_scenario_classification(lines, lesson_id):
+    """Repeated scenario blocks with a common, explicitly stated category bank."""
+    if not any(re.match(r"^lesson_id\s+.*\|\s*scenario_classification\s*\|", t.strip()) for _, t in lines):
+        return None
+    act = None
+    items, categories, key, feedback, ev, problems, unparsed, source = [], {}, {}, {}, {}, [], [], []
+    instructions = {"ar": "", "en": ""}
+    cur, opts = None, {}
+
+    def finish():
+        nonlocal cur, opts, categories
+        if cur is None:
+            return
+        iid = cur["id"]
+        if not cur.get("text", {}).get("ar") or not cur.get("text", {}).get("en"):
+            problems.append(f"{iid}: missing bilingual scenario")
+        if len(opts) < 2:
+            problems.append(f"{iid}: fewer than two categories")
+        if not categories:
+            categories = dict(opts)
+        elif categories != opts:
+            problems.append(f"{iid}: categories differ from other scenarios")
+        if iid not in key or key[iid][0] not in opts:
+            problems.append(f"{iid}: missing or invalid key")
+        if iid not in feedback or iid not in ev:
+            problems.append(f"{iid}: missing feedback or evidence")
+        if "text" in cur:
+            items.append(cur)
+        cur, opts = None, {}
+
+    def pair(s):
+        p = s.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 else None
+
+    for _, raw in lines:
+        t = raw.strip()
+        if not t:
+            continue
+        source.append(t)
+        h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*—\s*(.*?)\s*\|\s*(.+)$", t)
+        if act is None and h:
+            act = {"id": h[1], "lessonId": lesson_id, "type": "classification", "title": {"ar": h[2].strip(), "en": h[3].strip()}}
+            continue
+        if act is None:
+            unparsed.append(t)
+            continue
+        if t.startswith("lesson_id "):
+            continue
+        m = re.match(r"^(?:التعليمات|تعليمات):\s*(.+)$", t)
+        if m:
+            instructions["ar"] = m[1]
+            continue
+        if t.startswith("Instructions:"):
+            instructions["en"] = t[len("Instructions:"):].strip()
+            continue
+        m = re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(.+)$", t)
+        if m:
+            finish()
+            if m[1] in [i["id"] for i in items]:
+                problems.append(f"duplicate item {m[1]}")
+            cur = {"id": m[1]}
+            continue
+        if re.match(r"^الإتمام\s*:", t):
+            finish()
+            act["completion"] = t
+            continue
+        if cur is None:
+            unparsed.append(t)
+            continue
+        iid = cur["id"]
+        m = re.match(r"^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$", t)
+        if m:
+            p = pair(m[2])
+            if not p or not p["ar"] or not p["en"]:
+                problems.append(f"{iid}: category is missing bilingual text")
+            elif m[1] in opts:
+                problems.append(f"{iid}: duplicate category {m[1]}")
+            else:
+                opts[m[1]] = p
+            continue
+        m = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*/\s*E\d{2})*)\.?$", t)
+        if m:
+            if iid in key:
+                problems.append(f"{iid}: duplicate key")
+            key[iid] = [m[1]]
+            feedback[iid] = {"correct": {"ar": m[2].strip(), "en": m[4].strip()}, "incorrect": {"ar": m[3].strip(), "en": m[5].strip()}}
+            ev[iid] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[6])))
+            for bi in feedback[iid].values():
+                if not bi["ar"] or not bi["en"]:
+                    problems.append(f"{iid}: missing bilingual feedback")
+            continue
+        if "text" not in cur and not t.startswith("Key "):
+            p = pair(t)
+            if p is not None:
+                cur["text"] = p
+                continue
+        unparsed.append(t)
+    finish()
+    if act is None:
+        return None, unparsed, ["scenario activity header missing"]
+    if not items or len(key) != len(items):
+        problems.append("scenario items or keys incomplete")
+    if not instructions["ar"] or not instructions["en"]:
+        problems.append("missing bilingual instructions")
+    act.update(instructions=instructions, items=items, categories=[{"id": iid, "text": t} for iid, t in categories.items()],
+               key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    scenario = _parse_scenario_classification(lines, lesson_id)
+    if scenario is not None:
+        return scenario
     shared = _parse_shared_category_activity(lines, lesson_id)
     if shared is not None:
         return shared
