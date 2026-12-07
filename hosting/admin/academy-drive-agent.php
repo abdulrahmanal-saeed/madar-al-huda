@@ -131,6 +131,21 @@ function academyDriveAgentToken(PDO $db, string $actor, array $job): string
         'selection' => $lessons, 'snapshot' => academyDriveImportSnapshot($db, $lessons), 'counts' => $counts]);
 }
 
+/** Completed processing is not the same as a complete import. Old preview jobs are checked too. */
+function academyDriveAgentPreviewClean(PDO $db, array $job): bool
+{
+    if ((int) ($job['counts']['failed'] ?? 0) !== 0 || (int) ($job['counts']['quarantined'] ?? 0) !== 0) return false;
+    $q = $db->prepare("SELECT state, detail FROM academy_import_job_items WHERE job_id = ?");
+    $q->execute([$job['id']]);
+    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if ($row['state'] === 'skipped') continue;
+        if ($row['state'] !== 'done') return false;
+        $detail = json_decode((string) $row['detail'], true);
+        if (!is_array($detail) || ($detail['importable'] ?? false) !== true || !empty($detail['skippedParts']) || !empty($detail['counts']['quarantined'])) return false;
+    }
+    return true;
+}
+
 /** Job view shared by several tools; the token appears only for a finished, clean dry run. */
 function academyDriveAgentJobView(PDO $db, string $actor, array $job): array
 {
@@ -140,9 +155,10 @@ function academyDriveAgentJobView(PDO $db, string $actor, array $job): array
         $view['dryRun'] = !empty($job['scope']['dryRun']);
         $view['complete'] = $job['status'] === 'done';
         if ($view['dryRun'] && $job['status'] === 'done') {
-            $clean = (int) ($job['counts']['failed'] ?? 0) === 0;
+            $clean = academyDriveAgentPreviewClean($db, $job);
+            $view['importable'] = $clean;
             $view['confirmation'] = $clean ? academyDriveAgentToken($db, $actor, $job) : null;
-            if (!$clean) $view['note'] = 'Some lessons failed in the preview; fix them or narrow the scope before committing.';
+            if (!$clean) $view['note'] = 'Some lessons failed, have incomplete parts or quarantined records; fix them or narrow the scope before committing.';
         }
     }
     return $view;
@@ -245,13 +261,13 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 if (empty($preview['scope']['dryRun']) || $preview['status'] !== 'done') throw new InvalidArgumentException('The preview job has not finished; keep stepping it, then commit');
                 if ($preview['actor'] !== $actor) throw new InvalidArgumentException('That preview belongs to another key');
                 if (time() - (int) $preview['updated_at'] > ACADEMY_DRIVE_AGENT_PREVIEW_TTL) throw new InvalidArgumentException('The preview expired; run a new preview');
-                if ((int) ($preview['counts']['failed'] ?? 0) !== 0) throw new InvalidArgumentException('The preview had failed lessons; fix them or narrow the scope');
+                if (!academyDriveAgentPreviewClean($db, $preview)) throw new InvalidArgumentException('The preview had failed or incomplete lessons or quarantined records; fix them or narrow the scope');
                 $expected = academyDriveAgentToken($db, $actor, $preview);
                 if (!hash_equals($expected, (string) $args['confirmation'])) throw new InvalidArgumentException('The preview is stale (the Drive inventory or the preview changed); preview again');
                 if ($grantId !== null) academyGrantAuthorise($db, $grantId, $keyId, $preview);
                 $scope = array_intersect_key($preview['scope'], array_flip(['lessons', 'prefix', 'mode', 'force']));
                 $drive = academyDriveAgentClient();
-                $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false]);
+                $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false, 'requireComplete' => true]);
                 academyJobLog($db, $id, 'info', 'committed from preview ' . $jobId . ($grantId !== null ? ' under grant ' . $grantId : ' with owner confirmation'));
                 return ['saved' => true, 'published' => false, 'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
             case 'academy_drive_reclassify':
