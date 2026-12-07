@@ -461,8 +461,109 @@ def parse_quiz_words(lines, lesson_id):
     return quiz, questions, problems
 
 
+def _parse_compact_quiz(lines, lesson_id):
+    """Foundation compact letter/word option codes, explicit keys and pass marks."""
+    L = re.escape(lesson_id)
+    detected = any(
+        (re.match(r"^المفتاح\s+[A-Z][A-Z0-9_]*\.\s*", t) or re.match(r"^[A-Z][A-Z0-9_]*\s+✓\s*", t))
+        and not re.match(r"^المفتاح\s+(?:O\d{2}|T|F)\.", t) for _, t in lines)
+    if not detected or any(re.match(rf"^{L}-Q\d{{2}}\s*•\s*(?:multiple_choice|true_false|scenario|matching|ordering|short_answer)\b", t) for _, t in lines):
+        return None
+    questions, problems = [], []
+    pass_mark = total = None
+    cur = None
+
+    def refs(s):
+        return list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", s)))
+
+    for style, raw in lines:
+        text = raw.strip()
+        if not text or style == "TITLE":
+            continue
+        m = re.search(r"(?:النجاح(?: المقترح)?\s*([\d٠-٩]+)\s*(?:/|من)\s*([\d٠-٩]+)|([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\s*للنجاح)", text) if cur is None else None
+        if m:
+            pass_mark, total = int((m[1] or m[3]).translate(DIGITS)), int((m[2] or m[4]).translate(DIGITS))
+            continue
+        h = re.match(rf"^(?:{L}-)?(Q\d{{2}})\s*•\s*(.*)$", text)
+        if h:
+            parts = [s.strip() for s in h[2].split(" • ")]
+            cur = {"id": f"{lesson_id}-{h[1]}", "type": "multiple_choice", "options": [], "feedback": {}, "evidence": refs(h[2])}
+            if re.fullmatch(r"(?:OBJ|O)\d+", parts[0]):
+                cur["objective"] = parts.pop(0)
+                if parts and re.fullmatch(r"E\d{2}(?:\s*[,،/]\s*E\d{2})*", parts[-1]):
+                    parts.pop()
+            if parts:
+                cur["skill"] = _local_text(parts.pop(0))
+            if parts and parts[0] in ("سهل", "متوسط", "صعب"):
+                cur["difficultyLabel"] = parts.pop(0)
+            for part in parts:
+                if re.fullmatch(r"الدرس(?:/المسار)?(?:/النهائي)?", part):
+                    cur["eligibleFor"] = [{"الدرس": "lesson_quiz", "المسار": "course_exam", "النهائي": "final_exam"}[use] for use in part.split("/")]
+            questions.append(cur)
+            continue
+        if cur is None:
+            continue
+        if re.match(r"^معرف(?:ات| كل)", text) and "answer" in cur:
+            continue
+        key = re.match(r"^المفتاح\s+([A-Z][A-Z0-9_]*)\.\s*(.*)$", text) or re.match(r"^([A-Z][A-Z0-9_]*)\s+✓\s*(.*)$", text)
+        if key:
+            if "answer" in cur:
+                problems.append(f"{cur['id']}: repeated key")
+            cur["answer"], body = key[1], key[2]
+            tail = re.search(r"\s*•\s*(E\d{2}(?:\s*[,،/]\s*E\d{2})*)\.?$", body)
+            if tail:
+                cur["evidence"] = list(dict.fromkeys(cur["evidence"] + refs(tail[1])))
+                body = body[:tail.start()]
+            fb = _local_text(body)
+            fb["en"] = re.sub(r"^(?:Key\s+)?" + re.escape(key[1]) + r"\.\s*", "", fb["en"])
+            cur["feedback"]["correct"] = fb
+            continue
+        if "prompt" not in cur:
+            cur["prompt"] = _local_text(text)
+            continue
+        opts = []
+        one = re.match(r"^([A-Z][A-Z0-9_]*)\s*•\s*(.*)$", text)
+        if one:
+            opts.append({"id": one[1], "text": _local_text(one[2])})
+        else:
+            for part in re.split(r"\s+[•·]\s+", text):
+                o = re.match(r"^([A-Z][A-Z0-9_]*)\s+(.+)$", part)
+                if not o or " / " not in o[2]:
+                    opts = []
+                    break
+                opts.append({"id": o[1], "text": _local_text(o[2])})
+        if opts and "answer" not in cur:
+            cur["options"].extend(opts)
+        else:
+            problems.append(f"{cur['id']}: unplaced line: {text[:80]}")
+    for q in questions:
+        ids = [o["id"] for o in q["options"]]
+        if len(ids) < 2 or len(set(ids)) != len(ids):
+            problems.append(f"{q['id']}: missing or duplicate options")
+        if q.get("answer") not in ids:
+            problems.append(f"{q['id']}: missing or invalid answer")
+        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), *[o["text"] for o in q["options"]]]:
+            if not bi.get("ar") or not bi.get("en"):
+                problems.append(f"{q['id']}: missing bilingual text")
+    if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
+        problems.append("compact quiz header count or pass mark does not agree with the extracted questions")
+    if not questions:
+        problems.append("no questions were recognised in the compact quiz")
+    ids = [q["id"] for q in questions]
+    for qid in dict.fromkeys(ids):
+        if ids.count(qid) > 1:
+            problems.append(f"{qid}: question id appears more than once")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": ids, "questionCount": len(questions)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    compact = _parse_compact_quiz(lines, lesson_id)
+    if compact is not None:
+        return compact
     if any(re.match(rf"^(?:{re.escape(lesson_id)}-)?Q\d{{2}}\s*[|•]\s*O(?:BJ)?\d+\b", t) for _, t in lines):
         return parse_quiz_words(lines, lesson_id)
     # A bilingual question heading can precede a separate type/skill line.
