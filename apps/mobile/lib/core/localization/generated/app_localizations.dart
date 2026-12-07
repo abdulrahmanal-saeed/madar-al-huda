@@ -5947,6 +5947,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quran'**
   String get searchFilterQuran;
+
+  /// Title of the one-time Academy note that progress is kept on the device only.
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress stays on this device'**
+  String get academyAccountPromptTitle;
+
+  /// Body of the one-time Academy note. Must not claim that signing in saves or syncs progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Your lessons, quiz results and certificates are saved on this device only and are not uploaded anywhere, so deleting the app or changing phones can lose them. Saving progress to an account is not available yet; you can sign in with Google now so your account is ready when it is.'**
+  String get academyAccountPromptBody;
+
+  /// Dismisses the one-time Academy account note.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get academyAccountPromptLater;
 }
 
 class _AppLocalizationsDelegate

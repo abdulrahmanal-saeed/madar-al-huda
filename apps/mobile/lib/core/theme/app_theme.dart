@@ -171,8 +171,9 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         centerTitle: false,
-        titleTextStyle: text.headlineSmall?.copyWith(
-          fontWeight: FontWeight.w800,
+        titleTextStyle: text.titleLarge?.copyWith(
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(

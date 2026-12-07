@@ -3456,4 +3456,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchFilterQuran => 'Quran';
+
+  @override
+  String get academyAccountPromptTitle => 'Your progress stays on this device';
+
+  @override
+  String get academyAccountPromptBody =>
+      'Your lessons, quiz results and certificates are saved on this device only and are not uploaded anywhere, so deleting the app or changing phones can lose them. Saving progress to an account is not available yet; you can sign in with Google now so your account is ready when it is.';
+
+  @override
+  String get academyAccountPromptLater => 'Not now';
 }

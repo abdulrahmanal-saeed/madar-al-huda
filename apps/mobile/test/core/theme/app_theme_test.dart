@@ -110,10 +110,8 @@ void main() {
 
   test('component text styles carry real font sizes', () {
     for (final theme in [AppTheme.light(), AppTheme.dark()]) {
-      expect(
-        theme.appBarTheme.titleTextStyle?.fontSize,
-        theme.textTheme.headlineSmall?.fontSize,
-      );
+      // Page titles are a compact 20 sp, smaller than a headline.
+      expect(theme.appBarTheme.titleTextStyle?.fontSize, 20);
       expect(theme.textTheme.bodyMedium?.fontSize, 14);
       expect(theme.textTheme.headlineMedium?.fontSize, 28);
       final label = theme.navigationBarTheme.labelTextStyle?.resolve({});

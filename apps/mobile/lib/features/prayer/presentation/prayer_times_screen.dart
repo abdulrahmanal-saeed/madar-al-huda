@@ -275,7 +275,6 @@ class _DayBar extends StatelessWidget {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context);
     final hijri = civilHijriDate(date, locale.languageCode);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final title = offset == 0
         ? l10n.prayerToday
         : DateFormat.MMMEd(locale.toLanguageTag()).format(date);
@@ -285,7 +284,7 @@ class _DayBar extends StatelessWidget {
         IconButton(
           tooltip: l10n.prayerPreviousDay,
           onPressed: offset > -30 ? () => onChange(offset - 1) : null,
-          icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left),
+          icon: const Icon(Icons.chevron_left),
         ),
         Expanded(
           child: InkWell(
@@ -320,7 +319,7 @@ class _DayBar extends StatelessWidget {
         IconButton(
           tooltip: l10n.prayerNextDay,
           onPressed: offset < 30 ? () => onChange(offset + 1) : null,
-          icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right),
+          icon: const Icon(Icons.chevron_right),
         ),
       ],
     );
