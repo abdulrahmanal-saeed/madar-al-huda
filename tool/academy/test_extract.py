@@ -698,5 +698,42 @@ class CompactMatchingRegression(unittest.TestCase):
         self.assertEqual(cards[0]["back"], {"ar": "جواب. مرجع", "en": "Answer. Reference."})
 
 
+class SharedLayoutRegression(unittest.TestCase):
+    def test_letter_keys_and_aggregate(self):
+        l = "INT-AQD-07"
+        n = "NORMAL_TEXT"
+        rows = [(n, "النجاح 1/1"), (n, l + "-Q01 | O1 | MCQ | فهم / comprehension | tags: example"),
+                (n, "سؤال؟ / Question?"), (n, "A جواب / Answer"), (n, "B بديل / Alternative"),
+                (n, "Key A. صحيح: شرح. Correct: Explanation. خطأ: راجع. Retry: Review. E01 SRC-X."),
+                (n, "Aggregate key: Q01 A.")]
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(qs[0]["answer"], "A")
+        self.assertEqual(qs[0]["evidence"], [l + "-E01"])
+        self.assertEqual(qs[0]["feedback"]["incorrect"]["en"], "Review.")
+        rows[-1] = (n, "Aggregate key: Q01 B.")
+        self.assertIn("aggregate key does not agree", " ".join(x.parse_quiz(rows, l)[2]))
+
+    def test_explicit_four_side_cards(self):
+        l = "INT-AQD-07"
+        n = "NORMAL_TEXT"
+        rows = [(n, l + "-R01 | O1/O2 | دليل / evidence"), (n, "Front AR: سؤال؟"), (n, "Back AR: جواب."),
+                (n, "Front EN: Question?"), (n, "Back EN: Answer."), (n, "Evidence: E01 SRC-X.")]
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["front"]["en"], "Question?")
+        self.assertEqual(cards[0]["evidence"], [l + "-E01"])
+        self.assertTrue(x.parse_flashcards(rows[:4] + rows[5:], l)[1])
+
+    def test_evidence_header_variants(self):
+        l = "ADV-AQD-07"
+        n = "NORMAL_TEXT"
+        evidence, unparsed, problems = x.parse_evidence([(n, "E01/SRC01 | دليل. نص المصدر."),
+                                                       (n, "E02 — دليل آخر. نص آخر.")], l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual([e["id"] for e in evidence["entries"]], [l + "-E01", l + "-E02"])
+        self.assertIn("SRC01", evidence["entries"][0]["sourceCodes"])
+
+
 if __name__ == "__main__":
     unittest.main()
