@@ -312,9 +312,53 @@ function axFlashcardsInlineSides(array $lines, string $lessonId): ?array
     return [$out, $problems];
 }
 
+/** Separate front labels, combined bilingual back, and explicit source locator. */
+function axFlashcardsCombinedBack(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    if (!array_filter($lines, static fn(array $l): bool => preg_match('/^ظهر\s*\/\s*Back:/u', axStrip($l[1])) === 1)) return null;
+    $cards = $problems = []; $cur = null;
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '') continue;
+        if (($m = axM("/^({$L}-R\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\/O\\d+)*)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $cur = $m[1];
+            if (isset($cards[$cur])) { $problems[] = "{$cur}: duplicate card id"; continue; }
+            $cards[$cur] = ['id' => $cur, 'objective' => $m[2], 'kind' => axLocal($m[3]), 'front' => [], 'back' => [], 'evidence' => [], 'sourceText' => [$t]];
+            continue;
+        }
+        if ($cur === null) continue;
+        $c = &$cards[$cur]; $c['sourceText'][] = $t;
+        if (($m = axM('/^(وجه|Front):\s*(.+)$/', $t)) !== null) {
+            $lang = $m[1] === 'وجه' ? 'ar' : 'en';
+            if (isset($c['front'][$lang])) $problems[] = "{$cur}: duplicate front {$lang}";
+            $c['front'][$lang] = $m[2];
+        } elseif (($m = axM('/^ظهر\s*\/\s*Back:\s*(.+?)\s+\/\s+(.+)$/', $t)) !== null) {
+            if ($c['back'] !== []) $problems[] = "{$cur}: duplicate back";
+            $c['back'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+        } elseif (preg_match('/^المصدر\s*\/\s*evidence:/iu', $t)) {
+            if (isset($c['locator'])) $problems[] = "{$cur}: duplicate source locator";
+            $c['locator'] = $t;
+            preg_match_all('/\bE\d{2}\b/u', $t, $refs);
+            $c['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
+        } elseif (preg_match('/^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل)/u', $t) && $c['evidence'] !== []) {
+            unset($c); $cur = null; continue;
+        } else $problems[] = "{$cur}: line not placed: " . mb_substr($t, 0, 80);
+        unset($c);
+    }
+    $out = [];
+    foreach ($cards as $c) {
+        $ok = true;
+        foreach (['front', 'back'] as $side) foreach (['ar', 'en'] as $lang) if (empty($c[$side][$lang])) { $problems[] = "{$c['id']}: missing {$side} {$lang}"; $ok = false; }
+        if ($c['evidence'] === []) { $problems[] = "{$c['id']}: evidence locator missing"; $ok = false; }
+        if ($ok) $out[] = $c;
+    }
+    return [$out, $problems];
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
-    $labelled = axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
+    $labelled = axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
@@ -651,10 +695,10 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
     $head = "/^({$L}-Q\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\/O\\d+)*)\\s*\\|\\s*(.+)$/u";
     $detected = false;
     foreach ($lines as [, $t]) {
-        if (preg_match('/^Key\s+[A-Z][A-Z0-9_]*\.\s*صواب:/u', axStrip($t)) === 1) $detected = true;
+        if (preg_match('/^Key\s+[A-Z][A-Z0-9_]*\.\s+/u', axStrip($t)) === 1) $detected = true;
         if (preg_match('/^Aggregate key:/u', axStrip($t)) === 1) return null;
     }
-    if (!$detected) return null;
+    if (!$detected || !array_filter($lines, static fn(array $line): bool => preg_match('/^[A-Z][A-Z0-9_]*\s+—\s+/u', axStrip($line[1])) === 1) || !array_filter($lines, static fn(array $line): bool => preg_match('/اجتياز\s+[\d٠-٩]+\s*\/\s*[\d٠-٩]+/u', $line[1]) === 1)) return null;
     $questions = $problems = $intro = [];
     $pass = $total = null;
     $i = -1;
@@ -689,6 +733,13 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
             $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[4])], 'incorrect' => ['ar' => axStrip($m[3]), 'en' => axStrip($m[5])]];
             preg_match_all('/\bE\d{2}\b/u', $m[6], $refs);
             $q['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
+        } elseif (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*(?!صواب:)(.*?)\s+\/\s+(.*?)\s+(E\d{2}(?:\s*[\/،,]\s*E\d{2})*)\.?$/', $t)) !== null) {
+            if (isset($q['answer'])) $problems[] = "{$q['id']}: duplicate key";
+            $q['answer'] = $m[1];
+            // The source supplies a single explanation, not a separate retry message.
+            $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])]];
+            preg_match_all('/\bE\d{2}\b/u', $m[4], $refs);
+            $q['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
         } elseif (!isset($q['prompt']) && !str_starts_with($t, 'Key ')) {
             $q['prompt'] = $pair($t);
         } elseif (!isset($q['answer']) || !preg_match('/^التوزيع\b/u', $t)) {
@@ -699,7 +750,7 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
     foreach ($questions as $q) {
         $ids = array_column($q['options'], 'id');
         if (count($ids) < 2 || count(array_unique($ids)) !== count($ids) || !in_array($q['answer'] ?? '', $ids, true)) $problems[] = "{$q['id']}: missing or invalid key/options";
-        foreach (array_merge([$q['prompt'] ?? [], $q['feedback']['correct'] ?? [], $q['feedback']['incorrect'] ?? []], array_column($q['options'], 'text')) as $bi) {
+        foreach (array_merge([$q['prompt'] ?? [], $q['feedback']['correct'] ?? []], isset($q['feedback']['incorrect']) ? [$q['feedback']['incorrect']] : [], array_column($q['options'], 'text')) as $bi) {
             if (empty($bi['ar']) || empty($bi['en'])) $problems[] = "{$q['id']}: missing bilingual text";
         }
         if ($q['evidence'] === []) $problems[] = "{$q['id']}: evidence locator missing";
@@ -1233,8 +1284,96 @@ function axScenarioClassification(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Text fallback of audio matching, followed by explicit single-choice items. */
+function axAudioTextMatching(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!array_filter($source, static fn(string $s): bool => preg_match('/^lesson_id\s+.*\|\s*audio_text_matching\s*\|/u', $s) === 1)) return null;
+    $act = null;
+    $items = $key = $feedback = $ev = $bank = $cards = $used = $problems = $unparsed = [];
+    $instructions = ['ar' => '', 'en' => ''];
+    $section = ''; $card = null; $cur = null;
+    $pair = static function (string $s): ?array {
+        $p = explode(' / ', $s, 2);
+        return count($p) === 2 && axStrip($p[0]) !== '' && axStrip($p[1]) !== '' ? ['ar' => axStrip($p[0]), 'en' => axStrip($p[1])] : null;
+    };
+    $finish = static function () use (&$cur, &$items, &$key, &$feedback, &$ev, &$problems): void {
+        if ($cur === null) return;
+        $id = $cur['id']; $ids = array_column($cur['options'], 'id');
+        if (empty($cur['text']) || count($ids) < 2 || count(array_unique($ids)) !== count($ids) || !isset($key[$id]) || !in_array($key[$id][0], $ids, true) || !isset($feedback[$id], $ev[$id])) $problems[] = "{$id}: incomplete choice item";
+        if (isset($cur['text'])) $items[] = $cur;
+        $cur = null;
+    };
+    foreach ($source as $t) {
+        if ($act === null && ($h = axM("/^({$L}-A\\d{2})\\s*—\\s*(.*?)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'matching', 'title' => ['ar' => $h[2], 'en' => $h[3]]]; continue;
+        }
+        if ($act === null) { $unparsed[] = $t; continue; }
+        if (str_starts_with($t, 'lesson_id ')) continue;
+        if (($m = axM('/^(?:تعليمات|التعليمات):\s*(.+)$/', $t)) !== null) { $instructions['ar'] = $m[1]; continue; }
+        if (str_starts_with($t, 'Instructions:')) { $instructions['en'] = axStrip(substr($t, 13)); continue; }
+        if (str_starts_with($t, 'بنك الأوصاف')) { $section = 'bank'; continue; }
+        if (str_starts_with($t, 'بطاقات المادة')) { $section = 'cards'; continue; }
+        if (str_starts_with($t, 'مفاتيح المطابقة')) { $section = 'keys'; continue; }
+        if ($section === 'bank' && ($m = axM('/^(D\d{2})\s+—\s+(.+)$/', $t)) !== null) {
+            $p = $pair($m[2]);
+            if ($p === null || isset($bank[$m[1]])) $problems[] = 'invalid or duplicate description ' . $m[1];
+            else $bank[$m[1]] = $p;
+            continue;
+        }
+        if ($section === 'cards') {
+            if (preg_match('/^M\d{2}$/u', $t)) {
+                if (isset($cards[$t])) $problems[] = 'duplicate stimulus ' . $t;
+                $card = $t; $cards[$card] ??= []; continue;
+            }
+            if ($card !== null) { $cards[$card][] = $t; continue; }
+        }
+        if ($section === 'keys' && ($m = axM('/^' . axQ($act['id']) . '-(I\d{2})\s*\|\s*(M\d{2})\s*→\s*(D\d{2})\s*\|\s*(E\d{2}(?:\/E\d{2})*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.+)$/', $t)) !== null) {
+            $id = $m[1]; $correct = $pair($m[5]); $right = $pair($m[7]);
+            if (isset($key[$id]) || isset($used[$m[2]]) || empty($cards[$m[2]]) || !isset($bank[$m[3]]) || $correct === null || $right === null) { $problems[] = "{$id}: invalid matching row"; continue; }
+            $used[$m[2]] = true;
+            $text = implode("\n", $cards[$m[2]]);
+            $options = []; foreach ($bank as $oid => $label) $options[] = ['id' => $oid, 'text' => $label];
+            // The recited Arabic is intentionally the same in both UI languages.
+            $items[] = ['id' => $id, 'text' => ['ar' => $text, 'en' => $text], 'options' => $options, 'type' => 'multiple_choice', 'stimulusId' => $m[2]];
+            $key[$id] = [$m[3]];
+            $feedback[$id] = ['correct' => ['ar' => $correct['ar'], 'en' => $right['en']], 'incorrect' => ['ar' => $m[6], 'en' => $m[8]]];
+            preg_match_all('/\bE\d{2}\b/u', $m[4], $refs); $ev[$id] = array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]);
+            continue;
+        }
+        if (($m = axM('/^' . axQ($act['id']) . '-(I\d{2})\s*\|\s*(O\d+)(?:\s*\|.*)?$/', $t)) !== null) {
+            $finish(); $section = 'choice';
+            if (isset($key[$m[1]])) $problems[] = 'duplicate item ' . $m[1];
+            $cur = ['id' => $m[1], 'options' => [], 'type' => 'multiple_choice']; continue;
+        }
+        if (str_starts_with($t, 'الإتمام:')) { $finish(); $act['completion'] = $t; continue; }
+        if ($cur !== null) {
+            $id = $cur['id'];
+            if (($m = axM('/^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$/', $t)) !== null) {
+                $p = $pair($m[2]); if ($p === null) $problems[] = "{$id}: missing bilingual choice"; else $cur['options'][] = ['id' => $m[1], 'text' => $p]; continue;
+            }
+            if (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\/E\d{2})*)\.?$/', $t)) !== null) {
+                if (isset($key[$id])) $problems[] = "{$id}: duplicate key";
+                $key[$id] = [$m[1]]; $feedback[$id] = ['correct' => ['ar' => $m[2], 'en' => $m[4]], 'incorrect' => ['ar' => $m[3], 'en' => $m[5]]];
+                preg_match_all('/\bE\d{2}\b/u', $m[6], $refs); $ev[$id] = array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]); continue;
+            }
+            if (!isset($cur['text']) && !str_starts_with($t, 'Key ') && ($p = $pair($t)) !== null) { $cur['text'] = $p; continue; }
+        }
+        $unparsed[] = $t;
+    }
+    $finish();
+    if ($act === null) return [null, $unparsed, ['audio-text activity header missing']];
+    if (count($bank) < 2 || count($cards) !== count($used) || count($items) <= count($used) || count($items) !== count($key)) $problems[] = 'incomplete matching or application items';
+    if ($instructions['ar'] === '' || $instructions['en'] === '') $problems[] = 'missing bilingual instructions';
+    $act['instructions'] = $instructions; $act['items'] = $items; $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $audio = axAudioTextMatching($lines, $lessonId);
+    if ($audio !== null) return $audio;
     $scenario = axScenarioClassification($lines, $lessonId);
     if ($scenario !== null) return $scenario;
     $shared = axSharedCategoryActivity($lines, $lessonId);
@@ -1900,8 +2039,8 @@ function axInlineMetadataCard(array $lines, string $lessonId): ?array
     foreach ($lines as [$style, $raw]) {
         $t = axStrip($raw);
         if ($t === '' || $style === 'TITLE') continue;
-        if (($m = axM('/^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s*([^،]+)،\s*الترتيب\s+([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\.\s*(.*?)\s+\/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$/', $t)) !== null) {
-            $card['level'] = ['ar' => axStrip($m[1])]; $card['track'] = ['ar' => axStrip($m[2])]; $card['unit'] = ['ar' => axStrip($m[3])];
+        if (($m = axM('/^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*(?:الوحدة\s*([^،]+)،\s*)?الترتيب\s+([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\.\s*(.*?)\s+\/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$/', $t)) !== null) {
+            $card['level'] = ['ar' => axStrip($m[1])]; $card['track'] = ['ar' => axStrip($m[2])]; if ($m[3] !== '') $card['unit'] = ['ar' => axStrip($m[3])];
             $card['trackOrder'] = axDigits($m[4]); $card['trackSize'] = axDigits($m[5]);
             $card['title'] = ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])]; $card['version'] = $m[8];
             $card['placementText'] = $t;
@@ -1934,8 +2073,55 @@ function axInlineMetadataCard(array $lines, string $lessonId): ?array
     return [$card, $problems];
 }
 
+/** Metadata whose source explicitly supplies Arabic-only outcomes and an unconfirmed unit. */
+function axDraftMetadataCard(array $lines, string $lessonId): ?array
+{
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!array_filter($source, static fn(string $s): bool => str_starts_with($s, 'هدف المنهج:'))
+        || !array_filter($source, static fn(string $s): bool => str_starts_with($s, 'البيانات:') || str_starts_with($s, 'عنوان المنهج:'))) return null;
+    $card = ['lessonId' => $lessonId];
+    $internal = ['recording' => [], 'review' => $source];
+    $problems = [];
+    foreach ($source as $t) {
+        if (($m = axM('/^عنوان المنهج:\s*(.*?)\s*\|\s*(.*?)\.?$/', $t)) !== null) {
+            $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+        } elseif (($m = axM('/^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)،\s*course_code=([A-Z]+)،\s*order=(\d+)\/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$/', $t)) !== null) {
+            $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+            $card['level'] = ['ar' => $m[3]]; $card['track'] = ['ar' => $m[4]];
+            $card['trackOrder'] = (int) $m[5]; $card['trackSize'] = (int) $m[6];
+            $card['description'] = ['ar' => axStrip($m[8]), 'en' => axStrip($m[9])];
+            $card['placementText'] = $t;
+        } elseif (($m = axM('/^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*الوحدة:\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$/', $t)) !== null) {
+            $card['level'] = ['ar' => $m[1]]; $card['track'] = ['ar' => $m[2]];
+            $card['trackOrder'] = (int) $m[3]; $card['trackSize'] = (int) $m[4];
+            $card['description'] = ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])];
+            $card['placementText'] = $t;
+        } elseif (($m = axM('/^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+المحاور بالترتيب:\s*(.*)$/', $t)) !== null) {
+            $card['objective'] = ['ar' => axStrip($m[1]) . ' ' . axStrip($m[2]), 'en' => ''];
+            $card['outline'] = $m[3];
+            if (preg_match('/(?:المتطلبات المساندة|متطلبات مساندة|متطلب مساند)\s*:?\s*(.*)$/u', $m[3], $pre)) {
+                $card['prerequisitesText'] = axStrip($pre[1]);
+                preg_match_all('/' . ACADEMY_X_ID . '/u', $pre[1], $refs);
+                $card['prerequisites'] = array_values(array_unique($refs[0]));
+            }
+        } elseif (preg_match('/^(?:القراءة:|المقالات:)/u', $t)) $internal['recording'][] = $t;
+        if (!isset($card['version']) && preg_match('/\bv(\d+(?:\.\d+)*)\b/u', $t, $v)) $card['version'] = 'v' . $v[1];
+    }
+    foreach (['title','description'] as $f) foreach (['ar','en'] as $lang) if (empty($card[$f][$lang])) $problems[] = "{$lessonId}: missing {$f} {$lang}";
+    if (empty($card['objective']['ar'])) $problems[] = "{$lessonId}: missing Arabic objective";
+    // Preserve the gap explicitly instead of claiming the source has an English objective.
+    elseif ($card['objective']['en'] === '') $internal['review'][] = 'Source objective is Arabic-only; English objective requires human review.';
+    if (!isset($card['trackOrder'], $card['trackSize']) || $card['trackOrder'] < 1 || $card['trackOrder'] > $card['trackSize']) $problems[] = "{$lessonId}: invalid placement";
+    [$level, $track, $order] = explode('-', $lessonId);
+    if (($card['level']['ar'] ?? '') !== $level || ($card['track']['ar'] ?? '') !== $track || ($card['trackOrder'] ?? 0) !== (int) $order) $problems[] = "{$lessonId}: placement disagrees with lesson id";
+    $card['internal'] = $internal;
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $draft = axDraftMetadataCard($lines, $lessonId);
+    if ($draft !== null) return $draft;
     $inline = axInlineMetadataCard($lines, $lessonId);
     if ($inline !== null) return $inline;
     $outcome = axOutcomeLessonCard($lines, $lessonId);

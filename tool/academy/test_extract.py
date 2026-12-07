@@ -865,5 +865,119 @@ class ScenarioClassificationRegression(unittest.TestCase):
         self.assertTrue(x.parse_activity(bad, l)[2])
 
 
+def audio_text_matching_doc(lid="INT-SAL-07"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-A01 — مطابقة | Match"),
+        (n, "lesson_id " + lid + " | O1 | audio_text_matching | draft"),
+        (n, "تعليمات: طابق."), (n, "Instructions: Match."),
+        (n, "بنك الأوصاف / Description bank:"),
+        (n, "D01 — أول / First"), (n, "D02 — ثان / Second"),
+        (n, "بطاقات المادة / Stimulus cards:"),
+        (n, "M02"), (n, "نص ثان."), (n, "M01"), (n, "نص أول."), (n, "سطر آخر."),
+        (n, "مفاتيح المطابقة / Matching keys:"),
+        (n, lid + "-A01-I01 | M01 → D01 | E01. صواب: أول / First. خطأ: راجع. / Correct: أول / First. Retry: Review."),
+        (n, lid + "-A01-I02 | M02 → D02 | E02. صواب: ثان / Second. خطأ: راجع. / Correct: ثان / Second. Retry: Review."),
+        (n, lid + "-A01-I03 | O1 | تطبيق / application"), (n, "سؤال؟ / Question?"),
+        (n, "YES — نعم / Yes"), (n, "NO — لا / No"),
+        (n, "Key YES. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+        (n, "الإتمام: انتهى."))
+
+
+class AudioTextMatchingRegression(unittest.TestCase):
+    def test_explicit_mixed_choices(self):
+        l = "INT-SAL-07"
+        rows = x.doc_lines(audio_text_matching_doc(l))
+        a, un, problems = x.parse_activity(rows, l)
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["key"], {"I01": ["D01"], "I02": ["D02"], "I03": ["YES"]})
+        self.assertEqual(a["items"][0]["text"]["ar"], "نص أول.\nسطر آخر.")
+        self.assertEqual(a["items"][0]["text"]["en"], a["items"][0]["text"]["ar"])
+        self.assertEqual(a["feedback"]["I01"]["correct"]["en"], "First.")
+        self.assertEqual([o["id"] for o in a["items"][2]["options"]], ["YES", "NO"])
+        self.assertTrue(x.parse_activity([(s, t.replace("M01 → D01", "M99 → D01")) for s, t in rows], l)[2])
+
+
+def compact_word_quiz_doc(lid="INT-SAL-08"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, "اجتياز 1/1"),
+        (n, lid + "-Q01 | O1 | فهم / comparison"),
+        (n, "سؤال؟ / Question?"),
+        (n, "ONE — أول / First"), (n, "TWO — ثان / Second"),
+        (n, "Key TWO. شرح. / Explanation. E01/E02."),
+        (n, "التوزيع: مثال."))
+
+
+class CompactWordQuizRegression(unittest.TestCase):
+    def test_source_has_one_explanation_only(self):
+        l = "INT-SAL-08"
+        rows = x.doc_lines(compact_word_quiz_doc(l))
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(qs[0]["answer"], "TWO")
+        self.assertEqual(qs[0]["feedback"], {"correct": {"ar": "شرح.", "en": "Explanation."}})
+        self.assertEqual(qs[0]["evidence"], [l + "-E01", l + "-E02"])
+        self.assertTrue(x.parse_quiz([(s, t.replace("Key TWO.", "Key WRONG.")) for s, t in rows], l)[2])
+
+
+def combined_back_cards_doc(lid="INT-SAL-15"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-R01 | O2/O3 | فرق / Distinction"),
+        (n, "وجه: سؤال؟"), (n, "Front: Question?"),
+        (n, "ظهر / Back: جواب. / Answer."),
+        (n, "المصدر / evidence: E01,E02؛ يتوقف على إقرار المقارنة"),
+        (n, "لا تُفعّل قبل الإقرار."))
+
+
+class CombinedBackCardsRegression(unittest.TestCase):
+    def test_explicit_combined_back(self):
+        l = "INT-SAL-15"
+        rows = x.doc_lines(combined_back_cards_doc(l))
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["objective"], "O2/O3")
+        self.assertEqual(cards[0]["back"], {"ar": "جواب.", "en": "Answer."})
+        self.assertEqual(cards[0]["evidence"], [l + "-E01", l + "-E02"])
+        self.assertIn("يتوقف على إقرار المقارنة", cards[0]["locator"])
+        self.assertTrue(x.parse_flashcards([(s, t) for s, t in rows if not t.startswith("Front:")], l)[1])
+
+
+def draft_metadata_doc(lid="INT-SAL-13"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, "v0.1 | مسودة."),
+        (n, "البيانات: عنوان | Title. level=INT، course_code=SAL، order=13/15. الوحدة تحتاج مطابقة. وصف: وصف. Description: Description."),
+        (n, "هدف المنهج: هدف. O1 نتيجة؛ O2 تطبيق. المحاور بالترتيب: نص. متطلبات مساندة: INT-SAL-01؛ لا رابط."),
+        (n, "القراءة: تقديرية."))
+
+
+def unitless_metadata_doc():
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, "المستوى INT، المسار SAL، الترتيب 10/15. عنوان / Title. v0.1، تاريخ."),
+        (n, "وصف AR: وصف. EN: Description. هدف المنهج: هدف. O1 نتيجة / Outcome. المحاور: نص."))
+
+
+class ReviewVariantsRegression(unittest.TestCase):
+    def test_unitless(self):
+        c, problems = x.parse_review_log(x.doc_lines(unitless_metadata_doc()), "INT-SAL-10")
+        self.assertEqual(problems, [])
+        self.assertEqual(c["trackOrder"], 10)
+        self.assertNotIn("unit", c)
+        self.assertEqual(c["title"]["en"], "Title")
+
+    def test_arabic_only_outcomes(self):
+        c, problems = x.parse_review_log(x.doc_lines(draft_metadata_doc()), "INT-SAL-13")
+        self.assertEqual(problems, [])
+        self.assertEqual(c["objective"]["en"], "")
+        self.assertNotIn("unit", c)
+        self.assertEqual(c["prerequisites"], ["INT-SAL-01"])
+        self.assertIn("requires human review", c["internal"]["review"][-1])
+        self.assertTrue(x.parse_review_log(x.doc_lines(draft_metadata_doc()), "INT-SAL-14")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

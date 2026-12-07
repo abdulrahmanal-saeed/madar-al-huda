@@ -291,6 +291,11 @@ def cases():
         (N, "INT-SAL-07-R02 | O2 | دليل / evidence"),
         (N, "وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02.")))
     add("scenario classification with repeated categories", "activity", "INT-SAL-08", t.scenario_classification_doc())
+    add("audio text matching and application", "activity", "INT-SAL-07", t.audio_text_matching_doc())
+    add("compact word key with one explanation", "quiz", "INT-SAL-08", t.compact_word_quiz_doc())
+    add("combined bilingual card back and source locator", "flashcards", "INT-SAL-15", t.combined_back_cards_doc())
+    add("unitless inline metadata", "review", "INT-SAL-10", t.unitless_metadata_doc())
+    add("draft metadata with Arabic-only outcomes", "review", "INT-SAL-13", t.draft_metadata_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
