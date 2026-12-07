@@ -85,3 +85,9 @@ Rules: the lesson must already be imported; ambiguous names (two files, one slot
 
 ### Grants, extended
 A grant now has three switches besides the import kinds: media import, choosing the active media version, and exams. With a valid grant the agent does not ask the owner per lesson. A grant can never force over a human edit, approve, publish, withdraw or delete, and only the owner can create or revoke one in the dashboard.
+
+### Completing a draft saved from a package
+A lesson created with `academy_commit_import` (actor `mcp-key:N`) is not a conflict for `academy_drive_import_preview`: the preview completes it. See DRIVE_INTEGRATION.md. Leave `force` out.
+
+### Refreshing the tool list in a client
+`tools/list` always returns the full current set (100 tools). The `serverInfo.version` in `initialize` is `1.3.0+<fingerprint of the tool list>`, so it changes whenever tools change. Clients that cache tool definitions (ChatGPT connectors) must refresh the connector after a deploy: ChatGPT → Settings → Apps & Connectors → Madar Al-Huda → Refresh (or remove and add it again with the same `/admin/mcp/<secret>` URL). The secret never needs to change for this.

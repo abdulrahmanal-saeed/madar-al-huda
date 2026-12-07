@@ -155,6 +155,57 @@ def cases():
         ("HEADING_2", "مواد الإنتاج | Lesson assets"), (N, "المقال   https://docs.google.com/document/d/AbC_1-x/edit"), (N, "رابط مفقود"),
         ("HEADING_2", "ملاحظات التسجيل | Recording notes"), (N, "ملاحظة تسجيل."),
         ("HEADING_2", "سجل المراجعة | Review record"), (N, "ملاحظة مراجع داخلية."), ("HEADING_2", "أخرى"), (N, "سطر حر")))
+    # FND-AQD-02-style layouts: branches and cards without bullets, "K1 → B2. صحيح: … / Correct: … عند الخطأ: …",
+    # a closing review-schedule note, evidence at the end of a card side, and a compact lesson card.
+    add("activity branches", "activity", "FND-AQD-08", doc(
+        ("TITLE", "ارسم خريطة | Build a map"),
+        (N, "FND-AQD-08-A01 • matching • 3–4 دقائق • هدف التدريب: تمييز / Distinguish."),
+        (N, "ارسم الأفرع."), (N, "Draw the branches."),
+        ("HEADING_2", "أسماء الأفرع | Branch labels"),
+        (N, "B1 فرع أول / First • سؤال؟ / Question?"), (N, "B2 فرع ثان / Second • سؤال آخر؟ / Another?"),
+        ("HEADING_2", "البطاقات | Cards"), (N, "K1 بطاقة أولى. / First card."), (N, "K2 بطاقة ثانية. / Second card."),
+        ("HEADING_2", "المفتاح والتغذية الراجعة | Answer key and feedback"),
+        (N, "K1 → B2. صحيح: لأن. / Correct: Because. عند الخطأ: راجع «كلمة». / Try again: Read “word”. • FND-AQD-08-E02"),
+        (N, "K2 → B1. صحيح: نعم. / Correct: Yes. • FND-AQD-08-E01، FND-AQD-08-E03"),
+        ("HEADING_2", "الإتمام | Completion"), (N, "يكتمل عند المطابقة."), (N, "Complete when matched.")))
+    add("cards with schedule note", "cards", "FND-AQD-08", doc(
+        ("TITLE", "بطاقات | Recall cards"), (N, "FND-AQD-08 • v1.0 • تُعرض الإجابة. / Reveal."),
+        ("HEADING_2", "FND-AQD-08-R01 • استرجاع | Recall"), (N, "س: سؤال؟ / Question?"), (N, "ج: جواب. / Answer. • FND-AQD-08-E01"),
+        ("HEADING_2", "FND-AQD-08-R02 • تمييز | Recognise"), (N, "س: سؤال آخر؟ / Another?"), (N, "ج: جواب آخر. / Other answer."),
+        (N, "مواعيد المراجعة: بعد ١ و٣ أيام. / Review after 1 and 3 days.")))
+    add("review log compact", "review", "FND-AQD-08", doc(
+        ("TITLE", "بطاقة الدرس وسجل المراجعة"), (N, "FND-AQD-08 • الإصدار 1.0 • ٤ ديسمبر • مسودة"),
+        (N, "عنوان: فرعي | Title: sub"),
+        (N, "التأسيس • العقيدة (AQD) • الوحدة الأولى • ٨ من ١٠ في المسار و٨ من ٨٠ في المستوى. يوصى بـ FND-AQD-07. | Foundation • Creed • Lesson 8."),
+        (N, "وصف: وصف قصير. | Short description."), (N, "الهدف المعتمد: هدف. | Goal."), (N, "المؤشرات: مؤشر."),
+        ("HEADING_2", "زمن التعلم والوسائط"), (N, "خمس دقائق."),
+        ("HEADING_2", "فهرس ملفات المسودة"), (N, "المقال   <https://docs.google.com/document/d/AbC_2-y/edit>"),
+        ("HEADING_2", "المراجعة"), (N, "بانتظار مراجع.")))
+    add("review log prose", "review", "INT-AQD-09", doc(
+        ("TITLE", "بيانات الدرس وسجل المراجعة"), (N, "INT-AQD-09 | عنوان تجريبي | Sample title"),
+        ("HEADING_1", "الهوية والتعلم"),
+        (N, "المستوى INT، المسار AQD مسار تجريبي، الوحدة الثالثة «وحدة» (09–12)، الترتيب 9 من 15 في المسار. v1.0، ٤ ديسمبر. الجمهور طالب تجريبي. المتطلب المساند FND-AQD-02 من منهج التأسيس."),
+        (N, "وصف: وصف عربي قصير. Description: A short description."),
+        (N, "الهدف المنهجي: هدف عام. O1 أول / First. O2 ثان / Second. محاور الدرس: أ، ب."),
+        ("HEADING_1", "القراءة والصوت والوسيط"), (N, "زمن تقديري."),
+        ("HEADING_1", "تحقق تحريري"), (N, "ملاحظة مراجع."),
+        ("HEADING_1", "ملفات الحزمة"), (N, "01 - Lesson AR — https://docs.google.com/document/d/AbC_3-z/edit?usp=drivesdk")))
+    add("review log heading card", "review", "ADV-AQD-09", doc(
+        ("TITLE", "مراجعة مسودة عنوان تجريبي"),
+        (N, "ADV-AQD-09 • Sample Title • ADV • AQD • وحدة تجريبية، ترتيب 9 من 20 في المسار • v0.1 • ٤ ديسمبر"),
+        ("HEADING_1", "الوصف والأهداف"), (N, "وصف عربي قصير للدرس. A short English description."),
+        (N, "الهدف المنهجي: هدف عام. OBJ1 أول. OBJ2 ثان. In English: a general goal."),
+        (N, "المحاور: أ، ب. مراجعة مساعدة: FND-AQD-02."),
+        ("HEADING_1", "تحقق تحريري"), (N, "ملاحظة."), ("HEADING_1", "وسائط الدرس"), (N, "لم يبدأ التسجيل."),
+        ("HEADING_1", "ملفات المراجعة"), (N, "ADV-AQD-09 - 01 - Lesson AR https://docs.google.com/document/d/AbC_4/edit")))
+    add("evidence one-line entries", "evidence", "ADV-AQD-09", doc(
+        ("TITLE", "ملف الأدلة | Evidence"), (N, "ADV-AQD-09 • v0.1 • مسودة"),
+        ("HEADING_1", "المسألة | ADV-AQD-09-I01"), (N, "سؤال المسألة؟ Question?"),
+        ("HEADING_1", "ملف الطالب | Source packet"),
+        (N, "E01 • قرآن، موضع. نص الشاهد «مثال» والإحالة S01."), (N, "E02 • شرح، S02. ملخص أصلي. Summary."),
+        ("HEADING_1", "خريطتا الاستدلال | Two maps"), (N, "الموضع. E01 ← سؤال ← E02."),
+        ("HEADING_1", "سجل المصادر | References"), (N, "S01 • مصدر. S02 • مصدر آخر. https://example.org/a"),
+        (N, "Mapping: E01/S01, E02/S02.")))
     add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out

@@ -47,7 +47,7 @@ function academyDriveAgentTools(): array
         'lessons' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => $lesson, 'description' => 'Only these lessons (e.g. FND-AQD-01).'],
         'prefix' => ['type' => 'string', 'maxLength' => 20, 'description' => 'Lesson id prefix, e.g. FND- or FND-AQD-.'],
         'mode' => ['type' => 'string', 'enum' => ['changed', 'all'], 'description' => 'changed (default): lessons with a new or changed document. all: every lesson in the inventory.'],
-        'force' => ['type' => 'boolean', 'description' => 'Overwrite a draft that a person edited after the last import. Leave out unless the owner asks.'],
+        'force' => ['type' => 'boolean', 'description' => 'Overwrite a draft that a person edited in the dashboard, or replace values of a draft saved from an MCP package. Leave out unless the owner asks: without it a package draft is completed (missing parts added, existing values, questions, links and media kept) and a dashboard edit is a conflict.'],
     ];
     return [
         ['name' => 'academy_drive_status', 'description' => 'Is Google Drive connected (read-only key present), which account must the folder be shared with, and what the Drive inventory holds by document part and state. Never returns secrets.',
