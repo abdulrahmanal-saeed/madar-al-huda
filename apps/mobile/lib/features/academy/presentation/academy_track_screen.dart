@@ -5,6 +5,7 @@ import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
@@ -27,7 +28,7 @@ class AcademyTrackScreen extends ConsumerWidget {
   final String level;
   final String track;
 
-  static String _subtitle(
+  static String? _subtitle(
     AppLocalizations l10n,
     AcademyCatalog catalog,
     Map<String, AcademyLessonProgress> progress,
@@ -42,7 +43,8 @@ class AcademyTrackScreen extends ConsumerWidget {
           completed: mark?.status == AcademyLessonStatus.completed,
         ), lesson) &&
         mark != null;
-    return updated ? '$id • ${l10n.academyLessonUpdated}' : id;
+    // Lesson ids are for the editors, not the learner.
+    return updated ? l10n.academyLessonUpdated : null;
   }
 
   @override
@@ -59,7 +61,7 @@ class AcademyTrackScreen extends ConsumerWidget {
         if (path == null) {
           return const Padding(
             padding: EdgeInsets.all(AppSpacing.xxl),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: MadarLoader()),
           );
         }
         final number = decimalFormat(l10n.localeName).format;
@@ -292,7 +294,7 @@ class _LessonRow extends StatelessWidget {
 
   final String number;
   final String title;
-  final String caption;
+  final String? caption;
   final AcademyStepStatus status;
   final VoidCallback onTap;
   final bool last;
@@ -318,13 +320,15 @@ class _LessonRow extends StatelessWidget {
                     color: locked ? scheme.onSurfaceVariant : scheme.onSurface,
                   ),
         ),
-        const SizedBox(height: AppSpacing.xxs),
-        Text(
-          caption,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
+        if (caption != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            caption!,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
         if (hint != null) ...[
           const SizedBox(height: AppSpacing.sm),
           Text(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
 import '../data/academy_user_store.dart';
@@ -88,7 +89,7 @@ class _AcademyReviewScreenState extends ConsumerState<AcademyReviewScreen> {
       body = Center(child: Text(l10n.academyReviewNeedsApp));
     } else {
       body = due.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: MadarLoader()),
         error: (_, _) => Center(child: Text(l10n.academyCouldNotLoad)),
         data: (cards) {
           // The session is fixed when it opens, so answering a card does not

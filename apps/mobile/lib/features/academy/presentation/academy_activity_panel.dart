@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../data/academy_data.dart';
 import '../domain/academy_activity_engine.dart';
 import '../domain/academy_models.dart';
@@ -27,23 +28,59 @@ class AcademyActivityPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l10n.academyActivitiesHeading, style: theme.textTheme.titleLarge),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          l10n.academyActivityNotGraded,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+    final scheme = theme.colorScheme;
+    // A practice area of its own: tinted, with a badge, so it reads apart
+    // from the lesson text above and the quiz below.
+    return DecoratedBox(
+      key: const ValueKey('academy-practice'),
+      decoration: BoxDecoration(
+        color: MadarTone.calm.container(scheme).withValues(alpha: .55),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: MadarTone.calm.accent(scheme).withValues(alpha: .25),
         ),
-        for (final activity in activities)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            child: AcademyActivityCard(lessonId: lessonId, activity: activity),
-          ),
-      ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const MadarBadge(icon: Icons.fitness_center_rounded, size: 44),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.academyActivitiesHeading,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        l10n.academyActivityNotGraded,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            for (final activity in activities)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                child: AcademyActivityCard(
+                  lessonId: lessonId,
+                  activity: activity,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -131,19 +168,31 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
     final targets = academyActivityTargets(activity);
     final outcome = _outcome;
     return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (activity.title?.forLanguage(lang) case final title?)
-              Text(title, style: theme.textTheme.titleMedium),
-            Text(
-              activity.instructions?.forLanguage(lang) ?? activity.id,
-              style: activity.title == null
-                  ? theme.textTheme.titleMedium
-                  : theme.textTheme.bodyMedium,
-            ),
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            // An activity without instructions shows none; its internal id
+            // is not for learners.
+            if (activity.instructions?.forLanguage(lang) case final text?)
+              Text(
+                text,
+                style: activity.title == null
+                    ? theme.textTheme.titleMedium
+                    : theme.textTheme.bodyMedium,
+              ),
             if (activity.objective?.forLanguage(lang) case final objective?)
               Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.xs),

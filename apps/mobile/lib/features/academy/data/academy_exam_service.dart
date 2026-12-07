@@ -40,9 +40,19 @@ class AcademyExamService {
       _base.replace(queryParameters: {..._base.queryParameters, ...params});
 
   Future<AcademyExamAttempt> start(String examId) async {
-    final body = await _send(
-      http.Request('GET', _url({'feed': 'academy-exam', 'exam': examId})),
-    );
+    final Object? body;
+    try {
+      body = await _send(
+        http.Request('GET', _url({'feed': 'academy-exam', 'exam': examId})),
+      );
+    } on AcademyExamException catch (e) {
+      // Nothing was under way yet: a refusal here means the exam cannot be
+      // given now, not that it changed during the attempt.
+      if (e.failure == AcademyExamFailure.rejected) {
+        throw const AcademyExamException(AcademyExamFailure.unavailable);
+      }
+      rethrow;
+    }
     final attempt = AcademyExamAttempt.parse(body);
     if (attempt == null || attempt.examId != examId) {
       throw const AcademyExamException(AcademyExamFailure.unavailable);

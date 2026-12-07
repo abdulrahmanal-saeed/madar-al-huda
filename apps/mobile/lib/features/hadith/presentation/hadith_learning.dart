@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
@@ -292,7 +293,7 @@ class HadithLearningScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.hadithLearningTitle)),
       body: data.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: MadarLoader()),
         error: (_, _) => Center(child: Text(l10n.hadithUnavailable)),
         data: (learning) {
           return ResponsiveContent(
@@ -667,7 +668,7 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
     final async = ref.watch(hadithRecordProvider(id));
     if (async.isLoading && !async.hasValue) {
       return const Center(
-        child: CircularProgressIndicator(key: Key('hadith-recall-loading')),
+        child: MadarLoader(key: Key('hadith-recall-loading')),
       );
     }
     final record = async.asData?.value;

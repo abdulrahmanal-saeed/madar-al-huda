@@ -272,23 +272,23 @@ class _SettingChoices extends StatelessWidget {
   final String label;
   final List<Widget> choices;
 
+  // The label sits above its choices so neither is squeezed, whatever the
+  // language or text size.
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(label, style: Theme.of(context).textTheme.titleSmall),
-      ),
-      const SizedBox(width: AppSpacing.sm),
-      Flexible(
-        flex: 3,
-        child: Wrap(
-          spacing: AppSpacing.xs,
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
           runSpacing: AppSpacing.xs,
-          alignment: WrapAlignment.end,
           children: choices,
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

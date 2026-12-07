@@ -3445,4 +3445,41 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyAccountPromptLater => 'ليس الآن';
+
+  @override
+  String academyTrackExamName(String track) {
+    return 'اختبار مسار $track';
+  }
+
+  @override
+  String academyLevelFinalName(String level) {
+    return 'الاختبار النهائي: $level';
+  }
+
+  @override
+  String get academyFinalName => 'الاختبار النهائي للأكاديمية';
+
+  @override
+  String get academyExamGenericName => 'الاختبار';
+
+  @override
+  String get academyQuizCompletesLesson => 'اجتزه ويكتمل الدرس تلقائيًا';
+
+  @override
+  String get academyRetakeQuiz => 'إعادة اختبار الدرس';
+
+  @override
+  String get academyLessonDoneNote => 'أحسنت، أنهيت هذا الدرس';
+
+  @override
+  String get academyMarkCompleteHint => 'بعد أن تقرأ الدرس وتستمع إليه';
+
+  @override
+  String get academyStartExamHint => 'يحتاج إلى اتصال بالإنترنت';
+
+  @override
+  String get loadingLabel => 'جارٍ التحميل';
+
+  @override
+  String get academyMediaSaved => 'محفوظ على الجهاز';
 }

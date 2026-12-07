@@ -3466,4 +3466,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyAccountPromptLater => 'Not now';
+
+  @override
+  String academyTrackExamName(String track) {
+    return '$track track exam';
+  }
+
+  @override
+  String academyLevelFinalName(String level) {
+    return '$level: final exam';
+  }
+
+  @override
+  String get academyFinalName => 'Academy final exam';
+
+  @override
+  String get academyExamGenericName => 'Exam';
+
+  @override
+  String get academyQuizCompletesLesson =>
+      'Pass it and the lesson is completed';
+
+  @override
+  String get academyRetakeQuiz => 'Retake the lesson quiz';
+
+  @override
+  String get academyLessonDoneNote => 'Well done, you finished this lesson';
+
+  @override
+  String get academyMarkCompleteHint => 'Once you have read and listened';
+
+  @override
+  String get academyStartExamHint => 'Needs an internet connection';
+
+  @override
+  String get loadingLabel => 'Loading';
+
+  @override
+  String get academyMediaSaved => 'Saved on this device';
 }

@@ -7,6 +7,7 @@ import '../../core/localization/l10n_extension.dart';
 import '../../core/localization/search_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/madar_loader.dart';
 import '../../core/widgets/madar_panel.dart';
 import '../../core/widgets/orbit_motif.dart';
 import '../../core/widgets/responsive_content.dart';
@@ -193,7 +194,7 @@ class _NamesScreenState extends ConsumerState<NamesScreen> {
             if (value.isLoading && names.isEmpty)
               const SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: MadarLoader()),
               )
             else if (names.isEmpty)
               SliverFillRemaining(

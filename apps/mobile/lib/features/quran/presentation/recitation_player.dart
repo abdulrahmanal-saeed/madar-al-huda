@@ -12,6 +12,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../data/chapter_reciters.dart';
 import '../data/mushaf_edition.dart';
 import '../data/offline_recitations.dart';
@@ -464,10 +465,7 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                     icon: loading
                         ? SizedBox.square(
                             dimension: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: scheme.onPrimary,
-                            ),
+                            child: MadarLoader(color: scheme.onPrimary),
                           )
                         : const Icon(Icons.play_arrow_rounded),
                   ),
@@ -723,7 +721,7 @@ class _RecitationDownloadsState extends ConsumerState<_RecitationDownloads> {
         const SizedBox(height: 8),
         Expanded(
           child: library.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const Center(child: MadarLoader()),
             error: (_, _) => Center(child: Text(l10n.recitationDownloadFailed)),
             data: (saved) {
               if (saved.isEmpty) {

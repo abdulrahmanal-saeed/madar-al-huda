@@ -8,6 +8,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
@@ -468,10 +469,7 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
         trailing: saving
             ? const Padding(
                 padding: EdgeInsets.all(AppSpacing.md),
-                child: SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                child: SizedBox.square(dimension: 20, child: MadarLoader()),
               )
             : saved
             ? PopupMenuButton<void>(

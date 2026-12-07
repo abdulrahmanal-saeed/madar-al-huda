@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../application/worship_location.dart';
 import '../domain/world_cities.dart';
 
@@ -279,7 +280,7 @@ class _LocationSheetState extends ConsumerState<_LocationSheet> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CircularProgressIndicator(),
+                      const MadarLoader(),
                       const SizedBox(height: AppSpacing.md),
                       Text(l10n.locationCitiesLoading),
                     ],

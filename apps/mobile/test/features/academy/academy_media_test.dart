@@ -186,15 +186,33 @@ void main() {
       expect(find.text('Listen and watch'), findsNothing);
     });
 
+    testWidgets('a recording only in Arabic is still offered in English', (
+      tester,
+    ) async {
+      await open(tester, [_audioAr]);
+      expect(
+        find.byKey(AcademyMediaPanel.playKey('FND-AQD-01-AR.mp3')),
+        findsOneWidget,
+      );
+      expect(find.text('العربية'), findsOneWidget);
+    });
+
     testWidgets('saving and removing a copy goes through size checks', (
       tester,
     ) async {
       await open(tester, [_audioAr, _audioEn]);
       expect(find.text('Listen and watch'), findsOneWidget);
-      // English learner: the English file is listed first.
-      final english = tester.getTopLeft(find.textContaining('English')).dy;
-      final arabic = tester.getTopLeft(find.textContaining('العربية')).dy;
-      expect(english, lessThan(arabic));
+      // English learner: only the English recording is offered, with no
+      // file size.
+      expect(
+        find.byKey(AcademyMediaPanel.playKey('FND-AQD-01-EN.mp3')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(AcademyMediaPanel.playKey('FND-AQD-01-AR.mp3')),
+        findsNothing,
+      );
+      expect(find.textContaining('MB'), findsNothing);
 
       final save = find.byKey(AcademyMediaPanel.saveKey('FND-AQD-01-EN.mp3'));
       await tester.tap(save);
@@ -208,10 +226,7 @@ void main() {
         AcademyMediaPanel.removeKey('FND-AQD-01-EN.mp3'),
       );
       expect(remove, findsOneWidget);
-      expect(
-        find.byKey(AcademyMediaPanel.saveKey('FND-AQD-01-AR.mp3')),
-        findsOneWidget,
-      );
+      expect(find.text('Saved on this device'), findsOneWidget);
       await tester.tap(remove);
       await _settle(tester);
       expect(

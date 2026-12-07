@@ -7,6 +7,7 @@ import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 
@@ -41,7 +42,7 @@ class ManagedContentScreen extends ConsumerWidget {
     if (data == null && value.isLoading) {
       return Scaffold(
         appBar: AppBar(title: Text(section.title(l10n))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: MadarLoader()),
       );
     }
     // Without a response or a saved copy the app cannot tell "not published

@@ -12,6 +12,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -115,7 +116,7 @@ class LibraryHubScreen extends ConsumerWidget {
                   maxCrossAxisExtent: 220,
                   mainAxisSpacing: AppSpacing.sm,
                   crossAxisSpacing: AppSpacing.sm,
-                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(140),
+                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(160),
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
@@ -268,10 +269,7 @@ class _RadioBanner extends ConsumerWidget {
             child: cairoRadioConnecting(playback)
                 ? SizedBox.square(
                     dimension: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: scheme.onPrimary,
-                    ),
+                    child: MadarLoader(color: scheme.onPrimary),
                   )
                 : Icon(
                     on ? Icons.stop_rounded : Icons.play_arrow_outlined,
@@ -366,7 +364,7 @@ class _LibraryTile extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxs),
           Text(
             subtitle,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,

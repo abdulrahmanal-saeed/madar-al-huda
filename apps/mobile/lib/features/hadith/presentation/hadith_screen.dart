@@ -10,6 +10,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -158,7 +159,7 @@ class _TopicsTabState extends ConsumerState<_TopicsTab> {
     return ref
         .watch(catalog)
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: MadarLoader()),
           error: (_, _) =>
               _HadithUnavailable(onRetry: () => ref.invalidate(catalog)),
           data: (data) {
@@ -508,7 +509,7 @@ class _HadithListScreenState extends ConsumerState<HadithListScreen> {
       }
       return const Padding(
         padding: EdgeInsets.all(AppSpacing.xl),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: MadarLoader()),
       );
     }
 
@@ -717,7 +718,7 @@ class _HadithEntry extends ConsumerWidget {
     return ref
         .watch(source)
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: MadarLoader()),
           error: (_, _) =>
               _HadithUnavailable(onRetry: () => ref.invalidate(source)),
           data: (hadith) => _HadithBody(hadith: hadith, language: language),

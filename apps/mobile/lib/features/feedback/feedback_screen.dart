@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/content/managed_library.dart';
 import '../../core/localization/l10n_extension.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/madar_loader.dart';
 import '../../core/widgets/responsive_content.dart';
 
 const _maxFeedbackImageBytes = 2 * 1024 * 1024;
@@ -310,9 +311,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                           icon: _sending
                               ? const SizedBox.square(
                                   dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
+                                  child: MadarLoader(),
                                 )
                               : const Icon(Icons.send_outlined),
                           label: Text(l10n.feedbackSend),

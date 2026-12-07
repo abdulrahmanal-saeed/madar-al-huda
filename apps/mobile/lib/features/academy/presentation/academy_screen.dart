@@ -9,6 +9,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_palette.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
@@ -54,7 +55,7 @@ class AcademyScreen extends ConsumerWidget {
             if (path == null) {
               return const Padding(
                 padding: EdgeInsets.all(AppSpacing.xxl),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: MadarLoader()),
               );
             }
             return AcademyLevelPathView(catalog: catalog, path: path);
@@ -300,7 +301,7 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
     ];
     if (trackExams.isEmpty && finals.isEmpty) return const [];
     String passLine(String id) =>
-        '$id · ${l10n.academyPassMarkLine(catalog.exams[id]!.passMark)}';
+        l10n.academyPassMarkLine(catalog.exams[id]!.passMark);
     return [
       AcademySectionHeading(l10n.academyExamsHeading),
       for (final id in trackExams)
@@ -316,13 +317,13 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
         if (path.canTakeExam(id))
           AcademyTile(
             icon: Icons.quiz_outlined,
-            title: id,
+            title: academyExamTitle(l10n, id),
             subtitle: l10n.academyPassMarkLine(catalog.exams[id]!.passMark),
             route: AppRoutes.academyExam(id),
           )
         else
           _LockedNote(
-            title: id,
+            title: academyExamTitle(l10n, id),
             body: id == 'ACADEMY-FINAL'
                 ? l10n.academyFinalLocked
                 : l10n.academyExamLockedNote,

@@ -75,3 +75,18 @@ IconData academyLevelIcon(String level) => switch (level) {
   'ADV' => Icons.emoji_events_outlined,
   _ => Icons.school_outlined,
 };
+
+/// The name of an exam in words, never its internal id: a track exam
+/// (`FND-AQD-EXAM`), a level final (`FND-FINAL`) or the Academy final.
+String academyExamTitle(AppLocalizations l10n, String examId) {
+  final track = RegExp(r'^([A-Z]{3})-([A-Z]{3})-EXAM$').firstMatch(examId);
+  if (track != null) {
+    return l10n.academyTrackExamName(academyTrackTitle(l10n, track[2]!));
+  }
+  final level = RegExp(r'^([A-Z]{3})-FINAL$').firstMatch(examId);
+  if (level != null) {
+    return l10n.academyLevelFinalName(academyLevelTitle(l10n, level[1]!));
+  }
+  if (examId == 'ACADEMY-FINAL') return l10n.academyFinalName;
+  return l10n.academyExamGenericName;
+}
