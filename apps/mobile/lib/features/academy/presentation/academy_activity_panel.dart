@@ -386,7 +386,7 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
           border: const OutlineInputBorder(),
         ),
       ),
-      if (!private && (model.isNotEmpty || activity.key.isNotEmpty))
+      if (model.isNotEmpty || (!private && activity.key.isNotEmpty))
         TextButton(
           onPressed: () => setState(() => _keyShown = !_keyShown),
           child: Text(l10n.academyActivityShowKey),
