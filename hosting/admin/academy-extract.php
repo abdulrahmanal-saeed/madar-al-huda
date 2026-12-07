@@ -301,7 +301,7 @@ function axFlashcardsInlineSides(array $lines, string $lessonId): ?array
         } elseif ($cur !== null) {
             $cur['sourceText'][] = $t;
         } else continue;
-        $m = axM('/^وجه:\s*(.+?)\s+ظهر:\s*(.+?)\s+Front:\s*(.+?)\s+Back:\s*(.+?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$/u', $t);
+        $m = axM('/^وجه:\s*(.+?)\s+ظهر:\s*(.+?)\s+Front:\s*(.+?)\s+Back:\s*(.+?)\s+(E\d{2}(?:\s*[\/،,]\s*E\d{2})*)\.?$/u', $t);
         if ($m === null) { $problems[] = "{$cur['id']}: inline sides or evidence missing"; $cur = null; continue; }
         $cur['front'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[3])];
         $cur['back'] = ['ar' => axStrip($m[2]), 'en' => axStrip($m[4])];
@@ -683,7 +683,7 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
         $q['sourceText'][] = $t;
         if (($m = axM('/^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$/u', $t)) !== null && !isset($q['answer'])) {
             $q['options'][] = ['id' => $m[1], 'text' => $pair($m[2])];
-        } elseif (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$/u', $t)) !== null) {
+        } elseif (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*[\/،,]\s*E\d{2})*)\.?$/u', $t)) !== null) {
             if (isset($q['answer'])) $problems[] = "{$q['id']}: duplicate key";
             $q['answer'] = $m[1];
             $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[4])], 'incorrect' => ['ar' => axStrip($m[3]), 'en' => axStrip($m[5])]];
