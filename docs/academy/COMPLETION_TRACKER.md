@@ -62,3 +62,6 @@ Status: IN REVIEW (production validation pending).
 - Bilingual exam: an English option continuation containing the honorific U+FDFA is not an Arabic sentence. Regression added for ADV-AQD-EXAM-Q14's layout.
 - Regression fixtures are synthetic. Original content and existing drafts are unchanged.
 - Remaining: CI, deployment, rerun the ten-lesson track and all other track previews, diagnose remaining actual source layouts and any rejected records; broader readiness items remain open. No content imported or published by this code change.
+
+## PIF-18 — production media activation recovery
+Status: IN REVIEW. Live imports verified six MP3, six subtitles and eight video variants, but activation returned a generic server error. A plausible shared-hosting incompatibility is a disabled PHP link() function (not yet confirmed by production logs). Guard link(), fall back to a checked private copy, re-evaluate ready inactive single candidates after interrupted calls, and do not auto-activate images/PDFs. Exercise the fallback with link disabled in CI. Verify actual activation on Hostinger after deployment. No video choice, review or publication is made by this patch.
