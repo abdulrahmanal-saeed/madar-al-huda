@@ -64,6 +64,16 @@ function academyFeedSections(PDO $db): Generator
                 if ($media !== []) $entry['media'] = $media;
                 $links = academyRelationsForLesson($db, (string) $row['id']);
                 if ($links !== []) $entry['links'] = $links;
+                foreach (['flashcard' => 'cards', 'activity' => 'activities'] as $kind => $field) {
+                    $ids = $db->prepare("SELECT id, published_revision FROM academy_items WHERE kind = ? AND published_revision IS NOT NULL AND id LIKE ? ORDER BY id");
+                    $ids->execute([$kind, $row['id'] . '-%']);
+                    foreach ($ids->fetchAll(PDO::FETCH_ASSOC) as $published) {
+                        $part = academyRevisionBody($db, $kind, $published['id'], (int) $published['published_revision']);
+                        if ($part === null) continue;
+                        unset($part['sourceDocuments']);
+                        $entry[$field][] = ['revision' => (int) $published['published_revision']] + $part;
+                    }
+                }
                 $quiz = academyPublishedBody($db, 'quiz', $row['id'] . '-QUIZ');
                 if ($quiz !== null) {
                     $questions = [];

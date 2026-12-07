@@ -44,6 +44,10 @@ $save('question', acfQuestion('FND-PUR-01-Q02', 'O02', ['final_exam'], 'سؤال
 $save('question', acfQuestion('FND-AQD-02-Q01', 'O01', ['lesson_quiz', 'course_exam']));
 $save('quiz', ['id' => 'FND-AQD-01-QUIZ', 'lessonId' => 'FND-AQD-01', 'questionIds' => ['FND-AQD-01-Q01', 'FND-AQD-01-Q02'], 'questionCount' => 2, 'passMark' => 2]);
 $save('quiz', ['id' => 'FND-PUR-01-QUIZ', 'lessonId' => 'FND-PUR-01', 'questionIds' => ['FND-PUR-01-Q01'], 'questionCount' => 1, 'passMark' => 1]);
+$save('flashcard', ['id' => 'FND-AQD-01-R01', 'front' => ['ar' => 'سؤال', 'en' => 'Q'], 'back' => ['ar' => 'جواب', 'en' => 'A'], 'sourceDocuments' => ['x' => 'SECRETDOCID']]);
+$save('flashcard', ['id' => 'FND-AQD-01-R02', 'front' => ['ar' => 'مسودة', 'en' => 'Draft card'], 'back' => ['ar' => 'ب', 'en' => 'B']]);
+$save('activity', ['id' => 'FND-AQD-01-A01', 'lessonId' => 'FND-AQD-01', 'type' => 'matching', 'instructions' => ['ar' => '', 'en' => ''],
+    'items' => [['id' => 'N1', 'text' => ['ar' => 'أ', 'en' => 'A']], ['id' => 'D1', 'text' => ['ar' => 'ب', 'en' => 'B']]], 'key' => ['N1' => ['D1']]]);
 $save('exam', ['id' => 'FND-AQD-EXAM', 'questionCount' => 2, 'passMark' => 2]);
 $save('exam', ['id' => 'FND-FINAL', 'questionCount' => 3, 'passMark' => 2, 'distribution' => [['track' => 'AQD', 'count' => 2], ['track' => 'PUR', 'count' => 1]]]);
 
@@ -53,7 +57,7 @@ acf(count($empty['sections']) === 2 && $empty['bytes'] < 200, 'only empty catalo
 acfReject(fn() => academyExamBuild($db, 'FND-AQD-EXAM'), 'not published');
 
 foreach (['lesson' => ['FND-AQD-01', 'FND-PUR-01'], 'question' => ['FND-AQD-01-Q01', 'FND-AQD-01-Q02', 'FND-AQD-01-Q03', 'FND-PUR-01-Q01', 'FND-PUR-01-Q02'],
-    'quiz' => ['FND-AQD-01-QUIZ', 'FND-PUR-01-QUIZ'], 'exam' => ['FND-AQD-EXAM', 'FND-FINAL']] as $kind => $ids) {
+    'quiz' => ['FND-AQD-01-QUIZ', 'FND-PUR-01-QUIZ'], 'flashcard' => ['FND-AQD-01-R01'], 'activity' => ['FND-AQD-01-A01'], 'exam' => ['FND-AQD-EXAM', 'FND-FINAL']] as $kind => $ids) {
     foreach ($ids as $id) acfPublish($db, $owner, $kind, $id);
 }
 
@@ -86,6 +90,11 @@ $lessonQuiz = $byPath['lessons/FND/AQD']['FND-AQD-01']['quiz'];
 acf(count($lessonQuiz['questions']) === 2 && !array_key_exists('answer', $lessonQuiz['questions'][0]) && !array_key_exists('feedback', $lessonQuiz['questions'][0]), 'quiz questions carry no key');
 acf($byPath['quizKeys/FND/AQD']['FND-AQD-01-Q01']['answer'] === 'O02' && array_keys($byPath['quizKeys/FND/AQD']) === ['FND-AQD-01-Q01', 'FND-AQD-01-Q02'], 'lesson quiz keys ship separately');
 acf(substr_count($all, '"answer"') === 3, 'answers appear only in the quiz key sections');
+$published = $byPath['lessons/FND/AQD']['FND-AQD-01'];
+acf(count($published['cards']) === 1 && $published['cards'][0]['id'] === 'FND-AQD-01-R01' && $published['cards'][0]['revision'] === 1, 'published cards ship with the lesson');
+acf(!str_contains($all, 'Draft card'), 'an unpublished card never ships');
+acf(count($published['activities']) === 1 && $published['activities'][0]['key'] === ['N1' => ['D1']], 'published activities ship with their key (practice, not scored)');
+acf(!isset($byPath['lessons/FND/PUR']['FND-PUR-01']['cards']) && !isset($byPath['lessons/FND/PUR']['FND-PUR-01']['activities']), 'lessons without them carry no empty fields');
 acf(isset($byPath['exams']['FND-FINAL']) && !isset($byPath['exams']['FND-FINAL']['questionIds']), 'exam blueprints only');
 
 // Withdrawal removes content from the next manifest at once.
