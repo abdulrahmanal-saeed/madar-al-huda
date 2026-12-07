@@ -142,5 +142,5 @@ function academyReadinessReport(PDO $db): array
         'itemsByKind' => academyCounts($db), 'referentialProblems' => $validation['problemCount'], 'unresolvedLinks' => $validation['unresolvedLinks'],
         'humanReview' => ['lessonsAwaitingReview' => count(array_filter($lessons, static fn (array $l): bool => $l['status'] !== 'published'))],
         'nextSteps' => $next,
-        'disclaimer' => 'Complete means every expected component exists as a draft. The owner decides whether to publish; no separate approval stages are required.'];
+        'disclaimer' => 'Complete means every expected component exists as a draft. It does not mean correct or reviewed. The owner decides whether to publish; no separate approval stages are required.'];
 }
