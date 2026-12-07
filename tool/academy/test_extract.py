@@ -865,5 +865,53 @@ class ScenarioClassificationRegression(unittest.TestCase):
         self.assertTrue(x.parse_activity(bad, l)[2])
 
 
+def case_study_doc():
+    l = "INT-SAL-12"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | حالات | Cases"),
+               (n, "lesson_id=" + l + " | case_study | draft"),
+               (n, "التعليمات: اختر. Choose."),
+               (n, "C01 | O1 | مذهب | حالة."),
+               (n, "A case."),
+               (n, "A: نعم / Yes. B: لا / No."),
+               (n, "Key A (مشروط بإقرار المختص). شرح / Explanation. عند الخطأ راجع / Review. E01,E02."),
+               (n, "completion_mode=بعد الإقرار"),
+               (n, "حالة المراجعة: معلق."))
+
+
+def decision_tree_doc():
+    l = "INT-SAL-13"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | مخطط | Chart"),
+               (n, "lesson_id=" + l + "; activity_type=decision_tree; draft"),
+               (n, "اختر. Choose."),
+               (n, l + "-A01-I01 | C01 | O1"),
+               (n, "حالة."), (n, "A case."),
+               (n, "A: نعم / Yes"), (n, "B: لا / No"),
+               (n, "المفتاح: A (T01+T02). صحيح: نعم / Yes؛ شرح. Correct: Yes; explanation. عند الخطأ: راجع. Retry: Review. E01.."),
+               (n, "completion_mode=بعد الإقرار"))
+
+
+class CaseDecisionRegression(unittest.TestCase):
+    def test_inline_case_options_and_pending_key(self):
+        rows = x.doc_lines(case_study_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-12")
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["key"], {"C01": ["A"]})
+        self.assertEqual(a["items"][0]["keyQualifier"], "مشروط بإقرار المختص")
+        self.assertIn("معلق", a["reviewNote"])
+        self.assertEqual(a["feedback"]["C01"]["incorrect"]["en"], "Review.")
+        self.assertTrue(x.parse_activity([(s, t.replace("Key A", "Key C")) for s, t in rows], "INT-SAL-12")[2])
+
+    def test_decision_tree_text_fallback(self):
+        rows = x.doc_lines(decision_tree_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-13")
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["items"][0]["keyQualifier"], "T01+T02")
+        self.assertEqual(a["key"], {"I01": ["A"]})
+        self.assertEqual(a["itemEvidence"]["I01"], ["INT-SAL-13-E01"])
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+
+
 if __name__ == "__main__":
     unittest.main()

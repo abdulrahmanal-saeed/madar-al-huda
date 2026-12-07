@@ -1334,10 +1334,128 @@ def _parse_scenario_classification(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_case_decision_activity(lines, lesson_id):
+    """Case studies and text alternatives to decision trees; retain source keys and caveats."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    mode = None
+    for t in source:
+        if re.match(r"^lesson_id=.*\|\s*case_study\s*\|", t):
+            mode = "case"
+        elif re.match(r"^lesson_id=.*;\s*activity_type=decision_tree;", t):
+            mode = "decision"
+    if mode is None:
+        return None
+    act, cur = None, None
+    items, key, feedback, ev, problems, unparsed, instructions = [], {}, {}, {}, [], [], []
+
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return
+        iid = cur["id"]
+        ids = [o["id"] for o in cur["options"]]
+        if not cur.get("text", {}).get("ar") or not cur.get("text", {}).get("en") or len(ids) < 2 or len(set(ids)) != len(ids) or iid not in key or iid not in feedback or iid not in ev or key[iid][0] not in ids:
+            problems.append(f"{iid}: incomplete case item")
+        for bi in feedback.get(iid, {}).values():
+            if not bi["ar"] or not bi["en"]:
+                problems.append(f"{iid}: missing bilingual feedback")
+        items.append(cur)
+        cur = None
+
+    def pair(t):
+        p = t.split(" / ")
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 and all(x.strip() for x in p) else None
+
+    for t in source:
+        h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.*?)\s*\|\s*(.+)$", t)
+        if act is None and h:
+            act = {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2], "en": h[3]}}
+            continue
+        if act is None:
+            unparsed.append(t)
+            continue
+        if t.startswith("lesson_id="):
+            continue
+        h = re.match(r"^(C\d{2})\s*\|\s*(O\d+)\s*\|\s*(.*?)\s*\|\s*(.+)$", t) if mode == "case" else re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(C\d{{2}})\s*\|\s*(O\d+)$", t)
+        if h:
+            finish()
+            if h[1] in [i["id"] for i in items]:
+                problems.append("duplicate item " + h[1])
+            cur = {"id": h[1], "objective": h[2] if mode == "case" else h[3], "options": []}
+            if mode == "case":
+                cur["text"] = {"ar": h[3] + " | " + h[4]}
+            else:
+                cur["sourceCase"] = h[2]
+            continue
+        if t.startswith("completion_mode="):
+            finish()
+            act["completion"] = t
+            continue
+        if t.startswith("حالة المراجعة:") and "completion" in act:
+            act["reviewNote"] = t
+            continue
+        if cur is None and not items:
+            instructions.append(t)
+            continue
+        if cur is None:
+            unparsed.append(t)
+            continue
+        iid = cur["id"]
+        if re.match(r"^[A-Z][A-Z0-9_]*:\s+", t) and iid not in key:
+            for part in re.split(r"\s+(?=[A-Z][A-Z0-9_]*:\s+)", t):
+                m = re.match(r"^([A-Z][A-Z0-9_]*):\s*(.*?)\s+/\s+(.+)$", part)
+                if not m or not m[2].strip() or not m[3].strip():
+                    problems.append(f"{iid}: invalid bilingual option")
+                else:
+                    cur["options"].append({"id": m[1], "text": {"ar": m[2].strip(), "en": m[3].strip()}})
+            continue
+        m = re.match(r"^(?:Key\s+|المفتاح:\s*)([A-Z][A-Z0-9_]*)(?:\s*\(([^)]+)\))?\.\s*(.*?)\s+(E\d{2}(?:\s*,\s*E\d{2})*)\.*$", t)
+        if m:
+            if iid in key:
+                problems.append(f"{iid}: duplicate key")
+            key[iid] = [m[1]]
+            if m[2]:
+                cur["keyQualifier"] = m[2]
+            ev[iid] = [f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[4])]
+            parts = re.split(r"\s+(?=خطأ:|عند الخطأ(?::|\s))", m[3], maxsplit=1)
+            if len(parts) != 2:
+                problems.append(f"{iid}: feedback not placed")
+                continue
+            good = re.sub(r"^صحيح:\s*", "", parts[0])
+            bad = re.sub(r"^(?:خطأ:|عند الخطأ:?)\s*", "", parts[1])
+            g = re.split(r"\s+Correct:\s*", good, maxsplit=1)
+            r = re.split(r"\s+Retry:\s*", bad, maxsplit=1)
+            correct = {"ar": g[0].strip(), "en": g[1].strip()} if len(g) == 2 else pair(good)
+            incorrect = {"ar": r[0].strip(), "en": r[1].strip()} if len(r) == 2 else pair(bad)
+            if correct is None or incorrect is None:
+                problems.append(f"{iid}: feedback not bilingual")
+            else:
+                feedback[iid] = {"correct": correct, "incorrect": incorrect}
+            continue
+        if not cur.get("text", {}).get("ar"):
+            cur.setdefault("text", {})["ar"] = t
+            continue
+        if not cur["text"].get("en"):
+            cur["text"]["en"] = t
+            continue
+        unparsed.append(t)
+    finish()
+    if act is None:
+        return None, unparsed, ["case activity header missing"]
+    if not items or len(items) != len(key) or "completion" not in act or not instructions:
+        problems.append("incomplete case activity")
+    instruction = "\n".join(instructions)
+    act.update(instructions={"ar": instruction, "en": instruction}, items=items, key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    case = _parse_case_decision_activity(lines, lesson_id)
+    if case is not None:
+        return case
     scenario = _parse_scenario_classification(lines, lesson_id)
     if scenario is not None:
         return scenario
