@@ -241,10 +241,13 @@ def parse_flashcards_headed(lines, lesson_id):
         if style.startswith("HEADING"):
             cur = None  # a heading without a card id (the review schedule) ends the cards
             continue
-        if re.match(r"^(?:مواعيد المراجعة|جدول المراجعة|Review schedule)\s*:", text):
+        if re.match(r"^(?:مواعيد المراجعة|جدول المراجعة|المواعيد المقترحة|Review schedule)\s*:", text):
             cur = None  # the closing review-schedule note belongs to the deck, not to the last card
             continue
         if cur is None or style == "TITLE":
+            continue
+        if len(cur["side"]) == 2 and text.startswith("اعرض السؤال قبل الجواب"):
+            cur = None
             continue
         m = SIDE_LABEL.match(text)
         if m:
@@ -263,6 +266,20 @@ def parse_flashcards_headed(lines, lesson_id):
             body = re.split(rf"\s+(?:الدليلان|الأدلة|الدليل|Evidence)\s*:?\s+(?={L}-E)", m.group(1), maxsplit=1)[0]
             cur["skill"] = _local_text(body)
             continue
+        if len(cur["side"]) < 2:
+            side_text = text
+            evidence = []
+            tail = re.search(rf"\s*•\s*({L}-E\d{{2}}(?:\s*[،,]\s*{L}-E\d{{2}})*)\.?\s*$", side_text)
+            if tail:
+                evidence = re.findall(rf"{L}-E\d{{2}}", tail.group(1))
+                side_text = side_text[:tail.start()]
+            side = _local_text(side_text)
+            if side["ar"] and side["en"] and re.search(r"[\u0600-\u06ff]", side["ar"]) and re.search(r"[A-Za-z]", side["en"]):
+                cur["side"]["back" if "front" in cur["side"] else "front"] = side
+                for e in evidence:
+                    if e not in cur["evidence"]:
+                        cur["evidence"].append(e)
+                continue
         problems.append(f"{cur['id']}: line not placed: {text[:80]}")
     out, seen = [], {}
     for c in cards:
@@ -448,6 +465,20 @@ def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
     if any(re.match(rf"^(?:{re.escape(lesson_id)}-)?Q\d{{2}}\s*[|•]\s*O(?:BJ)?\d+\b", t) for _, t in lines):
         return parse_quiz_words(lines, lesson_id)
+    # A bilingual question heading can precede a separate type/skill line.
+    normalized = []
+    i = 0
+    while i < len(lines):
+        style, text = lines[i]
+        head = re.match(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*•\s*(.*)$", text)
+        next_text = lines[i + 1][1] if i + 1 < len(lines) else ""
+        if head and re.match(r"^(multiple_choice|true_false|scenario|matching|ordering|short_answer)\s*•", next_text):
+            normalized.append((style, head.group(1) + " • " + next_text + " • الهدف: " + head.group(2)))
+            i += 1
+        else:
+            normalized.append((style, text))
+        i += 1
+    lines = normalized
     questions, problems = [], []
     cur = None
     stop = False
@@ -483,24 +514,26 @@ def parse_quiz(lines, lesson_id):
             continue
         opt = re.match(r"^(O\d{2}|T|F)\s*•\s*(.*)$", text)
         key = re.match(r"^المفتاح\s+(O\d{2}|T|F)\.\s*(.*)$", text)
-        fix = re.match(r"^تصحيح:\s*(.*)$", text)
+        fix = re.match(r"^تصحيح(?: الخطأ)?(?:\s*/\s*Try again)?\s*:\s*(.*)$", text)
         ev = re.match(r"^(?:الدليل|الدليلان|الأدلة)\s+(.*)$", text)
         if opt:
             item = _local_text(opt.group(2))
             cur["options"].append({"id": opt.group(1), "text": item})
         elif key:
             cur["answer"] = key.group(1)
-            body = re.sub(r"^صواب:\s*", "", key.group(2))
-            ar, en = split_bilingual(body)
-            cur["feedback"]["correct"] = {"ar": ar, "en": re.sub(r"^Correct:\s*", "", en)}
+            feedback = _local_text(re.sub(r"^(?:صواب|الصواب|صحيح)(?:\s*/\s*Correct)?\s*:\s*", "", key.group(2)))
+            feedback["en"] = re.sub(r"^Correct:\s*", "", feedback["en"])
+            cur["feedback"]["correct"] = feedback
         elif fix:
-            ar, en = split_bilingual(fix.group(1))
-            cur["feedback"]["incorrect"] = {"ar": ar, "en": re.sub(r"^Try again:\s*", "", en)}
+            feedback = _local_text(fix.group(1))
+            feedback["en"] = re.sub(r"^Try again:\s*", "", feedback["en"])
+            cur["feedback"]["incorrect"] = feedback
         elif ev:
             cur["evidence"] = re.findall(rf"{re.escape(lesson_id)}-E\d{{2}}", text)
         elif "prompt" not in cur:
-            ar, en = split_bilingual(text)
-            cur["prompt"] = {"ar": ar, "en": en}
+            cur["prompt"] = _local_text(text)
+        elif not cur["prompt"]["en"] and not cur["options"] and re.match(r"^[A-Za-z“‘]", text):
+            cur["prompt"]["en"] = text
     if not questions:
         problems.append("no questions were recognised in the quiz document")
     for q in questions:

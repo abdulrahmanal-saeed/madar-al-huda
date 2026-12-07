@@ -262,6 +262,19 @@ $cm = $call('academy_complete_missing', ['level' => 'FND']);
 adi($cm['saved'] === false && $cm['published'] === false, 'complete_missing only previews');
 adi(academyItem($db, 'lesson', 'FND-AQD-01')['published_revision'] === null, 'bulk paths published nothing');
 
+// A completed dry run with incomplete components or quarantined records must never issue a commit token.
+$guardJobId = academyJobCreate($db, 'import', ['dryRun' => true], 'mcp-key:7');
+$guardCounts = ['lessons' => 1, 'done' => 1, 'skipped' => 0, 'failed' => 0, 'created' => 1, 'updated' => 0, 'unchanged' => 0, 'quarantined' => 0];
+$guardIns = $db->prepare("INSERT INTO academy_import_job_items(job_id, file_id, state, detail, updated_at) VALUES (?,?, 'done', ?, ?)");
+$guardIns->execute([$guardJobId, 'FND-AQD-01', json_encode(['importable' => false, 'skippedParts' => ['quiz']]), time()]);
+academyJobSave($db, $guardJobId, 'done', [], $guardCounts);
+$guardJob = academyJobGet($db, $guardJobId);
+adi(!academyDriveAgentPreviewClean($db, $guardJob), 'incomplete preview refused');
+adi(academyDriveAgentJobView($db, 'mcp-key:7', $guardJob)['confirmation'] === null, 'no token for incomplete preview');
+$guardCounts['quarantined'] = 1;
+academyJobSave($db, $guardJobId, 'done', [], $guardCounts);
+adi(!academyDriveAgentPreviewClean($db, academyJobGet($db, $guardJobId)), 'quarantined preview refused');
+
 // Unconfigured Drive: clear message, nothing written.
 unset($GLOBALS['academy_drive_client']);
 adaReject(fn() => $call('academy_drive_scan', ['folderId' => 'ROOTFOLDER0001']), 'not connected');

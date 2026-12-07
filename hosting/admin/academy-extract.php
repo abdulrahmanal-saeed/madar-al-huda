@@ -161,8 +161,9 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
         }
         if (str_starts_with($style, 'HEADING')) { $ci = -1; continue; }
         // The closing review-schedule note belongs to the deck, not to the last card.
-        if (preg_match('/^(?:مواعيد المراجعة|جدول المراجعة|Review schedule)\s*:/u', $text) === 1) { $ci = -1; continue; }
+        if (preg_match('/^(?:مواعيد المراجعة|جدول المراجعة|المواعيد المقترحة|Review schedule)\s*:/u', $text) === 1) { $ci = -1; continue; }
         if ($ci < 0 || $style === 'TITLE') continue;
+        if (count($cards[$ci]['side']) === 2 && preg_match('/^اعرض السؤال قبل الجواب/u', $text) === 1) { $ci = -1; continue; }
         $m = axM('/^(الوجه|وجه|الأمام|أمام|Front|الظهر|ظهر|الخلف|خلف|Back|س|ج|Q|A)\s*:\s*(.*)$/', $text);
         if ($m !== null) {
             $sideText = $m[2];
@@ -181,6 +182,23 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
             $body = preg_split("/\\s+(?:الدليلان|الأدلة|الدليل|Evidence)\\s*:?\\s+(?={$L}-E)/u", $m[1], 2)[0];
             $cards[$ci]['skill'] = axLocal($body);
             continue;
+        }
+        // Headed cards can also have exactly two unlabeled bilingual lines.
+        if (count($cards[$ci]['side']) < 2) {
+            $sideText = $text;
+            $evidence = [];
+            if (preg_match("/\\s*•\\s*({$L}-E\\d{2}(?:\\s*[،,]\\s*{$L}-E\\d{2})*)\\.?\\s*$/u", $sideText, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                preg_match_all("/{$L}-E\\d{2}/u", $tail[1][0], $e);
+                $evidence = $e[0];
+                $sideText = substr($sideText, 0, $tail[0][1]);
+            }
+            $side = axLocal($sideText);
+            if ($side['ar'] !== '' && $side['en'] !== '' && preg_match('/\p{Arabic}/u', $side['ar']) === 1 && preg_match('/[A-Za-z]/', $side['en']) === 1) {
+                $field = isset($cards[$ci]['side']['front']) ? 'back' : 'front';
+                $cards[$ci]['side'][$field] = $side;
+                $cards[$ci]['evidence'] = array_values(array_unique(array_merge($cards[$ci]['evidence'], $evidence)));
+                continue;
+            }
         }
         $problems[] = "{$cards[$ci]['id']}: line not placed: " . mb_substr($text, 0, 80);
     }
@@ -370,6 +388,20 @@ function academyParseQuiz(array $lines, string $lessonId): array
     foreach ($lines as [, $t]) {
         if (axM("/^(?:{$L}-)?Q\\d{2}\\s*[|•]\\s*O(?:BJ)?\\d+\\b/", $t) !== null) return axQuizWords($lines, $lessonId);
     }
+    // Some Foundation documents place the bilingual heading and the actual type on consecutive lines.
+    $normalized = [];
+    for ($i = 0; $i < count($lines); $i++) {
+        [$style, $text] = $lines[$i];
+        $head = axM("/^({$L}-Q\\d{2})\\s*•\\s*(.*)$/u", $text);
+        $next = $lines[$i + 1][1] ?? '';
+        if ($head !== null && preg_match('/^(multiple_choice|true_false|scenario|matching|ordering|short_answer)\s*•/u', $next) === 1) {
+            $normalized[] = [$style, $head[1] . ' • ' . $next . ' • الهدف: ' . $head[2]];
+            $i++;
+        } else {
+            $normalized[] = [$style, $text];
+        }
+    }
+    $lines = $normalized;
     $questions = [];
     $problems = [];
     $ci = -1;
@@ -406,23 +438,27 @@ function academyParseQuiz(array $lines, string $lessonId): array
         if ($ci < 0) continue;
         $opt = axM('/^(O\d{2}|T|F)\s*•\s*(.*)$/', $text);
         $key = axM('/^المفتاح\s+(O\d{2}|T|F)\.\s*(.*)$/', $text);
-        $fix = axM('/^تصحيح:\s*(.*)$/', $text);
+        $fix = axM('/^تصحيح(?: الخطأ)?(?:\s*\/\s*Try again)?\s*:\s*(.*)$/u', $text);
         $ev = axM('/^(?:الدليل|الدليلان|الأدلة)\s+(.*)$/', $text);
         if ($opt !== null) {
             $questions[$ci]['options'][] = ['id' => $opt[1], 'text' => axLocal($opt[2])];
         } elseif ($key !== null) {
             $questions[$ci]['answer'] = $key[1];
-            [$ar, $en] = axSplitBilingual(preg_replace('/^صواب:\s*/u', '', $key[2]));
-            $questions[$ci]['feedback']['correct'] = ['ar' => $ar, 'en' => preg_replace('/^Correct:\s*/u', '', $en)];
+            $feedback = axLocal(preg_replace('/^(?:صواب|الصواب|صحيح)(?:\s*\/\s*Correct)?\s*:\s*/u', '', $key[2]));
+            $feedback['en'] = preg_replace('/^Correct:\s*/u', '', $feedback['en']);
+            $questions[$ci]['feedback']['correct'] = $feedback;
         } elseif ($fix !== null) {
-            [$ar, $en] = axSplitBilingual($fix[1]);
-            $questions[$ci]['feedback']['incorrect'] = ['ar' => $ar, 'en' => preg_replace('/^Try again:\s*/u', '', $en)];
+            $feedback = axLocal($fix[1]);
+            $feedback['en'] = preg_replace('/^Try again:\s*/u', '', $feedback['en']);
+            $questions[$ci]['feedback']['incorrect'] = $feedback;
         } elseif ($ev !== null) {
             preg_match_all("/{$L}-E\\d{2}/u", $text, $e);
             $questions[$ci]['evidence'] = $e[0];
         } elseif (!isset($questions[$ci]['prompt'])) {
-            [$ar, $en] = axSplitBilingual($text);
-            $questions[$ci]['prompt'] = ['ar' => $ar, 'en' => $en];
+            $questions[$ci]['prompt'] = axLocal($text);
+        } elseif ($questions[$ci]['prompt']['en'] === '' && $questions[$ci]['options'] === []
+            && preg_match('/^[A-Za-z“‘]/u', $text) === 1) {
+            $questions[$ci]['prompt']['en'] = $text;
         }
     }
     if ($questions === []) $problems[] = 'no questions were recognised in the quiz document';

@@ -148,4 +148,10 @@ aex(!str_contains(json_encode(array_diff_key($bx, ['form' => 1])), 'Because'), '
 $bad = academyExamExtract($db, new AcademyFakeDrive($tree, ['BILPAPER00001' => $paper, 'BILKEY000001' => $bkey('A', 'جواب آخر')]), $B);
 $joined = implode(' | ', $bad['problems']);
 aex($bad['importable'] === false && str_contains($joined, 'display key and answer id disagree') && str_contains($joined, 'display-order table') && str_contains($joined, "answer text differs"), 'disagreements refused: ' . $joined);
+// An English option may contain the Arabic honorific without becoming an Arabic line.
+[$honorificPaper, , $honorificProblems] = academyParseExamPaperLines([
+    [$n, 'ADV-AQD-EXAM-Q01'], [$n, 'سؤال؟ / Question?'],
+    [$n, 'c — نص عربي'], [$n, 'An English sentence with ﷺ in it.'],
+], 'ADV-AQD-EXAM');
+aex($honorificProblems === [] && $honorificPaper['ADV-AQD-EXAM-Q01']['options']['c']['en'] === 'An English sentence with ﷺ in it.', 'English continuation with honorific is retained');
 echo "Academy exam tests passed\n";
