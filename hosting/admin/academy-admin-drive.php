@@ -19,7 +19,7 @@ const ACADEMY_PART_LABELS = [
 /** The ten states the dashboard shows, by key. */
 const ACADEMY_STATE_LABELS = [
     'new' => 'مكتشف حديثًا', 'changed' => 'معدّل', 'imported' => 'مستورد', 'unchanged' => 'لم يتغير', 'incomplete' => 'ناقص',
-    'unmatched' => 'غير مطابق', 'extract_failed' => 'فشل الاستخراج', 'awaiting_review' => 'ينتظر المراجعة', 'ready' => 'جاهز', 'not_required' => 'غير مطلوب',
+    'unmatched' => 'غير مطابق', 'extract_failed' => 'فشل الاستخراج', 'awaiting_review' => 'ينتظر النشر', 'ready' => 'جاهز', 'not_required' => 'غير مطلوب',
 ];
 
 const ACADEMY_JOB_LABELS = [
@@ -76,7 +76,7 @@ function academyDriveLessonRows(PDO $db, array $filter = [], int $limit = 100, i
             in_array('incomplete', $states, true) => 'incomplete',
             $item === null => 'new',
             in_array('new', $states, true) || in_array('changed', $states, true) => 'changed',
-            in_array($item['status'], ['approved', 'published'], true) => 'ready',
+            $item['status'] === 'published' => 'ready',
             default => 'awaiting_review',
         };
         [$level, $track] = array_pad(explode('-', (string) $lesson), 2, '');
@@ -108,8 +108,7 @@ function academyDriveStatCards(PDO $db): array
         'imported' => ['مستورد', $sum('imported')],
         'complete' => ['مكتمل المكونات', $sum('complete')],
         'incomplete' => ['ناقص', $sum('imported') - $sum('complete')],
-        'awaiting' => ['ينتظر المراجعة', (int) $report['humanReview']['lessonsAwaitingReview']],
-        'approved' => ['معتمد', $sum('approved')],
+        'awaiting' => ['ينتظر النشر', (int) $report['humanReview']['lessonsAwaitingReview']],
         'published' => ['منشور', $sum('published')],
         'audio' => ['صوت جاهز', $media['audio'] ?? 0],
         'video' => ['فيديو جاهز', $media['video'] ?? 0],
