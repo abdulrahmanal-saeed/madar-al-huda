@@ -409,6 +409,12 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
           padding: const EdgeInsets.only(bottom: AppSpacing.xs),
           child: Text(item.text.forLanguage(lang) ?? item.id),
         ),
+      if (activity.type == 'study_cards')
+        for (final target in activity.categories)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Text(target.text.forLanguage(lang) ?? target.id),
+          ),
       if (activity.key.isNotEmpty)
         TextButton(
           onPressed: () => setState(() => _keyShown = !_keyShown),
@@ -416,6 +422,11 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
         ),
       if (_keyShown)
         for (final line in _keyLines(lang)) Text(line),
+      if (_keyShown && activity.type == 'study_cards')
+        for (final item in activity.items)
+          if (activity.feedback[item.id]?.correct?.forLanguage(lang)
+              case final reference? when reference.isNotEmpty)
+            Text('${item.text.forLanguage(lang) ?? item.id}: $reference'),
       const SizedBox(height: AppSpacing.sm),
       _doneButton(context),
     ];
