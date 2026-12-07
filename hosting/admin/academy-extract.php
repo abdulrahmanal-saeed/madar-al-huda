@@ -255,8 +255,14 @@ function axFlashcardsLanguageLabels(array $lines, string $lessonId): ?array
             $cards[$cur][$side][$lang] = $m[3];
             continue;
         }
-        if (preg_match('/^(?:Evidence:\s*)?E\d{2}\b/u', $text) === 1) {
-            preg_match_all('/\bE\d{2}\b/u', $text, $refs);
+        if (preg_match('/^(?:Evidence\s*:?\s+|Evidence:\s*)?E\d{2}\b/iu', $text) === 1) {
+            $expanded = preg_replace_callback('/\bE(\d{2})\s*[–—-]\s*E(\d{2})\b/u', static function (array $r): string {
+                $first = (int) $r[1]; $last = (int) $r[2];
+                if ($last < $first) return $r[0];
+                return implode('/', array_map(static fn(int $i): string => sprintf('E%02d', $i), range($first, $last)));
+            }, $text) ?? $text;
+            if (preg_match('/\bE\d{2}\s*[–—-]\s*E\d{2}\b/u', $expanded) === 1) $problems[] = "{$cur}: invalid evidence range";
+            preg_match_all('/\bE\d{2}\b/u', $expanded, $refs);
             $cards[$cur]['evidence'] = array_values(array_unique(array_merge($cards[$cur]['evidence'], array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0]))));
             $cards[$cur]['locator'] = $text;
             continue;

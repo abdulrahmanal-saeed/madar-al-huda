@@ -757,5 +757,19 @@ class SharedCategoryActivityRegression(unittest.TestCase):
         self.assertIn("unknown category Z", " ".join(x.parse_activity(rows, l)[2]))
 
 
+class FlashcardEvidenceRangeRegression(unittest.TestCase):
+    def test_explicit_ranges(self):
+        l = "INT-AQD-13"
+        n = "NORMAL_TEXT"
+        rows = [(n, l + "-R01 | O1 | دليل / evidence"), (n, "Front AR: سؤال؟"), (n, "Front EN: Question?"),
+                (n, "Back AR: جواب."), (n, "Back EN: Answer."), (n, "Evidence E01–E03; E05 SRC-X.")]
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["evidence"], [l + "-" + code for code in ("E01", "E02", "E03", "E05")])
+        self.assertEqual(cards[0]["locator"], "Evidence E01–E03; E05 SRC-X.")
+        rows[-1] = (n, "Evidence E03–E01.")
+        self.assertIn("invalid evidence range", " ".join(x.parse_flashcards(rows, l)[1]))
+
+
 if __name__ == "__main__":
     unittest.main()
