@@ -181,6 +181,31 @@ def cases():
         ("HEADING_2", "زمن التعلم والوسائط"), (N, "خمس دقائق."),
         ("HEADING_2", "فهرس ملفات المسودة"), (N, "المقال   <https://docs.google.com/document/d/AbC_2-y/edit>"),
         ("HEADING_2", "المراجعة"), (N, "بانتظار مراجع.")))
+    add("review log prose", "review", "INT-AQD-09", doc(
+        ("TITLE", "بيانات الدرس وسجل المراجعة"), (N, "INT-AQD-09 | عنوان تجريبي | Sample title"),
+        ("HEADING_1", "الهوية والتعلم"),
+        (N, "المستوى INT، المسار AQD مسار تجريبي، الوحدة الثالثة «وحدة» (09–12)، الترتيب 9 من 15 في المسار. v1.0، ٤ ديسمبر. الجمهور طالب تجريبي. المتطلب المساند FND-AQD-02 من منهج التأسيس."),
+        (N, "وصف: وصف عربي قصير. Description: A short description."),
+        (N, "الهدف المنهجي: هدف عام. O1 أول / First. O2 ثان / Second. محاور الدرس: أ، ب."),
+        ("HEADING_1", "القراءة والصوت والوسيط"), (N, "زمن تقديري."),
+        ("HEADING_1", "تحقق تحريري"), (N, "ملاحظة مراجع."),
+        ("HEADING_1", "ملفات الحزمة"), (N, "01 - Lesson AR — https://docs.google.com/document/d/AbC_3-z/edit?usp=drivesdk")))
+    add("review log heading card", "review", "ADV-AQD-09", doc(
+        ("TITLE", "مراجعة مسودة عنوان تجريبي"),
+        (N, "ADV-AQD-09 • Sample Title • ADV • AQD • وحدة تجريبية، ترتيب 9 من 20 في المسار • v0.1 • ٤ ديسمبر"),
+        ("HEADING_1", "الوصف والأهداف"), (N, "وصف عربي قصير للدرس. A short English description."),
+        (N, "الهدف المنهجي: هدف عام. OBJ1 أول. OBJ2 ثان. In English: a general goal."),
+        (N, "المحاور: أ، ب. مراجعة مساعدة: FND-AQD-02."),
+        ("HEADING_1", "تحقق تحريري"), (N, "ملاحظة."), ("HEADING_1", "وسائط الدرس"), (N, "لم يبدأ التسجيل."),
+        ("HEADING_1", "ملفات المراجعة"), (N, "ADV-AQD-09 - 01 - Lesson AR https://docs.google.com/document/d/AbC_4/edit")))
+    add("evidence one-line entries", "evidence", "ADV-AQD-09", doc(
+        ("TITLE", "ملف الأدلة | Evidence"), (N, "ADV-AQD-09 • v0.1 • مسودة"),
+        ("HEADING_1", "المسألة | ADV-AQD-09-I01"), (N, "سؤال المسألة؟ Question?"),
+        ("HEADING_1", "ملف الطالب | Source packet"),
+        (N, "E01 • قرآن، موضع. نص الشاهد «مثال» والإحالة S01."), (N, "E02 • شرح، S02. ملخص أصلي. Summary."),
+        ("HEADING_1", "خريطتا الاستدلال | Two maps"), (N, "الموضع. E01 ← سؤال ← E02."),
+        ("HEADING_1", "سجل المصادر | References"), (N, "S01 • مصدر. S02 • مصدر آخر. https://example.org/a"),
+        (N, "Mapping: E01/S01, E02/S02.")))
     add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out

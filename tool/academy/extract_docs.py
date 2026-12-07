@@ -816,6 +816,7 @@ def parse_evidence(lines, lesson_id):
     entries, register, studies, xrefs, notes, unparsed = {}, [], [], [], [], []
     rights, links = [], []
     cur_entry = cur_study = None
+    inline = set()  # (id, part) of entries written on one line ("E01 • source. text …"), not under a heading
     section = "entries"
     e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})\s*[•|]\s*(.*)$")
     s_head = re.compile(rf"^{L}-([SCIO]\d{{2}})\s*[•|]?\s*(.*)$")
@@ -842,7 +843,7 @@ def parse_evidence(lines, lesson_id):
                 section = "links"
             elif re.search(r"سجل المصادر|مواضع المصادر|Source register|References", text):
                 section = "register"
-            elif re.search(r"خريطة|Cross-reference|Mapping", text):
+            elif re.search(r"خريطة|خريطت|Cross-reference|Mapping", text):
                 section = "xref"
             elif re.search(r"قراءة موجّهة|Guided reading|دراسة حالة|Case|نسبة الأقوال|Attribution", text):
                 section = "study"
@@ -866,6 +867,7 @@ def parse_evidence(lines, lesson_id):
                 eid = f"{lesson_id}-E{m.group(1)}"
                 cur_entry = entries.setdefault(eid, {"id": eid, "parts": []})
                 cur_entry["parts"].append({"label": m.group(2), "text": []})
+                inline.add((eid, len(cur_entry["parts"]) - 1))
                 cur_study = None
                 continue
             m = s_head.match(seg)
@@ -914,6 +916,11 @@ def parse_evidence(lines, lesson_id):
             problems.append(f"{d}: declared in the document but not extracted")
     out_entries = []
     for e in entries.values():
+        # A one-line entry with nothing under it: its first sentence is the label, the rest is its text.
+        for k, p in enumerate(e["parts"]):
+            sp = re.match(r"^(.+?)\.\s+(.+)$", p["label"], re.S) if not p["text"] and (e["id"], k) in inline else None
+            if sp:
+                e["parts"][k] = {"label": sp.group(1).strip(), "text": [sp.group(2).strip()]}
         blob = " ".join([p["label"] + " " + " ".join(p["text"]) for p in e["parts"]])
         e["urls"] = _urls(blob)
         e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])SRC-[A-Z0-9]+(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])", blob)))
@@ -940,11 +947,48 @@ def parse_evidence(lines, lesson_id):
 
 REVIEW_FIELDS = [  # (label at the start of a line, field, bilingual on one line)
     (r"العنوان", "titleAr", False), (r"English title", "titleEn", False), (r"الوصف", "descriptionAr", False),
-    (r"Description", "descriptionEn", False), (r"الهدف المعتمد|الهدف", "objective", True),
+    (r"Description", "descriptionEn", False), (r"الهدف المنهجي|الهدف المعتمد|الهدف", "objective", True),
     (r"مؤشرات الفهم|المؤشرات", "indicators", True), (r"المدة", "duration", False), (r"وصف", "description", True),
+    (r"محاور الدرس بالترتيب|محاور الدرس|المحاور", "outline", False),
 ]
 PLACEMENT = re.compile(r"([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المسار\s*و\s*([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المستوى\.?")
+PROSE_PLACEMENT = re.compile(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s+([^،]+?)،\s*الترتيب\s+([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المسار\.?")
 DOC_URL = re.compile(r"https://docs\.google\.com/[a-z]+/d/([A-Za-z0-9_-]+)")
+
+
+def _review_bi(value):
+    """A bilingual card value: "عربي | English", "عربي / English" or "عربي. Description: English"."""
+    m = re.match(r"^(.*?)\s+(?:Description|Objective)\s*:\s*(.*)$", value, re.S)
+    if m:
+        return {"ar": m.group(1).strip(), "en": m.group(2).strip()}
+    return _local_text(value)
+
+
+def _review_objectives(value):
+    """An objective line listing numbered outcomes "… O1 عربي / English. O2 …": the lead text is the objective,
+    each outcome keeps its id and both sides, Arabic after the last English sentence is the outline. None
+    when the line has no numbered outcomes. Text is kept as written."""
+    parts = re.split(r"\s+In English\s*:\s*", value.strip(), maxsplit=1)
+    english = parts[1].strip() if len(parts) > 1 else ""
+    segments = re.split(r"\s+(?=(?:OBJ|O)\d+\s)", parts[0].strip())
+    lead = ""
+    if segments and not re.match(r"^(?:OBJ|O)\d+\s", segments[0]):
+        lead = segments.pop(0).strip()
+    if not segments:
+        return None
+    out = {"objective": {"ar": lead, "en": english}, "objectives": []}
+    for i, segment in enumerate(segments):
+        m = re.match(r"^((?:OBJ|O)\d+)\s+(.*?)(?:\s+/\s+(.*))?$", segment, re.S)
+        if not m:
+            return None
+        en = m.group(3) or ""
+        if i == len(segments) - 1:
+            tail = re.split(r"(?<=\.)\s+(?=[\u0600-\u06FF])", en, maxsplit=1)
+            en = tail[0]
+            if len(tail) > 1 and tail[1].strip():
+                out["outline"] = tail[1].strip()
+        out["objectives"].append({"id": m.group(1), "ar": m.group(2).strip(), "en": en.strip()})
+    return out
 
 
 def parse_review_log(lines, lesson_id):
@@ -955,36 +999,61 @@ def parse_review_log(lines, lesson_id):
     L = re.escape(lesson_id)
     card, internal, assets, problems = {"lessonId": lesson_id}, {"recording": [], "review": []}, [], []
     section = "meta"
+    doc_title = None
+    level_code, _, rest_id = lesson_id.partition("-")
+    track_code = rest_id.partition("-")[0]
     for style, text in lines:
         text = text.strip()
-        if not text or style == "TITLE":
+        if not text:
+            continue
+        if style == "TITLE":
+            if doc_title is None:
+                doc_title = text
             continue
         if style.startswith("HEADING"):
             if re.search(r"مواد|assets|فهرس|ملفات", text, re.I):
                 section = "assets"
-            elif re.search(r"زمن التعلم|Timing", text):
+            elif re.search(r"زمن التعلم|Timing|التسجيل|Recording|القراءة والصوت|الوسيط|وسائط", text):
                 section = "recording"
-            elif re.search(r"التسجيل|Recording", text):
-                section = "recording"
-            elif re.search(r"سجل المراجعة|Review record|المراجعة", text):
+            elif re.search(r"سجل المراجعة|Review record|المراجعة|تحقق", text):
                 section = "review"
+            elif re.search(r"الوصف|Description", text):
+                section = "describe"
             else:
                 section = "meta"
+            continue
+        named = re.match(rf"^{L}\s*\|\s*(.+?)\s*\|\s*(.+)$", text)
+        if named and "titleAr" not in card:
+            card["titleAr"], card["titleEn"] = named.group(1).strip(), named.group(2).strip()
             continue
         head = re.match(rf"^{L}\s*•\s*(.*)$", text)
         if head and "version" not in card:
             parts = [x.strip() for x in head.group(1).split("•")]
-            if parts and re.match(r"^v[\d.]+$", parts[0]):
-                card["version"] = parts[0]
-            elif parts and re.match(r"^الإصدار\s*([\d.]+)$", parts[0]):
-                card["version"] = "v" + re.match(r"^الإصدار\s*([\d.]+)$", parts[0]).group(1)
-            if len(parts) > 1:
+            for i, part in enumerate(parts):
+                vm = re.match(r"^الإصدار\s*([\d.]+)$", part)
+                om = re.match(r"^(?:(.+?)،\s*)?ترتيب\s+([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المسار$", part)
+                if re.match(r"^v[\d.]+$", part):
+                    card["version"] = part
+                elif vm:
+                    card["version"] = "v" + vm.group(1)
+                elif om:
+                    card["trackOrder"] = int(om.group(2).translate(DIGITS))
+                    card["trackSize"] = int(om.group(3).translate(DIGITS))
+                    if om.group(1):
+                        card["unit"] = {"ar": om.group(1).strip()}
+                elif part == level_code:
+                    card["level"] = {"ar": part}
+                elif part == track_code:
+                    card["track"] = {"ar": part}
+                elif i == 0 and re.match(r"^[A-Za-z][A-Za-z\s'’,:-]+$", part):
+                    card["titleEn"] = part
+            if len(parts) > 1 and not re.search(r"\d", parts[-1]):
                 card["status"] = parts[-1]
             continue
         if section == "assets":
             url = DOC_URL.search(text)
             if url:
-                assets.append({"label": text[:url.start()].strip().rstrip(" <"), "fileId": url.group(1)})
+                assets.append({"label": re.sub(r"[\s<—–-]+$", "", text[:url.start()].strip()), "fileId": url.group(1)})
             else:
                 problems.append(f"asset line without a document link: {text[:80]}")
             continue
@@ -995,12 +1064,39 @@ def parse_review_log(lines, lesson_id):
         for label, field, bi in REVIEW_FIELDS:
             m = re.match(rf"^(?:{label})\s*:\s*(.*)$", text)
             if m:
-                card[field] = _local_text(m.group(1)) if bi else m.group(1).strip()
+                objectives = _review_objectives(m.group(1)) if field == "objective" else None
+                if objectives is not None:
+                    card.update(objectives)
+                else:
+                    card[field] = _review_bi(m.group(1)) if bi else m.group(1).strip()
                 placed = True
                 break
         if placed:
             continue
+        dm = re.match(r"^([^A-Za-z]*[\u0600-\u06FF][^A-Za-z]*?[.!؟])\s+([A-Za-z].*)$", text, re.S) if section == "describe" and "description" not in card else None
+        if dm:
+            card["description"] = {"ar": dm.group(1).strip(), "en": dm.group(2).strip()}
+            continue
         # Compact card: a placement line "… • ٢ من ١٠ في المسار و٢ من ٨٠ في المستوى. …", then the title "عنوان | Title".
+        prose = PROSE_PLACEMENT.match(text)
+        if prose:
+            for i, name in enumerate(("level", "track", "unit")):
+                card[name] = {"ar": prose.group(i + 1).strip()}
+            card["trackOrder"] = int(prose.group(4).translate(DIGITS))
+            card["trackSize"] = int(prose.group(5).translate(DIGITS))
+            rest = text[prose.end():]
+            vm = re.search(r"(?<![\w.])v(\d+(?:\.\d+)*)", rest)
+            if "version" not in card and vm:
+                card["version"] = "v" + vm.group(1)
+            am = re.search(r"الجمهور\s+([^.]+)\.", rest)
+            if am:
+                card["audience"] = {"ar": am.group(1).strip()}
+            pm = re.search(r"(?:المتطلبات|المتطلب)(?:\s+(?:المساندة|المساند|السابقة|السابق))?\s*:?\s+(.*)$", rest)
+            if pm:
+                card["prerequisitesText"] = pm.group(1).strip()
+                card["prerequisites"] = re.findall(ID, pm.group(1))
+            card["placementText"] = text
+            continue
         pl = PLACEMENT.search(text)
         if pl:
             ar_part, _, en_part = text.partition(" | ")
@@ -1038,6 +1134,9 @@ def parse_review_log(lines, lesson_id):
                 card["prerequisites"] = re.findall(ID, pre.group(1))
             continue
         problems.append(f"line not placed: {text[:80]}")
+    tm = re.match(r"^مراجعة(?:\s+مسودة)?\s+(.+)$", doc_title or "")
+    if "titleAr" not in card and tm:
+        card["titleAr"] = tm.group(1).strip()
     title = {"ar": card.pop("titleAr", ""), "en": card.pop("titleEn", "")}
     if isinstance(card.get("description"), dict):
         description = card["description"]
