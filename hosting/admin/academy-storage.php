@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 3;
+const ACADEMY_SCHEMA_VERSION = 4;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -94,6 +94,29 @@ const ACADEMY_MIGRATIONS = [
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
             reason TEXT NOT NULL, at INTEGER NOT NULL)",
         "CREATE INDEX academy_media_unmatched_hash ON academy_media_unmatched(sha256)",
+    ],
+    4 => [
+        // Drive integration: inventory of source files, resumable jobs, per-job log. Read-only mirror; nothing is published.
+        "CREATE TABLE academy_drive_files(
+            file_id TEXT PRIMARY KEY, root_id TEXT NOT NULL, parent_id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL,
+            path TEXT NOT NULL, mime TEXT NOT NULL, modified_time TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '',
+            md5 TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, lesson_id TEXT, part TEXT NOT NULL DEFAULT 'other',
+            state TEXT NOT NULL DEFAULT 'new', imported_modified TEXT, imported_sha256 TEXT,
+            first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, seen_job TEXT NOT NULL DEFAULT '', removed INTEGER NOT NULL DEFAULT 0)",
+        "CREATE INDEX academy_drive_files_lesson ON academy_drive_files(lesson_id, part)",
+        "CREATE INDEX academy_drive_files_state ON academy_drive_files(state, removed)",
+        "CREATE TABLE academy_import_jobs(
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL, scope TEXT NOT NULL, status TEXT NOT NULL, cursor TEXT NOT NULL DEFAULT '{}',
+            counts TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+            finished_at INTEGER, error TEXT NOT NULL DEFAULT '')",
+        "CREATE TABLE academy_import_job_items(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, file_id TEXT NOT NULL, state TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '',
+            updated_at INTEGER NOT NULL, UNIQUE(job_id, file_id))",
+        "CREATE TABLE academy_import_log(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL,
+            file_id TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE INDEX academy_import_log_job ON academy_import_log(job_id, id)",
     ],
 ];
 
