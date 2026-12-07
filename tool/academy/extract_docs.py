@@ -1138,7 +1138,7 @@ def parse_evidence(lines, lesson_id):
     cur_entry = cur_study = None
     inline = set()  # (id, part) of entries written on one line ("E01 • source. text …"), not under a heading
     section = "entries"
-    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})\s*[•|]\s*(.*)$")
+    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*(SRC\d{{2}}))?\s*[•|—]\s*(.*)$")
     s_head = re.compile(rf"^{L}-([SCIO]\d{{2}})\s*[•|]?\s*(.*)$")
     for style, text in lines:
         text = text.strip()
@@ -1186,7 +1186,7 @@ def parse_evidence(lines, lesson_id):
             if m and section in ("entries", "other", "study"):
                 eid = f"{lesson_id}-E{m.group(1)}"
                 cur_entry = entries.setdefault(eid, {"id": eid, "parts": []})
-                cur_entry["parts"].append({"label": m.group(2), "text": []})
+                cur_entry["parts"].append({"label": ((m.group(2) + " | ") if m.group(2) else "") + m.group(3), "text": []})
                 inline.add((eid, len(cur_entry["parts"]) - 1))
                 cur_study = None
                 continue
@@ -1228,7 +1228,7 @@ def parse_evidence(lines, lesson_id):
         problems.append("no evidence entries (E##) were recognised")
     declared = []
     for style, text in lines:
-        m = re.match(rf"^(?:{L}-)?E(\d{{2}})\s*[•|]", text.strip())
+        m = re.match(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*SRC\d{{2}})?\s*[•|—]", text.strip())
         if m and f"{lesson_id}-E{m.group(1)}" not in declared:
             declared.append(f"{lesson_id}-E{m.group(1)}")
     for d in declared:
@@ -1243,7 +1243,7 @@ def parse_evidence(lines, lesson_id):
                 e["parts"][k] = {"label": sp.group(1).strip(), "text": [sp.group(2).strip()]}
         blob = " ".join([p["label"] + " " + " ".join(p["text"]) for p in e["parts"]])
         e["urls"] = _urls(blob)
-        e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])SRC-[A-Z0-9]+(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])", blob)))
+        e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Z0-9]+|SRC\d{2})(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])", blob)))
         e["quotes"] = re.findall(r"﴿[^﴾]*﴾|«[^»]*»", blob)
         head = re.match(rf"^(?:{L}-)?E\d{{2}}\s*[•|]\s*(.*)$", e["parts"][0]["label"])
         e["title"] = _local_text(head.group(1) if head else e["parts"][0]["label"])
