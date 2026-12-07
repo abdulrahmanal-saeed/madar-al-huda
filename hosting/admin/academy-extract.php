@@ -293,6 +293,12 @@ function axFlashcardsBasic(array $lines, string $lessonId): array
         foreach (['objective', 'evidence'] as $key) if (isset($card[$key])) $body[$key] = $card[$key];
         foreach (['front', 'back'] as $i => $field) {
             $split = axSlashPair($bodyLines[$i]);
+            // Some backs have a bilingual answer followed by a separately bilingual source locator.
+            if ($split === null && $field === 'back' && count(explode(' / ', $bodyLines[$i])) === 3
+                && preg_match('/^(.+?)\s+\/\s+([^\p{Arabic}]+[.!?])\s+(\p{Arabic}.+?)\s+\/\s+([^\p{Arabic}]+)$/u', $bodyLines[$i], $pair) === 1
+                && preg_match('/\p{Arabic}/u', $pair[1]) === 1) {
+                $split = ['ar' => axStrip($pair[1]) . ' ' . axStrip($pair[3]), 'en' => axStrip($pair[2]) . ' ' . axStrip($pair[4])];
+            }
             if ($split !== null) {
                 $body[$field] = $split;
             } else {
