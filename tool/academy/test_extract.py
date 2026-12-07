@@ -735,5 +735,27 @@ class SharedLayoutRegression(unittest.TestCase):
         self.assertIn("SRC01", evidence["entries"][0]["sourceCodes"])
 
 
+class SharedCategoryActivityRegression(unittest.TestCase):
+    def test_explicit_category_keys_and_ranges(self):
+        l = "INT-AQD-08"
+        n = "NORMAL_TEXT"
+        rows = [(n, l + "-A01 | تصنيف / Classification | v0.1"),
+                (n, "اقرأ العبارات. Read the statements."),
+                (n, "الفئات / Categories: A نص / Text؛ B شرح / Commentary."),
+                (n, "I01 — عبارة / Statement. Key A, E01–E03. صحيح: نص. Correct: Text."),
+                (n, "I02 — شرح / Explanation. Key B; E04. صحيح: شرح. Correct: Commentary."),
+                (n, "التغذية الراجعة: راجع المصدر. مفتاح A/B.")]
+        act, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual(act["key"], {"I01": ["A"], "I02": ["B"]})
+        self.assertEqual(act["itemEvidence"]["I01"], [l + "-E01", l + "-E02", l + "-E03"])
+        self.assertEqual(act["feedback"]["I02"]["correct"]["en"], "Commentary.")
+        rows[-1] = (n, "مفتاح B/A.")
+        self.assertIn("aggregate activity key disagrees", " ".join(x.parse_activity(rows, l)[2]))
+        rows[-1] = (n, "مفتاح A/B.")
+        rows[4] = (n, "I02 — شرح / Explanation. Key Z; E04. صحيح: شرح. Correct: Commentary.")
+        self.assertIn("unknown category Z", " ".join(x.parse_activity(rows, l)[2]))
+
+
 if __name__ == "__main__":
     unittest.main()
