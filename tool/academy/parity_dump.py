@@ -219,6 +219,13 @@ def cases():
         (N, "الوصف: وصف. | Description."), (N, "الهدف: هدف. | Goal. مؤشرا الاختبار: فهم."),
         ("HEADING_2", "دورة الدرس والمدة"), (N, "مقدمة ثم قراءة."),
         ("HEADING_2", "المراجعة"), (N, "مسودة للمراجعة.")))
+    add("prose lesson card with split file index", "review", "FND-AQD-04", doc(
+        ("TITLE", "بطاقة | Record"), (N, "FND-AQD-04 • عنوان | Title"),
+        (N, "المستوى التأسيسي، المسار العقيدة، وحدة مدخل، الدرس ٤ من ١٠. الإصدار 1.0، مسودة. يوصى بسبق درس سابق. | Foundation, Creed, Introduction unit, lesson 4 of 10."),
+        (N, "يتعلم الطالب مفهومًا. | Learners explain a concept."),
+        (N, "مدة المحتوى المتوقعة ٥–٨ دقائق لكل لغة، ملاحظة."),
+        (N, "المحتوى التعليمي والمفاتيح: ملاحظة."),
+        (N, "فهرس الملفات | File index"), (N, "درس عربي"), (N, "https://docs.google.com/document/d/AbC_4/edit")))
     add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
     add("compact Foundation letter options", "quiz", "FND-AQD-04", doc(
         (N, "النجاح ١ من ١"), (N, "FND-AQD-04-Q01 • فهم | Understanding • سهل • الدرس/المسار"),
