@@ -229,6 +229,84 @@ class Extract(unittest.TestCase):
             shutil.rmtree(work)
 
 
+class Activities(unittest.TestCase):
+    n = "NORMAL_TEXT"
+
+    def test_foundation_matching(self):
+        n = self.n
+        d = doc(("TITLE", "عنوان | Title"),
+                (n, "FND-AQD-04-A01 • مطابقة / Matching • دقيقتان | 2 minutes"),
+                (n, "هدف • Goal: g"), (n, "اسحب | Match each."),
+                (n, "N1 • اسم أول | First name."), (n, "N2 • اسم ثان | Second name."),
+                (n, "D1 • طلب أول | First request."), (n, "D2 • طلب ثان | Second request."),
+                (n, "المفتاح | Key: N1 → D1, N2 → D2."),
+                (n, "إذا أصاب N1: جيد | Good."), (n, "إذا أخطأ N1: أعد | Retry."),
+                (n, "يكتمل النشاط بصحة الوصلتين. | Complete both."),
+                (n, "الأدلة | Sources: FND-AQD-04-E03، E04."))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "FND-AQD-04")
+        self.assertEqual(problems, [])
+        self.assertEqual(a["type"], "matching")
+        self.assertEqual(a["key"], {"N1": ["D1"], "N2": ["D2"]})
+        self.assertEqual([i["id"] for i in a["items"]], ["N1", "N2", "D1", "D2"])
+        self.assertEqual(a["feedback"]["N1"]["correct"], {"ar": "جيد", "en": "Good."})
+        self.assertEqual(a["evidence"], ["FND-AQD-04-E03", "FND-AQD-04-E04"])
+        self.assertIn("completion", a)
+
+    def test_intermediate_classification(self):
+        n = self.n
+        d = doc(("TITLE", "عنوان | Title"),
+                (n, "INT-AQD-01-A01 • INT-AQD-01 • O1/O2 • تصنيف / classification • 1 • 5 دقائق / minutes • v1.0"),
+                ("HEADING_1", "للمتعلم | For the learner"),
+                (n, "تعليمات. Instructions."),
+                (n, "TEXT — نص / quoted. CLAIM — دعوى / claim."),
+                (n, "INT-AQD-01-A01-I01"), (n, "بطاقة أولى"), (n, "First card."),
+                (n, "INT-AQD-01-A01-I02"), (n, "بطاقة ثانية"), (n, "Second card."),
+                ("HEADING_1", "مفتاح المعلّم | Key and feedback"),
+                (n, "I01 → TEXT | E03"), (n, "صواب: نعم. Correct: yes."), (n, "عند الخطأ: قارن. Compare."),
+                (n, "I02 → CLAIM | E01/E02"), (n, "صواب: لا. Correct: no."),
+                (n, "الإتمام: تسليم. / Submit."))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "INT-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["objectives"], ["O1", "O2"])
+        self.assertEqual([c["id"] for c in a["categories"]], ["TEXT", "CLAIM"])
+        self.assertEqual(a["key"], {"I01": ["TEXT"], "I02": ["CLAIM"]})
+        self.assertEqual(a["items"][0]["text"], {"ar": "بطاقة أولى", "en": "First card."})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-AQD-01-E01", "INT-AQD-01-E02"])
+        self.assertEqual(a["feedback"]["I01"]["correct"], {"ar": "نعم.", "en": "yes."})
+
+    def test_advanced_cards(self):
+        n = self.n
+        d = doc(("TITLE", "عنوان | Title"),
+                (n, "ADV-AQD-01-A01 • v0.1 • مسودة • 8 دقائق • OBJ1، OBJ2"),
+                ("HEADING_1", "فئات | Categories"),
+                (n, "T — تعريف | Identifies."), (n, "U — نتيجة | Beyond."),
+                ("HEADING_1", "البطاقات | Cards"),
+                (n, "B1 • عبارة أولى. First sentence."), (n, "B2 • عبارة ثانية. Second sentence."),
+                ("HEADING_1", "مفتاح | Feedback key"),
+                (n, "B1=T، E03. صواب: جيد. عند الخطأ: أعد. Correct: good. Recheck: again."),
+                (n, "B2=U، E01/O01. صواب: نعم. Correct: yes."),
+                (n, "الخريطة: I01. completion_mode: submit_classification، الترتيب حر."))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["key"], {"B1": ["T"], "B2": ["U"]})
+        self.assertEqual(a["items"][1]["text"], {"ar": "عبارة ثانية.", "en": "Second sentence."})
+        self.assertEqual(a["feedback"]["B1"]["incorrect"], {"ar": "أعد.", "en": "again."})
+
+    def test_bad_key_and_missing_parts_are_reported(self):
+        n = self.n
+        d = doc((n, "FND-AQD-04-A01 • مطابقة / Matching"), (n, "N1 • أ | A"), (n, "المفتاح | Key: N1 → Z9."), (n, "سطر غريب"))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "FND-AQD-04")
+        self.assertTrue(any("Z9" in p for p in problems))
+        self.assertIn("سطر غريب", unparsed)
+
+    def test_no_header(self):
+        a, _, problems = x.parse_activity(x.doc_lines(doc(("NORMAL_TEXT", "x"))), "FND-AQD-04")
+        self.assertIsNone(a)
+        self.assertTrue(problems)
+
+
 class LabeledCards(unittest.TestCase):
     def test_intermediate_layout(self):
         n = "NORMAL_TEXT"

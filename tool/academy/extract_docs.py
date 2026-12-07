@@ -427,6 +427,189 @@ def parse_quiz(lines, lesson_id):
     return quiz, questions, problems
 
 
+# ---------- Activities ----------
+
+ACTIVITY_TYPES = [  # (keyword in the label, canonical type)
+    ("مطابقة", "matching"), ("matching", "matching"), ("تصنيف", "classification"), ("classification", "classification"),
+    ("ترتيب", "ordering"), ("ordering", "ordering"), ("فرز", "sorting"), ("sorting", "sorting"),
+    ("صواب", "true_false"), ("true/false", "true_false"), ("سيناريو", "scenario"), ("scenario", "scenario"),
+    ("إجابة قصيرة", "short_answer"), ("short answer", "short_answer"), ("تأمل", "reflection"), ("reflection", "reflection"),
+]
+MODE_TYPES = {"submit_classification": "classification", "submit_matching": "matching", "submit_order": "ordering"}
+
+
+def _bi(text):
+    """Arabic / English split for one activity line: ' | ', else ' / ' (once), else mixed spacing."""
+    if " | " in text:
+        ar, en = text.split(" | ", 1)
+        return {"ar": ar.strip(), "en": en.strip()}
+    parts = text.split(" / ")
+    if len(parts) == 2:
+        return {"ar": parts[0].strip(), "en": parts[1].strip()}
+    ar, en = split_mixed(text)
+    return {"ar": ar, "en": en}
+
+
+def _strip_labels(side):
+    side = dict(side)
+    side["ar"] = re.sub(r"^(?:صواب|عند الخطأ|إذا أصاب [A-Z]\d+|إذا أخطأ [A-Z]\d+):\s*", "", side["ar"]).strip()
+    side["en"] = re.sub(r"^(?:Correct|Recheck|Locate)[^:]*:\s*", "", side["en"]).strip()
+    return side
+
+
+def parse_activity(lines, lesson_id):
+    """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
+    `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
+    Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    L = re.escape(lesson_id)
+    head_re = re.compile(rf"^({L}-A\d{{2}})\b(.*)$")
+    act, unparsed, problems = None, [], []
+    items, cats, key, fb, ev = [], {}, {}, {}, {}
+    cur_item = None
+    section = ""
+    instructions = []
+    completion = []
+    for style, text in lines:
+        text = text.strip()
+        if not text:
+            continue
+        if style == "TITLE" and act is None:
+            continue
+        m = head_re.match(text)
+        if m and act is None:
+            act = {"id": m.group(1), "lessonId": lesson_id}
+            labels = [x.strip() for x in m.group(2).split("•") if x.strip()]
+            for label in labels:
+                low = label.lower()
+                if "type" not in act:
+                    for kw, canon in ACTIVITY_TYPES:
+                        if kw in low:
+                            act["type"], act["typeLabel"] = canon, _bi(label.replace(" / ", " | ", 1))
+                            break
+                if re.fullmatch(r"(?:O|OBJ)\d+(?:\s*[/،,]\s*(?:O|OBJ)\d+)*", label):
+                    act["objectives"] = re.findall(r"(?:OBJ|O)\d+", label)
+                elif re.search(r"\d+\s*(?:دقائق|دقيقة|minutes?)|دقيقتان|minutes", label):
+                    act["duration"] = label
+            continue
+        if act is None:
+            continue
+        if style.startswith("HEADING"):
+            section = "key" if re.search(r"مفتاح|Key|key", text) else ("cats" if re.search(r"فئات|Categories", text) else "body")
+            continue
+        mode = re.search(r"completion_mode:\s*(\w+)", text)
+        if mode and "type" not in act and mode.group(1) in MODE_TYPES:
+            act["type"] = MODE_TYPES[mode.group(1)]
+        if re.match(r"^(?:الإتمام|يكتمل|الخريطة)", text) or "completion_mode" in text:
+            completion.append(text)
+            continue
+        src = re.match(r"^(?:الأدلة\s*\|\s*Sources|Sources)\s*:\s*(.*)$", text)
+        if src:
+            act["evidence"] = [f"{lesson_id}-E{n}" for n in re.findall(r"E?(\d{2})", re.sub(rf"{L}-E", "E", src.group(1)))]
+            continue
+        # key
+        fk = re.match(r"^المفتاح\s*\|\s*Key:\s*(.*)$", text)
+        if fk:
+            for pair in re.split(r"[،,]\s*", fk.group(1).rstrip(".")):
+                a = re.match(r"^([A-Z]+\d*)\s*→\s*([A-Z]+\d*)$", pair.strip())
+                if a:
+                    key.setdefault(a.group(1), []).append(a.group(2))
+                elif pair.strip():
+                    unparsed.append(text)
+            continue
+        ik = re.match(r"^(I\d{2})\s*→\s*([A-Z][A-Z0-9_]*)\s*\|\s*(E\d{2}(?:/E\d{2})*)\s*$", text)
+        if ik:
+            key.setdefault(ik.group(1), []).append(ik.group(2))
+            ev[ik.group(1)] = [f"{lesson_id}-{e}" for e in ik.group(3).split("/")]
+            cur_item = ik.group(1)
+            continue
+        ak = re.match(r"^([A-Z]\d+)=([A-Z])[،,]\s*([A-Z0-9/]+)\.\s*(.*)$", text)
+        if ak:
+            key.setdefault(ak.group(1), []).append(ak.group(2))
+            ev[ak.group(1)] = [f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", ak.group(3))]
+            body = split_mixed(ak.group(4))
+            ar, en = body
+            a1, _, a2 = ar.partition("عند الخطأ:")
+            e1, _, e2 = en.partition("Recheck")
+            fb[ak.group(1)] = {"correct": {"ar": re.sub(r"^صواب:\s*", "", a1.strip()), "en": re.sub(r"^Correct:\s*", "", e1.strip())},
+                               "incorrect": {"ar": a2.strip(), "en": re.sub(r"^[^:]*:\s*", "", ("Recheck" + e2).strip()) if e2 else ""}}
+            continue
+        ff = re.match(r"^إذا (أصاب|أخطأ) ([A-Z]+\d*):\s*(.*)$", text)
+        if ff:
+            fb.setdefault(ff.group(2), {})["correct" if ff.group(1) == "أصاب" else "incorrect"] = _bi(ff.group(3))
+            continue
+        if cur_item and section == "key" and re.match(r"^(?:صواب|عند الخطأ):", text):
+            side = "correct" if text.startswith("صواب:") else "incorrect"
+            fb.setdefault(cur_item, {})[side] = _strip_labels(_bi(re.sub(r"^عند الخطأ:\s*", "عند الخطأ: ", text)))
+            continue
+        # categories
+        ck = re.match(r"^([A-Z])\s+—\s+(.*)$", text)
+        if ck:
+            cats[ck.group(1)] = _bi(ck.group(2))
+            continue
+        if re.search(r"\b[A-Z]{3,}\s+—\s+", text) and section != "key":
+            for c in re.finditer(r"([A-Z]{3,})\s+—\s+(.*?)(?=\s+[A-Z]{3,}\s+—\s+|$)", text):
+                cats[c.group(1)] = _bi(c.group(2).strip())
+            continue
+        # items
+        ib = re.match(rf"^{L}-A\d{{2}}-(I\d{{2}})$", text)
+        if ib:
+            cur_item = ib.group(1)
+            items.append({"id": cur_item, "_lines": []})
+            continue
+        it = re.match(r"^([A-Z]{1,2}\d+)\s*•\s*(.*)$", text)
+        if it:
+            items.append({"id": it.group(1), "text": _bi(it.group(2)), "_lines": []})
+            cur_item = it.group(1)
+            continue
+        if items and not items[-1].get("text") and section != "key" and re.fullmatch(r"I\d{2}", items[-1]["id"]):
+            items[-1]["_lines"].append(text)
+            continue
+        if section in ("", "body") and not items and not key:
+            instructions.append(text)
+            continue
+        unparsed.append(text)
+    if act is None:
+        return None, [], [f"no activity header {lesson_id}-A## found"]
+    for i in items:
+        raw = i.pop("_lines")
+        if raw and "text" not in i:
+            ar = " ".join(l for l in raw if re.search(r"[\u0600-\u06FF]", l))
+            en = " ".join(l for l in raw if not re.search(r"[\u0600-\u06FF]", l))
+            i["text"] = {"ar": ar, "en": en}
+    if "type" not in act:
+        act["type"] = "unknown"
+        problems.append(f"{act['id']}: activity type not recognised")
+    act["instructions"] = _bi(" ".join(instructions)) if instructions else {"ar": "", "en": ""}
+    act["items"] = items
+    if cats:
+        act["categories"] = [{"id": k, "text": v} for k, v in cats.items()]
+    act["key"] = {k: v for k, v in key.items()}
+    for k, v in ev.items():
+        act.setdefault("itemEvidence", {})[k] = v
+    if fb:
+        act["feedback"] = {k: {s: _strip_labels(t) for s, t in v.items()} for k, v in fb.items()}
+    if completion:
+        act["completion"] = " ".join(completion)
+    ids = [i["id"] for i in items]
+    for k, targets in key.items():
+        if k not in ids:
+            problems.append(f"{act['id']}: key names {k}, which is not an item")
+        for t in targets:
+            if cats and t not in cats and t not in ids:
+                problems.append(f"{act['id']}: key {k} -> {t} is not a category or item")
+            elif not cats and t not in ids:
+                problems.append(f"{act['id']}: key {k} -> {t} is not an item")
+    targets_seen = {t for v in key.values() for t in v}
+    for i in ids:
+        if i not in key and i not in targets_seen and key:
+            problems.append(f"{act['id']}: item {i} has no key entry")
+    if not items:
+        problems.append(f"{act['id']}: no items read")
+    if not key:
+        problems.append(f"{act['id']}: no answer key read")
+    return act, unparsed, problems
+
+
 # ---------- Build ----------
 
 def build(manifest, docs_dir, out_dir):
@@ -480,9 +663,19 @@ def build(manifest, docs_dir, out_dir):
                 report["problems"] += [f"{lesson_id}: {p}" for p in problems]
                 items += [{"kind": "flashcard", "body": c} for c in cards]
                 report["flashcards"] = report.get("flashcards", 0) + len(cards)
-        for kind in ("activity", "evidence"):
-            if kind in docs:
-                report["unparsed"].append(f"{lesson_id}:{kind} (format not verified yet)")
+        if "activity" in docs:
+            lines = load(docs["activity"])
+            if lines is None:
+                report["missingDocuments"].append(f"{lesson_id}:activity (file not fetched)")
+            else:
+                activity, unparsed, problems = parse_activity(lines, lesson_id)
+                report["problems"] += [f"{lesson_id}: {p}" for p in problems]
+                report["unparsed"] += [f"{lesson_id}:activity: {u}" for u in unparsed]
+                if activity:
+                    items.append({"kind": "activity", "body": activity})
+                    report["activities"] = report.get("activities", 0) + 1
+        if "evidence" in docs:
+            report["unparsed"].append(f"{lesson_id}:evidence (parser not written yet)")
     files = []
     for n in range(0, len(items), CHUNK):
         package = {"format": FORMAT, "source": f"extract_docs {n // CHUNK + 1}", "items": items[n:n + CHUNK]}
