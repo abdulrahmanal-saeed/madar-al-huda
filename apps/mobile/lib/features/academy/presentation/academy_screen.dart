@@ -73,6 +73,14 @@ class AcademyScreen extends ConsumerWidget {
                         _published(catalog, level),
                     route: AppRoutes.academyLevel(level),
                   ),
+              if (catalog.exams.containsKey('ACADEMY-FINAL'))
+                AcademyTile(
+                  title: 'ACADEMY-FINAL',
+                  subtitle: l10n.academyPassMarkLine(
+                    catalog.exams['ACADEMY-FINAL']!.passMark,
+                  ),
+                  route: AppRoutes.academyExam('ACADEMY-FINAL'),
+                ),
             ],
           );
         },

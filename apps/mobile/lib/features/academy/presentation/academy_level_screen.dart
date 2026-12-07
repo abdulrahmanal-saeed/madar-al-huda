@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../data/academy_data.dart';
 import '../data/academy_user_store.dart';
 import 'academy_labels.dart';
@@ -26,8 +27,15 @@ class AcademyLevelScreen extends ConsumerWidget {
           for (final t in academyTrackOrder)
             if ((tracks[t] ?? const []).isNotEmpty) t,
         ];
-        if (shown.isEmpty) return Text(l10n.academyNoLessonsYet);
+        final exams = [
+          for (final e in catalog.exams.values)
+            if (e.id.startsWith('$level-')) e,
+        ];
+        if (shown.isEmpty && exams.isEmpty) {
+          return Text(l10n.academyNoLessonsYet);
+        }
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final track in shown)
               AcademyTile(
@@ -43,6 +51,20 @@ class AcademyLevelScreen extends ConsumerWidget {
                   tracks[track]!.length,
                 ),
                 route: AppRoutes.academyTrack(level, track),
+              ),
+            if (exams.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  l10n.academyExamsHeading,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            for (final exam in exams)
+              AcademyTile(
+                title: exam.id,
+                subtitle: l10n.academyPassMarkLine(exam.passMark),
+                route: AppRoutes.academyExam(exam.id),
               ),
           ],
         );

@@ -21,6 +21,7 @@ class AcademyLessonScreen extends ConsumerStatefulWidget {
   final String lessonId;
 
   static const Key completeKey = ValueKey('academy-complete');
+  static const Key quizKey = ValueKey('academy-quiz');
 
   @override
   ConsumerState<AcademyLessonScreen> createState() =>
@@ -189,6 +190,16 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                             : l10n.academyMarkComplete,
                       ),
                     ),
+                    if (lesson.quiz != null &&
+                        lesson.quiz!.questions.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      OutlinedButton(
+                        key: AcademyLessonScreen.quizKey,
+                        onPressed: () =>
+                            context.push(AppRoutes.academyQuiz(lesson.id)),
+                        child: Text(l10n.academyTakeQuiz),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [

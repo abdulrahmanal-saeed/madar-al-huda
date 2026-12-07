@@ -5089,6 +5089,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The Academy could not be loaded. Check your connection and try again.'**
   String get academyCouldNotLoad;
+
+  /// Button on a lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the lesson quiz'**
+  String get academyTakeQuiz;
+
+  /// Quiz screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson quiz'**
+  String get academyQuizTitle;
+
+  /// Submit a quiz or exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit answers'**
+  String get academySubmitAnswers;
+
+  /// Result score.
+  ///
+  /// In en, this message translates to:
+  /// **'Score: {score} of {total}'**
+  String academyScoreLine(int score, int total);
+
+  /// Pass mark line.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass mark: {mark}'**
+  String academyPassMarkLine(int mark);
+
+  /// Result: passed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get academyPassed;
+
+  /// Result: below the pass mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Not passed yet'**
+  String get academyNotPassed;
+
+  /// Answer was right.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get academyAnswerCorrect;
+
+  /// Answer was wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not correct'**
+  String get academyAnswerWrong;
+
+  /// Question left blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Not answered'**
+  String get academyUnanswered;
+
+  /// Shows the right option.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer: {answer}'**
+  String academyCorrectAnswerIs(String answer);
+
+  /// Retake a quiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get academyTryAgain;
+
+  /// Quiz excludes unsupported question types.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 question needs a format this version cannot show yet and was left out.} other{{count} questions need a format this version cannot show yet and were left out.}}'**
+  String academyQuestionsSkipped(int count);
+
+  /// Result breakdown heading.
+  ///
+  /// In en, this message translates to:
+  /// **'By skill'**
+  String get academyBySkill;
+
+  /// Result breakdown heading.
+  ///
+  /// In en, this message translates to:
+  /// **'By level'**
+  String get academyByLevel;
+
+  /// Result breakdown heading.
+  ///
+  /// In en, this message translates to:
+  /// **'By track'**
+  String get academyByTrack;
+
+  /// Heading of the exam list.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams'**
+  String get academyExamsHeading;
+
+  /// Button to start an online exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Start exam'**
+  String get academyStartExam;
+
+  /// Exam start explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} questions. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.'**
+  String academyExamIntro(int count, int mark);
+
+  /// Exam could not be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'The exam needs an internet connection. Connect and try again.'**
+  String get academyExamOffline;
+
+  /// Exam server refused or answered badly.
+  ///
+  /// In en, this message translates to:
+  /// **'The exam is not available right now.'**
+  String get academyExamUnavailable;
+
+  /// Exam attempt no longer valid.
+  ///
+  /// In en, this message translates to:
+  /// **'The exam changed while you were taking it. Please start again.'**
+  String get academyExamRejected;
 }
 
 class _AppLocalizationsDelegate

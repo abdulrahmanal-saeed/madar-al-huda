@@ -2894,4 +2894,90 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get academyCouldNotLoad =>
       'تعذّر تحميل الأكاديمية. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get academyTakeQuiz => 'ابدأ اختبار الدرس';
+
+  @override
+  String get academyQuizTitle => 'اختبار الدرس';
+
+  @override
+  String get academySubmitAnswers => 'تسليم الإجابات';
+
+  @override
+  String academyScoreLine(int score, int total) {
+    return 'الدرجة: $score من $total';
+  }
+
+  @override
+  String academyPassMarkLine(int mark) {
+    return 'درجة النجاح: $mark';
+  }
+
+  @override
+  String get academyPassed => 'ناجح';
+
+  @override
+  String get academyNotPassed => 'لم تنجح بعد';
+
+  @override
+  String get academyAnswerCorrect => 'إجابة صحيحة';
+
+  @override
+  String get academyAnswerWrong => 'إجابة غير صحيحة';
+
+  @override
+  String get academyUnanswered => 'لم تُجَب';
+
+  @override
+  String academyCorrectAnswerIs(String answer) {
+    return 'الإجابة الصحيحة: $answer';
+  }
+
+  @override
+  String get academyTryAgain => 'حاول مرة أخرى';
+
+  @override
+  String academyQuestionsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سؤالًا يحتاج صيغة لا يعرضها هذا الإصدار بعد، فاستُبعدت.',
+      few: '$count أسئلة تحتاج صيغة لا يعرضها هذا الإصدار بعد، فاستُبعدت.',
+      two: 'سؤالان يحتاجان صيغة لا يعرضها هذا الإصدار بعد، فاستُبعدا.',
+      one: 'سؤال واحد يحتاج صيغة لا يعرضها هذا الإصدار بعد، فاستُبعد.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyBySkill => 'حسب المهارة';
+
+  @override
+  String get academyByLevel => 'حسب المستوى';
+
+  @override
+  String get academyByTrack => 'حسب المسار';
+
+  @override
+  String get academyExamsHeading => 'الاختبارات';
+
+  @override
+  String get academyStartExam => 'ابدأ الاختبار';
+
+  @override
+  String academyExamIntro(int count, int mark) {
+    return '$count سؤالًا. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ على هذا الجهاز فقط.';
+  }
+
+  @override
+  String get academyExamOffline =>
+      'يحتاج الاختبار إلى اتصال بالإنترنت. اتصل وحاول مرة أخرى.';
+
+  @override
+  String get academyExamUnavailable => 'الاختبار غير متاح الآن.';
+
+  @override
+  String get academyExamRejected =>
+      'تغيّر الاختبار أثناء أدائك له. ابدأ من جديد.';
 }

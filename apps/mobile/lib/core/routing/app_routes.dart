@@ -8,6 +8,8 @@ abstract final class AppRoutes {
   static String academyTrack(String level, String track) =>
       '/academy/track/$level/$track';
   static String academyLesson(String id) => '/academy/lesson/$id';
+  static String academyQuiz(String lessonId) => '/academy/quiz/$lessonId';
+  static String academyExam(String examId) => '/academy/exam/$examId';
   static const String library = '/library';
 
   /// Parent path of the prayer pages, Adhkar, the daily reading and the

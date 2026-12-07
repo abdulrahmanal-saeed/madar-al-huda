@@ -2915,4 +2915,89 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get academyCouldNotLoad =>
       'The Academy could not be loaded. Check your connection and try again.';
+
+  @override
+  String get academyTakeQuiz => 'Take the lesson quiz';
+
+  @override
+  String get academyQuizTitle => 'Lesson quiz';
+
+  @override
+  String get academySubmitAnswers => 'Submit answers';
+
+  @override
+  String academyScoreLine(int score, int total) {
+    return 'Score: $score of $total';
+  }
+
+  @override
+  String academyPassMarkLine(int mark) {
+    return 'Pass mark: $mark';
+  }
+
+  @override
+  String get academyPassed => 'Passed';
+
+  @override
+  String get academyNotPassed => 'Not passed yet';
+
+  @override
+  String get academyAnswerCorrect => 'Correct';
+
+  @override
+  String get academyAnswerWrong => 'Not correct';
+
+  @override
+  String get academyUnanswered => 'Not answered';
+
+  @override
+  String academyCorrectAnswerIs(String answer) {
+    return 'Correct answer: $answer';
+  }
+
+  @override
+  String get academyTryAgain => 'Try again';
+
+  @override
+  String academyQuestionsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count questions need a format this version cannot show yet and were left out.',
+      one: '1 question needs a format this version cannot show yet and was left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyBySkill => 'By skill';
+
+  @override
+  String get academyByLevel => 'By level';
+
+  @override
+  String get academyByTrack => 'By track';
+
+  @override
+  String get academyExamsHeading => 'Exams';
+
+  @override
+  String get academyStartExam => 'Start exam';
+
+  @override
+  String academyExamIntro(int count, int mark) {
+    return '$count questions. Pass mark $mark. Taking the exam needs an internet connection; your result is kept on this device only.';
+  }
+
+  @override
+  String get academyExamOffline =>
+      'The exam needs an internet connection. Connect and try again.';
+
+  @override
+  String get academyExamUnavailable => 'The exam is not available right now.';
+
+  @override
+  String get academyExamRejected =>
+      'The exam changed while you were taking it. Please start again.';
 }
