@@ -203,7 +203,7 @@ function academyAdminDriveAction(PDO $db, array $user, string $action): string
             if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('ضع علامة التأكيد بعد مراجعة نتيجة المعاينة.');
             $preview = $job();
             if ($preview['kind'] !== 'import' || empty($preview['scope']['dryRun']) || $preview['status'] !== 'done') throw new InvalidArgumentException('اختر معاينة مكتملة.');
-            if ((int) ($preview['counts']['failed'] ?? 0) > 0) throw new InvalidArgumentException('في المعاينة دروس فشلت؛ أصلحها أو ضيّق النطاق.');
+            if (!academyDriveAgentPreviewClean($db, $preview)) throw new InvalidArgumentException('المعاينة فيها دروس ناقصة أو سجلات معزولة؛ أصلحها أو ضيّق النطاق.');
             if (time() - (int) $preview['updated_at'] > ACADEMY_DRIVE_AGENT_PREVIEW_TTL) throw new InvalidArgumentException('انتهت صلاحية المعاينة؛ أعد المعاينة.');
             // The page carried a token of the preview and the Drive inventory as they were; a changed inventory or a
             // second submit (the inventory moved when the first one imported) is refused.
@@ -212,7 +212,7 @@ function academyAdminDriveAction(PDO $db, array $user, string $action): string
             }
             $scope = array_intersect_key($preview['scope'], array_flip(['lessons', 'prefix', 'mode']));
             $drive = academyDriveAgentClient();
-            $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false]);
+            $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false, 'requireComplete' => true]);
             academyJobLog($db, $id, 'info', 'committed from preview ' . $preview['id'] . ' in the dashboard by ' . $actor);
             return 'استيراد كمسودات (لا يُنشر شيء). ' . $say(academyDriveImportStep($db, $drive, $id));
         case 'academy_job_step':

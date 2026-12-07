@@ -162,4 +162,15 @@ aex($honorificProblems === [] && $honorificPaper['ADV-AQD-EXAM-Q01']['options'][
 aex($inlineProblems === [] && $inlineFacts['pass'] === [1, 1], 'compact bilingual paper facts');
 aex($inline['FND-PUR-EXAM-Q01']['prompt'] === ['ar' => 'سؤال؟', 'en' => 'Question?'], 'inline question prompt retained');
 aex($inline['FND-PUR-EXAM-Q01']['options']['b'] === ['ar' => 'بديل', 'en' => 'Alternative'], 'space-separated bilingual options retained');
+$compactPaper = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],
+    [$n, 'A جواب / Answer'], [$n, 'B بديل / Alternative']];
+$compactKey = [[$n, 'FND-PUR-EXAM-Q01 | A | FND-PUR-01 | E01,E04 | معرفة / Recall'],
+    [$n, 'شرح. / Explanation.'], [$n, 'خريطة التغطية / Coverage matrix'], [$n, 'FND-PUR-01 — عنوان — 1 سؤال']];
+[$compactForm, $compactProblems] = academyParseExamBilingual('FND-PUR-EXAM', $compactPaper, $compactKey);
+aex($compactProblems === [] && $compactForm['keys']['FND-PUR-EXAM-Q01']['answer'] === 'a', 'compact answer key joins with paper');
+aex($compactForm['keys']['FND-PUR-EXAM-Q01']['explanation'] === ['ar' => 'شرح.', 'en' => 'Explanation.'] && $compactForm['keys']['FND-PUR-EXAM-Q01']['evidence'] === 'E01,E04', 'compact explanation and evidence preserved');
+aex($compactForm['questions'][0]['skill'] === ['ar' => 'معرفة', 'en' => 'Recall'], 'compact skill preserved');
+$compactKey[3][1] = 'FND-PUR-01 — عنوان — 2 أسئلة';
+[$badCompact, $badCompactProblems] = academyParseExamBilingual('FND-PUR-EXAM', $compactPaper, $compactKey);
+aex($badCompact === null && str_contains(implode(' ', $badCompactProblems), 'coverage lists'), 'compact coverage mismatch refused');
 echo "Academy exam tests passed\n";
