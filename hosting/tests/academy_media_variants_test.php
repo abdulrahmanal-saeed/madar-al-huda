@@ -132,6 +132,11 @@ $scan();
 $calls = $drive->calls;
 $again = academyMediaVariantsImport($db, $drive, 'user:1', ['lessons' => ['FND-AQD-01']], $noSleep);
 amv($again['unchanged'] === 12 && $again['imported'] === 0 && $drive->calls === $calls, 'second run downloads nothing');
+// Reproduce a terminated request after downloading but before slot activation.
+$db->exec("UPDATE academy_media_variants SET is_active = 0 WHERE media_id = 'FND-AQD-01.AR.audio.plain.v1'");
+$recovered = academyMediaVariantsImport($db, $drive, 'user:1', ['lessons' => ['FND-AQD-01']], $noSleep);
+amv($recovered['activated'] === 1 && $recovered['imported'] === 0 && $drive->calls === $calls, 'ready inactive audio recovers without download');
+amv((int) academyMediaVariant($db, 'FND-AQD-01.AR.audio.plain.v1')['is_active'] === 1, 'recovered audio is active');
 $tree['FOLDEREN00001'][0]['modifiedTime'] = '2026-12-06T00:00:00Z';
 $drive->tree = $tree;
 $scan();
