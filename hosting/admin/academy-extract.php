@@ -1157,14 +1157,15 @@ function axScenarioClassification(array $lines, string $lessonId): ?array
 {
     $L = axQ($lessonId);
     $detected = false;
-    foreach ($lines as [, $raw]) if (preg_match('/^lesson_id\s+.*\|\s*scenario_classification\s*\|/u', axStrip($raw))) { $detected = true; break; }
+    $variable = false;
+    foreach ($lines as [, $raw]) if (preg_match('/^lesson_id\s+.*\|\s*(scenario_classification|branching_decision_chart|branching scenario \+ single choice)\s*\|/u', axStrip($raw), $mode)) { $detected = true; $variable = $mode[1] !== 'scenario_classification'; break; }
     if (!$detected) return null;
     $act = null;
     $items = $categories = $key = $feedback = $ev = $problems = $unparsed = $source = [];
     $instructions = ['ar' => '', 'en' => ''];
     $cur = null;
     $opts = [];
-    $finish = static function () use (&$cur, &$opts, &$items, &$categories, &$key, &$feedback, &$ev, &$problems): void {
+    $finish = static function () use (&$cur, &$opts, &$items, &$categories, &$key, &$feedback, &$ev, &$problems, &$variable): void {
         if ($cur === null) return;
         $id = $cur['id'];
         if (!isset($cur['text']) || empty($cur['text']['ar']) || empty($cur['text']['en'])) $problems[] = "{$id}: missing bilingual scenario";
@@ -1172,10 +1173,13 @@ function axScenarioClassification(array $lines, string $lessonId): ?array
         if ($categories === []) $categories = $opts;
         else {
             $a = $categories; $b = $opts; ksort($a); ksort($b);
-            if ($a !== $b) $problems[] = "{$id}: categories differ from other scenarios";
+            if (array_keys($a) !== array_keys($b)) $variable = true;
+            elseif ($a !== $b && !$variable) $problems[] = "{$id}: categories differ from other scenarios";
         }
         if (!isset($key[$id]) || !isset($opts[$key[$id][0]])) $problems[] = "{$id}: missing or invalid key";
         if (!isset($feedback[$id]) || !isset($ev[$id])) $problems[] = "{$id}: missing feedback or evidence";
+        $cur['options'] = [];
+        foreach ($opts as $oid => $label) $cur['options'][] = ['id' => $oid, 'text' => $label];
         if (isset($cur['text'])) $items[] = $cur;
         $cur = null; $opts = [];
     };
@@ -1197,7 +1201,7 @@ function axScenarioClassification(array $lines, string $lessonId): ?array
             $cur = ['id' => $m[1]];
             continue;
         }
-        if (preg_match('/^الإتمام\s*:/u', $t)) { $finish(); $act['completion'] = $t; continue; }
+        if (preg_match('/^(?:الإتمام\s*:|حالة المحاكاة:)/u', $t)) { $finish(); $act['completion'] = $t; continue; }
         if ($cur === null) { $unparsed[] = $t; continue; }
         $id = $cur['id'];
         if (($m = axM('/^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$/', $t)) !== null) {
@@ -1227,8 +1231,15 @@ function axScenarioClassification(array $lines, string $lessonId): ?array
     if ($items === [] || count($key) !== count($items)) $problems[] = 'scenario items or keys incomplete';
     if ($instructions['ar'] === '' || $instructions['en'] === '') $problems[] = 'missing bilingual instructions';
     $act['instructions'] = $instructions;
-    $act['items'] = $items; $act['categories'] = [];
-    foreach ($categories as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $act['categories'] = [];
+    if ($variable) {
+        $act['type'] = 'scenario';
+    } else {
+        foreach ($items as &$item) unset($item['options']);
+        unset($item);
+        foreach ($categories as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    }
+    $act['items'] = $items;
     $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
     return [$act, $unparsed, $problems];
 }
