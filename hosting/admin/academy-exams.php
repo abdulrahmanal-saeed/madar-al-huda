@@ -170,7 +170,7 @@ function academyExamBi(string $text): array
 /** @return array{0: array<string, array>, 1: array, 2: list<string>} [questions by id, header facts, problems] */
 function academyParseExamPaperLines(array $lines, string $examId): array
 {
-    $idRe = '/^(' . preg_quote($examId, '/') . '-Q\d{2,3})\s*$/u';
+    $idRe = '/^(' . preg_quote($examId, '/') . '-Q\d{2,3})(?:\s*\|\s*(.+))?\s*$/u';
     $questions = [];
     $facts = [];
     $problems = [];
@@ -182,7 +182,7 @@ function academyParseExamPaperLines(array $lines, string $examId): array
         if (($m = axM($idRe, $text)) !== null) {
             $cur = $m[1];
             if (isset($questions[$cur])) $problems[] = "{$cur}: appears more than once in the paper";
-            $questions[$cur] = ['prompt' => ['ar' => '', 'en' => ''], 'options' => [], 'held' => $held];
+            $questions[$cur] = ['prompt' => isset($m[2]) ? academyExamBi($m[2]) : ['ar' => '', 'en' => ''], 'options' => [], 'held' => $held];
             continue;
         }
         if (str_starts_with((string) $style, 'HEADING') || $style === 'TITLE') {
@@ -200,7 +200,7 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             continue;
         }
         $q = &$questions[$cur];
-        if (($o = axM('/^([A-Da-d])\s*(?:—|–|\.|\))\s+(.+)$/', $text)) !== null) {
+        if (($o = axM('/^([A-Da-d])\s*(?:—|–|\.|\))\s+(.+)$/', $text) ?? axM('/^([A-D])\s+(\p{Arabic}.*\s+\/\s+.+)$/u', $text)) !== null) {
             $oid = strtolower($o[1]);
             if (isset($q['options'][$oid])) $problems[] = "{$cur}: option {$oid} appears twice";
             $q['options'][$oid] = academyExamBi($o[2]);
