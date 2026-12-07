@@ -2980,4 +2980,91 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get academyExamRejected =>
       'تغيّر الاختبار أثناء أدائك له. ابدأ من جديد.';
+
+  @override
+  String get academyViewProgress => 'تقدّمي';
+
+  @override
+  String get academyProgressTitle => 'تقدّمي';
+
+  @override
+  String academyLessonsCompletedLine(int done, int total) {
+    return 'أتممتَ $done من $total دروس منشورة';
+  }
+
+  @override
+  String academyQuizzesPassedLine(int count) {
+    return 'اختبارات الدروس الناجحة: $count';
+  }
+
+  @override
+  String academyExamsPassedLine(int count) {
+    return 'الاختبارات الناجحة: $count';
+  }
+
+  @override
+  String get academyAchievementsHeading => 'الإنجازات';
+
+  @override
+  String get academyAchievementfirstlesson => 'أول درس مكتمل';
+
+  @override
+  String get academyAchievementtenlessons => '10 دروس مكتملة';
+
+  @override
+  String get academyAchievementfiftylessons => '50 درسًا مكتملًا';
+
+  @override
+  String get academyAchievementfirstquizpassed => 'أول اختبار ناجح';
+
+  @override
+  String get academyAchievementfirsttrackcomplete => 'أول مسار مكتمل';
+
+  @override
+  String get academyAchievementfirstlevelcomplete => 'أول مستوى مكتمل';
+
+  @override
+  String get academyAchievementfirstexampassed =>
+      'أول اختبار ناجح في الامتحانات';
+
+  @override
+  String get academyNoAchievementsYet => 'تظهر الإنجازات مع تقدّمك في الدراسة.';
+
+  @override
+  String get academyCertificatesHeading => 'الشهادات';
+
+  @override
+  String get academyNoCertificatesYet =>
+      'انجح في أحد الاختبارات لتتمكن من إصدار شهادة.';
+
+  @override
+  String academyCertificateTrack(String name) {
+    return 'المسار: $name';
+  }
+
+  @override
+  String academyCertificateLevel(String name) {
+    return 'المستوى: $name';
+  }
+
+  @override
+  String get academyCertificateAcademy => 'المنهج الكامل';
+
+  @override
+  String get academyIssueCertificate => 'إصدار الشهادة';
+
+  @override
+  String get academyCertificateNameLabel => 'الاسم على الشهادة (اختياري)';
+
+  @override
+  String academyCertificateIssuedOn(String date) {
+    return 'صدرت في $date';
+  }
+
+  @override
+  String get academyCertificateLocalNote =>
+      'صدرت على هذا الجهاز. هي سجل دراسة ذاتية، وليست إجازة ولا شهادة معتمدة ولا فتوى، ولا يمكن التحقق منها مركزيًا.';
+
+  @override
+  String get academyCancel => 'إلغاء';
 }

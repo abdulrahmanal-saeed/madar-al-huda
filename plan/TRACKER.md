@@ -190,7 +190,7 @@
 | `ACA-11` | واجهات المستوى والمسار والدرس | `REVIEW` | ACA-10 | `test/features/academy/academy_screens_test.dart` |
 | `ACA-12` | الأنشطة والاختبارات | `PARTIAL` | ACA-11 | `test/features/academy/academy_assessment_test.dart` (الاختبارات فقط؛ الأنشطة لم تُنفَّذ) |
 | `ACA-13` | المراجعة المتباعدة والبطاقات | `PARTIAL` | ACA-12 | `test/core/learning/spaced_review_test.dart` (المنطق المشترك فقط؛ لا واجهة ولا بطاقات منشورة) |
-| `ACA-14` | الإنجازات والشهادات | `TODO` | ACA-12 | — |
+| `ACA-14` | الإنجازات والشهادات | `PARTIAL` | ACA-12 | `test/features/academy/academy_certificates_test.dart` (التسليم كملف PDF ينتظر قرار إضافة مكوّن مشاركة) |
 | `ACA-15` | الدراسة دون إنترنت | `TODO` | ACA-11 | — |
 | `ACA-16` | إدارة الوسائط والرفع المجزأ | `TODO` | ACA-09 | — |
 | `ACA-17` | الروابط مع أقسام التطبيق | `TODO` | ACA-11 | — |

@@ -60,6 +60,11 @@ class AcademyScreen extends ConsumerWidget {
                       resume.title?.forLanguage(l10n.localeName) ?? resume.id,
                   route: AppRoutes.academyLesson(resume.id),
                 ),
+              AcademyTile(
+                title: l10n.academyViewProgress,
+                subtitle: l10n.academyCertificatesHeading,
+                route: AppRoutes.academyProgress,
+              ),
               for (final level in academyLevelOrder)
                 if (_published(catalog, level) > 0)
                   AcademyTile(

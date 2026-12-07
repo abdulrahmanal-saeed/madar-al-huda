@@ -5221,6 +5221,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The exam changed while you were taking it. Please start again.'**
   String get academyExamRejected;
+
+  /// Home tile opening progress and certificates.
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get academyViewProgress;
+
+  /// Progress screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get academyProgressTitle;
+
+  /// Overall lesson progress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} published lessons completed'**
+  String academyLessonsCompletedLine(int done, int total);
+
+  /// Count of passed lesson quizzes.
+  ///
+  /// In en, this message translates to:
+  /// **'Quizzes passed: {count}'**
+  String academyQuizzesPassedLine(int count);
+
+  /// Count of passed exams.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams passed: {count}'**
+  String academyExamsPassedLine(int count);
+
+  /// Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get academyAchievementsHeading;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First lesson completed'**
+  String get academyAchievementfirstlesson;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'10 lessons completed'**
+  String get academyAchievementtenlessons;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'50 lessons completed'**
+  String get academyAchievementfiftylessons;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First quiz passed'**
+  String get academyAchievementfirstquizpassed;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First track completed'**
+  String get academyAchievementfirsttrackcomplete;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First level completed'**
+  String get academyAchievementfirstlevelcomplete;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First exam passed'**
+  String get academyAchievementfirstexampassed;
+
+  /// Empty achievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements appear as you study.'**
+  String get academyNoAchievementsYet;
+
+  /// Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificates'**
+  String get academyCertificatesHeading;
+
+  /// Empty certificates.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass an exam to be able to issue a certificate.'**
+  String get academyNoCertificatesYet;
+
+  /// Certificate title.
+  ///
+  /// In en, this message translates to:
+  /// **'Track: {name}'**
+  String academyCertificateTrack(String name);
+
+  /// Certificate title.
+  ///
+  /// In en, this message translates to:
+  /// **'Level: {name}'**
+  String academyCertificateLevel(String name);
+
+  /// Certificate title.
+  ///
+  /// In en, this message translates to:
+  /// **'The full curriculum'**
+  String get academyCertificateAcademy;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue certificate'**
+  String get academyIssueCertificate;
+
+  /// Text field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Name on the certificate (optional)'**
+  String get academyCertificateNameLabel;
+
+  /// Issued date.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued {date}'**
+  String academyCertificateIssuedOn(String date);
+
+  /// Shown with every certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued on this device. It is a self-study record, not an ijazah, not accredited and not a fatwa, and it cannot be verified centrally.'**
+  String get academyCertificateLocalNote;
+
+  /// Dialog button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get academyCancel;
 }
 
 class _AppLocalizationsDelegate

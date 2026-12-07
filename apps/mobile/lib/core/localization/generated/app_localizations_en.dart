@@ -3000,4 +3000,91 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get academyExamRejected =>
       'The exam changed while you were taking it. Please start again.';
+
+  @override
+  String get academyViewProgress => 'My progress';
+
+  @override
+  String get academyProgressTitle => 'My progress';
+
+  @override
+  String academyLessonsCompletedLine(int done, int total) {
+    return '$done of $total published lessons completed';
+  }
+
+  @override
+  String academyQuizzesPassedLine(int count) {
+    return 'Quizzes passed: $count';
+  }
+
+  @override
+  String academyExamsPassedLine(int count) {
+    return 'Exams passed: $count';
+  }
+
+  @override
+  String get academyAchievementsHeading => 'Achievements';
+
+  @override
+  String get academyAchievementfirstlesson => 'First lesson completed';
+
+  @override
+  String get academyAchievementtenlessons => '10 lessons completed';
+
+  @override
+  String get academyAchievementfiftylessons => '50 lessons completed';
+
+  @override
+  String get academyAchievementfirstquizpassed => 'First quiz passed';
+
+  @override
+  String get academyAchievementfirsttrackcomplete => 'First track completed';
+
+  @override
+  String get academyAchievementfirstlevelcomplete => 'First level completed';
+
+  @override
+  String get academyAchievementfirstexampassed => 'First exam passed';
+
+  @override
+  String get academyNoAchievementsYet => 'Achievements appear as you study.';
+
+  @override
+  String get academyCertificatesHeading => 'Certificates';
+
+  @override
+  String get academyNoCertificatesYet =>
+      'Pass an exam to be able to issue a certificate.';
+
+  @override
+  String academyCertificateTrack(String name) {
+    return 'Track: $name';
+  }
+
+  @override
+  String academyCertificateLevel(String name) {
+    return 'Level: $name';
+  }
+
+  @override
+  String get academyCertificateAcademy => 'The full curriculum';
+
+  @override
+  String get academyIssueCertificate => 'Issue certificate';
+
+  @override
+  String get academyCertificateNameLabel =>
+      'Name on the certificate (optional)';
+
+  @override
+  String academyCertificateIssuedOn(String date) {
+    return 'Issued $date';
+  }
+
+  @override
+  String get academyCertificateLocalNote =>
+      'Issued on this device. It is a self-study record, not an ijazah, not accredited and not a fatwa, and it cannot be verified centrally.';
+
+  @override
+  String get academyCancel => 'Cancel';
 }
