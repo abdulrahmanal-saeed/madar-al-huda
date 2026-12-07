@@ -66,3 +66,36 @@ The articles and recording scripts of every lesson are read. The failing parts a
 
 ## Owner items
 Google Drive access for the import (OAuth consent or a service account, secrets kept out of GitHub); re-authenticate the Drive connector for samples; confirm that the lesson `FND-AQD-01` (draft revision 1) stays as it is.
+
+
+## PIF-17 — full-track preview integrity and layout regression fixes
+
+Status: IN REVIEW (production validation pending).
+- Live Foundation AQD preview job `job-20261207-144544-1a10ae6f` processed ten lessons, reported ten quarantined records, and nevertheless returned a confirmation. This patch distinguishes a completed job from an importable job, reports each rejected record and prevents confirming an incomplete or quarantined preview. Confirmed MCP imports re-check completeness and use strict per-lesson writes.
+- Quiz: support a separate type/skill line after a bilingual question heading, separate English prompt, and the alternative bilingual feedback labels in FND-AQD-02/03. PHP and Python updated.
+- Review cards: support unlabeled bilingual front/back lines following a headed card with explicit evidence suffix; preserve known deck schedule notes.
+- Bilingual exam: an English option continuation containing the honorific U+FDFA is not an Arabic sentence. Regression added for ADV-AQD-EXAM-Q14's layout.
+- Regression fixtures are synthetic. Original content and existing drafts are unchanged.
+- Remaining: CI, deployment, rerun the ten-lesson track and all other track previews, diagnose remaining actual source layouts and any rejected records; broader readiness items remain open. No content imported or published by this code change.
+
+## PIF-18 — production media activation recovery
+Status: IN REVIEW. Live imports verified six MP3, six subtitles and eight video variants, but activation returned a generic server error. A plausible shared-hosting incompatibility is a disabled PHP link() function (not yet confirmed by production logs). Guard link(), fall back to a checked private copy, re-evaluate ready inactive single candidates after interrupted calls, and do not auto-activate images/PDFs. Exercise the fallback with link disabled in CI. Verify actual activation on Hostinger after deployment. No video choice, review or publication is made by this patch.
+
+## Owner-directed publication workflow
+Status: IN REVIEW. The owner explicitly requested removing separate rights, source, scholarly, language and approval gates. The active dashboard now uses draft → owner publication, individual or atomic selected lesson bundles (quiz, questions, activities, cards). Publication remains signed-in owner only, with CSRF and explicit confirmation. Stale component snapshots reject the whole batch. Independent exams remain separately selectable; no auto-publication by imports or MCP. Historical reviews, revisions, evidence and publication logs remain intact for compatibility, but the review form and write action are disabled. Verify CI, deploy and test production before claiming live availability. No content was published in this change.
+
+## Combined import fixes — production follow-up
+Status: IN REVIEW. PR #180 merged and Hostinger deploy succeeded; actual FND-PUR-EXAM re-extraction recognized 25 question prompts/options but still rejected 25 keys because the compact header stores the answer, lesson, evidence and skill inline. Add compact key and coverage matrix support, with synthetic fixtures and mismatch rejection. PR #182 combines #178 and #179 with the new owner publication workflow; verify full CI and deployed extraction before import. Existing content and original documents unchanged.
+
+## Production retry after #182
+- #182 merged, admin/web deploy and main CI succeeded. FND-AQD-03 imported (11 records), 2 audio and 2 subtitles verified and activated; FND-PUR-EXAM stored (25 questions, 20/25). Both remain drafts. Four previously imported lessons and their components are published by owner. Total: 5 lessons and 4 exams stored. 
+- FND-AQD-04 preview job job-20261207-175115-73073f60 created 11 candidate records, zero quarantined but blocked on the prose metadata card. This patch supports the actual inline-title, placement, description/objective, recording notes and separate file-index labels/links format in PHP/Python. Original sources unchanged. The source's single learning-outcome statement supplies both description and objective; no new prose invented. Requires CI and live retry. FND-AQD-05/06 and INT-AQD-02 still have additional parser gaps.
+
+## Foundation exam scan and #183 live verification
+- PR #183 merged; FND-AQD-04 production preview clean and committed (11 records), 2 audio and 2 subtitles verified and activated. Totals now 6 lessons, 4 published, 4 exams stored, 34 media files; no religious content published by importer.
+- Scanned all 8 remaining Foundation exam folders (21 files). FND-SAL-EXAM had numeric-only choices; FST/ZAK/HAJ/ETH have declared stable option ids and source-question headers; QUR/HAD use pipe bilingual options and labelled keys. This patch handles those layouts while checking source ids, coverage, both languages and declared stable mappings. CI and live retry required. FND-FINAL still needs its separate Arabic/English paper and answer-key layout. #184 contains compact matching/study-card/metadata fixes for FND-AQD-05/06 and requires reconciliation after #183.
+
+## Bulk discovery and recurring activity layouts
+- PR #187 merged after CI success, adds shared assessment split, repeated quiz/card layouts and evidence headers. Production verification pending at branch creation. Scanned the Intermediate (1,799 files) and Advanced (2,063 files) production roots completely; Foundation scan still running. At last read 300 new Arabic articles in inventory, not imported lessons. Eight lessons and 11 exams stored previously.
+- INT-PUR preview (12 lessons) completed but rejected incomplete assessment parts. Shared category-list activities recur in INT-AQD-08/09/10/11/13 and elsewhere. Add strict parser for explicit item keys, shared bilingual category labels, source ranges and aggregate key validation in PHP/Python, preserving original paragraphs. Distinct per-item scenarios, compound ordering/matching and combined Advanced assessment layouts need additional adapters; do not claim these are resolved.
+- FND-FINAL has a structured 80-item JSON Lines bank and separate Arabic/English forms plus answer key. Fixed exam forms are currently not playable through academyExamBuild; preserve compound scoring and implement actual runtime before treating final as ready to publish. No content published by importer.

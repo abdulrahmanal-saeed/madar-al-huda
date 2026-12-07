@@ -148,4 +148,102 @@ aex(!str_contains(json_encode(array_diff_key($bx, ['form' => 1])), 'Because'), '
 $bad = academyExamExtract($db, new AcademyFakeDrive($tree, ['BILPAPER00001' => $paper, 'BILKEY000001' => $bkey('A', 'جواب آخر')]), $B);
 $joined = implode(' | ', $bad['problems']);
 aex($bad['importable'] === false && str_contains($joined, 'display key and answer id disagree') && str_contains($joined, 'display-order table') && str_contains($joined, "answer text differs"), 'disagreements refused: ' . $joined);
+// An English option may contain the Arabic honorific without becoming an Arabic line.
+[$honorificPaper, , $honorificProblems] = academyParseExamPaperLines([
+    [$n, 'ADV-AQD-EXAM-Q01'], [$n, 'سؤال؟ / Question?'],
+    [$n, 'c — نص عربي'], [$n, 'An English sentence with ﷺ in it.'],
+], 'ADV-AQD-EXAM');
+aex($honorificProblems === [] && $honorificPaper['ADV-AQD-EXAM-Q01']['options']['c']['en'] === 'An English sentence with ﷺ in it.', 'English continuation with honorific is retained');
+[$inline, $inlineFacts, $inlineProblems] = academyParseExamPaperLines([
+    [$n, 'النجاح 1/1'], [$n, '1 سؤال'],
+    [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],
+    [$n, 'A جواب / Answer'], [$n, 'B بديل / Alternative'],
+], 'FND-PUR-EXAM');
+aex($inlineProblems === [] && $inlineFacts['pass'] === [1, 1], 'compact bilingual paper facts');
+aex($inline['FND-PUR-EXAM-Q01']['prompt'] === ['ar' => 'سؤال؟', 'en' => 'Question?'], 'inline question prompt retained');
+aex($inline['FND-PUR-EXAM-Q01']['options']['b'] === ['ar' => 'بديل', 'en' => 'Alternative'], 'space-separated bilingual options retained');
+$compactPaper = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],
+    [$n, 'A جواب / Answer'], [$n, 'B بديل / Alternative']];
+$compactKey = [[$n, 'FND-PUR-EXAM-Q01 | A | FND-PUR-01 | E01,E04 | معرفة / Recall'],
+    [$n, 'شرح. / Explanation.'], [$n, 'خريطة التغطية / Coverage matrix'], [$n, 'FND-PUR-01 — عنوان — 1 سؤال']];
+[$compactForm, $compactProblems] = academyParseExamBilingual('FND-PUR-EXAM', $compactPaper, $compactKey);
+aex($compactProblems === [] && $compactForm['keys']['FND-PUR-EXAM-Q01']['answer'] === 'a', 'compact answer key joins with paper');
+aex($compactForm['keys']['FND-PUR-EXAM-Q01']['explanation'] === ['ar' => 'شرح.', 'en' => 'Explanation.'] && $compactForm['keys']['FND-PUR-EXAM-Q01']['evidence'] === 'E01,E04', 'compact explanation and evidence preserved');
+aex($compactForm['questions'][0]['skill'] === ['ar' => 'معرفة', 'en' => 'Recall'], 'compact skill preserved');
+$compactKey[3][1] = 'FND-PUR-01 — عنوان — 2 أسئلة';
+[$badCompact, $badCompactProblems] = academyParseExamBilingual('FND-PUR-EXAM', $compactPaper, $compactKey);
+aex($badCompact === null && str_contains(implode(' ', $badCompactProblems), 'coverage lists'), 'compact coverage mismatch refused');
+// Foundation exam layouts with declared stable ids and source-question links.
+$E2 = 'FND-FST-EXAM';
+$paper2 = [[$n, 'النجاح 2/2'], [$n, '2 سؤال'], [$n, "{$E2}-Q01"],
+    [$n, 'سؤال؟ / Question?'], [$n, 'A — جواب / Answer'], [$n, 'B — بديل / Alternative'], [$n, 'C — ثالث / Third'],
+    [$n, "{$E2}-Q02"], [$n, 'الوقت؟ / Time?'], [$n, 'A — 05:00'], [$n, 'B — 04:45'], [$n, 'C — 06:20']];
+$key2 = [[$n, 'A/B/C correspond to question_id-O01/O02/O03, regardless of display order.'],
+    [$n, 'التغطية: FND-FST-01: 1 | FND-FST-02: 1'],
+    [$n, "{$E2}-Q01 | FND-FST-01-Q03 | FND-FST-01-E01 | فهم / understanding"],
+    [$n, "Key B ({$E2}-Q01-O02) — بديل / Alternative"],
+    [$n, 'التفسير / Explanation: شرح. / Explanation.'], [$n, 'عند الخطأ / Incorrect: راجع. / Review.'],
+    [$n, "{$E2}-Q02 | FND-FST-02-Q01 | E01,E02 | MCQ | application"],
+    [$n, "Key A ({$E2}-Q02-O01) — 05:00"],
+    [$n, 'صحيح: شرح. / Correct. خطأ: راجع. / Retry.']];
+[$stableForm, $stableProblems] = academyParseExamBilingual($E2, $paper2, $key2);
+aex($stableProblems === [], 'stable form: ' . json_encode($stableProblems));
+aex($stableForm['questions'][0]['originalId'] === 'FND-FST-01-Q03' && $stableForm['questions'][0]['options'][1]['id'] === "{$E2}-Q01-O02", 'source question and stable option id preserved');
+aex($stableForm['keys']["{$E2}-Q01"]['answer'] === "{$E2}-Q01-O02" && $stableForm['keys']["{$E2}-Q02"]['explanation']['en'] === 'Correct.', 'stable key and feedback preserved');
+aex($stableForm['questions'][1]['options'][0]['text'] === ['ar' => '05:00', 'en' => '05:00'], 'numeric option invariant');
+$key2[3][1] = "Key B ({$E2}-Q01-O01) — بديل / Alternative";
+[$badStable, $badStableProblems] = academyParseExamBilingual($E2, $paper2, $key2);
+aex($badStable === null && str_contains(implode(' ', $badStableProblems), 'display key and answer id disagree'), 'wrong stable id refused');
+// Explicit pipe-delimited bilingual paper and labelled key used by Quranic/Hadith sciences.
+$E3 = 'FND-QUR-EXAM';
+$paper3 = [[$n, 'Pass: 1/1'], [$n, '1 question'], [$n, "{$E3}-Q01"],
+    [$n, 'سؤال؟ | Question?'], [$n, 'A. جواب | Answer'], [$n, 'B. بديل | Alternative']];
+$key3 = [[$n, 'Coverage / التغطية'], [$n, 'FND-QUR-01: عنوان | Title — 1 question (1).'],
+    [$n, "{$E3}-Q01 | source: FND-QUR-01-Q02 | objective: O1 | difficulty: فهم"],
+    [$n, 'Answer: A. جواب | Answer'], [$n, 'Feedback: شرح. | Explanation.'],
+    [$n, 'Evidence: FND-QUR-01-E01'], [$n, 'Review: FND-QUR-01.']];
+[$pipeForm, $pipeProblems] = academyParseExamBilingual($E3, $paper3, $key3);
+aex($pipeProblems === [] && $pipeForm['keys']["{$E3}-Q01"]['answer'] === 'a', 'pipe exam form ' . json_encode($pipeProblems));
+aex($pipeForm['keys']["{$E3}-Q01"]['evidence'] === 'FND-QUR-01-E01' && $pipeForm['questions'][0]['originalId'] === 'FND-QUR-01-Q02', 'pipe source ids preserved');
+$key3[3][1] = 'Answer: A. جواب | Wrong wording';
+[$badPipe, $badPipeProblems] = academyParseExamBilingual($E3, $paper3, $key3);
+aex($badPipe === null && str_contains(implode(' ', $badPipeProblems), 'explicit en answer text differs'), 'English answer mismatch refused');
+aex(academyExamBi('15 / 15') === ['ar' => '15', 'en' => '15'] && academyExamBi('5g') === ['ar' => '5g', 'en' => '5g'], 'shared numerical choices kept verbatim');
+// Stable O-identifiers in the paper, and explicit source metadata in the key.
+$eid = 'INT-ETH-EXAM';
+$pp = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, "{$eid}-Q01"],
+    [$n, 'سؤال؟ / Question?'], [$n, 'O01 جواب / Answer'], [$n, 'O02 — بديل / Alternative']];
+$kk = [[$n, "{$eid}-Q01"], [$n, 'سؤال؟ / Question?'], [$n, 'O01 جواب / Answer'],
+    [$n, 'O02 — بديل / Alternative'], [$n, 'lesson_id=INT-ETH-01; origin=INT-ETH-01-Q02'],
+    [$n, 'answer_key=O02; source_key=O01'], [$n, 'صحيح: شرح. Correct: Explanation. خطأ: راجع. Incorrect: Review.']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'O02', 'O-code exam ' . json_encode($ee));
+aex($ff['questions'][0]['originalId'] === 'INT-ETH-01-Q02' && $ff['questions'][0]['options'][1]['id'] === 'O02', 'source and O-code preserved');
+// Numbered learner paper is aligned to the bank only when both wording and options match.
+$eid = 'INT-QUR-EXAM';
+$pp = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, '1. سؤال؟ / Question?'], [$n, 'A. جواب / Answer'], [$n, 'B. بديل / Alternative']];
+$kk = [[$n, "{$eid}-Q01 | INT-QUR-01 | O1"], [$n, 'Source item: INT-QUR-01-Q02 | Tags: test'],
+    [$n, 'Prompt AR/EN: سؤال؟ / Question?'], [$n, 'A [O02] جواب / Answer'], [$n, 'B [O01] بديل / Alternative'],
+    [$n, 'Answer key: O02 (عرض الطالب A)']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'O02', 'numbered paper stable key ' . json_encode($ee));
+$kk[2][1] = 'Prompt AR/EN: سؤال آخر؟ / Different question?';
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ff === null && str_contains(implode(' ', $ee), 'numbered paper prompt'), 'numbered prompt mismatch refused');
+$kk[2][1] = 'Prompt AR/EN: سؤال؟ / Question?';
+$kk[3][1] = 'A [O02] جواب / Different wording';
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ff === null && str_contains(implode(' ', $ee), 'repeated bank option'), 'numbered option mismatch refused');
+$eid = 'INT-PUR-EXAM';
+$pp = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, "1. {$eid}-Q01"], [$n, 'سؤال؟ / Question?'], [$n, 'A — جواب / Answer'], [$n, 'B — بديل / Alternative']];
+$kk = [[$n, "{$eid}-Q01 | source_question_id=INT-PUR-01-Q01 | lesson_id=INT-PUR-01"],
+    [$n, 'A | OPT_A — جواب / Answer'], [$n, 'B | OPT_B — بديل / Alternative'], [$n, 'correct_option_id=OPT_B | display_key=B']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'OPT_B', 'numbered header and OPT key ' . json_encode($ee));
+$eid = 'ADV-PUR-EXAM';
+$pp = [[$n, 'النجاح المقترح بعد الاعتماد 1/1'], [$n, '1 سؤال'], [$n, "{$eid}-Q01 | ADV-PUR-01"], [$n, 'سؤال؟ / Question?'], [$n, 'a. جواب / Answer'], [$n, 'b. بديل / Alternative']];
+$kk = [[$n, "{$eid}-Q01 | ADV-PUR-01 | O1"], [$n, 'المفتاح المقترح / Proposed key: b — بديل / Alternative']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'b' && $ff['questions'][0]['prompt']['ar'] === 'سؤال؟', 'proposed key and lesson header ' . json_encode($ee));
+aex(academyExamBi('375 U / 375 U') === ['ar' => '375 U', 'en' => '375 U'], 'hypothetical unit preserved');
 echo "Academy exam tests passed\n";

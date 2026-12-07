@@ -527,5 +527,249 @@ class ProductionLayouts2026(unittest.TestCase):
         self.assertEqual(len(self.case("review log empty")["expected"]["problems"]), 5)
 
 
+class CompactQuizRegression(unittest.TestCase):
+    def test_letter_ids_and_inline_feedback(self):
+        l = "FND-AQD-04"
+        n = "NORMAL_TEXT"
+        rows = [(n, "النجاح ١ من ١"),
+                (n, l + "-Q01 • فهم | Understanding • سهل • الدرس/المسار"),
+                (n, "سؤال؟ | Question?"), (n, "A • أ | A"), (n, "B • ب | B"),
+                (n, "المفتاح B. شرح. | Key B. Explanation. • E01، E02")]
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(qs[0]["answer"], "B")
+        self.assertEqual(qs[0]["eligibleFor"], ["lesson_quiz", "course_exam"])
+        self.assertEqual(qs[0]["feedback"]["correct"]["en"], "Explanation.")
+        self.assertEqual(qs[0]["evidence"], [l + "-E01", l + "-E02"])
+
+    def test_compact_word_codes(self):
+        for sep, key, header in [(" • ", "المفتاح TWO. شرح. / Explanation.", "النجاح المقترح ١/١"),
+                                 (" · ", "TWO ✓ شرح. / Explanation.", "١/١ للنجاح المقترح")]:
+            l = "FND-AQD-05"
+            n = "NORMAL_TEXT"
+            rows = [(n, header), (n, "Q01 • O1 • فهم / Understanding • E01"),
+                    (n, "سؤال؟ / Question?"), (n, "ONE أ / One" + sep + "TWO ب / Two"),
+                    (n, key)]
+            quiz, qs, problems = x.parse_quiz(rows, l)
+            self.assertEqual(problems, [])
+            self.assertEqual(qs[0]["answer"], "TWO")
+            self.assertEqual(qs[0]["options"][1]["text"]["en"], "Two")
+            self.assertEqual(quiz["questionCount"], 1)
+            self.assertTrue(x.parse_quiz(rows[:-1], l)[2])
+
+
+class SplitLayoutRegression(unittest.TestCase):
+    def test_split_question_heading(self):
+        l = "FND-AQD-02"
+        n = "NORMAL_TEXT"
+        rows = [("HEADING_2", l + "-Q01 • موضوع / Topic"),
+                (n, "multiple_choice • فهم / comprehension • eligible_for: lesson_quiz"),
+                (n, "سؤال؟"), (n, "Question?"),
+                (n, "O01 • أ / A"), (n, "O02 • ب / B"),
+                (n, "المفتاح O01. الصواب / Correct: نعم / Yes"),
+                (n, "تصحيح الخطأ / Try again: أعد / Retry"),
+                ("HEADING_2", "التصحيح | Scoring"), (n, "النجاح ١ من ١")]
+        quiz, questions, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(questions[0]["type"], "multiple_choice")
+        self.assertEqual(questions[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(questions[0]["feedback"]["correct"], {"ar": "نعم", "en": "Yes"})
+
+    def test_unlabeled_card_sides(self):
+        l = "FND-AQD-03"
+        cards, problems = x.parse_flashcards([
+            ("HEADING_2", l + "-R01 • عنوان | Title"),
+            ("NORMAL_TEXT", "سؤال؟ / Question?"),
+            ("NORMAL_TEXT", "جواب / Answer • " + l + "-E01"),
+            ("NORMAL_TEXT", "اعرض السؤال قبل الجواب. / Reveal the answer.")], l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(cards[0]["evidence"], [l + "-E01"])
+
+
+class OpenPracticeRegression(unittest.TestCase):
+    def test_explicit_unguided_grade_is_not_required(self):
+        l = "FND-AQD-03"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "تدريب | Practice"),
+                (n, l + "-A01 • open_task • ٢–٤ دقائق • هدف: هدف / Goal."),
+                (n, "فكر. / Think."), (n, "P1 • سؤال؟ / Question?"),
+                (n, "M1 • نموذج. / Model. • " + l + "-E01"),
+                (n, "فحص ذاتي: راجع. / Self-check: Review."),
+                (n, "يكتمل التدريب بالمراجعة. لا تصحيح آلي. / Complete by reviewing. No auto grading.")]
+        activity, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertTrue(activity["private"])
+        self.assertEqual(activity["type"], "reflection")
+        self.assertEqual(activity["key"], {})
+        self.assertEqual(activity["items"][0]["id"], "P1")
+        self.assertEqual(activity["feedback"]["P1"]["correct"]["en"], "Model.")
+        self.assertEqual(activity["itemEvidence"]["P1"], [l + "-E01"])
+        self.assertTrue(x.parse_activity(rows[:-1], l)[2])
+
+    def test_compact_review(self):
+        l = "FND-AQD-03"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "بطاقة"), (n, l + " • v1.0 • مسودة"),
+                (n, "عنوان | Title"),
+                (n, "التأسيس / Foundation • العقيدة / Creed • مدخل / Introduction • ٣ من ١٠ في المسار، و٣ من ٨٠ في المستوى. لا متطلب إلزاميًا."),
+                (n, "الوصف: وصف. | Description."), (n, "الهدف: هدف. | Goal. مؤشرا الاختبار: فهم."),
+                ("HEADING_2", "دورة الدرس والمدة"), (n, "مقدمة ثم قراءة."),
+                ("HEADING_2", "المراجعة"), (n, "مسودة للمراجعة.")]
+        card, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(card["description"], {"ar": "وصف.", "en": "Description."})
+        self.assertEqual(card["trackOrder"], 3)
+        self.assertEqual(card["levelSize"], 80)
+        self.assertEqual(card["track"]["en"], "Creed")
+        self.assertEqual(card["objective"]["en"], "Goal.")
+        self.assertEqual(card["internal"]["recording"], ["مقدمة ثم قراءة."])
+
+
+class ProseLessonCardRegression(unittest.TestCase):
+    def test_split_file_index_and_prose(self):
+        l = "FND-AQD-04"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "بطاقة | Record"), (n, l + " • عنوان | Title"),
+                (n, "المستوى التأسيسي، المسار العقيدة، وحدة مدخل، الدرس ٤ من ١٠. الإصدار 1.0، مسودة. يوصى بسبق درس سابق. | Foundation, Creed, Introduction unit, lesson 4 of 10."),
+                (n, "يتعلم الطالب مفهومًا. | Learners explain a concept."),
+                (n, "مدة المحتوى المتوقعة ٥–٨ دقائق لكل لغة، ملاحظة."),
+                (n, "المحتوى التعليمي والمفاتيح: ملاحظة."),
+                (n, "فهرس الملفات | File index"), (n, "درس عربي"), (n, "https://docs.google.com/document/d/AbC_4/edit")]
+        card, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(card["title"], {"ar": "عنوان", "en": "Title"})
+        self.assertEqual(card["trackOrder"], 4)
+        self.assertEqual(card["objective"], card["description"])
+        self.assertEqual(card["assets"], [{"label": "درس عربي", "fileId": "AbC_4"}])
+        self.assertTrue(x.parse_review_log(rows[:-1], l)[1])
+
+
+class CompactMatchingRegression(unittest.TestCase):
+    def test_compact_matching(self):
+        l = "FND-AQD-05"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "مطابقة | Matching"), (n, l + "-A01 • O2 • matching • 3 دقائق / minutes"),
+                (n, "صل. / Match."), (n, "L1 — عبارة / Statement"), (n, "S1 — دليل / Passage"),
+                (n, "المفتاح | Key • L1–S1 (E03)."), (n, "التغذية الراجعة / Feedback"),
+                (n, "L1 ✓ صحيح. / Correct. ↺ راجع. / Retry."), (n, "الإتمام بالمطابقة. / Complete by matching.")]
+        act, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual(act["key"], {"L1": ["S1"]})
+        self.assertEqual(act["itemEvidence"], {"L1": [l + "-E03"]})
+        self.assertEqual(act["feedback"]["L1"]["incorrect"]["en"], "Retry.")
+        self.assertTrue(x.parse_activity(rows[:5] + rows[6:], l)[2])
+
+    def test_study_cards(self):
+        l = "FND-AQD-06"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "بطاقات | Cards"), (n, l + "-A01 • بطاقات تعليمية / Study cards • O1 • 3–5 min"),
+                (n, "راجع. / Study."), (n, "الوجوه / Fronts"), (n, "ONE أول / First"),
+                (n, "الأظهر / Backs"), (n, "TWO ثان / Second"), (n, "مفتاح التقليب والتغذية الراجعة / Flip to check"),
+                (n, "ONE أول / First — TWO ثان / Second • E02 • دليل / Reference"),
+                (n, "صحيح: اقرأ. / Correct: read."), (n, "الإتمام بالمراجعة. / Complete by reviewing.")]
+        act, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual(act["type"], "study_cards")
+        self.assertEqual(act["key"], {"ONE": ["TWO"]})
+        self.assertEqual(act["feedback"]["ONE"]["correct"]["en"], "Reference")
+        rows[8] = (n, "ONE آخر / Different — TWO ثان / Second • E02 • دليل / Reference")
+        self.assertTrue(x.parse_activity(rows, l)[2])
+
+    def test_outcome_cards_and_reference(self):
+        n = "NORMAL_TEXT"
+        l = "FND-AQD-05"
+        rows = [("TITLE", "بطاقة"), (n, "التأسيس • العقيدة • الدرس الخامس | Foundation • Creed • Lesson 5"),
+                (n, "عنوان | Title • v1.0 • مسودة"), (n, "يتعلم الطالب مفهومًا. / Learners explain a concept."),
+                (n, "O1 هدف / Outcome"), (n, "للمراجعة السابقة: FND-AQD-02."), (n, "خريطة 03: نص."),
+                (n, "Editorial checks completed.")]
+        card, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(card["trackOrder"], 5)
+        self.assertEqual(card["indicators"]["en"], "O1 Outcome")
+        self.assertEqual(card["prerequisites"], ["FND-AQD-02"])
+        self.assertTrue(x.parse_review_log(rows[:4] + rows[5:], l)[1])
+        l = "FND-AQD-06"
+        cards, problems = x.parse_flashcards([(n, l + "-R01 • O1 • E01"), (n, "سؤال؟ / Question?"),
+                                              (n, "جواب. / Answer. مرجع / Reference.")], l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["back"], {"ar": "جواب. مرجع", "en": "Answer. Reference."})
+
+
+class SharedLayoutRegression(unittest.TestCase):
+    def test_letter_keys_and_aggregate(self):
+        l = "INT-AQD-07"
+        n = "NORMAL_TEXT"
+        rows = [(n, "النجاح 1/1"), (n, l + "-Q01 | O1 | MCQ | فهم / comprehension | tags: example"),
+                (n, "سؤال؟ / Question?"), (n, "A جواب / Answer"), (n, "B بديل / Alternative"),
+                (n, "Key A. صحيح: شرح. Correct: Explanation. خطأ: راجع. Retry: Review. E01 SRC-X."),
+                (n, "Aggregate key: Q01 A.")]
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(qs[0]["answer"], "A")
+        self.assertEqual(qs[0]["evidence"], [l + "-E01"])
+        self.assertEqual(qs[0]["feedback"]["incorrect"]["en"], "Review.")
+        rows[-1] = (n, "Aggregate key: Q01 B.")
+        self.assertIn("aggregate key does not agree", " ".join(x.parse_quiz(rows, l)[2]))
+
+    def test_explicit_four_side_cards(self):
+        l = "INT-AQD-07"
+        n = "NORMAL_TEXT"
+        rows = [(n, l + "-R01 | O1/O2 | دليل / evidence"), (n, "Front AR: سؤال؟"), (n, "Back AR: جواب."),
+                (n, "Front EN: Question?"), (n, "Back EN: Answer."), (n, "Evidence: E01 SRC-X.")]
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["front"]["en"], "Question?")
+        self.assertEqual(cards[0]["evidence"], [l + "-E01"])
+        self.assertTrue(x.parse_flashcards(rows[:4] + rows[5:], l)[1])
+
+    def test_evidence_header_variants(self):
+        l = "ADV-AQD-07"
+        n = "NORMAL_TEXT"
+        evidence, unparsed, problems = x.parse_evidence([(n, "E01/SRC01 | دليل. نص المصدر."),
+                                                       (n, "E02 — دليل آخر. نص آخر.")], l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual([e["id"] for e in evidence["entries"]], [l + "-E01", l + "-E02"])
+        self.assertIn("SRC01", evidence["entries"][0]["sourceCodes"])
+
+
+class SharedCategoryActivityRegression(unittest.TestCase):
+    def test_explicit_category_keys_and_ranges(self):
+        l = "INT-AQD-08"
+        n = "NORMAL_TEXT"
+        rows = [(n, l + "-A01 | تصنيف / Classification | v0.1"),
+                (n, "اقرأ العبارات. Read the statements."),
+                (n, "الفئات / Categories: A نص / Text؛ B شرح / Commentary."),
+                (n, "I01 — عبارة / Statement. Key A, E01–E03. صحيح: نص. Correct: Text."),
+                (n, "I02 — شرح / Explanation. Key B; E04. صحيح: شرح. Correct: Commentary."),
+                (n, "التغذية الراجعة: راجع المصدر. مفتاح A/B.")]
+        act, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual(act["key"], {"I01": ["A"], "I02": ["B"]})
+        self.assertEqual(act["itemEvidence"]["I01"], [l + "-E01", l + "-E02", l + "-E03"])
+        self.assertEqual(act["feedback"]["I02"]["correct"]["en"], "Commentary.")
+        rows[-1] = (n, "مفتاح B/A.")
+        self.assertIn("aggregate activity key disagrees", " ".join(x.parse_activity(rows, l)[2]))
+        rows[-1] = (n, "مفتاح A/B.")
+        rows[4] = (n, "I02 — شرح / Explanation. Key Z; E04. صحيح: شرح. Correct: Commentary.")
+        self.assertIn("unknown category Z", " ".join(x.parse_activity(rows, l)[2]))
+
+
+class FlashcardEvidenceRangeRegression(unittest.TestCase):
+    def test_explicit_ranges(self):
+        l = "INT-AQD-13"
+        n = "NORMAL_TEXT"
+        rows = [(n, l + "-R01 | O1 | دليل / evidence"), (n, "Front AR: سؤال؟"), (n, "Front EN: Question?"),
+                (n, "Back AR: جواب."), (n, "Back EN: Answer."), (n, "Evidence E01–E03; E05 SRC-X.")]
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["evidence"], [l + "-" + code for code in ("E01", "E02", "E03", "E05")])
+        self.assertEqual(cards[0]["locator"], "Evidence E01–E03; E05 SRC-X.")
+        rows[-1] = (n, "Evidence E03–E01.")
+        self.assertIn("invalid evidence range", " ".join(x.parse_flashcards(rows, l)[1]))
+
+
 if __name__ == "__main__":
     unittest.main()

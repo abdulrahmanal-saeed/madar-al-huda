@@ -64,20 +64,17 @@ function academyAdminImportCommit(PDO $db, array $user): string
     return "حُفظت مسودات الأكاديمية: جديد {$done['created']}، محدّث {$done['updated']}، دون تغيير {$done['unchanged']}، محجوز {$done['quarantined']}. لم يُعتمد أو يُنشر شيء.";
 }
 
-function academyAdminReview(PDO $db, array $user): string
-{
-    academyMigrate($db);
-    $revision = filter_var(academyPost('revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($revision === false) throw new InvalidArgumentException('رقم النسخة غير صالح.');
-    $result = academyReviewRecord($db, $user, academyPost('kind'), academyPost('id'), $revision, academyPost('hash'),
-        academyPost('role'), academyPost('verdict'), academyPost('reviewer_name'), academyPost('qualification'), academyPost('note'));
-    return 'سُجّلت المراجعة. الحالة الآن: ' . academyStatusLabel($result['status']) . ($result['blockers'] ? ' — ما زال ينقص: ' . implode('، ', $result['blockers']) : '');
-}
-
 function academyAdminPublish(PDO $db, array $user): string
 {
     academyMigrate($db);
     if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد النشر بوضع علامة في خانة التأكيد.');
+    academyAssertHuman($user, ACADEMY_PUBLISH_ROLES);
+    if (isset($_POST['selected_lessons'])) {
+        if (!is_array($_POST['selected_lessons'])) throw new InvalidArgumentException('اختيار الدروس غير صالح.');
+        $out = academyPublishLessons($db, $user, $_POST['selected_lessons']);
+        return 'تم نشر ' . $out['lessons'] . ' درسًا وملحقاتها (' . $out['records'] . ' سجلًا).';
+    }
+    if (academyPost('kind') === 'lesson') throw new InvalidArgumentException('اختر الدرس من قائمة النشر الحالية وأعد المحاولة.');
     $revision = filter_var(academyPost('revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($revision === false) throw new InvalidArgumentException('رقم النسخة غير صالح.');
     $out = academyPublish($db, $user, academyPost('kind'), academyPost('id'), $revision);
@@ -89,7 +86,7 @@ function academyAdminWithdraw(PDO $db, array $user): string
     academyMigrate($db);
     if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد السحب بوضع علامة في خانة التأكيد.');
     $out = academyWithdraw($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
-    return 'سُحب ' . $out['id'] . ' من النشر. تحتاج إعادة نشره إلى مراجعة جديدة.';
+    return 'سُحب ' . $out['id'] . ' من النشر. يمكنك نشره مرة أخرى عند اختيارك.';
 }
 
 /** The staging folder the owner fills by FTP or the file manager: private, next to the other admin storage. */
@@ -136,7 +133,6 @@ function academyAdminChange(PDO $db, array $user, string $action): string
     try {
         return match ($action) {
             'academy_import_commit' => academyAdminImportCommit($db, $user),
-            'academy_review' => academyAdminReview($db, $user),
             'academy_media_scan' => academyAdminMediaScan($db, $user),
             'academy_media_dismiss' => (static function () use ($db): string {
                 academyMediaDismissUnmatched($db, (int) academyPost('id'));
@@ -155,7 +151,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                     'allowUpdate' => academyPost('allow_update') === 'yes', 'allowMedia' => academyPost('allow_media') === 'yes',
                     'allowMediaSelect' => academyPost('allow_media_select') === 'yes', 'allowExams' => academyPost('allow_exams') === 'yes',
                     'maxLessons' => (int) academyPost('max_lessons'), 'days' => (int) academyPost('days')]);
-                return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا يعتمد ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
+                return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
             })(),
             'academy_grant_revoke' => (static function () use ($db, $user): string {
                 academyGrantRevoke($db, $user, academyPost('grant_id'));
@@ -172,8 +168,8 @@ function academyAdminChange(PDO $db, array $user, string $action): string
 
 function academyStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'source_verified' => 'المصادر مُتحقَّق منها', 'scholarly_reviewed' => 'روجع شرعيًا', 'language_reviewed' => 'روجع لغويًا',
-        'approved' => 'معتمد', 'published' => 'منشور', 'withdrawn' => 'مسحوب'][$status] ?? $status;
+    return ['draft' => 'مسودة', 'source_verified' => 'مسودة', 'scholarly_reviewed' => 'مسودة', 'language_reviewed' => 'مسودة',
+        'approved' => 'مسودة', 'published' => 'منشور', 'withdrawn' => 'مسحوب'][$status] ?? $status;
 }
 
 function academyRoleLabel(string $role): string

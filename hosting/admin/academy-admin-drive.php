@@ -5,12 +5,12 @@ require_once __DIR__ . '/academy-drive-agent.php';
 /*
  * The «الاستيراد من Drive» dashboard tab: Arabic labels, stat cards, per-lesson states, real job progress, filters,
  * the error drill-down and its CSV/JSON download, and actions that call the same functions as the MCP tools.
- * Every action writes drafts at most. Approving and publishing stay in «المراجعة والنشر».
+ * Every action writes drafts at most. Only the owner publishes in «النشر».
  */
 
 const ACADEMY_PART_LABELS = [
     'article_ar' => 'الدرس بالعربية', 'article_en' => 'الدرس بالإنجليزية', 'script_ar' => 'نص التسجيل بالعربية', 'script_en' => 'نص التسجيل بالإنجليزية',
-    'activity' => 'النشاط', 'quiz' => 'الاختبار', 'flashcards' => 'بطاقات المراجعة', 'evidence' => 'الأدلة والمصادر', 'review' => 'بطاقة الدرس وسجل المراجعة',
+    'activity' => 'النشاط', 'quiz' => 'الاختبار', 'flashcards' => 'بطاقات المراجعة', 'evidence' => 'الأدلة والمصادر', 'review' => 'بطاقة الدرس',
     'visual' => 'المرئيات والنص البديل', 'media' => 'صوت/فيديو', 'subtitle' => 'ترجمة نصية', 'image' => 'صورة', 'pdf' => 'PDF', 'group_source' => 'مصدر مجموعة',
     'exam_ar' => 'امتحان بالعربية', 'exam_en' => 'امتحان بالإنجليزية', 'exam_paper' => 'ورقة الامتحان باللغتين', 'exam_key' => 'مفتاح الإجابات', 'exam_bank' => 'بنك الأسئلة', 'exam_coverage' => 'مصفوفة التغطية',
     'exam_evidence' => 'أدلة الامتحان', 'exam_review' => 'مراجعة الامتحان', 'exam_tracker' => 'متابعة الامتحان', 'other' => 'غير مصنف',
@@ -19,7 +19,7 @@ const ACADEMY_PART_LABELS = [
 /** The ten states the dashboard shows, by key. */
 const ACADEMY_STATE_LABELS = [
     'new' => 'مكتشف حديثًا', 'changed' => 'معدّل', 'imported' => 'مستورد', 'unchanged' => 'لم يتغير', 'incomplete' => 'ناقص',
-    'unmatched' => 'غير مطابق', 'extract_failed' => 'فشل الاستخراج', 'awaiting_review' => 'ينتظر المراجعة', 'ready' => 'جاهز', 'not_required' => 'غير مطلوب',
+    'unmatched' => 'غير مطابق', 'extract_failed' => 'فشل الاستخراج', 'awaiting_review' => 'ينتظر النشر', 'ready' => 'جاهز', 'not_required' => 'غير مطلوب',
 ];
 
 const ACADEMY_JOB_LABELS = [
@@ -76,7 +76,7 @@ function academyDriveLessonRows(PDO $db, array $filter = [], int $limit = 100, i
             in_array('incomplete', $states, true) => 'incomplete',
             $item === null => 'new',
             in_array('new', $states, true) || in_array('changed', $states, true) => 'changed',
-            in_array($item['status'], ['approved', 'published'], true) => 'ready',
+            $item['status'] === 'published' => 'ready',
             default => 'awaiting_review',
         };
         [$level, $track] = array_pad(explode('-', (string) $lesson), 2, '');
@@ -108,8 +108,7 @@ function academyDriveStatCards(PDO $db): array
         'imported' => ['مستورد', $sum('imported')],
         'complete' => ['مكتمل المكونات', $sum('complete')],
         'incomplete' => ['ناقص', $sum('imported') - $sum('complete')],
-        'awaiting' => ['ينتظر المراجعة', (int) $report['humanReview']['lessonsAwaitingReview']],
-        'approved' => ['معتمد', $sum('approved')],
+        'awaiting' => ['ينتظر النشر', (int) $report['humanReview']['lessonsAwaitingReview']],
         'published' => ['منشور', $sum('published')],
         'audio' => ['صوت جاهز', $media['audio'] ?? 0],
         'video' => ['فيديو جاهز', $media['video'] ?? 0],
@@ -204,7 +203,7 @@ function academyAdminDriveAction(PDO $db, array $user, string $action): string
             if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('ضع علامة التأكيد بعد مراجعة نتيجة المعاينة.');
             $preview = $job();
             if ($preview['kind'] !== 'import' || empty($preview['scope']['dryRun']) || $preview['status'] !== 'done') throw new InvalidArgumentException('اختر معاينة مكتملة.');
-            if ((int) ($preview['counts']['failed'] ?? 0) > 0) throw new InvalidArgumentException('في المعاينة دروس فشلت؛ أصلحها أو ضيّق النطاق.');
+            if (!academyDriveAgentPreviewClean($db, $preview)) throw new InvalidArgumentException('المعاينة فيها دروس ناقصة أو سجلات معزولة؛ أصلحها أو ضيّق النطاق.');
             if (time() - (int) $preview['updated_at'] > ACADEMY_DRIVE_AGENT_PREVIEW_TTL) throw new InvalidArgumentException('انتهت صلاحية المعاينة؛ أعد المعاينة.');
             // The page carried a token of the preview and the Drive inventory as they were; a changed inventory or a
             // second submit (the inventory moved when the first one imported) is refused.
@@ -213,7 +212,7 @@ function academyAdminDriveAction(PDO $db, array $user, string $action): string
             }
             $scope = array_intersect_key($preview['scope'], array_flip(['lessons', 'prefix', 'mode']));
             $drive = academyDriveAgentClient();
-            $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false]);
+            $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false, 'requireComplete' => true]);
             academyJobLog($db, $id, 'info', 'committed from preview ' . $preview['id'] . ' in the dashboard by ' . $actor);
             return 'استيراد كمسودات (لا يُنشر شيء). ' . $say(academyDriveImportStep($db, $drive, $id));
         case 'academy_job_step':

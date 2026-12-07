@@ -77,6 +77,7 @@ function academyDriveImportStart(PDO $db, string $actor, array $scope): string
     $clean = ['mode' => $mode, 'dryRun' => !empty($scope['dryRun']), 'force' => !empty($scope['force']),
         'lessons' => $scope['lessons'] ?? null, 'prefix' => $scope['prefix'] ?? null];
     if (isset($scope['token'])) $clean['token'] = $scope['token'];
+    if (!empty($scope['requireComplete'])) $clean['requireComplete'] = true;
     // A real import is preceded by a snapshot; if none can be taken nothing starts.
     $backup = $clean['dryRun'] || $lessons === [] ? null : academyBackupBeforeImport($db, 'import');
     $id = academyJobCreate($db, 'import', $clean, $actor);
@@ -104,6 +105,28 @@ function academyLatestRevisionActor(PDO $db, string $kind, string $id): ?string
  * academy_drive_extract so both report the same thing. Each component is ok, incomplete (with its problems) or
  * missing; the lesson is importable only when every required component is ok and every cited evidence id exists.
  */
+/** Split the explicitly combined assessment document without inventing sections or IDs. */
+function academyDriveSplitAssessment(array $lines, string $lessonId): ?array
+{
+    $L = preg_quote($lessonId, '/');
+    $parts = ['activity' => [], 'quiz' => [], 'flashcards' => []];
+    $part = 'activity';
+    $seen = [];
+    foreach ($lines as [$style, $text]) {
+        $t = trim($text);
+        if (preg_match("/^(?:QUIZ\\s*\\|\\s*{$L}-QUIZ\\b|{$L}-QUIZ\\s*\\|)/iu", $t) === 1) {
+            if ($part !== 'activity') return null;
+            $part = 'quiz'; $seen[$part] = true;
+        } elseif (preg_match('/^FLASHCARDS\s*\|/iu', $t) === 1) {
+            if ($part !== 'quiz') return null;
+            $part = 'flashcards'; $seen[$part] = true;
+        }
+        $parts[$part][] = [$style, $text];
+    }
+    if (!isset($seen['quiz'], $seen['flashcards']) || count($parts['activity']) < 2 || count($parts['quiz']) < 2 || count($parts['flashcards']) < 2) return null;
+    return $parts;
+}
+
 function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $lessonId, ?string $jobId = null, ?callable $sleep = null): array
 {
     $files = $db->prepare('SELECT * FROM academy_drive_files WHERE lesson_id = ? AND removed = 0 AND part IN (' . implode(',', array_fill(0, count(ACADEMY_IMPORT_PARTS), '?')) . ') ORDER BY modified_time DESC, file_id');
@@ -122,6 +145,20 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         $doc = academyDriveRetry(fn(): array => $drive->exportDocument($file['file_id']), $sleep);
         $lines[$part] = academyDocLines($doc);
         $hashes[$part] = hash('sha256', json_encode($lines[$part], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+    if (isset($byPart['activity'], $lines['activity']) &&
+        preg_match('/activit(?:y|ies).*quiz.*flashcards/iu', $byPart['activity']['name']) === 1) {
+        $bundle = academyDriveSplitAssessment($lines['activity'], $lessonId);
+        if ($bundle !== null) {
+            $lines['activity'] = $bundle['activity'];
+            foreach (['quiz', 'flashcards'] as $part) {
+                if (isset($byPart[$part])) { $warnings[] = "combined assessment and separate {$part} document; retaining separate document"; continue; }
+                $byPart[$part] = $byPart['activity'];
+                $lines[$part] = $bundle[$part];
+                // Hash the full shared document, not individual virtual parts.
+                $hashes[$part] = $hashes['activity'];
+            }
+        } else $warnings[] = 'combined assessment document has no unambiguous section boundaries';
     }
     $components = [];
     foreach (array_merge(ACADEMY_REQUIRED_PARTS, ['review', 'script_ar', 'script_en']) as $part) {
@@ -166,6 +203,12 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         // Reviewer and recording notes are internal: the learner feed drops `internal`.
         $lesson['internal'] = ['card' => array_intersect_key($card, array_flip(['version', 'status', 'assets'])), 'recording' => $card['internal']['recording'],
             'review' => $card['internal']['review']];
+        // Review notes are optional internal metadata, not a publication or content-import requirement.
+        // Preserve the full original card when its administrative prose could not be placed.
+        if ($problems !== []) {
+            $lesson['internal']['reviewRaw'] = $lines['review'];
+            $warnings[] = 'optional lesson card has unplaced metadata; full original paragraphs preserved internally';
+        }
     }
     foreach (['script_ar' => 'ar', 'script_en' => 'en'] as $part => $lang) {
         if (!isset($lines[$part])) continue;
@@ -244,12 +287,15 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         }
     }
     foreach ($citations as $c) $problems[] = "citations: {$c}";
-    $skipped = array_keys(array_filter($components, static fn(array $c): bool => $c['state'] === 'incomplete'));
+    $skipped = array_keys(array_filter($components, static fn(array $c, string $part): bool => $c['state'] === 'incomplete' && $part !== 'review', ARRAY_FILTER_USE_BOTH));
     // Kept on the inventory row so the error report and the dashboard can say why a document did not import.
     $note = $db->prepare('UPDATE academy_drive_files SET extract_error = ? WHERE file_id = ?');
-    foreach ($components as $c) {
-        if (!empty($c['fileId'])) $note->execute([mb_substr(implode(' | ', $c['problems'] ?? []), 0, 2000), (string) $c['fileId']]);
+    $fileProblems = [];
+    foreach ($components as $c) if (!empty($c['fileId'])) {
+        $id = (string) $c['fileId'];
+        $fileProblems[$id] = array_merge($fileProblems[$id] ?? [], $c['problems'] ?? []);
     }
+    foreach ($fileProblems as $id => $messages) $note->execute([mb_substr(implode(' | ', array_unique($messages)), 0, 2000), $id]);
     return ['lessonId' => $lessonId, 'byPart' => $byPart, 'hashes' => $hashes, 'lesson' => $lesson, 'items' => $items, 'components' => $components,
         'citations' => $citations, 'problems' => $problems, 'warnings' => $warnings, 'skipped' => $skipped, 'importable' => $importable];
 }
@@ -384,22 +430,28 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
     $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'drive ' . $jobId, 'items' => $items];
     $dry = !empty($scope['dryRun']);
-    $report = academyImport($db, $package, ACADEMY_IMPORT_ACTOR_PREFIX . $actor, !$dry);
+    // A confirmed MCP preview must never commit a partial lesson.
+    if (!$dry && !empty($scope['requireComplete']) && (!$x['importable'] || $x['skipped'] !== [])) {
+        throw new RuntimeException('lesson extraction is incomplete; run a new preview');
+    }
+    $report = academyImport($db, $package, ACADEMY_IMPORT_ACTOR_PREFIX . $actor, !$dry, !$dry && !empty($scope['requireComplete']));
+    $rejected = array_values(array_filter($report['items'], static fn(array $i): bool => $i['outcome'] === 'quarantined'));
+    foreach ($rejected as $i) academyJobLog($db, $jobId, 'warn', $lessonId . ' ' . $i['kind'] . ' ' . $i['id'] . ': ' . $i['detail']);
     $skipped = $x['skipped'];
     if (!$dry) {
         $mark = $db->prepare("UPDATE academy_drive_files SET imported_modified = modified_time, imported_sha256 = ?, state = 'unchanged' WHERE file_id = ?");
+        $blockedFiles = [];
+        foreach ($byPart as $part => $file) if (in_array($part, $skipped, true)) $blockedFiles[$file['file_id']] = true;
+        $marked = [];
         foreach ($byPart as $part => $file) {
-            if (in_array($part, $skipped, true)) continue; // an incomplete part stays "changed" so the next run retries it
-            $mark->execute([$x['hashes'][$part], $file['file_id']]);
+            $id = $file['file_id'];
+            if ($rejected !== [] || isset($blockedFiles[$id]) || isset($marked[$id])) continue;
+            $mark->execute([$x['hashes'][$part], $id]); $marked[$id] = true;
         }
     }
     $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'unchanged' => $report['unchanged'], 'quarantined' => $report['quarantined']];
     $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1, 'ids' => 1]), $x['components']);
-    // Why a record was refused is part of the result: a count alone cannot be acted on.
-    $refusedRecords = array_values(array_map(static fn(array $i): array => ['kind' => $i['kind'], 'id' => $i['id'], 'reason' => $i['detail']],
-        array_filter($report['items'], static fn(array $i): bool => $i['outcome'] === 'quarantined')));
-    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'], 'components' => $components, 'dryRun' => $dry]
-        + ($refusedRecords === [] ? [] : ['quarantined' => $refusedRecords])
+    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'] && $rejected === [] && $skipped === [], 'components' => $components, 'rejectedRecords' => $rejected, 'dryRun' => $dry]
         + ($completion === null ? [] : ['completion' => $completion]),
         JSON_UNESCAPED_UNICODE);
     return ['done', (string) $detail, $counts];
