@@ -30,7 +30,13 @@ void main() {
       await pumpMadarApp(tester, deviceLocales: const [Locale('ar', 'AE')]);
       expect(appDirection(tester), TextDirection.rtl);
       expect(find.text('السلام عليكم'), findsOneWidget);
-      for (final label in ['اليوم', 'المصحف', 'الأذكار', 'المكتبة', 'الصلاة']) {
+      for (final label in [
+        'اليوم',
+        'المصحف',
+        'الأذكار',
+        'المكتبة',
+        'الأكاديمية',
+      ]) {
         expect(
           find.descendant(
             of: find.byKey(AppShell.navigationBarKey),
@@ -55,7 +61,7 @@ void main() {
     ) async {
       await pumpMadarApp(tester, deviceLocales: const [Locale('ar')]);
       final home = tester.getCenter(find.byTooltip('اليوم'));
-      final learning = tester.getCenter(find.byTooltip('الصلاة'));
+      final learning = tester.getCenter(find.byTooltip('الأكاديمية'));
       expect(home.dx, greaterThan(learning.dx));
     });
 

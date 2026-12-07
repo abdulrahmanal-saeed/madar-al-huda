@@ -841,6 +841,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navPrayer => 'الصلاة';
 
   @override
+  String get navAcademy => 'الأكاديمية';
+
+  @override
+  String get sectionAcademyTitle => 'أكاديمية مدار الهدى للعلوم الشرعية';
+
+  @override
+  String get sectionAcademySubtitle =>
+      'تَعَلَّمْ دِينَكَ، وَافْهَمْهُ، وَاعْمَلْ بِهِ';
+
+  @override
+  String get academyNothingPublished =>
+      'لم تُنشر دروس بعد. سيظهر المنهج هنا بعد مراجعته واعتماده.';
+
+  @override
   String get prayerCalculationMethod => 'طريقة الحساب';
 
   @override

@@ -10,6 +10,7 @@ import 'package:madar_al_huda/core/widgets/settings_button.dart';
 import 'package:madar_al_huda/features/fiqh/data/fiqh_catalog.dart';
 import 'package:madar_al_huda/features/fiqh/presentation/fiqh_screen.dart';
 import 'package:madar_al_huda/features/home/data/daily_duas.dart';
+import 'package:madar_al_huda/features/home/presentation/home_screen.dart';
 import 'package:madar_al_huda/features/home/presentation/listening_duas.dart';
 import 'package:madar_al_huda/features/learning/data/episode_texts.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
@@ -40,7 +41,7 @@ void main() {
       find.descendant(of: bar, matching: find.byType(Tooltip)),
       findsNWidgets(5),
     );
-    for (final label in ['Today', 'Quran', 'Adhkar', 'Prayer', 'Library']) {
+    for (final label in ['Today', 'Quran', 'Adhkar', 'Academy', 'Library']) {
       expect(navTab(label), findsOneWidget, reason: label);
     }
   });
@@ -245,33 +246,28 @@ void main() {
   });
 
   testWidgets('tabs keep their own navigation stack', (tester) async {
-    await pumpMadarApp(tester);
-
-    await tester.tap(navTab('Prayer'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Qibla'));
-    await tester.pumpAndSettle();
+    // The prayer pages live in the Home branch, so Home keeps Qibla open.
+    await pumpMadarApp(tester, initialLocation: AppRoutes.qibla);
     expect(find.byType(QiblaScreen), findsOneWidget);
 
     await tester.tap(navTab('Quran'));
     await tester.pumpAndSettle();
     expect(find.byType(MushafScreen), findsOneWidget);
-    await tester.tap(navTab('Prayer'));
+    await tester.tap(navTab('Today'));
     await tester.pumpAndSettle();
     expect(find.byType(QiblaScreen), findsOneWidget);
 
-    await tester.tap(navTab('Prayer'));
+    await tester.tap(navTab('Today'));
     await tester.pumpAndSettle();
-    expect(find.byType(WorshipHubScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(QiblaScreen), findsNothing);
   });
 
   testWidgets('Prayer home puts the full-width daily reading above two tiles', (
     tester,
   ) async {
-    await pumpMadarApp(tester);
-    await tester.tap(navTab('Prayer'));
-    await tester.pumpAndSettle();
+    // The hub is no longer a tab; its path still opens it.
+    await pumpMadarApp(tester, initialLocation: AppRoutes.worship);
     final daily = tester.getRect(
       find.widgetWithText(Card, 'Daily Quran reading'),
     );
@@ -367,7 +363,9 @@ void main() {
     expect(find.byKey(SectionCard.keyFor(AppSection.fiqh)), findsOneWidget);
   });
 
-  testWidgets('home quick access jumps into the right tab', (tester) async {
+  testWidgets('home quick access opens Qibla with the dock on Today', (
+    tester,
+  ) async {
     await pumpMadarApp(tester);
     final shortcut = find.byKey(
       const ValueKey('quick-access-AppSection.qibla'),
@@ -382,16 +380,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(QiblaScreen), findsOneWidget);
+    expect(find.byKey(AppShell.navigationBarKey), findsOneWidget);
     final tab = tester.widget<Semantics>(
       find.ancestor(
-        of: navTab('Prayer'),
+        of: navTab('Today'),
         matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics && widget.properties.label == 'Prayer',
+          (widget) => widget is Semantics && widget.properties.label == 'Today',
         ),
       ),
     );
-    expect(tab.properties.selected, isTrue, reason: 'Prayer tab selected');
+    expect(tab.properties.selected, isTrue, reason: 'Today tab selected');
   });
 
   testWidgets('settings keeps the dock and returns to the previous page', (

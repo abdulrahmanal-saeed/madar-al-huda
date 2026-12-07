@@ -16,6 +16,7 @@ const _linkable = [
   AppRoutes.quran,
   AppRoutes.adhkar,
   AppRoutes.worship,
+  AppRoutes.academy,
   AppRoutes.library,
   AppRoutes.learning,
   AppRoutes.search,

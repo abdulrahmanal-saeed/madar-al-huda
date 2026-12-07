@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/web_app.dart';
 import '../core/routing/app_routes.dart';
+import '../features/academy/presentation/academy_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
@@ -84,6 +85,28 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                 path: AppRoutes.home,
                 builder: (_, _) => const HomeScreen(),
               ),
+              // The prayer pages are no longer a tab. Home's next-prayer card
+              // and the Qibla shortcut open them, under the same paths as
+              // before (widgets, reminders and shared links use these), and
+              // the dock stays visible with Back returning along the stack.
+              GoRoute(
+                path: AppRoutes.worship,
+                builder: (_, _) => const WorshipHubScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'prayer-times',
+                    builder: (_, state) => PrayerTimesScreen(
+                      showLocationOnOpen:
+                          state.uri.queryParameters['location'] == '1',
+                    ),
+                  ),
+                  _child(
+                    AppRoutes.qibla,
+                    AppRoutes.worship,
+                    const QiblaScreen(),
+                  ),
+                ],
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -151,25 +174,10 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
             ],
           ),
           StatefulShellBranch(
-            initialLocation: AppRoutes.worship,
             routes: [
               GoRoute(
-                path: AppRoutes.worship,
-                builder: (_, _) => const WorshipHubScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'prayer-times',
-                    builder: (_, state) => PrayerTimesScreen(
-                      showLocationOnOpen:
-                          state.uri.queryParameters['location'] == '1',
-                    ),
-                  ),
-                  _child(
-                    AppRoutes.qibla,
-                    AppRoutes.worship,
-                    const QiblaScreen(),
-                  ),
-                ],
+                path: AppRoutes.academy,
+                builder: (_, _) => const AcademyScreen(),
               ),
             ],
           ),

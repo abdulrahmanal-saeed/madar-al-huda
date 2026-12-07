@@ -851,6 +851,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navPrayer => 'Prayer';
 
   @override
+  String get navAcademy => 'Academy';
+
+  @override
+  String get sectionAcademyTitle => 'Madar Al-Huda Islamic Academy';
+
+  @override
+  String get sectionAcademySubtitle =>
+      'A free, structured path of Islamic learning in three levels';
+
+  @override
+  String get academyNothingPublished =>
+      'No lessons are published yet. The curriculum will appear here once it has been reviewed and approved.';
+
+  @override
   String get prayerCalculationMethod => 'Calculation method';
 
   @override

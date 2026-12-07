@@ -1616,6 +1616,30 @@ abstract class AppLocalizations {
   /// **'Prayer'**
   String get navPrayer;
 
+  /// Bottom navigation label for the Academy tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy'**
+  String get navAcademy;
+
+  /// Academy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Madar Al-Huda Islamic Academy'**
+  String get sectionAcademyTitle;
+
+  /// Academy section description.
+  ///
+  /// In en, this message translates to:
+  /// **'A free, structured path of Islamic learning in three levels'**
+  String get sectionAcademySubtitle;
+
+  /// Shown when the Academy is switched on but nothing is published.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons are published yet. The curriculum will appear here once it has been reviewed and approved.'**
+  String get academyNothingPublished;
+
   /// Calculation method
   ///
   /// In en, this message translates to:

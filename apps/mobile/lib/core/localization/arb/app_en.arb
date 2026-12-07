@@ -811,6 +811,16 @@
   "@navPrayer": {
     "description": "Prayer"
   },
+  "navAcademy": "Academy",
+  "@navAcademy": {
+    "description": "Bottom navigation label for the Academy tab."
+  },
+  "sectionAcademyTitle": "Madar Al-Huda Islamic Academy",
+  "@sectionAcademyTitle": {"description": "Academy section title."},
+  "sectionAcademySubtitle": "A free, structured path of Islamic learning in three levels",
+  "@sectionAcademySubtitle": {"description": "Academy section description."},
+  "academyNothingPublished": "No lessons are published yet. The curriculum will appear here once it has been reviewed and approved.",
+  "@academyNothingPublished": {"description": "Shown when the Academy is switched on but nothing is published."},
   "prayerCalculationMethod": "Calculation method",
   "@prayerCalculationMethod": {
     "description": "Calculation method"
