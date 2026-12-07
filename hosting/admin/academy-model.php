@@ -1,0 +1,141 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Academy model: the stable-ID grammar and structural validation.
+ * IDs come from the production files and are never renumbered or renamed
+ * (docs/academy/ID_GRAMMAR.md). Only the shape is checked here; whether the
+ * content is right is a human review (academy-review).
+ */
+
+const ACADEMY_LEVELS = ['FND' => 80, 'INT' => 121, 'ADV' => 159];
+const ACADEMY_SUBJECTS = ['AQD', 'PUR', 'SAL', 'FST', 'ZAK', 'HAJ', 'ETH', 'QUR', 'HAD', 'USL'];
+/** Item kinds kept as immutable revisions. */
+const ACADEMY_KINDS = ['lesson', 'quiz', 'question', 'activity', 'flashcard', 'source', 'exam'];
+const ACADEMY_STATUSES = ['draft', 'source_verified', 'scholarly_reviewed', 'language_reviewed', 'approved', 'published', 'withdrawn'];
+const ACADEMY_QUESTION_TYPES = ['multiple_choice', 'true_false', 'scenario', 'matching', 'ordering', 'short_answer'];
+const ACADEMY_ELIGIBLE = ['lesson_quiz', 'course_exam', 'final_exam', 'placement', 'review'];
+const ACADEMY_LANGUAGES = ['ar', 'en'];
+
+const ACADEMY_ID_PATTERNS = [
+    'lesson' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}$/',
+    'quiz' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-QUIZ$/',
+    'question' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-Q\d{2}$/',
+    'evidence' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-E\d{2}$/',
+    'activity' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-A\d{2}$/',
+    'flashcard' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-F\d{2}$/',
+    'option' => '/^(O\d{2}|T|F)$/',
+    'track_exam' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-EXAM$/',
+    'level_final' => '/^(FND|INT|ADV)-FINAL$/',
+    'academy_final' => '/^ACADEMY-FINAL$/',
+];
+
+function academyIdValid(string $type, string $id): bool
+{
+    return isset(ACADEMY_ID_PATTERNS[$type]) && preg_match(ACADEMY_ID_PATTERNS[$type], $id) === 1;
+}
+
+/** The kind an item id belongs to, or null when it matches no grammar. */
+function academyKindOf(string $id): ?string
+{
+    foreach (['lesson', 'quiz', 'question', 'activity', 'flashcard'] as $kind) {
+        if (academyIdValid($kind, $id)) return $kind;
+    }
+    if (academyIdValid('track_exam', $id) || academyIdValid('level_final', $id) || academyIdValid('academy_final', $id)) return 'exam';
+    return null;
+}
+
+/** [level, subject, number] parsed from a lesson-shaped id prefix, or nulls. */
+function academyParts(string $id): array
+{
+    if (preg_match('/^(FND|INT|ADV)(?:-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL))?(?:-(\d{2}))?/', $id, $m) !== 1) return [null, null, null];
+    return [$m[1], $m[2] ?? null, isset($m[3]) ? (int) $m[3] : null];
+}
+
+function academyLocalized(mixed $value, string $field, array &$errors, bool $requireArabic = true): void
+{
+    if (!is_array($value)) {
+        $errors[] = "{$field} must be an object with ar and en";
+        return;
+    }
+    foreach (array_keys($value) as $language) {
+        if (!in_array($language, ACADEMY_LANGUAGES, true)) $errors[] = "{$field} has unknown language {$language}";
+    }
+    foreach (ACADEMY_LANGUAGES as $language) {
+        if (isset($value[$language]) && !is_string($value[$language])) $errors[] = "{$field}.{$language} must be text";
+    }
+    if ($requireArabic && trim((string) ($value['ar'] ?? '')) === '') $errors[] = "{$field}.ar is required";
+}
+
+/** Structural problems of a record body; an empty list means it may be saved as a draft. */
+function academyValidate(string $kind, array $body): array
+{
+    $errors = [];
+    if (!in_array($kind, ACADEMY_KINDS, true)) return ["unknown kind {$kind}"];
+    $id = (string) ($body['id'] ?? '');
+    $expect = ['lesson' => ['lesson'], 'quiz' => ['quiz'], 'question' => ['question'], 'activity' => ['activity'],
+        'flashcard' => ['flashcard'], 'exam' => ['track_exam', 'level_final', 'academy_final'], 'source' => []];
+    if ($kind === 'source') {
+        if (preg_match('/^[a-z0-9][a-z0-9._-]{1,63}$/', $id) !== 1) $errors[] = 'source id must be lowercase letters, digits, dot, dash or underscore';
+    } else {
+        $ok = false;
+        foreach ($expect[$kind] as $type) $ok = $ok || academyIdValid($type, $id);
+        if (!$ok) $errors[] = "id \"{$id}\" does not follow the {$kind} id grammar";
+    }
+    if ($errors !== []) return $errors;
+
+    if ($kind === 'lesson') {
+        academyLocalized($body['title'] ?? null, 'title', $errors);
+        if (!is_array($body['blocks'] ?? null) || $body['blocks'] === []) $errors[] = 'blocks must be a non-empty list';
+        foreach ((array) ($body['blocks'] ?? []) as $index => $block) {
+            if (!is_array($block) || !is_string($block['type'] ?? null) || $block['type'] === '') $errors[] = "block {$index} needs a type";
+        }
+    } elseif ($kind === 'question') {
+        $type = $body['type'] ?? '';
+        if (!in_array($type, ACADEMY_QUESTION_TYPES, true)) $errors[] = 'unknown question type';
+        academyLocalized($body['prompt'] ?? null, 'prompt', $errors);
+        foreach ((array) ($body['eligibleFor'] ?? []) as $use) {
+            if (!in_array($use, ACADEMY_ELIGIBLE, true)) $errors[] = "unknown eligible_for {$use}";
+        }
+        if (in_array($type, ['multiple_choice', 'true_false', 'scenario'], true)) {
+            $options = $body['options'] ?? null;
+            $ids = [];
+            if (!is_array($options) || count($options) < 2) {
+                $errors[] = 'a choice question needs at least two options';
+            } else {
+                foreach ($options as $option) {
+                    $oid = (string) ($option['id'] ?? '');
+                    if (!academyIdValid('option', $oid)) $errors[] = "option id \"{$oid}\" is invalid";
+                    if (in_array($oid, $ids, true)) $errors[] = "option id {$oid} repeated";
+                    $ids[] = $oid;
+                    academyLocalized($option['text'] ?? null, "option {$oid}", $errors);
+                }
+            }
+            $key = $body['answer'] ?? null;
+            if (!is_string($key) || !in_array($key, $ids, true)) $errors[] = 'answer must be one of the option ids';
+        }
+    } elseif ($kind === 'exam') {
+        if (!is_int($body['questionCount'] ?? null) || $body['questionCount'] < 1) $errors[] = 'questionCount must be a positive integer';
+        if (!is_int($body['passMark'] ?? null) || $body['passMark'] < 1 || ($body['passMark'] > ($body['questionCount'] ?? 0))) $errors[] = 'passMark must be between 1 and questionCount';
+    } elseif ($kind === 'source') {
+        academyLocalized($body['title'] ?? null, 'title', $errors);
+    }
+    return $errors;
+}
+
+/** Canonical JSON so equal content always hashes equal. */
+function academyCanonical(mixed $value): string
+{
+    $sort = static function (mixed $v) use (&$sort): mixed {
+        if (!is_array($v)) return $v;
+        if (array_is_list($v)) return array_map($sort, $v);
+        ksort($v, SORT_STRING);
+        return array_map($sort, $v);
+    };
+    return json_encode($sort($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+}
+
+function academyHash(array $body): string
+{
+    return hash('sha256', academyCanonical($body));
+}
