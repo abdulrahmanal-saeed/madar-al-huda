@@ -246,4 +246,15 @@ $kk = [[$n, "{$eid}-Q01 | ADV-PUR-01 | O1"], [$n, 'المفتاح المقترح
 [$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
 aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'b' && $ff['questions'][0]['prompt']['ar'] === 'سؤال؟', 'proposed key and lesson header ' . json_encode($ee));
 aex(academyExamBi('375 U / 375 U') === ['ar' => '375 U', 'en' => '375 U'], 'hypothetical unit preserved');
+// Explicit bilingual numeric and Quran quotation forms, with invariant fraction choices.
+aex(academyExamBi('17 / Seventeen') === ['ar' => '17', 'en' => 'Seventeen'], 'numeric Arabic side retained');
+aex(academyExamBi('ما الحكم في الفيل؟ / What is the rule in ٱلْفِيلِ?') === ['ar' => 'ما الحكم في الفيل؟', 'en' => 'What is the rule in ٱلْفِيلِ?'], 'Arabic quotation retained on English side');
+aex(academyExamBi('2.5% (1/40)') === ['ar' => '2.5% (1/40)', 'en' => '2.5% (1/40)'], 'invariant fraction choice');
+$eid = 'INT-ZAK-EXAM';
+$pp = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, "{$eid}-Q01"],
+    [$n, 'كم؟ / How much?'], [$n, 'O01  25% (1/4)'], [$n, 'O02  2.5% (1/40)'], [$n, 'O03  600'], [$n, 'نهاية ورقة الأسئلة | End of paper']];
+$kk = [[$n, "{$eid}-Q01"], [$n, 'lesson_id=INT-ZAK-01; origin=INT-ZAK-01-Q01'], [$n, 'answer_key=O02; source_key=O02']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'O02', 'numeric code choices and paper footer ' . json_encode($ee));
+aex($ff['questions'][0]['options'][1]['text']['en'] === '2.5% (1/40)', 'numeric choice preserved');
 echo "Academy exam tests passed\n";
