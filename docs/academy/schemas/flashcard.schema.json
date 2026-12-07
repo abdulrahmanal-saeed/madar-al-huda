@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "academy-flashcard",
+  "title": "flashcard body",
+  "type": "object",
+  "required": [
+    "id",
+    "front",
+    "back"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\\d{2}-[RF]\\d{2}$"
+    },
+    "front": {
+      "type": "object"
+    },
+    "back": {
+      "type": "object"
+    },
+    "objective": {
+      "type": "string"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

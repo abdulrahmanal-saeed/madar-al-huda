@@ -39,6 +39,10 @@ Two ways content reaches the Academy. Both write **drafts only**; nothing here a
 
 The scanner maps a document to a lesson and part from its name (for example `FND-AQD-01-QUIZ`, article AR/EN, flashcards, activity, evidence). Unmatched or ambiguous names are listed, never guessed. Unsupported parts (diagrams, recording scripts, objectives, exams) are inventoried and reported as not imported yet.
 
+## Schemas vs the server
+
+`schemas/*.schema.json` cover shape and id grammar. Rules across fields (pass mark ≤ question count, distribution sums, answer ∈ options, duplicate option ids) are enforced only by the server. `python3 tool/academy/test_schemas.py` checks that the schemas and the PHP validator agree on synthetic bodies.
+
 ## Not covered
 
 Real content, scholarly accuracy and licences are not checked by any validator; they are human review gates.
