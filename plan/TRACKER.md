@@ -188,7 +188,7 @@
 | `ACA-09` | واجهة لوحة الإدارة | `REVIEW` | ACA-07 | `hosting/tests/academy_admin_test.php` |
 | `ACA-10` | طبقة بيانات Flutter وتخزين التقدم المحلي | `REVIEW` | ACA-08 | `test/features/academy/academy_data_test.dart`, `academy_user_store_test.dart` |
 | `ACA-11` | واجهات المستوى والمسار والدرس | `REVIEW` | ACA-10 | `test/features/academy/academy_screens_test.dart` |
-| `ACA-12` | الأنشطة والاختبارات | `TODO` | ACA-11 | — |
+| `ACA-12` | الأنشطة والاختبارات | `PARTIAL` | ACA-11 | `test/features/academy/academy_assessment_test.dart` (الاختبارات فقط؛ الأنشطة لم تُنفَّذ) |
 | `ACA-13` | المراجعة المتباعدة والبطاقات | `TODO` | ACA-12 | — |
 | `ACA-14` | الإنجازات والشهادات | `TODO` | ACA-12 | — |
 | `ACA-15` | الدراسة دون إنترنت | `TODO` | ACA-11 | — |
