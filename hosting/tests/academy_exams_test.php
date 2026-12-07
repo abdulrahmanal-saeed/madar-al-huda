@@ -67,13 +67,30 @@ aex($keys["{$E}-Q001"]['answer'] === 'b' && $keys["{$E}-Q001"]['source'] === 'ht
 $again = academyExamImport($db, $drive, $E, 'user:1', true);
 aex($again['changed'] === false && $again['revision'] === 1, 'unchanged form adds no revision');
 
-// Published or not, the feed never carries the form keys, and a fixed form is not rebuilt from the pool.
+// Published or not, the feed never carries the form keys; a fixed form is served directly, not rebuilt from the pool.
 $db->exec("UPDATE academy_items SET published_revision = revision WHERE id = '{$E}'");
 foreach (academyFeedSections($db) as [$path, $data]) {
     if ($path === ['exams']) aex(isset($data[$E]) && !str_contains(json_encode($data), 'Correct') && !isset($data[$E]['sourceDocuments']), 'exam feed has no keys or sources');
 }
-try { academyExamBuild($db, $E); aex(false, 'fixed form built from the pool'); } catch (RuntimeException $e) { aex(str_contains($e->getMessage(), 'fixed form'), 'fixed form refused'); }
+// The fixed form is delivered exactly as stored, without keys.
+$attempt = academyExamBuild($db, $E);
+aex($attempt['questionCount'] === 3 && $attempt['passMark'] === 2, 'fixed form delivered');
+aex(!str_contains(json_encode($attempt), '"answer"') && !str_contains(json_encode($attempt), 'Because.'), 'fixed attempt has no keys or feedback');
+$answers = array_map(static fn(array $q): array => ['id' => $q['id'], 'revision' => $q['revision'], 'answer' => 'b'], $attempt['questions']);
+$answers[2]['answer'] = null;
+$grade = academyExamGrade($db, $E, $answers);
+aex($grade['score'] === 2 && $grade['total'] === 3 && $grade['passed'] && $grade['review'][2]['answer'] === 'b', 'fixed grading exact IDs with blank answer');
+aex($grade['breakdown']['track']['AQD'] === ['correct' => 2, 'total' => 3], 'fixed grading uses linked lesson track');
+$bad = $answers; $bad[1]['id'] = $bad[0]['id'];
+try { academyExamGrade($db, $E, $bad); aex(false, 'duplicate question accepted'); } catch (InvalidArgumentException $e) { aex(true, ''); }
+$bad = $answers; $bad[0]['revision']++;
+try { academyExamGrade($db, $E, $bad); aex(false, 'stale form accepted'); } catch (InvalidArgumentException $e) { aex(true, ''); }
+$bad = $answers; $bad[0]['answer'] = 'z';
+try { academyExamGrade($db, $E, $bad); aex(false, 'unknown option accepted'); } catch (InvalidArgumentException $e) { aex(true, ''); }
+try { academyExamGrade($db, $E, array_slice($answers, 1)); aex(false, 'partial form accepted'); } catch (InvalidArgumentException $e) { aex(true, ''); }
 $db->exec("UPDATE academy_items SET published_revision = NULL WHERE id = '{$E}'");
+try { academyExamBuild($db, $E); aex(false, 'draft fixed form exposed'); } catch (InvalidArgumentException $e) { aex(true, ''); }
+try { academyExamGrade($db, $E, $answers); aex(false, 'draft fixed form graded'); } catch (InvalidArgumentException $e) { aex(true, ''); }
 
 // Append-only.
 try { $db->exec('DELETE FROM academy_exam_forms'); aex(false, 'delete allowed'); } catch (PDOException $e) { aex(str_contains($e->getMessage(), 'append-only'), 'exam forms are append-only'); }
@@ -246,4 +263,22 @@ $kk = [[$n, "{$eid}-Q01 | ADV-PUR-01 | O1"], [$n, 'المفتاح المقترح
 [$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
 aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'b' && $ff['questions'][0]['prompt']['ar'] === 'سؤال؟', 'proposed key and lesson header ' . json_encode($ee));
 aex(academyExamBi('375 U / 375 U') === ['ar' => '375 U', 'en' => '375 U'], 'hypothetical unit preserved');
+// Explicit bilingual numeric and Quran quotation forms, with invariant fraction choices.
+aex(academyExamBi('17 / Seventeen') === ['ar' => '17', 'en' => 'Seventeen'], 'numeric Arabic side retained');
+aex(academyExamBi('ما الحكم في الفيل؟ / What is the rule in ٱلْفِيلِ?') === ['ar' => 'ما الحكم في الفيل؟', 'en' => 'What is the rule in ٱلْفِيلِ?'], 'Arabic quotation retained on English side');
+aex(academyExamBi('2.5% (1/40)') === ['ar' => '2.5% (1/40)', 'en' => '2.5% (1/40)'], 'invariant fraction choice');
+$eid = 'INT-ZAK-EXAM';
+$pp = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, "{$eid}-Q01"],
+    [$n, 'كم؟ / How much?'], [$n, 'O01  25% (1/4)'], [$n, 'O02  2.5% (1/40)'], [$n, 'O03  600'], [$n, 'نهاية ورقة الأسئلة | End of paper']];
+$kk = [[$n, "{$eid}-Q01"], [$n, 'lesson_id=INT-ZAK-01; origin=INT-ZAK-01-Q01'], [$n, 'answer_key=O02; source_key=O02']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'O02', 'numeric code choices and paper footer ' . json_encode($ee));
+aex($ff['questions'][0]['options'][1]['text']['en'] === '2.5% (1/40)', 'numeric choice preserved');
+// The same malformed line boundary occurs in both paper and key; no new translation is supplied.
+$eid = 'INT-HAD-EXAM';
+$pp = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, '1. A وB يلتقيان؟'], [$n, 'A. and B converge? A جواب / Answer'], [$n, 'B. بديل / Alternative']];
+$kk = [[$n, "{$eid}-Q01 | INT-HAD-01 | O1"], [$n, 'A وB يلتقيان؟'], [$n, 'A — and B converge? A جواب / Answer'], [$n, 'B — بديل / Alternative'], [$n, 'answer_key=A; source_key=A']];
+[$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
+aex($ee === [] && $ff['questions'][0]['prompt']['en'] === 'A and B converge?', 'wrapped bilingual prompt ' . json_encode($ee));
+aex($ff['questions'][0]['options'][0]['text']['en'] === 'Answer' && $ff['keys']["{$eid}-Q01"]['answer'] === 'a', 'wrapped option and key unchanged');
 echo "Academy exam tests passed\n";
