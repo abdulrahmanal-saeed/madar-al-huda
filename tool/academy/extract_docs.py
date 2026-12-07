@@ -335,8 +335,14 @@ def _parse_flashcards_language_labels(lines, lesson_id):
                 problems.append(f"{cur}: duplicate {side} {lang}")
             cards[cur][side][lang] = m[3]
             continue
-        if re.match(r"^(?:Evidence:\s*)?E\d{2}\b", text):
-            refs = [f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", text)]
+        if re.match(r"^(?:Evidence\s*:?\s+|Evidence:\s*)?E\d{2}\b", text, re.I):
+            def expand(r):
+                first, last = int(r[1]), int(r[2])
+                return "/".join(f"E{n:02}" for n in range(first, last + 1)) if first <= last else r[0]
+            expanded = re.sub(r"\bE(\d{2})\s*[–—-]\s*E(\d{2})\b", expand, text)
+            if re.search(r"\bE\d{2}\s*[–—-]\s*E\d{2}\b", expanded):
+                problems.append(f"{cur}: invalid evidence range")
+            refs = [f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", expanded)]
             cards[cur]["evidence"] = list(dict.fromkeys(cards[cur]["evidence"] + refs))
             cards[cur]["locator"] = text
             continue
