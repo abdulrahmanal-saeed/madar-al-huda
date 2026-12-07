@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+// Backups go to a temporary folder, never into the repository.
+define('ACADEMY_BACKUP_DIR', sys_get_temp_dir() . '/acbk-' . bin2hex(random_bytes(4)));
 require __DIR__ . '/../admin/content.php';
 require __DIR__ . '/../admin/manage.php';
 require __DIR__ . '/../admin/governance.php';
@@ -16,7 +18,8 @@ function acaRejects(callable $f, string $c): void
     try { $f(); } catch (InvalidArgumentException | RuntimeException $e) { aca(str_contains($e->getMessage(), $c), 'wrong reason: ' . $e->getMessage()); return; }
     throw new RuntimeException('FAILED: expected rejection ' . $c);
 }
-$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+// A file database, as in production: the pre-import backup snapshots it from a second connection.
+$db = new PDO('sqlite:' . sys_get_temp_dir() . '/acadm-' . bin2hex(random_bytes(4)) . '.sqlite3', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('CREATE TABLE library (id INTEGER PRIMARY KEY, draft TEXT NOT NULL, revision INTEGER NOT NULL, published TEXT)');
 $db->prepare('INSERT INTO library VALUES (1, ?, 1, NULL)')->execute([json_encode(['app' => ['features' => ['academy' => false]]])]);
 academyMigrate($db);
