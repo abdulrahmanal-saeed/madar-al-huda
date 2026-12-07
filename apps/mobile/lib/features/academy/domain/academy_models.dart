@@ -142,17 +142,21 @@ final class AcademyMedia {
     required this.language,
     required this.isVideo,
     required this.bytes,
+    this.isSubtitle = false,
     this.sha256,
     this.durationSeconds,
   });
 
   static final _slot = RegExp(
-    r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4)$',
+    r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4|vtt)$',
   );
 
   final String id;
   final String language;
   final bool isVideo;
+
+  /// WebVTT subtitles of the lesson's video in [language].
+  final bool isSubtitle;
   final int bytes;
   final String? sha256;
   final int? durationSeconds;
@@ -162,13 +166,19 @@ final class AcademyMedia {
     final id = raw['id'], bytes = raw['bytes'], type = raw['type'];
     final match = id is String ? _slot.firstMatch(id) : null;
     if (match == null || bytes is! int || bytes < 1) return null;
-    final video = match.group(4) == 'mp4';
-    if (type != (video ? 'video' : 'audio')) return null;
+    final ext = match.group(4);
+    final expected = switch (ext) {
+      'mp4' => 'video',
+      'vtt' => 'subtitle',
+      _ => 'audio',
+    };
+    if (type != expected) return null;
     final duration = raw['durationSeconds'];
     return AcademyMedia(
       id: id as String,
       language: match.group(3)!.toLowerCase(),
-      isVideo: video,
+      isVideo: ext == 'mp4',
+      isSubtitle: ext == 'vtt',
       bytes: bytes,
       sha256: raw['sha256'] is String ? raw['sha256'] as String : null,
       durationSeconds: duration is int && duration > 0 ? duration : null,
@@ -620,10 +630,22 @@ final class AcademyActivity {
     required this.categories,
     required this.key,
     required this.feedback,
+    this.title,
+    this.objective,
+    this.isPrivate = false,
+    this.strings = const {},
   });
   final String id;
   final int revision;
   final String type;
+  final AcademyText? title;
+  final AcademyText? objective;
+
+  /// A reflection: what the learner writes stays on the screen only.
+  final bool isPrivate;
+
+  /// Button and completion wording from the source (check, retry, complete).
+  final Map<String, AcademyText> strings;
   final AcademyText? instructions;
   final List<AcademyOption> items;
   final List<AcademyOption> categories;
@@ -680,6 +702,14 @@ final class AcademyActivity {
       categories: options(raw['categories']),
       key: key,
       feedback: feedback,
+      title: AcademyText.parse(raw['title']),
+      objective: AcademyText.parse(raw['objective']),
+      isPrivate: raw['private'] == true || raw['type'] == 'reflection',
+      strings: {
+        if (raw['strings'] case final Map<Object?, Object?> strings)
+          for (final e in strings.entries)
+            if (e.key case final String name) name: ?AcademyText.parse(e.value),
+      },
     );
   }
 }

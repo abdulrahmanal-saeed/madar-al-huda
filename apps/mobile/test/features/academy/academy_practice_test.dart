@@ -81,6 +81,65 @@ Map<String, Object?> _lesson(String id) => {
       ],
       'key': <String, Object?>{},
     },
+    {
+      'id': '$id-A03',
+      'revision': 1,
+      'type': 'ordering',
+      'instructions': {'ar': 'رتب', 'en': 'Put in order'},
+      'items': [
+        {
+          'id': 'S1',
+          'text': {'ar': 'أول', 'en': 'First step'},
+        },
+        {
+          'id': 'S2',
+          'text': {'ar': 'ثان', 'en': 'Second step'},
+        },
+        {
+          'id': 'S3',
+          'text': {'ar': 'ثالث', 'en': 'Third step'},
+        },
+      ],
+      'key': {
+        'S1': ['P1'],
+        'S2': ['P2'],
+        'S3': ['P3'],
+      },
+    },
+    {
+      'id': '$id-A04',
+      'revision': 1,
+      'type': 'classification',
+      'title': {'ar': 'صنّف', 'en': 'Sort the statements'},
+      'instructions': {'ar': 'صنف', 'en': 'Drag each one to its group'},
+      'items': [
+        {
+          'id': 'I1',
+          'text': {'ar': 'عبارة ١', 'en': 'Statement one'},
+        },
+        {
+          'id': 'I2',
+          'text': {'ar': 'عبارة ٢', 'en': 'Statement two'},
+        },
+      ],
+      'categories': [
+        {
+          'id': 'C1',
+          'text': {'ar': 'فئة ١', 'en': 'Group one'},
+        },
+        {
+          'id': 'C2',
+          'text': {'ar': 'فئة ٢', 'en': 'Group two'},
+        },
+      ],
+      'key': {
+        'I1': ['C1'],
+        'I2': ['C2'],
+      },
+      'strings': {
+        'complete': {'ar': 'أحسنت', 'en': 'All sorted'},
+      },
+    },
   ],
 };
 
@@ -199,6 +258,81 @@ void main() {
         () => store.activityResults('FND-AQD-01'),
       );
       expect(saved!['FND-AQD-01-A02'], 'done');
+    });
+  });
+
+  group('activity interactions', () {
+    testWidgets('items can be dragged onto their group', (tester) async {
+      await open(tester, '/academy/lesson/FND-AQD-01');
+      const a = 'FND-AQD-01-A04';
+      expect(find.text('Sort the statements'), findsOneWidget);
+      for (final (item, group) in [('I1', 'C1'), ('I2', 'C2')]) {
+        final chip = find.byKey(AcademyActivityCard.dragKey(a, item));
+        final target = find.byKey(AcademyActivityCard.dropKey(a, group));
+        await tester.ensureVisible(chip);
+        await tester.pumpAndSettle();
+        final from = tester.getCenter(chip);
+        final gesture = await tester.startGesture(from);
+        await tester.pump(const Duration(milliseconds: 50));
+        await gesture.moveTo(tester.getCenter(target));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(AcademyActivityCard.dragKey(a, 'I1')), findsNothing);
+      final check = find.byKey(AcademyActivityCard.checkKey(a));
+      await tester.ensureVisible(check);
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      expect(find.text('All sorted'), findsOneWidget);
+      final saved = await tester.runAsync(
+        () => store.activityResults('FND-AQD-01'),
+      );
+      expect(saved!['FND-AQD-01-A04'], '2/2');
+    });
+
+    testWidgets('an ordering is put right with the arrow buttons', (
+      tester,
+    ) async {
+      await open(tester, '/academy/lesson/FND-AQD-01');
+      const a = 'FND-AQD-01-A03';
+      // Starts rotated (S2, S3, S1): never already solved.
+      final check = find.byKey(AcademyActivityCard.checkKey(a));
+      await tester.ensureVisible(check);
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      expect(find.text('0 of 3 correct'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        final up = find.byKey(AcademyActivityCard.upKey(a, 'S1'));
+        await tester.ensureVisible(up);
+        await tester.tap(up);
+        await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(check);
+      await tester.tap(check);
+      await tester.pumpAndSettle();
+      expect(find.text('3 of 3 correct'), findsOneWidget);
+    });
+
+    testWidgets('a reflection says it stays private and keeps no text', (
+      tester,
+    ) async {
+      await open(tester, '/academy/lesson/FND-AQD-01');
+      const a = 'FND-AQD-01-A02';
+      final field = find.byKey(AcademyActivityCard.textKey(a));
+      await tester.ensureVisible(field);
+      expect(find.textContaining('not saved or sent'), findsOneWidget);
+      await tester.enterText(field, 'my own private words');
+      final done = find.byKey(AcademyActivityCard.checkKey(a));
+      await tester.ensureVisible(done);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      final saved = await tester.runAsync(
+        () => store.activityResults('FND-AQD-01'),
+      );
+      expect(saved!['FND-AQD-01-A02'], 'done');
+      final exported = await tester.runAsync(store.exportJson);
+      expect(exported, isNot(contains('my own private words')));
     });
   });
 

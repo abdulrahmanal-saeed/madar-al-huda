@@ -15,8 +15,9 @@ import 'academy_labels.dart';
 
 /// Audio and video of one lesson: play (from the saved copy when there is
 /// one), save for offline and remove the saved copy. The learner's language
-/// comes first. Files are size-checked by [LearningFiles]; nothing is saved
-/// unless the learner asks.
+/// comes first. A video plays with the subtitles of its language when the
+/// lesson has them, and saving a video saves its subtitles too. Files are
+/// size-checked by [LearningFiles]; nothing is saved unless the learner asks.
 class AcademyMediaPanel extends ConsumerStatefulWidget {
   const AcademyMediaPanel({
     required this.lessonId,
@@ -47,9 +48,18 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
     () => LessonMedia(
       item.id,
       item.bytes,
-      item.isVideo ? LessonFormat.video : LessonFormat.audio,
+      item.isVideo || item.isSubtitle ? LessonFormat.video : LessonFormat.audio,
     ),
   );
+
+  /// The subtitles that go with a video: same lesson and language.
+  AcademyMedia? _subtitlesFor(AcademyMedia video) {
+    if (!video.isVideo) return null;
+    for (final m in widget.media) {
+      if (m.isSubtitle && m.language == video.language) return m;
+    }
+    return null;
+  }
 
   void _say(String message) {
     if (!mounted) return;
@@ -74,6 +84,10 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
                 LessonEpisode(1, {LessonFormat.video: media}),
               ],
               files: files,
+              captions: switch (_subtitlesFor(item)) {
+                final subtitles? => _media(subtitles),
+                null => null,
+              },
             ),
           ),
         );
@@ -99,10 +113,19 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
     final media = _media(item);
     setState(() => _busy.add(item.id));
     try {
+      final subtitles = _subtitlesFor(item);
       if (saved) {
         await files.remove(media);
+        if (subtitles != null) await files.remove(_media(subtitles));
       } else {
         await files.download(media);
+        if (subtitles != null) {
+          try {
+            await files.download(_media(subtitles));
+          } on Object {
+            // The video is saved; its subtitles are read online next time.
+          }
+        }
       }
       ref.invalidate(lessonSavedProvider(media));
       ref.invalidate(downloadUsageProvider);
@@ -117,12 +140,15 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final language = l10n.localeName;
-    final items = [...widget.media]
-      ..sort((a, b) {
-        int rank(AcademyMedia m) =>
-            (m.language == language ? 0 : 2) + (m.isVideo ? 1 : 0);
-        return rank(a).compareTo(rank(b));
-      });
+    final items =
+        [
+          for (final m in widget.media)
+            if (!m.isSubtitle) m,
+        ]..sort((a, b) {
+          int rank(AcademyMedia m) =>
+              (m.language == language ? 0 : 2) + (m.isVideo ? 1 : 0);
+          return rank(a).compareTo(rank(b));
+        });
     if (items.isEmpty) return const SizedBox.shrink();
     final format = decimalFormat(language);
     return Card(
@@ -166,7 +192,8 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
         Expanded(
           child: Text(
             '${item.isVideo ? l10n.academyMediaVideo : l10n.academyMediaAudio}'
-            ' • ${academyLanguageName(l10n, item.language)} • $size',
+            ' • ${academyLanguageName(l10n, item.language)} • $size'
+            '${_subtitlesFor(item) != null ? ' • ${l10n.academyMediaSubtitles}' : ''}',
           ),
         ),
         IconButton(

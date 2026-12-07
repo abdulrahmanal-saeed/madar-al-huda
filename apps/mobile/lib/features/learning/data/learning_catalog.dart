@@ -15,6 +15,11 @@ class LessonMedia {
   final String fileName;
   final int bytes;
   final LessonFormat format;
+
+  /// The content type expected from the server: WebVTT for a subtitle file
+  /// (kept with its video, same format), otherwise the format's own.
+  String get mimeType =>
+      fileName.endsWith('.vtt') ? 'text/vtt' : format.mimeType;
 }
 
 typedef LocalizedText = ({String ar, String en});

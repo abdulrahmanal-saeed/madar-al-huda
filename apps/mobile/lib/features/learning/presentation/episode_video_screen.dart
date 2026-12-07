@@ -18,12 +18,16 @@ class EpisodeVideoScreen extends StatefulWidget {
     required this.title,
     required this.queue,
     required this.files,
+    this.captions,
     super.key,
   });
 
   final String title;
   final List<LessonEpisode> queue;
   final LearningFiles files;
+
+  /// WebVTT subtitles shown over the first video of [queue], if any.
+  final LessonMedia? captions;
 
   @override
   State<EpisodeVideoScreen> createState() => _EpisodeVideoScreenState();
@@ -76,6 +80,17 @@ class _EpisodeVideoScreenState extends State<EpisodeVideoScreen> {
           : VideoPlayerController.networkUrl(uri, videoPlayerOptions: options);
       _controller = player;
       await player.initialize().timeout(const Duration(seconds: 25));
+      final captions = widget.captions;
+      if (captions != null && index == 0) {
+        try {
+          final text = await widget.files.readText(captions);
+          await player.setClosedCaptionFile(
+            Future.value(WebVTTCaptionFile(text)),
+          );
+        } on Object {
+          // The video plays without subtitles when they cannot be read.
+        }
+      }
       if (_speed != 1) await player.setPlaybackSpeed(_speed);
       if (!mounted) return;
       player.addListener(_onVideoChanged);
@@ -340,6 +355,13 @@ class _VideoSurfaceState extends State<VideoSurface> {
                   _visible ? setState(() => _visible = false) : _show(),
               onDoubleTap: _toggle,
               child: VideoPlayer(controller),
+            ),
+            IgnorePointer(
+              child: ValueListenableBuilder<VideoPlayerValue>(
+                valueListenable: controller,
+                builder: (context, value, _) =>
+                    ClosedCaption(text: value.caption.text),
+              ),
             ),
             IgnorePointer(
               ignoring: !_visible,

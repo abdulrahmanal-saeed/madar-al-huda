@@ -16,3 +16,15 @@ Registered with the [feature template](../seo-geo/FEATURE_TEMPLATE.md) as AGENTS
 | Sitemap eligibility | None. No `SitemapProvider`. |
 | Switch | Owner-only «تشغيل الأكاديمية» in app settings → feed `app.features.academy` (true only), audited. Off by default. |
 | Evidence | `apps/mobile/test/features/academy/`, `hosting/tests/academy_*_test.php`. Eligible and forbidden states are tested for each slice as it lands; see the [tracker](IMPLEMENTATION_TRACKER.md). |
+
+## Drive import, media versions, error report and exams (production import fixes)
+| Item | Decision |
+|---|---|
+| Access | **Private**: the «الاستيراد من Drive» tab, error-report downloads and the MCP tools are dashboard/agent only (session + role, or an MCP key). No public adapter, route or sitemap membership. |
+| SEO / GEO | Not classified; nothing indexable. |
+| AR / EN | Dashboard labels are Arabic; components are tracked per language; a lesson missing one language is «ناقص». |
+| Structured data | None. |
+| Source attribution | Evidence entries are stored verbatim with their source lines and rights notes; declared and extracted ids are compared. |
+| Publication / withdrawal | Unchanged: imports, media choices, exams and grants only write drafts; publication stays the human review flow. Subtitle and media files are served only while their lesson is published. |
+| Privacy | Reflection answers stay on the device (only "done" is stored). Exam keys stay server-side and are never returned by any tool or feed. Reviewer notes are admin-only. |
+| Sitemap | None. |
