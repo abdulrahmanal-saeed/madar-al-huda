@@ -43,6 +43,8 @@ dependencies:
   # P05H-03 offline hadith store: the platform's SQLite (FTS4), no bundled
   # native library. Already in the graph transitively at this version.
   sqflite: 2.4.6
+  # Academy certificates: hand the locally built PDF to the system share sheet.
+  share_plus: 13.3.1
 
 dev_dependencies:
   flutter_test:

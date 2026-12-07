@@ -3067,4 +3067,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyCancel => 'إلغاء';
+
+  @override
+  String get academyShareCertificate => 'مشاركة أو حفظ PDF';
+
+  @override
+  String get academyShareFailed => 'تعذّرت مشاركة الشهادة على هذا الجهاز.';
 }

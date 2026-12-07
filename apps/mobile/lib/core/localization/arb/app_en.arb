@@ -2290,5 +2290,9 @@
   "academyCertificateLocalNote": "Issued on this device. It is a self-study record, not an ijazah, not accredited and not a fatwa, and it cannot be verified centrally.",
   "@academyCertificateLocalNote": {"description": "Shown with every certificate."},
   "academyCancel": "Cancel",
-  "@academyCancel": {"description": "Dialog button."}
+  "@academyCancel": {"description": "Dialog button."},
+  "academyShareCertificate": "Share or save PDF",
+  "@academyShareCertificate": {"description": "Button on an issued certificate."},
+  "academyShareFailed": "Could not share the certificate on this device.",
+  "@academyShareFailed": {"description": "Share sheet unavailable."}
 }

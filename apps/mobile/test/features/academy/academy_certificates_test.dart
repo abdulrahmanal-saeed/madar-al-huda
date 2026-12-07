@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/features/academy/data/academy_overview.dart';
 import 'package:madar_al_huda/features/academy/data/academy_user_store.dart';
 import 'package:madar_al_huda/features/academy/data/certificate_renderer.dart';
+import 'package:madar_al_huda/features/academy/data/certificate_sharer.dart';
 import 'package:madar_al_huda/features/academy/data/pdf_image_page.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_models.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_progress.dart';
@@ -56,6 +57,19 @@ final catalog = AcademyCatalog.fromFeed({
     },
   },
 });
+
+class _FakeSharer implements CertificateSharer {
+  Uint8List? pdf;
+  String? fileName;
+  CertificateShareResult result = CertificateShareResult.shared;
+
+  @override
+  Future<CertificateShareResult> share(Uint8List pdf, String fileName) async {
+    this.pdf = pdf;
+    this.fileName = fileName;
+    return result;
+  }
+}
 
 void main() {
   group('statistics and achievements', () {
@@ -297,6 +311,73 @@ void main() {
     test('a failed exam offers nothing', () async {
       await passExam('FND-FINAL', 60, 80, 64);
       expect((await loadAcademyOverview(store, catalog)).offers, isEmpty);
+    });
+
+    testWidgets('sharing hands a real PDF to the sharer, or says it failed', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await store.recordAttempt(
+          AcademyAttempt(
+            kind: 'exam',
+            assessmentId: 'FND-FINAL',
+            assessmentRevision: 1,
+            score: 70,
+            total: 80,
+            passMark: 64,
+            passed: true,
+            answers: const {},
+            takenAt: DateTime.utc(2026, 12, 7),
+          ),
+        );
+        await issueCertificate(
+          store,
+          certificateOffers({'FND-FINAL': passed()}).single,
+          id: 'MAH-AAAA-BBBB-CCCC',
+          now: DateTime.utc(2026, 12, 8),
+        );
+      });
+      final sharer = _FakeSharer();
+      await pumpMadarApp(
+        tester,
+        initialLocation: '/academy/progress',
+        managedLibrary: {
+          'app': {
+            'features': {'academy': true},
+          },
+        },
+        academyCatalog: catalog,
+        academyStore: store,
+        additionalOverrides: [
+          certificateSharerProvider.overrideWithValue(sharer),
+        ],
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(AcademyProgressScreen.shareKey));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      expect(sharer.fileName, 'Madar-Al-Huda-MAH-AAAA-BBBB-CCCC.pdf');
+      expect(latin1.decode(sharer.pdf!.sublist(0, 5)), '%PDF-');
+      expect(
+        find.text('Could not share the certificate on this device.'),
+        findsNothing,
+      );
+
+      sharer.result = CertificateShareResult.unavailable;
+      await tester.tap(find.byKey(AcademyProgressScreen.shareKey));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)),
+      );
+      await tester.pump();
+      expect(
+        find.text('Could not share the certificate on this device.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the progress screen lets the learner issue it', (

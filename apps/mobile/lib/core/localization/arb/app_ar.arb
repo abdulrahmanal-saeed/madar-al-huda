@@ -888,5 +888,7 @@
   "academyCertificateNameLabel": "الاسم على الشهادة (اختياري)",
   "academyCertificateIssuedOn": "صدرت في {date}",
   "academyCertificateLocalNote": "صدرت على هذا الجهاز. هي سجل دراسة ذاتية، وليست إجازة ولا شهادة معتمدة ولا فتوى، ولا يمكن التحقق منها مركزيًا.",
-  "academyCancel": "إلغاء"
+  "academyCancel": "إلغاء",
+  "academyShareCertificate": "مشاركة أو حفظ PDF",
+  "academyShareFailed": "تعذّرت مشاركة الشهادة على هذا الجهاز."
 }

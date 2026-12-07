@@ -12,6 +12,7 @@ import '../data/academy_data.dart';
 import '../data/academy_overview.dart';
 import '../data/academy_user_store.dart';
 import '../data/certificate_renderer.dart';
+import '../data/certificate_sharer.dart';
 import '../domain/academy_progress.dart';
 import 'academy_labels.dart';
 
@@ -46,6 +47,7 @@ class AcademyProgressScreen extends ConsumerWidget {
   const AcademyProgressScreen({super.key});
 
   static const Key issueKey = ValueKey('academy-issue');
+  static const Key shareKey = ValueKey('academy-share');
 
   Future<void> _issue(
     BuildContext context,
@@ -195,16 +197,29 @@ class AcademyBreakdownList extends StatelessWidget {
   }
 }
 
-class _IssuedTile extends StatefulWidget {
+class _IssuedTile extends ConsumerStatefulWidget {
   const _IssuedTile({required this.record});
   final AcademyCertificateRecord record;
 
   @override
-  State<_IssuedTile> createState() => _IssuedTileState();
+  ConsumerState<_IssuedTile> createState() => _IssuedTileState();
 }
 
-class _IssuedTileState extends State<_IssuedTile> {
+class _IssuedTileState extends ConsumerState<_IssuedTile> {
   Future<ui.Image>? _image;
+
+  Future<void> _share(BuildContext context) async {
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final record = widget.record;
+    final pdf = await certificatePdf(certificateContentFor(record));
+    final result = await ref
+        .read(certificateSharerProvider)
+        .share(pdf, certificateFileName(record.id));
+    if (result == CertificateShareResult.unavailable) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.academyShareFailed)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +240,15 @@ class _IssuedTileState extends State<_IssuedTile> {
             () => _image = _image == null
                 ? renderCertificateImage(content)
                 : null,
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: AcademyProgressScreen.shareKey,
+            onPressed: () => unawaited(_share(context)),
+            icon: const Icon(Icons.ios_share),
+            label: Text(l10n.academyShareCertificate),
           ),
         ),
         if (_image != null)

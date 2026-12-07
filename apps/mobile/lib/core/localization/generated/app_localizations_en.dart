@@ -3087,4 +3087,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyCancel => 'Cancel';
+
+  @override
+  String get academyShareCertificate => 'Share or save PDF';
+
+  @override
+  String get academyShareFailed =>
+      'Could not share the certificate on this device.';
 }

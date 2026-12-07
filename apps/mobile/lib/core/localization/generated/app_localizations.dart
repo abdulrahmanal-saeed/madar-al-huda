@@ -5365,6 +5365,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel'**
   String get academyCancel;
+
+  /// Button on an issued certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Share or save PDF'**
+  String get academyShareCertificate;
+
+  /// Share sheet unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the certificate on this device.'**
+  String get academyShareFailed;
 }
 
 class _AppLocalizationsDelegate
