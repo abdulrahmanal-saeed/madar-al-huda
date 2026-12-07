@@ -300,6 +300,12 @@ void main() {
       expect(academyActivityMode(short), AcademyActivityMode.write);
       final reflection = AcademyActivity.parse(_raw(type: 'reflection'))!;
       expect(reflection.isPrivate, isTrue);
+      expect(reflection.trackCompletion, isTrue);
+      final untracked = AcademyActivity.parse({
+        ..._raw(type: 'reflection'),
+        'trackCompletion': false,
+      })!;
+      expect(untracked.trackCompletion, isFalse);
       expect(academyActivityMode(reflection), AcademyActivityMode.reflect);
       final flagged = AcademyActivity.parse({
         ..._raw(type: 'classification'),

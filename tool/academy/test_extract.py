@@ -865,5 +865,56 @@ class ScenarioClassificationRegression(unittest.TestCase):
         self.assertTrue(x.parse_activity(bad, l)[2])
 
 
+def keyed_matching_doc():
+    l = "INT-SAL-15"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | طابق | Match"),
+               (n, "lesson_id=" + l + "؛ type=matching؛ draft"),
+               (n, "طابق الحالة. Match each case."),
+               (n, "A = أول / First؛ B = ثان / Second."),
+               (n, l + "-A01-I01 | C01 | O1"), (n, "حالة أولى."), (n, "First case."),
+               (n, "key=A; evidence=E01,E02"),
+               (n, "صحيح: صواب. Correct: Right. عند الخطأ: راجع. Retry: Review."),
+               (n, "مفتاح المطابقة: I01=A؛ لا بدائل."))
+
+
+def private_plan_doc():
+    l = "INT-SAL-14"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | خطة | Plan"),
+               (n, "lesson_id=" + l + "؛ activity_type=open_task؛ draft"),
+               (n, "التعليمات: اختر نموذجًا. Choose a model."),
+               (n, "فرضيات: حالة خيالية. Fictional case."),
+               (n, "الخيارات المرجعية: F01 مثال E01؛ F02 مثال E02."),
+               (n, "C01 | I01 | O1/O3 — مثال. Example."),
+               (n, "نموذج: جواب. Model: Answer. F01. تلميح: راجع. Hint: Review."),
+               (n, "قالب الجدول الخاص | Private plan template"),
+               (n, "اليوم الافتراضي / Fictional day | وقت الصلاة / Prayer window."),
+               (n, "معايير مراجعة ذاتية: مثال. Self-review: Example."),
+               (n, "تغذية راجعة: راجع. If the choice matches, revise. البدائل الصحيحة: أي خطة. Completion mode: optional. No automated grading, no tracking."))
+
+
+class MatchingPrivatePlanRegression(unittest.TestCase):
+    def test_explicit_aggregate_matching(self):
+        rows = x.doc_lines(keyed_matching_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-15")
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["key"], {"I01": ["A"]})
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+        self.assertEqual(a["itemEvidence"]["I01"], ["INT-SAL-15-E01", "INT-SAL-15-E02"])
+        self.assertTrue(x.parse_activity([(s, t.replace("I01=A", "I01=B")) for s, t in rows], "INT-SAL-15")[2])
+
+    def test_private_plan_never_graded_or_tracked(self):
+        rows = x.doc_lines(private_plan_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-14")
+        self.assertEqual((un, problems), ([], []))
+        self.assertTrue(a["private"])
+        self.assertFalse(a["trackCompletion"])
+        self.assertEqual(a["key"], {})
+        self.assertIn("Hint: Review.", a["feedback"]["I01"]["correct"]["en"])
+        self.assertIn("F01", a["instructions"]["en"])
+        self.assertTrue(x.parse_activity([(s, t.replace("no tracking", "tracking")) for s, t in rows], "INT-SAL-14")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
