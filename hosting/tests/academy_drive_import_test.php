@@ -5,7 +5,7 @@ require_once __DIR__ . '/../admin/academy-drive-import.php';
 
 /* Drive -> drafts: import jobs, change detection by content, conflicts, resume, retry. Fake Drive, synthetic text. */
 function adi(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }
-$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$db = new PDO('sqlite:' . sys_get_temp_dir() . '/acdb-' . bin2hex(random_bytes(4)) . '.sqlite3', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 academyMigrate($db);
 $noSleep = static function (float $s): void {};
 
@@ -186,9 +186,11 @@ $dry = academyDriveImportStart($db, 'user:1', ['mode' => 'all', 'dryRun' => true
 adi(count(academyBackupList()) === $before, 'a dry run takes no snapshot');
 for ($i = 0; $i < 8; $i++) academyBackupBeforeImport($db, 'x');
 adi(count(academyBackupList()) === ACADEMY_BACKUP_KEEP, 'only the newest snapshots are kept');
-$db->beginTransaction(); // a snapshot cannot be taken inside a transaction, so this stands for any failure
+rename(ACADEMY_BACKUP_DIR, ACADEMY_BACKUP_DIR . '.away'); // the folder is gone (a plain file in its place): no snapshot can be taken
+file_put_contents(ACADEMY_BACKUP_DIR, 'x');
 $refused = false;
 try { academyDriveImportStart($db, 'user:1', ['mode' => 'all']); } catch (RuntimeException $e) { $refused = str_contains($e->getMessage(), 'import was not started'); }
-$db->rollBack();
+unlink(ACADEMY_BACKUP_DIR);
+rename(ACADEMY_BACKUP_DIR . '.away', ACADEMY_BACKUP_DIR);
 adi($refused, 'when no snapshot can be taken the import does not start');
 echo "Academy drive import tests passed\n";

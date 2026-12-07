@@ -9,7 +9,7 @@ require __DIR__ . '/../admin/storage.php';
 
 /* Drive MCP tools: scan, inventory, extract, dry-run preview, token-bound commit, job control. Fake Drive, synthetic text. */
 function adi(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }
-$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$db = new PDO('sqlite:' . sys_get_temp_dir() . '/acdb-' . bin2hex(random_bytes(4)) . '.sqlite3', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 academyMigrate($db);
 $noSleep = static function (float $s): void {};
 
