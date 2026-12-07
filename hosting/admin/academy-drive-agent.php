@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/academy-drive-import.php';
+require_once __DIR__ . '/academy-grants.php';
 require_once __DIR__ . '/agent-limits.php';
 
 /*
@@ -61,9 +62,10 @@ function academyDriveAgentTools(): array
             'inputSchema' => $schema(['lessonId' => $lesson], ['lessonId']), 'annotations' => $read],
         ['name' => 'academy_drive_import_preview', 'description' => 'Start a DRY-RUN import job for a scope (nothing is saved): per lesson it records whether drafts would be created, updated or left unchanged, and what would be quarantined or refused. Continue with academy_drive_job_step until done; the finished job gives the confirmation token. Show the owner the result.',
             'inputSchema' => $schema($scope, []), 'annotations' => $write],
-        ['name' => 'academy_drive_import_commit', 'description' => 'Import exactly what a finished dry-run job previewed, as DRAFTS. Needs the preview job, its confirmation token (valid 15 minutes, only while the Drive inventory for those lessons is unchanged) and ownerConfirmed=true. Never approves or publishes anything.',
+        ['name' => 'academy_drive_import_commit', 'description' => 'Import exactly what a finished dry-run job previewed, as DRAFTS. Needs the preview job, its confirmation token (valid 15 minutes, only while the Drive inventory for those lessons is unchanged) and either ownerConfirmed=true or a grantId: an owner-created, revocable grant that covers the folders, levels, document kinds and size of the preview. Never approves or publishes anything.',
             'inputSchema' => $schema(['previewJob' => $jobId, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
-                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['previewJob', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]],
+                'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['previewJob', 'confirmation']), 'annotations' => $write],
     ];
 }
 
@@ -167,7 +169,8 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => true]);
                 return ['saved' => false, 'published' => false, 'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
             case 'academy_drive_import_commit':
-                if (($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+                $grantId = isset($args['grantId']) ? (string) $args['grantId'] : null;
+                if ($grantId === null && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation (or an owner grant) is required');
                 $preview = $loadJob($jobId = (string) $args['previewJob'], 'import');
                 if (empty($preview['scope']['dryRun']) || $preview['status'] !== 'done') throw new InvalidArgumentException('The preview job has not finished; keep stepping it, then commit');
                 if ($preview['actor'] !== $actor) throw new InvalidArgumentException('That preview belongs to another key');
@@ -175,10 +178,11 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 if ((int) ($preview['counts']['failed'] ?? 0) !== 0) throw new InvalidArgumentException('The preview had failed lessons; fix them or narrow the scope');
                 $expected = academyDriveAgentToken($db, $actor, $preview);
                 if (!hash_equals($expected, (string) $args['confirmation'])) throw new InvalidArgumentException('The preview is stale (the Drive inventory or the preview changed); preview again');
+                if ($grantId !== null) academyGrantAuthorise($db, $grantId, $keyId, $preview);
                 $scope = array_intersect_key($preview['scope'], array_flip(['lessons', 'prefix', 'mode', 'force']));
                 $drive = academyDriveAgentClient();
                 $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false]);
-                academyJobLog($db, $id, 'info', 'committed from preview ' . $jobId . ' with owner confirmation');
+                academyJobLog($db, $id, 'info', 'committed from preview ' . $jobId . ($grantId !== null ? ' under grant ' . $grantId : ' with owner confirmation'));
                 return ['saved' => true, 'published' => false, 'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
         }
     } catch (InvalidArgumentException | RuntimeException $error) {

@@ -29,12 +29,12 @@ foreach (['academy_import_preview', 'academy_import_commit'] as $a) {
     foreach ([$owner, $reviewer, $editor] as $u) aca(allowedAction($u, $a, 'academy'), "{$u['role']} may {$a}");
 }
 aca(allowedAction($reviewer, 'academy_review', 'academy') && !allowedAction($editor, 'academy_review', 'academy'), 'reviewers review, editors do not');
-foreach (['academy_publish', 'academy_withdraw'] as $a) {
+foreach (['academy_publish', 'academy_withdraw', 'academy_grant_create', 'academy_grant_revoke'] as $a) {
     aca(allowedAction($owner, $a, 'academy') && !allowedAction($reviewer, $a, 'academy') && !allowedAction($editor, $a, 'academy'), "only the owner may {$a}");
 }
 aca(!allowedAction($owner, 'academy_unknown', 'academy'), 'unknown academy actions refused for everyone');
 aca(canSee($editor, 'academy'), 'every role sees the page');
-foreach (['academy_publish', 'academy_withdraw', 'academy_review', 'academy_import_commit'] as $a) aca(isset(AUDIT_ACTIONS[$a]), "{$a} is audited with a label");
+foreach (['academy_publish', 'academy_withdraw', 'academy_review', 'academy_import_commit', 'academy_grant_create', 'academy_grant_revoke'] as $a) aca(isset(AUDIT_ACTIONS[$a]), "{$a} is audited with a label");
 
 // Import: preview, token, commit.
 $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 't', 'items' => [['kind' => 'lesson', 'body' => ['id' => 'FND-AQD-01',

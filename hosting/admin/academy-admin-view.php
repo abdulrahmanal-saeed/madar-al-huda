@@ -63,6 +63,31 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php endforeach; ?>
 </section>
 
+<?php if ($isOwner): $grants = academyGrantList($db, 20); ?>
+<section class="panel">
+  <h2>تفويضات الاستيراد من Drive (المالك)</h2>
+  <p>تفويض محدد يسمح لمفتاح MCP بالاستيراد كمسودات دون تأكيدك في كل مرة، داخل المجلدات والمستويات والأنواع والمدة التي تحددها فقط. لا يعتمد ولا ينشر ولا يحذف، ولا يكتب فوق تعديلات بشرية، ويُلغى فورًا.</p>
+  <?php foreach ($grants as $g): ?>
+    <div class="row"><span><strong><?= e($g['label']) ?></strong> <bdi><?= e($g['id']) ?></bdi> — <?= e(implode('/', $g['levels'])) ?> — <?= e(implode('/', $g['kinds'])) ?> — حتى <?= e(gmdate('Y-m-d', (int) $g['expires_at'])) ?> — استُخدم <?= e($g['uses']) ?></span>
+      <span><span class="badge <?= $g['state'] === 'active' ? 'published' : 'warn' ?>"><?= e(['active' => 'ساري', 'expired' => 'منتهٍ', 'revoked' => 'ملغى'][$g['state']]) ?></span>
+      <?php if ($g['state'] === 'active'): ?><form method="post" style="display:inline"><?php controls('academy_grant_revoke'); ?><input type="hidden" name="grant_id" value="<?= e($g['id']) ?>"><button class="quiet">إلغاء فوري</button></form><?php endif; ?></span></div>
+  <?php endforeach; ?>
+  <form method="post">
+    <?php controls('academy_grant_create'); ?>
+    <label>الاسم <input name="label" required minlength="3" maxlength="120"></label>
+    <label>معرّفات مجلدات Drive (مفصولة بمسافة) <input name="folders" required></label>
+    <fieldset><legend>المستويات</legend><?php foreach (ACADEMY_LEVELS as $code => $n): ?><label><input type="checkbox" name="level_<?= e($code) ?>" value="yes"> <?= e($code) ?></label> <?php endforeach; ?></fieldset>
+    <fieldset><legend>أنواع المستندات</legend><?php foreach (ACADEMY_GRANT_KINDS as $kindName => $parts): ?><label><input type="checkbox" name="kind_<?= e($kindName) ?>" value="yes" checked> <?= e($kindName) ?></label> <?php endforeach; ?></fieldset>
+    <label><input type="checkbox" name="allow_create" value="yes" checked> إنشاء مسودات جديدة</label>
+    <label><input type="checkbox" name="allow_update" value="yes"> تحديث مسودات موجودة</label>
+    <label><input type="checkbox" name="allow_media" value="yes"> الوسائط (غير مفعّل بعد)</label>
+    <label>رقم مفتاح MCP (اتركه فارغًا لأي مفتاح) <input name="key_id" inputmode="numeric" pattern="[0-9]*"></label>
+    <label>أقصى عدد دروس في الاستيراد الواحد <input name="max_lessons" type="number" min="1" max="400" value="50"></label>
+    <label>المدة بالأيام (حتى 30) <input name="days" type="number" min="1" max="30" value="7"></label>
+    <button class="primary">إنشاء التفويض</button>
+  </form>
+</section>
+<?php endif; ?>
 <?php elseif ($tab === 'curriculum'): ?>
 <?php $tree = academyCurriculum($db); ?>
 <?php foreach (ACADEMY_LEVELS as $code => $planned): ?>

@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 4;
+const ACADEMY_SCHEMA_VERSION = 5;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -117,6 +117,19 @@ const ACADEMY_MIGRATIONS = [
             id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL,
             file_id TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
         "CREATE INDEX academy_import_log_job ON academy_import_log(job_id, id)",
+    ],
+    5 => [
+        // Scoped bulk-import grants (owner-created, revocable) and their append-only use log.
+        "CREATE TABLE academy_import_grants(
+            id TEXT PRIMARY KEY, label TEXT NOT NULL, key_id INTEGER, folders TEXT NOT NULL, levels TEXT NOT NULL, kinds TEXT NOT NULL,
+            allow_create INTEGER NOT NULL DEFAULT 1, allow_update INTEGER NOT NULL DEFAULT 0, allow_media INTEGER NOT NULL DEFAULT 0,
+            max_lessons INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT,
+            created_by TEXT NOT NULL, created_at INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE academy_grant_log(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, grant_id TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE TRIGGER academy_grant_log_no_update BEFORE UPDATE ON academy_grant_log BEGIN SELECT RAISE(ABORT, 'grant log is append-only'); END",
+        "CREATE TRIGGER academy_grant_log_no_delete BEFORE DELETE ON academy_grant_log BEGIN SELECT RAISE(ABORT, 'grant log is append-only'); END",
     ],
 ];
 

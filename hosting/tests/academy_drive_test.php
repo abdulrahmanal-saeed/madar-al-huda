@@ -6,7 +6,7 @@ require_once __DIR__ . '/../admin/academy-drive.php';
 function acd(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 academyMigrate($db);
-acd((int) $db->query('SELECT MAX(version) FROM academy_migrations')->fetchColumn() === 4, 'schema v4');
+acd((int) $db->query('SELECT MAX(version) FROM academy_migrations')->fetchColumn() === ACADEMY_SCHEMA_VERSION && ACADEMY_SCHEMA_VERSION >= 4 && (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'academy_drive_files'")->fetchColumn() === 1, 'schema has the drive tables');
 
 $root = 'ROOTFOLDER0001';
 $sub = 'SUBFOLDER00001';

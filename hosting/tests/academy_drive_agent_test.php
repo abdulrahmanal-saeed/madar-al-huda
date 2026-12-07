@@ -126,7 +126,7 @@ $jv = $call('academy_drive_job', ['jobId' => $pid]);
 adi(count($jv['lessons']) === 2 && $jv['log'] !== [], 'job view has lessons and log');
 
 // commit: all the guards.
-adaReject(fn() => $call('academy_drive_import_commit', ['previewJob' => $pid, 'confirmation' => $token]), 'Unexpected or missing');
+adaReject(fn() => $call('academy_drive_import_commit', ['previewJob' => $pid, 'confirmation' => $token]), 'owner confirmation');
 adaReject(fn() => $call('academy_drive_import_commit', ['previewJob' => $pid, 'confirmation' => $token, 'ownerConfirmed' => false]), 'owner confirmation');
 adaReject(fn() => $call('academy_drive_import_commit', ['previewJob' => $pid, 'confirmation' => str_repeat('0', 64), 'ownerConfirmed' => true]), 'stale');
 adaReject(fn() => academyDriveAgentCall($db, ['id' => 8], 'academy_drive_import_commit', ['previewJob' => $pid, 'confirmation' => $token, 'ownerConfirmed' => true]), 'another key');
@@ -171,6 +171,72 @@ if ($q2['job']['status'] === 'running') {
 }
 adaReject(fn() => $call('academy_drive_job_control', ['jobId' => $sid, 'action' => 'retry']), 'Only import jobs');
 adi($call('academy_drive_job')['jobs'] !== [] && count($call('academy_drive_job', ['kind' => 'scan'])['jobs']) === 1, 'job list');
+
+
+// ---- Scoped grants (CMP-08) ----
+$owner = ['id' => 1, 'role' => 'owner', 'username' => 'owner'];
+$editor = ['id' => 2, 'role' => 'editor', 'username' => 'ed'];
+$gin = ['label' => 'Foundation import', 'folders' => ['ROOTFOLDER0001'], 'levels' => ['FND', 'INT'], 'kinds' => array_keys(ACADEMY_GRANT_KINDS),
+    'allowCreate' => true, 'maxLessons' => 5, 'days' => 2, 'keyId' => 7];
+foreach ([['label' => 'x'], ['folders' => []], ['folders' => ['bad']], ['levels' => []], ['levels' => ['ZZZ']], ['kinds' => ['video']],
+    ['allowCreate' => false], ['maxLessons' => 0], ['maxLessons' => 9999], ['days' => 0], ['days' => 31]] as $bad) {
+    try { academyGrantCreate($db, $owner, $bad + $gin); adi(false, 'bad grant accepted ' . json_encode($bad)); } catch (InvalidArgumentException) {}
+}
+try { academyGrantCreate($db, $editor, $gin); adi(false, 'editor created a grant'); } catch (InvalidArgumentException) {}
+$previewDone = static function (array $scope) use ($call): array {
+    $p = $call('academy_drive_import_preview', $scope);
+    for ($i = 0; $i < 20 && $p['job']['status'] === 'running'; $i++) $p = $call('academy_drive_job_step', ['jobId' => $p['job']['id']]);
+    return $p['job'];
+};
+// Fresh drive state: INT lesson is still un-imported (new), FND lessons are imported (unchanged).
+$pj = $previewDone(['prefix' => 'INT-']);
+adi($pj['status'] === 'done' && $pj['counts']['lessons'] === 1 && is_string($pj['confirmation']), 'INT preview ready');
+$grant = academyGrantCreate($db, $owner, $gin);
+$commit = static fn (array $job, string $g, array $extra = []): array => $call('academy_drive_import_commit',
+    ['previewJob' => $job['id'], 'confirmation' => $job['confirmation'], 'grantId' => $g] + $extra);
+
+// Wrong key, expired, revoked, force, out-of-scope: all refused and logged.
+try { academyDriveAgentCall($db, ['id' => 9], 'academy_drive_import_commit', ['previewJob' => $pj['id'], 'confirmation' => $pj['confirmation'], 'grantId' => $grant]); adi(false, 'x'); }
+catch (AgentError $e) { adi(str_contains($e->getMessage(), 'another key'), 'other key: ' . $e->getMessage()); }
+$other = academyGrantCreate($db, $owner, ['levels' => ['FND']] + $gin);
+adaReject(fn() => $commit($pj, $other), 'outside the allowed levels');
+$noFolder = academyGrantCreate($db, $owner, ['folders' => ['OTHERFOLDER99']] + $gin);
+adaReject(fn() => $commit($pj, $noFolder), 'folder the grant does not name');
+$noKind = academyGrantCreate($db, $owner, ['kinds' => ['article']] + $gin);
+adaReject(fn() => $commit($pj, $noKind), 'kind the grant does not allow');
+$noCreate = academyGrantCreate($db, $owner, ['allowCreate' => false, 'allowUpdate' => true] + $gin);
+adaReject(fn() => $commit($pj, $noCreate), 'does not allow creating');
+$small = academyGrantCreate($db, $owner, ['maxLessons' => 1] + $gin);
+$big = $previewDone(['prefix' => 'FND-', 'mode' => 'all']);
+adaReject(fn() => $commit($big, $small), 'exceed the limit');
+$forced = $previewDone(['prefix' => 'INT-', 'force' => true]);
+adaReject(fn() => $commit($forced, $grant), 'force is never allowed');
+adaReject(fn() => $call('academy_drive_import_commit', ['previewJob' => $pj['id'], 'confirmation' => $pj['confirmation'], 'grantId' => 'gr-000000000000']), 'Grant not found');
+$db->prepare('UPDATE academy_import_grants SET expires_at = ? WHERE id = ?')->execute([time() - 1, $other]);
+adaReject(fn() => $commit($pj, $other), 'expired');
+adi(academyItem($db, 'lesson', 'INT-AQD-01') === null, 'every refused grant wrote nothing');
+adi(count(array_filter(academyGrantLogLines($db, $noKind), fn($l) => $l['event'] === 'refused')) === 1, 'refusal is logged');
+
+// A good grant waives ownerConfirmed but still needs the token.
+adaReject(fn() => $call('academy_drive_import_commit', ['previewJob' => $pj['id'], 'confirmation' => str_repeat('1', 64), 'grantId' => $grant]), 'stale');
+$ok = $commit($pj, $grant);
+adi($ok['saved'] === true && $ok['published'] === false, 'grant commit saved drafts');
+$oj = $ok['job'];
+for ($i = 0; $i < 20 && $oj['status'] === 'running'; $i++) $oj = $call('academy_drive_job_step', ['jobId' => $oj['id']])['job'];
+adi($oj['status'] === 'done' && academyItem($db, 'lesson', 'INT-AQD-01')['status'] === 'draft', 'imported as a draft');
+$g0 = academyGrantList($db)[array_search($grant, array_column(academyGrantList($db), 'id'))];
+adi($g0['uses'] === 1 && $g0['state'] === 'active', 'use counted');
+adi(in_array('used', array_column(academyGrantLogLines($db, $grant), 'event'), true), 'use logged');
+
+// Instant revoke.
+$pj2 = $previewDone(['prefix' => 'INT-', 'mode' => 'all']);
+try { academyGrantRevoke($db, $editor, $grant); adi(false, 'editor revoked'); } catch (InvalidArgumentException) {}
+academyGrantRevoke($db, $owner, $grant);
+adaReject(fn() => $commit($pj2, $grant), 'revoked');
+try { academyGrantRevoke($db, $owner, $grant); adi(false, 'double revoke'); } catch (InvalidArgumentException) {}
+try { $db->exec("UPDATE academy_grant_log SET detail = 'x'"); adi(false, 'log editable'); } catch (PDOException) {}
+try { $db->exec('DELETE FROM academy_grant_log'); adi(false, 'log deletable'); } catch (PDOException) {}
+adi(academyItem($db, 'lesson', 'FND-AQD-01')['published_revision'] === null, 'nothing was published by any path');
 
 // Unconfigured Drive: clear message, nothing written.
 unset($GLOBALS['academy_drive_client']);
