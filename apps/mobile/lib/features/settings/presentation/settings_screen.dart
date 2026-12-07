@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/content/app_settings.dart'
+    show AppFeature, appSettingsProvider;
 import '../../../core/content/content_news.dart';
 import '../../../core/diagnostics/error_log.dart';
 import '../../../core/localization/l10n_extension.dart';
@@ -10,6 +12,7 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
@@ -53,8 +56,15 @@ class SettingsScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (ref
+                        .watch(appSettingsProvider)
+                        .shows(AppFeature.stats)) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      const _StatsHero(),
+                    ],
                     _GroupHeader(l10n.settingsLanguage),
-                    MadarPanel(
+                    MadarCard(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
                       child: _SettingChoices(
                         label: arabic ? 'لغة الواجهة' : 'Interface language',
                         choices: [
@@ -71,7 +81,7 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     _GroupHeader(l10n.settingsAppearance),
-                    MadarPanel(
+                    MadarCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
@@ -107,13 +117,17 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     _GroupHeader(arabic ? 'التطبيق' : 'App'),
-                    MadarPanel(
+                    MadarCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
                           if (phoneOnlyFeatures) ...[
                             ListTile(
                               key: const ValueKey('settings-reminders'),
+                              leading: const MadarBadge(
+                                icon: Icons.notifications_none,
+                                size: 40,
+                              ),
                               title: Text(l10n.remindersTitle),
                               subtitle: Text(l10n.remindersSettingsSubtitle),
                               trailing: const Icon(Icons.chevron_right),
@@ -122,6 +136,10 @@ class SettingsScreen extends ConsumerWidget {
                             const _Divider(),
                             ListTile(
                               key: const ValueKey('settings-downloads'),
+                              leading: const MadarBadge(
+                                icon: Icons.download_for_offline_outlined,
+                                size: 40,
+                              ),
                               title: Text(l10n.downloadsTitle),
                               subtitle: Text(l10n.downloadsSettingsSubtitle),
                               trailing: const Icon(Icons.chevron_right),
@@ -138,17 +156,22 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                     ),
                     _GroupHeader(l10n.settingsAccount),
-                    const MadarPanel(
+                    const MadarCard(
                       padding: EdgeInsets.zero,
                       child: SettingsAccount(),
                     ),
                     _GroupHeader(l10n.settingsAbout),
-                    MadarPanel(
+                    MadarCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
                           ListTile(
                             key: const ValueKey('settings-feedback'),
+                            leading: const MadarBadge(
+                              icon: Icons.feedback_outlined,
+                              size: 40,
+                              tone: MadarTone.warm,
+                            ),
                             title: Text(l10n.feedbackTitle),
                             subtitle: Text(l10n.feedbackSettingsSubtitle),
                             trailing: const Icon(Icons.chevron_right),
@@ -186,6 +209,61 @@ class SettingsScreen extends ConsumerWidget {
         AppThemePreference.light => context.l10n.themeLight,
         AppThemePreference.dark => context.l10n.themeDark,
       };
+}
+
+/// «My statistics», at the top of the settings.
+class _StatsHero extends StatelessWidget {
+  const _StatsHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = madarHeroColors(context);
+    return MadarHero(
+      key: const ValueKey('settings-stats'),
+      radius: 24,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      onTap: () => context.push(AppRoutes.stats),
+      child: Row(
+        children: [
+          MadarBadge(
+            icon: Icons.insights_outlined,
+            size: 48,
+            background: colors.ink.withValues(alpha: .12),
+            foreground: colors.ink,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.statsTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  l10n.statsPrivate,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.ink.withValues(alpha: .8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left
+                : Icons.chevron_right,
+            color: colors.ink,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SettingChoices extends StatelessWidget {
@@ -234,8 +312,8 @@ class _GroupHeader extends StatelessWidget {
         child: Text(
           text,
           style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),

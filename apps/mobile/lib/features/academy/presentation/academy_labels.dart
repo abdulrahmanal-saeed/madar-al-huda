@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/localization/generated/app_localizations.dart';
 
 /// Names of the three levels and ten subjects. These are interface labels;
@@ -7,6 +9,15 @@ String academyLevelTitle(AppLocalizations l10n, String level) =>
       'FND' => l10n.academyLevelFND,
       'INT' => l10n.academyLevelINT,
       'ADV' => l10n.academyLevelADV,
+      _ => level,
+    };
+
+/// The level name without the word «level», for tight places.
+String academyLevelShortTitle(AppLocalizations l10n, String level) =>
+    switch (level) {
+      'FND' => l10n.academyLevelShortFND,
+      'INT' => l10n.academyLevelShortINT,
+      'ADV' => l10n.academyLevelShortADV,
       _ => level,
     };
 
@@ -41,3 +52,26 @@ const academyTrackOrder = [
 
 String academyLanguageName(AppLocalizations l10n, String language) =>
     language == 'ar' ? l10n.languageArabic : l10n.languageEnglish;
+
+/// Icon for each subject, so a learner can tell the tracks apart at a glance.
+IconData academyTrackIcon(String track) => switch (track) {
+  'AQD' => Icons.lightbulb_outline,
+  'PUR' => Icons.water_drop_outlined,
+  'SAL' => Icons.mosque_outlined,
+  'FST' => Icons.nights_stay_outlined,
+  'ZAK' => Icons.payments_outlined,
+  'HAJ' => Icons.explore_outlined,
+  'ETH' => Icons.favorite_border,
+  'QUR' => Icons.menu_book_outlined,
+  'HAD' => Icons.format_quote_outlined,
+  'USL' => Icons.balance_outlined,
+  _ => Icons.school_outlined,
+};
+
+/// Icon for each level: a first step, a widening path, then mastery.
+IconData academyLevelIcon(String level) => switch (level) {
+  'FND' => Icons.school_outlined,
+  'INT' => Icons.insights_outlined,
+  'ADV' => Icons.emoji_events_outlined,
+  _ => Icons.school_outlined,
+};

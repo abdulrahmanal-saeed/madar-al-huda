@@ -1,0 +1,363 @@
+/// Shared surfaces of the app-wide redesign: the night hero card, tinted
+/// icon badges, section titles, "continue" cards and slim progress bars.
+/// Colours come from the active theme, so every brand palette and the dark
+/// theme apply.
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+import '../theme/brand_palette.dart';
+import 'orbit_motif.dart';
+
+/// Which accent a badge or card uses: [warm] is the theme's primary (the
+/// call-to-action colour), [calm] its secondary.
+enum MadarTone { warm, calm }
+
+extension MadarToneColors on MadarTone {
+  Color accent(ColorScheme scheme) =>
+      this == MadarTone.warm ? scheme.primary : scheme.secondary;
+
+  /// The soft background behind the accent: warm sits on the secondary
+  /// container and calm on the primary one, which gives the peach and
+  /// lavender tints of the brand palettes.
+  Color container(ColorScheme scheme) => this == MadarTone.warm
+      ? scheme.secondaryContainer
+      : scheme.primaryContainer;
+
+  Color onContainer(ColorScheme scheme) => this == MadarTone.warm
+      ? scheme.onSecondaryContainer
+      : scheme.onPrimaryContainer;
+}
+
+/// Colours of the night hero card.
+({Color start, Color end, Color ink, Color glow}) madarHeroColors(
+  BuildContext context,
+) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final chrome = theme.extension<BrandChrome>();
+  return (
+    start: chrome?.heroStart ?? scheme.primary,
+    end: chrome?.heroEnd ?? scheme.primaryContainer,
+    ink: chrome?.heroInk ?? scheme.onPrimary,
+    glow: Color.lerp(scheme.primary, Colors.white, .45)!,
+  );
+}
+
+/// The night-sky card at the top of the main screens.
+class MadarHero extends StatelessWidget {
+  const MadarHero({
+    required this.child,
+    super.key,
+    this.onTap,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.radius = 28,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = madarHeroColors(context);
+    final shape = BorderRadius.circular(radius);
+    return ClipRRect(
+      borderRadius: shape,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [colors.start, colors.end],
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: OrbitMotif(color: colors.ink.withValues(alpha: .1)),
+                ),
+                Padding(
+                  padding: padding,
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: colors.ink),
+                    child: IconTheme.merge(
+                      data: IconThemeData(color: colors.ink),
+                      child: child,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded, tinted square holding an icon.
+class MadarBadge extends StatelessWidget {
+  const MadarBadge({
+    required this.icon,
+    super.key,
+    this.tone = MadarTone.calm,
+    this.size = 44,
+    this.background,
+    this.foreground,
+  });
+
+  final IconData icon;
+  final MadarTone tone;
+  final double size;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background ?? tone.container(scheme),
+        borderRadius: BorderRadius.circular(size * .3),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        icon,
+        size: size * .5,
+        color: foreground ?? tone.accent(scheme),
+      ),
+    );
+  }
+}
+
+/// A slim rounded progress bar.
+class MadarBar extends StatelessWidget {
+  const MadarBar({
+    required this.value,
+    super.key,
+    this.color,
+    this.background,
+    this.height = 5,
+  });
+
+  final double value;
+  final Color? color;
+  final Color? background;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: LinearProgressIndicator(
+        value: value.clamp(0.0, 1.0),
+        minHeight: height,
+        color: color ?? scheme.primary,
+        backgroundColor: background ?? scheme.surfaceContainerHighest,
+      ),
+    );
+  }
+}
+
+/// A section heading with an optional trailing action.
+class MadarSectionTitle extends StatelessWidget {
+  const MadarSectionTitle(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg, bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                text,
+                style: theme.textTheme.titleMedium?.merge(
+                  AppTheme.headingStyle(FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A white card with a soft outline, the base of most tiles.
+class MadarCard extends StatelessWidget {
+  const MadarCard({
+    required this.child,
+    super.key,
+    this.onTap,
+    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.color,
+    this.radius = 22,
+    this.borderColor,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final Color? color;
+  final double radius;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = BorderRadius.circular(radius);
+    return Material(
+      color: color ?? scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: shape,
+        side: BorderSide(
+          color: borderColor ?? scheme.outlineVariant.withValues(alpha: .16),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// A card in the "continue where you left off" row: badge, kicker, title,
+/// subtitle and an optional progress bar.
+class MadarContinueCard extends StatelessWidget {
+  const MadarContinueCard({
+    required this.icon,
+    required this.kicker,
+    required this.title,
+    required this.onTap,
+    super.key,
+    this.subtitle,
+    this.progress,
+    this.tone = MadarTone.calm,
+    this.width = 196,
+  });
+
+  final IconData icon;
+  final String kicker;
+  final String title;
+  final String? subtitle;
+  final double? progress;
+  final MadarTone tone;
+  final VoidCallback onTap;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return SizedBox(
+      width: width,
+      child: MadarCard(
+        onTap: onTap,
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MadarBadge(icon: icon, tone: tone, size: 40),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              kicker,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (subtitle != null)
+              Text(
+                subtitle!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            if (progress != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              MadarBar(value: progress!, color: tone.accent(scheme)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// An icon tile of a tools grid: tinted badge over a label.
+class MadarToolTile extends StatelessWidget {
+  const MadarToolTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    super.key,
+    this.tone = MadarTone.calm,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final MadarTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: AppRadii.lgAll,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Column(
+            children: [
+              MadarBadge(icon: icon, tone: tone, size: 54),
+              const SizedBox(height: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -5671,6 +5671,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Too many exam requests from this connection. Please wait a few minutes and try again.'**
   String get academyExamTooMany;
+
+  /// Track cleared through its lessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get academyTrackStatusDone;
+
+  /// Track cleared by passing its exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed by exam'**
+  String get academyTrackStatusByExam;
+
+  /// The track the learner works on now.
+  ///
+  /// In en, this message translates to:
+  /// **'You are here'**
+  String get academyTrackStatusCurrent;
+
+  /// An open track or lesson that is not the next step.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get academyTrackStatusOpen;
+
+  /// A track, lesson or level not open yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get academyTrackStatusLocked;
+
+  /// Heading over the tracks of a level, in order.
+  ///
+  /// In en, this message translates to:
+  /// **'{level} path'**
+  String academyLevelPathHeading(String level);
+
+  /// Note that tracks open in order.
+  ///
+  /// In en, this message translates to:
+  /// **'In order'**
+  String get academyInOrder;
+
+  /// Tracks cleared in a level; numbers already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} tracks'**
+  String academyTracksCleared(String done, String total);
+
+  /// Position of a lesson in its track.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson {index} of {total}'**
+  String academyLessonOf(String index, String total);
+
+  /// Short lesson label by position.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson {index}'**
+  String academyLessonNumber(String index);
+
+  /// Button that opens the current lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue the lesson'**
+  String get academyContinueLesson;
+
+  /// Link to the current track exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Know it already? Take the {track} exam to skip it'**
+  String academySkipByExamLink(String track);
+
+  /// Card that leads to the track exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip the track with the exam'**
+  String get academySkipTrackTitle;
+
+  /// What passing the track exam opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass the {track} exam and {next} opens right away.'**
+  String academySkipTrackBody(String track, String next);
+
+  /// Same, for the last track of a level.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass the {track} exam to clear this track.'**
+  String academySkipTrackBodyLast(String track);
+
+  /// Sheet title for a locked lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson {index} is locked'**
+  String academyLessonLockedTitle(String index);
+
+  /// Why a lesson is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Lessons open in order. Complete the lesson before it, or pass its short quiz, and this one opens.'**
+  String get academyLessonLockedBody;
+
+  /// Label over the lesson to do first.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed now'**
+  String get academyNeededNow;
+
+  /// Button to the lesson that unlocks the next.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to lesson {index}'**
+  String academyGoToLesson(String index);
+
+  /// Secondary button to the track exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Or take the track exam to skip it'**
+  String get academyOrTakeTrackExam;
+
+  /// Sheet title for a locked track.
+  ///
+  /// In en, this message translates to:
+  /// **'{track} is locked'**
+  String academyTrackLockedTitle(String track);
+
+  /// Why a track is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'{track} opens after {previous}, in one of two ways:'**
+  String academyTrackLockedBody(String track, String previous);
+
+  /// First way to open the next track.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete the {track} lessons'**
+  String academyWayFinishLessons(String track);
+
+  /// Second way to open the next track.
+  ///
+  /// In en, this message translates to:
+  /// **'Or pass the {track} exam'**
+  String academyWayPassExam(String track);
+
+  /// Button to continue a track.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue {track}'**
+  String academyContinueTrack(String track);
+
+  /// Button to a track exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the {track} exam'**
+  String academyTakeTrackExam(String track);
+
+  /// Why a level is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'{level} opens once every track of {previous} is cleared, by its lessons or by its exam.'**
+  String academyLevelLockedBody(String level, String previous);
+
+  /// Shown instead of starting a locked exam.
+  ///
+  /// In en, this message translates to:
+  /// **'This exam opens with its track. Clear the track before it first.'**
+  String get academyExamLockedNote;
+
+  /// Heading on the exam intro.
+  ///
+  /// In en, this message translates to:
+  /// **'If you pass'**
+  String get academyExamIfPassTitle;
+
+  /// What passing a track exam does.
+  ///
+  /// In en, this message translates to:
+  /// **'This track counts as cleared and the next one opens at once. Its lessons all stay open to read.'**
+  String get academyExamIfPass;
+
+  /// Heading on the exam intro.
+  ///
+  /// In en, this message translates to:
+  /// **'If you do not pass'**
+  String get academyExamIfFailTitle;
+
+  /// What failing a track exam does.
+  ///
+  /// In en, this message translates to:
+  /// **'You lose nothing: your lesson progress stays as it is, and you can try again right away.'**
+  String get academyExamIfFail;
+
+  /// Label over something just unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened now'**
+  String get academyOpenedNow;
+
+  /// After a failed exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Your lesson progress is kept. Try again whenever you are ready.'**
+  String get academyExamProgressKept;
+
+  /// Under the next-lesson button while it is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete this lesson or pass its short quiz to open the next one.'**
+  String get academyNextLockedHint;
+
+  /// The Academy final while locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens after the three levels'**
+  String get academyFinalLocked;
+
+  /// Track position in its level.
+  ///
+  /// In en, this message translates to:
+  /// **'{level} · track {index} of {total}'**
+  String academyTrackPosition(String level, String index, String total);
+
+  /// Short level name for the level switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Foundation'**
+  String get academyLevelShortFND;
+
+  /// Short level name for the level switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Intermediate'**
+  String get academyLevelShortINT;
+
+  /// Short level name for the level switcher.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get academyLevelShortADV;
+
+  /// Home section heading above the continue cards (Mushaf, Academy, radio).
+  ///
+  /// In en, this message translates to:
+  /// **'Continue where you left off'**
+  String get homeContinueTitle;
+
+  /// Adhkar hub heading above the remembrance groups and sections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get adhkarSectionsTitle;
+
+  /// Label under today's tasbih count.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tasbihStatToday;
+
+  /// Label under the all-time tasbih count.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get tasbihStatTotal;
+
+  /// Search filter chip showing every kind of result.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchFilterAll;
+
+  /// Search filter chip showing surahs and verses only.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran'**
+  String get searchFilterQuran;
 }
 
 class _AppLocalizationsDelegate

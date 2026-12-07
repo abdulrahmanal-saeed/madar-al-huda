@@ -2,14 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
-import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../data/academy_data.dart';
-import '../data/academy_user_store.dart';
+import '../data/academy_path_data.dart';
 import 'academy_labels.dart';
+import 'academy_screen.dart';
 import 'academy_widgets.dart';
 
-/// The tracks of one level that have published lessons.
+/// One level's tracks as a path that opens in order, with its exams.
 class AcademyLevelScreen extends ConsumerWidget {
   const AcademyLevelScreen({required this.level, super.key});
   final String level;
@@ -20,53 +19,20 @@ class AcademyLevelScreen extends ConsumerWidget {
     return AcademyPage(
       title: academyLevelTitle(l10n, level),
       builder: (context, ref, catalog) {
-        final progress =
-            ref.watch(academyLessonProgressProvider).asData?.value ?? const {};
-        final tracks = catalog.levels[level] ?? const {};
-        final shown = [
-          for (final t in academyTrackOrder)
-            if ((tracks[t] ?? const []).isNotEmpty) t,
-        ];
-        final exams = [
-          for (final e in catalog.exams.values)
-            if (e.id.startsWith('$level-')) e,
-        ];
-        if (shown.isEmpty && exams.isEmpty) {
+        final path = ref.watch(academyPathProvider).asData?.value;
+        if (path == null) {
+          return const Padding(
+            padding: EdgeInsets.all(AppSpacing.xxl),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (!path.levels.contains(level)) {
           return Text(l10n.academyNoLessonsYet);
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final track in shown)
-              AcademyTile(
-                title: academyTrackTitle(l10n, track),
-                subtitle: l10n.academyLessonsProgress(
-                  tracks[track]!
-                      .where(
-                        (id) =>
-                            progress[id]?.status ==
-                            AcademyLessonStatus.completed,
-                      )
-                      .length,
-                  tracks[track]!.length,
-                ),
-                route: AppRoutes.academyTrack(level, track),
-              ),
-            if (exams.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Text(
-                  l10n.academyExamsHeading,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            for (final exam in exams)
-              AcademyTile(
-                title: exam.id,
-                subtitle: l10n.academyPassMarkLine(exam.passMark),
-                route: AppRoutes.academyExam(exam.id),
-              ),
-          ],
+        return AcademyLevelPathView(
+          catalog: catalog,
+          path: path,
+          fixedLevel: level,
         );
       },
     );

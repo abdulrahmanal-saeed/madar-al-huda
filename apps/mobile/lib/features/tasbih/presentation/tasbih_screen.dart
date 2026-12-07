@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_colors.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../application/tasbih_controller.dart';
 
 /// A large tap target that counts remembrance, with a light vibration on
@@ -212,15 +213,81 @@ class TasbihScreen extends ConsumerWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Text(
-                  l10n.tasbihToday(number(state.today)),
-                  key: const ValueKey('tasbih-today'),
-                  style: theme.textTheme.bodyLarge,
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _Stat(
+                        key: const ValueKey('tasbih-today'),
+                        value: number(state.today),
+                        label: l10n.tasbihStatToday,
+                        semantics: l10n.tasbihToday(number(state.today)),
+                        color: scheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _Stat(
+                        key: const ValueKey('tasbih-total'),
+                        value: number(state.total),
+                        label: l10n.tasbihStatTotal,
+                        color: scheme.secondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A count with its label, in a small card.
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.value,
+    required this.label,
+    required this.color,
+    this.semantics,
+    super.key,
+  });
+
+  final String value;
+  final String label;
+  final Color color;
+  final String? semantics;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      label: semantics,
+      excludeSemantics: semantics != null,
+      child: MadarCard(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: theme.textTheme.titleLarge
+                  ?.merge(AppTheme.headingStyle(FontWeight.w800))
+                  .copyWith(color: color),
+            ),
+            Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );

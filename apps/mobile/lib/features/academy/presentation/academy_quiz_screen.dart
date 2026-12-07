@@ -5,12 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
+import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_assessment.dart';
 import '../domain/academy_models.dart';
+import '../domain/academy_path.dart';
+import 'academy_path_actions.dart';
+import 'academy_path_widgets.dart';
 import 'academy_question_card.dart';
 
 /// A lesson quiz, marked on the device from the published keys: it works
@@ -21,6 +26,7 @@ class AcademyQuizScreen extends ConsumerStatefulWidget {
 
   static const Key submitKey = ValueKey('academy-quiz-submit');
   static const Key retryKey = ValueKey('academy-quiz-retry');
+  static const Key openedKey = ValueKey('academy-quiz-opened');
 
   @override
   ConsumerState<AcademyQuizScreen> createState() => _AcademyQuizScreenState();
@@ -134,6 +140,7 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
                   ),
                   AcademyBreakdown(title: l10n.academyBySkill, rows: _skills),
                   const SizedBox(height: AppSpacing.lg),
+                  ..._opened(context, catalog, lesson),
                 ],
                 if (skipped > 0)
                   Padding(
@@ -175,5 +182,40 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
         ),
       ),
     );
+  }
+
+  /// After a cleared quiz: the next lesson it opened, with a way there.
+  List<Widget> _opened(
+    BuildContext context,
+    AcademyCatalog catalog,
+    AcademyLesson lesson,
+  ) {
+    final path = ref.watch(academyPathProvider).asData?.value;
+    if (path == null || !path.lesson(lesson.id).isCleared) return const [];
+    final l10n = context.l10n;
+    final number = decimalFormat(l10n.localeName).format;
+    final ids = catalog.levels[lesson.level]?[lesson.track] ?? const <String>[];
+    final i = ids.indexOf(lesson.id);
+    if (i < 0 || i + 1 >= ids.length) return const [];
+    final next = ids[i + 1];
+    if (!path.lesson(next).isOpen) return const [];
+    return [
+      AcademyWayCard(
+        key: AcademyQuizScreen.openedKey,
+        icon: Icons.lock_open_rounded,
+        title:
+            catalog.lessons[next]?.title?.forLanguage(l10n.localeName) ?? next,
+        subtitle:
+            '${l10n.academyOpenedNow} · ${l10n.academyLessonNumber(number(i + 2))}',
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      FilledButton.icon(
+        onPressed: () =>
+            openAcademyLesson(context, catalog, path, next, replace: true),
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: Text(l10n.academyGoToLesson(number(i + 2))),
+      ),
+      const SizedBox(height: AppSpacing.lg),
+    ];
   }
 }

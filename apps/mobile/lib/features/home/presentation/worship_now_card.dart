@@ -6,7 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../adhkar/data/adhkar_progress.dart';
 import '../../library/presentation/library_promo_carousel.dart';
@@ -40,7 +40,6 @@ class WorshipNowCard extends ConsumerWidget {
 
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final language = Localizations.localeOf(context).languageCode;
     final number = decimalFormat(language).format;
     final progress = ref.watch(adhkarProgressProvider);
@@ -54,25 +53,19 @@ class WorshipNowCard extends ConsumerWidget {
       WorshipMoment.bedtime => l10n.homeNowBedtime,
     };
     void open() => context.go(AppRoutes.adhkarGroup(group.id));
-    return MadarPanel(
+    return MadarCard(
       key: ValueKey('worship-now-${moment.name}'),
-      radius: BorderRadius.circular(23),
       onTap: open,
-      padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         children: [
-          MadarPanel(
-            radius: AppRadii.lgAll,
-            padding: const EdgeInsets.all(12),
-            child: Tooltip(
-              message: kicker,
-              child: Icon(
-                moment == WorshipMoment.morning
-                    ? Icons.wb_twilight
-                    : Icons.nights_stay_outlined,
-                size: 22,
-                color: scheme.primary,
-              ),
+          Tooltip(
+            message: kicker,
+            child: MadarBadge(
+              icon: moment == WorshipMoment.morning
+                  ? Icons.wb_twilight
+                  : Icons.nights_stay_outlined,
+              size: 46,
+              tone: MadarTone.warm,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

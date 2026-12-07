@@ -10,8 +10,10 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../names/names_screen.dart';
@@ -49,7 +51,6 @@ class LibraryHubScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final feed = managedReleaseEnabled
         ? ref.watch(managedLibraryProvider).asData?.value
         : null;
@@ -99,21 +100,12 @@ class LibraryHubScreen extends ConsumerWidget {
             SliverResponsiveContent(
               sliver: SliverList.list(
                 children: [
-                  Center(
-                    child: Image.asset(
-                      'assets/brand/book-${theme.brightness == Brightness.dark ? 'dark' : 'light'}.png',
-                      height: 176,
-                      width: 286,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
-                  if (radio) ...[
-                    const _RadioBanner(),
-                    const SizedBox(height: AppSpacing.lg),
+                  if (settings.shows(AppFeature.search)) ...[
+                    const _SearchField(),
+                    const SizedBox(height: AppSpacing.md),
                   ],
-                  Text(l10n.libraryBrowse, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
+                  if (radio) const _RadioBanner(),
+                  MadarSectionTitle(l10n.libraryBrowse),
                 ],
               ),
             ),
@@ -121,9 +113,9 @@ class LibraryHubScreen extends ConsumerWidget {
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 220,
-                  mainAxisSpacing: AppSpacing.md,
-                  crossAxisSpacing: AppSpacing.md,
-                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(130),
+                  mainAxisSpacing: AppSpacing.sm,
+                  crossAxisSpacing: AppSpacing.sm,
+                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(140),
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
@@ -193,7 +185,54 @@ Widget? _tile(
   };
 }
 
-/// The live Quran radio as a banner at the top of the library.
+/// A field that opens the app-wide search.
+class _SearchField extends StatelessWidget {
+  const _SearchField();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      label: l10n.searchTitle,
+      excludeSemantics: true,
+      child: Material(
+        key: const ValueKey('library-search'),
+        color: scheme.surfaceContainerLowest,
+        shape: StadiumBorder(
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .4)),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => context.push(AppRoutes.search),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              children: [
+                Icon(Icons.search, color: scheme.secondary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    l10n.searchHint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The live Quran radio as a night banner at the top of the library.
 class _RadioBanner extends ConsumerWidget {
   const _RadioBanner();
 
@@ -205,36 +244,39 @@ class _RadioBanner extends ConsumerWidget {
     final theme = Theme.of(context);
     final text = theme.textTheme;
     final scheme = theme.colorScheme;
-    return MadarPanel(
+    final colors = madarHeroColors(context);
+    return MadarHero(
       key: const ValueKey('library-radio'),
-      radius: BorderRadius.circular(23),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          scheme.primary,
-          Color.lerp(scheme.primary, scheme.onPrimaryContainer, .13)!,
-        ],
-      ),
+      radius: 24,
+      padding: const EdgeInsets.all(14),
       onTap: () => toggleCairoRadio(context, ref),
       child: Row(
         children: [
-          CircleAvatar(
+          Container(
             key: const Key('library-radio-play'),
-            radius: 23,
-            backgroundColor: scheme.onPrimary,
-            foregroundColor: scheme.primary,
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: LinearGradient(
+                colors: [scheme.secondary, scheme.primary],
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+              ),
+            ),
+            alignment: Alignment.center,
             child: cairoRadioConnecting(playback)
                 ? SizedBox.square(
                     dimension: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 3,
-                      color: scheme.primary,
+                      color: scheme.onPrimary,
                     ),
                   )
                 : Icon(
                     on ? Icons.stop_rounded : Icons.play_arrow_outlined,
-                    size: 25,
+                    size: 28,
+                    color: scheme.onPrimary,
                     semanticLabel: on ? l10n.radioStop : l10n.radioPlay,
                   ),
           ),
@@ -243,15 +285,31 @@ class _RadioBanner extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  l10n.libraryLive,
-                  style: text.labelMedium?.copyWith(color: scheme.onPrimary),
+                Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.glow,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.libraryLive,
+                      style: text.labelMedium?.copyWith(
+                        color: colors.glow,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
                   l10n.radioTitle,
                   style: text.titleMedium?.copyWith(
-                    color: scheme.onPrimary,
+                    color: colors.ink,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -286,34 +344,23 @@ class _LibraryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return MadarPanel(
-      radius: const BorderRadiusDirectional.only(
-        topStart: Radius.circular(20),
-        topEnd: Radius.circular(20),
-        bottomStart: Radius.circular(20),
-        bottomEnd: Radius.circular(6),
-      ),
+    return MadarCard(
       onTap: () => push ? context.push(route) : context.go(route),
-      padding: const EdgeInsets.all(13),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          MadarPanel(
-            radius: AppRadii.mdAll,
-            padding: const EdgeInsets.all(9),
-            child: Icon(
-              icon,
-              size: 20,
-              color: tone.isEven ? scheme.primary : scheme.secondary,
-            ),
+          MadarBadge(
+            icon: icon,
+            size: 42,
+            tone: tone.isEven ? MadarTone.warm : MadarTone.calm,
           ),
           const Spacer(),
           Text(
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
+            style: theme.textTheme.titleSmall?.merge(
+              AppTheme.headingStyle(FontWeight.w700),
             ),
           ),
           const SizedBox(height: AppSpacing.xxs),

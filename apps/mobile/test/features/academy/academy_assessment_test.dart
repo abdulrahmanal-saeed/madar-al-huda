@@ -296,7 +296,7 @@ void main() {
 
     testWidgets('level page lists its exams', (tester) async {
       await open(tester, '/academy/level/FND');
-      expect(find.text('FND-AQD-EXAM'), findsOneWidget);
+      expect(find.textContaining('FND-AQD-EXAM'), findsOneWidget);
     });
   });
 }

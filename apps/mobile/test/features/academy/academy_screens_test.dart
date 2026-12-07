@@ -140,11 +140,11 @@ void main() {
       await open(tester);
       expect(find.text('Foundation'), findsOneWidget);
       expect(find.text('0 of 2 lessons'), findsOneWidget);
-      await tester.tap(find.text('Foundation'));
+      final creed = find.byKey(const ValueKey('academy-track-FND-AQD'));
+      await tester.ensureVisible(creed);
+      await tester.tap(creed);
       await tester.pumpAndSettle();
       expect(find.text('Creed'), findsOneWidget);
-      await tester.tap(find.text('Creed'));
-      await tester.pumpAndSettle();
       expect(find.text('First lesson'), findsOneWidget);
       await tester.tap(find.text('First lesson'));
       await tester.pumpAndSettle();
@@ -167,7 +167,12 @@ void main() {
       expect(saved!.status, AcademyLessonStatus.completed);
     });
 
-    testWidgets('next lesson moves within the track', (tester) async {
+    testWidgets('next lesson moves within the track once it is open', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () => store.completeLesson('FND-AQD-01', revision: 1),
+      );
       await open(tester, location: '/academy/lesson/FND-AQD-01');
       await tester.ensureVisible(find.text('Next lesson'));
       await tester.tap(find.text('Next lesson'));

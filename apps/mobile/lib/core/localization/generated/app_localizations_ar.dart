@@ -3257,4 +3257,182 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get academyExamTooMany =>
       'طلبات الاختبار من هذا الاتصال كثيرة. انتظر بضع دقائق ثم حاول مجددًا.';
+
+  @override
+  String get academyTrackStatusDone => 'مكتمل';
+
+  @override
+  String get academyTrackStatusByExam => 'اجتزته بالاختبار';
+
+  @override
+  String get academyTrackStatusCurrent => 'أنت هنا';
+
+  @override
+  String get academyTrackStatusOpen => 'مفتوح';
+
+  @override
+  String get academyTrackStatusLocked => 'مقفل';
+
+  @override
+  String academyLevelPathHeading(String level) {
+    return 'مسار $level';
+  }
+
+  @override
+  String get academyInOrder => 'بالترتيب';
+
+  @override
+  String academyTracksCleared(String done, String total) {
+    return '$done من $total مسارات';
+  }
+
+  @override
+  String academyLessonOf(String index, String total) {
+    return 'الدرس $index من $total';
+  }
+
+  @override
+  String academyLessonNumber(String index) {
+    return 'الدرس $index';
+  }
+
+  @override
+  String get academyContinueLesson => 'تابع الدرس';
+
+  @override
+  String academySkipByExamLink(String track) {
+    return 'تعرف المادة؟ امتحن مسار $track لتتخطّاه';
+  }
+
+  @override
+  String get academySkipTrackTitle => 'تخطَّ المسار بالاختبار';
+
+  @override
+  String academySkipTrackBody(String track, String next) {
+    return 'انجح في اختبار $track ليُفتح مسار $next مباشرة.';
+  }
+
+  @override
+  String academySkipTrackBodyLast(String track) {
+    return 'انجح في اختبار $track لتجتاز هذا المسار.';
+  }
+
+  @override
+  String academyLessonLockedTitle(String index) {
+    return 'الدرس $index مقفل';
+  }
+
+  @override
+  String get academyLessonLockedBody =>
+      'الدروس تُفتح بالترتيب. أكمل الدرس الذي قبله أو انجح في اختباره القصير، فيُفتح هذا الدرس.';
+
+  @override
+  String get academyNeededNow => 'المطلوب الآن';
+
+  @override
+  String academyGoToLesson(String index) {
+    return 'اذهب إلى الدرس $index';
+  }
+
+  @override
+  String get academyOrTakeTrackExam => 'أو امتحن المسار لتتخطّاه';
+
+  @override
+  String academyTrackLockedTitle(String track) {
+    return 'مسار $track مقفل';
+  }
+
+  @override
+  String academyTrackLockedBody(String track, String previous) {
+    return 'يُفتح مسار $track بعد مسار $previous، بإحدى طريقتين:';
+  }
+
+  @override
+  String academyWayFinishLessons(String track) {
+    return 'أكمل دروس $track';
+  }
+
+  @override
+  String academyWayPassExam(String track) {
+    return 'أو انجح في اختبار $track';
+  }
+
+  @override
+  String academyContinueTrack(String track) {
+    return 'تابع $track';
+  }
+
+  @override
+  String academyTakeTrackExam(String track) {
+    return 'امتحن مسار $track';
+  }
+
+  @override
+  String academyLevelLockedBody(String level, String previous) {
+    return 'يُفتح $level حين تُتم مسارات $previous كلها، بالدروس أو باختباراتها.';
+  }
+
+  @override
+  String get academyExamLockedNote =>
+      'يُفتح هذا الاختبار مع مساره. أكمل المسار الذي قبله أولًا.';
+
+  @override
+  String get academyExamIfPassTitle => 'إن نجحت';
+
+  @override
+  String get academyExamIfPass =>
+      'يُحتسب المسار مجتازًا ويُفتح المسار التالي فورًا، وتبقى دروسه كلها مفتوحة للقراءة.';
+
+  @override
+  String get academyExamIfFailTitle => 'إن لم تنجح';
+
+  @override
+  String get academyExamIfFail =>
+      'لا تخسر شيئًا: يبقى تقدّمك في الدروس كما هو، ويمكنك المحاولة مجددًا فورًا.';
+
+  @override
+  String get academyOpenedNow => 'فُتح الآن';
+
+  @override
+  String get academyExamProgressKept =>
+      'تقدّمك في الدروس محفوظ. حاول مجددًا متى شئت.';
+
+  @override
+  String get academyNextLockedHint =>
+      'أكمل هذا الدرس أو انجح في اختباره القصير ليُفتح الدرس التالي.';
+
+  @override
+  String get academyFinalLocked => 'يُفتح بعد المستويات الثلاثة';
+
+  @override
+  String academyTrackPosition(String level, String index, String total) {
+    return '$level · المسار $index من $total';
+  }
+
+  @override
+  String get academyLevelShortFND => 'التأسيسي';
+
+  @override
+  String get academyLevelShortINT => 'المتوسط';
+
+  @override
+  String get academyLevelShortADV => 'المتقدم';
+
+  @override
+  String get homeContinueTitle => 'تابع من حيث توقفت';
+
+  @override
+  String get adhkarSectionsTitle => 'الأقسام';
+
+  @override
+  String get tasbihStatToday => 'اليوم';
+
+  @override
+  String get tasbihStatTotal => 'الإجمالي';
+
+  @override
+  String get searchFilterAll => 'الكل';
+
+  @override
+  String get searchFilterQuran => 'القرآن';
 }

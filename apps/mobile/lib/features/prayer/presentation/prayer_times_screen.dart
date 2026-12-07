@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/feature_preview.dart';
@@ -15,6 +14,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../worship/application/worship_location.dart';
@@ -157,13 +157,19 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
                   const WorshipLocationPicker(compact: true),
                   if (schedule != null && shown != null && place != null) ...[
                     const SizedBox(height: AppSpacing.md),
-                    _NextPrayerHero(
+                    PrayerHeroCard(
+                      key: const Key('next-prayer-hero'),
                       schedule: schedule,
                       previous: _previousEvent(schedule, place, now, hanafi),
                       iqama: pendingIqama(schedule, now, offsets),
+                      location: ref
+                          .watch(worshipLocationProvider)
+                          .place
+                          ?.label(Localizations.localeOf(context).languageCode),
                       now: now,
+                      showDay: false,
                     ),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.md),
                     _DayBar(
                       date: shown.today.first.time,
                       offset: _offset,
@@ -174,15 +180,11 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
                       schedule: shown,
                       today: _offset == 0,
                       offsets: offsets,
+                      now: now,
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.prayerSettingsTitle,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Card(
-                      margin: EdgeInsets.zero,
+                    MadarSectionTitle(l10n.prayerSettingsTitle),
+                    MadarCard(
+                      padding: EdgeInsets.zero,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.lg,
@@ -222,12 +224,7 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.iqamaSettingsTitle,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
+                    MadarSectionTitle(l10n.iqamaSettingsTitle),
                     _IqamaSettings(offsets: offsets),
                   ],
                   if (AppSection.prayerTimes.status.isGated) ...[
@@ -261,146 +258,6 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
   }
 }
 
-class _NextPrayerHero extends StatelessWidget {
-  const _NextPrayerHero({
-    required this.schedule,
-    required this.previous,
-    required this.now,
-    this.iqama,
-  });
-
-  final PrayerSchedule schedule;
-  final DateTime previous;
-  final DateTime now;
-
-  /// Between an adhan and its iqama the ring counts down to the iqama.
-  final ({PrayerEvent event, DateTime iqama})? iqama;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
-    final scheme = theme.colorScheme;
-    final locale = Localizations.localeOf(context);
-    final next = schedule.next;
-    final iqama = this.iqama;
-    final target = iqama?.iqama ?? next.time;
-    final total = target.difference(iqama?.event.time ?? previous).inSeconds;
-    final left = target.difference(now);
-    final progress = total <= 0
-        ? 0.0
-        : (1 - left.inSeconds / total).clamp(0.0, 1.0);
-    return Center(
-      key: const Key('next-prayer-hero'),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 222),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: CustomPaint(
-            painter: _RingPainter(
-              progress: progress,
-              accent: scheme.primary,
-              track: scheme.surfaceContainerHighest,
-              thumb: scheme.secondary,
-              outline: theme.scaffoldBackgroundColor,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      iqama == null ? l10n.nextPrayer : l10n.iqamaAt('').trim(),
-                      style: text.bodySmall,
-                    ),
-                    const SizedBox(height: 9),
-                    Text(
-                      iqama == null
-                          ? prayerName(next.slot, l10n)
-                          : l10n.iqamaOf(prayerName(iqama.event.slot, l10n)),
-                      style: text.headlineLarge?.copyWith(fontSize: 41),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      DateFormat.jm(locale.toLanguageTag()).format(target),
-                      style: text.headlineSmall?.copyWith(
-                        color: scheme.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.prayerIn(clockDuration(left, locale.languageCode)),
-                      key: const Key('next-prayer-countdown'),
-                      style: text.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter({
-    required this.progress,
-    required this.accent,
-    required this.track,
-    required this.thumb,
-    required this.outline,
-  });
-
-  final double progress;
-  final Color accent;
-  final Color track;
-  final Color thumb;
-  final Color outline;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(10);
-    const start = -math.pi / 2;
-    final sweep = -math.pi * 2 * progress;
-    canvas.drawOval(
-      rect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 9
-        ..color = track,
-    );
-    canvas.drawArc(
-      rect,
-      start,
-      sweep,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 9
-        ..strokeCap = StrokeCap.round
-        ..color = accent,
-    );
-    final angle = start + sweep;
-    final tip =
-        rect.center + Offset(math.cos(angle), math.sin(angle)) * rect.width / 2;
-    canvas.drawCircle(tip, 12, Paint()..color = outline);
-    canvas.drawCircle(tip, 10, Paint()..color = thumb);
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) =>
-      old.progress != progress ||
-      old.accent != accent ||
-      old.track != track ||
-      old.thumb != thumb ||
-      old.outline != outline;
-}
-
 class _DayBar extends StatelessWidget {
   const _DayBar({
     required this.date,
@@ -418,43 +275,53 @@ class _DayBar extends StatelessWidget {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context);
     final hijri = civilHijriDate(date, locale.languageCode);
-    final scheme = theme.colorScheme;
-    final label = theme.textTheme.bodySmall;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 4,
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final title = offset == 0
+        ? l10n.prayerToday
+        : DateFormat.MMMEd(locale.toLanguageTag()).format(date);
+    return Row(
+      key: const Key('prayer-day-bar'),
       children: [
-        ActionChip(
-          onPressed: () => onChange(0),
-          backgroundColor: offset == 0 ? scheme.primary : null,
-          label: Text(
-            l10n.prayerToday,
-            style: label?.copyWith(
-              color: offset == 0 ? scheme.onPrimary : null,
-            ),
-          ),
+        IconButton(
+          tooltip: l10n.prayerPreviousDay,
+          onPressed: offset > -30 ? () => onChange(offset - 1) : null,
+          icon: Icon(rtl ? Icons.chevron_right : Icons.chevron_left),
         ),
-        PopupMenuButton<int>(
-          onSelected: onChange,
-          itemBuilder: (_) => [
-            if (offset > -30)
-              PopupMenuItem(
-                value: offset - 1,
-                child: Text(l10n.prayerPreviousDay),
+        Expanded(
+          child: InkWell(
+            borderRadius: AppRadii.lgAll,
+            onTap: offset == 0 ? null : () => onChange(0),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    [
+                      if (offset == 0)
+                        DateFormat.MMMEd(locale.toLanguageTag()).format(date),
+                      ?hijri,
+                    ].join(' · '),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-            if (offset < 30)
-              PopupMenuItem(value: offset + 1, child: Text(l10n.prayerNextDay)),
-          ],
-          child: Chip(
-            label: Text(
-              DateFormat.MMMEd(locale.toLanguageTag()).format(date),
-              style: label,
             ),
           ),
         ),
-        if (hijri != null) Chip(label: Text(hijri, style: label)),
+        IconButton(
+          tooltip: l10n.prayerNextDay,
+          onPressed: offset < 30 ? () => onChange(offset + 1) : null,
+          icon: Icon(rtl ? Icons.chevron_left : Icons.chevron_right),
+        ),
       ],
     );
   }
@@ -465,27 +332,29 @@ class _Timetable extends StatelessWidget {
     required this.schedule,
     required this.today,
     required this.offsets,
+    required this.now,
   });
 
   final PrayerSchedule schedule;
   final bool today;
   final IqamaOffsets offsets;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final language = Localizations.localeOf(context).languageCode;
     final clock = DateFormat.jm(
       Localizations.localeOf(context).toLanguageTag(),
     );
-    return Column(
-      children: [
-        for (final entry in schedule.today)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: _PrayerTimeRow(
+    return MadarCard(
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        children: [
+          for (final entry in schedule.today)
+            _PrayerTimeRow(
               key: ValueKey('prayer-row-${entry.slot.name}'),
+              icon: prayerIcon(entry.slot),
               title: prayerName(entry.slot, l10n),
               time: clock.format(entry.time),
               iqama: switch (iqamaTime(entry, offsets)) {
@@ -493,53 +362,91 @@ class _Timetable extends StatelessWidget {
                 null => null,
               },
               active: today && entry == schedule.next,
-              background: scheme.surfaceContainerLow,
+              passed: today && !entry.time.isAfter(now),
+              left: today && entry == schedule.next
+                  ? l10n.prayerIn(
+                      clockDuration(
+                        entry.time.difference(now),
+                        language,
+                        seconds: false,
+                      ),
+                    )
+                  : null,
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
 
 class _PrayerTimeRow extends StatelessWidget {
   const _PrayerTimeRow({
+    required this.icon,
     required this.title,
     required this.time,
     required this.active,
-    required this.background,
+    required this.passed,
     this.iqama,
+    this.left,
     super.key,
   });
 
+  final IconData icon;
   final String title;
   final String time;
 
   /// «Iqama 12:35», or null for sunrise and Friday's Dhuhr.
   final String? iqama;
   final bool active;
-  final Color background;
+  final bool passed;
+
+  /// «in 1:24», on the next prayer.
+  final String? left;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final ink = active ? scheme.onPrimaryContainer : scheme.onSurface;
     final style = theme.textTheme.titleMedium?.copyWith(
-      color: active ? scheme.onPrimary : scheme.onSurface,
-      fontWeight: FontWeight.w800,
+      color: ink,
+      fontWeight: active ? FontWeight.w800 : FontWeight.w500,
     );
     return Semantics(
       selected: active,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: active ? scheme.primary : background,
-          borderRadius: BorderRadius.circular(21),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
+      child: Opacity(
+        opacity: passed && !active ? .55 : 1,
+        child: Container(
+          decoration: active
+              ? BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: .3),
+                    width: 1.5,
+                  ),
+                )
+              : null,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
+              Icon(
+                icon,
+                size: 20,
+                color: active ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(child: Text(title, style: style)),
-              const SizedBox(width: 8),
+              if (left != null) ...[
+                Text(
+                  left!,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -548,9 +455,7 @@ class _PrayerTimeRow extends StatelessWidget {
                     Text(
                       iqama,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: active
-                            ? scheme.onPrimary.withValues(alpha: .85)
-                            : scheme.onSurfaceVariant,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                 ],
@@ -576,9 +481,9 @@ class _IqamaSettings extends ConsumerWidget {
     final number = decimalFormat(Localizations.localeOf(context).languageCode)
         .format;
     final overrides = ref.watch(iqamaOverridesProvider);
-    return Card(
+    return MadarCard(
       key: const Key('iqama-settings'),
-      margin: EdgeInsets.zero,
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Column(

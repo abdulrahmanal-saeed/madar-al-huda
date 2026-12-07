@@ -76,14 +76,24 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tasbih-tap')));
     }
     await tester.pump();
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text(l10n.tasbihToday('3')), findsOneWidget);
+    expect(_count(tester), '3');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('tasbih-today')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(l10n.tasbihToday('3')), findsOneWidget);
 
     await pumpMadarApp(tester, store: store, initialLocation: AppRoutes.tasbih);
-    expect(find.text('3'), findsOneWidget);
+    expect(_count(tester), '3');
 
     await tester.tap(find.byKey(const ValueKey('tasbih-reset')));
     await tester.pump();
-    expect(find.text('0'), findsOneWidget);
+    expect(_count(tester), '0');
   });
 }
+
+String? _count(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('tasbih-count'))).data;
