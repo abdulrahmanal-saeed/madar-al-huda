@@ -1,0 +1,477 @@
+/// What the Academy feed publishes, parsed defensively: a malformed record is
+/// dropped, never half-shown. Nothing here holds learner data.
+library;
+
+/// Bilingual text as the feed carries it: a plain string or `{ar, en}`.
+final class AcademyText {
+  const AcademyText({this.ar, this.en});
+
+  final String? ar;
+  final String? en;
+
+  static AcademyText? parse(Object? value) {
+    if (value is String) return AcademyText(ar: value);
+    if (value is Map) {
+      final ar = value['ar'], en = value['en'];
+      if (ar is! String && en is! String) return null;
+      return AcademyText(
+        ar: ar is String ? ar : null,
+        en: en is String ? en : null,
+      );
+    }
+    return null;
+  }
+
+  /// The text for [languageCode], falling back to the other language.
+  String? forLanguage(String languageCode) =>
+      languageCode == 'ar' ? (ar ?? en) : (en ?? ar);
+}
+
+final class AcademyOption {
+  const AcademyOption({required this.id, required this.text});
+  final String id;
+  final AcademyText text;
+}
+
+/// A question as shown to the learner: no key.
+final class AcademyQuestion {
+  const AcademyQuestion({
+    required this.id,
+    required this.revision,
+    required this.type,
+    required this.prompt,
+    required this.options,
+    this.skill,
+    this.objective,
+  });
+
+  final String id;
+
+  /// The published revision the learner saw; attempts stay pinned to it.
+  final int revision;
+  final String type;
+  final AcademyText prompt;
+  final List<AcademyOption> options;
+  final String? skill;
+  final String? objective;
+
+  static AcademyQuestion? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'], revision = raw['revision'];
+    final prompt = AcademyText.parse(raw['prompt']);
+    if (id is! String || revision is! int || prompt == null) return null;
+    final options = <AcademyOption>[];
+    for (final option in (raw['options'] as List?) ?? const []) {
+      if (option is! Map) return null;
+      final optionId = option['id'];
+      final text = AcademyText.parse(option['text']);
+      if (optionId is! String || text == null) return null;
+      options.add(AcademyOption(id: optionId, text: text));
+    }
+    return AcademyQuestion(
+      id: id,
+      revision: revision,
+      type: raw['type'] is String ? raw['type'] as String : 'multiple_choice',
+      prompt: prompt,
+      options: options,
+      skill: raw['skill'] is String ? raw['skill'] as String : null,
+      objective: raw['objective'] is String ? raw['objective'] as String : null,
+    );
+  }
+}
+
+/// The key of a lesson-quiz question (shipped only for offline lesson quizzes).
+final class AcademyQuestionKey {
+  const AcademyQuestionKey({
+    required this.revision,
+    required this.answer,
+    this.feedback,
+    this.evidence = const [],
+  });
+
+  final int revision;
+  final String answer;
+  final AcademyText? feedback;
+  final List<String> evidence;
+
+  static AcademyQuestionKey? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final revision = raw['revision'], answer = raw['answer'];
+    if (revision is! int || answer is! String) return null;
+    return AcademyQuestionKey(
+      revision: revision,
+      answer: answer,
+      feedback: AcademyText.parse(raw['feedback']),
+      evidence: [
+        for (final e in (raw['evidence'] as List?) ?? const [])
+          if (e is String) e,
+      ],
+    );
+  }
+}
+
+final class AcademyQuiz {
+  const AcademyQuiz({
+    required this.id,
+    required this.passMark,
+    required this.questions,
+  });
+  final String id;
+  final int? passMark;
+  final List<AcademyQuestion> questions;
+
+  static AcademyQuiz? parse(Object? raw) {
+    if (raw is! Map || raw['id'] is! String) return null;
+    final questions = [
+      for (final q in (raw['questions'] as List?) ?? const [])
+        ?AcademyQuestion.parse(q),
+    ];
+    return AcademyQuiz(
+      id: raw['id'] as String,
+      passMark: raw['passMark'] is int ? raw['passMark'] as int : null,
+      questions: questions,
+    );
+  }
+}
+
+/// A published lesson at one revision. The block content stays as published
+/// (`body`); the UI layer renders the block types it knows and skips others.
+final class AcademyLesson {
+  const AcademyLesson({
+    required this.id,
+    required this.revision,
+    required this.level,
+    required this.track,
+    required this.body,
+    this.quiz,
+  });
+
+  final String id;
+  final int revision;
+  final String level;
+  final String track;
+  final Map<String, Object?> body;
+  final AcademyQuiz? quiz;
+
+  AcademyText? get title => AcademyText.parse(body['title']);
+
+  static AcademyLesson? parse(
+    String level,
+    String track,
+    String id,
+    Object? raw,
+  ) {
+    if (raw is! Map || raw['revision'] is! int) return null;
+    final lesson = raw['lesson'];
+    if (lesson is! Map) return null;
+    return AcademyLesson(
+      id: id,
+      revision: raw['revision'] as int,
+      level: level,
+      track: track,
+      body: Map<String, Object?>.from(lesson),
+      quiz: AcademyQuiz.parse(raw['quiz']),
+    );
+  }
+}
+
+final class AcademyExamBlueprint {
+  const AcademyExamBlueprint({
+    required this.id,
+    required this.questionCount,
+    required this.passMark,
+    required this.body,
+  });
+
+  final String id;
+  final int questionCount;
+  final int passMark;
+  final Map<String, Object?> body;
+
+  static AcademyExamBlueprint? parse(String id, Object? raw) {
+    if (raw is! Map) return null;
+    final count = raw['questionCount'], pass = raw['passMark'];
+    if (count is! int ||
+        pass is! int ||
+        count < 1 ||
+        pass < 1 ||
+        pass > count) {
+      return null;
+    }
+    return AcademyExamBlueprint(
+      id: id,
+      questionCount: count,
+      passMark: pass,
+      body: Map<String, Object?>.from(raw),
+    );
+  }
+}
+
+/// The published Academy: the catalog, lessons by track, lesson-quiz keys and
+/// exam blueprints. Empty until the owner publishes something.
+final class AcademyCatalog {
+  const AcademyCatalog({
+    this.levels = const {},
+    this.planned = const {},
+    this.lessons = const {},
+    this.keys = const {},
+    this.exams = const {},
+  });
+
+  static const empty = AcademyCatalog();
+
+  /// Published lesson ids: level → track → ids in order.
+  final Map<String, Map<String, List<String>>> levels;
+
+  /// Planned lesson counts per level (`{FND: 80, …}`), for progress totals.
+  final Map<String, int> planned;
+  final Map<String, AcademyLesson> lessons;
+
+  /// Question id → key, for offline lesson quizzes only.
+  final Map<String, AcademyQuestionKey> keys;
+  final Map<String, AcademyExamBlueprint> exams;
+
+  bool get isEmpty => lessons.isEmpty;
+
+  /// Parses the assembled sections (`catalog`, `exams`, `lessons/…`,
+  /// `quizKeys/…`). Anything malformed is skipped.
+  static AcademyCatalog fromFeed(Object? feed) {
+    if (feed is! Map) return empty;
+    final levels = <String, Map<String, List<String>>>{};
+    final catalog = feed['catalog'];
+    if (catalog is Map && catalog['levels'] is Map) {
+      (catalog['levels'] as Map).forEach((level, tracks) {
+        if (level is! String || tracks is! Map) return;
+        tracks.forEach((track, ids) {
+          if (track is! String || ids is! List) return;
+          levels.putIfAbsent(level, () => {})[track] = [
+            for (final id in ids)
+              if (id is String) id,
+          ];
+        });
+      });
+    }
+    final planned = <String, int>{};
+    if (catalog is Map && catalog['planned'] is Map) {
+      (catalog['planned'] as Map).forEach((level, count) {
+        if (level is String && count is int) planned[level] = count;
+      });
+    }
+    final lessons = <String, AcademyLesson>{};
+    final lessonSections = feed['lessons'];
+    if (lessonSections is Map) {
+      lessonSections.forEach((level, tracks) {
+        if (level is! String || tracks is! Map) return;
+        tracks.forEach((track, entries) {
+          if (track is! String || entries is! Map) return;
+          entries.forEach((id, entry) {
+            final lesson = id is String
+                ? AcademyLesson.parse(level, track, id, entry)
+                : null;
+            if (lesson != null) lessons[lesson.id] = lesson;
+          });
+        });
+      });
+    }
+    final keys = <String, AcademyQuestionKey>{};
+    final keySections = feed['quizKeys'];
+    if (keySections is Map) {
+      for (final tracks
+          in keySections.values.whereType<Map<Object?, Object?>>()) {
+        for (final entries
+            in tracks.values.whereType<Map<Object?, Object?>>()) {
+          entries.forEach((id, key) {
+            final parsed = AcademyQuestionKey.parse(key);
+            if (id is String && parsed != null) keys[id] = parsed;
+          });
+        }
+      }
+    }
+    final exams = <String, AcademyExamBlueprint>{};
+    final examSection = feed['exams'];
+    if (examSection is Map) {
+      examSection.forEach((id, body) {
+        final exam = id is String ? AcademyExamBlueprint.parse(id, body) : null;
+        if (exam != null) exams[exam.id] = exam;
+      });
+    }
+    // Only lessons the catalog lists are shown, in the catalog's order.
+    levels.updateAll(
+      (_, tracks) => {
+        for (final track in tracks.entries)
+          track.key: [
+            for (final id in track.value)
+              if (lessons.containsKey(id)) id,
+          ],
+      },
+    );
+    return AcademyCatalog(
+      levels: levels,
+      planned: planned,
+      lessons: lessons,
+      keys: keys,
+      exams: exams,
+    );
+  }
+}
+
+/// A built online exam attempt: questions without keys, options shuffled by
+/// the server with their ids kept.
+final class AcademyExamAttempt {
+  const AcademyExamAttempt({
+    required this.examId,
+    required this.examRevision,
+    required this.questionCount,
+    required this.passMark,
+    required this.questions,
+  });
+
+  final String examId;
+  final int examRevision;
+  final int questionCount;
+  final int passMark;
+  final List<AcademyQuestion> questions;
+
+  static AcademyExamAttempt? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['examId'], revision = raw['examRevision'];
+    final count = raw['questionCount'], pass = raw['passMark'];
+    if (id is! String || revision is! int || count is! int || pass is! int) {
+      return null;
+    }
+    final questions = [
+      for (final q in (raw['questions'] as List?) ?? const [])
+        ?AcademyQuestion.parse(q),
+    ];
+    // A partial exam is never offered: the count must match exactly.
+    if (questions.length != count) return null;
+    return AcademyExamAttempt(
+      examId: id,
+      examRevision: revision,
+      questionCount: count,
+      passMark: pass,
+      questions: questions,
+    );
+  }
+}
+
+final class AcademyReviewLine {
+  const AcademyReviewLine({
+    required this.id,
+    required this.revision,
+    required this.given,
+    required this.correct,
+    required this.answer,
+    this.feedback,
+  });
+
+  final String id;
+  final int revision;
+  final String? given;
+  final bool correct;
+  final String? answer;
+  final AcademyText? feedback;
+}
+
+/// The server's grade of an exam: 1 point per correct answer, no negative
+/// marking, `passed = score >= passMark`.
+final class AcademyExamResult {
+  const AcademyExamResult({
+    required this.examId,
+    required this.score,
+    required this.total,
+    required this.passMark,
+    required this.passed,
+    required this.byLevel,
+    required this.byTrack,
+    required this.review,
+  });
+
+  final String examId;
+  final int score;
+  final int total;
+  final int passMark;
+  final bool passed;
+  final Map<String, ({int correct, int total})> byLevel;
+  final Map<String, ({int correct, int total})> byTrack;
+  final List<AcademyReviewLine> review;
+
+  static Map<String, ({int correct, int total})> _breakdown(Object? raw) {
+    final out = <String, ({int correct, int total})>{};
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        if (key is String &&
+            value is Map &&
+            value['correct'] is int &&
+            value['total'] is int) {
+          out[key] = (
+            correct: value['correct'] as int,
+            total: value['total'] as int,
+          );
+        }
+      });
+    }
+    return out;
+  }
+
+  static AcademyExamResult? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['examId'];
+    final score = raw['score'], total = raw['total'], pass = raw['passMark'];
+    if (id is! String || score is! int || total is! int || pass is! int) {
+      return null;
+    }
+    final breakdown = raw['breakdown'];
+    return AcademyExamResult(
+      examId: id,
+      score: score,
+      total: total,
+      passMark: pass,
+      // Recomputed locally from the same rule, so a result is never trusted
+      // to contradict its own score.
+      passed: score >= pass,
+      byLevel: _breakdown(breakdown is Map ? breakdown['level'] : null),
+      byTrack: _breakdown(breakdown is Map ? breakdown['track'] : null),
+      review: [
+        for (final line in (raw['review'] as List?) ?? const [])
+          if (line is Map && line['id'] is String && line['revision'] is int)
+            AcademyReviewLine(
+              id: line['id'] as String,
+              revision: line['revision'] as int,
+              given: line['given'] is String ? line['given'] as String : null,
+              correct: line['correct'] == true,
+              answer: line['answer'] is String
+                  ? line['answer'] as String
+                  : null,
+              feedback: AcademyText.parse(line['feedback']),
+            ),
+      ],
+    );
+  }
+}
+
+/// Scores a lesson quiz offline: one point per correct answer, zero for wrong
+/// or unanswered, no negative marking, no rounding. [passMark] absent means
+/// the quiz is practice only and never "passed".
+({int score, int total, bool? passed}) scoreQuiz({
+  required List<AcademyQuestion> questions,
+  required Map<String, AcademyQuestionKey> keys,
+  required Map<String, String> answers,
+  int? passMark,
+}) {
+  var score = 0;
+  for (final q in questions) {
+    final key = keys[q.id];
+    // A key from another revision of the question never grades this one.
+    if (key != null &&
+        key.revision == q.revision &&
+        answers[q.id] == key.answer) {
+      score++;
+    }
+  }
+  return (
+    score: score,
+    total: questions.length,
+    passed: passMark == null ? null : score >= passMark,
+  );
+}

@@ -8,10 +8,25 @@ import 'hosted_feed.dart';
 /// Transport v2: immutable hashed pieces, committed only after the entire
 /// manifest has been validated and reconstructed. Consumers keep the v1 shape.
 class PartitionedLibrary {
-  PartitionedLibrary(this._feed, this._legacyUrl);
+  PartitionedLibrary(
+    this._feed,
+    this._legacyUrl, {
+    this.feedName = 'library',
+    this.cachePrefix = 'madar-library',
+    this.maxPathDepth = 2,
+  });
 
   final HostedFeed _feed;
   final Uri _legacyUrl;
+
+  /// `?feed=<feedName>-manifest` and `-part`: the library and the Academy
+  /// publish through the same protocol on their own endpoints.
+  final String feedName;
+  final String cachePrefix;
+
+  /// Longest section path accepted (the library uses two keys, the Academy
+  /// `lessons/<level>/<track>`).
+  final int maxPathDepth;
   static const maxBytes = 16 * 1024 * 1024;
   static const partBytes = 256 * 1024;
   static const _maxParts = 512;
@@ -24,10 +39,10 @@ class PartitionedLibrary {
     required T Function(Object?) decode,
     required Future<T> Function() fallback,
   }) {
-    final manifestUrl = _url('library-manifest');
+    final manifestUrl = _url('$feedName-manifest');
     return _feed.load<T>(
       url: manifestUrl,
-      cacheName: 'madar-library-v2',
+      cacheName: '$cachePrefix-v2',
       cacheMaxBytes: maxBytes + 65536,
       decode: decode,
       fallback: fallback,
@@ -60,8 +75,7 @@ class PartitionedLibrary {
     }
     final catalog = <String, Object?>{};
     final ids = <String>{};
-    final paths = <String>{};
-    final parents = <String>{};
+    final leaves = <List<String>>[];
     var bytes = 0;
     var count = 0;
     for (final entry in sections) {
@@ -78,12 +92,11 @@ class PartitionedLibrary {
       final hashes = entry['parts'] as List;
       final path = entry['path'] as List;
       if (path.isEmpty ||
-          path.length > 2 ||
+          path.length > maxPathDepth ||
           path.any(
             (key) => key is! String || key.isEmpty || key.length > 128,
           ) ||
           !ids.add(id) ||
-          !paths.add(jsonEncode(path)) ||
           size <= 0 ||
           size > maxBytes ||
           hashes.length != (size + partBytes - 1) ~/ partBytes ||
@@ -95,13 +108,16 @@ class PartitionedLibrary {
       if (bytes > maxBytes || count > _maxParts) {
         throw const FormatException('Library limits exceeded');
       }
-      final first = path.first as String;
-      if (path.length == 1 && catalog.containsKey(first) ||
-          path.length == 2 &&
-              catalog.containsKey(first) &&
-              !parents.contains(first)) {
-        throw const FormatException('Conflicting library section');
+      final keys = [for (final key in path) key as String];
+      for (final other in leaves) {
+        final shared = keys.length < other.length ? keys.length : other.length;
+        var prefix = true;
+        for (var i = 0; i < shared; i++) {
+          if (keys[i] != other[i]) prefix = false;
+        }
+        if (prefix) throw const FormatException('Conflicting library section');
       }
+      leaves.add(keys);
       final buffer = BytesBuilder(copy: false);
       for (var i = 0; i < hashes.length; i++) {
         final hash = hashes[i] as String;
@@ -109,8 +125,8 @@ class PartitionedLibrary {
             ? size - i * partBytes
             : partBytes;
         final part = await _feed.load<List<int>?>(
-          url: _url('library-part', {'id': id, 'part': '$i', 'hash': hash}),
-          cacheName: 'madar-library-part-$id-$i',
+          url: _url('$feedName-part', {'id': id, 'part': '$i', 'hash': hash}),
+          cacheName: '$cachePrefix-part-$id-$i',
           preferCache: true,
           decode: (value) {
             if (value is! Map<String, Object?> || value['data'] is! String) {
@@ -135,16 +151,14 @@ class PartitionedLibrary {
         throw const FormatException('Library section checksum mismatch');
       }
       final value = jsonDecode(utf8.decode(data));
-      if (path.length == 1) {
-        catalog[first] = value;
-      } else {
-        parents.add(first);
-        final parent = catalog.putIfAbsent(
-          first,
+      var node = catalog;
+      for (final key in keys.take(keys.length - 1)) {
+        node = node.putIfAbsent(
+          key,
           () => <String, Object?>{},
         ) as Map<String, Object?>;
-        parent[path.last as String] = value;
       }
+      node[keys.last] = value;
     }
     if (bytes != raw['bytes']) {
       throw const FormatException('Library size mismatch');

@@ -186,7 +186,7 @@
 | `ACA-07` | سير المراجعة وبوابات النشر | `REVIEW` | ACA-03 | `hosting/tests/academy_review_test.php` |
 | `ACA-08` | الخلاصة المنشورة وتصحيح الاختبارات الكبرى عبر الإنترنت | `REVIEW` | ACA-07 | `hosting/tests/academy_feed_test.php` |
 | `ACA-09` | واجهة لوحة الإدارة | `REVIEW` | ACA-07 | `hosting/tests/academy_admin_test.php` |
-| `ACA-10` | طبقة بيانات Flutter وتخزين التقدم المحلي | `TODO` | ACA-08 | — |
+| `ACA-10` | طبقة بيانات Flutter وتخزين التقدم المحلي | `REVIEW` | ACA-08 | `test/features/academy/academy_data_test.dart`, `academy_user_store_test.dart` |
 | `ACA-11` | واجهات المستوى والمسار والدرس | `TODO` | ACA-10 | — |
 | `ACA-12` | الأنشطة والاختبارات | `TODO` | ACA-11 | — |
 | `ACA-13` | المراجعة المتباعدة والبطاقات | `TODO` | ACA-12 | — |
