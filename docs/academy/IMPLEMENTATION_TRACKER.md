@@ -16,7 +16,7 @@ Resume point. Read this first, then continue from the first unfinished slice. Br
 | ACA-02 | Owner-only dashboard switch, audited | REVIEW | commit `91eefce`; `academy_settings_test.php` passing |
 | ACA-03 | Schema, migrations, ID validation, migration CLI | REVIEW | `academy-model.php`, `academy-storage.php`, `academy-migrate.php`; `academy_storage_test.php` passing; CLI preview/apply/backup run on a scratch DB. Items are generic kind/id revisions (lesson, quiz, question, activity, flashcard, source, exam) rather than one table per kind |
 | ACA-04 | Import engine (dry run, idempotent, rollback) | REVIEW | `academy-import.php` (package format `academy-package/1`, preview=rollback, strict mode, quarantine, history, export); `academy_import_test.php` passing. Tool-side JSON schema file deferred to ACA-06 |
-| ACA-05 | MCP tools | TODO | |
+| ACA-05 | MCP tools | REVIEW | `academy-agent.php` (12 tools), registered in `agent.php`; `academy_agent_test.php` passing with hadith/fiqh/articles/limits/media agent tests; `docs/academy/MCP.md`. Update tools folded into import via `baseRevision` |
 | ACA-06 | Docs extraction tool and pilot | TODO | |
 | ACA-07 | Review workflow and publication gates | TODO | |
 | ACA-08 | Published feed and online exam grading | TODO | |

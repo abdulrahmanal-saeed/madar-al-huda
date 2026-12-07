@@ -67,6 +67,7 @@ jobs:
           php hosting/tests/academy_settings_test.php
           php hosting/tests/academy_storage_test.php
           php hosting/tests/academy_import_test.php
+          php hosting/tests/academy_agent_test.php
           php hosting/tests/agent_limits_test.php
           php hosting/tests/hadith_review_test.php
           php hosting/tests/hadith_library_test.php

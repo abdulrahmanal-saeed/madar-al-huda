@@ -181,7 +181,7 @@
 | `ACA-02` | مفتاح تشغيل الأكاديمية للمالك فقط مع سجل تدقيق | `REVIEW` | ACA-01 | `hosting/tests/academy_settings_test.php` |
 | `ACA-03` | مخطط قاعدة البيانات والترحيل والتحقق من المعرّفات | `REVIEW` | ACA-00 | `hosting/tests/academy_storage_test.php` |
 | `ACA-04` | محرك الاستيراد (تجربة جافة، تكرار آمن، تراجع) | `REVIEW` | ACA-03 | `hosting/tests/academy_import_test.php` |
-| `ACA-05` | أدوات MCP للأكاديمية (مسودات فقط) | `TODO` | ACA-04 | — |
+| `ACA-05` | أدوات MCP للأكاديمية (مسودات فقط) | `REVIEW` | ACA-04 | `hosting/tests/academy_agent_test.php` |
 | `ACA-06` | أداة استخراج المستندات وتجربة درس لكل مستوى | `TODO` | ACA-04 | — |
 | `ACA-07` | سير المراجعة وبوابات النشر | `TODO` | ACA-03 | — |
 | `ACA-08` | الخلاصة المنشورة وتصحيح الاختبارات الكبرى عبر الإنترنت | `TODO` | ACA-07 | — |
