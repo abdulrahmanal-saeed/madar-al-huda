@@ -233,6 +233,93 @@ class Extract(unittest.TestCase):
             shutil.rmtree(work)
 
 
+class Evidence(unittest.TestCase):
+    n = "NORMAL_TEXT"
+
+    def test_foundation_headings_and_text_section(self):
+        n = self.n
+        d = doc(("TITLE", "سجل"), (n, "FND-AQD-04 • v1.0"),
+                ("HEADING_2", "FND-AQD-04-E01 • عنوان | Title"),
+                (n, "شرح عربي. | English text. <https://example.org/a/1>"),
+                ("HEADING_2", "FND-AQD-04-E02 • ثان | Second"), (n, "نص ثان. | Text. <https://example.org/b>"),
+                ("HEADING_2", "النصوص ومعلومات التوثيق"),
+                (n, "E01 • موضع"), (n, "نص مقتبس حرفي."),
+                (n, "FND-AQD-04-E03 • فقرة مستقلة https://example.org/c"),
+                (n, "مواضع الاستخدام: E01 وE02."))
+        ev, unparsed, problems = x.parse_evidence(x.doc_lines(d), "FND-AQD-04")
+        self.assertEqual(problems, [])
+        ids = [e["id"] for e in ev["entries"]]
+        self.assertEqual(ids, ["FND-AQD-04-E01", "FND-AQD-04-E02", "FND-AQD-04-E03"])
+        e1 = ev["entries"][0]
+        self.assertEqual(len(e1["parts"]), 2)
+        self.assertEqual(e1["parts"][1]["text"], ["نص مقتبس حرفي."])
+        self.assertEqual(e1["urls"], ["https://example.org/a/1"])
+        self.assertEqual(ev["entries"][2]["urls"], ["https://example.org/c"])
+
+    def test_intermediate_register_and_cross_references(self):
+        n = self.n
+        d = doc(("TITLE", "أدلة"),
+                ("HEADING_1", "الأدلة | Evidence"),
+                (n, "INT-AQD-01-E01 • القرآن • SRC-Q4 وSRC-T4"), (n, "نص الدليل. Original explanation: text."),
+                ("HEADING_1", "قراءة موجّهة | Guided reading"),
+                (n, "INT-AQD-01-S01 • SRC-T4، فقرة. سؤال؟"),
+                ("HEADING_1", "دراسة حالة | Case"),
+                (n, "INT-AQD-01-C01 • حالة افتراضية."),
+                ("HEADING_1", "مواضع المصادر | Source register"),
+                (n, "ملاحظة عامة عن الحقوق."),
+                (n, "SRC-Q4 — القرآن، النساء. https://example.org/q4"),
+                (n, "SRC-T4 — الطبري. https://example.org/t4"),
+                ("HEADING_1", "خريطة الإحالات | Cross-reference"),
+                (n, "E01 → SRC-Q4/T4 → O1، السؤال Q01."))
+        ev, unparsed, problems = x.parse_evidence(x.doc_lines(d), "INT-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual([r["code"] for r in ev["register"]], ["SRC-Q4", "SRC-T4"])
+        self.assertEqual(ev["register"][0]["urls"], ["https://example.org/q4"])
+        self.assertEqual([s["id"] for s in ev["studies"]], ["INT-AQD-01-S01", "INT-AQD-01-C01"])
+        self.assertEqual(ev["crossReferences"], ["E01 → SRC-Q4/T4 → O1، السؤال Q01."])
+        self.assertIn("ملاحظة عامة عن الحقوق.", ev["notes"])
+        self.assertEqual(ev["entries"][0]["sourceCodes"], ["SRC-Q4", "SRC-T4"])
+
+    def test_advanced_inline_paragraphs(self):
+        n = self.n
+        d = doc(("HEADING_1", "ملف الطالب | Source packet"),
+                (n, "E01 • قرآن. موضع S01. نص."), (n, "E02 • تفسير، S02. ملخص."),
+                ("HEADING_1", "نسبة الأقوال | Attribution"),
+                (n, "ADV-AQD-01-O01 • الطبري، E02. ADV-AQD-01-O02 • النووي، E04."),
+                ("HEADING_1", "سجل المصادر والإحالات | References"),
+                (n, "S01 • المصحف. S02 • الطبري https://example.org/s2"),
+                (n, "Mapping: E01/S01, E02/S02. Q01 → E05."))
+        ev, unparsed, problems = x.parse_evidence(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual([e["id"] for e in ev["entries"]], ["ADV-AQD-01-E01", "ADV-AQD-01-E02"])
+        self.assertEqual([s["id"] for s in ev["studies"]], ["ADV-AQD-01-O01", "ADV-AQD-01-O02"])
+        self.assertEqual([r["code"] for r in ev["register"]], ["S01", "S02"])
+        self.assertEqual(ev["entries"][0]["sourceCodes"], ["S01"])
+        self.assertEqual(len(ev["crossReferences"]), 1)
+
+    def test_build_flags_citations_the_evidence_file_does_not_define(self):
+        work = Path(tempfile.mkdtemp())
+        try:
+            docs = work / "docs"
+            docs.mkdir()
+            n = self.n
+            (docs / "AR1.json").write_text(json.dumps(doc(("TITLE", "ع"), (n, "ف"))), encoding="utf-8")
+            (docs / "QZ1.json").write_text(json.dumps(quiz_doc()), encoding="utf-8")
+            (docs / "EV1.json").write_text(json.dumps(doc(("HEADING_2", "FND-AQD-01-E01 • أ | A"), (n, "نص"),
+                                                          ("HEADING_2", "FND-AQD-01-E02 • ب | B"), (n, "نص"))), encoding="utf-8")
+            manifest = {"FND-AQD-01": {"title": "t", "docs": {"article_ar": "AR1", "quiz": "QZ1", "evidence": "EV1"}}}
+            report = x.build(manifest, docs, work / "out")
+            self.assertTrue(any("FND-AQD-01-E03 is cited" in p for p in report["problems"]), report["problems"])
+            package = json.loads((work / "out/package-0001.json").read_text(encoding="utf-8"))
+            lesson = package["items"][0]["body"]
+            self.assertEqual([e["id"] for e in lesson["evidence"]["entries"]], ["FND-AQD-01-E01", "FND-AQD-01-E02"])
+        finally:
+            shutil.rmtree(work)
+
+    def test_empty_is_a_problem(self):
+        _, _, problems = x.parse_evidence(x.doc_lines(doc(("NORMAL_TEXT", "x"))), "ADV-AQD-01")
+        self.assertTrue(problems)
+
+
 class Activities(unittest.TestCase):
     n = "NORMAL_TEXT"
 

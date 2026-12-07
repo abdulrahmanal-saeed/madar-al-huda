@@ -610,6 +610,110 @@ def parse_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+# ---------- Evidence and sources ----------
+
+URL_RE = re.compile(r"https?://[^\s<>«»\"]+")
+
+
+def _urls(text):
+    return [u.rstrip(".،,;)\\") for u in URL_RE.findall(text)]
+
+
+def parse_evidence(lines, lesson_id):
+    """(evidence, unparsed, problems). `evidence` holds entries (E##), the source register, guided readings /
+    cases / attributions, cross-reference lines and notes, all verbatim. Three real layouts are handled
+    (heading entries, `E01 • …` paragraphs, `SRC-x — …` register). Quoted source text is never altered."""
+    L = re.escape(lesson_id)
+    entries, register, studies, xrefs, notes, unparsed = {}, [], [], [], [], []
+    cur_entry = cur_study = None
+    section = "entries"
+    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})\s*[•|]\s*(.*)$")
+    s_head = re.compile(rf"^{L}-([SCIO]\d{{2}})\s*[•|]?\s*(.*)$")
+    for style, text in lines:
+        text = text.strip()
+        if not text or style == "TITLE":
+            continue
+        if style.startswith("HEADING") or style.startswith("TITLE"):
+            hid = re.search(rf"{L}-([ESCIO]\d{{2}})\b", text)
+            if hid and hid.group(1).startswith("E"):
+                cur_entry = entries.setdefault(f"{lesson_id}-{hid.group(1)}", {"id": f"{lesson_id}-{hid.group(1)}", "parts": []})
+                cur_entry["parts"].append({"label": text, "text": []})
+                cur_study, section = None, "entries"
+                continue
+            if hid:
+                cur_study = {"id": f"{lesson_id}-{hid.group(1)}", "heading": text, "text": []}
+                studies.append(cur_study)
+                cur_entry, section = None, "study"
+                continue
+            cur_entry = cur_study = None
+            if re.search(r"سجل المصادر|مواضع المصادر|Source register|References", text):
+                section = "register"
+            elif re.search(r"خريطة|Cross-reference|Mapping", text):
+                section = "xref"
+            elif re.search(r"قراءة موجّهة|Guided reading|دراسة حالة|Case|نسبة الأقوال|Attribution", text):
+                section = "study"
+            elif re.search(r"الأدلة|Evidence|النصوص|مقارنة|Compare|ملف الطالب|Source packet|المسألة", text):
+                section = "entries"
+            else:
+                section = "other"
+            continue
+        for seg in re.split(rf"\s+(?={L}-[ESCIO]\d{{2}}\s*•)", text):
+            seg = seg.strip()
+            if not seg:
+                continue
+            m = e_head.match(seg)
+            if m and section in ("entries", "other", "study"):
+                eid = f"{lesson_id}-E{m.group(1)}"
+                cur_entry = entries.setdefault(eid, {"id": eid, "parts": []})
+                cur_entry["parts"].append({"label": m.group(2), "text": []})
+                cur_study = None
+                continue
+            m = s_head.match(seg)
+            if m and not seg.startswith(f"{lesson_id}-E"):
+                cur_study = {"id": f"{lesson_id}-{m.group(1)}", "heading": "", "text": [m.group(2)] if m.group(2) else []}
+                studies.append(cur_study)
+                cur_entry = None
+                continue
+            if re.match(r"^(?:Mapping:|E\d{2}\s*(?:→|←))", seg):
+                xrefs.append(seg)
+                continue
+            if section == "register":
+                reg = re.match(r"^(SRC-[A-Z0-9]+)\s+—\s+(.*)$", seg) or re.match(r"^(S\d{2})\s*•\s*(.*)$", seg)
+                if reg:
+                    for chunk in re.split(r"\s+(?=S\d{2}\s*•)", seg):
+                        r2 = re.match(r"^(SRC-[A-Z0-9]+|S\d{2})\s*(?:—|•)\s*(.*)$", chunk.strip())
+                        if r2:
+                            register.append({"code": r2.group(1), "text": r2.group(2), "urls": _urls(r2.group(2))})
+                    continue
+                if URL_RE.fullmatch(seg.strip("<>")) and register:
+                    register[-1]["urls"] += _urls(seg)
+                    continue
+                notes.append(seg)
+                continue
+            if section == "xref" or re.match(r"^(?:Mapping:|E\d{2}\s*(?:→|←))", seg):
+                xrefs.append(seg)
+                continue
+            if cur_study is not None and section == "study":
+                cur_study["text"].append(seg)
+                continue
+            if cur_entry is not None:
+                cur_entry["parts"][-1]["text"].append(seg)
+                continue
+            if section == "other" or cur_entry is None:
+                notes.append(seg) if section in ("entries", "other") else unparsed.append(seg)
+    problems = []
+    if not entries:
+        problems.append("no evidence entries (E##) were recognised")
+    out_entries = []
+    for e in entries.values():
+        blob = " ".join([p["label"] + " " + " ".join(p["text"]) for p in e["parts"]])
+        e["urls"] = _urls(blob)
+        e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])SRC-[A-Z0-9]+(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])", blob)))
+        out_entries.append(e)
+    evidence = {"entries": out_entries, "register": register, "studies": studies, "crossReferences": xrefs, "notes": notes}
+    return evidence, unparsed, problems
+
+
 # ---------- Build ----------
 
 def build(manifest, docs_dir, out_dir):
@@ -675,7 +779,29 @@ def build(manifest, docs_dir, out_dir):
                     items.append({"kind": "activity", "body": activity})
                     report["activities"] = report.get("activities", 0) + 1
         if "evidence" in docs:
-            report["unparsed"].append(f"{lesson_id}:evidence (parser not written yet)")
+            lines = load(docs["evidence"])
+            if lines is None:
+                report["missingDocuments"].append(f"{lesson_id}:evidence (file not fetched)")
+            else:
+                evidence, unparsed, problems = parse_evidence(lines, lesson_id)
+                report["problems"] += [f"{lesson_id}: {p}" for p in problems]
+                report["unparsed"] += [f"{lesson_id}:evidence: {u}" for u in unparsed]
+                known = {e["id"] for e in evidence["entries"]}
+                wanted = set()
+                for it in items:
+                    b = it["body"]
+                    if it["kind"] == "question" and b.get("id", "").startswith(lesson_id):
+                        wanted |= set(b.get("evidence", []))
+                    if it["kind"] == "activity" and b.get("lessonId") == lesson_id:
+                        wanted |= set(b.get("evidence", []))
+                        for v in b.get("itemEvidence", {}).values():
+                            wanted |= set(v)
+                for missing in sorted(wanted - known):
+                    report["problems"].append(f"{lesson_id}: {missing} is cited by a question or activity but the evidence document does not define it")
+                for it in items:
+                    if it["kind"] == "lesson" and it["body"]["id"] == lesson_id:
+                        it["body"]["evidence"] = evidence
+                report["evidenceEntries"] = report.get("evidenceEntries", 0) + len(known)
     files = []
     for n in range(0, len(items), CHUNK):
         package = {"format": FORMAT, "source": f"extract_docs {n // CHUNK + 1}", "items": items[n:n + CHUNK]}
