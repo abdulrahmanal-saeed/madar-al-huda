@@ -189,15 +189,19 @@ class Extract(unittest.TestCase):
             (docs / "AR1.json").write_text(json.dumps(doc(("TITLE", "عنوان"), ("NORMAL_TEXT", "فقرة"))), encoding="utf-8")
             (docs / "EN1.json").write_text(json.dumps(doc(("TITLE", "Title"), ("NORMAL_TEXT", "Paragraph"))), encoding="utf-8")
             (docs / "QZ1.json").write_text(json.dumps(quiz_doc()), encoding="utf-8")
+            n = "NORMAL_TEXT"
+            (docs / "AC1.json").write_text(json.dumps(doc(
+                (n, "FND-AQD-01-A01 • مطابقة / Matching"), (n, "N1 • أ | A"), (n, "D1 • ب | B"),
+                (n, "المفتاح | Key: N1 → D1."))), encoding="utf-8")
             manifest = x.parse_tracker(TRACKER)
             report = x.build(manifest, docs, work / "out")
             self.assertEqual((report["lessons"], report["questions"]), (1, 2))
             # Lessons known only through an index or script document are reported, never guessed.
             self.assertEqual(report["problems"], ["FND-AQD-02: no article text, lesson record not written", "FND-AQD-03: no article text, lesson record not written"])
-            self.assertIn("FND-AQD-01:activity (format not verified yet)", report["unparsed"])
+            self.assertEqual(report["activities"], 1)
             self.assertTrue(any(m.startswith("FND-AQD-02:article_ar") for m in report["missingDocuments"]))
             package = json.loads((work / "out/package-0001.json").read_text(encoding="utf-8"))
-            self.assertEqual([i["kind"] for i in package["items"]], ["lesson", "quiz", "question", "question"])
+            self.assertEqual([i["kind"] for i in package["items"]], ["lesson", "quiz", "question", "question", "activity"])
             self.assertEqual(package["items"][0]["body"]["title"], {"ar": "عنوان", "en": "Title"})
             # Cross-check with the real PHP importer: every record must be accepted as a draft.
             if shutil.which("php"):
@@ -206,7 +210,7 @@ class Extract(unittest.TestCase):
                         "$r=academyImport($db,json_decode(file_get_contents($argv[1]),true),'t',true);"
                         "echo json_encode([$r['created'],$r['quarantined']]);")
                 run = subprocess.run(["php", "-r", code, str(work / "out/package-0001.json")], cwd=REPO, capture_output=True, text=True)
-                self.assertEqual(run.stdout.strip(), "[4,0]", run.stdout + run.stderr)
+                self.assertEqual(run.stdout.strip(), "[5,0]", run.stdout + run.stderr)
         finally:
             shutil.rmtree(work)
 
