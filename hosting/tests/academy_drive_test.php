@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+if (!function_exists('storage')) { function storage(): string { return sys_get_temp_dir() . '/.madar-admin-test'; } } // stands in for the private folder
 require_once __DIR__ . '/../admin/academy-drive.php';
 
 /* Drive source: inventory, change detection, resume, retry, credentials. Fake Drive only; synthetic names. */
@@ -126,6 +127,10 @@ acd(str_contains($requests[1][1], 'supportsAllDrives=true') && in_array('Authori
 acd(strpos(json_encode($requests), 'BEGIN PRIVATE KEY') === false, 'key never sent anywhere');
 
 // Setup status says what is missing without revealing secrets.
+// The default key place is the private folder next to library.sqlite3, never the web root.
+if (function_exists('storage') && getenv('MADAR_DRIVE_CREDENTIALS') === false && !defined('ACADEMY_DRIVE_CREDENTIALS')) {
+    acd(academyDriveCredentialsPath() === rtrim(storage(), '/') . '/drive-service-account.json', 'default key path is the private storage folder');
+}
 $none = academyDriveSetupStatus('/nonexistent/key.json');
 acd($none['configured'] === false, 'not configured');
 $keyFile = tempnam(sys_get_temp_dir(), 'dk');

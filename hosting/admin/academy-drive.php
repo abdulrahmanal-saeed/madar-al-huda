@@ -34,7 +34,9 @@ function academyDriveCredentialsPath(?string $dbDir = null): string
     if (defined('ACADEMY_DRIVE_CREDENTIALS')) return (string) constant('ACADEMY_DRIVE_CREDENTIALS');
     $env = getenv('MADAR_DRIVE_CREDENTIALS');
     if (is_string($env) && $env !== '') return $env;
-    return rtrim($dbDir ?? (defined('DB_DIR') ? (string) constant('DB_DIR') : __DIR__), '/') . '/drive-service-account.json';
+    // Next to library.sqlite3: the private folder outside the web root (storage()). Never inside the web root.
+    $dir = $dbDir ?? (function_exists('storage') ? storage() : (defined('DB_DIR') ? (string) constant('DB_DIR') : __DIR__));
+    return rtrim($dir, '/') . '/drive-service-account.json';
 }
 
 /** What the dashboard may say about the setup without revealing anything secret. */
