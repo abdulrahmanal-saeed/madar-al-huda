@@ -366,6 +366,10 @@ def _parse_flashcards_basic(lines, lesson_id):
                 body[key] = card[key]
         for field, text in zip(("front", "back"), body_lines):
             split = _split_bilingual(text)
+            if not split and field == "back" and len(text.split(" / ")) == 3:
+                pair = re.match(r"^(.+?)\s+/\s+([^\u0600-\u06ff]+[.!?])\s+([\u0600-\u06ff].+?)\s+/\s+([^\u0600-\u06ff]+)$", text)
+                if pair and re.search(r"[\u0600-\u06ff]", pair[1]):
+                    split = {"ar": pair[1].strip() + " " + pair[3].strip(), "en": pair[2].strip() + " " + pair[4].strip()}
             if split:
                 body[field] = split
             else:
@@ -753,10 +757,118 @@ def _parse_open_task(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_compact_matching(lines, lesson_id):
+    """Compact matching and study cards, preserving their explicit keys."""
+    if not any(re.match(r"^(?:[LS]\d+\s*—\s*|الوجوه\s*/\s*Fronts$)", raw.strip()) for _, raw in lines):
+        return None
+    L = re.escape(lesson_id)
+    act = title = None
+    items, targets, key, feedback, ev = {}, {}, {}, {}, {}
+    notes, unparsed, problems = [], [], []
+    phase = "items"
+    for style, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        if act is None:
+            if style == "TITLE":
+                title = _local_text(text)
+                continue
+            h = re.match(rf"^({L}-A\d{{2}})\s*•\s*(O\d+)\s*•\s*matching\s*•\s*(.+)$", text)
+            s = re.match(rf"^({L}-A\d{{2}})\s*•\s*بطاقات تعليمية\s*/\s*Study cards\s*•\s*(O\d+)\s*•\s*(.+)$", text)
+            if not h and not s:
+                return None
+            m = h or s
+            act = {"id": m[1], "lessonId": lesson_id, "type": "matching" if h else "study_cards",
+                   "title": title or {"ar": "", "en": ""}, "objectives": [m[2]], "duration": m[3]}
+            continue
+        study = act["type"] == "study_cards"
+        if "instructions" not in act:
+            act["instructions"] = _local_text(text)
+            continue
+        if text.startswith("الإتمام"):
+            act["completion"] = text
+            continue
+        if not study:
+            m = re.match(r"^([LS]\d+)\s*—\s*(.+)$", text)
+            if m:
+                if m[1] in items or m[1] in targets:
+                    problems.append("duplicate activity option " + m[1])
+                (items if m[1].startswith("L") else targets)[m[1]] = _local_text(m[2])
+                continue
+            m = re.match(r"^المفتاح\s*\|\s*Key\s*•\s*(.+)$", text)
+            if m:
+                for pair in re.split(r"\s*[,،]\s*", m[1].rstrip(".")):
+                    k = re.match(r"^(L\d+)\s*[–—-]\s*(S\d+)\s*\((E\d{2})\)$", pair)
+                    if not k:
+                        unparsed.append(pair)
+                        continue
+                    if k[1] in key:
+                        problems.append("duplicate key " + k[1])
+                    key[k[1]], ev[k[1]] = [k[2]], [lesson_id + "-" + k[3]]
+                continue
+            if text == "التغذية الراجعة / Feedback":
+                continue
+            m = re.match(r"^(L\d+)\s*✓\s*(.*?)\s*↺\s*(.+)$", text)
+            if m:
+                feedback[m[1]] = {"correct": _local_text(m[2]), "incorrect": _local_text(m[3])}
+                continue
+        else:
+            if text == "الوجوه / Fronts":
+                phase = "items"
+                continue
+            if text == "الأظهر / Backs":
+                phase = "targets"
+                continue
+            if text == "مفتاح التقليب والتغذية الراجعة / Flip to check":
+                phase = "key"
+                continue
+            m = re.match(r"^([A-Z][A-Z0-9_]+)\s+(.+)$", text) if phase != "key" else None
+            if m:
+                if m[1] in items or m[1] in targets:
+                    problems.append("duplicate activity option " + m[1])
+                (items if phase == "items" else targets)[m[1]] = _local_text(m[2])
+                continue
+            m = re.match(r"^([A-Z][A-Z0-9_]+)\s+(.+?)\s+—\s+([A-Z][A-Z0-9_]+)\s+(.+?)\s+•\s*(E\d{2})\s+•\s+(.+)$", text)
+            if m:
+                if m[1] in key:
+                    problems.append("duplicate key " + m[1])
+                if items.get(m[1]) != _local_text(m[2]) or targets.get(m[3]) != _local_text(m[4]):
+                    problems.append("study card text disagrees with list: " + m[1])
+                key[m[1]], ev[m[1]] = [m[3]], [lesson_id + "-" + m[5]]
+                feedback[m[1]] = {"correct": _local_text(m[6])}
+                continue
+            if text.startswith(("صحيح:", "عند الخطأ:")):
+                notes.append(text)
+                continue
+        unparsed.append(text)
+    if act is None:
+        return None
+    act["items"] = [{"id": k, "text": v} for k, v in items.items()]
+    act["categories"] = [{"id": k, "text": v} for k, v in targets.items()]
+    act.update(key=key, feedback=feedback, itemEvidence=ev)
+    if notes:
+        act["delivery"] = notes
+    if not items or not targets or len(key) != len(items):
+        problems.append("compact activity has incomplete items or key")
+    for k, to in key.items():
+        if k not in items or to[0] not in targets or k not in feedback or k not in ev:
+            problems.append("invalid or incomplete compact key " + k)
+    for bi in [*items.values(), *targets.values(), act["title"], act.get("instructions", {})]:
+        if not bi.get("ar") or not bi.get("en"):
+            problems.append("compact activity is missing bilingual text")
+    if "completion" not in act:
+        problems.append("compact activity has no completion rule")
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    compact = _parse_compact_matching(lines, lesson_id)
+    if compact is not None:
+        return compact
     open_task = _parse_open_task(lines, lesson_id)
     if open_task is not None:
         return open_task
@@ -1283,11 +1395,91 @@ def _parse_prose_lesson_card(lines, lesson_id):
     return card, problems
 
 
+def _parse_outcome_lesson_card(lines, lesson_id):
+    """Plain lesson cards with an ordinal or code header and numbered outcomes."""
+    L = re.escape(lesson_id)
+    card = {"lessonId": lesson_id}
+    internal = {"recording": [], "review": []}
+    problems, indicators, seen = [], {"ar": [], "en": []}, set()
+    header = False
+    for style, raw in lines:
+        text = raw.strip()
+        if not text or style == "TITLE":
+            continue
+        if not header:
+            m = re.match(r"^([^•|]+)\s*•\s*([^•|]+)\s*•\s*الدرس\s+([^|]+)\s*\|\s*([^•]+)\s*•\s*([^•]+)\s*•\s*Lesson\s+(\d+)$", text)
+            n = re.match(rf"^{L}\s*•\s*([^•]+)\s*•\s*([^•]+)\s*•\s*(\d+)\s*•\s*(v[\d.]+)\s*•\s*(.+)$", text)
+            if not m and not n:
+                return None
+            if m:
+                card["level"] = {"ar": m[1].strip(), "en": m[4].strip()}
+                card["track"] = {"ar": m[2].strip(), "en": m[5].strip()}
+                card["trackOrder"] = int(m[6])
+            else:
+                card.update(track=_local_text(n[1]), level=_local_text(n[2]), trackOrder=int(n[3]), version=n[4])
+            if card["trackOrder"] != int(lesson_id[-2:]):
+                problems.append("lesson card order disagrees with identifier")
+            internal["review"].append(text)
+            header = True
+            continue
+        if "title" not in card:
+            parts = [p.strip() for p in text.split(" • ")]
+            card["title"] = _local_text(parts[0])
+            for part in parts[1:]:
+                if re.fullmatch(r"v[\d.]+", part):
+                    card["version"] = part
+            if len(parts) > 1:
+                internal["review"].append(text)
+            continue
+        m = re.match(r"^وصف\s*:\s*(.+)$", text) or re.match(r"^(يتعلم\s+.+)$", text)
+        if "description" not in card and m:
+            card["description"] = card["objective"] = _local_text(m[1])
+            continue
+        m = re.match(r"^((?:OBJ|O)\d+)\s+(.+)$", text)
+        if m:
+            if m[1] in seen:
+                problems.append("duplicate objective " + m[1])
+            seen.add(m[1])
+            bi = _local_text(m[2])
+            for lang in ("ar", "en"):
+                if not bi[lang]:
+                    problems.append("objective is missing " + lang + ": " + m[1])
+                indicators[lang].append(m[1] + " " + bi[lang])
+            continue
+        if re.match(r"^(?:للمراجعة السابقة|مراجعة سابقة):", text):
+            card["prerequisitesText"] = text
+            card["prerequisites"] = list(dict.fromkeys(re.findall(ID, text)))
+            internal["recording"].append(text)
+            continue
+        if re.match(r"^(?:خريطة 03:|المادة البصرية:|Visual production:)", text):
+            internal["recording"].append(text)
+            continue
+        if re.match(r"^(?:الأدلة E|التحرير الأولي:|المطابقة التحريرية:|Editorial checks completed|Human scholarly and language approval)", text):
+            internal["review"].append(text)
+            continue
+        problems.append(f"line not placed: {text[:80]}")
+    if not header:
+        return None
+    if seen:
+        card["indicators"] = {lang: "\n".join(indicators[lang]) for lang in ("ar", "en")}
+    for field in ("title", "description", "objective"):
+        for lang in ("ar", "en"):
+            if not card.get(field, {}).get(lang):
+                problems.append(f"{lesson_id}: missing {field} {lang}")
+    if not seen:
+        problems.append("no numbered outcomes read")
+    card["internal"] = internal
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    outcome = _parse_outcome_lesson_card(lines, lesson_id)
+    if outcome is not None:
+        return outcome
     prose = _parse_prose_lesson_card(lines, lesson_id)
     if prose is not None:
         return prose
