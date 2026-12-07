@@ -1227,15 +1227,17 @@ def _parse_shared_category_activity(lines, lesson_id):
 
 def _parse_scenario_classification(lines, lesson_id):
     """Repeated scenario blocks with a common, explicitly stated category bank."""
-    if not any(re.match(r"^lesson_id\s+.*\|\s*scenario_classification\s*\|", t.strip()) for _, t in lines):
+    modes = [m[1] for _, t in lines if (m := re.match(r"^lesson_id\s+.*\|\s*(scenario_classification|branching_decision_chart|branching scenario \+ single choice)\s*\|", t.strip()))]
+    if not modes:
         return None
+    variable = modes[0] != "scenario_classification"
     act = None
     items, categories, key, feedback, ev, problems, unparsed, source = [], {}, {}, {}, {}, [], [], []
     instructions = {"ar": "", "en": ""}
     cur, opts = None, {}
 
     def finish():
-        nonlocal cur, opts, categories
+        nonlocal cur, opts, categories, variable
         if cur is None:
             return
         iid = cur["id"]
@@ -1245,12 +1247,15 @@ def _parse_scenario_classification(lines, lesson_id):
             problems.append(f"{iid}: fewer than two categories")
         if not categories:
             categories = dict(opts)
-        elif categories != opts:
+        elif categories.keys() != opts.keys():
+            variable = True
+        elif categories != opts and not variable:
             problems.append(f"{iid}: categories differ from other scenarios")
         if iid not in key or key[iid][0] not in opts:
             problems.append(f"{iid}: missing or invalid key")
         if iid not in feedback or iid not in ev:
             problems.append(f"{iid}: missing feedback or evidence")
+        cur["options"] = [{"id": oid, "text": label} for oid, label in opts.items()]
         if "text" in cur:
             items.append(cur)
         cur, opts = None, {}
@@ -1287,7 +1292,7 @@ def _parse_scenario_classification(lines, lesson_id):
                 problems.append(f"duplicate item {m[1]}")
             cur = {"id": m[1]}
             continue
-        if re.match(r"^الإتمام\s*:", t):
+        if re.match(r"^(?:الإتمام\s*:|حالة المحاكاة:)", t):
             finish()
             act["completion"] = t
             continue
@@ -1329,7 +1334,14 @@ def _parse_scenario_classification(lines, lesson_id):
         problems.append("scenario items or keys incomplete")
     if not instructions["ar"] or not instructions["en"]:
         problems.append("missing bilingual instructions")
-    act.update(instructions=instructions, items=items, categories=[{"id": iid, "text": t} for iid, t in categories.items()],
+    if variable:
+        act["type"] = "scenario"
+        category_list = []
+    else:
+        for item in items:
+            item.pop("options")
+        category_list = [{"id": iid, "text": t} for iid, t in categories.items()]
+    act.update(instructions=instructions, items=items, categories=category_list,
                key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
     return act, unparsed, problems
 

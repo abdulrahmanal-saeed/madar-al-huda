@@ -865,5 +865,35 @@ class ScenarioClassificationRegression(unittest.TestCase):
         self.assertTrue(x.parse_activity(bad, l)[2])
 
 
+def variable_scenario_doc(lid="INT-SAL-09", mode="branching_decision_chart"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-A01 — حالات | Cases"),
+        (n, "lesson_id " + lid + " | O1 | " + mode + " | draft"),
+        (n, "تعليمات: اختر."), (n, "Instructions: Choose."),
+        (n, lid + "-A01-I01 | O1 | P01"), (n, "حالة أولى / First case"),
+        (n, "YES — نعم / Yes"), (n, "NO — لا / No"),
+        (n, "Key YES. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+        (n, lid + "-A01-I02 | O1 | P02"), (n, "حالة ثانية / Second case"),
+        (n, "REFER — إحالة / Refer"), (n, "NO — لا / No"),
+        (n, "Key REFER. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E02."),
+        (n, "حالة المحاكاة: الإتمام 2/2."))
+
+
+class VariableScenarioRegression(unittest.TestCase):
+    def test_per_item_choices(self):
+        for mode in ("branching_decision_chart", "branching scenario + single choice", "scenario_classification"):
+            l = "INT-SAL-09"
+            rows = x.doc_lines(variable_scenario_doc(l, mode))
+            a, un, problems = x.parse_activity(rows, l)
+            self.assertEqual((un, problems), ([], []))
+            self.assertEqual(a["type"], "scenario")
+            self.assertEqual(a["categories"], [])
+            self.assertEqual([o["id"] for o in a["items"][0]["options"]], ["YES", "NO"])
+            self.assertEqual([o["id"] for o in a["items"][1]["options"]], ["REFER", "NO"])
+            self.assertEqual(a["key"], {"I01": ["YES"], "I02": ["REFER"]})
+            self.assertTrue(x.parse_activity([(s, t.replace("Key REFER.", "Key YES.")) for s, t in rows], l)[2])
+
+
 if __name__ == "__main__":
     unittest.main()
