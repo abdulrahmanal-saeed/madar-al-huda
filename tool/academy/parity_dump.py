@@ -293,9 +293,15 @@ def cases():
     add("scenario classification with repeated categories", "activity", "INT-SAL-08", t.scenario_classification_doc())
     add("audio text matching and application", "activity", "INT-SAL-07", t.audio_text_matching_doc())
     add("compact word key with one explanation", "quiz", "INT-SAL-08", t.compact_word_quiz_doc())
-    add("combined bilingual card back and source locator", "flashcards", "INT-SAL-15", t.combined_back_cards_doc())
+    add("combined bilingual card back and source locator", "cards", "INT-SAL-15", t.combined_back_cards_doc())
     add("unitless inline metadata", "review", "INT-SAL-10", t.unitless_metadata_doc())
     add("draft metadata with Arabic-only outcomes", "review", "INT-SAL-13", t.draft_metadata_doc())
+    add("variable branching decision choices", "activity", "INT-SAL-09", t.variable_scenario_doc())
+    add("variable scenario classification choices", "activity", "INT-SAL-11", t.variable_scenario_doc("INT-SAL-11", "scenario_classification"))
+    add("keyed matching bank and aggregate", "activity", "INT-SAL-15", t.keyed_matching_doc())
+    add("private untracked plan", "activity", "INT-SAL-14", t.private_plan_doc())
+    add("inline case study choices", "activity", "INT-SAL-12", t.case_study_doc())
+    add("decision tree text choices", "activity", "INT-SAL-13", t.decision_tree_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 

@@ -979,5 +979,134 @@ class ReviewVariantsRegression(unittest.TestCase):
         self.assertTrue(x.parse_review_log(x.doc_lines(draft_metadata_doc()), "INT-SAL-14")[1])
 
 
+def variable_scenario_doc(lid="INT-SAL-09", mode="branching_decision_chart"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-A01 — حالات | Cases"),
+        (n, "lesson_id " + lid + " | O1 | " + mode + " | draft"),
+        (n, "تعليمات: اختر."), (n, "Instructions: Choose."),
+        (n, lid + "-A01-I01 | O1 | P01"), (n, "حالة أولى / First case"),
+        (n, "YES — نعم / Yes"), (n, "NO — لا / No"),
+        (n, "Key YES. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+        (n, lid + "-A01-I02 | O1 | P02"), (n, "حالة ثانية / Second case"),
+        (n, "REFER — إحالة / Refer"), (n, "NO — لا / No"),
+        (n, "Key REFER. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E02."),
+        (n, "حالة المحاكاة: الإتمام 2/2."))
+
+
+class VariableScenarioRegression(unittest.TestCase):
+    def test_per_item_choices(self):
+        for mode in ("branching_decision_chart", "branching scenario + single choice", "scenario_classification"):
+            l = "INT-SAL-09"
+            rows = x.doc_lines(variable_scenario_doc(l, mode))
+            a, un, problems = x.parse_activity(rows, l)
+            self.assertEqual((un, problems), ([], []))
+            self.assertEqual(a["type"], "scenario")
+            self.assertEqual(a["categories"], [])
+            self.assertEqual([o["id"] for o in a["items"][0]["options"]], ["YES", "NO"])
+            self.assertEqual([o["id"] for o in a["items"][1]["options"]], ["REFER", "NO"])
+            self.assertEqual(a["key"], {"I01": ["YES"], "I02": ["REFER"]})
+            self.assertTrue(x.parse_activity([(s, t.replace("Key REFER.", "Key YES.")) for s, t in rows], l)[2])
+
+
+def keyed_matching_doc():
+    l = "INT-SAL-15"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | طابق | Match"),
+               (n, "lesson_id=" + l + "؛ type=matching؛ draft"),
+               (n, "طابق الحالة. Match each case."),
+               (n, "A = أول / First؛ B = ثان / Second."),
+               (n, l + "-A01-I01 | C01 | O1"), (n, "حالة أولى."), (n, "First case."),
+               (n, "key=A; evidence=E01,E02"),
+               (n, "صحيح: صواب. Correct: Right. عند الخطأ: راجع. Retry: Review."),
+               (n, "مفتاح المطابقة: I01=A؛ لا بدائل."))
+
+
+def private_plan_doc():
+    l = "INT-SAL-14"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | خطة | Plan"),
+               (n, "lesson_id=" + l + "؛ activity_type=open_task؛ draft"),
+               (n, "التعليمات: اختر نموذجًا. Choose a model."),
+               (n, "فرضيات: حالة خيالية. Fictional case."),
+               (n, "الخيارات المرجعية: F01 مثال E01؛ F02 مثال E02."),
+               (n, "C01 | I01 | O1/O3 — مثال. Example."),
+               (n, "نموذج: جواب. Model: Answer. F01. تلميح: راجع. Hint: Review."),
+               (n, "قالب الجدول الخاص | Private plan template"),
+               (n, "اليوم الافتراضي / Fictional day | وقت الصلاة / Prayer window."),
+               (n, "معايير مراجعة ذاتية: مثال. Self-review: Example."),
+               (n, "تغذية راجعة: راجع. If the choice matches, revise. البدائل الصحيحة: أي خطة. Completion mode: optional. No automated grading, no tracking."))
+
+
+class MatchingPrivatePlanRegression(unittest.TestCase):
+    def test_explicit_aggregate_matching(self):
+        rows = x.doc_lines(keyed_matching_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-15")
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["key"], {"I01": ["A"]})
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+        self.assertEqual(a["itemEvidence"]["I01"], ["INT-SAL-15-E01", "INT-SAL-15-E02"])
+        self.assertTrue(x.parse_activity([(s, t.replace("I01=A", "I01=B")) for s, t in rows], "INT-SAL-15")[2])
+
+    def test_private_plan_never_graded_or_tracked(self):
+        rows = x.doc_lines(private_plan_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-14")
+        self.assertEqual((un, problems), ([], []))
+        self.assertTrue(a["private"])
+        self.assertFalse(a["trackCompletion"])
+        self.assertEqual(a["key"], {})
+        self.assertIn("Hint: Review.", a["feedback"]["I01"]["correct"]["en"])
+        self.assertIn("F01", a["instructions"]["en"])
+        self.assertTrue(x.parse_activity([(s, t.replace("no tracking", "tracking")) for s, t in rows], "INT-SAL-14")[2])
+
+
+def case_study_doc():
+    l = "INT-SAL-12"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | حالات | Cases"),
+               (n, "lesson_id=" + l + " | case_study | draft"),
+               (n, "التعليمات: اختر. Choose."),
+               (n, "C01 | O1 | مذهب | حالة."),
+               (n, "A case."),
+               (n, "A: نعم / Yes. B: لا / No."),
+               (n, "Key A (مشروط بإقرار المختص). شرح / Explanation. عند الخطأ راجع / Review. E01,E02."),
+               (n, "completion_mode=بعد الإقرار"),
+               (n, "حالة المراجعة: معلق."))
+
+
+def decision_tree_doc():
+    l = "INT-SAL-13"
+    n = "NORMAL_TEXT"
+    return doc((n, l + "-A01 | مخطط | Chart"),
+               (n, "lesson_id=" + l + "; activity_type=decision_tree; draft"),
+               (n, "اختر. Choose."),
+               (n, l + "-A01-I01 | C01 | O1"),
+               (n, "حالة."), (n, "A case."),
+               (n, "A: نعم / Yes"), (n, "B: لا / No"),
+               (n, "المفتاح: A (T01+T02). صحيح: نعم / Yes؛ شرح. Correct: Yes; explanation. عند الخطأ: راجع. Retry: Review. E01.."),
+               (n, "completion_mode=بعد الإقرار"))
+
+
+class CaseDecisionRegression(unittest.TestCase):
+    def test_inline_case_options_and_pending_key(self):
+        rows = x.doc_lines(case_study_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-12")
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["key"], {"C01": ["A"]})
+        self.assertEqual(a["items"][0]["keyQualifier"], "مشروط بإقرار المختص")
+        self.assertIn("معلق", a["reviewNote"])
+        self.assertEqual(a["feedback"]["C01"]["incorrect"]["en"], "Review.")
+        self.assertTrue(x.parse_activity([(s, t.replace("Key A", "Key C")) for s, t in rows], "INT-SAL-12")[2])
+
+    def test_decision_tree_text_fallback(self):
+        rows = x.doc_lines(decision_tree_doc())
+        a, un, problems = x.parse_activity(rows, "INT-SAL-13")
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["items"][0]["keyQualifier"], "T01+T02")
+        self.assertEqual(a["key"], {"I01": ["A"]})
+        self.assertEqual(a["itemEvidence"]["I01"], ["INT-SAL-13-E01"])
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+
+
 if __name__ == "__main__":
     unittest.main()
