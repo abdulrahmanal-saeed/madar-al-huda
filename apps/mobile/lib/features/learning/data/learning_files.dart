@@ -47,6 +47,15 @@ class LearningFiles {
         'library_media': media.fileName,
       });
     }
+    if (RegExp(
+      r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4)$',
+    ).hasMatch(media.fileName)) {
+      // Academy lesson media: served only while its lesson is published.
+      return Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
+        'feed': 'academy-media',
+        'id': media.fileName,
+      });
+    }
     final root = base;
     if (root == null) return null;
     return root.replace(

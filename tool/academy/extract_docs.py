@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Academy extraction tool: Google Docs JSON -> academy-package/1 files.
+
+Reads exports of the owner's own documents and writes draft packages that the
+admin MCP/import accepts. It never writes or rewrites lesson text: lines are
+copied verbatim (UTF-8, diacritics kept); what it cannot parse with certainty
+is reported, not guessed. Output stays outside the repository.
+
+  extract_docs.py tracker TRACKER.txt                  -> manifest JSON
+  extract_docs.py build MANIFEST.json DOCS_DIR OUT_DIR -> package-NNNN.json + validation.json
+
+DOCS_DIR holds one Docs API JSON file per document id: <docId>.json.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+FORMAT = "academy-package/1"
+CHUNK = 100  # records per package file (the MCP limit)
+ID = r"(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}"
+DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+# Tracker label -> document kind. Labels are the ones the production tracker uses.
+LABELS = [
+    ("المقال العربي", "article_ar"), ("English article", "article_en"),
+    ("نص التسجيل العربي", "script_ar"), ("English recording script", "script_en"),
+    ("نشاط", "activity"), ("اختبار الدرس", "quiz"), ("بطاقات المراجعة", "flashcards"),
+    ("الأدلة والمصادر", "evidence"), ("بطاقة الدرس", "card"), ("فهرس الملفات", "index"),
+]
+
+
+# ---------- Docs JSON -> lines ----------
+
+def _runs(paragraph):
+    return "".join(r.get("textRun", {}).get("content", "") for r in paragraph.get("elements", []))
+
+
+def doc_lines(doc):
+    """[(style, text)] in reading order; tables become one 'TABLE' line per row. Blank lines dropped."""
+    content = doc.get("content", doc)
+    out = []
+
+    def walk(elements):
+        for e in elements:
+            if "paragraph" in e:
+                text = _runs(e["paragraph"]).rstrip("\n")
+                if text.strip():
+                    out.append((e["paragraph"].get("paragraphStyle", {}).get("namedStyleType", "NORMAL_TEXT"), text))
+            elif "table" in e:
+                for row in e["table"].get("tableRows", []):
+                    cells = []
+                    for cell in row.get("tableCells", []):
+                        cells.append(" / ".join(
+                            _runs(c["paragraph"]).strip() for c in cell.get("content", []) if "paragraph" in c and _runs(c["paragraph"]).strip()))
+                    out.append(("TABLE", " | ".join(cells)))
+
+    def tabs(items):
+        for tab in items:
+            walk(tab.get("documentTab", {}).get("body", {}).get("content", []))
+            tabs(tab.get("childTabs", []))
+
+    tabs(content.get("tabs", []))
+    if not content.get("tabs"):
+        walk(content.get("body", {}).get("content", []))
+    return out
+
+
+def split_bilingual(text):
+    """'ar | en' -> (ar, en); a line without the separator is Arabic only."""
+    if " | " in text:
+        ar, en = text.split(" | ", 1)
+        return ar.strip(), en.strip()
+    return text.strip(), ""
+
+
+# ---------- Tracker -> manifest ----------
+
+def parse_tracker(text):
+    """{lessonId: {title, docs: {kind: docId}}}. Lessons that only point to an index document carry docs.index."""
+    lessons = {}
+    current = None
+    for raw in text.splitlines():
+        line = raw.strip()
+        head = re.match(rf"^({ID})\s*(?:[•—-]\s*(.*?))?\s*(?:\||•\s*v[\d.]+.*)?$", line)
+        if head and "docs.google.com" not in line and "drive.google.com" not in line:
+            current = head.group(1)
+            lessons.setdefault(current, {"title": (head.group(2) or "").split("|")[0].split("•")[0].strip(), "docs": {}})
+            continue
+        url = re.search(r"docs\.google\.com/document/d/([\w-]+)", line)
+        if not url:
+            continue
+        owner = current
+        prefixed = re.match(rf"^({ID})\s*\|\s*(.*)$", line)
+        label = line
+        if prefixed:
+            owner, label = prefixed.group(1), prefixed.group(2)
+            lessons.setdefault(owner, {"title": "", "docs": {}})
+        if owner is None:
+            continue
+        for needle, kind in LABELS:
+            if label.startswith(needle) or label.lstrip().startswith(needle):
+                lessons[owner]["docs"].setdefault(kind, url.group(1))
+                break
+    return lessons
+
+
+# ---------- Article ----------
+
+def parse_article(lines, language):
+    """Blocks copied verbatim. The first TITLE line is the title and is not repeated as a block."""
+    title, blocks = "", []
+    for style, text in lines:
+        if style == "TITLE" and not title:
+            title = text
+        elif style.startswith("HEADING"):
+            blocks.append({"type": "heading", "level": int(style[-1]), "language": language, "text": {language: text}})
+        elif style == "TABLE":
+            blocks.append({"type": "table", "language": language, "text": {language: text}})
+        else:
+            blocks.append({"type": "paragraph", "language": language, "text": {language: text}})
+    return title, blocks
+
+
+# ---------- Quiz ----------
+
+def _local_text(rest):
+    """Option or answer text: 'ar | en' (true/false options use 'ar / en')."""
+    sep = " | " if " | " in rest else (" / " if " / " in rest else None)
+    if sep is None:
+        return {"ar": rest.strip(), "en": ""}
+    ar, en = rest.split(sep, 1)
+    return {"ar": ar.strip(), "en": en.strip()}
+
+
+def parse_quiz(lines, lesson_id):
+    """(quiz item body, [question bodies], [problems])."""
+    questions, problems = [], []
+    cur = None
+    stop = False
+    pass_mark = None
+    expected = None
+    for style, text in lines:
+        if stop:
+            m = re.search(r"النجاح\s+([\d٠-٩]+)\s+من\s+([\d٠-٩]+)", text)
+            if m:
+                pass_mark = int(m.group(1).translate(DIGITS))
+            continue
+        declared = re.match(rf"^{re.escape(lesson_id)}-QUIZ\b.*?([\d٠-٩]+)\s*(?:أسئلة|سؤال|questions)", text)
+        if declared:
+            expected = int(declared.group(1).translate(DIGITS))
+        head = re.match(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*•\s*(.*)$", text)
+        if head:
+            cur = {"id": head.group(1), "options": [], "feedback": {}, "evidence": [], "eligibleFor": []}
+            parts = [p.strip() for p in head.group(2).split(" • ")]
+            cur["type"] = parts[0]
+            for part in parts[1:]:
+                if part.startswith("eligible_for:"):
+                    cur["eligibleFor"] = [x.strip() for x in part.split(":", 1)[1].split(",") if x.strip()]
+                elif part.startswith("الهدف:"):
+                    cur["objective"] = _local_text(part.split(":", 1)[1].strip().replace(" / ", " | ", 1))
+                elif "skill" not in cur:
+                    cur["skill"] = _local_text(part.replace(" / ", " | ", 1))
+            questions.append(cur)
+            continue
+        if style.startswith("HEADING") and "Scoring" in text:
+            stop = True
+            continue
+        if cur is None:
+            continue
+        opt = re.match(r"^(O\d{2}|T|F)\s*•\s*(.*)$", text)
+        key = re.match(r"^المفتاح\s+(O\d{2}|T|F)\.\s*(.*)$", text)
+        fix = re.match(r"^تصحيح:\s*(.*)$", text)
+        ev = re.match(r"^(?:الدليل|الدليلان|الأدلة)\s+(.*)$", text)
+        if opt:
+            item = _local_text(opt.group(2))
+            cur["options"].append({"id": opt.group(1), "text": item})
+        elif key:
+            cur["answer"] = key.group(1)
+            body = re.sub(r"^صواب:\s*", "", key.group(2))
+            ar, en = split_bilingual(body)
+            cur["feedback"]["correct"] = {"ar": ar, "en": re.sub(r"^Correct:\s*", "", en)}
+        elif fix:
+            ar, en = split_bilingual(fix.group(1))
+            cur["feedback"]["incorrect"] = {"ar": ar, "en": re.sub(r"^Try again:\s*", "", en)}
+        elif ev:
+            cur["evidence"] = re.findall(rf"{re.escape(lesson_id)}-E\d{{2}}", text)
+        elif "prompt" not in cur:
+            ar, en = split_bilingual(text)
+            cur["prompt"] = {"ar": ar, "en": en}
+    for q in questions:
+        for needed in ("prompt", "answer"):
+            if needed not in q:
+                problems.append(f"{q['id']}: no {needed} found")
+    if expected is not None and expected != len(questions):
+        problems.append(f"the quiz header declares {expected} questions but {len(questions)} were read")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions],
+            "questionCount": len(questions)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    else:
+        problems.append("pass mark not found in the scoring section")
+    return quiz, questions, problems
+
+
+# ---------- Build ----------
+
+def build(manifest, docs_dir, out_dir):
+    docs_dir, out_dir = Path(docs_dir), Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    items, report = [], {"lessons": 0, "questions": 0, "missingDocuments": [], "unparsed": [], "problems": []}
+
+    def load(doc_id):
+        path = docs_dir / f"{doc_id}.json"
+        return doc_lines(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else None
+
+    for lesson_id in sorted(manifest):
+        entry = manifest[lesson_id]
+        docs = entry.get("docs", {})
+        blocks, titles = [], {"ar": entry.get("title", ""), "en": ""}
+        for kind, lang in (("article_ar", "ar"), ("article_en", "en")):
+            if kind not in docs:
+                report["missingDocuments"].append(f"{lesson_id}:{kind}")
+                continue
+            lines = load(docs[kind])
+            if lines is None:
+                report["missingDocuments"].append(f"{lesson_id}:{kind} (file not fetched)")
+                continue
+            title, article = parse_article(lines, lang)
+            titles[lang] = title or titles[lang]
+            blocks += article
+        if blocks:
+            items.append({"kind": "lesson", "body": {"id": lesson_id, "title": titles, "blocks": blocks,
+                                                     "sourceDocuments": {k: v for k, v in sorted(docs.items())}}})
+            report["lessons"] += 1
+        else:
+            report["problems"].append(f"{lesson_id}: no article text, lesson record not written")
+        if "quiz" in docs:
+            lines = load(docs["quiz"])
+            if lines is None:
+                report["missingDocuments"].append(f"{lesson_id}:quiz (file not fetched)")
+            else:
+                quiz, questions, problems = parse_quiz(lines, lesson_id)
+                report["problems"] += [f"{lesson_id}: {p}" for p in problems]
+                items.append({"kind": "quiz", "body": quiz})
+                items += [{"kind": "question", "body": q} for q in questions]
+                report["questions"] += len(questions)
+        else:
+            report["missingDocuments"].append(f"{lesson_id}:quiz")
+        for kind in ("activity", "flashcards", "evidence"):
+            if kind in docs:
+                report["unparsed"].append(f"{lesson_id}:{kind} (format not verified yet)")
+    files = []
+    for n in range(0, len(items), CHUNK):
+        package = {"format": FORMAT, "source": f"extract_docs {n // CHUNK + 1}", "items": items[n:n + CHUNK]}
+        path = out_dir / f"package-{n // CHUNK + 1:04d}.json"
+        path.write_text(json.dumps(package, ensure_ascii=False, indent=1), encoding="utf-8")
+        files.append({"file": path.name, "items": len(package["items"]),
+                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+    report["packages"] = files
+    (out_dir / "validation.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    return report
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("tracker")
+    t.add_argument("tracker")
+    b = sub.add_parser("build")
+    b.add_argument("manifest")
+    b.add_argument("docs_dir")
+    b.add_argument("out_dir")
+    args = ap.parse_args(argv)
+    if args.cmd == "tracker":
+        json.dump(parse_tracker(Path(args.tracker).read_text(encoding="utf-8")), sys.stdout, ensure_ascii=False, indent=1)
+        print()
+        return 0
+    report = build(json.loads(Path(args.manifest).read_text(encoding="utf-8")), args.docs_dir, args.out_dir)
+    print(json.dumps({k: v for k, v in report.items() if k != "packages"} | {"packages": len(report["packages"])},
+                     ensure_ascii=False, indent=1))
+    return 1 if report["problems"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

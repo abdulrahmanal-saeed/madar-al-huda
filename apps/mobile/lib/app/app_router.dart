@@ -4,6 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/web_app.dart';
 import '../core/routing/app_routes.dart';
+import '../features/academy/presentation/academy_exam_screen.dart';
+import '../features/academy/presentation/academy_lesson_screen.dart';
+import '../features/academy/presentation/academy_level_screen.dart';
+import '../features/academy/presentation/academy_progress_screen.dart';
+import '../features/academy/presentation/academy_quiz_screen.dart';
+import '../features/academy/presentation/academy_screen.dart';
+import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
@@ -84,6 +91,28 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                 path: AppRoutes.home,
                 builder: (_, _) => const HomeScreen(),
               ),
+              // The prayer pages are no longer a tab. Home's next-prayer card
+              // and the Qibla shortcut open them, under the same paths as
+              // before (widgets, reminders and shared links use these), and
+              // the dock stays visible with Back returning along the stack.
+              GoRoute(
+                path: AppRoutes.worship,
+                builder: (_, _) => const WorshipHubScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'prayer-times',
+                    builder: (_, state) => PrayerTimesScreen(
+                      showLocationOnOpen:
+                          state.uri.queryParameters['location'] == '1',
+                    ),
+                  ),
+                  _child(
+                    AppRoutes.qibla,
+                    AppRoutes.worship,
+                    const QiblaScreen(),
+                  ),
+                ],
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -151,23 +180,44 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
             ],
           ),
           StatefulShellBranch(
-            initialLocation: AppRoutes.worship,
             routes: [
               GoRoute(
-                path: AppRoutes.worship,
-                builder: (_, _) => const WorshipHubScreen(),
+                path: AppRoutes.academy,
+                builder: (_, _) => const AcademyScreen(),
                 routes: [
                   GoRoute(
-                    path: 'prayer-times',
-                    builder: (_, state) => PrayerTimesScreen(
-                      showLocationOnOpen:
-                          state.uri.queryParameters['location'] == '1',
+                    path: 'progress',
+                    builder: (_, _) => const AcademyProgressScreen(),
+                  ),
+                  GoRoute(
+                    path: 'level/:level',
+                    builder: (_, state) => AcademyLevelScreen(
+                      level: state.pathParameters['level']!,
                     ),
                   ),
-                  _child(
-                    AppRoutes.qibla,
-                    AppRoutes.worship,
-                    const QiblaScreen(),
+                  GoRoute(
+                    path: 'track/:level/:track',
+                    builder: (_, state) => AcademyTrackScreen(
+                      level: state.pathParameters['level']!,
+                      track: state.pathParameters['track']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'lesson/:id',
+                    builder: (_, state) => AcademyLessonScreen(
+                      lessonId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'quiz/:id',
+                    builder: (_, state) => AcademyQuizScreen(
+                      lessonId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'exam/:id',
+                    builder: (_, state) =>
+                        AcademyExamScreen(examId: state.pathParameters['id']!),
                   ),
                 ],
               ),

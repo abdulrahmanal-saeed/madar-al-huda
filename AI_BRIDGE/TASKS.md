@@ -18,6 +18,8 @@ Project-level roadmap and statuses: [../plan/README.md](../plan/README.md) and [
 
 | MHD-011 | Qibla mathematical engine (`P01-08` foundation) | ChatGPT | IN_PROGRESS | [Issue #23](https://github.com/abdulrahmanal-saeed/madar-al-huda/issues/23), great-circle bearing, city-centre presets and unit tests; sensor and live UI later; status stays gated |
 
+| ACA-001 | Academy: tab swap, owner switch, schema, import, review gates, admin, Flutter learning engine (`ACA-00`..`ACA-18`) | Coding agent (Claude Code) | IN_PROGRESS | Branch `claude/modest-archimedes-rbvzjq`; slices and evidence in [docs/academy/IMPLEMENTATION_TRACKER.md](../docs/academy/IMPLEMENTATION_TRACKER.md); all content stays draft, nothing published, merged or deployed without the owner |
+
 ## Execution rules
 - Explicit owner, branch, tests and reviewer comments for each task.
 - Never infer content reuse rights from public web availability.

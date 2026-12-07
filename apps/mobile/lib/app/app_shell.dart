@@ -30,7 +30,7 @@ final List<_Destination> _destinations = [
     Icons.wb_twilight,
     (c) => c.l10n.navAdhkar,
   ),
-  _Destination(Icons.mosque_outlined, Icons.mosque, (c) => c.l10n.navPrayer),
+  _Destination(Icons.school_outlined, Icons.school, (c) => c.l10n.navAcademy),
   _Destination(
     Icons.local_library_outlined,
     Icons.local_library,

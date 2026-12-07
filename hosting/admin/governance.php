@@ -68,6 +68,17 @@ const ACTION_ROLES = [
     'hadith_rollback' => ['owner', 'reviewer'],
     'hadith_source_save' => ['owner', 'reviewer'],
     'hadith_package_build' => ['owner', 'reviewer'],
+    'academy_import_preview' => ['owner', 'reviewer', 'editor'],
+    'academy_import_commit' => ['owner', 'reviewer', 'editor'],
+    'academy_media_start' => ['owner', 'reviewer', 'editor'],
+    'academy_media_chunk' => ['owner', 'reviewer', 'editor'],
+    'academy_media_finish' => ['owner', 'reviewer', 'editor'],
+    'academy_media_scan' => ['owner', 'reviewer', 'editor'],
+    'academy_media_dismiss' => ['owner', 'reviewer', 'editor'],
+    'academy_relation_set' => ['owner', 'reviewer', 'editor'],
+    'academy_review' => ['owner', 'reviewer'],
+    'academy_publish' => ['owner'],
+    'academy_withdraw' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -83,7 +94,7 @@ function canSee(array $user, string $section): bool
 
 function allowedAction(array $user, string $action, string $section): bool
 {
-    if (str_starts_with($action, 'hadith_') && !isset(ACTION_ROLES[$action])) return false;
+    if ((str_starts_with($action, 'hadith_') || str_starts_with($action, 'academy_')) && !isset(ACTION_ROLES[$action])) return false;
     $roles = ACTION_ROLES[$action] ?? ['owner'];
     // Account actions work from any page; the rest need the page too.
     $anywhere = in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true);
@@ -122,6 +133,11 @@ const AUDIT_ACTIONS = [
     'agent_key_create' => 'إنشاء رابط ChatGPT', 'agent_key_limits' => 'حدود رابط ChatGPT', 'agent_key_revoke' => 'إلغاء رابط ChatGPT',
     'agent_publish_approve' => 'موافقة على نشر من ChatGPT', 'agent_publish_reject' => 'رفض نشر من ChatGPT',
     'agent_publish_mode' => 'طريقة النشر من ChatGPT',
+    'academy_import_preview' => 'معاينة استيراد الأكاديمية', 'academy_import_commit' => 'استيراد الأكاديمية كمسودات', 'academy_review' => 'مراجعة محتوى الأكاديمية',
+    'academy_media_start' => 'بدء رفع وسائط الأكاديمية', 'academy_media_chunk' => 'رفع جزء من وسائط الأكاديمية', 'academy_media_finish' => 'إنهاء رفع وسائط الأكاديمية',
+    'academy_media_scan' => 'استيراد وسائط الأكاديمية من مجلد التجهيز', 'academy_media_dismiss' => 'إغلاق ملف غير مطابق',
+    'academy_relation_set' => 'تحديث حالة رابط في الأكاديمية',
+    'academy_publish' => 'نشر محتوى الأكاديمية', 'academy_withdraw' => 'سحب محتوى الأكاديمية',
     'hadith_save' => 'حفظ مسودة حديث', 'hadith_save_form' => 'حفظ مسودة من النموذج', 'hadith_source_save' => 'حفظ مصدر حديث', 'hadith_submit' => 'إرسال حديث للمراجعة',
     'hadith_approve' => 'اعتماد حديث', 'hadith_reject' => 'رفض حديث', 'hadith_publish' => 'نشر حديث', 'hadith_archive' => 'سحب حديث من النشر',
     'hadith_bulk_submit' => 'إرسال جماعي للمراجعة', 'hadith_bulk_approve' => 'اعتماد جماعي', 'hadith_bulk_publish' => 'نشر جماعي',
@@ -146,6 +162,10 @@ function auditDetail(string $action): string
         if (is_string($value) && $value !== '' && !in_array($action, ['login', 'password_change', 'totp_enable', 'totp_disable'], true)) {
             $parts[] = "$key=" . mb_substr($value, 0, 80);
         }
+    }
+    // The Academy switch is a release decision, so every save of its form says which way it went.
+    if (($_POST['academy_present'] ?? '') === '1') {
+        $parts[] = 'academy=' . (($_POST['academy_enabled'] ?? '') === '1' ? 'on' : 'off');
     }
     foreach (['selected', 'episodes'] as $name) {
         if (is_array($_POST[$name] ?? null) && $_POST[$name] !== []) $parts[] = $name . '=' . count($_POST[$name]);

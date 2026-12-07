@@ -841,6 +841,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navPrayer => 'الصلاة';
 
   @override
+  String get navAcademy => 'الأكاديمية';
+
+  @override
+  String get sectionAcademyTitle => 'أكاديمية مدار الهدى للعلوم الشرعية';
+
+  @override
+  String get sectionAcademySubtitle =>
+      'تَعَلَّمْ دِينَكَ، وَافْهَمْهُ، وَاعْمَلْ بِهِ';
+
+  @override
+  String get academyNothingPublished =>
+      'لم تُنشر دروس بعد. سيظهر المنهج هنا بعد مراجعته واعتماده.';
+
+  @override
   String get prayerCalculationMethod => 'طريقة الحساب';
 
   @override
@@ -2794,4 +2808,355 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithWarningQudsi => 'لم يُتحقق من تصنيفه حديثًا قدسيًا';
+
+  @override
+  String get academyContinue => 'أكمل التعلّم';
+
+  @override
+  String get academyLevelFND => 'المستوى التأسيسي';
+
+  @override
+  String get academyLevelINT => 'المستوى المتوسط';
+
+  @override
+  String get academyLevelADV => 'المستوى المتقدم';
+
+  @override
+  String academyLessonsProgress(int done, int total) {
+    return '$done من $total دروس';
+  }
+
+  @override
+  String academyLessonCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count درسًا',
+      few: '$count دروس',
+      two: 'درسان',
+      one: 'درس واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyTrackAQD => 'العقيدة';
+
+  @override
+  String get academyTrackPUR => 'الطهارة';
+
+  @override
+  String get academyTrackSAL => 'الصلاة';
+
+  @override
+  String get academyTrackFST => 'الصيام';
+
+  @override
+  String get academyTrackZAK => 'الزكاة';
+
+  @override
+  String get academyTrackHAJ => 'الحج والعمرة';
+
+  @override
+  String get academyTrackETH => 'الآداب والأخلاق';
+
+  @override
+  String get academyTrackQUR => 'علوم القرآن';
+
+  @override
+  String get academyTrackHAD => 'علوم الحديث';
+
+  @override
+  String get academyTrackUSL => 'أصول الفقه';
+
+  @override
+  String get academyNoLessonsYet => 'لا توجد دروس منشورة في هذا القسم بعد.';
+
+  @override
+  String get academyMarkComplete => 'تحديد الدرس كمكتمل';
+
+  @override
+  String get academyLessonCompleted => 'مكتمل';
+
+  @override
+  String get academyNextLesson => 'الدرس التالي';
+
+  @override
+  String get academyPreviousLesson => 'الدرس السابق';
+
+  @override
+  String get academyTextSize => 'حجم النص';
+
+  @override
+  String get academyLessonUnavailable =>
+      'هذا الدرس غير متاح. ربما سُحب أو لم يُنزَّل بعد.';
+
+  @override
+  String get academyCouldNotLoad =>
+      'تعذّر تحميل الأكاديمية. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get academyTakeQuiz => 'ابدأ اختبار الدرس';
+
+  @override
+  String get academyQuizTitle => 'اختبار الدرس';
+
+  @override
+  String get academySubmitAnswers => 'تسليم الإجابات';
+
+  @override
+  String academyScoreLine(int score, int total) {
+    return 'الدرجة: $score من $total';
+  }
+
+  @override
+  String academyPassMarkLine(int mark) {
+    return 'درجة النجاح: $mark';
+  }
+
+  @override
+  String get academyPassed => 'ناجح';
+
+  @override
+  String get academyNotPassed => 'لم تنجح بعد';
+
+  @override
+  String get academyAnswerCorrect => 'إجابة صحيحة';
+
+  @override
+  String get academyAnswerWrong => 'إجابة غير صحيحة';
+
+  @override
+  String get academyUnanswered => 'لم تُجَب';
+
+  @override
+  String academyCorrectAnswerIs(String answer) {
+    return 'الإجابة الصحيحة: $answer';
+  }
+
+  @override
+  String get academyTryAgain => 'حاول مرة أخرى';
+
+  @override
+  String academyQuestionsSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سؤالًا يحتاج صيغة لا يعرضها هذا الإصدار بعد، فاستُبعدت.',
+      few: '$count أسئلة تحتاج صيغة لا يعرضها هذا الإصدار بعد، فاستُبعدت.',
+      two: 'سؤالان يحتاجان صيغة لا يعرضها هذا الإصدار بعد، فاستُبعدا.',
+      one: 'سؤال واحد يحتاج صيغة لا يعرضها هذا الإصدار بعد، فاستُبعد.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyBySkill => 'حسب المهارة';
+
+  @override
+  String get academyByLevel => 'حسب المستوى';
+
+  @override
+  String get academyByTrack => 'حسب المسار';
+
+  @override
+  String get academyExamsHeading => 'الاختبارات';
+
+  @override
+  String get academyStartExam => 'ابدأ الاختبار';
+
+  @override
+  String academyExamIntro(int count, int mark) {
+    return '$count سؤالًا. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ على هذا الجهاز فقط.';
+  }
+
+  @override
+  String get academyExamOffline =>
+      'يحتاج الاختبار إلى اتصال بالإنترنت. اتصل وحاول مرة أخرى.';
+
+  @override
+  String get academyExamUnavailable => 'الاختبار غير متاح الآن.';
+
+  @override
+  String get academyExamRejected =>
+      'تغيّر الاختبار أثناء أدائك له. ابدأ من جديد.';
+
+  @override
+  String get academyViewProgress => 'تقدّمي';
+
+  @override
+  String get academyProgressTitle => 'تقدّمي';
+
+  @override
+  String academyLessonsCompletedLine(int done, int total) {
+    return 'أتممتَ $done من $total دروس منشورة';
+  }
+
+  @override
+  String academyQuizzesPassedLine(int count) {
+    return 'اختبارات الدروس الناجحة: $count';
+  }
+
+  @override
+  String academyExamsPassedLine(int count) {
+    return 'الاختبارات الناجحة: $count';
+  }
+
+  @override
+  String get academyAchievementsHeading => 'الإنجازات';
+
+  @override
+  String get academyAchievementfirstlesson => 'أول درس مكتمل';
+
+  @override
+  String get academyAchievementtenlessons => '10 دروس مكتملة';
+
+  @override
+  String get academyAchievementfiftylessons => '50 درسًا مكتملًا';
+
+  @override
+  String get academyAchievementfirstquizpassed => 'أول اختبار ناجح';
+
+  @override
+  String get academyAchievementfirsttrackcomplete => 'أول مسار مكتمل';
+
+  @override
+  String get academyAchievementfirstlevelcomplete => 'أول مستوى مكتمل';
+
+  @override
+  String get academyAchievementfirstexampassed =>
+      'أول اختبار ناجح في الامتحانات';
+
+  @override
+  String get academyNoAchievementsYet => 'تظهر الإنجازات مع تقدّمك في الدراسة.';
+
+  @override
+  String get academyCertificatesHeading => 'الشهادات';
+
+  @override
+  String get academyNoCertificatesYet =>
+      'انجح في أحد الاختبارات لتتمكن من إصدار شهادة.';
+
+  @override
+  String academyCertificateTrack(String name) {
+    return 'المسار: $name';
+  }
+
+  @override
+  String academyCertificateLevel(String name) {
+    return 'المستوى: $name';
+  }
+
+  @override
+  String get academyCertificateAcademy => 'المنهج الكامل';
+
+  @override
+  String get academyIssueCertificate => 'إصدار الشهادة';
+
+  @override
+  String get academyCertificateNameLabel => 'الاسم على الشهادة (اختياري)';
+
+  @override
+  String academyCertificateIssuedOn(String date) {
+    return 'صدرت في $date';
+  }
+
+  @override
+  String get academyCertificateLocalNote =>
+      'صدرت على هذا الجهاز. هي سجل دراسة ذاتية، وليست إجازة ولا شهادة معتمدة ولا فتوى، ولا يمكن التحقق منها مركزيًا.';
+
+  @override
+  String get academyCancel => 'إلغاء';
+
+  @override
+  String get academyShareCertificate => 'مشاركة أو حفظ PDF';
+
+  @override
+  String get academyShareFailed => 'تعذّرت مشاركة الشهادة على هذا الجهاز.';
+
+  @override
+  String get academyLessonUpdated => 'تم تحديث الدرس منذ قراءتك له';
+
+  @override
+  String get academyOfflineTitle => 'نسخة الأكاديمية دون اتصال';
+
+  @override
+  String get academyOfflineBody =>
+      'بعد التحميل الأول تُحفظ الدروس المنشورة واختبارات الدروس على هذا الجهاز. أما الامتحانات فتحتاج إلى اتصال. ولا يحذف هذا تقدّمك أبدًا.';
+
+  @override
+  String academyCacheSize(String size) {
+    return 'النسخة المحفوظة: $size';
+  }
+
+  @override
+  String get academyRefreshNow => 'تحديث الآن';
+
+  @override
+  String get academyClearCopy => 'حذف النسخة المحفوظة';
+
+  @override
+  String get academyClearConfirm =>
+      'حذف النسخة المحفوظة من الأكاديمية؟ يبقى تقدّمك كما هو. وبدون اتصال لن تُفتح الدروس حتى تتصل من جديد.';
+
+  @override
+  String get academyCopyCleared => 'حُذفت النسخة المحفوظة.';
+
+  @override
+  String get academyMediaTitle => 'استمع وشاهد';
+
+  @override
+  String get academyMediaAudio => 'صوت';
+
+  @override
+  String get academyMediaVideo => 'فيديو';
+
+  @override
+  String get academyMediaPlay => 'تشغيل';
+
+  @override
+  String get academyMediaSave => 'حفظ للاستخدام بدون إنترنت';
+
+  @override
+  String get academyMediaRemove => 'حذف النسخة المحفوظة';
+
+  @override
+  String get academyMediaFailed =>
+      'تعذّر تشغيل هذا الملف. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get academyMediaSaveFailed => 'تعذّر حفظ هذا الملف.';
+
+  @override
+  String get academyLinksTitle => 'روابط ذات صلة';
+
+  @override
+  String academyLinkQuran(String ref) {
+    return 'القرآن $ref';
+  }
+
+  @override
+  String academyLinkHadith(String ref) {
+    return 'حديث $ref';
+  }
+
+  @override
+  String academyLinkFiqh(String ref) {
+    return 'مسألة فقهية $ref';
+  }
+
+  @override
+  String academyLinkAdhkar(String ref) {
+    return 'ذكر $ref';
+  }
+
+  @override
+  String academyLinkArticle(String ref) {
+    return 'مقال $ref';
+  }
+
+  @override
+  String academyLinkStory(String ref) {
+    return 'قصة $ref';
+  }
 }

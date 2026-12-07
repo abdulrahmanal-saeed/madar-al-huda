@@ -60,6 +60,14 @@ enum AppSection {
     AppRoutes.stories,
     Icons.history_edu_outlined,
     ContentStatus.awaitingScholarlyReview,
+  ),
+
+  /// The Academy: 360 lessons in three levels. Every lesson is a draft until
+  /// named scholarly and language reviewers approve its exact revision.
+  academy(
+    AppRoutes.academy,
+    Icons.school_outlined,
+    ContentStatus.awaitingScholarlyReview,
   );
 
   const AppSection(this.path, this.icon, this.status);
@@ -80,6 +88,7 @@ enum AppSection {
     articles => l10n.sectionArticlesTitle,
     lessons => l10n.sectionLessonsTitle,
     stories => l10n.sectionStoriesTitle,
+    academy => l10n.sectionAcademyTitle,
   };
 
   String subtitle(AppLocalizations l10n) => switch (this) {
@@ -94,6 +103,7 @@ enum AppSection {
     articles => l10n.sectionArticlesSubtitle,
     lessons => l10n.sectionLessonsSubtitle,
     stories => l10n.sectionStoriesSubtitle,
+    academy => l10n.sectionAcademySubtitle,
   };
 }
 

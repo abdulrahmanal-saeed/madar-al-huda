@@ -3,8 +3,20 @@ abstract final class AppRoutes {
   // Tab roots (one StatefulShellBranch each, in navigation order).
   static const String home = '/home';
   static const String quran = '/quran';
-  static const String worship = '/worship';
+  static const String academy = '/academy';
+  static String academyLevel(String level) => '/academy/level/$level';
+  static String academyTrack(String level, String track) =>
+      '/academy/track/$level/$track';
+  static String academyLesson(String id) => '/academy/lesson/$id';
+  static const String academyProgress = '/academy/progress';
+  static String academyQuiz(String lessonId) => '/academy/quiz/$lessonId';
+  static String academyExam(String examId) => '/academy/exam/$examId';
   static const String library = '/library';
+
+  /// Parent path of the prayer pages, Adhkar, the daily reading and the
+  /// tools. It is no longer a tab: the prayer hub, prayer times and Qibla
+  /// open from Home, and keep these paths for widgets, reminders and links.
+  static const String worship = '/worship';
 
   /// Old parent of lessons and prophet stories; now redirects to [library].
   static const String learning = '/learning';
@@ -53,7 +65,7 @@ abstract final class AppRoutes {
   static const String feedback = '$settings/feedback';
 
   /// Tab roots in navigation order.
-  static const List<String> tabs = [home, quran, adhkar, worship, library];
+  static const List<String> tabs = [home, quran, adhkar, academy, library];
 
   static String verse(int surah, int ayah) => Uri(
     path: quran,

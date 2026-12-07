@@ -31,6 +31,7 @@ class AppSettings {
     this.radioStream,
     this.prayerVerses = const [],
     this.promo = const LibraryPromo(),
+    this.academyEnabled = false,
   });
 
   factory AppSettings.fromFeed(Map<String, Object?>? feed, DateTime today) {
@@ -84,10 +85,16 @@ class AppSettings {
               (range[0] as int, range[1] as int, range[2] as int),
       ],
       promo: promo,
+      // Off unless the dashboard says `true`: an old or missing feed can
+      // never open the Academy (the reverse of the features above).
+      academyEnabled: features is Map && features['academy'] == true,
     );
   }
 
   final Set<AppFeature> hidden;
+
+  /// The owner's switch for the Academy («الأكاديمية»), off by default.
+  final bool academyEnabled;
   final Announcement? announcement;
 
   /// The radio stream set in the dashboard, when there is one.

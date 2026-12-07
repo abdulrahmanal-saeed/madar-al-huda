@@ -24,7 +24,10 @@ final downloadUsageProvider = FutureProvider.autoDispose<DownloadUsage>((
   var library = 0;
   if (await root.exists()) {
     await for (final entry in root.list(followLinks: false)) {
-      if (entry is File && entry.path.endsWith('.json')) {
+      // The Academy's saved copy is counted on its own card.
+      if (entry is File &&
+          entry.path.endsWith('.json') &&
+          !entry.uri.pathSegments.last.startsWith('madar-academy')) {
         library += await entry.length();
       }
     }

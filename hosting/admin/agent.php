@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/fiqh-agent.php';
 require_once __DIR__.'/articles-agent.php';
 require_once __DIR__.'/hadith-agent.php';
+require_once __DIR__.'/academy-agent.php';
 require_once __DIR__.'/agent-limits.php';
 require_once __DIR__.'/episode-texts.php';
 
@@ -415,6 +416,7 @@ function agentTools(string $mode = 'chat'): array
         ...fiqhAgentTools(),
         ...articleAgentTools(),
         ...hadithAgentTools(),
+        ...academyAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -489,6 +491,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'hadith_')) return hadithAgentCall($db,$key,$tool,$args);
+    if (str_starts_with($tool,'academy_')) return academyAgentCall($db,$key,$tool,$args);
     if (in_array($tool, ['list_text_series', 'get_episode_text', 'update_episode_text', 'bulk_update_episode_texts'], true)) {
         $draft = json_decode(library($db)['draft'], true, 64, JSON_THROW_ON_ERROR);
         $catalog = episodeTextCatalog($draft, is_dir(ROOT . '/Prophet Stories') ? ROOT . '/Prophet Stories' : null);
@@ -540,7 +543,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
                 'episode_text_tools' => array_column(agentEpisodeTextTools(), 'name'),
-                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name')];
+                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name')];
         case 'list_library_sections':
             $sections = [];
             foreach ($draft['appearance']['sections'] ?? [] as $section) {
@@ -783,7 +786,7 @@ function serveMcp(PDO $db, string $secret): never
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '1.2.0'],
                 'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, lessons, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
-                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. For the hadith encyclopedia (hadith_*), read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field), read up to 50 records at once with hadith_get_items (when a call is answered 429, wait the Retry-After seconds) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save actual draft fields with hadith_commit_import with confirmDraft=true and the preview token; patches require the exact current revision (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); registered source licences and explicit publication are managed by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. '
+                    . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. For the hadith encyclopedia (hadith_*), read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field), read up to 50 records at once with hadith_get_items (when a call is answered 429, wait the Retry-After seconds) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save actual draft fields with hadith_commit_import with confirmDraft=true and the preview token; patches require the exact current revision (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); registered source licences and explicit publication are managed by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. For the Islamic Academy (academy_*), read academy_contract and academy_overview first, validate with academy_validate_package, show the owner academy_preview_import, then academy_commit_import with the preview token and ownerConfirmed=true; everything saved is a draft, there is no way to approve or publish by MCP, stable lesson, question and option ids are never renamed, and you must never write or alter lesson, quiz or source text yourself: carry what the owner\'s documents contain. '
                     . (agentPublishMode($db) === 'chat'
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')

@@ -30,6 +30,8 @@ function appSettings(array $draft): array
     }
     return [
         'features' => $features,
+        // Unlike the switches above, the Academy is off until the owner turns it on.
+        'academy' => ($app['features']['academy'] ?? false) === true,
         'radio_url' => (string) ($app['radio_url'] ?? ''),
         'prayer_verses' => implode("\n", $verses),
         'announcement' => [
@@ -65,6 +67,9 @@ function changeAppSettings(array $content, array $ayahCounts): array
     foreach (APP_FEATURES as $key => $_) {
         $features[$key] = isset($_POST['feature'][$key]);
     }
+    // The app opens the Academy only for a literal true; anything else (a
+    // missing key, an old feed, a bad value) leaves it on its review page.
+    $features['academy'] = ($_POST['academy_enabled'] ?? '') === '1';
     $link = field('link');
     if ($link !== '' && !preg_match('~\Ahttps://[^\s]+\z~', $link)) {
         throw new InvalidArgumentException('رابط الإعلان يجب أن يبدأ بـ https://');

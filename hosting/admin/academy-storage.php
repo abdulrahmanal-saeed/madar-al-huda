@@ -1,0 +1,256 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/academy-model.php';
+
+/*
+ * Academy storage (SQLite, same file as the rest of the admin).
+ * Same shape as the hadith and fiqh stores: immutable revisions and events,
+ * optimistic concurrency, drafts only from imports and MCP. Review and
+ * publication are separate human steps (academy-review). Nothing here
+ * publishes or approves.
+ */
+
+const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
+
+const ACADEMY_SCHEMA_VERSION = 3;
+
+/** Version => statements. Versions only ever add. */
+const ACADEMY_MIGRATIONS = [
+    1 => [
+            "CREATE TABLE academy_items(
+                kind TEXT NOT NULL, id TEXT NOT NULL, level TEXT, track TEXT, parent_id TEXT,
+                revision INTEGER NOT NULL, status TEXT NOT NULL,
+                published_revision INTEGER, approved_hash TEXT, content_hash TEXT NOT NULL,
+                sort_order INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL, updated_by TEXT NOT NULL,
+                PRIMARY KEY(kind, id))",
+            "CREATE INDEX academy_items_tree ON academy_items(kind, level, track, sort_order)",
+            "CREATE INDEX academy_items_parent ON academy_items(parent_id)",
+            "CREATE INDEX academy_items_status ON academy_items(kind, status)",
+            "CREATE TABLE academy_revisions(
+                kind TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
+                content_hash TEXT NOT NULL, actor TEXT NOT NULL, created_at INTEGER NOT NULL,
+                PRIMARY KEY(kind, id, revision))",
+            "CREATE TRIGGER academy_revisions_no_update BEFORE UPDATE ON academy_revisions
+                BEGIN SELECT RAISE(ABORT, 'academy revisions are immutable'); END",
+            "CREATE TRIGGER academy_revisions_no_delete BEFORE DELETE ON academy_revisions
+                BEGIN SELECT RAISE(ABORT, 'academy revisions are immutable'); END",
+            "CREATE TABLE academy_events(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, item_id TEXT NOT NULL,
+                revision INTEGER NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+                at INTEGER NOT NULL)",
+            "CREATE INDEX academy_events_item ON academy_events(kind, item_id, id)",
+            "CREATE TRIGGER academy_events_no_update BEFORE UPDATE ON academy_events
+                BEGIN SELECT RAISE(ABORT, 'academy events are immutable'); END",
+            "CREATE TRIGGER academy_events_no_delete BEFORE DELETE ON academy_events
+                BEGIN SELECT RAISE(ABORT, 'academy events are immutable'); END",
+            // One row per review role and exact revision hash; the gate reads these.
+            "CREATE TABLE academy_reviews(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, item_id TEXT NOT NULL,
+                revision INTEGER NOT NULL, content_hash TEXT NOT NULL, role TEXT NOT NULL,
+                reviewer TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+            "CREATE INDEX academy_reviews_item ON academy_reviews(kind, item_id, revision)",
+            "CREATE TRIGGER academy_reviews_no_update BEFORE UPDATE ON academy_reviews
+                BEGIN SELECT RAISE(ABORT, 'academy reviews are immutable'); END",
+            "CREATE TRIGGER academy_reviews_no_delete BEFORE DELETE ON academy_reviews
+                BEGIN SELECT RAISE(ABORT, 'academy reviews are immutable'); END",
+            "CREATE TABLE academy_media(
+                id TEXT PRIMARY KEY, lesson_id TEXT NOT NULL, language TEXT NOT NULL, type TEXT NOT NULL,
+                file TEXT, sha256 TEXT, bytes INTEGER, duration_seconds INTEGER, status TEXT NOT NULL DEFAULT 'missing',
+                updated_at INTEGER NOT NULL)",
+            "CREATE INDEX academy_media_lesson ON academy_media(lesson_id)",
+            "CREATE TABLE academy_relationships(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, from_id TEXT NOT NULL, target_type TEXT NOT NULL,
+                target_ref TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'unresolved', note TEXT NOT NULL DEFAULT '',
+                UNIQUE(from_id, target_type, target_ref))",
+            "CREATE TABLE academy_import_batches(
+                id TEXT PRIMARY KEY, package_hash TEXT NOT NULL, source TEXT NOT NULL, actor TEXT NOT NULL,
+                created INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0, unchanged INTEGER NOT NULL DEFAULT 0,
+                quarantined INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)",
+            "CREATE TABLE academy_import_items(
+                id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL,
+                outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')",
+            "CREATE INDEX academy_import_items_batch ON academy_import_items(batch_id)",
+            "CREATE TABLE academy_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)",
+        ],
+    2 => [
+        // Reviews name the responsible person; publication steps are logged on their own.
+        'ALTER TABLE academy_reviews ADD COLUMN reviewer_name TEXT NOT NULL DEFAULT \'\'',
+        'ALTER TABLE academy_reviews ADD COLUMN qualification TEXT NOT NULL DEFAULT \'\'',
+        "CREATE TABLE academy_publications(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, item_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            content_hash TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE INDEX academy_publications_item ON academy_publications(kind, item_id, id)",
+        "CREATE TRIGGER academy_publications_no_update BEFORE UPDATE ON academy_publications
+            BEGIN SELECT RAISE(ABORT, 'academy publications are immutable'); END",
+        "CREATE TRIGGER academy_publications_no_delete BEFORE DELETE ON academy_publications
+            BEGIN SELECT RAISE(ABORT, 'academy publications are immutable'); END",
+    ],
+    3 => [
+        // Media manager: chunked upload sessions and the queue of files that matched no slot.
+        "CREATE TABLE academy_media_uploads(
+            id TEXT PRIMARY KEY, slot_id TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+            received INTEGER NOT NULL DEFAULT 0, actor TEXT NOT NULL, created_at INTEGER NOT NULL)",
+        "CREATE TABLE academy_media_unmatched(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+            reason TEXT NOT NULL, at INTEGER NOT NULL)",
+        "CREATE INDEX academy_media_unmatched_hash ON academy_media_unmatched(sha256)",
+    ],
+];
+
+function academyMigrate(PDO $db): void
+{
+    $db->exec('CREATE TABLE IF NOT EXISTS academy_migrations(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
+    $applied = static fn (int $v): bool => (bool) $db->query('SELECT 1 FROM academy_migrations WHERE version = ' . $v)->fetchColumn();
+    foreach (ACADEMY_MIGRATIONS as $version => $statements) {
+        if ($applied($version)) continue;
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            // Several PHP processes can arrive together: the one that gets the lock upgrades, the others find it done.
+            if ($applied($version)) {
+                $db->exec('COMMIT');
+                continue;
+            }
+            foreach ($statements as $statement) {
+                $db->exec($statement);
+            }
+            $db->prepare('INSERT INTO academy_migrations(version, applied_at) VALUES (?, ?)')->execute([$version, time()]);
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
+        }
+    }
+}
+
+/** Rolls a transaction back while carrying a result out of it (used by previews). */
+final class AcademyRollback extends Exception
+{
+    public function __construct(public readonly array $result)
+    {
+        parent::__construct('rollback');
+    }
+}
+
+/** Atomic work; nested calls become savepoints. */
+function academyTx(PDO $db, callable $work): mixed
+{
+    static $depth = [];
+    $key = spl_object_id($db);
+    if (($depth[$key] ?? 0) > 0) {
+        $name = 'academy_' . bin2hex(random_bytes(4));
+        $db->exec('SAVEPOINT ' . $name);
+        $depth[$key]++;
+        try {
+            $result = $work();
+            $db->exec('RELEASE ' . $name);
+            return $result;
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK TO ' . $name);
+            $db->exec('RELEASE ' . $name);
+            throw $error;
+        } finally {
+            $depth[$key]--;
+        }
+    }
+    $db->exec('BEGIN IMMEDIATE');
+    $depth[$key] = 1;
+    try {
+        $result = $work();
+        $db->exec('COMMIT');
+        return $result;
+    } catch (AcademyRollback $preview) {
+        $db->exec('ROLLBACK');
+        return $preview->result;
+    } catch (Throwable $error) {
+        $db->exec('ROLLBACK');
+        throw $error;
+    } finally {
+        $depth[$key] = 0;
+    }
+}
+
+function academyActor(array $user): string
+{
+    return 'user:' . (int) ($user['id'] ?? 0);
+}
+
+function academyItem(PDO $db, string $kind, string $id): ?array
+{
+    $row = $db->prepare('SELECT * FROM academy_items WHERE kind = ? AND id = ?');
+    $row->execute([$kind, $id]);
+    return $row->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
+function academyRevisionBody(PDO $db, string $kind, string $id, int $revision): ?array
+{
+    $row = $db->prepare('SELECT body FROM academy_revisions WHERE kind = ? AND id = ? AND revision = ?');
+    $row->execute([$kind, $id, $revision]);
+    $body = $row->fetchColumn();
+    return $body === false ? null : json_decode((string) $body, true, 64, JSON_THROW_ON_ERROR);
+}
+
+function academyLatestBody(PDO $db, string $kind, string $id): ?array
+{
+    $item = academyItem($db, $kind, $id);
+    return $item === null ? null : academyRevisionBody($db, $kind, $id, (int) $item['revision']);
+}
+
+function academyEvent(PDO $db, string $kind, string $id, int $revision, string $event, string $actor, string $note = ''): void
+{
+    $db->prepare('INSERT INTO academy_events(kind, item_id, revision, event, actor, note, at) VALUES (?,?,?,?,?,?,?)')
+        ->execute([$kind, $id, $revision, $event, $actor, mb_substr($note, 0, 1000), time()]);
+}
+
+/**
+ * Saves a draft revision. [$expected] is 0 to create, otherwise the exact
+ * latest revision. Identical content saves nothing ("unchanged"). A changed
+ * revision always returns the item to draft: earlier approval belonged to the
+ * earlier hash.
+ *
+ * @return array{id: string, kind: string, revision: int, created: bool, changed: bool}
+ */
+function academySave(PDO $db, string $kind, array $body, int $expected, string $actor): array
+{
+    $errors = academyValidate($kind, $body);
+    if ($errors !== []) throw new InvalidArgumentException(implode('; ', array_slice($errors, 0, 8)));
+    $id = (string) $body['id'];
+    [$level, $track, $number] = academyParts($id);
+    $parent = match ($kind) {
+        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QAF]\d{2})$/', '', $id),
+        default => null,
+    };
+    $hash = academyHash($body);
+    return academyTx($db, function () use ($db, $kind, $id, $body, $expected, $actor, $level, $track, $number, $parent, $hash): array {
+        $item = academyItem($db, $kind, $id);
+        if ($item === null && $expected !== 0) throw new InvalidArgumentException('Record "' . $id . '" does not exist; create it with revision 0');
+        if ($item !== null && $expected === 0) throw new InvalidArgumentException('Record "' . $id . '" already exists; send its current revision');
+        if ($item !== null && (int) $item['revision'] !== $expected) {
+            throw new RuntimeException('Revision conflict for "' . $id . '": it is now at revision ' . $item['revision']);
+        }
+        if ($item !== null && $item['content_hash'] === $hash) {
+            return ['id' => $id, 'kind' => $kind, 'revision' => (int) $item['revision'], 'created' => false, 'changed' => false];
+        }
+        $revision = $item === null ? 1 : (int) $item['revision'] + 1;
+        $db->prepare('INSERT INTO academy_revisions(kind, id, revision, body, content_hash, actor, created_at) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$kind, $id, $revision, academyCanonical($body), $hash, $actor, time()]);
+        if ($item === null) {
+            $db->prepare('INSERT INTO academy_items(kind, id, level, track, parent_id, revision, status, content_hash, sort_order, updated_at, updated_by)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$kind, $id, $level, $track, $parent, $revision, 'draft', $hash, (int) ($body['sortOrder'] ?? $number ?? 0), time(), $actor]);
+        } else {
+            $db->prepare("UPDATE academy_items SET revision = ?, status = 'draft', approved_hash = NULL, content_hash = ?, sort_order = ?, updated_at = ?, updated_by = ? WHERE kind = ? AND id = ?")
+                ->execute([$revision, $hash, (int) ($body['sortOrder'] ?? $number ?? $item['sort_order']), time(), $actor, $kind, $id]);
+        }
+        academyEvent($db, $kind, $id, $revision, $item === null ? 'created' : 'revised', $actor);
+        return ['id' => $id, 'kind' => $kind, 'revision' => $revision, 'created' => $item === null, 'changed' => true];
+    });
+}
+
+function academyCounts(PDO $db): array
+{
+    $counts = [];
+    foreach ($db->query('SELECT kind, status, COUNT(*) AS n FROM academy_items GROUP BY kind, status') as $row) {
+        $counts[$row['kind']][$row['status']] = (int) $row['n'];
+    }
+    return $counts;
+}

@@ -31,7 +31,9 @@ require __DIR__ . '/fiqh-public.php';
 require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
+require __DIR__ . '/academy-admin.php';
 require_once __DIR__ . '/hadith-feed.php';
+require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/episode-texts.php';
 
 try {
@@ -48,6 +50,11 @@ try {
     if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-daily-ids', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-position', 'hadith-search'], true)) {
         serveHadithFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
     }
+    if (in_array($_GET['feed'] ?? '', ['academy-manifest', 'academy-part', 'academy-exam', 'academy-grade'], true)) {
+        serveAcademyFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
+            ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string) file_get_contents('php://input', false, null, 0, 65537) : null);
+    }
+    if (($_GET['feed'] ?? '') === 'academy-media') serveAcademyMedia($db, $_GET['id'] ?? null);
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
     if (in_array($_GET['feed'] ?? '', ['library-manifest', 'library-part'], true)) serveLibraryV2($db);
@@ -156,7 +163,7 @@ $sections = [
     'daily' => 'أذكار اليوم', 'daily_duas' => 'دعاء اليوم', 'merits' => 'فضائل الذكر',
     'hisn' => 'حصن المسلم', 'duas' => 'الأدعية القرآنية',
     'stories' => 'قصص الأنبياء', 'history' => 'سجل النشر',
-    'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'hadith_editor' => 'موسوعة الحديث النبوي', 'articles' => 'المقالات',
+    'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'hadith_editor' => 'موسوعة الحديث النبوي', 'academy' => 'الأكاديمية', 'articles' => 'المقالات',
     'lessons' => 'الدروس والاختبارات', 'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
     'appearance' => 'الثيم والألوان', 'library_sections' => 'أقسام المكتبة',
     'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'library_promo' => 'بطاقات المكتبة',
@@ -270,6 +277,7 @@ $hadithEditorialPreview = null;
 $hadithReviewBatchPreview = null;
 $hadithWorkspacePreview = null;
 $hadithRelease = null;
+$academyPreview = null;
 $articleImportPreview = null;
 $confirming = null;
 $publishedNewsId = null;
@@ -334,6 +342,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Invalid fiqh editor action');
         } elseif (str_starts_with($action, 'hadith_') !== ($section === 'hadith_editor' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
             throw new InvalidArgumentException('Invalid hadith action');
+        } elseif (str_starts_with($action, 'academy_') !== ($section === 'academy' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
+            throw new InvalidArgumentException('Invalid academy action');
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
@@ -395,6 +405,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $hadithImportPreview = hadithAdminImportPreview($db, $user);
         } elseif ($action === 'hadith_import_commit') {
             $_SESSION['notice'] = hadithAdminCommit($db, $user);
+        } elseif ($action === 'academy_import_preview') {
+            $academyPreview = academyAdminImportPreview($db, $user);
+        } elseif (in_array($action, ['academy_media_start', 'academy_media_chunk', 'academy_media_finish'], true)) {
+            if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            echo json_encode(academyAdminMediaUpload($db, $user, $action), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            exit;
+        } elseif (str_starts_with($action, 'academy_')) {
+            $_SESSION['notice'] = academyAdminChange($db, $user, $action);
         } elseif (str_starts_with($action, 'hadith_')) {
             $_SESSION['notice'] = hadithAdminChange($db, $user, $action);
         } elseif ($action === 'fiqh_autosave') {
@@ -530,7 +550,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -541,6 +561,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($section === 'hadith_editor') {
                 // Stay on the same tab and record after an action.
                 foreach (['tab', 'id', 'chapter', 'status', 'book', 'q', 'page', 'after', 'hadith', 'number', 'category', 'language', 'issue', 'severity', 'rights', 'group', 'source', 'review', 'scope'] as $keepKey) {
+                    if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
+                        $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
+                    }
+                }
+            }
+            if ($section === 'academy') {
+                foreach (['tab', 'kind', 'id', 'level'] as $keepKey) {
                     if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
                         $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
                     }
@@ -584,7 +611,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor', 'academy'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -657,7 +684,7 @@ if ($active) {
     <?php
       $navigation = [
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
-          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'articles', 'lessons', 'names', 'reciters'],
+          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'lessons', 'names', 'reciters'],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'library_promo', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account'],
       ];
@@ -680,14 +707,14 @@ if ($active) {
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor'], true)): ?>
+        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -869,6 +896,8 @@ if ($active) {
       <?php require __DIR__ . '/fiqh-admin-view.php'; ?>
     <?php elseif ($section === 'hadith_editor'): ?>
       <?php require __DIR__ . '/hadith-admin-view.php'; ?>
+    <?php elseif ($section === 'academy'): ?>
+      <?php require __DIR__ . '/academy-admin-view.php'; ?>
     <?php elseif ($section === 'articles'): ?>
       <?php require __DIR__.'/articles-view.php'; ?>
     <?php elseif ($section === 'episode_texts'): ?>

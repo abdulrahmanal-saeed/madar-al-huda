@@ -1616,6 +1616,30 @@ abstract class AppLocalizations {
   /// **'Prayer'**
   String get navPrayer;
 
+  /// Bottom navigation label for the Academy tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy'**
+  String get navAcademy;
+
+  /// Academy section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Madar Al-Huda Islamic Academy'**
+  String get sectionAcademyTitle;
+
+  /// Academy section description.
+  ///
+  /// In en, this message translates to:
+  /// **'A free, structured path of Islamic learning in three levels'**
+  String get sectionAcademySubtitle;
+
+  /// Shown when the Academy is switched on but nothing is published.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons are published yet. The curriculum will appear here once it has been reviewed and approved.'**
+  String get academyNothingPublished;
+
   /// Calculation method
   ///
   /// In en, this message translates to:
@@ -4921,6 +4945,576 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Classification as Hadith Qudsi is unverified'**
   String get hadithWarningQudsi;
+
+  /// Resume a lesson that was left unfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue learning'**
+  String get academyContinue;
+
+  /// Academy level FND.
+  ///
+  /// In en, this message translates to:
+  /// **'Foundation'**
+  String get academyLevelFND;
+
+  /// Academy level INT.
+  ///
+  /// In en, this message translates to:
+  /// **'Intermediate'**
+  String get academyLevelINT;
+
+  /// Academy level ADV.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get academyLevelADV;
+
+  /// Progress line: lessons completed of lessons available.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} lessons'**
+  String academyLessonsProgress(int done, int total);
+
+  /// Number of published lessons.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lesson} other{{count} lessons}}'**
+  String academyLessonCount(int count);
+
+  /// Track AQD title.
+  ///
+  /// In en, this message translates to:
+  /// **'Creed'**
+  String get academyTrackAQD;
+
+  /// Track PUR title.
+  ///
+  /// In en, this message translates to:
+  /// **'Purification'**
+  String get academyTrackPUR;
+
+  /// Track SAL title.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer'**
+  String get academyTrackSAL;
+
+  /// Track FST title.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get academyTrackFST;
+
+  /// Track ZAK title.
+  ///
+  /// In en, this message translates to:
+  /// **'Zakat'**
+  String get academyTrackZAK;
+
+  /// Track HAJ title.
+  ///
+  /// In en, this message translates to:
+  /// **'Hajj and Umrah'**
+  String get academyTrackHAJ;
+
+  /// Track ETH title.
+  ///
+  /// In en, this message translates to:
+  /// **'Ethics and manners'**
+  String get academyTrackETH;
+
+  /// Track QUR title.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran sciences'**
+  String get academyTrackQUR;
+
+  /// Track HAD title.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith sciences'**
+  String get academyTrackHAD;
+
+  /// Track USL title.
+  ///
+  /// In en, this message translates to:
+  /// **'Principles of jurisprudence'**
+  String get academyTrackUSL;
+
+  /// Empty level or track.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons are published in this part yet.'**
+  String get academyNoLessonsYet;
+
+  /// Button on a lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark lesson as complete'**
+  String get academyMarkComplete;
+
+  /// Shown on a finished lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get academyLessonCompleted;
+
+  /// Lesson navigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Next lesson'**
+  String get academyNextLesson;
+
+  /// Lesson navigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous lesson'**
+  String get academyPreviousLesson;
+
+  /// Reading text size control.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get academyTextSize;
+
+  /// Lesson not found in the published catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson is not available. It may have been withdrawn or not downloaded yet.'**
+  String get academyLessonUnavailable;
+
+  /// Catalog failed to load and nothing is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'The Academy could not be loaded. Check your connection and try again.'**
+  String get academyCouldNotLoad;
+
+  /// Button on a lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the lesson quiz'**
+  String get academyTakeQuiz;
+
+  /// Quiz screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesson quiz'**
+  String get academyQuizTitle;
+
+  /// Submit a quiz or exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit answers'**
+  String get academySubmitAnswers;
+
+  /// Result score.
+  ///
+  /// In en, this message translates to:
+  /// **'Score: {score} of {total}'**
+  String academyScoreLine(int score, int total);
+
+  /// Pass mark line.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass mark: {mark}'**
+  String academyPassMarkLine(int mark);
+
+  /// Result: passed.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed'**
+  String get academyPassed;
+
+  /// Result: below the pass mark.
+  ///
+  /// In en, this message translates to:
+  /// **'Not passed yet'**
+  String get academyNotPassed;
+
+  /// Answer was right.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get academyAnswerCorrect;
+
+  /// Answer was wrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Not correct'**
+  String get academyAnswerWrong;
+
+  /// Question left blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Not answered'**
+  String get academyUnanswered;
+
+  /// Shows the right option.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer: {answer}'**
+  String academyCorrectAnswerIs(String answer);
+
+  /// Retake a quiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get academyTryAgain;
+
+  /// Quiz excludes unsupported question types.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 question needs a format this version cannot show yet and was left out.} other{{count} questions need a format this version cannot show yet and were left out.}}'**
+  String academyQuestionsSkipped(int count);
+
+  /// Result breakdown heading.
+  ///
+  /// In en, this message translates to:
+  /// **'By skill'**
+  String get academyBySkill;
+
+  /// Result breakdown heading.
+  ///
+  /// In en, this message translates to:
+  /// **'By level'**
+  String get academyByLevel;
+
+  /// Result breakdown heading.
+  ///
+  /// In en, this message translates to:
+  /// **'By track'**
+  String get academyByTrack;
+
+  /// Heading of the exam list.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams'**
+  String get academyExamsHeading;
+
+  /// Button to start an online exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Start exam'**
+  String get academyStartExam;
+
+  /// Exam start explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} questions. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.'**
+  String academyExamIntro(int count, int mark);
+
+  /// Exam could not be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'The exam needs an internet connection. Connect and try again.'**
+  String get academyExamOffline;
+
+  /// Exam server refused or answered badly.
+  ///
+  /// In en, this message translates to:
+  /// **'The exam is not available right now.'**
+  String get academyExamUnavailable;
+
+  /// Exam attempt no longer valid.
+  ///
+  /// In en, this message translates to:
+  /// **'The exam changed while you were taking it. Please start again.'**
+  String get academyExamRejected;
+
+  /// Home tile opening progress and certificates.
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get academyViewProgress;
+
+  /// Progress screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get academyProgressTitle;
+
+  /// Overall lesson progress.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} published lessons completed'**
+  String academyLessonsCompletedLine(int done, int total);
+
+  /// Count of passed lesson quizzes.
+  ///
+  /// In en, this message translates to:
+  /// **'Quizzes passed: {count}'**
+  String academyQuizzesPassedLine(int count);
+
+  /// Count of passed exams.
+  ///
+  /// In en, this message translates to:
+  /// **'Exams passed: {count}'**
+  String academyExamsPassedLine(int count);
+
+  /// Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get academyAchievementsHeading;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First lesson completed'**
+  String get academyAchievementfirstlesson;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'10 lessons completed'**
+  String get academyAchievementtenlessons;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'50 lessons completed'**
+  String get academyAchievementfiftylessons;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First quiz passed'**
+  String get academyAchievementfirstquizpassed;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First track completed'**
+  String get academyAchievementfirsttrackcomplete;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First level completed'**
+  String get academyAchievementfirstlevelcomplete;
+
+  /// Achievement.
+  ///
+  /// In en, this message translates to:
+  /// **'First exam passed'**
+  String get academyAchievementfirstexampassed;
+
+  /// Empty achievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements appear as you study.'**
+  String get academyNoAchievementsYet;
+
+  /// Heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificates'**
+  String get academyCertificatesHeading;
+
+  /// Empty certificates.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass an exam to be able to issue a certificate.'**
+  String get academyNoCertificatesYet;
+
+  /// Certificate title.
+  ///
+  /// In en, this message translates to:
+  /// **'Track: {name}'**
+  String academyCertificateTrack(String name);
+
+  /// Certificate title.
+  ///
+  /// In en, this message translates to:
+  /// **'Level: {name}'**
+  String academyCertificateLevel(String name);
+
+  /// Certificate title.
+  ///
+  /// In en, this message translates to:
+  /// **'The full curriculum'**
+  String get academyCertificateAcademy;
+
+  /// Button.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue certificate'**
+  String get academyIssueCertificate;
+
+  /// Text field label.
+  ///
+  /// In en, this message translates to:
+  /// **'Name on the certificate (optional)'**
+  String get academyCertificateNameLabel;
+
+  /// Issued date.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued {date}'**
+  String academyCertificateIssuedOn(String date);
+
+  /// Shown with every certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued on this device. It is a self-study record, not an ijazah, not accredited and not a fatwa, and it cannot be verified centrally.'**
+  String get academyCertificateLocalNote;
+
+  /// Dialog button.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get academyCancel;
+
+  /// Button on an issued certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Share or save PDF'**
+  String get academyShareCertificate;
+
+  /// Share sheet unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share the certificate on this device.'**
+  String get academyShareFailed;
+
+  /// Badge on a lesson that was revised.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated since you read it'**
+  String get academyLessonUpdated;
+
+  /// Download center card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy offline copy'**
+  String get academyOfflineTitle;
+
+  /// Download center card text.
+  ///
+  /// In en, this message translates to:
+  /// **'After the first load the published lessons and lesson quizzes are kept on this device. Exams need a connection. Your progress is never removed by this.'**
+  String get academyOfflineBody;
+
+  /// Size of the saved copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copy: {size}'**
+  String academyCacheSize(String size);
+
+  /// Reload the published Academy.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh now'**
+  String get academyRefreshNow;
+
+  /// Remove the saved Academy copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete saved copy'**
+  String get academyClearCopy;
+
+  /// Confirm text.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the saved copy of the Academy? Your progress stays. Without a connection the lessons will not open until you reconnect.'**
+  String get academyClearConfirm;
+
+  /// Confirmation after delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copy deleted.'**
+  String get academyCopyCleared;
+
+  /// Lesson media section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen and watch'**
+  String get academyMediaTitle;
+
+  /// Audio file label.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get academyMediaAudio;
+
+  /// Video file label.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get academyMediaVideo;
+
+  /// Play tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get academyMediaPlay;
+
+  /// Save for offline tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for offline'**
+  String get academyMediaSave;
+
+  /// Remove saved copy tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove saved copy'**
+  String get academyMediaRemove;
+
+  /// Playback error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play this file. Check your connection and try again.'**
+  String get academyMediaFailed;
+
+  /// Save error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this file.'**
+  String get academyMediaSaveFailed;
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Related'**
+  String get academyLinksTitle;
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Qur\'an {ref}'**
+  String academyLinkQuran(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith {ref}'**
+  String academyLinkHadith(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiqh issue {ref}'**
+  String academyLinkFiqh(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembrance {ref}'**
+  String academyLinkAdhkar(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Article {ref}'**
+  String academyLinkArticle(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Story {ref}'**
+  String academyLinkStory(String ref);
 }
 
 class _AppLocalizationsDelegate

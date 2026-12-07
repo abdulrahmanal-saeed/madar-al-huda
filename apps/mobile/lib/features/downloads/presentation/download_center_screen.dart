@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/app_settings.dart';
 import '../../../core/content/collection_downloads.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/content/managed_library.dart';
@@ -12,6 +13,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../academy/presentation/academy_offline_card.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../hadith/presentation/hadith_book_downloads.dart';
 import '../../learning/data/learning_catalog.dart';
@@ -235,6 +237,10 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                     if (managedReleaseEnabled) ...[
                       heading(l10n.sectionHadithTitle),
                       const HadithBookDownloads(),
+                    ],
+                    if (ref.watch(appSettingsProvider).academyEnabled) ...[
+                      heading(l10n.sectionAcademyTitle),
+                      const AcademyOfflineCard(),
                     ],
                     for (final section in librarySections)
                       if (section.seasons.isNotEmpty) ...[

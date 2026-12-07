@@ -170,6 +170,32 @@
 | `P04-07` | مزامنة وتراجع المحتوى | `IN_PROGRESS` | P04-01 | مزامنة فهرس القصص ونسخة الأدعية والأذكار المنشورة مع حفظ آخر نسخة سليمة. تدعم لوحة الإدارة المسودات والنشر واستعادة نسخة سابقة إلى المسودة. [لوحة الإدارة](../docs/learning/ADMIN.md) |
 | `P04-08` | QA رحلة التعلم والنشر | `IN_PROGRESS` | P04-02,P04-03,P04-04,P04-05,P04-07 | نجح اختبار PHP المحلي للوحة القائمة وتوسعة المكتبة، ورفع APK موقّع إلى مسودة وعزله حتى النشر، والتحقق من البصمة وملف التنزيل وعزل قنوات الإشعار. |
 
+## Academy — أكاديمية مدار الهدى للعلوم الشرعية (ACA)
+
+360 درسًا في ثلاثة مستويات، مخفية خلف مفتاح المالك حتى المراجعة الشرعية. السجل التفصيلي: [docs/academy/IMPLEMENTATION_TRACKER.md](../docs/academy/IMPLEMENTATION_TRACKER.md).
+
+| ID | المهمة | Status | Dependencies | Evidence / Issue |
+|---|---|---|---|---|
+| `ACA-00` | تسجيل الميزة والتدقيق والمعرّفات والسجل | `REVIEW` | P04-01 | [docs/academy](../docs/academy/FEATURE_REGISTRATION.md) |
+| `ACA-01` | تبويب الأكاديمية بدل الصلاة (صفحة قيد المراجعة افتراضيًا) | `REVIEW` | ACA-00 | اختبارات Flutter كاملة ناجحة (673)، تحليل نظيف؛ مسارات الصلاة والقبلة كما هي. |
+| `ACA-02` | مفتاح تشغيل الأكاديمية للمالك فقط مع سجل تدقيق | `REVIEW` | ACA-01 | `hosting/tests/academy_settings_test.php` |
+| `ACA-03` | مخطط قاعدة البيانات والترحيل والتحقق من المعرّفات | `REVIEW` | ACA-00 | `hosting/tests/academy_storage_test.php` |
+| `ACA-04` | محرك الاستيراد (تجربة جافة، تكرار آمن، تراجع) | `REVIEW` | ACA-03 | `hosting/tests/academy_import_test.php` |
+| `ACA-05` | أدوات MCP للأكاديمية (مسودات فقط) | `REVIEW` | ACA-04 | `hosting/tests/academy_agent_test.php` |
+| `ACA-06` | أداة استخراج المستندات وتجربة درس لكل مستوى | `REVIEW` | ACA-04 | `tool/academy/test_extract.py` |
+| `ACA-07` | سير المراجعة وبوابات النشر | `REVIEW` | ACA-03 | `hosting/tests/academy_review_test.php` |
+| `ACA-08` | الخلاصة المنشورة وتصحيح الاختبارات الكبرى عبر الإنترنت | `REVIEW` | ACA-07 | `hosting/tests/academy_feed_test.php` |
+| `ACA-09` | واجهة لوحة الإدارة | `REVIEW` | ACA-07 | `hosting/tests/academy_admin_test.php` |
+| `ACA-10` | طبقة بيانات Flutter وتخزين التقدم المحلي | `REVIEW` | ACA-08 | `test/features/academy/academy_data_test.dart`, `academy_user_store_test.dart` |
+| `ACA-11` | واجهات المستوى والمسار والدرس | `REVIEW` | ACA-10 | `test/features/academy/academy_screens_test.dart` |
+| `ACA-12` | الأنشطة والاختبارات | `PARTIAL` | ACA-11 | `test/features/academy/academy_assessment_test.dart` (الاختبارات فقط؛ الأنشطة لم تُنفَّذ) |
+| `ACA-13` | المراجعة المتباعدة والبطاقات | `PARTIAL` | ACA-12 | `test/core/learning/spaced_review_test.dart` (المنطق المشترك فقط؛ لا واجهة ولا بطاقات منشورة) |
+| `ACA-14` | الإنجازات والشهادات | `PARTIAL` | ACA-12 | `test/features/academy/academy_certificates_test.dart` (المشاركة عبر share_plus مثبّت؛ نافذة المشاركة الحقيقية لم تُجرَّب على جهاز) |
+| `ACA-15` | الدراسة دون إنترنت | `PARTIAL` | ACA-11 | `test/features/academy/academy_offline_test.dart` (تنزيل وسائط الدروس ينتظر ACA-16) |
+| `ACA-16` | إدارة الوسائط والرفع المجزأ | `PARTIAL` | ACA-09 | `hosting/tests/academy_media_test.php` (الخلفية فقط؛ التطبيق لا يقرأ الوسائط بعد) |
+| `ACA-17` | الروابط مع أقسام التطبيق | `PARTIAL` | ACA-11 | `hosting/tests/academy_relations_test.php`، `test/features/academy/academy_links_test.dart` |
+| `ACA-18` | QA ومراجعة أمنية وملاحظات الإصدار وخطة النشر | `TODO` | كل ما سبق | — |
+
 ## Phase 05 — Beta & QA — الأمان والاختبارات والتجربة المغلقة
 
 | ID | المهمة | Status | Dependencies | Evidence / Issue |
