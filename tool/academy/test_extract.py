@@ -229,6 +229,40 @@ class Extract(unittest.TestCase):
             shutil.rmtree(work)
 
 
+class LabeledCards(unittest.TestCase):
+    def test_intermediate_layout(self):
+        n = "NORMAL_TEXT"
+        d = doc(("TITLE", "بطاقات | Cards"), ("HEADING_1", "INT-AQD-01-R01 | O1 | فرق / distinction"),
+                (n, "وجه: سؤال؟"), (n, "Front: Question?"), (n, "ظهر: جواب."), (n, "Back: Answer."),
+                (n, "E01 • موضع."),
+                ("HEADING_1", "INT-AQD-01-R02 | O2 | دليل / evidence"),
+                (n, "وجه: س؟"), (n, "Front: Q?"), (n, "ظهر: ج."), (n, "Back: A."), (n, "E02 / E03 • x"),
+                (n, "المراجعة بعد 1 و3 أيام. Review after 1 and 3 days."))
+        cards, problems = x.parse_flashcards(x.doc_lines(d), "INT-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual([c["id"] for c in cards], ["INT-AQD-01-R01", "INT-AQD-01-R02"])
+        self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(cards[0]["evidence"], ["INT-AQD-01-E01"])
+        self.assertEqual(cards[1]["evidence"], ["INT-AQD-01-E02", "INT-AQD-01-E03"])
+
+    def test_advanced_layout(self):
+        n = "NORMAL_TEXT"
+        d = doc(("HEADING_1", "R01 • OBJ1 • مصطلح | Term"),
+                (n, "أمام: سؤال؟ Front: Question?"), (n, "خلف: جواب. Back: Answer. E05/S05."),
+                (n, "مراجعة بعد 1 و3 يومًا. Practice scheduling."))
+        cards, problems = x.parse_flashcards(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["id"], "ADV-AQD-01-R01")
+        self.assertEqual(cards[0]["back"], {"ar": "جواب.", "en": "Back: Answer."})
+        self.assertEqual(cards[0]["evidence"], ["ADV-AQD-01-E05"])
+
+    def test_incomplete_card_is_reported(self):
+        d = doc(("HEADING_1", "R01 • OBJ1 • x | y"), ("NORMAL_TEXT", "أمام: فقط"))
+        cards, problems = x.parse_flashcards(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual(cards, [])
+        self.assertTrue(problems)
+
+
 class WordsQuiz(unittest.TestCase):
     def test_reads_word_coded_options_without_renaming(self):
         quiz, qs, problems = x.parse_quiz(x.doc_lines(words_quiz_doc()), "INT-AQD-01")
@@ -246,7 +280,10 @@ class WordsQuiz(unittest.TestCase):
         self.assertEqual(qs[0]["answer"], "mean")
         self.assertEqual(qs[0]["objective"], "OBJ1")
         self.assertEqual(qs[0]["sourceCodes"], ["E05", "S05"])
-        self.assertIn("incorrect", qs[0]["feedback"])
+        self.assertEqual(qs[0]["feedback"]["correct"], {"ar": "لأن.", "en": "because."})
+        self.assertEqual(qs[0]["feedback"]["incorrect"], {"ar": "أعد.", "en": "again."})
+        self.assertEqual(qs[0]["options"][0]["text"], {"ar": "أين؟", "en": "Where?"})
+        self.assertEqual(qs[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
         self.assertEqual(quiz["passMark"], 1)
         self.assertEqual(problems, [])
 

@@ -76,6 +76,18 @@ def split_bilingual(text):
     return text.strip(), ""
 
 
+_LATIN_START = re.compile(r"(?:(?<=\s)|^)(?=[A-Za-z“\"'‘][A-Za-z])")
+
+
+def split_mixed(text):
+    """'عربي English' (one space, no separator) -> (ar, en) at the first Latin word that follows
+    Arabic. Text with no Arabic before the Latin part, or no Latin part, stays whole in the Arabic slot."""
+    for m in _LATIN_START.finditer(text):
+        if m.start() > 0 and re.search(r"[\u0600-\u06FF]", text[:m.start()]):
+            return text[:m.start()].strip(), text[m.start():].strip()
+    return text.strip(), ""
+
+
 # ---------- Tracker -> manifest ----------
 
 def parse_tracker(text):
@@ -148,11 +160,72 @@ def _split_bilingual(text):
     return None
 
 
+def parse_flashcards_labeled(lines, lesson_id):
+    """Layouts B/C: `<L>-R01 | O1 | kind` or `R01 • OBJ1 • kind`, then labelled sides
+    (`وجه:`/`Front:`/`ظهر:`/`Back:` or `أمام:`/`خلف:` with both languages on one line) and evidence codes."""
+    head_re = re.compile(rf"^(?:{re.escape(lesson_id)}-)?(R\d{{2}})\s*[|•]\s*(O(?:BJ)?\d+)\s*[|•]\s*(.*)$")
+    cards, problems, cur = [], [], None
+    for style, text in lines:
+        text = text.strip()
+        head = head_re.match(text)
+        if head:
+            cur = {"id": f"{lesson_id}-{head.group(1)}", "objective": head.group(2), "kind": split_bilingual(head.group(3).replace(" / ", " | ", 1)) and
+                   dict(zip(("ar", "en"), split_bilingual(head.group(3).replace(" / ", " | ", 1)))), "side": {}, "evidence": []}
+            cards.append(cur)
+            continue
+        if cur is None:
+            continue
+        if re.search(r"مراجعة بعد|^Review after", text):
+            cur = None
+            continue
+        m = re.match(r"^(وجه|أمام|Front|ظهر|خلف|Back)\s*:\s*(.*)$", text)
+        if m:
+            side = "front" if m.group(1) in ("وجه", "أمام", "Front") else "back"
+            entry = cur["side"].setdefault(side, {"ar": "", "en": ""})
+            lang = "en" if m.group(1) in ("Front", "Back") else "ar"
+            body = m.group(2)
+            if lang == "ar":
+                ar, en = split_mixed(body)
+                entry["ar"], entry["en"] = ar, entry["en"] or en
+            else:
+                entry["en"] = body
+            cur["last"] = side
+            continue
+        ev = re.match(r"^((?:E\d{2}|S\d{2})(?:\s*[/،,]\s*(?:E\d{2}|S\d{2}))*)\b", text)
+        if ev and cur.get("last") == "back":
+            cur["evidence"] = [f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", ev.group(1))]
+    out = []
+    for c in cards:
+        trail = c["side"].get("back", {}).get("en", "")
+        m = re.search(r"\s+((?:[ES]\d{2}/?)+)\.?$", trail)
+        if m:  # evidence codes written at the end of the back line (Advanced)
+            c["evidence"] = [f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", m.group(1))]
+            c["side"]["back"]["en"] = trail[:m.start()].rstrip()
+        for side in ("front", "back"):
+            v = c["side"].get(side)
+            if not v or not v["ar"] or not v["en"]:
+                problems.append(f"{c['id']}: {side} is missing its Arabic or English text; card not written")
+                break
+        else:
+            body = {"id": c["id"], "objective": c["objective"], "front": c["side"]["front"], "back": c["side"]["back"]}
+            if c["kind"]:
+                body["kind"] = c["kind"]
+            if c["evidence"]:
+                body["evidence"] = c["evidence"]
+            out.append(body)
+    ids = [c["id"] for c in cards]
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.append(f"{dup}: card id appears more than once")
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). A card is a header line (id, objective, evidence)
     followed by a front line and a back line, with or without the 's:'/'j:' markers.
     Text is copied verbatim; a line that does not split cleanly into Arabic / English is
     kept whole in 'raw' and reported, never guessed."""
+    if any(re.match(rf"^(?:{re.escape(lesson_id)}-)?R\d{{2}}\s*[|•]\s*O(?:BJ)?\d+\s*[|•]\s*(?=\S)(?!E\d+\s*(?:[,،]|$))", t.strip()) for _, t in lines):
+        return parse_flashcards_labeled(lines, lesson_id)
     cards, problems = [], []
     cur = None
     for style, text in lines:
@@ -236,27 +309,29 @@ def parse_quiz_words(lines, lesson_id):
         retry, loc = RETRY_WORD.match(text), LOCATOR_WORD.match(text)
         short = OPT_SHORT.match(text) if not opt and "answer" not in cur else None
         if short:
-            ar, en = split_bilingual(short.group(2))
+            ar, en = split_mixed(short.group(2))
             cur["options"].append({"id": short.group(1), "text": {"ar": ar, "en": en}})
         elif opt:
             cur["options"].append({"id": opt.group(1), "text": {"ar": opt.group(2).strip(), "en": opt.group(3).strip()}})
         elif key:
             cur["answer"] = key.group(1)
-            ar, en = split_bilingual(key.group(2))
+            ar, en = split_mixed(key.group(2))
             cur["feedback"]["correct"] = {"ar": ar, "en": en}
             if "عند الخطأ:" in ar:  # one-line form: correct and retry feedback in the same paragraph
                 a1, a2 = ar.split("عند الخطأ:", 1)
                 e1, _, e2 = en.partition("Recheck")
-                cur["feedback"] = {"correct": {"ar": a1.strip(), "en": e1.strip()},
-                                   "incorrect": {"ar": a2.strip(), "en": ("Recheck" + e2).strip() if e2 else ""}}
+                lab = lambda v, pat: re.sub(pat, "", v.strip(), count=1).strip()  # noqa: E731
+                cur["feedback"] = {"correct": {"ar": lab(a1, r"^صواب:\s*"), "en": lab(e1, r"^Correct:\s*")},
+                                   "incorrect": {"ar": a2.strip(), "en": lab(e2, r"^:\s*") if e2 else ""}}
         elif retry:
-            ar, en = split_bilingual(retry.group(1))
+            ar, en = split_mixed(retry.group(1))
             cur["feedback"]["incorrect"] = {"ar": ar, "en": en}
         elif loc:
             cur["evidence"] = [f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", loc.group(1))]
             cur["locator"] = loc.group(1).strip()
         elif "prompt" not in cur:
-            cur["prompt"] = {"ar": text, "en": ""}
+            ar, en = split_mixed(text)
+            cur["prompt"] = {"ar": ar, "en": en}
         elif not cur["prompt"]["en"] and not cur["options"]:
             cur["prompt"]["en"] = text
     for q in questions:
