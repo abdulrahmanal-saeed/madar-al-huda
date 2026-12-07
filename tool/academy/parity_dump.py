@@ -207,6 +207,14 @@ def cases():
         ("HEADING_1", "سجل المصادر | References"), (N, "S01 • مصدر. S02 • مصدر آخر. https://example.org/a"),
         (N, "Mapping: E01/S01, E02/S02.")))
     add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
+    add("compact Foundation letter options", "quiz", "FND-AQD-04", doc(
+        (N, "النجاح ١ من ١"), (N, "FND-AQD-04-Q01 • فهم | Understanding • سهل • الدرس/المسار"),
+        (N, "سؤال؟ | Question?"), (N, "A • أ | A"), (N, "B • ب | B"),
+        (N, "المفتاح B. شرح. | Key B. Explanation. • E01، E02")))
+    add("compact Foundation word options", "quiz", "FND-AQD-06", doc(
+        (N, "١/١ للنجاح المقترح"), (N, "Q01 • O1 • فهم / Understanding • E01"),
+        (N, "سؤال؟ / Question?"), (N, "ONE أ / One · TWO ب / Two"),
+        (N, "TWO ✓ شرح. / Explanation.")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
