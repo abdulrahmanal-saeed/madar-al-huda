@@ -1494,10 +1494,59 @@ def _urls(text):
     return [u.rstrip(".،,;)\\") for u in URL_RE.findall(text)]
 
 
+def _parse_assigned_evidence(lines, lesson_id):
+    """Explicit short-id = full-id evidence register; retain source and supplementary text."""
+    if not any(re.match(r"^E\d{2}\s*=\s*(?:FND|INT|ADV)-[A-Z]+-\d{2}-E\d{2}\b", t.strip()) for _, t in lines):
+        return None
+    entries, notes, problems, seen = [], [], [], set()
+    cur = None
+    for style, raw in lines:
+        t = raw.strip()
+        if not t or style == "TITLE":
+            continue
+        m = re.match(r"^(E\d{2})\s*=\s*((?:FND|INT|ADV)-[A-Z]+-\d{2}-E\d{2})\s*\|\s*(.+)$", t)
+        if m:
+            cur = None
+            eid = f"{lesson_id}-{m[1]}"
+            if eid != m[2] or eid in seen:
+                problems.append(f"{eid}: mismatched or duplicate assigned evidence id")
+                notes.append(t)
+                continue
+            seen.add(eid)
+            parts = t.split(" | ", 2)
+            if len(parts) != 3 or not parts[2].strip():
+                problems.append(f"{eid}: assigned entry has no source text")
+                notes.append(t)
+                continue
+            cur = {"id": eid, "title": {"ar": parts[1].strip(), "en": ""},
+                   "parts": [{"label": parts[0] + " | " + parts[1], "text": [parts[2]]}]}
+            entries.append(cur)
+            continue
+        if re.match(r"^E\d{2}\s*=", t):
+            problems.append("malformed assigned evidence header")
+            cur = None
+        if re.match(r"^(?:المقارنة الفقهية|القراءات الموجهة|قراءتان موجهتان|الحالات|حالات افتراضية|خريطة التوثيق|التحقق والحقوق|سجل المصادر)", t):
+            cur = None
+        if cur is not None:
+            cur["parts"][0]["text"].append(t)
+        else:
+            notes.append(t)
+    for e in entries:
+        part = e["parts"][0]
+        blob = part["label"] + " " + " ".join(part["text"])
+        e["urls"] = _urls(blob)
+        e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])SRC-[A-Za-z0-9-]+", blob)))
+        e["quotes"] = re.findall(r"﴿[^﴾]*﴾|«[^»]*»", blob)
+    return {"entries": entries, "register": [], "studies": [], "crossReferences": [], "notes": notes}, [], problems
+
+
 def parse_evidence(lines, lesson_id):
     """(evidence, unparsed, problems). `evidence` holds entries (E##), the source register, guided readings /
     cases / attributions, cross-reference lines and notes, all verbatim. Three real layouts are handled
     (heading entries, `E01 • …` paragraphs, `SRC-x — …` register). Quoted source text is never altered."""
+    assigned = _parse_assigned_evidence(lines, lesson_id)
+    if assigned is not None:
+        return assigned
     L = re.escape(lesson_id)
     entries, register, studies, xrefs, notes, unparsed = {}, [], [], [], [], []
     rights, links = [], []
@@ -1838,11 +1887,68 @@ def _parse_outcome_lesson_card(lines, lesson_id):
     return card, problems
 
 
+def _parse_inline_metadata_card(lines, lesson_id):
+    """Plain metadata with explicit AR/EN descriptions and numbered bilingual outcomes."""
+    if not any(t.strip().startswith("وصف AR:") for _, t in lines):
+        return None
+    card = {"lessonId": lesson_id}
+    internal = {"recording": [], "review": []}
+    problems = []
+    for style, raw in lines:
+        t = raw.strip()
+        if not t or style == "TITLE":
+            continue
+        m = re.match(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s*([^،]+)،\s*الترتيب\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\.\s*(.*?)\s+/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$", t)
+        if m:
+            for i, f in enumerate(("level", "track", "unit"), 1):
+                card[f] = {"ar": m[i].strip()}
+            card["trackOrder"], card["trackSize"] = int(m[4].translate(DIGITS)), int(m[5].translate(DIGITS))
+            card["title"] = {"ar": m[6].strip(), "en": m[7].strip()}
+            card["version"], card["placementText"] = m[8], t
+        else:
+            m = re.match(r"^وصف AR:\s*(.*?)\s+EN:\s*(.*?)\s+(?:الهدف المنهجي|هدف المنهج):\s*(.*?)\.\s+(O1.*?)\s+المحاور:\s*(.*)$", t)
+            if m:
+                card["description"] = {"ar": m[1].strip(), "en": m[2].strip()}
+                ar, en = [], []
+                for outcome in re.split(r"\s+(?=O\d+\s)", m[4]):
+                    parts = outcome.split(" / ", 1)
+                    if len(parts) != 2 or not parts[1].strip():
+                        problems.append("outcome missing bilingual text")
+                        continue
+                    ar.append(parts[0].strip())
+                    en.append(parts[1].strip())
+                if ar:
+                    card["objective"] = {"ar": " ".join(ar), "en": " ".join(en)}
+                card["outline"] = m[5]
+                pre = re.search(r"(?:المتطلبات المنهجية|المتطلب)\s+([^؛،.]+)", m[5])
+                if pre:
+                    card["prerequisitesText"] = pre[1].strip()
+                    ids = []
+                    for ref in re.finditer(ID + r"(?:/\d{2})*", pre[1]):
+                        first, *suffixes = ref.group(0).split("/")
+                        ids.extend([first] + [first[:-2] + s for s in suffixes])
+                    card["prerequisites"] = list(dict.fromkeys(ids))
+            elif t.startswith("المقال AR"):
+                internal["recording"].append(t)
+        internal["review"].append(t)
+    for f in ("title", "description", "objective"):
+        for lang in ("ar", "en"):
+            if not card.get(f, {}).get(lang):
+                problems.append(f"{lesson_id}: missing {f} {lang}")
+    if not 1 <= card.get("trackOrder", 0) <= card.get("trackSize", 0):
+        problems.append(f"{lesson_id}: invalid placement")
+    card["internal"] = internal
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    inline = _parse_inline_metadata_card(lines, lesson_id)
+    if inline is not None:
+        return inline
     outcome = _parse_outcome_lesson_card(lines, lesson_id)
     if outcome is not None:
         return outcome

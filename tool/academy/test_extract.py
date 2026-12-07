@@ -698,6 +698,34 @@ class CompactMatchingRegression(unittest.TestCase):
         self.assertEqual(cards[0]["back"], {"ar": "جواب. مرجع", "en": "Answer. Reference."})
 
 
+class AssignedEvidenceMetadataRegression(unittest.TestCase):
+    def test_assigned_ids(self):
+        l = "INT-SAL-08"
+        n = "NORMAL_TEXT"
+        rows = [(n, "E01 = " + l + "-E01 | دليل | SRC-X. نص المصدر."),
+                (n, "https://example.org/source"), (n, "المقارنة الفقهية | Comparative framework"), (n, "ملاحظة.")]
+        e, un, problems = x.parse_evidence(rows, l)
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(e["entries"][0]["parts"][0]["text"][0], "SRC-X. نص المصدر.")
+        self.assertEqual(e["entries"][0]["urls"], ["https://example.org/source"])
+        self.assertIn("ملاحظة.", e["notes"])
+        rows[0] = (n, "E01 = " + l + "-E02 | دليل | SRC-X. نص.")
+        self.assertTrue(x.parse_evidence(rows, l)[2])
+
+    def test_inline_metadata(self):
+        l = "INT-SAL-08"
+        n = "NORMAL_TEXT"
+        rows = [(n, "المستوى INT، المسار SAL، الوحدة الثانية، الترتيب 8/15. عنوان / Title. v0.1، تاريخ."),
+                (n, "وصف AR: وصف. EN: Description. هدف المنهج: هدف. O1 نتيجة / Outcome. O2 تطبيق / Apply. المحاور: نص. المتطلبات المنهجية INT-SAL-03/04/06، ملاحظة."),
+                (n, "المقال AR 1000 كلمة."), (n, "الحالة: مسودة.")]
+        c, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(c["trackOrder"], 8)
+        self.assertEqual(c["title"]["en"], "Title")
+        self.assertEqual(c["prerequisites"], ["INT-SAL-03", "INT-SAL-04", "INT-SAL-06"])
+        self.assertEqual(len(c["internal"]["review"]), 4)
+
+
 class SharedLayoutRegression(unittest.TestCase):
     def test_letter_keys_and_aggregate(self):
         l = "INT-AQD-07"

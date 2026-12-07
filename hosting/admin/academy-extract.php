@@ -1432,8 +1432,54 @@ function axUrls(string $text): array
 }
 
 /** @return array{0:array,1:list<string>,2:list<string>} [evidence, unparsed, problems] */
+/** Explicit short-id = full-id evidence register used by plain lesson documents. */
+function axAssignedEvidence(array $lines, string $lessonId): ?array
+{
+    $detected = false;
+    foreach ($lines as [, $raw]) if (preg_match('/^E\d{2}\s*=\s*(?:FND|INT|ADV)-[A-Z]+-\d{2}-E\d{2}\b/u', axStrip($raw))) { $detected = true; break; }
+    if (!$detected) return null;
+    $entries = $notes = $problems = $seen = [];
+    $cur = null;
+    foreach ($lines as [$style, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '' || $style === 'TITLE') continue;
+        if (($m = axM('/^(E\d{2})\s*=\s*((?:FND|INT|ADV)-[A-Z]+-\d{2}-E\d{2})\s*\|\s*(.+)$/', $t)) !== null) {
+            $cur = null;
+            $id = "{$lessonId}-{$m[1]}";
+            if ($id !== $m[2] || isset($seen[$id])) {
+                $problems[] = "{$id}: mismatched or duplicate assigned evidence id";
+                $notes[] = $t; continue;
+            }
+            $seen[$id] = true;
+            $parts = explode(' | ', $t, 3);
+            if (count($parts) !== 3 || axStrip($parts[2]) === '') {
+                $problems[] = "{$id}: assigned entry has no source text"; $notes[] = $t; continue;
+            }
+            $entries[] = ['id' => $id, 'title' => ['ar' => axStrip($parts[1]), 'en' => ''],
+                'parts' => [['label' => $parts[0] . ' | ' . $parts[1], 'text' => [$parts[2]]]]];
+            $cur = count($entries) - 1;
+            continue;
+        }
+        if (preg_match('/^E\d{2}\s*=/u', $t)) { $problems[] = 'malformed assigned evidence header'; $cur = null; }
+        if (preg_match('/^(?:المقارنة الفقهية|القراءات الموجهة|قراءتان موجهتان|الحالات|حالات افتراضية|خريطة التوثيق|التحقق والحقوق|سجل المصادر)/u', $t)) $cur = null;
+        if ($cur !== null) $entries[$cur]['parts'][0]['text'][] = $t;
+        else $notes[] = $t;
+    }
+    foreach ($entries as &$e) {
+        $blob = $e['parts'][0]['label'] . ' ' . implode(' ', $e['parts'][0]['text']);
+        $e['urls'] = axUrls($blob);
+        preg_match_all('/(?<![A-Za-z0-9-])SRC-[A-Za-z0-9-]+/u', $blob, $codes);
+        $e['sourceCodes'] = array_values(array_unique($codes[0])); sort($e['sourceCodes']);
+        preg_match_all('/﴿[^﴾]*﴾|«[^»]*»/u', $blob, $q); $e['quotes'] = $q[0];
+    }
+    unset($e);
+    return [['entries' => $entries, 'register' => [], 'studies' => [], 'crossReferences' => [], 'notes' => $notes], [], $problems];
+}
+
 function academyParseEvidence(array $lines, string $lessonId): array
 {
+    $assigned = axAssignedEvidence($lines, $lessonId);
+    if ($assigned !== null) return $assigned;
     $L = axQ($lessonId);
     $entries = [];
     $register = $studies = $xrefs = $notes = $unparsed = $rights = $links = [];
@@ -1759,8 +1805,56 @@ function axOutcomeLessonCard(array $lines, string $lessonId): ?array
     return [$card, $problems];
 }
 
+/** Plain metadata with explicit AR/EN descriptions and numbered bilingual outcomes. */
+function axInlineMetadataCard(array $lines, string $lessonId): ?array
+{
+    $detected = false;
+    foreach ($lines as [, $raw]) if (str_starts_with(axStrip($raw), 'وصف AR:')) { $detected = true; break; }
+    if (!$detected) return null;
+    $card = ['lessonId' => $lessonId];
+    $internal = ['recording' => [], 'review' => []];
+    $problems = [];
+    foreach ($lines as [$style, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '' || $style === 'TITLE') continue;
+        if (($m = axM('/^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s*([^،]+)،\s*الترتيب\s+([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\.\s*(.*?)\s+\/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$/', $t)) !== null) {
+            $card['level'] = ['ar' => axStrip($m[1])]; $card['track'] = ['ar' => axStrip($m[2])]; $card['unit'] = ['ar' => axStrip($m[3])];
+            $card['trackOrder'] = axDigits($m[4]); $card['trackSize'] = axDigits($m[5]);
+            $card['title'] = ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])]; $card['version'] = $m[8];
+            $card['placementText'] = $t;
+        } elseif (($m = axM('/^وصف AR:\s*(.*?)\s+EN:\s*(.*?)\s+(?:الهدف المنهجي|هدف المنهج):\s*(.*?)\.\s+(O1.*?)\s+المحاور:\s*(.*)$/', $t)) !== null) {
+            $card['description'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+            $ar = $en = [];
+            foreach (preg_split('/\s+(?=O\d+\s)/u', $m[4]) as $outcome) {
+                $parts = explode(' / ', $outcome, 2);
+                if (count($parts) !== 2 || axStrip($parts[1]) === '') { $problems[] = 'outcome missing bilingual text'; continue; }
+                $ar[] = axStrip($parts[0]); $en[] = axStrip($parts[1]);
+            }
+            if ($ar !== []) $card['objective'] = ['ar' => implode(' ', $ar), 'en' => implode(' ', $en)];
+            $card['outline'] = $m[5];
+            if (preg_match('/(?:المتطلبات المنهجية|المتطلب)\s+([^؛،.]+)/u', $m[5], $pre)) {
+                $card['prerequisitesText'] = axStrip($pre[1]);
+                preg_match_all('/' . ACADEMY_X_ID . '(?:\/\d{2})*/u', $pre[1], $refs);
+                $ids = [];
+                foreach ($refs[0] as $ref) {
+                    $parts = explode('/', $ref); $first = array_shift($parts); $ids[] = $first;
+                    foreach ($parts as $suffix) $ids[] = substr($first, 0, -2) . $suffix;
+                }
+                $card['prerequisites'] = array_values(array_unique($ids));
+            }
+        } elseif (str_starts_with($t, 'المقال AR')) $internal['recording'][] = $t;
+        $internal['review'][] = $t;
+    }
+    foreach (['title','description','objective'] as $f) foreach (['ar','en'] as $lang) if (empty($card[$f][$lang])) $problems[] = "{$lessonId}: missing {$f} {$lang}";
+    if (!isset($card['trackOrder'], $card['trackSize']) || $card['trackOrder'] < 1 || $card['trackOrder'] > $card['trackSize']) $problems[] = "{$lessonId}: invalid placement";
+    $card['internal'] = $internal;
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $inline = axInlineMetadataCard($lines, $lessonId);
+    if ($inline !== null) return $inline;
     $outcome = axOutcomeLessonCard($lines, $lessonId);
     if ($outcome !== null) return $outcome;
     $prose = axProseLessonCard($lines, $lessonId);
