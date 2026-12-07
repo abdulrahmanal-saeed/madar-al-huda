@@ -77,6 +77,7 @@ function academyDriveImportStart(PDO $db, string $actor, array $scope): string
     $clean = ['mode' => $mode, 'dryRun' => !empty($scope['dryRun']), 'force' => !empty($scope['force']),
         'lessons' => $scope['lessons'] ?? null, 'prefix' => $scope['prefix'] ?? null];
     if (isset($scope['token'])) $clean['token'] = $scope['token'];
+    if (!empty($scope['requireComplete'])) $clean['requireComplete'] = true;
     // A real import is preceded by a snapshot; if none can be taken nothing starts.
     $backup = $clean['dryRun'] || $lessons === [] ? null : academyBackupBeforeImport($db, 'import');
     $id = academyJobCreate($db, 'import', $clean, $actor);
@@ -370,18 +371,24 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
     $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'drive ' . $jobId, 'items' => $items];
     $dry = !empty($scope['dryRun']);
-    $report = academyImport($db, $package, ACADEMY_IMPORT_ACTOR_PREFIX . $actor, !$dry);
+    // A confirmed MCP preview must never commit a partial lesson.
+    if (!$dry && !empty($scope['requireComplete']) && (!$x['importable'] || $x['skipped'] !== [])) {
+        throw new RuntimeException('lesson extraction is incomplete; run a new preview');
+    }
+    $report = academyImport($db, $package, ACADEMY_IMPORT_ACTOR_PREFIX . $actor, !$dry, !$dry && !empty($scope['requireComplete']));
+    $rejected = array_values(array_filter($report['items'], static fn(array $i): bool => $i['outcome'] === 'quarantined'));
+    foreach ($rejected as $i) academyJobLog($db, $jobId, 'warn', $lessonId . ' ' . $i['kind'] . ' ' . $i['id'] . ': ' . $i['detail']);
     $skipped = $x['skipped'];
     if (!$dry) {
         $mark = $db->prepare("UPDATE academy_drive_files SET imported_modified = modified_time, imported_sha256 = ?, state = 'unchanged' WHERE file_id = ?");
         foreach ($byPart as $part => $file) {
-            if (in_array($part, $skipped, true)) continue; // an incomplete part stays "changed" so the next run retries it
+            if ($rejected !== [] || in_array($part, $skipped, true)) continue; // Never mark a rejected or incomplete lesson's affected documents imported.
             $mark->execute([$x['hashes'][$part], $file['file_id']]);
         }
     }
     $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'unchanged' => $report['unchanged'], 'quarantined' => $report['quarantined']];
     $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1, 'ids' => 1]), $x['components']);
-    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'], 'components' => $components, 'dryRun' => $dry]
+    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'] && $rejected === [] && $skipped === [], 'components' => $components, 'rejectedRecords' => $rejected, 'dryRun' => $dry]
         + ($completion === null ? [] : ['completion' => $completion]),
         JSON_UNESCAPED_UNICODE);
     return ['done', (string) $detail, $counts];
