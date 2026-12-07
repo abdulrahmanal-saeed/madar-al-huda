@@ -71,7 +71,7 @@ foreach (['MEDIAFILE0001' => 'FND-AQD-01-AR.mp3', 'MEDIAFILE0002' => 'FND-AQD-01
     $tree['ROOTFOLDER0001'][] = ['id' => $id, 'name' => $name, 'mimeType' => 'audio/mpeg', 'modifiedTime' => '2026-12-03T00:00:00Z', 'version' => '1', 'size' => strlen($blobs[$id])];
 }
 $tree['ROOTFOLDER0001'][] = ['id' => 'MEDIAFILE0007', 'name' => 'FND-AQD-01 diagram.png', 'mimeType' => 'image/png', 'modifiedTime' => '2026-12-03T00:00:00Z', 'version' => '1'];
-$tree['ROOTFOLDER0001'][] = ['id' => 'MEDIAFILE0008', 'name' => 'INT-AQD-01-AR.mp3', 'mimeType' => 'audio/mpeg', 'modifiedTime' => '2026-12-03T00:00:00Z', 'version' => '1', 'size' => 100];
+$tree['ROOTFOLDER0001'][] = ['id' => 'MEDIAFILE0008', 'name' => 'INT-AQD-01-AR.mp3', 'mimeType' => 'audio/mpeg', 'modifiedTime' => '2026-12-03T00:00:00Z', 'version' => '1', 'size' => strlen($mp3(8))];
 $blobs['MEDIAFILE0008'] = $mp3(8);
 $drive = new AcademyFakeDrive($tree, $docs, $blobs);
 $scan = static function () use ($db, $drive): void {
@@ -104,16 +104,17 @@ do { $j = academyDriveImportStep($db, $drive, $run, 5, 20.0, static function (fl
 
 amdReject(fn() => $call('academy_media_import_from_drive', ['dryRun' => true]), 'unscoped');
 $dry = $call('academy_media_import_from_drive', ['dryRun' => true, 'prefix' => 'FND-']);
-amd($dry['committed'] === false && $dry['attached'] === 3 && $dry['ambiguous'] === 2 && $dry['unsupported'] === 1, 'dry run plan ' . json_encode(array_diff_key($dry, ['items' => 1])));
+// Images are kept as media versions now (no served slot); the PNG counts as a file to download.
+amd($dry['committed'] === false && $dry['attached'] === 4 && $dry['ambiguous'] === 2 && $dry['unsupported'] === 0, 'dry run plan ' . json_encode(array_diff_key($dry, ['items' => 1])));
 amd($dry['unmatched'] === 0, 'intro.mp3 has no lesson id so it is not in a lesson-scoped run');
 amd(academyMediaSlot($db, 'FND-AQD-01-AR.mp3') === null && glob($mdir . '/media/Academy-*') === [], 'dry run wrote nothing');
 
 amdReject(fn() => $call('academy_media_import_from_drive', ['dryRun' => false, 'prefix' => 'FND-']), 'owner confirmation');
 $r = $call('academy_media_import_from_drive', ['dryRun' => false, 'ownerConfirmed' => true, 'lessons' => ['FND-AQD-01', 'FND-AQD-02']]);
-amd($r['committed'] === true && $r['attached'] === 2 && $r['rejected'] === 1 && $r['ambiguous'] === 2, 'real run ' . json_encode(array_diff_key($r, ['items' => 1])));
+amd($r['committed'] === true && $r['attached'] === 2 && $r['rejected'] === 2 && $r['ambiguous'] === 2 && $r['activated'] === 2, 'real run ' . json_encode(array_diff_key($r, ['items' => 1])));
 $s1 = academyMediaSlot($db, 'FND-AQD-01-AR.mp3');
 amd($s1['status'] === 'ready' && $s1['bytes'] > 1000 && strlen((string) $s1['sha256']) === 64, 'slot ready with checksum');
-amd(academyMediaSlot($db, 'FND-AQD-02-AR.mp3')['status'] === 'missing', 'fake mp3 refused by content');
+amd(academyMediaSlot($db, 'FND-AQD-02-AR.mp3') === null && academyMediaVariant($db, 'FND-AQD-02.AR.audio.plain.v1')['status'] === 'rejected', 'fake mp3 refused by content');
 amd(academyMediaSlot($db, 'FND-AQD-02-EN.mp3') === null, 'ambiguous slot untouched');
 amd(glob($mdir . '/media/.incoming-*') === [], 'no temp files left');
 $item = academyItem($db, 'lesson', 'FND-AQD-01');
@@ -127,7 +128,7 @@ amd($again['attached'] === 0 && $again['unchanged'] === 2 && $drive->calls === $
 
 // Per-call budget and resume.
 $lots = $call('academy_media_import_from_drive', ['dryRun' => false, 'ownerConfirmed' => true, 'prefix' => 'INT-']);
-amd($lots['attached'] === 1 && $lots['remaining'] === 0, 'INT media attached');
+amd($lots['attached'] === 1 && $lots['remaining'] === 0, 'INT media attached ' . json_encode($lots, JSON_UNESCAPED_UNICODE));
 
 // Unmatched names go to the queue once.
 $un = $call('academy_media_import_from_drive', ['dryRun' => false, 'ownerConfirmed' => true, 'prefix' => 'FND-AQD-0']);
@@ -135,29 +136,29 @@ amd(is_array($un), 'prefix run');
 
 // Status and verify.
 $st = $call('academy_media_status');
-amd($st['readyWithoutDuration'] === 3 && $st['total'] >= 3, 'status ' . json_encode(array_diff_key($st, ['slots' => 1])));
-amd(count($call('academy_media_status', ['status' => 'missing'])['slots']) >= 1, 'status filter');
+// Durations are read from the files themselves now.
+amd($st['readyWithoutDuration'] === 0 && $st['total'] >= 3 && (int) academyMediaSlot($db, 'FND-AQD-01-AR.mp3')['duration_seconds'] >= 1, 'status ' . json_encode(array_diff_key($st, ['slots' => 1])));
+amd(count($call('academy_media_status', ['status' => 'ready'])['slots']) === 3 && $call('academy_media_status', ['status' => 'missing'])['slots'] === [], 'status filter');
 $v = $call('academy_media_verify', ['slotId' => 'FND-AQD-01-AR.mp3']);
-amd($v['ok'] === true && $v['warnings'] === ['duration not recorded'], 'verify ok ' . json_encode($v));
+amd($v['ok'] === true && !isset($v['warnings']), 'verify ok ' . json_encode($v));
 file_put_contents($mdir . '/media/' . $s1['file'], str_repeat('z', (int) $s1['bytes']));
 $v = $call('academy_media_verify', ['slotId' => 'FND-AQD-01-AR.mp3']);
 amd($v['ok'] === false && $v['problems'] !== [], 'verify catches a changed file');
-$v = $call('academy_media_verify', ['slotId' => 'FND-AQD-02-AR.mp3']);
-amd($v['ok'] === false, 'verify of an empty slot');
+amdReject(fn() => $call('academy_media_verify', ['slotId' => 'FND-AQD-02-AR.mp3']), 'Slot not found');
 amdReject(fn() => $call('academy_media_verify', ['slotId' => 'FND-AQD-09-AR.mp3']), 'Slot not found');
 
 // Grants with allow_media.
 $owner = ['id' => 1, 'role' => 'owner', 'username' => 'owner'];
 $gin = ['label' => 'Media import', 'folders' => ['ROOTFOLDER0001'], 'levels' => ['FND'], 'kinds' => ['article'], 'allowCreate' => true, 'maxLessons' => 5, 'days' => 1, 'keyId' => 7];
 // Make a fresh file to import: change a Drive modified time so it counts as new.
-$db->prepare("UPDATE academy_drive_files SET imported_modified = NULL WHERE name = 'FND-AQD-01-EN.mp3'")->execute();
+$db->prepare("UPDATE academy_drive_files SET modified_time = '2026-12-05T00:00:00Z' WHERE name = 'FND-AQD-01-EN.mp3'")->execute();
 $noMedia = academyGrantCreate($db, $owner, $gin);
 amdReject(fn() => $call('academy_media_import_from_drive', ['dryRun' => false, 'grantId' => $noMedia, 'lessons' => ['FND-AQD-01']]), 'does not allow media');
 $levelOnly = academyGrantCreate($db, $owner, ['levels' => ['INT'], 'allowMedia' => true] + $gin);
 amdReject(fn() => $call('academy_media_import_from_drive', ['dryRun' => false, 'grantId' => $levelOnly, 'lessons' => ['FND-AQD-01']]), 'outside the allowed levels');
 $good = academyGrantCreate($db, $owner, ['allowMedia' => true] + $gin);
 $g = $call('academy_media_import_from_drive', ['dryRun' => false, 'grantId' => $good, 'lessons' => ['FND-AQD-01']]);
-amd($g['committed'] === true && $g['attached'] + $g['unchanged'] >= 1, 'grant allows the media import ' . json_encode(array_diff_key($g, ['items' => 1])));
+amd($g['committed'] === true && $g['attached'] === 1, 'grant allows the media import ' . json_encode(array_diff_key($g, ['items' => 1])));
 academyGrantRevoke($db, $owner, $good);
 amdReject(fn() => $call('academy_media_import_from_drive', ['dryRun' => false, 'grantId' => $good, 'lessons' => ['FND-AQD-01']]), 'revoked');
 echo "Academy media drive tests passed\n";

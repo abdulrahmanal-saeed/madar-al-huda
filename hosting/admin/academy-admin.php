@@ -6,6 +6,7 @@ require_once __DIR__ . '/academy-media.php';
 require_once __DIR__ . '/academy-grants.php';
 require_once __DIR__ . '/academy-media-drive.php';
 require_once __DIR__ . '/academy-readiness.php';
+require_once __DIR__ . '/academy-admin-drive.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -152,6 +153,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                 $id = academyGrantCreate($db, $user, ['label' => academyPost('label'), 'folders' => $list('folders'), 'levels' => $levels, 'kinds' => $kinds,
                     'keyId' => academyPost('key_id') === '' ? null : (int) academyPost('key_id'), 'allowCreate' => academyPost('allow_create') === 'yes',
                     'allowUpdate' => academyPost('allow_update') === 'yes', 'allowMedia' => academyPost('allow_media') === 'yes',
+                    'allowMediaSelect' => academyPost('allow_media_select') === 'yes', 'allowExams' => academyPost('allow_exams') === 'yes',
                     'maxLessons' => (int) academyPost('max_lessons'), 'days' => (int) academyPost('days')]);
                 return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا يعتمد ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
             })(),
@@ -161,7 +163,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
             })(),
             'academy_publish' => academyAdminPublish($db, $user),
             'academy_withdraw' => academyAdminWithdraw($db, $user),
-            default => throw new InvalidArgumentException('إجراء غير معروف.'),
+            default => in_array($action, ACADEMY_DRIVE_ACTIONS, true) ? academyAdminDriveAction($db, $user, $action) : throw new InvalidArgumentException('إجراء غير معروف.'),
         };
     } catch (RuntimeException $conflict) {
         throw new InvalidArgumentException($conflict->getMessage());

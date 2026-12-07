@@ -3209,6 +3209,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get academyActivityDone => 'Done';
 
   @override
+  String get academyMediaSubtitles => 'Subtitles';
+
+  @override
+  String get academyActivityDragHint =>
+      'Drag each item onto its group, or choose its group from the menu under it.';
+
+  @override
+  String get academyActivityOrderHint =>
+      'Drag the items into order, or move them with the arrow.';
+
+  @override
+  String get academyActivityMoveUp => 'Move up';
+
+  @override
+  String get academyActivityRetry => 'Try again';
+
+  @override
+  String get academyActivityYourAnswer => 'Your answer';
+
+  @override
+  String get academyActivityReflectionPrivate =>
+      'This stays on this screen only: it is not saved or sent anywhere.';
+
+  @override
   String get academyReviewTile => 'Daily review';
 
   @override

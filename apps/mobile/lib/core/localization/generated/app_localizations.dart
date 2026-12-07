@@ -5564,6 +5564,48 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get academyActivityDone;
 
+  /// Shown after a lesson video that has subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get academyMediaSubtitles;
+
+  /// How to answer a matching or classification activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag each item onto its group, or choose its group from the menu under it.'**
+  String get academyActivityDragHint;
+
+  /// How to answer an ordering activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the items into order, or move them with the arrow.'**
+  String get academyActivityOrderHint;
+
+  /// Moves an item one place up in an ordering activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get academyActivityMoveUp;
+
+  /// Clears an activity's answers.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get academyActivityRetry;
+
+  /// Label of the text box of a short answer or reflection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer'**
+  String get academyActivityYourAnswer;
+
+  /// Privacy note under a reflection's text box.
+  ///
+  /// In en, this message translates to:
+  /// **'This stays on this screen only: it is not saved or sent anywhere.'**
+  String get academyActivityReflectionPrivate;
+
   /// Home tile title for flashcard review.
   ///
   /// In en, this message translates to:

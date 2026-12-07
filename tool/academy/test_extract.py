@@ -466,5 +466,66 @@ class WordsQuiz(unittest.TestCase):
         self.assertTrue(any("no questions" in p for p in problems))
 
 
+class ProductionLayouts2026(unittest.TestCase):
+    """The December 2026 document layouts (synthetic wording), from tool/academy/parity_dump.py."""
+
+    def case(self, name):
+        import parity_dump
+        return next(c for c in parity_dump.cases() if c["name"] == name)
+
+    def test_headed_cards_keep_r_ids_and_report_every_missing_card(self):
+        e = self.case("cards headed")["expected"]
+        self.assertEqual([c["id"] for c in e["cards"]], ["FND-AQD-07-R01", "FND-AQD-07-R02"])
+        first = e["cards"][0]
+        self.assertEqual(first["title"], {"ar": "عنوان أول", "en": "First title"})
+        self.assertEqual(first["front"], {"ar": "سؤال أول؟", "en": "First question?"})
+        self.assertEqual(first["skill"], {"ar": "مهارة أولى", "en": "First skill."})
+        self.assertEqual(first["evidence"], ["FND-AQD-07-E03"])
+        self.assertTrue(any("F02: same card number" in p for p in e["problems"]))
+        self.assertTrue(any("R03: back is missing" in p for p in e["problems"]))
+
+    def test_zero_cards_is_never_success(self):
+        self.assertIn("no review cards were read from this document", self.case("cards declared only")["expected"]["problems"])
+
+    def test_activity_categories_key_feedback_evidence_and_strings(self):
+        a = self.case("activity headed")["expected"]
+        act = a["activity"]
+        self.assertEqual(a["problems"], [])
+        self.assertEqual(a["unparsed"], [])
+        self.assertEqual([c["id"] for c in act["categories"]], ["C1", "C2"])
+        self.assertEqual([i["id"] for i in act["items"]], ["I1", "I2"])
+        self.assertEqual(act["key"], {"I1": ["C1"], "I2": ["C2"]})
+        self.assertEqual(act["feedback"]["I1"]["incorrect"], {"ar": "أعد.", "en": "Look again."})
+        self.assertEqual(act["itemEvidence"]["I2"], ["FND-AQD-07-E04", "FND-AQD-07-E06"])
+        self.assertEqual(act["instructions"], {"ar": "اقرأ البطاقات.", "en": "Read the cards."})
+        self.assertEqual(act["objective"], {"ar": "هدف النشاط.", "en": "The goal."})
+        self.assertEqual(act["strings"]["check"], {"ar": "تحقّق", "en": "Check."})
+
+    def test_full_key_is_cross_checked_and_validated(self):
+        self.assertTrue(any("does not agree" in p for p in self.case("activity full key disagrees")["expected"]["problems"]))
+        only = self.case("activity full key only")["expected"]
+        self.assertTrue(any("C9 is not a category" in p for p in only["problems"]))
+        self.assertTrue(only["activity"]["private"])
+
+    def test_evidence_compares_declared_ids_and_keeps_rights_and_links(self):
+        e = self.case("evidence headed")["expected"]
+        self.assertIn("FND-AQD-07-E04: declared in the document but not extracted", e["problems"])
+        self.assertIn("FND-AQD-07-E03: entry has a heading but no text", e["problems"])
+        first = e["evidence"]["entries"][0]
+        self.assertEqual(first["quotes"], ["﴿نص مشكول﴾"])
+        self.assertEqual(first["title"], {"ar": "غاية", "en": "Purpose"})
+        self.assertEqual(len(e["evidence"]["rightsNotes"]), 2)
+        self.assertEqual(e["evidence"]["internalLinks"][0]["refs"], ["hadeethenc:123"])
+
+    def test_review_log_metadata_and_internal_notes(self):
+        e = self.case("review log")["expected"]
+        card = e["card"]
+        self.assertEqual((card["trackOrder"], card["trackSize"], card["levelOrder"], card["levelSize"]), (7, 10, 47, 80))
+        self.assertEqual(card["prerequisites"], ["FND-AQD-06"])
+        self.assertEqual(card["internal"]["review"], ["ملاحظة مراجع داخلية."])
+        self.assertEqual(card["assets"], [{"label": "المقال", "fileId": "AbC_1-x"}])
+        self.assertEqual(len(self.case("review log empty")["expected"]["problems"]), 5)
+
+
 if __name__ == "__main__":
     unittest.main()

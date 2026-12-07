@@ -31,3 +31,13 @@ A self-review of the code in this branch. It is not an external audit and nothin
 - **Drive access:** read-only scope, key outside the web root, never returned by any tool; an unconfigured host says so without detail.
 - **Grants:** owner-only creation, expiry within 30 days, per key, instant revoke, append-only log, no force, no approve/publish.
 - **Not done:** no automated restore, no antivirus/content scanning beyond type sniffing, no per-key upload byte quota (only the global one), not penetration tested.
+
+## Added with the production import fixes
+- **Resumable downloads:** the `.part` file name is `.part-<sha256(media id | drive id)>` inside the private variants folder (mode 0700, symlinks refused), never derived from a Drive name, so no path traversal. Size, sniffed MIME and SHA-256 are checked before a file is kept.
+- **SSRF:** the Drive client refuses any URL that is not `https://www.googleapis.com/` or `https://docs.googleapis.com/` (token: `oauth2.googleapis.com`); ids are validated before entering a URL.
+- **Serving:** audio, video and subtitle slots return 404 unless the lesson is published and the file on disk has the recorded size (`academy_media_variants_test.php`).
+- **Exam keys:** stored in the append-only `academy_exam_forms` table; no MCP output, feed or report contains them (`academy_exams_test.php`).
+- **Dashboard commit:** bound to the preview token for the acting user; a replay is refused.
+- **CSV export:** cells starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with a quote.
+- **Rate limits:** the new MCP tools go through the existing per-key limits; work per call is bounded (≤ 50 lessons a job step, ≤ 5 media files a call, 16 MiB ranges, 20 s per call).
+- **Still not done:** per-key upload byte quota (the global media quota applies), antivirus scanning, automated restore, penetration test.

@@ -252,3 +252,17 @@ label.check { display: flex; align-items: center; gap: .4rem; }
 .rv-diff del{background:#fdd;color:#7a1212;text-decoration:line-through}
 .rv-diff ins{background:#dfd;color:#0b5a1c;text-decoration:none}
 @media (prefers-color-scheme: dark){.rv-diff del{background:#4a1b1b;color:#ffb4b4}.rv-diff ins{background:#17391f;color:#a7e8b4}}
+/* Academy: Drive import tab */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; }
+.stat { display: grid; gap: .15rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--paper); }
+.stat strong { font-size: 1.35rem; color: var(--accent-dark); }
+.stat span { color: var(--muted); font-size: .85rem; }
+.data-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.data-table th, .data-table td { padding: .45rem .5rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.data-table th { color: var(--muted); font-weight: 600; }
+.table-wrap { overflow-x: auto; }
+progress.job { inline-size: min(16rem, 100%); block-size: .8rem; accent-color: var(--accent); }
+.state-ok { color: #2d6a3e; }
+.state-bad { color: var(--red); }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: end; }
+.filters label { display: grid; gap: .2rem; font-size: .85rem; }

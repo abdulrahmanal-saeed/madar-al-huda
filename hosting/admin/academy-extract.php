@@ -139,7 +139,93 @@ function academyParseArticle(array $lines, string $language): array
 
 // ---------- review cards ----------
 
+const ACADEMY_X_FRONT = ['الوجه', 'وجه', 'الأمام', 'أمام', 'Front', 'س', 'Q'];
+
+/**
+ * Layout D: `<L>-R01 • عنوان | Title`, then `الوجه: ar | en`, `الظهر: ar | en` and `المهارة: ar / en. الدليل <L>-E03.`
+ * (س/ج, Q/A, Front/Back accepted). `F##` is read as an alias of `R##`: the same number is written once.
+ */
+function axFlashcardsHeaded(array $lines, string $lessonId): array
+{
+    $L = axQ($lessonId);
+    $cards = [];
+    $problems = [];
+    $ci = -1;
+    foreach ($lines as [$style, $text]) {
+        $text = axStrip($text);
+        $h = axM("/^({$L}-([RF])(\\d{2}))\\s*•\\s*(.+)$/", $text);
+        if ($h !== null) {
+            $cards[] = ['id' => $h[1], 'num' => $h[3], 'title' => axLocal($h[4]), 'side' => [], 'evidence' => [], 'skill' => null];
+            $ci = count($cards) - 1;
+            continue;
+        }
+        if (str_starts_with($style, 'HEADING')) { $ci = -1; continue; }
+        if ($ci < 0 || $style === 'TITLE') continue;
+        $m = axM('/^(الوجه|وجه|الأمام|أمام|Front|الظهر|ظهر|الخلف|خلف|Back|س|ج|Q|A)\s*:\s*(.*)$/', $text);
+        if ($m !== null) {
+            $cards[$ci]['side'][in_array($m[1], ACADEMY_X_FRONT, true) ? 'front' : 'back'] = axLocal($m[2]);
+            continue;
+        }
+        $m = axM('/^(?:المهارة|مهارة|Skill)\s*:\s*(.*)$/', $text);
+        if ($m !== null) {
+            preg_match_all("/{$L}-E\\d{2}/u", $m[1], $e);
+            $cards[$ci]['evidence'] = $e[0];
+            $body = preg_split("/\\s+(?:الدليلان|الأدلة|الدليل|Evidence)\\s*:?\\s+(?={$L}-E)/u", $m[1], 2)[0];
+            $cards[$ci]['skill'] = axLocal($body);
+            continue;
+        }
+        $problems[] = "{$cards[$ci]['id']}: line not placed: " . mb_substr($text, 0, 80);
+    }
+    $out = [];
+    $seen = [];
+    foreach ($cards as $c) {
+        if (isset($seen[$c['num']])) {
+            $problems[] = "{$c['id']}: same card number as {$seen[$c['num']]}; written once";
+            continue;
+        }
+        $seen[$c['num']] = $c['id'];
+        $bad = false;
+        foreach (['front', 'back'] as $side) {
+            $v = $c['side'][$side] ?? null;
+            if ($v === null || $v['ar'] === '' || $v['en'] === '') {
+                $problems[] = "{$c['id']}: {$side} is missing its Arabic or English text; card not written";
+                $bad = true;
+                break;
+            }
+        }
+        if ($bad) continue;
+        $body = ['id' => $c['id'], 'title' => $c['title'], 'front' => $c['side']['front'], 'back' => $c['side']['back']];
+        if ($c['skill'] !== null) $body['skill'] = $c['skill'];
+        if ($c['evidence'] !== []) $body['evidence'] = $c['evidence'];
+        $out[] = $body;
+    }
+    return [$out, $problems];
+}
+
+/** Every card id the document declares must come out as a card; a document with no card at all is a problem. */
 function academyParseFlashcards(array $lines, string $lessonId): array
+{
+    $L = axQ($lessonId);
+    $headed = false;
+    foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
+    [$out, $problems] = $headed ? axFlashcardsHeaded($lines, $lessonId) : axFlashcardsBasic($lines, $lessonId);
+    $got = array_map(static fn(array $c): string => substr($c['id'], -2), $out);
+    $declared = [];
+    foreach ($lines as [, $t]) {
+        $m = axM("/^(?:{$L}-)?([RF])(\\d{2})(?![0-9])/", axStrip($t));
+        if ($m !== null && !in_array($m[2], $declared, true)) $declared[] = $m[2];
+    }
+    foreach ($declared as $num) {
+        if (in_array($num, $got, true)) continue;
+        $mentioned = false;
+        foreach ($problems as $p) if (preg_match("/^{$L}-[RF]{$num}:/u", $p) === 1) { $mentioned = true; break; }
+        if (!$mentioned) $problems[] = "{$lessonId}-R{$num}: declared in the document but no card was written";
+    }
+    if ($out === []) $problems[] = 'no review cards were read from this document';
+    return [$out, $problems];
+}
+
+function axFlashcardsBasic(array $lines, string $lessonId): array
 {
     $L = axQ($lessonId);
     foreach ($lines as [, $t]) {
@@ -441,7 +527,7 @@ function axBi(string $text): array
 function axStripLabels(array $side): array
 {
     $side['ar'] = axStrip(preg_replace('/^(?:صواب|عند الخطأ|إذا أصاب [A-Z]\d+|إذا أخطأ [A-Z]\d+):\s*/u', '', $side['ar'], 1));
-    $side['en'] = axStrip(preg_replace('/^(?:Correct|Recheck|Locate)[^:]*:\s*/u', '', $side['en'], 1));
+    $side['en'] = axStrip(preg_replace('/^(?:Correct|Recheck|Locate|Try again)[^:]*:\s*/u', '', $side['en'], 1));
     return $side;
 }
 
@@ -454,13 +540,17 @@ function academyParseActivity(array $lines, string $lessonId): array
     $cats = $key = $fb = $ev = [];
     $curItem = null;
     $section = '';
+    $delivery = $strings = $fullKey = $pre = [];
     foreach ($lines as [$style, $text]) {
         $text = axStrip($text);
         if ($text === '') continue;
-        if ($style === 'TITLE' && $act === null) continue;
         $m = axM("/^({$L}-A\\d{2})\\b(.*)$/", $text);
+        if ($act === null && $m === null) {
+            $pre[] = $text;
+            continue;
+        }
         if ($m !== null && $act === null) {
-            $act = ['id' => $m[1], 'lessonId' => $lessonId];
+            $act = ['id' => $m[1], 'lessonId' => $lessonId, 'objective' => null];
             $labels = array_values(array_filter(array_map('axStrip', explode('•', $m[2])), static fn(string $x): bool => $x !== ''));
             foreach ($labels as $label) {
                 $low = mb_strtolower($label);
@@ -484,8 +574,32 @@ function academyParseActivity(array $lines, string $lessonId): array
         }
         if ($act === null) continue;
         if (str_starts_with($style, 'HEADING')) {
-            $section = preg_match('/مفتاح|Key|key/u', $text) === 1 ? 'key' : (preg_match('/فئات|Categories/u', $text) === 1 ? 'cats' : 'body');
+            if (preg_match('/مفتاح|Key|key/u', $text) === 1) $section = 'key';
+            elseif (preg_match('/فئات|Categories/u', $text) === 1) $section = 'cats';
+            elseif (preg_match('/التشغيل|Delivery/u', $text) === 1) $section = 'delivery';
+            else $section = 'body';
             continue;
+        }
+        if ($section === 'delivery') {
+            if (preg_match('/(?:المفتاح الكامل|Full key)\s*:?\s*((?:[A-Z]\d+\s*=\s*[A-Z]+\d*\s*[،,]?\s*)+)/u', $text, $fk) === 1) {
+                preg_match_all('/([A-Z]\d+)\s*=\s*([A-Z]+\d*)/u', $fk[1], $pairs, PREG_SET_ORDER);
+                foreach ($pairs as $pr) $fullKey[$pr[1]][] = $pr[2];
+            }
+            if (preg_match_all('/(زر التحقق|زر الإعادة|رسالة الإتمام)\s*:\s*(.*?)(?=\s*(?:زر التحقق|زر الإعادة|رسالة الإتمام)\s*:|$)/u', $text, $sm, PREG_SET_ORDER) > 0) {
+                $names = ['زر التحقق' => 'check', 'زر الإعادة' => 'retry', 'رسالة الإتمام' => 'complete'];
+                foreach ($sm as $x) $strings[$names[$x[1]]] = axLocal(axStrip($x[2]));
+                continue;
+            }
+            $delivery[] = $text;
+            continue;
+        }
+        if ($act['objective'] === null && $items === []) {
+            $ob = axM('/^(?:الهدف|هدف)\s*:\s*(.*)$/', $text);
+            if ($ob !== null) {
+                $act['objective'] = axBi($ob[1]);
+                $act['objective']['en'] = preg_replace('/^Objective\s*:\s*/u', '', $act['objective']['en']);
+                continue;
+            }
         }
         if (preg_match('/completion_mode:\s*(\w+)/u', $text, $mode) === 1 && !isset($act['type']) && isset(ACADEMY_X_MODE_TYPES[$mode[1]])) {
             $act['type'] = ACADEMY_X_MODE_TYPES[$mode[1]];
@@ -534,8 +648,19 @@ function academyParseActivity(array $lines, string $lessonId): array
             $fb[$ff[2]][$ff[1] === 'أصاب' ? 'correct' : 'incorrect'] = axBi($ff[3]);
             continue;
         }
+        if (($kf = axM('/^([A-Z]\d+)\s*→\s*([A-Z]+\d*)\s*•\s*((?:صواب|Correct)\s*:.*)$/', $text)) !== null) {
+            $key[$kf[1]][] = $kf[2];
+            $curItem = $kf[1];
+            $fb[$curItem]['correct'] = axStripLabels(axBi($kf[3]));
+            continue;
+        }
         if ($curItem !== null && $curItem !== '' && $section === 'key' && preg_match('/^(?:صواب|عند الخطأ):/u', $text) === 1) {
             $side = str_starts_with($text, 'صواب:') ? 'correct' : 'incorrect';
+            if (preg_match("/\\s*•\\s*((?:{$L}-)?E\\d{2}(?:\\s*[،,]\\s*(?:{$L}-)?E\\d{2})*)\\.?\\s*$/u", $text, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                preg_match_all('/E(\d{2})/u', $tail[1][0], $en);
+                $ev[$curItem] = array_map(static fn(string $n): string => "{$lessonId}-E{$n}", $en[1]);
+                $text = substr($text, 0, $tail[0][1]);
+            }
             $fb[$curItem][$side] = axStripLabels(axBi(preg_replace('/^عند الخطأ:\s*/u', 'عند الخطأ: ', $text, 1)));
             continue;
         }
@@ -553,7 +678,11 @@ function academyParseActivity(array $lines, string $lessonId): array
             $items[] = ['id' => $curItem, '_lines' => []];
             continue;
         }
-        if (($it = axM('/^([A-Z]{1,2}\d+)\s*•\s*(.*)$/', $text)) !== null) {
+        if (($it = axM('/^([A-Z]{1,2}\d+)\s*•\s*(.*)$/', $text)) !== null && $section === 'cats') {
+            $cats[$it[1]] = axBi($it[2]);
+            continue;
+        }
+        if ($it !== null) {
             $items[] = ['id' => $it[1], 'text' => axBi($it[2]), '_lines' => []];
             $curItem = $it[1];
             continue;
@@ -570,6 +699,8 @@ function academyParseActivity(array $lines, string $lessonId): array
         $unparsed[] = $text;
     }
     if ($act === null) return [null, [], ["no activity header {$lessonId}-A## found"]];
+    if ($act['objective'] === null) unset($act['objective']);
+    if ($pre !== []) $act['title'] = count($pre) === 1 ? axBi($pre[0]) : ['ar' => $pre[0], 'en' => $pre[1]];
     foreach ($items as &$i) {
         $raw = $i['_lines'];
         unset($i['_lines']);
@@ -584,7 +715,15 @@ function academyParseActivity(array $lines, string $lessonId): array
         $act['type'] = 'unknown';
         $problems[] = "{$act['id']}: activity type not recognised";
     }
-    $act['instructions'] = $instructions !== [] ? axBi(implode(' ', $instructions)) : ['ar' => '', 'en' => ''];
+    $hasBar = false;
+    foreach ($instructions as $l) if (str_contains($l, ' | ')) $hasBar = true;
+    if (count($instructions) > 1 && !$hasBar) {
+        $isAr = static fn(string $l): bool => preg_match('/[\x{0600}-\x{06FF}]/u', $l) === 1;
+        $act['instructions'] = ['ar' => implode(' ', array_values(array_filter($instructions, $isAr))),
+            'en' => implode(' ', array_values(array_filter($instructions, static fn(string $l): bool => !$isAr($l))))];
+    } else {
+        $act['instructions'] = $instructions !== [] ? axBi(implode(' ', $instructions)) : ['ar' => '', 'en' => ''];
+    }
     $act['items'] = $items;
     if ($cats !== []) {
         $act['categories'] = [];
@@ -597,6 +736,14 @@ function academyParseActivity(array $lines, string $lessonId): array
         foreach ($fb as $k => $v) foreach ($v as $s => $t) $act['feedback'][$k][$s] = axStripLabels($t);
     }
     if ($completion !== []) $act['completion'] = implode(' ', $completion);
+    if ($delivery !== []) $act['delivery'] = $delivery;
+    if ($strings !== []) $act['strings'] = $strings;
+    if ($fullKey !== []) {
+        $a = $fullKey; $b = $key; ksort($a); ksort($b);
+        if ($key !== [] && $a !== $b) $problems[] = "{$act['id']}: the full key line does not agree with the per-item key";
+        elseif ($key === []) { $key = $fullKey; $act['key'] = $key; }
+    }
+    if ($act['type'] === 'reflection') $act['private'] = true; // learners' reflections stay on their device
     $ids = array_column($items, 'id');
     foreach ($key as $k => $targets) {
         if (!in_array((string) $k, $ids, true)) $problems[] = "{$act['id']}: key names {$k}, which is not an item";
@@ -627,7 +774,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
 {
     $L = axQ($lessonId);
     $entries = [];
-    $register = $studies = $xrefs = $notes = $unparsed = [];
+    $register = $studies = $xrefs = $notes = $unparsed = $rights = $links = [];
     $curEntry = null;
     $curStudy = null;
     $section = 'entries';
@@ -654,11 +801,19 @@ function academyParseEvidence(array $lines, string $lessonId): array
                 continue;
             }
             $curEntry = $curStudy = null;
-            if (preg_match('/سجل المصادر|مواضع المصادر|Source register|References/u', $text) === 1) $section = 'register';
+            if (preg_match('/الحقوق|permissions|Rights/u', $text) === 1) $section = 'rights';
+            elseif (preg_match('/الربط داخل|In-app/u', $text) === 1) $section = 'links';
+            elseif (preg_match('/سجل المصادر|مواضع المصادر|Source register|References/u', $text) === 1) $section = 'register';
             elseif (preg_match('/خريطة|Cross-reference|Mapping/u', $text) === 1) $section = 'xref';
             elseif (preg_match('/قراءة موجّهة|Guided reading|دراسة حالة|Case|نسبة الأقوال|Attribution/u', $text) === 1) $section = 'study';
             elseif (preg_match('/الأدلة|Evidence|النصوص|مقارنة|Compare|ملف الطالب|Source packet|المسألة/u', $text) === 1) $section = 'entries';
             else $section = 'other';
+            continue;
+        }
+        if ($section === 'rights') { $rights[] = $text; continue; }
+        if ($section === 'links') {
+            preg_match_all('/[a-z][a-z0-9-]*:\d+/u', $text, $refs);
+            $links[] = ['text' => $text, 'refs' => $refs[0], 'urls' => axUrls($text)];
             continue;
         }
         foreach (preg_split("/\\s+(?={$L}-[ESCIO]\\d{2}\\s*•)/u", $text) as $seg) {
@@ -711,6 +866,12 @@ function academyParseEvidence(array $lines, string $lessonId): array
     }
     $problems = [];
     if ($entries === []) $problems[] = 'no evidence entries (E##) were recognised';
+    $declared = [];
+    foreach ($lines as [, $text]) {
+        $m = axM("/^(?:{$L}-)?E(\\d{2})\\s*[•|]/", axStrip($text));
+        if ($m !== null && !in_array("{$lessonId}-E{$m[1]}", $declared, true)) $declared[] = "{$lessonId}-E{$m[1]}";
+    }
+    foreach ($declared as $d) if (!isset($entries[$d])) $problems[] = "{$d}: declared in the document but not extracted";
     $out = [];
     foreach ($entries as $e) {
         $blob = implode(' ', array_map(static fn(array $p): string => $p['label'] . ' ' . implode(' ', $p['text']), $e['parts']));
@@ -719,7 +880,113 @@ function academyParseEvidence(array $lines, string $lessonId): array
         $unique = array_values(array_unique($codes[0]));
         sort($unique);
         $e['sourceCodes'] = $unique;
+        preg_match_all('/﴿[^﴾]*﴾|«[^»]*»/u', $blob, $q);
+        $e['quotes'] = $q[0];
+        $head = axM("/^(?:{$L}-)?E\\d{2}\\s*[•|]\\s*(.*)$/", $e['parts'][0]['label']);
+        $e['title'] = axLocal($head !== null ? $head[1] : $e['parts'][0]['label']);
+        $hasText = false;
+        foreach ($e['parts'] as $p) {
+            if ($p['text'] !== []) $hasText = true;
+            foreach ($p['text'] as $t) {
+                $mm = axM('/^(?:المعنى التعليمي|وجه الاستفادة)\s*:\s*(.*)$/', $t);
+                if ($mm !== null && !isset($e['meaning'])) $e['meaning'] = axLocal($mm[1]);
+            }
+        }
+        if (!$hasText) $problems[] = "{$e['id']}: entry has a heading but no text";
         $out[] = $e;
     }
-    return [['entries' => $out, 'register' => $register, 'studies' => $studies, 'crossReferences' => $xrefs, 'notes' => $notes], $unparsed, $problems];
+    $evidence = ['entries' => $out, 'register' => $register, 'studies' => $studies, 'crossReferences' => $xrefs, 'notes' => $notes];
+    if ($rights !== []) $evidence['rightsNotes'] = $rights;
+    if ($links !== []) $evidence['internalLinks'] = $links;
+    return [$evidence, $unparsed, $problems];
+}
+
+// ---------- lesson card and review log ----------
+
+const ACADEMY_X_REVIEW_FIELDS = [
+    ['العنوان', 'titleAr', false], ['English title', 'titleEn', false], ['الوصف', 'descriptionAr', false],
+    ['Description', 'descriptionEn', false], ['الهدف المعتمد|الهدف', 'objective', true],
+    ['مؤشرات الفهم', 'indicators', true], ['المدة', 'duration', false],
+];
+
+/**
+ * The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record plus the asset list, recording
+ * notes and the review record. Recording notes and the review record are internal: they go to `internal`,
+ * which the dashboard shows and the learner feed never ships.
+ *
+ * @return array{0:array,1:list<string>} [card, problems]
+ */
+function academyParseReviewLog(array $lines, string $lessonId): array
+{
+    $L = axQ($lessonId);
+    $card = ['lessonId' => $lessonId];
+    $internal = ['recording' => [], 'review' => []];
+    $assets = $problems = [];
+    $section = 'meta';
+    foreach ($lines as [$style, $text]) {
+        $text = axStrip($text);
+        if ($text === '' || $style === 'TITLE') continue;
+        if (str_starts_with($style, 'HEADING')) {
+            if (preg_match('/مواد|assets/iu', $text) === 1) $section = 'assets';
+            elseif (preg_match('/التسجيل|Recording/u', $text) === 1) $section = 'recording';
+            elseif (preg_match('/سجل المراجعة|Review record|المراجعة/u', $text) === 1) $section = 'review';
+            else $section = 'meta';
+            continue;
+        }
+        $head = axM("/^{$L}\\s*•\\s*(.*)$/", $text);
+        if ($head !== null && !isset($card['version'])) {
+            $parts = array_map('axStrip', explode('•', $head[1]));
+            if (preg_match('/^v[\d.]+$/u', $parts[0]) === 1) $card['version'] = $parts[0];
+            if (count($parts) > 1) $card['status'] = $parts[count($parts) - 1];
+            continue;
+        }
+        if ($section === 'assets') {
+            if (preg_match('/https:\/\/docs\.google\.com\/[a-z]+\/d\/([A-Za-z0-9_-]+)/u', $text, $u, PREG_OFFSET_CAPTURE) === 1) {
+                $assets[] = ['label' => axStrip(substr($text, 0, $u[0][1])), 'fileId' => $u[1][0]];
+            } else {
+                $problems[] = 'asset line without a document link: ' . mb_substr($text, 0, 80);
+            }
+            continue;
+        }
+        if ($section === 'recording' || $section === 'review') { $internal[$section][] = $text; continue; }
+        $placed = false;
+        foreach (ACADEMY_X_REVIEW_FIELDS as [$label, $field, $bi]) {
+            $m = axM("/^(?:{$label})\\s*:\\s*(.*)$/", $text);
+            if ($m !== null) {
+                $card[$field] = $bi ? axLocal($m[1]) : axStrip($m[1]);
+                $placed = true;
+                break;
+            }
+        }
+        if ($placed) continue;
+        if (preg_match('/الترتيب\s*:\s*([\d٠-٩]+)\s*من\s*([\d٠-٩]+)[^،.]*(?:،\s*و?([\d٠-٩]+)\s*من\s*([\d٠-٩]+))?/u', $text, $o, PREG_OFFSET_CAPTURE) === 1) {
+            $card['trackOrder'] = axDigits($o[1][0]);
+            $card['trackSize'] = axDigits($o[2][0]);
+            if (isset($o[3]) && $o[3][1] >= 0 && $o[3][0] !== '') {
+                $card['levelOrder'] = axDigits($o[3][0]);
+                $card['levelSize'] = axDigits($o[4][0]);
+            }
+            $bits = array_values(array_filter(array_map('axStrip', explode('•', substr($text, 0, $o[0][1]))), static fn(string $x): bool => $x !== ''));
+            foreach (['level', 'track', 'unit'] as $i => $name) if (isset($bits[$i])) $card[$name] = axLocal($bits[$i]);
+            if (preg_match('/متطلبات سابقة\s*:\s*(.*)$/u', $text, $pre) === 1) {
+                $card['prerequisitesText'] = axStrip($pre[1]);
+                preg_match_all('/' . ACADEMY_X_ID . '/u', $pre[1], $ids);
+                $card['prerequisites'] = $ids[0];
+            }
+            continue;
+        }
+        $problems[] = 'line not placed: ' . mb_substr($text, 0, 80);
+    }
+    $title = ['ar' => $card['titleAr'] ?? '', 'en' => $card['titleEn'] ?? ''];
+    $description = ['ar' => $card['descriptionAr'] ?? '', 'en' => $card['descriptionEn'] ?? ''];
+    unset($card['titleAr'], $card['titleEn'], $card['descriptionAr'], $card['descriptionEn']);
+    $card['title'] = $title;
+    $card['description'] = $description;
+    foreach ([['Arabic title', $title['ar']], ['English title', $title['en']], ['Arabic description', $description['ar']], ['English description', $description['en']]] as [$need, $value]) {
+        if ($value === '') $problems[] = "{$lessonId}: the lesson card has no {$need}";
+    }
+    if (!isset($card['objective'])) $problems[] = "{$lessonId}: the lesson card has no objective";
+    if ($assets !== []) $card['assets'] = $assets;
+    $card['internal'] = $internal;
+    return [$card, $problems];
 }

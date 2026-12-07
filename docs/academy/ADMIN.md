@@ -9,6 +9,7 @@ Section «الأكاديمية» under المكتبة (`hosting/admin/academy-ad
 | المراجعة والنشر | view: all; review: owner + reviewer; publish/withdraw: owner | Review queue with blockers; per record: required roles with the named reviewers, content (read-only, escaped), review form bound to the exact revision and hash, publish (owner, confirmation box), withdraw (owner, reason + confirmation), full event log |
 | بنك الأسئلة | all roles | Questions per lesson of a level, by `eligible_for` use |
 | الاستيراد | owner, reviewer, editor | Paste an `academy-package/1`, preview (rolled back), commit with the preview token (stale previews refused), strict mode, import history |
+| الاستيراد من Drive | view: all; actions: owner, reviewer, editor; version choice and exam import: owner, reviewer | Stat cards; scan, rescan, reclassify, preview, import as drafts (confirmation box, bound to the preview token, a repost is refused), media import, pause/resume, retry failed; jobs with a real progress bar and log; lessons with the ten states (مكتشف حديثًا، معدّل، مستورد، لم يتغير، ناقص، غير مطابق، فشل الاستخراج، ينتظر المراجعة، جاهز، غير مطلوب) and filters by level, track, lesson, part, state; error drill-down with CSV/JSON download; media version choice; exams |
 | الوسائط | all roles | Media slot status and missing slots. Staging-folder import, unmatched queue and disk report (see MEDIA.md) |
 
 ## Rules

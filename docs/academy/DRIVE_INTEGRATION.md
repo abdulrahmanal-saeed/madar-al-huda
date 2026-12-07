@@ -21,7 +21,7 @@ Do not put the key in GitHub, in a chat, in an environment file that is committe
 Scope `drive.readonly` only. Only the fixed hosts `oauth2.googleapis.com`, `www.googleapis.com` and `docs.googleapis.com` are called, over HTTPS, without following redirects; file and folder ids are validated before they enter a URL (no SSRF, no injection into the Drive query).
 
 ## Honest status
-Built and tested against a fake Drive (pagination, resume, change detection, removal, retry/backoff, token signing and caching, id validation). **Not exercised against the real Google endpoints from the host**: that needs the owner's key. Document extraction on the host (Docs JSON to draft package) and media download are the next steps (CMP-05b, CMP-06).
+Built and tested against a fake Drive (pagination, resume, change detection, removal, retry/backoff, token signing and caching, id validation). **Not exercised against the real Google endpoints from the host**: that needs the owner's key. Document extraction and media download are built; their production run is tracked in COMPLETION_TRACKER.md.
 
 ## Import jobs (Drive to drafts)
 - **Scope:** specific lessons, a prefix (`FND`, `INT-AQD`), or everything; `mode: changed` (default) takes lessons whose documents are new or changed, `mode: all` re-reads everything.
@@ -31,3 +31,14 @@ Built and tested against a fake Drive (pagination, resume, change detection, rem
 - **Drafts only:** records land as drafts. Nothing is reviewed, approved or published by an import.
 - **Human edits are protected:** if the latest revision of a lesson was written by a person (not a Drive import) and it is not published, the import stops with a revision conflict. Re-run with `force` to import over it as a new revision (the earlier revision stays in history).
 - **Half-read documents:** a quiz or activity with structural problems (no pass mark, key not among the options, unplaced lines that matter) is not imported, so there are no partial question sets; the problem is logged on the job with the document id and the document stays "changed".
+
+## Classification by folder, name and type
+- The lesson id is read from the file name, else from the nearest folder above it (`FND-AQD-01 …`). The id pattern does not need word boundaries, so `FND-AQD-01_AR.mp3` works.
+- The part comes from the nearest numbered folder: `01 - Lesson AR`, `02 - Lesson EN`, `03 - Voiceover AR`, `04 - Voiceover EN`, `05 - Activities`, `06 - Quiz`, `07 - Flashcards`, `08 - Evidence & Sources`, `09 - Visuals`, `10 - Review` (separators `-`, `–`, `.`; Arabic aliases accepted), else from the name, else from the type (audio, video, subtitle, image, PDF). A Google Doc in a Voiceover folder is a recording script.
+- Every row keeps a `reason`, so a file left as «other» says why. `academy_drive_reclassify` and the dashboard button re-run these rules on the stored inventory; nothing in Drive is renamed or moved.
+
+## Completeness and the error report
+- A part is marked imported only when its extraction has no errors; zero review cards, an activity without a key, or evidence ids declared but not read (E06–E09) are errors, not silent successes.
+- Lesson status is per component (imported, found, alternative media, missing). An import of an existing lesson writes a new revision and keeps the old one in history.
+- The error report lists classification, extraction, import and media problems with file, path, reason and action, and can be downloaded as CSV (UTF-8 with BOM, spreadsheet formulas neutralised) or JSON from the dashboard.
+- Internal reviewer notes in the review log are kept admin-only and never enter the feed.

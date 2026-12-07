@@ -19,7 +19,12 @@ require_once __DIR__ . '/academy-backup.php';
  *    the problems are logged against the job with the document id so they can be fixed at the source.
  */
 
-const ACADEMY_IMPORT_PARTS = ['article_ar', 'article_en', 'quiz', 'flashcards', 'activity', 'evidence'];
+const ACADEMY_IMPORT_PARTS = ['article_ar', 'article_en', 'quiz', 'flashcards', 'activity', 'evidence', 'review', 'script_ar', 'script_en'];
+/** Components every lesson needs before it is importable; the lesson card and the recording scripts are optional. */
+const ACADEMY_REQUIRED_PARTS = ['article_ar', 'article_en', 'quiz', 'flashcards', 'activity', 'evidence'];
+/** Lesson-card fields copied onto the lesson record (learner-facing). */
+const ACADEMY_CARD_FIELDS = ['description', 'objective', 'indicators', 'duration', 'level', 'track', 'unit', 'trackOrder', 'trackSize',
+    'levelOrder', 'levelSize', 'prerequisites', 'prerequisitesText'];
 const ACADEMY_IMPORT_ACTOR_PREFIX = 'drive:';
 const ACADEMY_IMPORT_MAX_ATTEMPTS = 3;
 
@@ -93,42 +98,42 @@ function academyLatestRevisionActor(PDO $db, string $kind, string $id): ?string
 }
 
 /** Runs one lesson. Returns [state, detail, counts]. Throws for transport or conflict failures. */
-function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jobId, string $lessonId, array $scope, string $actor, ?callable $sleep): array
+/**
+ * Reads every document of one lesson and turns it into draft records, without saving. Shared by the import and by
+ * academy_drive_extract so both report the same thing. Each component is ok, incomplete (with its problems) or
+ * missing; the lesson is importable only when every required component is ok and every cited evidence id exists.
+ */
+function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $lessonId, ?string $jobId = null, ?callable $sleep = null): array
 {
     $files = $db->prepare('SELECT * FROM academy_drive_files WHERE lesson_id = ? AND removed = 0 AND part IN (' . implode(',', array_fill(0, count(ACADEMY_IMPORT_PARTS), '?')) . ') ORDER BY modified_time DESC, file_id');
     $files->execute([$lessonId, ...ACADEMY_IMPORT_PARTS]);
     $byPart = [];
+    $warnings = [];
     foreach ($files->fetchAll(PDO::FETCH_ASSOC) as $file) {
         if (isset($byPart[$file['part']])) {
-            academyJobLog($db, $jobId, 'warn', "{$lessonId}: more than one {$file['part']} document; using the most recently modified", $file['file_id']);
+            $warnings[] = "more than one {$file['part']} document ({$file['name']}); using the most recently modified";
             continue;
         }
         $byPart[$file['part']] = $file;
     }
-    if (!isset($byPart['article_ar']) && !isset($byPart['article_en'])) throw new RuntimeException('no lesson article document found in Drive for ' . $lessonId);
-
-    $lines = [];
-    $hashes = [];
+    $lines = $hashes = [];
     foreach ($byPart as $part => $file) {
         $doc = academyDriveRetry(fn(): array => $drive->exportDocument($file['file_id']), $sleep);
         $lines[$part] = academyDocLines($doc);
         $hashes[$part] = hash('sha256', json_encode($lines[$part], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
-    $mode = (string) ($scope['mode'] ?? 'changed');
-    $same = $mode !== 'all';
-    foreach ($byPart as $part => $file) $same = $same && $file['imported_sha256'] === $hashes[$part];
-    if ($same) return ['skipped', 'content identical to the last import', []];
-
-    // A person's edits are never overwritten silently.
-    $existing = academyItem($db, 'lesson', $lessonId);
-    if ($existing !== null && empty($scope['force'])) {
-        $last = academyLatestRevisionActor($db, 'lesson', $lessonId);
-        if ($last !== null && !str_starts_with($last, ACADEMY_IMPORT_ACTOR_PREFIX) && $existing['published_revision'] === null) {
-            throw new RuntimeException("revision conflict: the draft of {$lessonId} was last written by {$last}, not by a Drive import; resolve it in the dashboard or re-run with force");
-        }
+    $components = [];
+    foreach (array_merge(ACADEMY_REQUIRED_PARTS, ['review', 'script_ar', 'script_en']) as $part) {
+        $components[$part] = isset($byPart[$part])
+            ? ['state' => 'ok', 'document' => $byPart[$part]['name'], 'fileId' => $byPart[$part]['file_id'], 'problems' => []]
+            : ['state' => 'missing', 'required' => in_array($part, ACADEMY_REQUIRED_PARTS, true)];
     }
+    $fail = static function (string $part, array $problems) use (&$components): void {
+        if ($problems === []) return;
+        $components[$part]['state'] = 'incomplete';
+        array_push($components[$part]['problems'], ...$problems);
+    };
 
-    $items = [];
     $titles = ['ar' => '', 'en' => ''];
     $blocks = [];
     foreach (['article_ar' => 'ar', 'article_en' => 'en'] as $part => $lang) {
@@ -136,59 +141,161 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
         [$title, $article] = academyParseArticle($lines[$part], $lang);
         $titles[$lang] = $title;
         array_push($blocks, ...$article);
+        $components[$part]['blocks'] = count($article);
+        if ($article === []) $fail($part, ['no text blocks found']);
     }
     $sources = [];
     foreach ($byPart as $part => $file) $sources[$part] = ['fileId' => $file['file_id'], 'modified' => $file['modified_time'], 'sha256' => $hashes[$part]];
     $lesson = ['id' => $lessonId, 'title' => $titles, 'blocks' => $blocks, 'sourceDocuments' => $sources];
-    $notes = [];
-    if ($blocks === []) throw new RuntimeException('the lesson article documents have no text');
+    $items = [];
+    $cited = [];
+    $cite = static function (string $from, mixed $ids) use (&$cited, $lessonId): void {
+        foreach ((array) $ids as $e) {
+            if (!is_string($e)) continue;
+            if (preg_match('/^E\d{2}$/', $e) === 1) $e = "{$lessonId}-{$e}";
+            $cited[$e][] = $from;
+        }
+    };
 
-    $skipped = [];
+    if (isset($lines['review'])) {
+        [$card, $problems] = academyParseReviewLog($lines['review'], $lessonId);
+        $fail('review', $problems);
+        foreach (ACADEMY_CARD_FIELDS as $f) if (isset($card[$f])) $lesson[$f] = $card[$f];
+        foreach (['ar', 'en'] as $lang) if ($lesson['title'][$lang] === '' && ($card['title'][$lang] ?? '') !== '') $lesson['title'][$lang] = $card['title'][$lang];
+        // Reviewer and recording notes are internal: the learner feed drops `internal`.
+        $lesson['internal'] = ['card' => array_intersect_key($card, array_flip(['version', 'status', 'assets'])), 'recording' => $card['internal']['recording'],
+            'review' => $card['internal']['review']];
+    }
+    foreach (['script_ar' => 'ar', 'script_en' => 'en'] as $part => $lang) {
+        if (!isset($lines[$part])) continue;
+        [, $script] = academyParseArticle($lines[$part], $lang);
+        $lesson['scripts'][$lang] = $script; // recording scripts: dashboard and recording only, never in the feed
+        $components[$part]['blocks'] = count($script);
+        if ($script === []) $fail($part, ['no text blocks found']);
+    }
     if (isset($lines['quiz'])) {
         [$quiz, $questions, $problems] = academyParseQuiz($lines['quiz'], $lessonId);
-        if ($problems !== []) {
-            $skipped[] = 'quiz';
-            foreach ($problems as $p) academyJobLog($db, $jobId, 'warn', "{$lessonId} quiz not imported: {$p}", $byPart['quiz']['file_id']);
-        } else {
+        $fail('quiz', $problems);
+        $components['quiz']['questions'] = count($questions);
+        if ($problems === []) {
             $items[] = ['kind' => 'quiz', 'body' => $quiz];
-            foreach ($questions as $q) $items[] = ['kind' => 'question', 'body' => $q];
+            foreach ($questions as $q) { $items[] = ['kind' => 'question', 'body' => $q]; $cite($q['id'], $q['evidence'] ?? []); }
         }
     }
     if (isset($lines['activity'])) {
         [$activity, $unparsed, $problems] = academyParseActivity($lines['activity'], $lessonId);
-        foreach ($unparsed as $u) academyJobLog($db, $jobId, 'warn', "{$lessonId} activity line not placed: " . mb_substr($u, 0, 120), $byPart['activity']['file_id']);
-        if ($activity === null || $problems !== []) {
-            $skipped[] = 'activity';
-            foreach ($problems as $p) academyJobLog($db, $jobId, 'warn', "{$lessonId} activity not imported: {$p}", $byPart['activity']['file_id']);
-        } else {
+        foreach ($unparsed as $u) $problems[] = 'line not placed: ' . mb_substr($u, 0, 120);
+        $fail('activity', $problems);
+        $components['activity']['found'] = $activity !== null;
+        if ($activity !== null) {
+            $components['activity']['items'] = count($activity['items'] ?? []);
+            $components['activity']['keyed'] = count($activity['key'] ?? []);
+        }
+        if ($activity !== null && $problems === []) {
             $items[] = ['kind' => 'activity', 'body' => $activity];
+            foreach ((array) ($activity['itemEvidence'] ?? []) as $ids) $cite($activity['id'], $ids);
+            $cite($activity['id'], $activity['evidence'] ?? []);
         }
     }
     if (isset($lines['flashcards'])) {
         [$cards, $problems] = academyParseFlashcards($lines['flashcards'], $lessonId);
-        foreach ($problems as $p) academyJobLog($db, $jobId, 'warn', "{$lessonId} flashcards: {$p}", $byPart['flashcards']['file_id']);
-        foreach ($cards as $card) $items[] = ['kind' => 'flashcard', 'body' => $card];
+        $fail('flashcards', $problems);
+        $components['flashcards']['cards'] = count($cards);
+        foreach ($cards as $card) { $items[] = ['kind' => 'flashcard', 'body' => $card]; $cite($card['id'], $card['evidence'] ?? []); }
     }
+    $defined = [];
     if (isset($lines['evidence'])) {
         [$evidence, $unparsed, $problems] = academyParseEvidence($lines['evidence'], $lessonId);
-        foreach ($problems as $p) academyJobLog($db, $jobId, 'warn', "{$lessonId} evidence: {$p}", $byPart['evidence']['file_id']);
-        foreach ($unparsed as $u) academyJobLog($db, $jobId, 'warn', "{$lessonId} evidence line not placed: " . mb_substr($u, 0, 120), $byPart['evidence']['file_id']);
+        foreach ($unparsed as $u) $problems[] = 'line not placed: ' . mb_substr($u, 0, 120);
+        $fail('evidence', $problems);
+        $defined = array_column($evidence['entries'], 'id');
+        $components['evidence']['entries'] = count($defined);
+        $components['evidence']['ids'] = $defined;
         $lesson['evidence'] = $evidence;
     }
-    array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
+    $citations = [];
+    if (isset($lines['evidence'])) {
+        foreach ($cited as $e => $from) {
+            if (!in_array($e, $defined, true)) $citations[] = "{$e} is cited by " . implode(', ', array_unique($from)) . ' but not defined in the evidence document';
+        }
+    }
+    $importable = $citations === [];
+    $problems = [];
+    foreach ($components as $part => $c) {
+        if ($c['state'] === 'missing' && !empty($c['required'])) { $importable = false; $problems[] = "{$part}: no document in Drive"; }
+        if ($c['state'] === 'incomplete') {
+            if (in_array($part, ACADEMY_REQUIRED_PARTS, true)) $importable = false;
+            foreach ($c['problems'] as $p) $problems[] = "{$part}: {$p}";
+        }
+    }
+    foreach ($citations as $c) $problems[] = "citations: {$c}";
+    $skipped = array_keys(array_filter($components, static fn(array $c): bool => $c['state'] === 'incomplete'));
+    // Kept on the inventory row so the error report and the dashboard can say why a document did not import.
+    $note = $db->prepare('UPDATE academy_drive_files SET extract_error = ? WHERE file_id = ?');
+    foreach ($components as $c) {
+        if (!empty($c['fileId'])) $note->execute([mb_substr(implode(' | ', $c['problems'] ?? []), 0, 2000), (string) $c['fileId']]);
+    }
+    return ['lessonId' => $lessonId, 'byPart' => $byPart, 'hashes' => $hashes, 'lesson' => $lesson, 'items' => $items, 'components' => $components,
+        'citations' => $citations, 'problems' => $problems, 'warnings' => $warnings, 'skipped' => $skipped, 'importable' => $importable];
+}
 
+/** Latest actor of any record of a lesson (lesson, quiz, questions, cards, activities) that a person edited after an import. */
+function academyLessonEditedByPerson(PDO $db, string $lessonId, array $items): ?string
+{
+    $check = [['lesson', $lessonId]];
+    foreach ($items as $i) $check[] = [$i['kind'], (string) $i['body']['id']];
+    foreach ($check as [$kind, $id]) {
+        $item = academyItem($db, $kind, $id);
+        if ($item === null || $item['published_revision'] !== null) continue;
+        $last = academyLatestRevisionActor($db, $kind, $id);
+        if ($last !== null && !str_starts_with($last, ACADEMY_IMPORT_ACTOR_PREFIX)) return "{$kind} {$id} was last written by {$last}";
+    }
+    return null;
+}
+
+function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jobId, string $lessonId, array $scope, string $actor, ?callable $sleep): array
+{
+    $x = academyDriveLessonExtract($db, $drive, $lessonId, $jobId, $sleep);
+    $byPart = $x['byPart'];
+    foreach ($x['warnings'] as $w) academyJobLog($db, $jobId, 'warn', "{$lessonId}: {$w}");
+    if (!isset($byPart['article_ar']) && !isset($byPart['article_en'])) throw new RuntimeException('no lesson article document found in Drive for ' . $lessonId);
+    $mode = (string) ($scope['mode'] ?? 'changed');
+    $same = $mode !== 'all';
+    foreach ($byPart as $part => $file) $same = $same && $file['imported_sha256'] === $x['hashes'][$part];
+    if ($same) return ['skipped', 'content identical to the last import', []];
+
+    // A person's edits are never overwritten silently: the lesson and every child record are checked.
+    if (empty($scope['force'])) {
+        $who = academyLessonEditedByPerson($db, $lessonId, $x['items']);
+        if ($who !== null) throw new RuntimeException("revision conflict: {$who}, not by a Drive import; resolve it in the dashboard");
+    }
+    if ($x['lesson']['blocks'] === []) throw new RuntimeException('the lesson article documents have no text');
+    foreach ($x['components'] as $part => $c) {
+        foreach ($c['problems'] ?? [] as $p) academyJobLog($db, $jobId, 'warn', "{$lessonId} {$part}: {$p}", $c['fileId'] ?? null);
+    }
+    foreach ($x['citations'] as $c) academyJobLog($db, $jobId, 'warn', "{$lessonId}: {$c}");
+
+    // The new revision keeps whatever the last draft had that this import does not produce (nothing is lost).
+    $lesson = $x['lesson'];
+    $previous = academyLatestBody($db, 'lesson', $lessonId);
+    if (is_array($previous)) $lesson = array_replace($previous, $lesson);
+    $items = $x['items'];
+    array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
     $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'drive ' . $jobId, 'items' => $items];
     $dry = !empty($scope['dryRun']);
     $report = academyImport($db, $package, ACADEMY_IMPORT_ACTOR_PREFIX . $actor, !$dry);
+    $skipped = $x['skipped'];
     if (!$dry) {
         $mark = $db->prepare("UPDATE academy_drive_files SET imported_modified = modified_time, imported_sha256 = ?, state = 'unchanged' WHERE file_id = ?");
         foreach ($byPart as $part => $file) {
-            if (in_array($part, $skipped, true)) continue; // a part that was not imported stays "changed" so the next run retries it
-            $mark->execute([$hashes[$part], $file['file_id']]);
+            if (in_array($part, $skipped, true)) continue; // an incomplete part stays "changed" so the next run retries it
+            $mark->execute([$x['hashes'][$part], $file['file_id']]);
         }
     }
     $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'unchanged' => $report['unchanged'], 'quarantined' => $report['quarantined']];
-    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'dryRun' => $dry]);
+    $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1, 'ids' => 1]), $x['components']);
+    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'], 'components' => $components, 'dryRun' => $dry],
+        JSON_UNESCAPED_UNICODE);
     return ['done', (string) $detail, $counts];
 }
 

@@ -42,7 +42,7 @@ Drive is read-only (`drive.readonly`); nothing here approves, publishes, withdra
 
 The confirmation token binds the key, the preview job, the scope, the selected lessons, a fingerprint of their Drive files and the previewed counts. A commit is refused when the preview is unfinished, older than 15 minutes, had failed lessons, belongs to another key, or when any of those Drive files changed since the preview. A draft that a person edited after the last import is reported as a revision conflict and is not overwritten unless the preview was started with `force`.
 
-Typical cycle: `academy_drive_status` → `academy_drive_scan` (+ `academy_drive_job_step`) → `academy_drive_inventory` → `academy_drive_extract` for a sample lesson → `academy_drive_import_preview` (+ steps) → show the owner → `academy_drive_import_commit` (+ steps) → read the job. Not yet available: media tools and the readiness report.
+Typical cycle: `academy_drive_status` → `academy_drive_scan` (+ `academy_drive_job_step`) → `academy_drive_inventory` → `academy_drive_extract` for a sample lesson → `academy_drive_import_preview` (+ steps) → show the owner → `academy_drive_import_commit` (+ steps) → read the job. Media, readiness, exam and bulk tools are listed below.
 
 ### Scoped grants
 
@@ -65,3 +65,23 @@ Rules: the lesson must already be imported; ambiguous names (two files, one slot
 | `academy_list_missing_content` | Imported lessons that lack an Arabic or English article, quiz, questions, review cards, activity or evidence; filter by level or component; paged. |
 | `academy_validate_relationships` | Orphans (quiz/question/card/activity/media without their lesson or quiz), links that start at nothing or have an invalid target. Unresolved links are counted, not errors. |
 | `academy_readiness_report` | Planned vs imported vs complete lessons per level, missing components, media, links, items by status, next steps. "Complete" means all components exist as drafts, never that anything is reviewed, approved or publishable. |
+
+## Classification, media versions, errors, bulk and exams (production import fixes)
+
+| Tool | Kind | Purpose |
+|---|---|---|
+| `academy_drive_reclassify` | write (inventory only) | Re-run classification (name, numbered part folder, lesson folder, MIME) over the stored inventory without calling Drive. A file whose part or lesson changes becomes `changed`, so the next import picks it up. Drive files are never renamed. |
+| `academy_grant_status` | read | Grants usable by this key: scope, flags, expiry, remaining use. Always reports `force`, `approve`, `publish` as false. Cannot create or extend a grant. |
+| `academy_media_variants` | read | Every audio/video/subtitle/image version found for a lesson, with canonical id (`FND-AQD-01.AR.video.illustrated.v2`), status and which one is active per slot. |
+| `academy_media_select_active` | write | Make one version the active file of its slot. Needs `ownerConfirmed=true` or a grant with «اختيار النسخة» and the lesson's level/folder. Nothing is assumed: with more than one candidate a slot stays «اختيار مطلوب». |
+| `academy_subtitles_status`, `academy_images_status` | read | Subtitle files per lesson/language (cue count, last cue), images with their alt-text source (from the Visuals document; alt text is never invented). |
+| `academy_error_report` | read | One paged list of files that cannot reach the Academy: category (classification, extraction, import, media), reason and the action to take. Same data as the dashboard CSV/JSON download. |
+| `academy_bulk_import_preview` | job | Dry-run import for a whole level or track in chunks (≤ 50 lessons a job). |
+| `academy_bulk_import_commit` | write | Commit a finished bulk preview. `grantId` is required; the same token, staleness and grant checks as `academy_drive_import_commit`. |
+| `academy_complete_missing` | job | Preview-only re-import of up to 100 imported lessons that miss a component; commit with the usual tool. |
+| `academy_exams_status` | read | Exam forms found on Drive (track exams, level finals, `ACADEMY-FINAL`) and what is stored. |
+| `academy_exam_extract` | read | Join the AR form, EN form and key of one exam; report counts, pass mark and problems. **Keys are never returned** (`keysReturned: false`). |
+| `academy_exam_import` | write | `dryRun` by default. A real run needs `ownerConfirmed=true` or a grant with «الامتحانات» covering every level of the exam; stores a new revision of the exam blueprint (draft) and the keys server-side only. Questions and keys are stored exactly as written. |
+
+### Grants, extended
+A grant now has three switches besides the import kinds: media import, choosing the active media version, and exams. With a valid grant the agent does not ask the owner per lesson. A grant can never force over a human edit, approve, publish, withdraw or delete, and only the owner can create or revoke one in the dashboard.

@@ -150,19 +150,22 @@ void main() {
       expect(academyActivityCheck(a, {'N1': 'A', 'N2': 'B'}).correct, 2);
     });
 
-    test('ordering, scenarios and reflections are study only', () {
-      for (final type in [
-        'ordering',
-        'scenario',
-        'short_answer',
-        'reflection',
-      ]) {
+    test('scenarios and orderings without positions are study only', () {
+      for (final type in ['ordering', 'scenario']) {
         expect(
           academyActivityMode(AcademyActivity.parse(_raw(type: type))!),
           AcademyActivityMode.study,
           reason: type,
         );
       }
+      expect(
+        academyActivityMode(AcademyActivity.parse(_raw(type: 'short_answer'))!),
+        AcademyActivityMode.write,
+      );
+      expect(
+        academyActivityMode(AcademyActivity.parse(_raw(type: 'reflection'))!),
+        AcademyActivityMode.reflect,
+      );
     });
 
     test('an empty or one-target key cannot be graded', () {
@@ -182,6 +185,86 @@ void main() {
         ),
         AcademyActivityMode.study,
       );
+    });
+  });
+
+  group('ordering, short answers and reflections', () {
+    AcademyActivity ordering(Map<String, Object?> key) =>
+        AcademyActivity.parse({
+          ..._raw(type: 'ordering', key: key),
+          'items': [
+            for (final id in ['S1', 'S2', 'S3'])
+              {
+                'id': id,
+                'text': {'ar': id, 'en': id},
+              },
+          ],
+        })!;
+
+    test('a key with one position per item is graded in order', () {
+      final a = ordering({
+        'S1': ['P1'],
+        'S2': ['P2'],
+        'S3': ['P3'],
+      });
+      expect(academyActivityMode(a), AcademyActivityMode.order);
+      expect(academyActivityPositions(a), {'S1': 1, 'S2': 2, 'S3': 3});
+      final start = academyActivityStartOrder(a);
+      expect(start, isNot(['S1', 'S2', 'S3']));
+      expect(start.toSet(), {'S1', 'S2', 'S3'});
+      final right = academyActivityCheckOrder(a, ['S1', 'S2', 'S3']);
+      expect((right.correct, right.total), (3, 3));
+      final wrong = academyActivityCheckOrder(a, ['S2', 'S1', 'S3']);
+      expect(wrong.correct, 1);
+    });
+
+    test('an ordering without a full position key is study only', () {
+      expect(
+        academyActivityMode(
+          ordering({
+            'S1': ['P1'],
+            'S2': ['P1'],
+            'S3': ['P3'],
+          }),
+        ),
+        AcademyActivityMode.study,
+      );
+      expect(
+        academyActivityMode(
+          ordering({
+            'S1': ['P1'],
+          }),
+        ),
+        AcademyActivityMode.study,
+      );
+    });
+
+    test('short answers are written, reflections are private', () {
+      final short = AcademyActivity.parse(_raw(type: 'short_answer'))!;
+      expect(academyActivityMode(short), AcademyActivityMode.write);
+      final reflection = AcademyActivity.parse(_raw(type: 'reflection'))!;
+      expect(reflection.isPrivate, isTrue);
+      expect(academyActivityMode(reflection), AcademyActivityMode.reflect);
+      final flagged = AcademyActivity.parse({
+        ..._raw(type: 'classification'),
+        'private': true,
+      })!;
+      expect(academyActivityMode(flagged), AcademyActivityMode.reflect);
+    });
+
+    test('title, objective and source wording are read', () {
+      final a = AcademyActivity.parse({
+        ..._raw(),
+        'title': {'ar': 'عنوان', 'en': 'Title'},
+        'objective': {'ar': 'هدف', 'en': 'Goal'},
+        'strings': {
+          'check': {'ar': 'تحقق', 'en': 'Check'},
+          'bad': 3,
+        },
+      })!;
+      expect(a.title?.en, 'Title');
+      expect(a.objective?.ar, 'هدف');
+      expect(a.strings.keys, ['check']);
     });
   });
 }

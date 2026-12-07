@@ -1,6 +1,6 @@
 # Academy completion tracker (content import and management)
 
-Resume point for the second stage: ChatGPT MCP runs the whole preparation cycle (Drive → inventory → extract → validate → preview → authorised draft import → media → verification → relationship check → readiness report). Human review and owner publication stay human. Branch: `claude/modest-archimedes-rbvzjq` (restarted from `main` after PR #171).
+Resume point for the second stage: ChatGPT MCP runs the whole preparation cycle (Drive → inventory → extract → validate → preview → authorised draft import → media → verification → relationship check → readiness report). Human review and owner publication stay human. Branch: `claude/modest-archimedes-rbvzjq` (restarted from `main` after PR #171); production import fixes on `claude/sweet-cerf-y88czz`.
 
 State words: DONE (built and tested here), PARTIAL, TODO, BLOCKED (needs the owner or an external setup).
 
@@ -21,6 +21,28 @@ State words: DONE (built and tested here), PARTIAL, TODO, BLOCKED (needs the own
 | CMP-13 | Central dashboard | PARTIAL | Done: read-only «مركز المتابعة» tab (Drive connection state, inventory by part and state, recent jobs with counts and errors, readiness per level, missing components, media, next steps, honest disclaimer), escaped output, tests; grants panel on the overview. Not done: start/step/retry buttons in the dashboard (they exist as MCP tools), not looked at in a browser |
 | CMP-14 | Security items | PARTIAL | Done: snapshot before a real Drive import (import refused if none can be taken), media storage quota, rate limits on public exams, grants, key never exposed. Not done: restore tool, per-key upload quota, content scanning, penetration test |
 | CMP-15 | Deliverable docs | PARTIAL | Done: IMPORT_CONTRACT.md, schemas/ (package, lesson, quiz, question, exam, flashcard, activity; checked against the PHP validator by tool/academy/test_schemas.py), MEDIA_UPLOAD_GUIDE.md, READINESS_CHECKLIST.md, SECURITY_REVIEW.md updated; ADMIN.md, DEPLOYMENT.md and DRIVE_INTEGRATION.md exist. Not done: stricter quiz/activity/flashcard schemas (the server itself only checks their ids), Deployment Guide update for the new MCP tools and env constants |
+
+## Production import fixes (branch `claude/sweet-cerf-y88czz`)
+
+Cause found in production: FND-AQD-01 scanned (21 files) but extracted as `importable: false`: classification ignored folders, `_` broke the lesson-id regex, and the real flashcard, activity and evidence layouts were not read.
+
+| ID | Scope | State | Evidence / notes |
+|---|---|---|---|
+| PIF-01 | Classification by folder/name/MIME, numbered part folders 01–10, `reason` per file, reclassify without renaming | DONE | `academy_drive_test.php`, `academy_media_variants_test.php` (reclassify stable); MCP `academy_drive_reclassify`; dashboard button |
+| PIF-02 | Lesson id with `_`/space separators; canonical media ids; versions/variants; no auto v3; conflicts and unmatched reported | DONE | `academy_media_variants_test.php`; single candidate fills its slot, otherwise «اختيار مطلوب» |
+| PIF-03 | Drive→Hostinger media: byte-range resume, retry, SHA-256, sniffed MIME, size, duration (MP3/MP4/subtitle), subtitles SRT→VTT, images with alt-text source | DONE (local) | synthetic MP3/MP4/SRT tests; production dry run pending the deploy |
+| PIF-04 | Flashcards: bilingual heading `<L>-R01 • ar \| en`, الوجه/الظهر, س/ج, Q/A, Front/Back, `\|` and `/`; R kept, F alias; zero cards = error | DONE | PHP + Python parity; pilot gives 3 cards for FND-AQD-01 |
+| PIF-05 | Activities: `I1 → C1 • صواب:` and `I1=C1، I2=C2` keys, categories, feedback, evidence, id checks; no key = not importable | DONE | parity cases; app: drag-and-drop with menu fallback, graded ordering, short answer, private reflection (`academy_practice_test.dart`) |
+| PIF-06 | Evidence: every declared `E<nn>` vs extracted, text verbatim, teaching meaning separate, rights notes and internal links | DONE | pilot: E01–E09 for FND-AQD-01 |
+| PIF-07 | Review log, description, objectives, indicators, durations, order, prerequisites, scripts, visuals; reviewer notes admin-only | DONE | extractor + feed guard tests |
+| PIF-08 | Partial parts never marked imported; per-component status; new revision keeps earlier ones (FND-AQD-01 rev 1 kept) | DONE | `academy_drive_import_test.php` |
+| PIF-09 | Exams: track exams, level finals, `ACADEMY-FINAL`; AR/EN/key joined; coverage; pass mark; keys server-side only, never invented or changed | DONE | `academy_exams_test.php` (schema v8) |
+| PIF-10 | Grants: media version choice and exams switches; `academy_grant_status`; no self-grant, force, approve or publish | DONE | schema v9; `academy_exams_test.php`, `academy_media_variants_test.php` |
+| PIF-11 | MCP tools: reclassify, grant status, media variants/select, subtitles, images, error report, bulk preview/commit, complete missing, exam status/extract/import | DONE | `academy_drive_agent_test.php` tool list; `MCP.md` |
+| PIF-12 | Arabic dashboard tab «الاستيراد من Drive»: ten states, stat cards, actions, real progress, filters, error drill-down, CSV/JSON | DONE | `academy_admin_test.php`; not yet looked at in a browser |
+| PIF-13 | App subtitles on video and offline subtitle copies | DONE | `academy_media_test.dart`; playback on a device not exercised |
+| PIF-14 | Pilot FND-AQD-01, FND-AQD-02, INT-AQD-01, ADV-AQD-01 `importable: true` | DONE (local, real text not committed) | run against real documents in a scratch folder; production check after deploy |
+| PIF-15 | Production: deploy, reclassify, rescan, extract, media dry run 2 MP3 / 8 MP4 / 2 SRT, grant-bound draft import, nothing published | IN PROGRESS | recorded below after the deploy |
 
 ## Facts read from real documents (private, not committed)
 - Foundation tracker: 80 lessons; each lesson links its own documents; the set varies by lesson (9 or 10 documents). Titles use `ID | Arabic | English` and the tracker lists a Drive folder per lesson.

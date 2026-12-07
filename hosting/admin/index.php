@@ -238,6 +238,26 @@ if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh
     }
     exit;
 }
+if ($active && $user !== null && $section === 'academy' && isset($_GET['academy_errors'])) {
+    // Error report download (read-only): CSV for spreadsheets, JSON for tools.
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    $format = $_GET['academy_errors'];
+    $filter = [];
+    if (is_string($_GET['category'] ?? null) && in_array($_GET['category'], ACADEMY_ERROR_CATEGORIES, true)) $filter['category'] = $_GET['category'];
+    if (is_string($_GET['prefix'] ?? null) && preg_match('/^[A-Z0-9-]{1,20}$/D', $_GET['prefix']) === 1) $filter['prefix'] = $_GET['prefix'];
+    if (!in_array($format, ['csv', 'json'], true)) { http_response_code(400); exit; }
+    header('Cache-Control: no-store');
+    if ($format === 'csv') {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="academy-errors.csv"');
+        echo academyErrorReportCsv($db, $filter);
+    } else {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="academy-errors.json"');
+        echo json_encode(academyErrorReport($db, $filter, 5000, 0), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    }
+    exit;
+}
 if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['hadith_review_export'])) {
     hadithMigrate($db);
     hadithReviewMigrate($db);
@@ -567,7 +587,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if ($section === 'academy') {
-                foreach (['tab', 'kind', 'id', 'level'] as $keepKey) {
+                foreach (['tab', 'kind', 'id', 'level', 'track', 'lesson', 'part', 'state', 'category', 'job'] as $keepKey) {
                     if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
                         $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
                     }

@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+// Backups go to a temporary folder, never into the repository.
+define('ACADEMY_BACKUP_DIR', sys_get_temp_dir() . '/acbk-' . bin2hex(random_bytes(4)));
 require __DIR__ . '/../admin/content.php';
 require __DIR__ . '/../admin/manage.php';
 require __DIR__ . '/../admin/governance.php';
@@ -16,7 +18,8 @@ function acaRejects(callable $f, string $c): void
     try { $f(); } catch (InvalidArgumentException | RuntimeException $e) { aca(str_contains($e->getMessage(), $c), 'wrong reason: ' . $e->getMessage()); return; }
     throw new RuntimeException('FAILED: expected rejection ' . $c);
 }
-$db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+// A file database, as in production: the pre-import backup snapshots it from a second connection.
+$db = new PDO('sqlite:' . sys_get_temp_dir() . '/acadm-' . bin2hex(random_bytes(4)) . '.sqlite3', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('CREATE TABLE library (id INTEGER PRIMARY KEY, draft TEXT NOT NULL, revision INTEGER NOT NULL, published TEXT)');
 $db->prepare('INSERT INTO library VALUES (1, ?, 1, NULL)')->execute([json_encode(['app' => ['features' => ['academy' => false]]])]);
 academyMigrate($db);
@@ -97,7 +100,7 @@ $db->exec("INSERT INTO academy_media(id, lesson_id, language, type, status, upda
 academySave($db, 'question', ['id' => 'FND-AQD-01-Q01', 'type' => 'multiple_choice', 'prompt' => ['ar' => '<b>س</b>', 'en' => ''],
     'options' => [['id' => 'O01', 'text' => ['ar' => 'أ']], ['id' => 'O02', 'text' => ['ar' => 'ب']]], 'answer' => 'O01', 'eligibleFor' => ['lesson_quiz']], 0, 'user:9');
 foreach ([$owner, $reviewer, $editor] as $u) {
-    foreach (['overview', 'curriculum', 'review', 'bank', 'center', 'import', 'media'] as $tab) {
+    foreach (['overview', 'curriculum', 'review', 'bank', 'center', 'drive', 'import', 'media'] as $tab) {
         $html = $render($u, ['tab' => $tab]);
         aca(str_contains($html, 'أكاديمية مدار الهدى') && !str_contains($html, 'Warning') && !str_contains($html, 'Notice:'), "{$u['role']} renders {$tab}");
     }
@@ -129,6 +132,73 @@ $html = $render($owner, ['tab' => 'bogus', 'kind' => '"><script>', 'id' => '"><s
 aca(!str_contains($html, '<script>'), 'unknown tab or ids never inject markup');
 
 // Wiring in index.php.
+
+// --- Drive import tab: permissions, actions through the same functions as MCP, Arabic states, errors, progress ---
+foreach (ACADEMY_DRIVE_ACTIONS as $a) {
+    aca(isset(ACTION_ROLES[$a]) && isset(AUDIT_ACTIONS[$a]) && !allowedAction(['id' => 9, 'role' => 'viewer'], $a, 'academy'), "{$a} is role-checked and audited");
+}
+aca(!allowedAction($editor, 'academy_media_select', 'academy') && !allowedAction($editor, 'academy_exam_import', 'academy') && allowedAction($editor, 'academy_drive_preview', 'academy'), 'editors preview; only owner/reviewer choose media and exams');
+$docOf = static function (array $pairs): array {
+    $body = [];
+    foreach ($pairs as [$st, $t]) $body[] = ['paragraph' => ['elements' => [['textRun' => ['content' => $t . "\n"]]], 'paragraphStyle' => ['namedStyleType' => $st]]];
+    return ['content' => ['tabs' => [['documentTab' => ['body' => ['content' => $body]]]]]];
+};
+$f = static fn (string $id, string $name, string $mime = ACADEMY_DRIVE_DOC_MIME): array => ['id' => $id, 'name' => $name, 'mimeType' => $mime, 'modifiedTime' => '2026-12-07T00:00:00Z', 'version' => '1'];
+$tree = ['DRIVEROOT0001' => [$f('LESSONFOLDER1', 'FND-AQD-02 تعريف', ACADEMY_DRIVE_FOLDER_MIME), $f('STRAYFILE0001', 'notes.txt', 'text/plain')],
+    'LESSONFOLDER1' => [$f('ARDOC00000001', '01 - Lesson AR'), $f('ENDOC00000001', '02 - Lesson EN')]];
+$GLOBALS['academy_drive_client'] = new AcademyFakeDrive($tree, ['ARDOC00000001' => $docOf([['TITLE', 'عنوان'], ['NORMAL_TEXT', 'فقرة.']]), 'ENDOC00000001' => $docOf([['TITLE', 'Title'], ['NORMAL_TEXT', 'Paragraph.']])]);
+$_POST = ['folder_id' => 'DRIVEROOT0001'];
+$msg = academyAdminChange($db, $editor, 'academy_drive_scan');
+aca(str_contains($msg, 'فحص') && str_contains($msg, 'اكتمل'), 'scan from the dashboard: ' . $msg);
+$_POST = [];
+aca(str_contains(academyAdminChange($db, $editor, 'academy_drive_rescan'), 'اكتمل'), 'rescan of the last folder');
+aca(str_contains(academyAdminChange($db, $editor, 'academy_drive_reclassify'), 'أُعيد تصنيف'), 'reclassify');
+$rows = academyDriveLessonRows($db);
+aca($rows['total'] === 1 && $rows['rows'][0]['state'] === 'incomplete' && $rows['rows'][0]['parts']['quiz']['state'] === 'incomplete'
+    && $rows['rows'][0]['parts']['article_ar']['state'] === 'new' && $rows['rows'][0]['parts']['script_ar']['state'] === 'not_required', 'lesson states ' . json_encode($rows['rows'][0]['parts']));
+aca(academyDriveLessonRows($db, ['state' => 'ready'])['total'] === 0 && academyDriveLessonRows($db, ['level' => 'FND', 'part' => 'quiz', 'state' => 'incomplete'])['total'] === 1, 'filters');
+$_POST = ['lessons' => 'FND-AQD-02', 'mode' => 'all'];
+$msg = academyAdminChange($db, $editor, 'academy_drive_preview');
+aca(str_contains($msg, 'معاينة') && str_contains($msg, 'لا يُحفظ'), 'preview from the dashboard: ' . $msg);
+$prev = academyJobList($db, 1, 0, 'import')[0];
+$prevItem = academyDriveImportItems($db, $prev['id'])[0];
+aca((int) $prev['counts']['failed'] === 0 && json_decode($prevItem['detail'], true)['importable'] === false && academyItem($db, 'lesson', 'FND-AQD-02') === null, 'incomplete lesson is reported as not importable; nothing saved');
+$_POST = ['lessons' => 'bad id'];
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_preview'), 'غير صالح');
+$_POST = ['job_id' => $prev['id']];
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'التأكيد');
+$_POST = ['job_id' => $prev['id'], 'academy_confirm' => 'yes', 'confirmation' => str_repeat('0', 64)];
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'أعد المعاينة');
+$_POST['confirmation'] = academyDriveAgentToken($db, $prev['actor'], academyJobGet($db, $prev['id']));
+$msg = academyAdminChange($db, $editor, 'academy_drive_commit');
+aca(str_contains($msg, 'كمسودات') && academyItem($db, 'lesson', 'FND-AQD-02')['status'] === 'draft' && academyItem($db, 'lesson', 'FND-AQD-02')['published_revision'] === null, 'commit writes a draft only: ' . $msg);
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'أعد المعاينة');
+// Pause / resume / step.
+$sj = academyDriveScanStart($db, 'DRIVEROOT0001', 'user:3');
+$_POST = ['job_id' => $sj];
+aca(str_contains(academyAdminChange($db, $editor, 'academy_job_pause'), 'مؤقتًا') && academyJobGet($db, $sj)['status'] === 'paused', 'pause');
+aca(academyDriveScanStep($db, $GLOBALS['academy_drive_client'], $sj)['status'] === 'paused', 'a paused job does not move');
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_job_pause'), 'ليست قيد التنفيذ');
+aca(str_contains(academyAdminChange($db, $editor, 'academy_job_resume'), 'اكتمل'), 'resume runs it');
+$p = academyJobProgress(academyJobGet($db, $sj));
+aca($p['percent'] === 100 && $p['done'] === $p['total'] && $p['unit'] === 'مجلد', 'progress ' . json_encode($p));
+$_POST = ['job_id' => 'job-1'];
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_job_step'), 'غير موجودة');
+$_POST = [];
+$err = academyErrorReport($db);
+aca($err['counts']['classification'] >= 1 && in_array('notes.txt', array_column($err['rows'], 'file'), true), 'stray file in the error report');
+$cards = academyDriveStatCards($db);
+aca($cards['planned'][1] === 360 && $cards['discovered'][1] === 1 && $cards['published'][1] === 0, 'stat cards ' . json_encode(array_map(fn($c) => $c[1], $cards)));
+$html = $render($owner, ['tab' => 'drive', 'job' => $prev['id']]);
+foreach (['الاستيراد من Google Drive', 'ناقص', 'مكتشف حديثًا', 'غير مطلوب', 'المخطط', '<progress', 'academy_errors=csv', 'تفاصيل', 'لا يُنشر شيء', 'غير مصنف'] as $needle) {
+    aca(str_contains($html, $needle), "drive tab shows {$needle}");
+}
+aca(!str_contains($html, 'academy_publish') && !str_contains($html, 'private_key'), 'no publish control or secret on the drive tab');
+$html = $render($editor, ['tab' => 'drive', 'state' => 'incomplete', 'category' => 'classification']);
+aca(str_contains($html, 'FND-AQD-02') && str_contains($html, 'notes.txt'), 'filtered views');
+$csv = academyErrorReportCsv($db, ['category' => 'classification']);
+aca(str_contains($csv, 'notes.txt'), 'CSV download content');
+unset($GLOBALS['academy_drive_client']);
 $index = file_get_contents(__DIR__ . '/../admin/index.php');
 aca(str_contains($index, "'academy' => 'الأكاديمية'") && str_contains($index, "academy-admin-view.php") && str_contains($index, "Invalid academy action"), 'index.php wires the section and guards its actions');
 aca(!str_contains(file_get_contents(__DIR__ . '/../admin/academy-admin.php'), 'agent'), 'dashboard code does not touch MCP');

@@ -58,7 +58,8 @@ function academyFeedSections(PDO $db): Generator
             foreach ($rows as $row) {
                 $body = academyRevisionBody($db, 'lesson', $row['id'], (int) $row['published_revision']);
                 if ($body === null) continue;
-                unset($body['sourceDocuments']);
+                // Internal: source ids, reviewer and recording notes, recording scripts.
+                unset($body['sourceDocuments'], $body['internal'], $body['scripts']);
                 $entry = ['revision' => (int) $row['published_revision'], 'lesson' => $body];
                 $media = academyMediaForLesson($db, (string) $row['id']);
                 if ($media !== []) $entry['media'] = $media;
@@ -70,7 +71,7 @@ function academyFeedSections(PDO $db): Generator
                     foreach ($ids->fetchAll(PDO::FETCH_ASSOC) as $published) {
                         $part = academyRevisionBody($db, $kind, $published['id'], (int) $published['published_revision']);
                         if ($part === null) continue;
-                        unset($part['sourceDocuments']);
+                        unset($part['sourceDocuments'], $part['delivery']); // delivery notes are for the app team, not learners
                         $entry[$field][] = ['revision' => (int) $published['published_revision']] + $part;
                     }
                 }
@@ -96,7 +97,7 @@ function academyFeedSections(PDO $db): Generator
     $exams = [];
     foreach ($db->query("SELECT id FROM academy_items WHERE kind = 'exam' AND published_revision IS NOT NULL ORDER BY id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $body = academyPublishedBody($db, 'exam', (string) $id);
-        if ($body !== null) $exams[$id] = array_diff_key($body, ['notes' => 1]);
+        if ($body !== null) $exams[$id] = array_diff_key($body, ['notes' => 1, 'sourceDocuments' => 1]);
     }
     yield [['catalog'], $catalog];
     yield [['exams'], $exams];
@@ -176,6 +177,9 @@ function academyExamBlueprint(PDO $db, string $examId): array
 function academyExamBuild(PDO $db, string $examId): array
 {
     $blueprint = academyExamBlueprint($db, $examId);
+    // A fixed form read from Drive is answered as written, not drawn from the pool; online delivery of fixed forms
+    // is not built yet, so such an exam is refused rather than replaced by a different set of questions.
+    if (isset($blueprint['fixedForm'])) throw new RuntimeException('This exam uses a fixed form that is not available online yet');
     $pool = academyExamPool($db, $examId);
     $rules = $blueprint['distribution'] ?? [['count' => $blueprint['questionCount']]];
     $chosen = [];

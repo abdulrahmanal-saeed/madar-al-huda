@@ -83,7 +83,10 @@ $names = array_column(academyDriveAgentTools(), 'name');
 adi($names === ['academy_drive_status', 'academy_drive_scan', 'academy_drive_job_step', 'academy_drive_job', 'academy_drive_job_control',
     'academy_drive_inventory', 'academy_drive_extract', 'academy_drive_import_preview', 'academy_drive_import_commit',
     'academy_media_status', 'academy_media_verify', 'academy_media_import_from_drive',
-    'academy_list_missing_content', 'academy_validate_relationships', 'academy_readiness_report'], 'tool names ' . implode(',', $names));
+    'academy_list_missing_content', 'academy_validate_relationships', 'academy_drive_reclassify', 'academy_grant_status', 'academy_media_variants',
+    'academy_media_select_active', 'academy_subtitles_status', 'academy_images_status', 'academy_error_report', 'academy_bulk_import_preview',
+    'academy_bulk_import_commit', 'academy_complete_missing', 'academy_exams_status', 'academy_exam_extract', 'academy_exam_import',
+    'academy_readiness_report'], 'tool names ' . implode(',', $names));
 adi(!preg_grep('/publish|approve|withdraw|delete/', $names), 'no publish/approve/delete tool');
 foreach (academyDriveAgentTools() as $t) adi($t['inputSchema']['additionalProperties'] === false && isset($t['annotations']['readOnlyHint']), $t['name'] . ' closed schema + annotation');
 adi(in_array('academy_drive_scan', array_column(agentTools(), 'name'), true), 'registered with the MCP server');
@@ -111,7 +114,9 @@ adi($call('academy_drive_inventory', ['prefix' => 'INT-'])['total'] === 6, 'inve
 // extract: reads, saves nothing.
 $before = academyCounts($db);
 $x = $call('academy_drive_extract', ['lessonId' => 'FND-AQD-01']);
-adi($x['saved'] === false && $x['importable'] === true && $x['parts']['quiz']['questions'] === 1 && $x['parts']['article_ar']['blocks'] >= 1 && $x['problems'] === [], 'extract ' . json_encode($x));
+adi($x['saved'] === false && $x['importable'] === true && $x['components']['quiz']['questions'] === 1 && $x['components']['article_ar']['blocks'] >= 1 && $x['problems'] === [], 'extract ' . json_encode($x));
+adi($x['components']['evidence']['entries'] === 1 && $x['components']['evidence']['ids'] === ['FND-AQD-01-E01'], 'evidence entries are counted, not the keys of the evidence object');
+adi($x['components']['flashcards']['cards'] === 1 && $x['components']['review']['state'] === 'missing' && $x['components']['review']['required'] === false, 'optional lesson card reported as missing');
 adi(academyCounts($db) === $before, 'extract saved nothing');
 adaReject(fn() => $call('academy_drive_extract', ['lessonId' => 'FND-AQD-77']), 'No documents');
 
@@ -240,6 +245,22 @@ try { academyGrantRevoke($db, $owner, $grant); adi(false, 'double revoke'); } ca
 try { $db->exec("UPDATE academy_grant_log SET detail = 'x'"); adi(false, 'log editable'); } catch (PDOException) {}
 try { $db->exec('DELETE FROM academy_grant_log'); adi(false, 'log deletable'); } catch (PDOException) {}
 adi(academyItem($db, 'lesson', 'FND-AQD-01')['published_revision'] === null, 'nothing was published by any path');
+
+
+// Bulk preview by level (chunked) and grant-only bulk commit; complete_missing previews only.
+$bp = $call('academy_bulk_import_preview', ['level' => 'FND', 'mode' => 'all']);
+adi($bp['saved'] === false && $bp['totalLessons'] === 2 && $bp['chunks'] === 1 && $bp['lessons'] === ['FND-AQD-01', 'FND-AQD-02'], 'bulk preview chunk ' . json_encode(array_diff_key($bp, ['job' => 1])));
+$bj = $bp['job'];
+for ($i = 0; $i < 20 && $bj['status'] === 'running'; $i++) $bj = $call('academy_drive_job_step', ['jobId' => $bj['id']])['job'];
+adi($bj['status'] === 'done' && is_string($bj['confirmation']), 'bulk preview finished');
+adaReject(fn() => $call('academy_bulk_import_commit', ['previewJob' => $bj['id'], 'confirmation' => $bj['confirmation'], 'ownerConfirmed' => true]), 'Unexpected or missing');
+$bulkGrant = academyGrantCreate($db, $owner, ['levels' => ['FND'], 'allowUpdate' => true] + $gin);
+$bc = $call('academy_bulk_import_commit', ['previewJob' => $bj['id'], 'confirmation' => $bj['confirmation'], 'grantId' => $bulkGrant]);
+adi($bc['saved'] === true && $bc['published'] === false, 'bulk commit under a grant');
+adi($call('academy_bulk_import_preview', ['level' => 'FND', 'chunk' => 3])['note'] !== '', 'chunk past the end or nothing changed');
+$cm = $call('academy_complete_missing', ['level' => 'FND']);
+adi($cm['saved'] === false && $cm['published'] === false, 'complete_missing only previews');
+adi(academyItem($db, 'lesson', 'FND-AQD-01')['published_revision'] === null, 'bulk paths published nothing');
 
 // Unconfigured Drive: clear message, nothing written.
 unset($GLOBALS['academy_drive_client']);

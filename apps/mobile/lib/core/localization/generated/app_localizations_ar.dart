@@ -3188,6 +3188,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get academyActivityDone => 'مكتمل';
 
   @override
+  String get academyMediaSubtitles => 'ترجمة نصية';
+
+  @override
+  String get academyActivityDragHint =>
+      'اسحب كل عنصر إلى مجموعته، أو اختر مجموعته من القائمة تحته.';
+
+  @override
+  String get academyActivityOrderHint =>
+      'اسحب العناصر لترتيبها، أو حرّكها بزر السهم.';
+
+  @override
+  String get academyActivityMoveUp => 'تحريك لأعلى';
+
+  @override
+  String get academyActivityRetry => 'حاول مرة أخرى';
+
+  @override
+  String get academyActivityYourAnswer => 'إجابتك';
+
+  @override
+  String get academyActivityReflectionPrivate =>
+      'يبقى هذا على هذه الشاشة فقط: لا يُحفظ ولا يُرسل إلى أي مكان.';
+
+  @override
   String get academyReviewTile => 'المراجعة اليومية';
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +49,7 @@ class LearningFiles {
       });
     }
     if (RegExp(
-      r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4)$',
+      r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4|vtt)$',
     ).hasMatch(media.fileName)) {
       // Academy lesson media: served only while its lesson is published.
       return Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
@@ -136,14 +137,31 @@ class LearningFiles {
     }
   }
 
+  /// A small text file (subtitles): the saved copy when there is one,
+  /// otherwise read from the server without saving it.
+  Future<String> readText(LessonMedia media) async {
+    final copy = await saved(media);
+    if (copy != null) return copy.readAsString();
+    final uri = source(media);
+    if (uri == null) throw StateError('No learning media source');
+    final bytes = <int>[];
+    await for (final chunk in await _openMedia(uri, media)) {
+      bytes.addAll(chunk);
+      if (bytes.length > media.bytes) {
+        throw const FormatException('Text exceeds catalog size');
+      }
+    }
+    return utf8.decode(bytes);
+  }
+
   Future<Stream<List<int>>> _openMedia(Uri uri, LessonMedia media) async {
     final request = http.Request('GET', uri)
       ..followRedirects = false
-      ..headers['Accept'] = media.format.mimeType;
+      ..headers['Accept'] = media.mimeType;
     final response = await _client.send(request).timeout(_timeout);
     final mime = response.headers['content-type']?.split(';').first.trim();
     if (response.statusCode != 200 ||
-        (mime != media.format.mimeType && mime != 'application/octet-stream') ||
+        (mime != media.mimeType && mime != 'application/octet-stream') ||
         (response.contentLength != null &&
             response.contentLength != media.bytes)) {
       await response.stream.listen(null).cancel();

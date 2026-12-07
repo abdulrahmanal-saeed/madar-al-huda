@@ -82,6 +82,34 @@ void main() {
       expect(_catalog(const []).lessons['FND-AQD-01']!.media, isEmpty);
     });
 
+    test('subtitles are read as their own kind and fetched as text', () async {
+      final lesson = _catalog([
+        {'id': 'FND-AQD-01-EN.vtt', 'type': 'subtitle', 'bytes': 30},
+        {'id': 'FND-AQD-01-AR.vtt', 'type': 'video', 'bytes': 30},
+      ]).lessons['FND-AQD-01']!;
+      final sub = lesson.media.single;
+      expect((sub.isSubtitle, sub.isVideo, sub.language), (true, false, 'en'));
+      const text = 'WEBVTT\n\n00:00.000 --> 00:01.000\nhi\n';
+      final files = LearningFiles(
+        () async => Directory.systemTemp.createTemp('vtt'),
+        MockClient((request) async {
+          expect(request.url.queryParameters['id'], 'FND-AQD-01-EN.vtt');
+          return http.Response(
+            text,
+            200,
+            headers: {'content-type': 'text/vtt; charset=utf-8'},
+          );
+        }),
+      );
+      const media = LessonMedia(
+        'FND-AQD-01-EN.vtt',
+        text.length,
+        LessonFormat.video,
+      );
+      expect(media.mimeType, 'text/vtt');
+      expect(await files.readText(media), text);
+    });
+
     test('academy slots resolve to the published-media endpoint only', () {
       final files = LearningFiles(
         () async => Directory.systemTemp,
