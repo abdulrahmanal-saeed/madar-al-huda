@@ -46,6 +46,40 @@ def quiz_doc(lid="FND-AQD-01"):
     )
 
 
+def words_quiz_doc(lid="INT-AQD-01"):
+    n = "NORMAL_TEXT"
+    return doc(
+        ("TITLE", "اختبار الدرس | Quiz"), (n, f"{lid}-QUIZ • بعد الملخص"),
+        (n, "نقطة للسؤال، نجاح 1/2، لا خصم."),
+        ("HEADING_1", f"{lid}-Q01 | O1 | مباشر • attribution"),
+        (n, "سؤال؟"), (n, "Question?"),
+        (n, "ALPHA — الأول — First"), (n, "BETA — الثاني — Second"),
+        (n, "المفتاح / key: BETA. لأن ذلك. Because of that."),
+        (n, "عند الخطأ / retry: أعد. Retry."),
+        (n, "الدليل والموضع / source locator: E01/E02 — موضع"),
+        ("HEADING_1", f"{lid}-Q02 | O2 | فهم • scope"),
+        (n, "سؤال ثان؟"), (n, "Second?"),
+        (n, "ONE — واحد — One"), (n, "TWO — اثنان — Two"),
+        (n, "المفتاح / key: THREE. خطأ. Wrong."),
+    )
+
+
+def short_quiz_doc(lid="ADV-AQD-01"):
+    n = "NORMAL_TEXT"
+    return doc(
+        ("TITLE", "اختبار | Quiz"), (n, f"{lid}-QUIZ • v0.1 • أسئلة • كل معرف Q يبدأ بـ {lid}-"),
+        (n, "النقطة للصحيح. 1 من 2 تحقق حد 50%."),
+        ("HEADING_1", "Q01 • OBJ1 • فهم | Terminology • E05/S05"),
+        (n, "سؤال؟ Question?"),
+        (n, "loc • أين؟ Where?"), (n, "mean • ماذا؟ What?"),
+        (n, "المفتاح mean. صواب: لأن. عند الخطأ: أعد. Correct: because. Recheck: again."),
+        ("HEADING_1", "Q02 • OBJ2 • تحليل | Text • E01/S01"),
+        (n, "سؤال ثان؟ Second?"),
+        (n, "a • أول First"), (n, "b • ثان Second"),
+        (n, "المفتاح b. صواب: نعم. Correct: yes."),
+    )
+
+
 TRACKER = """\
 فهرس الدروس
 FND-AQD-01 • عنوان أول
@@ -193,6 +227,37 @@ class Extract(unittest.TestCase):
             self.assertEqual([p["items"] for p in report["packages"]], [100, 20])
         finally:
             shutil.rmtree(work)
+
+
+class WordsQuiz(unittest.TestCase):
+    def test_reads_word_coded_options_without_renaming(self):
+        quiz, qs, problems = x.parse_quiz(x.doc_lines(words_quiz_doc()), "INT-AQD-01")
+        self.assertEqual([q["id"] for q in qs], ["INT-AQD-01-Q01", "INT-AQD-01-Q02"])
+        self.assertEqual(qs[0]["answer"], "BETA")
+        self.assertEqual([o["id"] for o in qs[0]["options"]], ["ALPHA", "BETA"])
+        self.assertEqual(qs[0]["evidence"], ["INT-AQD-01-E01", "INT-AQD-01-E02"])
+        self.assertEqual(qs[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(quiz["passMark"], 1)
+
+    def test_short_id_layout(self):
+        quiz, qs, problems = x.parse_quiz(x.doc_lines(short_quiz_doc()), "ADV-AQD-01")
+        self.assertEqual([q["id"] for q in qs], ["ADV-AQD-01-Q01", "ADV-AQD-01-Q02"])
+        self.assertEqual([o["id"] for o in qs[0]["options"]], ["loc", "mean"])
+        self.assertEqual(qs[0]["answer"], "mean")
+        self.assertEqual(qs[0]["objective"], "OBJ1")
+        self.assertEqual(qs[0]["sourceCodes"], ["E05", "S05"])
+        self.assertIn("incorrect", qs[0]["feedback"])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(problems, [])
+
+    def test_key_outside_options_is_reported(self):
+        _, _, problems = x.parse_quiz(x.doc_lines(words_quiz_doc()), "INT-AQD-01")
+        self.assertTrue(any("THREE" in p for p in problems))
+
+    def test_empty_quiz_is_a_problem(self):
+        _, qs, problems = x.parse_quiz(x.doc_lines(doc(("NORMAL_TEXT", "nothing"))), "INT-AQD-01")
+        self.assertEqual(qs, [])
+        self.assertTrue(any("no questions" in p for p in problems))
 
 
 if __name__ == "__main__":

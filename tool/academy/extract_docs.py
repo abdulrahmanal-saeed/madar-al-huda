@@ -197,8 +197,91 @@ def parse_flashcards(lines, lesson_id):
     return out, problems
 
 
+OPT_WORD = re.compile(r"^([A-Z][A-Z0-9_]+)\s+—\s+(.+?)\s+—\s+(.+)$")
+KEY_WORD = re.compile(r"^المفتاح\s*/\s*key:\s*([A-Z][A-Z0-9_]+)\.?\s*(.*)$")
+RETRY_WORD = re.compile(r"^عند الخطأ\s*/\s*retry:\s*(.*)$")
+LOCATOR_WORD = re.compile(r"^الدليل والموضع\s*/\s*source locator:\s*(.*)$")
+PASS_SLASH = re.compile(r"(?:نجاح|threshold)\D{0,12}([\d٠-٩]+)\s*/\s*([\d٠-٩]+)")
+PASS_MIN = re.compile(r"([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*تحقق")
+OPT_SHORT = re.compile(r"^([a-z][a-z0-9_]*)\s+•\s+(.+)$")
+KEY_SHORT = re.compile(r"^المفتاح\s+([a-z][a-z0-9_]*)\.\s*(.*)$")
+
+
+def parse_quiz_words(lines, lesson_id):
+    """Layout B (Intermediate/Advanced): `ID-Qnn | O1 | kind • skill`, options `CODE — ar — en`,
+    `المفتاح / key: CODE. ar. en`, `عند الخطأ / retry:`, `الدليل والموضع / source locator:`.
+    Option ids are the words as written; they are never renamed."""
+    questions, problems, cur = [], [], None
+    pass_mark = total = None
+    head_re = re.compile(rf"^(?:{re.escape(lesson_id)}-)?(Q\d{{2}})\s*[|•]\s*(O(?:BJ)?\d+)\s*[|•]\s*(.*)$")
+    for style, text in lines:
+        m = PASS_SLASH.search(text) or PASS_MIN.search(text)
+        if m and pass_mark is None and cur is None:
+            pass_mark, total = int(m.group(1).translate(DIGITS)), int(m.group(2).translate(DIGITS))
+        head = head_re.match(text)
+        if head:
+            parts = [p.strip() for p in head.group(3).split(" • ")]
+            sources = []
+            if parts and re.fullmatch(r"(?:[ES]\d{2}/?)+", parts[-1]):
+                sources = parts.pop().split("/")
+            cur = {"id": f"{lesson_id}-{head.group(1)}", "objective": head.group(2), "options": [], "feedback": {},
+                   "sourceCodes": sources,
+                   "evidence": [], "layout": "words", "type": "multiple_choice",
+                   "skill": _local_text(" | ".join(parts)) if parts else {"ar": "", "en": ""}}
+            questions.append(cur)
+            continue
+        if cur is None:
+            continue
+        opt, key = OPT_WORD.match(text), KEY_WORD.match(text) or KEY_SHORT.match(text)
+        retry, loc = RETRY_WORD.match(text), LOCATOR_WORD.match(text)
+        short = OPT_SHORT.match(text) if not opt and "answer" not in cur else None
+        if short:
+            ar, en = split_bilingual(short.group(2))
+            cur["options"].append({"id": short.group(1), "text": {"ar": ar, "en": en}})
+        elif opt:
+            cur["options"].append({"id": opt.group(1), "text": {"ar": opt.group(2).strip(), "en": opt.group(3).strip()}})
+        elif key:
+            cur["answer"] = key.group(1)
+            ar, en = split_bilingual(key.group(2))
+            cur["feedback"]["correct"] = {"ar": ar, "en": en}
+            if "عند الخطأ:" in ar:  # one-line form: correct and retry feedback in the same paragraph
+                a1, a2 = ar.split("عند الخطأ:", 1)
+                e1, _, e2 = en.partition("Recheck")
+                cur["feedback"] = {"correct": {"ar": a1.strip(), "en": e1.strip()},
+                                   "incorrect": {"ar": a2.strip(), "en": ("Recheck" + e2).strip() if e2 else ""}}
+        elif retry:
+            ar, en = split_bilingual(retry.group(1))
+            cur["feedback"]["incorrect"] = {"ar": ar, "en": en}
+        elif loc:
+            cur["evidence"] = [f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", loc.group(1))]
+            cur["locator"] = loc.group(1).strip()
+        elif "prompt" not in cur:
+            cur["prompt"] = {"ar": text, "en": ""}
+        elif not cur["prompt"]["en"] and not cur["options"]:
+            cur["prompt"]["en"] = text
+    for q in questions:
+        for needed in ("prompt", "answer"):
+            if needed not in q:
+                problems.append(f"{q['id']}: no {needed} found")
+        if len(q["options"]) < 2:
+            problems.append(f"{q['id']}: fewer than two options read")
+        elif "answer" in q and q["answer"] not in [o["id"] for o in q["options"]]:
+            problems.append(f"{q['id']}: key {q['answer']} is not one of its options")
+    if total is not None and total != len(questions):
+        problems.append(f"the quiz header declares {total} questions but {len(questions)} were read")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions],
+            "questionCount": len(questions)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    else:
+        problems.append("pass mark not found in the quiz header")
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
-    """(quiz item body, [question bodies], [problems])."""
+    """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    if any(re.match(rf"^(?:{re.escape(lesson_id)}-)?Q\d{{2}}\s*[|•]\s*O(?:BJ)?\d+\b", t) for _, t in lines):
+        return parse_quiz_words(lines, lesson_id)
     questions, problems = [], []
     cur = None
     stop = False
@@ -252,6 +335,8 @@ def parse_quiz(lines, lesson_id):
         elif "prompt" not in cur:
             ar, en = split_bilingual(text)
             cur["prompt"] = {"ar": ar, "en": en}
+    if not questions:
+        problems.append("no questions were recognised in the quiz document")
     for q in questions:
         for needed in ("prompt", "answer"):
             if needed not in q:
