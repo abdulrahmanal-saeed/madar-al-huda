@@ -647,5 +647,56 @@ class ProseLessonCardRegression(unittest.TestCase):
         self.assertTrue(x.parse_review_log(rows[:-1], l)[1])
 
 
+class CompactMatchingRegression(unittest.TestCase):
+    def test_compact_matching(self):
+        l = "FND-AQD-05"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "مطابقة | Matching"), (n, l + "-A01 • O2 • matching • 3 دقائق / minutes"),
+                (n, "صل. / Match."), (n, "L1 — عبارة / Statement"), (n, "S1 — دليل / Passage"),
+                (n, "المفتاح | Key • L1–S1 (E03)."), (n, "التغذية الراجعة / Feedback"),
+                (n, "L1 ✓ صحيح. / Correct. ↺ راجع. / Retry."), (n, "الإتمام بالمطابقة. / Complete by matching.")]
+        act, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual(act["key"], {"L1": ["S1"]})
+        self.assertEqual(act["itemEvidence"], {"L1": [l + "-E03"]})
+        self.assertEqual(act["feedback"]["L1"]["incorrect"]["en"], "Retry.")
+        self.assertTrue(x.parse_activity(rows[:5] + rows[6:], l)[2])
+
+    def test_study_cards(self):
+        l = "FND-AQD-06"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "بطاقات | Cards"), (n, l + "-A01 • بطاقات تعليمية / Study cards • O1 • 3–5 min"),
+                (n, "راجع. / Study."), (n, "الوجوه / Fronts"), (n, "ONE أول / First"),
+                (n, "الأظهر / Backs"), (n, "TWO ثان / Second"), (n, "مفتاح التقليب والتغذية الراجعة / Flip to check"),
+                (n, "ONE أول / First — TWO ثان / Second • E02 • دليل / Reference"),
+                (n, "صحيح: اقرأ. / Correct: read."), (n, "الإتمام بالمراجعة. / Complete by reviewing.")]
+        act, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertEqual(act["type"], "study_cards")
+        self.assertEqual(act["key"], {"ONE": ["TWO"]})
+        self.assertEqual(act["feedback"]["ONE"]["correct"]["en"], "Reference")
+        rows[8] = (n, "ONE آخر / Different — TWO ثان / Second • E02 • دليل / Reference")
+        self.assertTrue(x.parse_activity(rows, l)[2])
+
+    def test_outcome_cards_and_reference(self):
+        n = "NORMAL_TEXT"
+        l = "FND-AQD-05"
+        rows = [("TITLE", "بطاقة"), (n, "التأسيس • العقيدة • الدرس الخامس | Foundation • Creed • Lesson 5"),
+                (n, "عنوان | Title • v1.0 • مسودة"), (n, "يتعلم الطالب مفهومًا. / Learners explain a concept."),
+                (n, "O1 هدف / Outcome"), (n, "للمراجعة السابقة: FND-AQD-02."), (n, "خريطة 03: نص."),
+                (n, "Editorial checks completed.")]
+        card, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(card["trackOrder"], 5)
+        self.assertEqual(card["indicators"]["en"], "O1 Outcome")
+        self.assertEqual(card["prerequisites"], ["FND-AQD-02"])
+        self.assertTrue(x.parse_review_log(rows[:4] + rows[5:], l)[1])
+        l = "FND-AQD-06"
+        cards, problems = x.parse_flashcards([(n, l + "-R01 • O1 • E01"), (n, "سؤال؟ / Question?"),
+                                              (n, "جواب. / Answer. مرجع / Reference.")], l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["back"], {"ar": "جواب. مرجع", "en": "Answer. Reference."})
+
+
 if __name__ == "__main__":
     unittest.main()
