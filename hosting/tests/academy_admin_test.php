@@ -161,11 +161,10 @@ acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_preview'), '�
 $_POST = ['job_id' => $prev['id']];
 acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'التأكيد');
 $_POST = ['job_id' => $prev['id'], 'academy_confirm' => 'yes', 'confirmation' => str_repeat('0', 64)];
-acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'أعد المعاينة');
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'دروس ناقصة');
 $_POST['confirmation'] = academyDriveAgentToken($db, $prev['actor'], academyJobGet($db, $prev['id']));
-$msg = academyAdminChange($db, $editor, 'academy_drive_commit');
-aca(str_contains($msg, 'كمسودات') && academyItem($db, 'lesson', 'FND-AQD-02')['status'] === 'draft' && academyItem($db, 'lesson', 'FND-AQD-02')['published_revision'] === null, 'commit writes a draft only: ' . $msg);
-acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'أعد المعاينة');
+acaRejects(fn() => academyAdminChange($db, $editor, 'academy_drive_commit'), 'دروس ناقصة');
+aca(academyItem($db, 'lesson', 'FND-AQD-02') === null, 'even a valid token cannot save an incomplete lesson');
 // Pause / resume / step.
 $sj = academyDriveScanStart($db, 'DRIVEROOT0001', 'user:3');
 $_POST = ['job_id' => $sj];
