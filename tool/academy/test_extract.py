@@ -527,36 +527,6 @@ class ProductionLayouts2026(unittest.TestCase):
         self.assertEqual(len(self.case("review log empty")["expected"]["problems"]), 5)
 
 
-class SplitLayoutRegression(unittest.TestCase):
-    def test_split_question_heading(self):
-        l = "FND-AQD-02"
-        n = "NORMAL_TEXT"
-        rows = [("HEADING_2", l + "-Q01 • موضوع / Topic"),
-                (n, "multiple_choice • فهم / comprehension • eligible_for: lesson_quiz"),
-                (n, "سؤال؟"), (n, "Question?"),
-                (n, "O01 • أ / A"), (n, "O02 • ب / B"),
-                (n, "المفتاح O01. الصواب / Correct: نعم / Yes"),
-                (n, "تصحيح الخطأ / Try again: أعد / Retry"),
-                ("HEADING_2", "التصحيح | Scoring"), (n, "النجاح ١ من ١")]
-        quiz, questions, problems = x.parse_quiz(rows, l)
-        self.assertEqual(problems, [])
-        self.assertEqual(quiz["passMark"], 1)
-        self.assertEqual(questions[0]["type"], "multiple_choice")
-        self.assertEqual(questions[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
-        self.assertEqual(questions[0]["feedback"]["correct"], {"ar": "نعم", "en": "Yes"})
-
-    def test_unlabeled_card_sides(self):
-        l = "FND-AQD-03"
-        cards, problems = x.parse_flashcards([
-            ("HEADING_2", l + "-R01 • عنوان | Title"),
-            ("NORMAL_TEXT", "سؤال؟ / Question?"),
-            ("NORMAL_TEXT", "جواب / Answer • " + l + "-E01"),
-            ("NORMAL_TEXT", "اعرض السؤال قبل الجواب. / Reveal the answer.")], l)
-        self.assertEqual(problems, [])
-        self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
-        self.assertEqual(cards[0]["evidence"], [l + "-E01"])
-
-
 class CompactQuizRegression(unittest.TestCase):
     def test_letter_ids_and_inline_feedback(self):
         l = "FND-AQD-04"
@@ -587,6 +557,36 @@ class CompactQuizRegression(unittest.TestCase):
             self.assertEqual(qs[0]["options"][1]["text"]["en"], "Two")
             self.assertEqual(quiz["questionCount"], 1)
             self.assertTrue(x.parse_quiz(rows[:-1], l)[2])
+
+
+class SplitLayoutRegression(unittest.TestCase):
+    def test_split_question_heading(self):
+        l = "FND-AQD-02"
+        n = "NORMAL_TEXT"
+        rows = [("HEADING_2", l + "-Q01 • موضوع / Topic"),
+                (n, "multiple_choice • فهم / comprehension • eligible_for: lesson_quiz"),
+                (n, "سؤال؟"), (n, "Question?"),
+                (n, "O01 • أ / A"), (n, "O02 • ب / B"),
+                (n, "المفتاح O01. الصواب / Correct: نعم / Yes"),
+                (n, "تصحيح الخطأ / Try again: أعد / Retry"),
+                ("HEADING_2", "التصحيح | Scoring"), (n, "النجاح ١ من ١")]
+        quiz, questions, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(questions[0]["type"], "multiple_choice")
+        self.assertEqual(questions[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(questions[0]["feedback"]["correct"], {"ar": "نعم", "en": "Yes"})
+
+    def test_unlabeled_card_sides(self):
+        l = "FND-AQD-03"
+        cards, problems = x.parse_flashcards([
+            ("HEADING_2", l + "-R01 • عنوان | Title"),
+            ("NORMAL_TEXT", "سؤال؟ / Question?"),
+            ("NORMAL_TEXT", "جواب / Answer • " + l + "-E01"),
+            ("NORMAL_TEXT", "اعرض السؤال قبل الجواب. / Reveal the answer.")], l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(cards[0]["evidence"], [l + "-E01"])
 
 
 if __name__ == "__main__":
