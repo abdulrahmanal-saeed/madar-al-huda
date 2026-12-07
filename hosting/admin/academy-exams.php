@@ -151,7 +151,8 @@ function academyParseExamForm(string $examId, array $arLines, array $enLines, ar
 
 function axHasArabic(string $text): bool
 {
-    return preg_match('/\p{Arabic}/u', $text) === 1;
+    // The honorific U+FDFA is used in otherwise English sentences; it is not evidence that the sentence is Arabic.
+    return preg_match('/\p{Arabic}/u', str_replace('ﷺ', '', $text)) === 1;
 }
 
 /** {'ar','en'}: "عربي / English", or "عربي. English" (the first Latin sentence after Arabic). */
