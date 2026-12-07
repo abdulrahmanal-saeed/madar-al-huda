@@ -65,11 +65,9 @@ class HadithDayCard extends ConsumerWidget {
           Card(
             key: const Key('hadith-day'),
             margin: const EdgeInsets.only(top: AppSpacing.md),
-            color: theme.colorScheme.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.xlAll,
-              side: BorderSide(color: theme.colorScheme.outlineVariant),
-            ),
+            elevation: 0,
+            color: theme.colorScheme.primaryContainer,
+            shape: const RoundedRectangleBorder(borderRadius: AppRadii.xlAll),
             child: InkWell(
               onTap: () => _push(
                 context,
@@ -86,14 +84,18 @@ class HadithDayCard extends ConsumerWidget {
                     Row(
                       children: [
                         Icon(
-                          Icons.format_quote_rounded,
-                          color: theme.colorScheme.primary,
+                          Icons.auto_awesome,
+                          size: 16,
+                          color: theme.colorScheme.secondary,
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: AppSpacing.xs),
                         Expanded(
                           child: Text(
                             l10n.hadithOfTheDay,
-                            style: theme.textTheme.titleSmall,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.secondary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],

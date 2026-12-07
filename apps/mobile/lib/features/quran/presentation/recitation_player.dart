@@ -291,178 +291,190 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
           '${number(seconds % 60).padLeft(2, number(0))}';
     }
 
-    return Material(
-      color: scheme.surfaceContainer,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.sm,
-          AppSpacing.sm,
-          AppSpacing.sm,
-          AppSpacing.sm,
+    // A floating card under the page.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        elevation: 3,
+        shadowColor: scheme.shadow.withValues(alpha: .25),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .3)),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (resume != null && resumeSurah != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: FilledButton.tonalIcon(
-                  key: const Key('recitation-resume'),
-                  onPressed: busy
-                      ? null
-                      : () => playRecitation(
-                          context,
-                          ref,
-                          edition: widget.edition,
-                          surah: resumeSurah,
-                          reader: selected,
-                          resumeAt: Duration(milliseconds: resume.ms),
-                          resumeAyah: resume.ayah,
-                        ),
-                  icon: const Icon(Icons.replay_rounded),
-                  label: Text(
-                    resume.ayah != null
-                        ? l10n.recitationResumeVerse(
-                            resumeSurah.name(language),
-                            number(resume.ayah),
-                          )
-                        : l10n.recitationResumeTime(
-                            resumeSurah.name(language),
-                            clock(resume.ms),
-                          ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    key: const Key('reciter-picker'),
-                    borderRadius: AppRadii.lgAll,
-                    onTap: busy ? null : () => _pickReciter(selected),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xs),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: scheme.primaryContainer,
-                            foregroundColor: scheme.onPrimaryContainer,
-                            child: const Icon(Icons.record_voice_over_outlined),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  selected.name(language),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        widget.surah.name(language),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ),
-                                    if (saved) ...[
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Icon(
-                                        Icons.offline_pin,
-                                        size: 14,
-                                        color: scheme.primary,
-                                        semanticLabel:
-                                            l10n.recitationPlayOffline,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.unfold_more,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (downloadProgress != null)
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(
-                        value: downloadProgress.progress,
-                        semanticsLabel: l10n.recitationDownloading,
-                        strokeWidth: 2,
-                      ),
-                    ),
-                  )
-                else if (selected.hasOfflineAudio && phoneOnlyFeatures)
-                  IconButton(
-                    tooltip: saved
-                        ? l10n.recitationRemoveDownload
-                        : l10n.recitationDownload,
-                    onPressed: batch || download != null || busy
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (resume != null && resumeSurah != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: FilledButton.tonalIcon(
+                    key: const Key('recitation-resume'),
+                    onPressed: busy
                         ? null
-                        : saved
-                        ? () => _removeDownload(
+                        : () => playRecitation(
                             context,
                             ref,
-                            selected,
-                            widget.surah.id,
-                          )
-                        : () => _download(selected),
-                    icon: Icon(
-                      saved ? Icons.download_done : Icons.download_outlined,
+                            edition: widget.edition,
+                            surah: resumeSurah,
+                            reader: selected,
+                            resumeAt: Duration(milliseconds: resume.ms),
+                            resumeAyah: resume.ayah,
+                          ),
+                    icon: const Icon(Icons.replay_rounded),
+                    label: Text(
+                      resume.ayah != null
+                          ? l10n.recitationResumeVerse(
+                              resumeSurah.name(language),
+                              number(resume.ayah),
+                            )
+                          : l10n.recitationResumeTime(
+                              resumeSurah.name(language),
+                              clock(resume.ms),
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                const SizedBox(width: AppSpacing.xs),
-                IconButton.filled(
-                  key: const Key('recitation-play'),
-                  tooltip: saved
-                      ? l10n.recitationPlayOffline
-                      : l10n.readerListenChapter,
-                  iconSize: 30,
-                  onPressed: busy
-                      ? null
-                      : () => playRecitation(
-                          context,
-                          ref,
-                          edition: widget.edition,
-                          surah: widget.surah,
-                          reader: selected,
-                        ),
-                  icon: loading
-                      ? SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: scheme.onPrimary,
-                          ),
-                        )
-                      : const Icon(Icons.play_arrow_rounded),
                 ),
-              ],
-            ),
-          ],
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      key: const Key('reciter-picker'),
+                      borderRadius: AppRadii.lgAll,
+                      onTap: busy ? null : () => _pickReciter(selected),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xs),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 20,
+                              backgroundColor: scheme.primaryContainer,
+                              foregroundColor: scheme.onPrimaryContainer,
+                              child: const Icon(
+                                Icons.record_voice_over_outlined,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    selected.name(language),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall,
+                                  ),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          widget.surah.name(language),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ),
+                                      if (saved) ...[
+                                        const SizedBox(width: AppSpacing.xs),
+                                        Icon(
+                                          Icons.offline_pin,
+                                          size: 14,
+                                          color: scheme.primary,
+                                          semanticLabel:
+                                              l10n.recitationPlayOffline,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.unfold_more,
+                              size: 20,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (downloadProgress != null)
+                    Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          value: downloadProgress.progress,
+                          semanticsLabel: l10n.recitationDownloading,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    )
+                  else if (selected.hasOfflineAudio && phoneOnlyFeatures)
+                    IconButton(
+                      tooltip: saved
+                          ? l10n.recitationRemoveDownload
+                          : l10n.recitationDownload,
+                      onPressed: batch || download != null || busy
+                          ? null
+                          : saved
+                          ? () => _removeDownload(
+                              context,
+                              ref,
+                              selected,
+                              widget.surah.id,
+                            )
+                          : () => _download(selected),
+                      icon: Icon(
+                        saved ? Icons.download_done : Icons.download_outlined,
+                      ),
+                    ),
+                  const SizedBox(width: AppSpacing.xs),
+                  IconButton.filled(
+                    key: const Key('recitation-play'),
+                    tooltip: saved
+                        ? l10n.recitationPlayOffline
+                        : l10n.readerListenChapter,
+                    iconSize: 30,
+                    onPressed: busy
+                        ? null
+                        : () => playRecitation(
+                            context,
+                            ref,
+                            edition: widget.edition,
+                            surah: widget.surah,
+                            reader: selected,
+                          ),
+                    icon: loading
+                        ? SizedBox.square(
+                            dimension: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.onPrimary,
+                            ),
+                          )
+                        : const Icon(Icons.play_arrow_rounded),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

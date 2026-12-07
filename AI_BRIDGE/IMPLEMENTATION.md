@@ -483,4 +483,5 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Shared surfaces in `apps/mobile/lib/core/widgets/madar_surfaces.dart` (night hero, tinted badges, cards, bars, section titles), coloured from the active theme so every brand palette and dark mode apply.
 - Home: next-prayer hero with the day's five prayers (or a location prompt), «continue where you left off» row (Mushaf, current Academy lesson, radio), restyled tools grid. Prayer times: same hero, day stepper, one timetable card with the next prayer highlighted. Adhkar: «now» hero with progress, section grid with progress bars, tasbih card. Tasbih: today / all-time counts. Library: search field, radio banner, new tiles. Search: pill field, result filters, grouped result cards. Settings: statistics card, icons, quieter group headers.
 - No new route, feed, permission or content; no religious text added or changed. New strings in AR and EN.
-- Not done: Mushaf reader and hadith screens keep their current look; no device or TalkBack check.
+- Hadith: pill tabs and search field, the hadith of the day above the topics, topic cards with badges. Mushaf: centred surah title with a direct reading-settings button, recitation player as a floating card; page rendering and reading modes unchanged.
+- Not done: no device or TalkBack check; dark mode not captured.

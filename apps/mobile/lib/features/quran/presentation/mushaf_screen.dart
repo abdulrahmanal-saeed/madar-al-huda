@@ -582,6 +582,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             ? null
             : AppBar(
                 automaticallyImplyLeading: false,
+                centerTitle: true,
                 titleSpacing: AppSpacing.lg,
                 // Only the surah and the page in the bar; everything else is
                 // in the menu, so the page itself has the room.
@@ -594,7 +595,6 @@ class _ReaderState extends ConsumerState<_Reader> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -604,7 +604,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                                   surah.name(language),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleLarge,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.merge(
+                                        AppTheme.headingStyle(FontWeight.w700),
+                                      ),
                                 ),
                               ),
                               const Icon(Icons.expand_more, size: 22),
@@ -623,7 +626,12 @@ class _ReaderState extends ConsumerState<_Reader> {
                               ),
                               numbers.format(edition.pageStarts.length),
                             ),
-                            style: Theme.of(context).textTheme.labelSmall,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -631,6 +639,12 @@ class _ReaderState extends ConsumerState<_Reader> {
                       ),
                     ),
                   ),
+                ),
+                leading: IconButton(
+                  key: const ValueKey('reader-appearance-quick'),
+                  tooltip: l10n.readerAppearance,
+                  onPressed: () => showReadingSettings(context),
+                  icon: const Icon(Icons.text_fields),
                 ),
                 actions: [
                   PopupMenuButton<String>(

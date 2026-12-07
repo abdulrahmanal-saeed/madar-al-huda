@@ -10,6 +10,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/hadeeth_enc.dart';
@@ -19,6 +20,7 @@ import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_grade.dart';
 import '../domain/hadith_records.dart';
 import 'hadith_books.dart';
+import 'hadith_learning.dart';
 import 'hadith_record_reader.dart';
 
 String _language(BuildContext context) =>
@@ -102,6 +104,21 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
             ),
           ],
           bottom: TabBar(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            dividerHeight: 0,
+            indicatorSize: TabBarIndicatorSize.tab,
+            splashBorderRadius: BorderRadius.circular(99),
+            indicator: BoxDecoration(
+              color: Theme.of(context).colorScheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            labelColor: Theme.of(context).colorScheme.onSecondaryContainer,
+            labelStyle: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
             tabs: [
               Tab(
                 key: const Key('hadith-tab-topics'),
@@ -164,16 +181,32 @@ class _TopicsTabState extends ConsumerState<_TopicsTab> {
                         key: const Key('hadith-search'),
                         initialValue: _query,
                         decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.search),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            color: theme.colorScheme.secondary,
+                          ),
                           hintText: l10n.hadithSearchHint,
-                          border: const OutlineInputBorder(
-                            borderRadius: BorderRadius.all(Radius.circular(28)),
+                          filled: true,
+                          fillColor: theme.colorScheme.surfaceContainerLowest,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(99),
+                            borderSide: BorderSide(
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: .5),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(99),
+                            borderSide: BorderSide(
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: .5),
+                            ),
                           ),
                           isDense: true,
                         ),
                         onChanged: (value) => setState(() => _query = value),
                       ),
-                      const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.sm),
                       if (needle.isNotEmpty) ...[
                         Card(
                           key: const Key('hadith-search-texts'),
@@ -202,11 +235,11 @@ class _TopicsTabState extends ConsumerState<_TopicsTab> {
                             catalog: data,
                           ),
                       ] else ...[
-                        Text(
-                          l10n.hadithTopicsTitle,
-                          style: theme.textTheme.titleMedium,
+                        const HadithDayCard(
+                          key: Key('hadith-topics-day'),
+                          showLearning: false,
                         ),
-                        const SizedBox(height: AppSpacing.sm),
+                        MadarSectionTitle(l10n.hadithTopicsTitle),
                       ],
                     ],
                   ),
@@ -216,10 +249,10 @@ class _TopicsTabState extends ConsumerState<_TopicsTab> {
                     sliver: SliverGrid.builder(
                       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                         maxCrossAxisExtent: 240,
-                        mainAxisSpacing: AppSpacing.md,
-                        crossAxisSpacing: AppSpacing.md,
+                        mainAxisSpacing: AppSpacing.sm,
+                        crossAxisSpacing: AppSpacing.sm,
                         mainAxisExtent: MediaQuery.textScalerOf(context)
-                            .scale(150),
+                            .scale(96),
                       ),
                       itemCount: data.roots.length,
                       itemBuilder: (context, index) => _RootTopicCard(
@@ -268,51 +301,44 @@ class _RootTopicCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final (background, foreground) = switch (index % 3) {
-      0 => (scheme.primaryContainer, scheme.onPrimaryContainer),
-      1 => (scheme.secondaryContainer, scheme.onSecondaryContainer),
-      _ => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
-    };
-    return Card(
+    return MadarCard(
       key: ValueKey('hadith-topic-${category.id}'),
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _openTopic(context, category, catalog),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: background,
-                foregroundColor: foreground,
-                child: Icon(_topicIcon(category.id)),
-              ),
-              const Spacer(),
-              Flexible(
-                child: Text(
+      padding: const EdgeInsets.all(14),
+      onTap: () => _openTopic(context, category, catalog),
+      child: Row(
+        children: [
+          MadarBadge(
+            icon: _topicIcon(category.id),
+            size: 42,
+            tone: index % 3 == 1 ? MadarTone.warm : MadarTone.calm,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   category.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                _count(context, category.count),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  _count(context, category.count),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
