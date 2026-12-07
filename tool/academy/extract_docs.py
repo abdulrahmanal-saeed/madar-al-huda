@@ -1307,11 +1307,91 @@ def _review_objectives(value):
     return out
 
 
+def _parse_outcome_lesson_card(lines, lesson_id):
+    """Plain lesson cards with an ordinal or code header and numbered outcomes."""
+    L = re.escape(lesson_id)
+    card = {"lessonId": lesson_id}
+    internal = {"recording": [], "review": []}
+    problems, indicators, seen = [], {"ar": [], "en": []}, set()
+    header = False
+    for style, raw in lines:
+        text = raw.strip()
+        if not text or style == "TITLE":
+            continue
+        if not header:
+            m = re.match(r"^([^•|]+)\s*•\s*([^•|]+)\s*•\s*الدرس\s+([^|]+)\s*\|\s*([^•]+)\s*•\s*([^•]+)\s*•\s*Lesson\s+(\d+)$", text)
+            n = re.match(rf"^{L}\s*•\s*([^•]+)\s*•\s*([^•]+)\s*•\s*(\d+)\s*•\s*(v[\d.]+)\s*•\s*(.+)$", text)
+            if not m and not n:
+                return None
+            if m:
+                card["level"] = {"ar": m[1].strip(), "en": m[4].strip()}
+                card["track"] = {"ar": m[2].strip(), "en": m[5].strip()}
+                card["trackOrder"] = int(m[6])
+            else:
+                card.update(track=_local_text(n[1]), level=_local_text(n[2]), trackOrder=int(n[3]), version=n[4])
+            if card["trackOrder"] != int(lesson_id[-2:]):
+                problems.append("lesson card order disagrees with identifier")
+            internal["review"].append(text)
+            header = True
+            continue
+        if "title" not in card:
+            parts = [p.strip() for p in text.split(" • ")]
+            card["title"] = _local_text(parts[0])
+            for part in parts[1:]:
+                if re.fullmatch(r"v[\d.]+", part):
+                    card["version"] = part
+            if len(parts) > 1:
+                internal["review"].append(text)
+            continue
+        m = re.match(r"^وصف\s*:\s*(.+)$", text) or re.match(r"^(يتعلم\s+.+)$", text)
+        if "description" not in card and m:
+            card["description"] = card["objective"] = _local_text(m[1])
+            continue
+        m = re.match(r"^((?:OBJ|O)\d+)\s+(.+)$", text)
+        if m:
+            if m[1] in seen:
+                problems.append("duplicate objective " + m[1])
+            seen.add(m[1])
+            bi = _local_text(m[2])
+            for lang in ("ar", "en"):
+                if not bi[lang]:
+                    problems.append("objective is missing " + lang + ": " + m[1])
+                indicators[lang].append(m[1] + " " + bi[lang])
+            continue
+        if re.match(r"^(?:للمراجعة السابقة|مراجعة سابقة):", text):
+            card["prerequisitesText"] = text
+            card["prerequisites"] = list(dict.fromkeys(re.findall(ID, text)))
+            internal["recording"].append(text)
+            continue
+        if re.match(r"^(?:خريطة 03:|المادة البصرية:|Visual production:)", text):
+            internal["recording"].append(text)
+            continue
+        if re.match(r"^(?:الأدلة E|التحرير الأولي:|المطابقة التحريرية:|Editorial checks completed|Human scholarly and language approval)", text):
+            internal["review"].append(text)
+            continue
+        problems.append(f"line not placed: {text[:80]}")
+    if not header:
+        return None
+    if seen:
+        card["indicators"] = {lang: "\n".join(indicators[lang]) for lang in ("ar", "en")}
+    for field in ("title", "description", "objective"):
+        for lang in ("ar", "en"):
+            if not card.get(field, {}).get(lang):
+                problems.append(f"{lesson_id}: missing {field} {lang}")
+    if not seen:
+        problems.append("no numbered outcomes read")
+    card["internal"] = internal
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    outcome = _parse_outcome_lesson_card(lines, lesson_id)
+    if outcome is not None:
+        return outcome
     L = re.escape(lesson_id)
     card, internal, assets, problems = {"lessonId": lesson_id}, {"recording": [], "review": []}, [], []
     section = "meta"
