@@ -1205,8 +1205,81 @@ function axReviewObjectives(string $value): ?array
  *
  * @return array{0:array,1:list<string>} [card, problems]
  */
+/** Compact prose cards with an inline title and a separate file-index label/link pair. */
+function axProseLessonCard(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $card = ['lessonId' => $lessonId];
+    $internal = ['recording' => [], 'review' => []];
+    $assets = $problems = [];
+    $pending = null;
+    $index = false;
+    $placed = false;
+    foreach ($lines as [$style, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '' || $style === 'TITLE') continue;
+        if (!isset($card['title'])) {
+            $m = axM("/^{$L}\\s*•\\s*([^•]+?)\\s+\\|\\s+([^•]+)$/u", $text);
+            if ($m === null) return null;
+            $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+            continue;
+        }
+        if (!$placed) {
+            if (preg_match('/^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*وحدة\s+([^،]+)،\s*الدرس\s+([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\./u', $text, $m) !== 1) return null;
+            $placed = true;
+            $bi = axLocal($text);
+            foreach (['level', 'track', 'unit'] as $i => $name) $card[$name] = ['ar' => axStrip($m[$i + 1])];
+            $card['trackOrder'] = axDigits($m[4]);
+            $card['trackSize'] = axDigits($m[5]);
+            if (preg_match('/^([^,]+),\s*([^,]+),\s*([^,]+?)\s+unit,\s*lesson\s+(\d+)\s+of\s+(\d+)/i', $bi['en'], $ep) === 1) {
+                if ($card['trackOrder'] !== (int) $ep[4] || $card['trackSize'] !== (int) $ep[5]) $problems[] = 'bilingual placement counts disagree';
+                foreach (['level', 'track', 'unit'] as $i => $name) $card[$name]['en'] = axStrip($ep[$i + 1]);
+            }
+            if (preg_match('/الإصدار\s+(\d+(?:\.\d+)*)/u', $bi['ar'], $vm) === 1) $card['version'] = 'v' . $vm[1];
+            if (preg_match('/(?:يوصى بسبق|متطلب سابق)\s+(.+)$/u', $bi['ar'], $pre) === 1) $card['prerequisitesText'] = axStrip($pre[0]);
+            $card['placementText'] = $text;
+            $internal['review'][] = $text;
+            continue;
+        }
+        if (preg_match('/^فهرس الملفات\s*\|\s*File index$/iu', $text) === 1) { $index = true; continue; }
+        if ($index) {
+            if (preg_match('/https:\/\/docs\.google\.com\/[a-z]+\/d\/([A-Za-z0-9_-]+)/u', $text, $u, PREG_OFFSET_CAPTURE) === 1) {
+                $label = (string) preg_replace('/[\s<—–-]+$/u', '', axStrip(substr($text, 0, $u[0][1])));
+                if ($label !== '' && $pending !== null) $problems[] = 'asset line without a document link: ' . mb_substr($pending, 0, 80);
+                $assets[] = ['label' => $label !== '' ? $label : ($pending ?? ''), 'fileId' => $u[1][0]];
+                $pending = null;
+            } else {
+                if ($pending !== null) $problems[] = 'asset line without a document link: ' . mb_substr($pending, 0, 80);
+                $pending = $text;
+            }
+            continue;
+        }
+        if (!isset($card['description']) && preg_match('/^(?:يتعلم|يستطيع|يتمكن)\s+/u', $text) === 1 && str_contains($text, ' | ')) {
+            $card['description'] = $card['objective'] = axLocal($text);
+            continue;
+        }
+        if (str_starts_with($text, 'مدة المحتوى المتوقعة')) {
+            $card['duration'] = axStrip(explode('،', $text, 2)[0]);
+            $internal['recording'][] = $text;
+            continue;
+        }
+        if (str_starts_with($text, 'المحتوى التعليمي والمفاتيح:')) { $internal['review'][] = $text; continue; }
+        $problems[] = 'line not placed: ' . mb_substr($text, 0, 80);
+    }
+    if (!$placed) return null;
+    if ($pending !== null) $problems[] = 'asset line without a document link: ' . mb_substr($pending, 0, 80);
+    foreach (['title', 'description', 'objective'] as $field) foreach (['ar', 'en'] as $lang) {
+        if (empty($card[$field][$lang])) $problems[] = "{$lessonId}: missing {$field} {$lang}";
+    }
+    if ($assets !== []) $card['assets'] = $assets;
+    $card['internal'] = $internal;
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $prose = axProseLessonCard($lines, $lessonId);
+    if ($prose !== null) return $prose;
     $L = axQ($lessonId);
     $card = ['lessonId' => $lessonId];
     $internal = ['recording' => [], 'review' => []];
