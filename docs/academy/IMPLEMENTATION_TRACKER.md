@@ -1,0 +1,35 @@
+# Academy implementation tracker
+
+Resume point. Read this first, then continue from the first unfinished slice. Branch: `claude/modest-archimedes-rbvzjq`.
+
+## Owner decisions
+1. The Academy tab replaces «الصلاة» (the fourth tab) from the first release; the prayer pages keep their paths and open from Home.
+2. Gated page until the owner switches the Academy on in the dashboard (off by default).
+3. Import both ways: an extraction tool now, direct Drive import later (needs a Google service account from the owner).
+4. Media stays on current Hostinger storage, with disk checks.
+
+## Slices
+| ID | Scope | State | Evidence |
+|---|---|---|---|
+| ACA-00 | Docs: registration, audit, IDs, tracker | REVIEW | this folder |
+| ACA-01 | Academy tab replaces Prayer; gated page | REVIEW | commit `d067b96`; full Flutter suite 673 passing, analyze clean, private-content and policy checks clean |
+| ACA-02 | Owner-only dashboard switch, audited | REVIEW | commit `91eefce`; `academy_settings_test.php` passing |
+| ACA-03 | Schema, migrations, ID validation, migration CLI | TODO | |
+| ACA-04 | Import engine (dry run, idempotent, rollback) | TODO | |
+| ACA-05 | MCP tools | TODO | |
+| ACA-06 | Docs extraction tool and pilot | TODO | |
+| ACA-07 | Review workflow and publication gates | TODO | |
+| ACA-08 | Published feed and online exam grading | TODO | |
+| ACA-09 | Admin UI | TODO | |
+| ACA-10 – 17 | Flutter data layer, UI, activities, exams, spaced repetition, certificates, offline, media manager, relationships | TODO | |
+| ACA-18 | QA, security review, release notes, deployment plan | TODO | |
+
+## Needs the owner
+- Google service account for direct Drive import.
+- Free disk quota on Hostinger for the videos.
+- Named scholarly and language reviewers.
+- Review of the English strings (the English academy subtitle is new copy; the Arabic tagline is the owner's).
+- Turning the switch on; merging; deploying.
+
+## Environment notes
+Flutter is not preinstalled in the cloud container: Flutter 3.50.0 was installed from the official archive (checksum verified) into `/opt/sdk-flutter`, with `PUB_CACHE=/opt/sdk-flutter/pub-cache`.
