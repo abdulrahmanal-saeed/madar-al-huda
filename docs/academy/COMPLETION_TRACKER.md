@@ -51,3 +51,14 @@ Cause found in production: FND-AQD-01 scanned (21 files) but extracted as `impor
 
 ## Owner items
 Google Drive access for the import (OAuth consent or a service account, secrets kept out of GitHub); re-authenticate the Drive connector for samples; confirm that the lesson `FND-AQD-01` (draft revision 1) stays as it is.
+
+
+## PIF-17 — full-track preview integrity and layout regression fixes
+
+Status: IN REVIEW (production validation pending).
+- Live Foundation AQD preview job `job-20261207-144544-1a10ae6f` processed ten lessons, reported ten quarantined records, and nevertheless returned a confirmation. This patch distinguishes a completed job from an importable job, reports each rejected record and prevents confirming an incomplete or quarantined preview. Confirmed MCP imports re-check completeness and use strict per-lesson writes.
+- Quiz: support a separate type/skill line after a bilingual question heading, separate English prompt, and the alternative bilingual feedback labels in FND-AQD-02/03. PHP and Python updated.
+- Review cards: support unlabeled bilingual front/back lines following a headed card with explicit evidence suffix; preserve known deck schedule notes.
+- Bilingual exam: an English option continuation containing the honorific U+FDFA is not an Arabic sentence. Regression added for ADV-AQD-EXAM-Q14's layout.
+- Regression fixtures are synthetic. Original content and existing drafts are unchanged.
+- Remaining: CI, deployment, rerun the ten-lesson track and all other track previews, diagnose remaining actual source layouts and any rejected records; broader readiness items remain open. No content imported or published by this code change.
