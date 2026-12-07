@@ -563,7 +563,7 @@ function academyDriveScanStep(PDO $db, AcademyDriveClient $drive, string $jobId,
 {
     $job = academyJobGet($db, $jobId);
     if ($job === null || $job['kind'] !== 'scan') throw new InvalidArgumentException('unknown scan job');
-    if ($job['status'] !== 'running' && $job['status'] !== 'paused') return $job;
+    if ($job['status'] !== 'running') return $job; // a paused or finished job does not move until it is resumed
     $root = (string) $job['scope']['root'];
     $cursor = $job['cursor'];
     $counts = $job['counts'];
