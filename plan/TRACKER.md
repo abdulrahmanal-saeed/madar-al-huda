@@ -182,7 +182,7 @@
 | `ACA-03` | مخطط قاعدة البيانات والترحيل والتحقق من المعرّفات | `REVIEW` | ACA-00 | `hosting/tests/academy_storage_test.php` |
 | `ACA-04` | محرك الاستيراد (تجربة جافة، تكرار آمن، تراجع) | `REVIEW` | ACA-03 | `hosting/tests/academy_import_test.php` |
 | `ACA-05` | أدوات MCP للأكاديمية (مسودات فقط) | `REVIEW` | ACA-04 | `hosting/tests/academy_agent_test.php` |
-| `ACA-06` | أداة استخراج المستندات وتجربة درس لكل مستوى | `TODO` | ACA-04 | — |
+| `ACA-06` | أداة استخراج المستندات وتجربة درس لكل مستوى | `REVIEW` | ACA-04 | `tool/academy/test_extract.py` |
 | `ACA-07` | سير المراجعة وبوابات النشر | `TODO` | ACA-03 | — |
 | `ACA-08` | الخلاصة المنشورة وتصحيح الاختبارات الكبرى عبر الإنترنت | `TODO` | ACA-07 | — |
 | `ACA-09` | واجهة لوحة الإدارة | `TODO` | ACA-07 | — |

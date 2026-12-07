@@ -1,0 +1,163 @@
+"""Self-test of extract_docs.py with synthetic documents only (no real lesson text)."""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import extract_docs as x  # noqa: E402
+
+REPO = HERE.parents[1]
+
+
+def doc(*paragraphs):
+    """A Docs API shaped document from (style, text) pairs."""
+    body = [{"sectionBreak": {}}]
+    for style, text in paragraphs:
+        body.append({"paragraph": {"elements": [{"textRun": {"content": text + "\n"}}],
+                                   "paragraphStyle": {"namedStyleType": style}}})
+    return {"content": {"title": "t", "tabs": [{"documentTab": {"body": {"content": body}}}]}}
+
+
+def quiz_doc(lid="FND-AQD-01"):
+    n = "NORMAL_TEXT"
+    return doc(
+        ("TITLE", "اختبار | Quiz"), (n, f"{lid}-QUIZ • ٢ أسئلة"),
+        ("HEADING_2", "١ • موضوع | Topic"),
+        (n, f"{lid}-Q01 • multiple_choice • فهم / comprehension • الهدف: هدف / Goal • eligible_for: lesson_quiz, review"),
+        (n, "سؤال اختبار؟ | Test question?"),
+        (n, "O01 • أ | A"), (n, "O02 • ب | B"),
+        (n, "المفتاح O02. صواب: لأن | Correct: because"),
+        (n, "تصحيح: حاول | Try again: retry"),
+        (n, f"الدليل {lid}-E03."),
+        ("HEADING_2", "٢ • آخر | Other"),
+        (n, f"{lid}-Q02 • true_false • مراجعة / check • eligible_for: lesson_quiz"),
+        (n, "عبارة؟ | Statement?"),
+        (n, "T • صواب / True"), (n, "F • خطأ / False"),
+        (n, "المفتاح F. صواب: نعم | Correct: yes"),
+        (n, "تصحيح: لا | Try again: no"),
+        (n, f"الدليلان {lid}-E01، {lid}-E02."),
+        ("HEADING_2", "التصحيح | Scoring"),
+        (n, "نقطة للصحيح. النجاح ٢ من ٢ (١٠٠٪)."),
+    )
+
+
+TRACKER = """\
+فهرس الدروس
+FND-AQD-01 • عنوان أول
+الحالة العامة: مسودة
+المقال العربي   https://docs.google.com/document/d/AR1/edit
+English article   https://docs.google.com/document/d/EN1/edit
+اختبار الدرس ومفتاحه   https://docs.google.com/document/d/QZ1/edit
+نشاط التصنيف   https://docs.google.com/document/d/AC1/edit
+FND-AQD-02 • عنوان ثان • v1.0
+فهرس الملفات التفصيلي https://docs.google.com/document/d/IX2/edit
+FND-AQD-03 — عنوان ثالث   |   مسودة • v1.0
+FND-AQD-03 | نص التسجيل العربي https://docs.google.com/document/d/SC3/edit
+"""
+
+
+class Extract(unittest.TestCase):
+    def test_lines_and_tables(self):
+        d = doc(("TITLE", "T"), ("NORMAL_TEXT", "a"), ("NORMAL_TEXT", "  "))
+        d["content"]["tabs"][0]["documentTab"]["body"]["content"].append({"table": {"tableRows": [{"tableCells": [
+            {"content": [{"paragraph": {"elements": [{"textRun": {"content": "x\n"}}]}}]},
+            {"content": [{"paragraph": {"elements": [{"textRun": {"content": "y\n"}}]}}]}]}]}})
+        self.assertEqual(x.doc_lines(d), [("TITLE", "T"), ("NORMAL_TEXT", "a"), ("TABLE", "x | y")])
+
+    def test_tracker(self):
+        t = x.parse_tracker(TRACKER)
+        self.assertEqual(sorted(t), ["FND-AQD-01", "FND-AQD-02", "FND-AQD-03"])
+        self.assertEqual(t["FND-AQD-01"]["docs"], {"article_ar": "AR1", "article_en": "EN1", "quiz": "QZ1", "activity": "AC1"})
+        self.assertEqual(t["FND-AQD-02"]["docs"], {"index": "IX2"})
+        self.assertEqual(t["FND-AQD-03"]["docs"], {"script_ar": "SC3"})
+        self.assertEqual(t["FND-AQD-01"]["title"], "عنوان أول")
+
+    def test_quiz(self):
+        quiz, questions, problems = x.parse_quiz(x.doc_lines(quiz_doc()), "FND-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz, {"id": "FND-AQD-01-QUIZ", "lessonId": "FND-AQD-01",
+                                "questionIds": ["FND-AQD-01-Q01", "FND-AQD-01-Q02"], "questionCount": 2, "passMark": 2})
+        q1, q2 = questions
+        self.assertEqual((q1["type"], q1["answer"], q1["evidence"]), ("multiple_choice", "O02", ["FND-AQD-01-E03"]))
+        self.assertEqual(q1["eligibleFor"], ["lesson_quiz", "review"])
+        self.assertEqual(q1["options"][1], {"id": "O02", "text": {"ar": "ب", "en": "B"}})
+        self.assertEqual(q1["feedback"]["correct"], {"ar": "لأن", "en": "because"})
+        self.assertEqual(q1["feedback"]["incorrect"]["en"], "retry")
+        self.assertEqual(q1["prompt"], {"ar": "سؤال اختبار؟", "en": "Test question?"})
+        self.assertEqual((q2["type"], q2["answer"]), ("true_false", "F"))
+        self.assertEqual([o["id"] for o in q2["options"]], ["T", "F"])
+        self.assertEqual(q2["options"][0]["text"], {"ar": "صواب", "en": "True"})
+        self.assertEqual(q2["evidence"], ["FND-AQD-01-E01", "FND-AQD-01-E02"])
+
+    def test_quiz_reports_what_it_cannot_read(self):
+        _, _, problems = x.parse_quiz(x.doc_lines(doc(("NORMAL_TEXT", "FND-AQD-01-Q01 • multiple_choice • eligible_for: review"))), "FND-AQD-01")
+        self.assertTrue(any("no prompt" in p for p in problems) and any("no answer" in p for p in problems))
+        self.assertTrue(any("pass mark" in p for p in problems))
+
+    def test_quiz_count_mismatch_is_reported(self):
+        lines = x.doc_lines(quiz_doc())
+        lines[1] = ("NORMAL_TEXT", "FND-AQD-01-QUIZ • ٣ أسئلة")
+        _, _, problems = x.parse_quiz(lines, "FND-AQD-01")
+        self.assertEqual(problems, ["the quiz header declares 3 questions but 2 were read"])
+
+    def test_text_is_never_changed(self):
+        text = "قُلْ هُوَ اللَّهُ أَحَدٌ  — “quotes”  tab\tchar"
+        title, blocks = x.parse_article(x.doc_lines(doc(("TITLE", "T"), ("HEADING_2", "H"), ("NORMAL_TEXT", text))), "ar")
+        self.assertEqual((title, blocks[0]["type"], blocks[0]["level"]), ("T", "heading", 2))
+        self.assertEqual(blocks[1]["text"]["ar"], text)
+
+    def test_build_package_and_php_import(self):
+        work = Path(tempfile.mkdtemp())
+        try:
+            docs = work / "docs"
+            docs.mkdir()
+            (docs / "AR1.json").write_text(json.dumps(doc(("TITLE", "عنوان"), ("NORMAL_TEXT", "فقرة"))), encoding="utf-8")
+            (docs / "EN1.json").write_text(json.dumps(doc(("TITLE", "Title"), ("NORMAL_TEXT", "Paragraph"))), encoding="utf-8")
+            (docs / "QZ1.json").write_text(json.dumps(quiz_doc()), encoding="utf-8")
+            manifest = x.parse_tracker(TRACKER)
+            report = x.build(manifest, docs, work / "out")
+            self.assertEqual((report["lessons"], report["questions"]), (1, 2))
+            # Lessons known only through an index or script document are reported, never guessed.
+            self.assertEqual(report["problems"], ["FND-AQD-02: no article text, lesson record not written", "FND-AQD-03: no article text, lesson record not written"])
+            self.assertIn("FND-AQD-01:activity (format not verified yet)", report["unparsed"])
+            self.assertTrue(any(m.startswith("FND-AQD-02:article_ar") for m in report["missingDocuments"]))
+            package = json.loads((work / "out/package-0001.json").read_text(encoding="utf-8"))
+            self.assertEqual([i["kind"] for i in package["items"]], ["lesson", "quiz", "question", "question"])
+            self.assertEqual(package["items"][0]["body"]["title"], {"ar": "عنوان", "en": "Title"})
+            # Cross-check with the real PHP importer: every record must be accepted as a draft.
+            if shutil.which("php"):
+                code = ("require 'hosting/admin/academy-import.php';"
+                        "$db=new PDO('sqlite::memory:');$db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);academyMigrate($db);"
+                        "$r=academyImport($db,json_decode(file_get_contents($argv[1]),true),'t',true);"
+                        "echo json_encode([$r['created'],$r['quarantined']]);")
+                run = subprocess.run(["php", "-r", code, str(work / "out/package-0001.json")], cwd=REPO, capture_output=True, text=True)
+                self.assertEqual(run.stdout.strip(), "[4,0]", run.stdout + run.stderr)
+        finally:
+            shutil.rmtree(work)
+
+    def test_chunking_and_cli(self):
+        work = Path(tempfile.mkdtemp())
+        try:
+            (work / "docs").mkdir()
+            manifest = {}
+            for n in range(1, 61):
+                lid = f"FND-AQD-{n:02d}"
+                manifest[lid] = {"title": "", "docs": {"article_ar": f"A{n}"}}
+                (work / "docs" / f"A{n}.json").write_text(json.dumps(doc(("NORMAL_TEXT", "x"))), encoding="utf-8")
+            (work / "m.json").write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertEqual(x.main(["build", str(work / "m.json"), str(work / "docs"), str(work / "o")]), 0)
+            files = sorted((work / "o").glob("package-*.json"))
+            self.assertEqual(len(files), 1)
+            report = x.build({**manifest, **{f"INT-AQD-{n:02d}": {"docs": {"article_ar": f"A{n}"}} for n in range(1, 61)}}, work / "docs", work / "o2")
+            self.assertEqual([p["items"] for p in report["packages"]], [100, 20])
+        finally:
+            shutil.rmtree(work)
+
+
+if __name__ == "__main__":
+    unittest.main()
