@@ -257,6 +257,16 @@ def cases():
         (N, "١/١ للنجاح المقترح"), (N, "Q01 • O1 • فهم / Understanding • E01"),
         (N, "سؤال؟ / Question?"), (N, "ONE أ / One · TWO ب / Two"),
         (N, "TWO ✓ شرح. / Explanation.")))
+    add("letter key MCQ with aggregate", "quiz", "INT-AQD-07", doc(
+        (N, "النجاح 1/1"), (N, "INT-AQD-07-Q01 | O1 | MCQ | فهم / comprehension | tags: example"),
+        (N, "سؤال؟ / Question?"), (N, "A جواب / Answer"), (N, "B بديل / Alternative"),
+        (N, "Key A. صحيح: شرح. Correct: Explanation. خطأ: راجع. Retry: Review. E01 SRC-X."),
+        (N, "Aggregate key: Q01 A.")))
+    add("four separately labelled card sides", "flashcards", "INT-AQD-07", doc(
+        (N, "INT-AQD-07-R01 | O1/O2 | دليل / evidence"), (N, "Front AR: سؤال؟"), (N, "Back AR: جواب."),
+        (N, "Front EN: Question?"), (N, "Back EN: Answer."), (N, "Evidence: E01 SRC-X.")))
+    add("dash and paired source evidence", "evidence", "ADV-AQD-07", doc(
+        (N, "E01/SRC01 | دليل. نص المصدر."), (N, "E02 — دليل آخر. نص آخر.")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
