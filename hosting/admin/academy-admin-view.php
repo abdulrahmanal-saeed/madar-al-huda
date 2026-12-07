@@ -25,7 +25,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   $counts = academyCounts($db);
   $perLevel = [];
   foreach (ACADEMY_LEVELS as $code => $planned) {
-      $have = $db->prepare("SELECT COUNT(*) AS n, SUM(status = 'published') AS p, SUM(status = 'approved') AS a FROM academy_items WHERE kind = 'lesson' AND level = ?");
+      $have = $db->prepare("SELECT COUNT(*) AS n, SUM(published_revision IS NOT NULL) AS p FROM academy_items WHERE kind = 'lesson' AND level = ?");
       $have->execute([$code]);
       $perLevel[$code] = $have->fetch(PDO::FETCH_ASSOC) + ['planned' => $planned];
   }
@@ -65,7 +65,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <?php if ($isOwner): $grants = academyGrantList($db, 20); ?>
 <section class="panel">
   <h2>تفويضات الاستيراد من Drive (المالك)</h2>
-  <p>تفويض محدد يسمح لمفتاح MCP بالاستيراد كمسودات دون تأكيدك في كل مرة، داخل المجلدات والمستويات والأنواع والمدة التي تحددها فقط. لا يعتمد ولا ينشر ولا يحذف، ولا يكتب فوق تعديلات بشرية، ويُلغى فورًا.</p>
+  <p>تفويض محدد يسمح لمفتاح MCP بالاستيراد كمسودات دون تأكيدك في كل مرة، داخل المجلدات والمستويات والأنواع والمدة التي تحددها فقط. لا ينشر ولا يحذف، ولا يكتب فوق تعديلات بشرية، ويُلغى فورًا.</p>
   <?php foreach ($grants as $g): ?>
     <div class="row"><span><strong><?= e($g['label']) ?></strong> <bdi><?= e($g['id']) ?></bdi> — <?= e(implode('/', $g['levels'])) ?> — <?= e(implode('/', $g['kinds'])) ?><?= !empty($g['allow_media']) ? ' — وسائط' : '' ?><?= !empty($g['allow_media_select']) ? ' — اختيار النسخة' : '' ?><?= !empty($g['allow_exams']) ? ' — امتحانات' : '' ?> — حتى <?= e(gmdate('Y-m-d', (int) $g['expires_at'])) ?> — استُخدم <?= e($g['uses']) ?></span>
       <span><span class="badge <?= $g['state'] === 'active' ? 'published' : 'warn' ?>"><?= e(['active' => 'ساري', 'expired' => 'منتهٍ', 'revoked' => 'ملغى'][$g['state']]) ?></span>
@@ -82,7 +82,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     <label><input type="checkbox" name="allow_media" value="yes"> تنزيل الوسائط والترجمات والصور من Drive</label>
     <label><input type="checkbox" name="allow_media_select" value="yes"> اختيار النسخة النشطة من الصوت أو الفيديو أو الترجمة</label>
     <label><input type="checkbox" name="allow_exams" value="yes"> استيراد نماذج الامتحانات كمسودات (المفاتيح تبقى على الخادم)</label>
-    <p class="hint">لا يسمح أي تفويض بالاعتماد أو النشر أو تجاوز تعديلات شخص (force).</p>
+    <p class="hint">لا يسمح أي تفويض بالنشر أو تجاوز تعديلات شخص (force).</p>
     <label>رقم مفتاح MCP (اتركه فارغًا لأي مفتاح) <input name="key_id" inputmode="numeric" pattern="[0-9]*"></label>
     <label>أقصى عدد دروس في الاستيراد الواحد <input name="max_lessons" type="number" min="1" max="400" value="50"></label>
     <label>المدة بالأيام (حتى 30) <input name="days" type="number" min="1" max="30" value="7"></label>
@@ -126,14 +126,24 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <?php if ($isOwner): ?>
 <section class="panel">
   <h2>النشر والسحب (المالك)</h2>
-  <?php if ((int) ($item['published_revision'] ?? 0) !== (int) $item['revision']): ?>
+  <?php
+  $selection = '';
+  $needsPublish = (int) ($item['published_revision'] ?? 0) !== (int) $item['revision'];
+  if ($kind === 'lesson') {
+      try {
+          $bundle = academyPublicationBundle($db, $itemId);
+          foreach ($bundle as $part) if ($part['published'] !== $part['revision']) $needsPublish = true;
+          $selection = $itemId . ':' . academyPublicationSnapshot($bundle);
+      } catch (InvalidArgumentException $problem) { $selection = ''; }
+  }
+  ?>
+  <?php if ($kind === 'lesson' && $selection === ''): ?><p>يتعذر النشر: تحقق من ترابط أسئلة الاختبار.</p>
+  <?php elseif ($needsPublish): ?>
     <form method="post">
       <?php controls('academy_publish'); ?>
       <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>"><input type="hidden" name="revision" value="<?= e($item['revision']) ?>">
       <?php if ($kind === 'lesson'): ?>
-        <?php try { $selection = $itemId . ':' . academyPublicationSnapshot(academyPublicationBundle($db, $itemId)); } catch (InvalidArgumentException $problem) { $selection = ''; } ?>
         <input type="hidden" name="selected_lessons[]" value="<?= e($selection) ?>">
-        <?php if ($selection === ''): ?><p>يتعذر النشر: تحقق من ترابط أسئلة الاختبار.</p><?php endif; ?>
       <?php endif; ?>
       <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد نشر النسخة الحالية<?= $kind === 'lesson' ? ' مع ملحقات الدرس' : '' ?></label>
       <button class="primary">نشر</button>
@@ -188,7 +198,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     </form>
   <?php endif; ?>
   <h3>الامتحانات المستقلة والسجلات الأخرى</h3>
-  <?php $queue = academyReviewQueue($db, null, 200); foreach ($queue as $entry): if (in_array($entry['kind'], ['lesson','quiz','question','activity','flashcard'], true)) continue; ?>
+  <?php $queue = $db->query("SELECT kind, id FROM academy_items WHERE kind IN ('exam','source') ORDER BY kind, id")->fetchAll(PDO::FETCH_ASSOC); foreach ($queue as $entry): ?>
     <div class="row"><a href="<?= e($aLink(['tab' => 'review', 'kind' => $entry['kind'], 'id' => $entry['id']])) ?>"><bdi><?= e($entry['id']) ?></bdi></a><span><?= e($entry['kind']) ?></span></div>
   <?php endforeach; ?>
 </section>
@@ -209,7 +219,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <?php elseif ($tab === 'import'): ?>
 <section class="panel">
   <h2>استيراد حزمة كمسودات</h2>
-  <p>الصق حزمة <bdi>academy-package/1</bdi> الناتجة عن أداة الاستخراج. المعاينة لا تحفظ شيئًا. الحفظ يضيف مسودات فقط ولا يعتمد ولا ينشر.</p>
+  <p>الصق حزمة <bdi>academy-package/1</bdi> الناتجة عن أداة الاستخراج. المعاينة لا تحفظ شيئًا. الحفظ يضيف مسودات فقط ولا ينشر.</p>
   <form method="post">
     <?php controls('academy_import_preview'); ?>
     <label>الحزمة (JSON) <textarea name="import_payload" rows="10" dir="ltr" required><?= e($academyPreview['payload'] ?? '') ?></textarea></label>
