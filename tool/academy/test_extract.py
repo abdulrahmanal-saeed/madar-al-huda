@@ -557,5 +557,44 @@ class SplitLayoutRegression(unittest.TestCase):
         self.assertEqual(cards[0]["evidence"], [l + "-E01"])
 
 
+class OpenPracticeRegression(unittest.TestCase):
+    def test_explicit_unguided_grade_is_not_required(self):
+        l = "FND-AQD-03"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "تدريب | Practice"),
+                (n, l + "-A01 • open_task • ٢–٤ دقائق • هدف: هدف / Goal."),
+                (n, "فكر. / Think."), (n, "P1 • سؤال؟ / Question?"),
+                (n, "M1 • نموذج. / Model. • " + l + "-E01"),
+                (n, "فحص ذاتي: راجع. / Self-check: Review."),
+                (n, "يكتمل التدريب بالمراجعة. لا تصحيح آلي. / Complete by reviewing. No auto grading.")]
+        activity, unparsed, problems = x.parse_activity(rows, l)
+        self.assertEqual((unparsed, problems), ([], []))
+        self.assertTrue(activity["private"])
+        self.assertEqual(activity["type"], "reflection")
+        self.assertEqual(activity["key"], {})
+        self.assertEqual(activity["items"][0]["id"], "P1")
+        self.assertEqual(activity["feedback"]["P1"]["correct"]["en"], "Model.")
+        self.assertEqual(activity["itemEvidence"]["P1"], [l + "-E01"])
+        self.assertTrue(x.parse_activity(rows[:-1], l)[2])
+
+    def test_compact_review(self):
+        l = "FND-AQD-03"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "بطاقة"), (n, l + " • v1.0 • مسودة"),
+                (n, "عنوان | Title"),
+                (n, "التأسيس / Foundation • العقيدة / Creed • مدخل / Introduction • ٣ من ١٠ في المسار، و٣ من ٨٠ في المستوى. لا متطلب إلزاميًا."),
+                (n, "الوصف: وصف. | Description."), (n, "الهدف: هدف. | Goal. مؤشرا الاختبار: فهم."),
+                ("HEADING_2", "دورة الدرس والمدة"), (n, "مقدمة ثم قراءة."),
+                ("HEADING_2", "المراجعة"), (n, "مسودة للمراجعة.")]
+        card, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(card["description"], {"ar": "وصف.", "en": "Description."})
+        self.assertEqual(card["trackOrder"], 3)
+        self.assertEqual(card["levelSize"], 80)
+        self.assertEqual(card["track"]["en"], "Creed")
+        self.assertEqual(card["objective"]["en"], "Goal.")
+        self.assertEqual(card["internal"]["recording"], ["مقدمة ثم قراءة."])
+
+
 if __name__ == "__main__":
     unittest.main()
