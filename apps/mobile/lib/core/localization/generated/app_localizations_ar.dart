@@ -3126,4 +3126,37 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyMediaSaveFailed => 'تعذّر حفظ هذا الملف.';
+
+  @override
+  String get academyLinksTitle => 'روابط ذات صلة';
+
+  @override
+  String academyLinkQuran(String ref) {
+    return 'القرآن $ref';
+  }
+
+  @override
+  String academyLinkHadith(String ref) {
+    return 'حديث $ref';
+  }
+
+  @override
+  String academyLinkFiqh(String ref) {
+    return 'مسألة فقهية $ref';
+  }
+
+  @override
+  String academyLinkAdhkar(String ref) {
+    return 'ذكر $ref';
+  }
+
+  @override
+  String academyLinkArticle(String ref) {
+    return 'مقال $ref';
+  }
+
+  @override
+  String academyLinkStory(String ref) {
+    return 'قصة $ref';
+  }
 }

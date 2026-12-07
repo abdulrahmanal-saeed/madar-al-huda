@@ -85,14 +85,14 @@ function academyImport(PDO $db, mixed $package, string $actor, bool $commit, boo
         foreach ((array) ($package['relationships'] ?? []) as $link) {
             $from = (string) ($link['from'] ?? '');
             $target = (string) ($link['targetType'] ?? '');
-            $ref = trim((string) ($link['targetRef'] ?? ''));
-            if (academyKindOf($from) === null || !in_array($target, ACADEMY_RELATION_TARGETS, true) || $ref === '' || strlen($ref) > 200) {
+            $ref = academyRelationRef($target, (string) ($link['targetRef'] ?? ''));
+            if (academyKindOf($from) === null || !in_array($target, ACADEMY_RELATION_TARGETS, true) || $ref === null) {
                 $report['quarantined']++;
                 $report['items'][] = ['kind' => 'relationship', 'id' => $from, 'outcome' => 'quarantined', 'detail' => 'invalid relationship'];
                 continue;
             }
-            $db->prepare("INSERT OR IGNORE INTO academy_relationships(from_id, target_type, target_ref, status) VALUES (?,?,?, 'unresolved')")
-                ->execute([$from, $target, $ref]);
+            $db->prepare('INSERT OR IGNORE INTO academy_relationships(from_id, target_type, target_ref, status) VALUES (?,?,?,?)')
+                ->execute([$from, $target, $ref, academyRelationInitialStatus($target)]);
             $report['relationships']++;
         }
         if ($strict && $report['quarantined'] > 0) {
@@ -145,3 +145,4 @@ function academyImportToken(string $actor, array $report): string
     return academyHash(['actor' => $actor, 'package' => $report['packageHash'], 'results' => array_map(
         static fn (array $r): array => [$r['kind'], $r['id'], $r['outcome'], $r['detail']], $report['items'])]);
 }
+require_once __DIR__ . '/academy-relations.php';

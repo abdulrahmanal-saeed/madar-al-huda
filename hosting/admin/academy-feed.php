@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/academy-storage.php';
 require_once __DIR__ . '/library-sync.php';
 require_once __DIR__ . '/academy-media.php';
+require_once __DIR__ . '/academy-relations.php';
 
 /*
  * Published Academy feed. Only records with a published revision appear, at
@@ -61,6 +62,8 @@ function academyFeedSections(PDO $db): Generator
                 $entry = ['revision' => (int) $row['published_revision'], 'lesson' => $body];
                 $media = academyMediaForLesson($db, (string) $row['id']);
                 if ($media !== []) $entry['media'] = $media;
+                $links = academyRelationsForLesson($db, (string) $row['id']);
+                if ($links !== []) $entry['links'] = $links;
                 $quiz = academyPublishedBody($db, 'quiz', $row['id'] . '-QUIZ');
                 if ($quiz !== null) {
                     $questions = [];

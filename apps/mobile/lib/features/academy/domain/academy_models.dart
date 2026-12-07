@@ -176,6 +176,39 @@ final class AcademyMedia {
   }
 }
 
+/// A resolved reference from a lesson to something the app already has.
+/// The reference grammar mirrors the server's; anything else is ignored.
+final class AcademyLink {
+  const AcademyLink(this.type, this.ref);
+
+  static const types = {
+    'quran_verse',
+    'hadith',
+    'fiqh_issue',
+    'adhkar',
+    'article',
+    'seerah_episode',
+  };
+  static final _safe = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$');
+  static final _verse = RegExp(r'^([1-9][0-9]{0,2}):([1-9][0-9]{0,2})$');
+
+  final String type;
+  final String ref;
+
+  static AcademyLink? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final type = raw['targetType'], ref = raw['targetRef'];
+    if (type is! String || ref is! String || !types.contains(type)) return null;
+    if (type == 'quran_verse') {
+      final match = _verse.firstMatch(ref);
+      if (match == null || int.parse(match.group(1)!) > 114) return null;
+    } else if (!_safe.hasMatch(ref)) {
+      return null;
+    }
+    return AcademyLink(type, ref);
+  }
+}
+
 /// A published lesson at one revision. The block content stays as published
 /// (`body`); the UI layer renders the block types it knows and skips others.
 final class AcademyLesson {
@@ -187,6 +220,7 @@ final class AcademyLesson {
     required this.body,
     this.quiz,
     this.media = const [],
+    this.links = const [],
   });
 
   final String id;
@@ -196,6 +230,7 @@ final class AcademyLesson {
   final Map<String, Object?> body;
   final AcademyQuiz? quiz;
   final List<AcademyMedia> media;
+  final List<AcademyLink> links;
 
   AcademyText? get title => AcademyText.parse(body['title']);
 
@@ -219,6 +254,11 @@ final class AcademyLesson {
         for (final item
             in raw['media'] is List ? raw['media'] as List : const [])
           ?AcademyMedia.parse(item),
+      ],
+      links: [
+        for (final item
+            in raw['links'] is List ? raw['links'] as List : const [])
+          ?AcademyLink.parse(item),
       ],
     );
   }

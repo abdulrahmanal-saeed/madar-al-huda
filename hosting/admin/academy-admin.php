@@ -138,6 +138,10 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                 academyMediaDismissUnmatched($db, (int) academyPost('id'));
                 return 'أُغلق الملف غير المطابق.';
             })(),
+            'academy_relation_set' => (static function () use ($db, $user): string {
+                $out = academyRelationSet($db, $user, (int) academyPost('id'), academyPost('status'), academyPost('note'));
+                return 'حُدّثت حالة الرابط: ' . $out['status'] . '. لا يظهر في التطبيق إلا إذا كان درسه منشورًا.';
+            })(),
             'academy_publish' => academyAdminPublish($db, $user),
             'academy_withdraw' => academyAdminWithdraw($db, $user),
             default => throw new InvalidArgumentException('إجراء غير معروف.'),

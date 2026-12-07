@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'review' => 'المراجعة والنشر', 'bank' => 'بنك الأسئلة', 'import' => 'الاستيراد', 'media' => 'الوسائط'];
+$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'review' => 'المراجعة والنشر', 'bank' => 'بنك الأسئلة', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
 $tab = is_string($_GET['tab'] ?? null) && isset($tabs[$_GET['tab']]) ? $_GET['tab'] : 'overview';
 $aLink = static fn (array $query): string => './?' . http_build_query(['section' => 'academy'] + $query);
 $canReview = in_array($user['role'], ACADEMY_REVIEW_ROLES_ALLOWED, true);
@@ -206,6 +206,23 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php foreach (academyImportHistory($db, 30) as $batch): ?>
     <div class="row"><span><bdi><?= e($batch['id']) ?></bdi> · <?= e($batch['actor']) ?></span><span><?= e(date('Y-m-d H:i', (int) $batch['at'])) ?> · +<bdi><?= e($batch['created']) ?></bdi> ~<bdi><?= e($batch['updated']) ?></bdi> =<bdi><?= e($batch['unchanged']) ?></bdi> محجوز <bdi><?= e($batch['quarantined']) ?></bdi></span></div>
   <?php endforeach; ?>
+</section>
+
+<?php elseif ($tab === 'links'): ?>
+<?php $links = academyRelationList($db, null, 200); ?>
+<section class="panel">
+  <h2>الروابط من الدروس</h2>
+  <p>الرابط لا يظهر للمتعلّم إلا بعد أن تتحقق بنفسك من وجود هدفه في قسمه وتضعه «محلول»، ويظهر فقط مع درس منشور. آيات القرآن تُتحقق صيغتها تلقائيًا (سورة وآية موجودتان).</p>
+  <?php foreach ($links as $link): ?>
+    <form method="post" class="row">
+      <?php controls('academy_relation_set'); ?><input type="hidden" name="id" value="<?= e($link['id']) ?>">
+      <span><bdi><?= e($link['from_id']) ?></bdi> → <?= e($link['target_type']) ?> <bdi><?= e($link['target_ref']) ?></bdi> · <?= e($link['status']) ?></span>
+      <select name="status"><?php foreach (ACADEMY_RELATION_STATUSES as $st): ?><option value="<?= e($st) ?>" <?= $st === $link['status'] ? 'selected' : '' ?>><?= e($st) ?></option><?php endforeach; ?></select>
+      <input name="note" maxlength="300" value="<?= e($link['note']) ?>" placeholder="ملاحظة">
+      <button>حفظ</button>
+    </form>
+  <?php endforeach; ?>
+  <?php if (!$links): ?><p>لا روابط مسجَّلة.</p><?php endif; ?>
 </section>
 
 <?php elseif ($tab === 'media'): ?>

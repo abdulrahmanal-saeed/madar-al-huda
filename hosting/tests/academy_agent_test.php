@@ -24,7 +24,7 @@ $payload = ['format' => ACADEMY_PACKAGE_FORMAT, 'items' => [$lesson('FND-AQD-01'
 // The tool list: names are exactly the allowed set, none can approve or publish.
 $names = array_column(academyAgentTools(), 'name');
 aca($names === ['academy_contract', 'academy_overview', 'academy_list_items', 'academy_get_item', 'academy_list_revisions', 'academy_validate_package',
-    'academy_preview_import', 'academy_commit_import', 'academy_export', 'academy_import_status', 'academy_list_missing_media', 'academy_review_queue'], 'tool names');
+    'academy_preview_import', 'academy_commit_import', 'academy_export', 'academy_import_status', 'academy_list_missing_media', 'academy_list_relationships', 'academy_review_queue'], 'tool names');
 foreach ($names as $name) aca(!preg_match('/approve|publish|withdraw|delete/', $name), "{$name} must not review or publish");
 aca(in_array('academy_preview_import', array_column(agentTools(), 'name'), true), 'registered with the MCP server');
 foreach (academyAgentTools() as $tool) {

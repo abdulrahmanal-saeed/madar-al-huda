@@ -5473,6 +5473,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save this file.'**
   String get academyMediaSaveFailed;
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Related'**
+  String get academyLinksTitle;
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Qur\'an {ref}'**
+  String academyLinkQuran(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith {ref}'**
+  String academyLinkHadith(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Fiqh issue {ref}'**
+  String academyLinkFiqh(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Remembrance {ref}'**
+  String academyLinkAdhkar(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Article {ref}'**
+  String academyLinkArticle(String ref);
+
+  /// Related link label.
+  ///
+  /// In en, this message translates to:
+  /// **'Story {ref}'**
+  String academyLinkStory(String ref);
 }
 
 class _AppLocalizationsDelegate

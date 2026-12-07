@@ -27,6 +27,10 @@ Code: `hosting/admin/academy-feed.php`, routed in `hosting/admin/index.php`. Not
 - An attempt must contain exactly `questionCount` distinct pool questions, each pinned to a revision that was published. Corrections therefore never regrade an attempt the learner already saw.
 - Stateless self-assessment: there is no account, no stored attempt and no proctoring. The result is kept on the device (certificates are local and say so).
 
+## Media and links in lesson entries
+
+A lesson entry may carry `media` (ready slots; MEDIA.md) and `links` (resolved references; RELATIONSHIPS.md). Both appear only with a published lesson and never contain private file names or reviewer notes.
+
 ## Offline and media
 
 The feed is cached on disk by `HostedFeed`/`PartitionedLibrary`; after a fully verified snapshot, part files the manifest no longer references are removed. Lesson entries now carry `media` metadata (see MEDIA.md; served by `?feed=academy-media`). The app does not read it yet; files will be fetched through `LearningFiles` (`learning-media-v1`, size-checked, `.part` files) and listed in the download center.

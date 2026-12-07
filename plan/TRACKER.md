@@ -193,7 +193,7 @@
 | `ACA-14` | الإنجازات والشهادات | `PARTIAL` | ACA-12 | `test/features/academy/academy_certificates_test.dart` (المشاركة عبر share_plus مثبّت؛ نافذة المشاركة الحقيقية لم تُجرَّب على جهاز) |
 | `ACA-15` | الدراسة دون إنترنت | `PARTIAL` | ACA-11 | `test/features/academy/academy_offline_test.dart` (تنزيل وسائط الدروس ينتظر ACA-16) |
 | `ACA-16` | إدارة الوسائط والرفع المجزأ | `PARTIAL` | ACA-09 | `hosting/tests/academy_media_test.php` (الخلفية فقط؛ التطبيق لا يقرأ الوسائط بعد) |
-| `ACA-17` | الروابط مع أقسام التطبيق | `TODO` | ACA-11 | — |
+| `ACA-17` | الروابط مع أقسام التطبيق | `PARTIAL` | ACA-11 | `hosting/tests/academy_relations_test.php`، `test/features/academy/academy_links_test.dart` |
 | `ACA-18` | QA ومراجعة أمنية وملاحظات الإصدار وخطة النشر | `TODO` | كل ما سبق | — |
 
 ## Phase 05 — Beta & QA — الأمان والاختبارات والتجربة المغلقة

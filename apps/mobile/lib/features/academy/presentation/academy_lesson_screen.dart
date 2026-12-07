@@ -13,6 +13,7 @@ import '../data/academy_reading.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_blocks.dart';
 import '../domain/academy_lesson_state.dart';
+import 'academy_links_panel.dart';
 import 'academy_media_panel.dart';
 
 /// One published lesson: its blocks in the learner's language, adjustable
@@ -210,6 +211,11 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                             ),
                           ),
                         },
+                      ),
+                    if (lesson.links.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: AcademyLinksPanel(links: lesson.links),
                       ),
                     const SizedBox(height: AppSpacing.lg),
                     FilledButton.icon(

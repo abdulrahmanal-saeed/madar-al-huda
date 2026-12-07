@@ -2326,5 +2326,19 @@
   "academyMediaFailed": "Could not play this file. Check your connection and try again.",
   "@academyMediaFailed": {"description": "Playback error."},
   "academyMediaSaveFailed": "Could not save this file.",
-  "@academyMediaSaveFailed": {"description": "Save error."}
+  "@academyMediaSaveFailed": {"description": "Save error."},
+  "academyLinksTitle": "Related",
+  "@academyLinksTitle": {"description": "Related link label."},
+  "academyLinkQuran": "Qur'an {ref}",
+  "@academyLinkQuran": {"description": "Related link label.","placeholders": {"ref": {"type": "String"}}},
+  "academyLinkHadith": "Hadith {ref}",
+  "@academyLinkHadith": {"description": "Related link label.","placeholders": {"ref": {"type": "String"}}},
+  "academyLinkFiqh": "Fiqh issue {ref}",
+  "@academyLinkFiqh": {"description": "Related link label.","placeholders": {"ref": {"type": "String"}}},
+  "academyLinkAdhkar": "Remembrance {ref}",
+  "@academyLinkAdhkar": {"description": "Related link label.","placeholders": {"ref": {"type": "String"}}},
+  "academyLinkArticle": "Article {ref}",
+  "@academyLinkArticle": {"description": "Related link label.","placeholders": {"ref": {"type": "String"}}},
+  "academyLinkStory": "Story {ref}",
+  "@academyLinkStory": {"description": "Related link label.","placeholders": {"ref": {"type": "String"}}}
 }

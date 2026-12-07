@@ -59,6 +59,8 @@ function academyAgentTools(): array
             'inputSchema' => $schema(['batch' => ['type' => 'string', 'pattern' => '^b-[a-f0-9]{10}-[a-f0-9]{6}$']], []), 'annotations' => $read],
         ['name' => 'academy_list_missing_media', 'description' => 'Lesson media slots still without a file, up to 50 per page.',
             'inputSchema' => $schema(['level' => $level] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_list_relationships', 'description' => 'References from lessons to Quran verses, hadith, fiqh issues, remembrance groups, articles and story episodes, by status. Read-only: a person marks a reference resolved in the dashboard.',
+            'inputSchema' => $schema(['status' => ['type' => 'string', 'enum' => ACADEMY_RELATION_STATUSES]], []), 'annotations' => $read],
         ['name' => 'academy_review_queue', 'description' => 'Records waiting for a human: drafts and anything past draft but not approved, by level. Read-only; review is done in the dashboard.',
             'inputSchema' => $schema(['level' => $level] + $paging, []), 'annotations' => $read],
     ];
@@ -211,6 +213,8 @@ function academyAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $rows->bindValue($n, $offset, PDO::PARAM_INT);
                 $rows->execute();
                 return ['missing' => $rows->fetchAll(PDO::FETCH_ASSOC)];
+            case 'academy_list_relationships':
+                return ['relationships' => academyRelationList($db, isset($args['status']) ? (string) $args['status'] : null, 100)];
             case 'academy_review_queue':
                 return $page($db, "WHERE status <> 'approved' AND status <> 'published'" . ($level === null ? '' : ' AND level = ?'), $level === null ? [] : [$level], $limit, $offset);
         }

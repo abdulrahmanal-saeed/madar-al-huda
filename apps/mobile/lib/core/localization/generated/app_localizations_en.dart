@@ -3147,4 +3147,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyMediaSaveFailed => 'Could not save this file.';
+
+  @override
+  String get academyLinksTitle => 'Related';
+
+  @override
+  String academyLinkQuran(String ref) {
+    return 'Qur\'an $ref';
+  }
+
+  @override
+  String academyLinkHadith(String ref) {
+    return 'Hadith $ref';
+  }
+
+  @override
+  String academyLinkFiqh(String ref) {
+    return 'Fiqh issue $ref';
+  }
+
+  @override
+  String academyLinkAdhkar(String ref) {
+    return 'Remembrance $ref';
+  }
+
+  @override
+  String academyLinkArticle(String ref) {
+    return 'Article $ref';
+  }
+
+  @override
+  String academyLinkStory(String ref) {
+    return 'Story $ref';
+  }
 }

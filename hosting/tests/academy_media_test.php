@@ -3,11 +3,11 @@ declare(strict_types=1);
 $dir = sys_get_temp_dir() . '/acm-' . bin2hex(random_bytes(6));
 define('ACADEMY_MEDIA_DIR', $dir . '/media');
 define('ACADEMY_MEDIA_STAGING', $dir . '/dashboard-stage');
-require __DIR__ . '/../admin/academy-import.php';
-require __DIR__ . '/../admin/academy-review.php';
-require __DIR__ . '/../admin/academy-feed.php';
-require __DIR__ . '/../admin/academy-admin.php';
-require __DIR__ . '/../admin/governance.php';
+require_once __DIR__ . '/../admin/academy-import.php';
+require_once __DIR__ . '/../admin/academy-review.php';
+require_once __DIR__ . '/../admin/academy-feed.php';
+require_once __DIR__ . '/../admin/academy-admin.php';
+require_once __DIR__ . '/../admin/governance.php';
 
 /* Academy media manager. Synthetic files only. */
 function acm(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }

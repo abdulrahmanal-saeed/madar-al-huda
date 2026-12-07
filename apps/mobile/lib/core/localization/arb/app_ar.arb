@@ -906,5 +906,12 @@
   "academyMediaSave": "حفظ للاستخدام بدون إنترنت",
   "academyMediaRemove": "حذف النسخة المحفوظة",
   "academyMediaFailed": "تعذّر تشغيل هذا الملف. تحقق من الاتصال وحاول مرة أخرى.",
-  "academyMediaSaveFailed": "تعذّر حفظ هذا الملف."
+  "academyMediaSaveFailed": "تعذّر حفظ هذا الملف.",
+  "academyLinksTitle": "روابط ذات صلة",
+  "academyLinkQuran": "القرآن {ref}",
+  "academyLinkHadith": "حديث {ref}",
+  "academyLinkFiqh": "مسألة فقهية {ref}",
+  "academyLinkAdhkar": "ذكر {ref}",
+  "academyLinkArticle": "مقال {ref}",
+  "academyLinkStory": "قصة {ref}"
 }
