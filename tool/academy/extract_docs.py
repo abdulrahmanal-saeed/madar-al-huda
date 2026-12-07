@@ -76,16 +76,6 @@ def split_bilingual(text):
     return text.strip(), ""
 
 
-def split_slash(text):
-    """'ar | en', or one 'ar / en' whose right side is Latin and left side Arabic -> (ar, en); else split_mixed."""
-    if " | " in text:
-        return split_bilingual(text)
-    parts = text.split(" / ")
-    if len(parts) == 2 and re.search(r"[\u0600-\u06FF]", parts[0]) and re.match(r"^[A-Za-z“\"'‘]", parts[1].strip()):
-        return parts[0].strip(), parts[1].strip()
-    return split_mixed(text)
-
-
 _LATIN_START = re.compile(r"(?:(?<=\s)|^)(?=[A-Za-z“\"'‘][A-Za-z])")
 
 
@@ -756,10 +746,14 @@ def parse_quiz(lines, lesson_id):
         if head:
             cur = {"id": head.group(1), "options": [], "feedback": {}, "evidence": [], "eligibleFor": []}
             parts = [p.strip() for p in head.group(2).split(" • ")]
-            if parts[0] in QUESTION_TYPES:
-                _quiz_meta(cur, parts)
-            else:  # `ID • topic ar / topic en`, the type line follows
-                cur["topic"] = _local_text(head.group(2).strip().replace(" / ", " | ", 1))
+            cur["type"] = parts[0]
+            for part in parts[1:]:
+                if part.startswith("eligible_for:"):
+                    cur["eligibleFor"] = [x.strip() for x in part.split(":", 1)[1].split(",") if x.strip()]
+                elif part.startswith("الهدف:"):
+                    cur["objective"] = _local_text(part.split(":", 1)[1].strip().replace(" / ", " | ", 1))
+                elif "skill" not in cur:
+                    cur["skill"] = _local_text(part.replace(" / ", " | ", 1))
             questions.append(cur)
             continue
         if style.startswith("HEADING") and "Scoring" in text:
@@ -767,11 +761,6 @@ def parse_quiz(lines, lesson_id):
             continue
         if cur is None:
             continue
-        if "type" not in cur:
-            meta = [p.strip() for p in text.split(" • ")]
-            if meta[0] in QUESTION_TYPES:
-                _quiz_meta(cur, meta)
-                continue
         opt = re.match(r"^(O\d{2}|T|F)\s*•\s*(.*)$", text)
         key = re.match(r"^المفتاح\s+(O\d{2}|T|F)\.\s*(.*)$", text)
         fix = re.match(r"^تصحيح(?: الخطأ)?(?:\s*/\s*Try again)?\s*:\s*(.*)$", text)
@@ -797,7 +786,7 @@ def parse_quiz(lines, lesson_id):
     if not questions:
         problems.append("no questions were recognised in the quiz document")
     for q in questions:
-        for needed in ("type", "prompt", "answer"):
+        for needed in ("prompt", "answer"):
             if needed not in q:
                 problems.append(f"{q['id']}: no {needed} found")
     if expected is not None and expected != len(questions):
