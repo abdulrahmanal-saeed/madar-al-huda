@@ -753,10 +753,116 @@ def _parse_open_task(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_compact_matching(lines, lesson_id):
+    """Compact matching and study cards, preserving their explicit keys."""
+    L = re.escape(lesson_id)
+    act = title = None
+    items, targets, key, feedback, ev = {}, {}, {}, {}, {}
+    notes, unparsed, problems = [], [], []
+    phase = "items"
+    for style, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        if act is None:
+            if style == "TITLE":
+                title = _local_text(text)
+                continue
+            h = re.match(rf"^({L}-A\d{{2}})\s*•\s*(O\d+)\s*•\s*matching\s*•\s*(.+)$", text)
+            s = re.match(rf"^({L}-A\d{{2}})\s*•\s*بطاقات تعليمية\s*/\s*Study cards\s*•\s*(O\d+)\s*•\s*(.+)$", text)
+            if not h and not s:
+                return None
+            m = h or s
+            act = {"id": m[1], "lessonId": lesson_id, "type": "matching" if h else "study_cards",
+                   "title": title or {"ar": "", "en": ""}, "objectives": [m[2]], "duration": m[3]}
+            continue
+        study = act["type"] == "study_cards"
+        if "instructions" not in act:
+            act["instructions"] = _local_text(text)
+            continue
+        if text.startswith("الإتمام"):
+            act["completion"] = text
+            continue
+        if not study:
+            m = re.match(r"^([LS]\d+)\s*—\s*(.+)$", text)
+            if m:
+                if m[1] in items or m[1] in targets:
+                    problems.append("duplicate activity option " + m[1])
+                (items if m[1].startswith("L") else targets)[m[1]] = _local_text(m[2])
+                continue
+            m = re.match(r"^المفتاح\s*\|\s*Key\s*•\s*(.+)$", text)
+            if m:
+                for pair in re.split(r"\s*[,،]\s*", m[1].rstrip(".")):
+                    k = re.match(r"^(L\d+)\s*[–—-]\s*(S\d+)\s*\((E\d{2})\)$", pair)
+                    if not k:
+                        unparsed.append(pair)
+                        continue
+                    if k[1] in key:
+                        problems.append("duplicate key " + k[1])
+                    key[k[1]], ev[k[1]] = [k[2]], [lesson_id + "-" + k[3]]
+                continue
+            if text == "التغذية الراجعة / Feedback":
+                continue
+            m = re.match(r"^(L\d+)\s*✓\s*(.*?)\s*↺\s*(.+)$", text)
+            if m:
+                feedback[m[1]] = {"correct": _local_text(m[2]), "incorrect": _local_text(m[3])}
+                continue
+        else:
+            if text == "الوجوه / Fronts":
+                phase = "items"
+                continue
+            if text == "الأظهر / Backs":
+                phase = "targets"
+                continue
+            if text == "مفتاح التقليب والتغذية الراجعة / Flip to check":
+                phase = "key"
+                continue
+            m = re.match(r"^([A-Z][A-Z0-9_]+)\s+(.+)$", text) if phase != "key" else None
+            if m:
+                if m[1] in items or m[1] in targets:
+                    problems.append("duplicate activity option " + m[1])
+                (items if phase == "items" else targets)[m[1]] = _local_text(m[2])
+                continue
+            m = re.match(r"^([A-Z][A-Z0-9_]+)\s+(.+?)\s+—\s+([A-Z][A-Z0-9_]+)\s+(.+?)\s+•\s*(E\d{2})\s+•\s+(.+)$", text)
+            if m:
+                if m[1] in key:
+                    problems.append("duplicate key " + m[1])
+                if items.get(m[1]) != _local_text(m[2]) or targets.get(m[3]) != _local_text(m[4]):
+                    problems.append("study card text disagrees with list: " + m[1])
+                key[m[1]], ev[m[1]] = [m[3]], [lesson_id + "-" + m[5]]
+                feedback[m[1]] = {"correct": _local_text(m[6])}
+                continue
+            if text.startswith(("صحيح:", "عند الخطأ:")):
+                notes.append(text)
+                continue
+        unparsed.append(text)
+    if act is None:
+        return None
+    act["items"] = [{"id": k, "text": v} for k, v in items.items()]
+    act["categories"] = [{"id": k, "text": v} for k, v in targets.items()]
+    act.update(key=key, feedback=feedback, itemEvidence=ev)
+    if notes:
+        act["delivery"] = notes
+    if not items or not targets or len(key) != len(items):
+        problems.append("compact activity has incomplete items or key")
+    for k, to in key.items():
+        if k not in items or to[0] not in targets or k not in feedback or k not in ev:
+            problems.append("invalid or incomplete compact key " + k)
+    for bi in [*items.values(), *targets.values(), act["title"], act.get("instructions", {})]:
+        if not bi.get("ar") or not bi.get("en"):
+            problems.append("compact activity is missing bilingual text")
+    if "completion" not in act:
+        problems.append("compact activity has no completion rule")
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    compact = _parse_compact_matching(lines, lesson_id)
+    if compact is not None:
+        return compact
     open_task = _parse_open_task(lines, lesson_id)
     if open_task is not None:
         return open_task
