@@ -11,6 +11,12 @@ if (!defined('MADAR_ADMIN')) {
     <form method="post" class="editor">
       <?php controls('save', $revision); ?>
       <fieldset>
+        <legend>الأكاديمية</legend>
+        <input type="hidden" name="academy_present" value="1">
+        <label class="check"><input type="checkbox" name="academy_enabled" value="1" <?= $settings['academy'] ? 'checked' : '' ?>> تشغيل الأكاديمية في التطبيق</label>
+        <p class="hint">مطفأة افتراضيًا: يبقى تبويب الأكاديمية على صفحة «قيد المراجعة العلمية». يسري التغيير بعد نشر المكتبة، ولا تُعرض إلا الدروس المنشورة والمعتمدة.</p>
+      </fieldset>
+      <fieldset>
         <legend>الميزات الظاهرة</legend>
         <?php foreach (APP_FEATURES as $key => $label): ?>
           <label class="check"><input type="checkbox" name="feature[<?= e($key) ?>]" <?= $settings['features'][$key] ? 'checked' : '' ?>> <?= e($label) ?></label>

@@ -147,6 +147,10 @@ function auditDetail(string $action): string
             $parts[] = "$key=" . mb_substr($value, 0, 80);
         }
     }
+    // The Academy switch is a release decision, so every save of its form says which way it went.
+    if (($_POST['academy_present'] ?? '') === '1') {
+        $parts[] = 'academy=' . (($_POST['academy_enabled'] ?? '') === '1' ? 'on' : 'off');
+    }
     foreach (['selected', 'episodes'] as $name) {
         if (is_array($_POST[$name] ?? null) && $_POST[$name] !== []) $parts[] = $name . '=' . count($_POST[$name]);
     }
