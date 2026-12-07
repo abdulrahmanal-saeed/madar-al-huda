@@ -230,6 +230,11 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
     }
     foreach ($citations as $c) $problems[] = "citations: {$c}";
     $skipped = array_keys(array_filter($components, static fn(array $c): bool => $c['state'] === 'incomplete'));
+    // Kept on the inventory row so the error report and the dashboard can say why a document did not import.
+    $note = $db->prepare('UPDATE academy_drive_files SET extract_error = ? WHERE file_id = ?');
+    foreach ($components as $c) {
+        if (!empty($c['fileId'])) $note->execute([mb_substr(implode(' | ', $c['problems'] ?? []), 0, 2000), (string) $c['fileId']]);
+    }
     return ['lessonId' => $lessonId, 'byPart' => $byPart, 'hashes' => $hashes, 'lesson' => $lesson, 'items' => $items, 'components' => $components,
         'citations' => $citations, 'problems' => $problems, 'warnings' => $warnings, 'skipped' => $skipped, 'importable' => $importable];
 }

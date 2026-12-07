@@ -631,3 +631,50 @@ function academyMediaBytesUsed(PDO $db): int
     $slots = (int) $db->query("SELECT COALESCE(SUM(bytes), 0) FROM academy_media WHERE file IS NOT NULL AND (sha256 IS NULL OR sha256 NOT IN (SELECT sha256 FROM academy_media_variants WHERE status = 'ready'))")->fetchColumn();
     return $variants + $slots;
 }
+
+/**
+ * Subtitles per lesson and language: the subtitle versions found, which one is active, and the lessons whose audio or
+ * video in a language has no subtitle in that language.
+ */
+function academySubtitlesStatus(PDO $db, ?string $prefix = null, int $limit = 50, int $offset = 0): array
+{
+    $opts = $prefix !== null && $prefix !== '' ? ['prefix' => $prefix] : [];
+    $subs = academyMediaVariantsList($db, $opts + ['type' => 'subtitle'], 5000, 0)['slots'];
+    $have = [];
+    foreach ($subs as $s) $have[$s['lesson'] . '|' . $s['lang']] = true;
+    [$where, $args] = academyMediaScopeSql($opts, 'lesson_id');
+    $stmt = $db->prepare("SELECT DISTINCT lesson_id, lang FROM academy_media_variants WHERE type IN ('audio','video') AND lang <> ''" . ($where === '' ? '' : " AND {$where}") . ' ORDER BY lesson_id, lang');
+    $stmt->execute($args);
+    $missing = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) if (!isset($have[$r['lesson_id'] . '|' . $r['lang']])) $missing[] = ['lesson' => $r['lesson_id'], 'lang' => $r['lang']];
+    $ready = count(array_filter($subs, static fn (array $s): bool => in_array($s['state'], ['active', 'ready'], true)));
+    return ['total' => count($subs), 'ready' => $ready, 'choiceRequired' => count(array_filter($subs, static fn (array $s): bool => $s['state'] === 'choice_required')),
+        'withoutSubtitles' => count($missing), 'missing' => array_slice($missing, 0, 200), 'subtitles' => array_slice($subs, max(0, $offset), max(1, min(100, $limit))),
+        'format' => 'SRT and VTT are both read; the app is served WebVTT'];
+}
+
+/**
+ * Images per lesson, and whether the lesson's visuals document (the source of the diagram descriptions and alt text)
+ * is in the Drive inventory. An image without that document is reported, never given an invented description.
+ */
+function academyImagesStatus(PDO $db, ?string $prefix = null, int $limit = 50, int $offset = 0): array
+{
+    $opts = $prefix !== null && $prefix !== '' ? ['prefix' => $prefix] : [];
+    [$where, $args] = academyMediaScopeSql($opts, 'lesson_id');
+    $stmt = $db->prepare("SELECT lesson_id, media_id, original_name, status, bytes, error FROM academy_media_variants WHERE type IN ('image','pdf')" . ($where === '' ? '' : " AND {$where}") . ' ORDER BY lesson_id, media_id');
+    $stmt->execute($args);
+    $visuals = [];
+    foreach ($db->query("SELECT DISTINCT lesson_id FROM academy_drive_files WHERE removed = 0 AND part = 'visual' AND lesson_id IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN) as $l) $visuals[$l] = true;
+    $lessons = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $l = (string) $r['lesson_id'];
+        $lessons[$l] ??= ['lesson' => $l, 'altTextSource' => isset($visuals[$l]) ? 'visuals document in Drive' : null, 'images' => []];
+        $lessons[$l]['images'][] = ['mediaId' => $r['media_id'], 'file' => $r['original_name'], 'status' => $r['status'], 'bytes' => (int) $r['bytes'], 'error' => $r['error']];
+    }
+    $all = array_values($lessons);
+    $images = array_sum(array_map(static fn (array $l): int => count($l['images']), $all));
+    return ['lessons' => count($all), 'images' => $images,
+        'ready' => array_sum(array_map(static fn (array $l): int => count(array_filter($l['images'], static fn (array $i): bool => $i['status'] === 'ready')), $all)),
+        'withoutAltTextSource' => array_values(array_map(static fn (array $l): string => $l['lesson'], array_filter($all, static fn (array $l): bool => $l['altTextSource'] === null))),
+        'items' => array_slice($all, max(0, $offset), max(1, min(100, $limit)))];
+}

@@ -7,7 +7,8 @@ require_once __DIR__ . '/academy-drive-import.php';
  * without confirming every call: which Drive folders, which levels, which kinds of document, whether it may
  * create and/or update drafts, how many lessons per commit, and until when. It can be revoked at once.
  *
- * A grant only waives the per-call owner confirmation on academy_drive_import_commit. It never allows
+ * A grant only waives the per-call owner confirmation on academy_drive_import_commit (and, when it says so, on the
+ * media download, the choice of the active media version and the import of fixed exam forms as drafts). It never allows
  * approving, publishing, withdrawing or deleting, never overwrites a person's edits (force is refused), and the
  * preview, its token and every other commit check still apply. Every creation, use, refusal and revocation is
  * written to an append-only log.
@@ -31,7 +32,7 @@ function academyGrantLog(PDO $db, string $grant, string $event, string $actor, s
 
 /**
  * @param array{label: string, keyId?: ?int, folders: list<string>, levels: list<string>, kinds: list<string>,
- *   allowCreate?: bool, allowUpdate?: bool, allowMedia?: bool, maxLessons?: int, days?: int} $in
+ *   allowCreate?: bool, allowUpdate?: bool, allowMedia?: bool, allowMediaSelect?: bool, allowExams?: bool, maxLessons?: int, days?: int} $in
  * @return string grant id
  */
 function academyGrantCreate(PDO $db, array $owner, array $in): string
@@ -57,11 +58,13 @@ function academyGrantCreate(PDO $db, array $owner, array $in): string
     if ($keyId !== null && $keyId < 1) throw new InvalidArgumentException('Invalid key');
     $id = 'gr-' . bin2hex(random_bytes(6));
     $now = time();
-    $db->prepare('INSERT INTO academy_import_grants(id, label, key_id, folders, levels, kinds, allow_create, allow_update, allow_media, max_lessons, expires_at, created_by, created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$id, $label, $keyId, json_encode($folders), json_encode($levels), json_encode($kinds),
-        $create ? 1 : 0, $update ? 1 : 0, !empty($in['allowMedia']) ? 1 : 0, $max, $now + $days * 86400, academyActor($owner), $now]);
-    academyGrantLog($db, $id, 'created', academyActor($owner), sprintf('%s; %d folder(s), levels %s, kinds %s, up to %d lessons, %d day(s)',
-        $label, count($folders), implode('/', $levels), implode('/', $kinds), $max, $days));
+    $db->prepare('INSERT INTO academy_import_grants(id, label, key_id, folders, levels, kinds, allow_create, allow_update, allow_media, allow_media_select, allow_exams, max_lessons, expires_at, created_by, created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$id, $label, $keyId, json_encode($folders), json_encode($levels), json_encode($kinds),
+        $create ? 1 : 0, $update ? 1 : 0, !empty($in['allowMedia']) ? 1 : 0, !empty($in['allowMediaSelect']) ? 1 : 0, !empty($in['allowExams']) ? 1 : 0,
+        $max, $now + $days * 86400, academyActor($owner), $now]);
+    $extras = array_keys(array_filter(['media' => !empty($in['allowMedia']), 'media-choice' => !empty($in['allowMediaSelect']), 'exams' => !empty($in['allowExams'])]));
+    academyGrantLog($db, $id, 'created', academyActor($owner), sprintf('%s; %d folder(s), levels %s, kinds %s%s, up to %d lessons, %d day(s)',
+        $label, count($folders), implode('/', $levels), implode('/', $kinds), $extras === [] ? '' : ' + ' . implode('/', $extras), $max, $days));
     return $id;
 }
 
@@ -173,4 +176,90 @@ function academyGrantAuthoriseMedia(PDO $db, string $grantId, int $keyId, array 
     $db->prepare('UPDATE academy_import_grants SET uses = uses + 1 WHERE id = ?')->execute([$grantId]);
     academyGrantLog($db, $grantId, 'used', $actor, sprintf('media: %d file(s), %d lesson(s)', count($items), count($lessons)));
     return $g;
+}
+
+/** Loads a grant for a key and refuses (logged) when it is revoked, expired or bound to another key. */
+function academyGrantUsable(PDO $db, string $grantId, int $keyId, string $what): array
+{
+    $actor = 'mcp-key:' . $keyId;
+    $row = $db->prepare('SELECT * FROM academy_import_grants WHERE id = ?');
+    $row->execute([$grantId]);
+    $g = $row->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($g)) throw new InvalidArgumentException('Grant not found');
+    $why = $g['revoked_at'] !== null ? 'it was revoked' : ((int) $g['expires_at'] <= time() ? 'it expired'
+        : ($g['key_id'] !== null && (int) $g['key_id'] !== $keyId ? 'it belongs to another key' : null));
+    if ($why !== null) {
+        academyGrantLog($db, $grantId, 'refused', $actor, "{$what}: {$why}");
+        throw new InvalidArgumentException("The grant does not cover this {$what}: {$why}");
+    }
+    return $g;
+}
+
+/** Whether the grant lets this key choose the active version of one media file: allow_media_select, its level and folder. */
+function academyGrantAuthoriseSelect(PDO $db, string $grantId, int $keyId, array $variant): array
+{
+    $actor = 'mcp-key:' . $keyId;
+    $g = academyGrantUsable($db, $grantId, $keyId, 'media choice');
+    $refuse = static function (string $why) use ($db, $grantId, $actor): never {
+        academyGrantLog($db, $grantId, 'refused', $actor, 'media choice: ' . $why);
+        throw new InvalidArgumentException('The grant does not cover this media choice: ' . $why);
+    };
+    if (!(int) $g['allow_media_select']) $refuse('it does not allow choosing the active media version');
+    $lesson = (string) $variant['lesson_id'];
+    if (!in_array(explode('-', $lesson)[0], json_decode((string) $g['levels'], true), true)) $refuse("{$lesson} is outside the allowed levels");
+    $root = $db->prepare('SELECT root_id FROM academy_drive_files WHERE file_id = ?');
+    $root->execute([(string) $variant['drive_file_id']]);
+    if (!in_array($root->fetchColumn(), json_decode((string) $g['folders'], true), true)) $refuse("{$variant['media_id']} comes from a folder the grant does not name");
+    $db->prepare('UPDATE academy_import_grants SET uses = uses + 1 WHERE id = ?')->execute([$grantId]);
+    academyGrantLog($db, $grantId, 'used', $actor, 'media choice: ' . $variant['media_id']);
+    return $g;
+}
+
+/**
+ * Whether the grant lets this key store a fixed exam form as a draft: allow_exams, the exam's level (the academy final
+ * needs all three levels) and the folders of its documents.
+ */
+function academyGrantAuthoriseExam(PDO $db, string $grantId, int $keyId, string $examId): array
+{
+    $actor = 'mcp-key:' . $keyId;
+    $g = academyGrantUsable($db, $grantId, $keyId, 'exam import');
+    $refuse = static function (string $why) use ($db, $grantId, $actor): never {
+        academyGrantLog($db, $grantId, 'refused', $actor, 'exam: ' . $why);
+        throw new InvalidArgumentException('The grant does not cover this exam import: ' . $why);
+    };
+    if (!(int) $g['allow_exams']) $refuse('it does not allow exams');
+    $levels = json_decode((string) $g['levels'], true);
+    $needed = str_starts_with($examId, 'ACADEMY-') ? array_keys(ACADEMY_LEVELS) : [explode('-', $examId)[0]];
+    if (array_diff($needed, $levels) !== []) $refuse("{$examId} is outside the allowed levels");
+    $folders = json_decode((string) $g['folders'], true);
+    $docs = $db->prepare("SELECT DISTINCT root_id FROM academy_drive_files WHERE removed = 0 AND part LIKE 'exam\_%' ESCAPE '\' AND name LIKE ?");
+    $docs->execute(['%' . $examId . '%']);
+    $roots = $docs->fetchAll(PDO::FETCH_COLUMN);
+    if ($roots === []) $refuse("no Drive documents of {$examId} are in the inventory");
+    foreach ($roots as $r) if (!in_array($r, $folders, true)) $refuse("{$examId} comes from a folder the grant does not name");
+    $db->prepare('UPDATE academy_import_grants SET uses = uses + 1 WHERE id = ?')->execute([$grantId]);
+    academyGrantLog($db, $grantId, 'used', $actor, 'exam: ' . $examId);
+    return $g;
+}
+
+/**
+ * The grants a key can use (its own and those for any key), with what each allows and until when. Read-only: there is
+ * no way to create, widen or extend a grant from here. Holds no secret.
+ */
+function academyGrantStatus(PDO $db, int $keyId): array
+{
+    $stmt = $db->prepare('SELECT * FROM academy_import_grants WHERE key_id IS NULL OR key_id = ? ORDER BY created_at DESC LIMIT 50');
+    $stmt->execute([$keyId]);
+    $out = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $g) {
+        $state = $g['revoked_at'] !== null ? 'revoked' : ((int) $g['expires_at'] <= time() ? 'expired' : 'active');
+        $out[] = ['grantId' => $g['id'], 'label' => $g['label'], 'state' => $state, 'boundToThisKey' => $g['key_id'] !== null,
+            'folders' => json_decode((string) $g['folders'], true), 'levels' => json_decode((string) $g['levels'], true), 'kinds' => json_decode((string) $g['kinds'], true),
+            'allows' => ['createDrafts' => (bool) $g['allow_create'], 'updateDrafts' => (bool) $g['allow_update'], 'media' => (bool) $g['allow_media'],
+                'chooseMediaVersion' => (bool) ($g['allow_media_select'] ?? 0), 'exams' => (bool) ($g['allow_exams'] ?? 0),
+                'force' => false, 'approve' => false, 'publish' => false],
+            'maxLessonsPerCommit' => (int) $g['max_lessons'], 'expiresAt' => gmdate('c', (int) $g['expires_at']), 'uses' => (int) $g['uses']];
+    }
+    return ['grants' => $out, 'active' => count(array_filter($out, static fn (array $g): bool => $g['state'] === 'active')),
+        'note' => 'Grants are created and revoked by the owner in the dashboard only. A grant never allows approving, publishing or overwriting a person\'s edits.'];
 }

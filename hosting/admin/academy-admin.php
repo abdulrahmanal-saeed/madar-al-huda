@@ -152,6 +152,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                 $id = academyGrantCreate($db, $user, ['label' => academyPost('label'), 'folders' => $list('folders'), 'levels' => $levels, 'kinds' => $kinds,
                     'keyId' => academyPost('key_id') === '' ? null : (int) academyPost('key_id'), 'allowCreate' => academyPost('allow_create') === 'yes',
                     'allowUpdate' => academyPost('allow_update') === 'yes', 'allowMedia' => academyPost('allow_media') === 'yes',
+                    'allowMediaSelect' => academyPost('allow_media_select') === 'yes', 'allowExams' => academyPost('allow_exams') === 'yes',
                     'maxLessons' => (int) academyPost('max_lessons'), 'days' => (int) academyPost('days')]);
                 return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا يعتمد ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
             })(),

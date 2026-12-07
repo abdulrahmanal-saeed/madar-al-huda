@@ -171,4 +171,50 @@ amv(academyMp4Duration(__FILE__) === null && academyMp3Duration(__FILE__) === nu
 $bytes = academyMediaBytesUsed($db);
 amv($bytes > 8_000_000 && $bytes < 10_000_000, 'storage counts each file once (slot files are links): ' . $bytes);
 
+
+// --- MCP tools: variants, choosing the active version (confirmation or a grant), subtitles, images, errors, grants ---
+$GLOBALS['academy_drive_client'] = $drive;
+$key = ['id' => 7];
+$mcp = static fn (string $tool, array $args): array => academyDriveAgentCall($db, $key, $tool, $args);
+$names = array_column(academyDriveAgentTools(), 'name');
+foreach (['academy_drive_reclassify', 'academy_grant_status', 'academy_media_variants', 'academy_media_select_active', 'academy_subtitles_status', 'academy_images_status',
+    'academy_error_report', 'academy_bulk_import_preview', 'academy_bulk_import_commit', 'academy_complete_missing', 'academy_exams_status', 'academy_exam_extract', 'academy_exam_import'] as $t) {
+    amv(in_array($t, $names, true), "tool {$t} listed");
+}
+amv(preg_grep('/publish|approve|grant_create|revoke/', $names) === [], 'no MCP tool publishes, approves or makes grants');
+$v = $mcp('academy_media_variants', ['lessons' => ['FND-AQD-01'], 'type' => 'video']);
+amv($v['total'] === 2 && count($v['slots'][1]['candidates']) === 4 && !str_contains(json_encode($v), '"path"'), 'variants listed without storage paths');
+$target = 'FND-AQD-01.EN.video.illustrated.v2';
+try { $mcp('academy_media_select_active', ['mediaId' => $target]); amv(false, 'choice without confirmation'); } catch (AgentError $e) { amv(str_contains($e->getMessage(), 'confirmation'), 'choice needs confirmation or a grant'); }
+$owner = ['id' => 1, 'role' => 'owner', 'username' => 'owner'];
+$gin = ['label' => 'Media choice', 'folders' => ['LESSONROOT001'], 'levels' => ['FND'], 'kinds' => ['article'], 'allowCreate' => true, 'keyId' => 7, 'days' => 1];
+$plain = academyGrantCreate($db, $owner, $gin + ['allowMedia' => true]);
+try { $mcp('academy_media_select_active', ['mediaId' => $target, 'grantId' => $plain]); amv(false, 'grant without media choice'); }
+catch (AgentError $e) { amv(str_contains($e->getMessage(), 'choosing the active media version'), 'grant must allow the choice: ' . $e->getMessage()); }
+$wrongLevel = academyGrantCreate($db, $owner, ['levels' => ['INT']] + $gin + ['allowMediaSelect' => true]);
+try { $mcp('academy_media_select_active', ['mediaId' => $target, 'grantId' => $wrongLevel]); amv(false, 'level'); } catch (AgentError $e) { amv(str_contains($e->getMessage(), 'outside the allowed levels'), 'level checked'); }
+$choose = academyGrantCreate($db, $owner, $gin + ['allowMediaSelect' => true]);
+$r = $mcp('academy_media_select_active', ['mediaId' => $target, 'grantId' => $choose]);
+amv($r['active'] === true && $r['slot'] === 'FND-AQD-01-EN.mp4' && $r['published'] === false && str_contains($r['selectedBy'], $choose), 'grant-bound choice fills the slot');
+$r = $mcp('academy_media_select_active', ['mediaId' => 'FND-AQD-01.EN.video.plain.v1', 'ownerConfirmed' => true]);
+amv($r['active'] === true, 'owner-confirmed choice');
+$gs = $mcp('academy_grant_status', []);
+amv($gs['active'] === 3 && $gs['grants'][0]['allows']['publish'] === false && $gs['grants'][0]['allows']['force'] === false, 'grant status read-only view');
+$other = academyGrantCreate($db, $owner, ['keyId' => 8] + $gin);
+amv(!in_array($other, array_column($mcp('academy_grant_status', [])['grants'], 'grantId'), true), 'grants of another key are not shown');
+$sub = $mcp('academy_subtitles_status', ['prefix' => 'FND-AQD-01']);
+amv($sub['total'] === 2 && $sub['withoutSubtitles'] === 0, 'subtitles status ' . json_encode(array_diff_key($sub, ['subtitles' => 1])));
+$img = $mcp('academy_images_status', []);
+amv(isset($img['images'], $img['withoutAltTextSource']), 'images status');
+$err = $mcp('academy_error_report', []);
+$cats = array_count_values(array_column($err['rows'], 'category'));
+amv(($cats['media'] ?? 0) >= 2 && ($cats['classification'] ?? 0) >= 1 && $err['counts']['media'] >= 2, 'error report ' . json_encode($err['counts']));
+amv(in_array('trailer_AR.mp4', array_column($err['rows'], 'file'), true) && in_array('FND-AQD-01 intro.mp4', array_column($err['rows'], 'file'), true), 'unplaced media named in the report');
+$only = $mcp('academy_error_report', ['category' => 'media', 'limit' => 1]);
+amv(count($only['rows']) === 1 && $only['total'] === $err['counts']['media'], 'error report filter and paging');
+$csv = academyErrorReportCsv($db);
+amv(str_starts_with($csv, "\xEF\xBB\xBFcategory,") && substr_count($csv, "\n") === $err['total'] + 1, 'CSV export');
+$rc = $mcp('academy_drive_reclassify', ['prefix' => 'FND']);
+amv($rc['checked'] > 0 && $rc['changed'] === 0 && $rc['published'] === false, 'reclassify is stable on classified files');
+
 echo "Academy media variants tests passed\n";

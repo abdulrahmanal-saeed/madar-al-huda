@@ -68,7 +68,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <h2>تفويضات الاستيراد من Drive (المالك)</h2>
   <p>تفويض محدد يسمح لمفتاح MCP بالاستيراد كمسودات دون تأكيدك في كل مرة، داخل المجلدات والمستويات والأنواع والمدة التي تحددها فقط. لا يعتمد ولا ينشر ولا يحذف، ولا يكتب فوق تعديلات بشرية، ويُلغى فورًا.</p>
   <?php foreach ($grants as $g): ?>
-    <div class="row"><span><strong><?= e($g['label']) ?></strong> <bdi><?= e($g['id']) ?></bdi> — <?= e(implode('/', $g['levels'])) ?> — <?= e(implode('/', $g['kinds'])) ?> — حتى <?= e(gmdate('Y-m-d', (int) $g['expires_at'])) ?> — استُخدم <?= e($g['uses']) ?></span>
+    <div class="row"><span><strong><?= e($g['label']) ?></strong> <bdi><?= e($g['id']) ?></bdi> — <?= e(implode('/', $g['levels'])) ?> — <?= e(implode('/', $g['kinds'])) ?><?= !empty($g['allow_media']) ? ' — وسائط' : '' ?><?= !empty($g['allow_media_select']) ? ' — اختيار النسخة' : '' ?><?= !empty($g['allow_exams']) ? ' — امتحانات' : '' ?> — حتى <?= e(gmdate('Y-m-d', (int) $g['expires_at'])) ?> — استُخدم <?= e($g['uses']) ?></span>
       <span><span class="badge <?= $g['state'] === 'active' ? 'published' : 'warn' ?>"><?= e(['active' => 'ساري', 'expired' => 'منتهٍ', 'revoked' => 'ملغى'][$g['state']]) ?></span>
       <?php if ($g['state'] === 'active'): ?><form method="post" style="display:inline"><?php controls('academy_grant_revoke'); ?><input type="hidden" name="grant_id" value="<?= e($g['id']) ?>"><button class="quiet">إلغاء فوري</button></form><?php endif; ?></span></div>
   <?php endforeach; ?>
@@ -80,7 +80,10 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     <fieldset><legend>أنواع المستندات</legend><?php foreach (ACADEMY_GRANT_KINDS as $kindName => $parts): ?><label><input type="checkbox" name="kind_<?= e($kindName) ?>" value="yes" checked> <?= e($kindName) ?></label> <?php endforeach; ?></fieldset>
     <label><input type="checkbox" name="allow_create" value="yes" checked> إنشاء مسودات جديدة</label>
     <label><input type="checkbox" name="allow_update" value="yes"> تحديث مسودات موجودة</label>
-    <label><input type="checkbox" name="allow_media" value="yes"> الوسائط (غير مفعّل بعد)</label>
+    <label><input type="checkbox" name="allow_media" value="yes"> تنزيل الوسائط والترجمات والصور من Drive</label>
+    <label><input type="checkbox" name="allow_media_select" value="yes"> اختيار النسخة النشطة من الصوت أو الفيديو أو الترجمة</label>
+    <label><input type="checkbox" name="allow_exams" value="yes"> استيراد نماذج الامتحانات كمسودات (المفاتيح تبقى على الخادم)</label>
+    <p class="hint">لا يسمح أي تفويض بالاعتماد أو النشر أو تجاوز تعديلات شخص (force).</p>
     <label>رقم مفتاح MCP (اتركه فارغًا لأي مفتاح) <input name="key_id" inputmode="numeric" pattern="[0-9]*"></label>
     <label>أقصى عدد دروس في الاستيراد الواحد <input name="max_lessons" type="number" min="1" max="400" value="50"></label>
     <label>المدة بالأيام (حتى 30) <input name="days" type="number" min="1" max="30" value="7"></label>

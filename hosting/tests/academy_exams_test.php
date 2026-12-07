@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 define('ACADEMY_BACKUP_DIR', sys_get_temp_dir() . '/acbk-' . bin2hex(random_bytes(4)));
+require_once __DIR__ . '/../admin/content.php';
+require_once __DIR__ . '/../admin/sections.php';
+require_once __DIR__ . '/../admin/library-media.php';
+require_once __DIR__ . '/../admin/agent.php';
+require_once __DIR__ . '/../admin/storage.php';
 require_once __DIR__ . '/../admin/academy-exams.php';
 require_once __DIR__ . '/../admin/academy-feed.php';
 
@@ -84,4 +89,29 @@ aex((int) $db->query('SELECT COUNT(*) FROM academy_exam_forms')->fetchColumn() =
 
 $st = academyExamStatus($db);
 aex(count($st) === 1 && $st[0]['examId'] === $E && $st[0]['stored'] && $st[0]['passMark'] === '2/3' && in_array('exam_coverage', $st[0]['documents'], true), 'status ' . json_encode($st));
+
+// MCP: status, extract and import never return keys; a real import needs confirmation or a grant that allows exams.
+$drive->docs['EXAMDOCKEY0001'] = $key(4);
+$drive->docs['EXAMDOCEN00001'] = $form('en', 4);
+$drive->docs['EXAMDOCAR00001'] = $form('ar', 4);
+$GLOBALS['academy_drive_client'] = $drive;
+$mcp = static fn (string $tool, array $args): array => academyDriveAgentCall($db, ['id' => 7], $tool, $args);
+$s = $mcp('academy_exams_status', []);
+$x = $mcp('academy_exam_extract', ['examId' => $E]);
+aex($x['importable'] === true && $x['questionCount'] === 4 && !array_key_exists('form', $x) && $x['keysReturned'] === false, 'MCP extract');
+foreach ([$s, $x] as $out) aex(!str_contains(json_encode($out), 'Correct') && !str_contains(json_encode($out), '"answer"'), 'no keys in MCP output');
+$d = $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => true]);
+aex($d['dryRun'] === true && $d['changed'] === true && (int) $db->query('SELECT COUNT(*) FROM academy_exam_forms')->fetchColumn() === 1, 'MCP dry run');
+try { $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => false]); aex(false, 'no confirmation'); } catch (AgentError $e) { aex(str_contains($e->getMessage(), 'confirmation'), 'confirmation required'); }
+$owner = ['id' => 1, 'role' => 'owner', 'username' => 'owner'];
+$gin = ['label' => 'Exams', 'folders' => ['EXAMFOLDER0001'], 'levels' => ['ADV'], 'kinds' => ['quiz'], 'allowCreate' => true, 'allowUpdate' => true, 'keyId' => 7, 'days' => 1];
+$noExams = academyGrantCreate($db, $owner, $gin);
+try { $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => false, 'grantId' => $noExams]); aex(false, 'grant without exams'); } catch (AgentError $e) { aex(str_contains($e->getMessage(), 'does not allow exams'), 'exams flag'); }
+$fnd = academyGrantCreate($db, $owner, ['levels' => ['FND']] + $gin + ['allowExams' => true]);
+try { $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => false, 'grantId' => $fnd]); aex(false, 'level'); } catch (AgentError $e) { aex(str_contains($e->getMessage(), 'outside the allowed levels'), 'exam level'); }
+$ok = academyGrantCreate($db, $owner, $gin + ['allowExams' => true]);
+$r = $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => false, 'grantId' => $ok]);
+aex($r['revision'] === 2 && $r['published'] === false && academyItem($db, 'exam', $E)['published_revision'] === null, 'grant-bound exam import: new revision, still a draft');
+aex(!str_contains(json_encode($r), 'Correct'), 'import result holds no key');
+try { $mcp('academy_exam_extract', ['examId' => 'FND-AQD-01']); aex(false, 'bad id'); } catch (AgentError $e) { aex(true, ''); }
 echo "Academy exam tests passed\n";

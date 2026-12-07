@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 8;
+const ACADEMY_SCHEMA_VERSION = 9;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -169,6 +169,11 @@ const ACADEMY_MIGRATIONS = [
             actor TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (exam_id, revision))",
         "CREATE TRIGGER academy_exam_forms_no_update BEFORE UPDATE ON academy_exam_forms BEGIN SELECT RAISE(ABORT, 'exam forms are append-only'); END",
         "CREATE TRIGGER academy_exam_forms_no_delete BEFORE DELETE ON academy_exam_forms BEGIN SELECT RAISE(ABORT, 'exam forms are append-only'); END",
+    ],
+    9 => [
+        // Grants may also allow choosing the active media version and importing fixed exam forms (as drafts). Off by default.
+        "ALTER TABLE academy_import_grants ADD COLUMN allow_media_select INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE academy_import_grants ADD COLUMN allow_exams INTEGER NOT NULL DEFAULT 0",
     ],
 ];
 

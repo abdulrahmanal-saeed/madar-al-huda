@@ -4,6 +4,8 @@ require_once __DIR__ . '/academy-drive-import.php';
 require_once __DIR__ . '/academy-grants.php';
 require_once __DIR__ . '/academy-media-drive.php';
 require_once __DIR__ . '/academy-readiness.php';
+require_once __DIR__ . '/academy-exams.php';
+require_once __DIR__ . '/academy-errors.php';
 require_once __DIR__ . '/agent-limits.php';
 
 /*
@@ -18,6 +20,8 @@ require_once __DIR__ . '/agent-limits.php';
  */
 
 const ACADEMY_DRIVE_AGENT_PREVIEW_TTL = 900;
+/** Lessons per bulk preview chunk. */
+const ACADEMY_DRIVE_AGENT_CHUNK = 50;
 
 /** The Drive client for this host; tests replace it through $GLOBALS['academy_drive_client']. */
 function academyDriveAgentClient(): AcademyDriveClient
@@ -79,6 +83,37 @@ function academyDriveAgentTools(): array
             'inputSchema' => $schema(['level' => ['type' => 'string', 'enum' => array_keys(ACADEMY_LEVELS)], 'component' => ['type' => 'string', 'enum' => ACADEMY_COMPONENTS]] + $paging, []), 'annotations' => $read],
         ['name' => 'academy_validate_relationships', 'description' => 'Referential checks over the whole Academy: quizzes, questions, cards, activities and media slots without their lesson or quiz, links that start at nothing or have an invalid target. Unresolved links are counted, not treated as errors.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'academy_drive_reclassify', 'description' => 'Run the current classification rules again over the stored Drive inventory (no Drive call): numbered part folders, lesson ids from folders, media/subtitle/image types. A file whose lesson or part changes goes back to "changed" so the next import preview reads it. Nothing is imported, deleted or published.',
+            'inputSchema' => $schema(['prefix' => ['type' => 'string', 'maxLength' => 20]], []), 'annotations' => $write],
+        ['name' => 'academy_grant_status', 'description' => 'The owner-created import grants this key may use: state, folders, levels, document kinds, what each allows (create/update drafts, media, choosing the media version, exams), the per-commit lesson limit and expiry. Read-only: grants are created and revoked by the owner in the dashboard; none ever allows approving or publishing.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'academy_media_variants', 'description' => 'Every media version of lessons grouped by lesson, language and type (audio, video, subtitle, image, pdf): plain/illustrated variants and versions, status, size, SHA-256, duration, which one is active and where a choice is required. Nothing is chosen automatically when there are several.',
+            'inputSchema' => $schema(['lessons' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => $lesson], 'prefix' => ['type' => 'string', 'maxLength' => 20],
+                'type' => ['type' => 'string', 'enum' => ['audio', 'video', 'subtitle', 'image', 'pdf']], 'status' => ['type' => 'string', 'enum' => ['discovered', 'downloading', 'ready', 'changed', 'conflict', 'rejected']]] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_media_select_active', 'description' => 'Make one downloaded and verified media version the active one for its lesson, language and type (audio, video or subtitle); it then fills the served slot. Logged. Needs ownerConfirmed=true or a grantId that allows choosing the media version. Publishes nothing.',
+            'inputSchema' => $schema(['mediaId' => ['type' => 'string', 'maxLength' => 120, 'pattern' => '^(FND|INT|ADV)-[A-Z]{3}-[0-9]{2}\\.(AR|EN|XX)\\.(audio|video|subtitle)\\.[a-z0-9-]{1,40}\\.v[0-9]{1,3}$'],
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['mediaId']), 'annotations' => $write],
+        ['name' => 'academy_subtitles_status', 'description' => 'Subtitle files (SRT/VTT) per lesson and language, which version is active, and lessons whose audio or video in a language has no subtitles.',
+            'inputSchema' => $schema(['prefix' => ['type' => 'string', 'maxLength' => 20]] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_images_status', 'description' => 'Images and PDFs per lesson with their status, and lessons whose visuals document (the source of alt text) is missing. Alt text is never invented.',
+            'inputSchema' => $schema(['prefix' => ['type' => 'string', 'maxLength' => 20]] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_error_report', 'description' => 'Everything that keeps a Drive file from the Academy, one row per problem: category (classification, extraction, import, media), lesson, file, path, kind, reason and the action to take. Paged; counts per category.',
+            'inputSchema' => $schema(['category' => ['type' => 'string', 'enum' => ACADEMY_ERROR_CATEGORIES], 'prefix' => ['type' => 'string', 'maxLength' => 20]] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_bulk_import_preview', 'description' => 'DRY-RUN import of a whole level (optionally one track) in chunks of ' . ACADEMY_DRIVE_AGENT_CHUNK . ' lessons. Step the job with academy_drive_job_step until done, then commit with academy_bulk_import_commit. With mode "changed" (default) committed lessons drop out of the selection, so preview chunk 0 again after each commit.',
+            'inputSchema' => $schema(['level' => ['type' => 'string', 'enum' => array_keys(ACADEMY_LEVELS)], 'track' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$'],
+                'mode' => ['type' => 'string', 'enum' => ['changed', 'all']], 'chunk' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 20]], ['level']), 'annotations' => $write],
+        ['name' => 'academy_bulk_import_commit', 'description' => 'Import a finished bulk preview as DRAFTS under an owner grant (required here) that covers its folders, levels, kinds and size. Same checks as academy_drive_import_commit. Never approves or publishes.',
+            'inputSchema' => $schema(['previewJob' => $jobId, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+                'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['previewJob', 'confirmation', 'grantId']), 'annotations' => $write],
+        ['name' => 'academy_complete_missing', 'description' => 'Start a DRY-RUN import of only the lessons that are incomplete (a missing article, quiz, cards, activity or evidence) or not imported yet but have documents in Drive (up to 100). Each lesson is re-read in full; the draft keeps what it had. Commit the finished preview with academy_drive_import_commit.',
+            'inputSchema' => $schema(['level' => ['type' => 'string', 'enum' => array_keys(ACADEMY_LEVELS)], 'prefix' => ['type' => 'string', 'maxLength' => 20]], []), 'annotations' => $write],
+        ['name' => 'academy_exams_status', 'description' => 'Track exams, level finals and the academy final: which exam documents are in Drive (form AR/EN, answer key, bank, coverage, evidence, review), whether a fixed form is stored, its revision, question count and pass mark. Never returns answer keys.',
+            'inputSchema' => $schema([], []), 'annotations' => $read],
+        ['name' => 'academy_exam_extract', 'description' => 'Read one exam\'s documents from Drive and check them (same question ids in AR, EN and the key, options, the key names an existing option, lesson ids, declared count and pass mark) without saving. Reports counts and problems; never returns the answers.',
+            'inputSchema' => $schema(['examId' => ['type' => 'string', 'pattern' => '^(' . ACADEMY_EXAM_ID_RE . ')$']], ['examId']), 'annotations' => $read],
+        ['name' => 'academy_exam_import', 'description' => 'Store a checked exam form (questions and server-side answer key, append-only) and its exam blueprint as a DRAFT. dryRun=true says what would change. A real run needs ownerConfirmed=true or a grantId that allows exams. Questions and keys are taken exactly as written; nothing is published.',
+            'inputSchema' => $schema(['examId' => ['type' => 'string', 'pattern' => '^(' . ACADEMY_EXAM_ID_RE . ')$'], 'dryRun' => ['type' => 'boolean'],
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['examId', 'dryRun']), 'annotations' => $write],
         ['name' => 'academy_readiness_report', 'description' => 'Where the Academy stands: lessons planned vs imported vs complete per level, missing components, media, links, items by status, and the next steps. Complete never means reviewed, approved or publishable.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
     ];
@@ -203,6 +238,7 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => true]);
                 return ['saved' => false, 'published' => false, 'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
             case 'academy_drive_import_commit':
+            case 'academy_bulk_import_commit':
                 $grantId = isset($args['grantId']) ? (string) $args['grantId'] : null;
                 if ($grantId === null && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation (or an owner grant) is required');
                 $preview = $loadJob($jobId = (string) $args['previewJob'], 'import');
@@ -218,6 +254,74 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 $id = academyDriveImportStart($db, $actor, $scope + ['dryRun' => false]);
                 academyJobLog($db, $id, 'info', 'committed from preview ' . $jobId . ($grantId !== null ? ' under grant ' . $grantId : ' with owner confirmation'));
                 return ['saved' => true, 'published' => false, 'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
+            case 'academy_drive_reclassify':
+                return academyDriveReclassify($db, isset($args['prefix']) ? (string) $args['prefix'] : null, 100) + ['imported' => false, 'published' => false];
+            case 'academy_grant_status':
+                return academyGrantStatus($db, $keyId);
+            case 'academy_media_variants':
+                return academyMediaVariantsList($db, array_intersect_key($args, array_flip(['lessons', 'prefix', 'type', 'status'])), $limit, $offset);
+            case 'academy_media_select_active':
+                $grantId = isset($args['grantId']) ? (string) $args['grantId'] : null;
+                if ($grantId === null && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation (or a grant that allows choosing the media version) is required');
+                if (preg_match('/^[A-Z0-9.-]{10,120}$/i', (string) $args['mediaId']) !== 1) throw new InvalidArgumentException('Invalid media id');
+                $variant = academyMediaVariant($db, (string) $args['mediaId']) ?? throw new InvalidArgumentException('Media not found');
+                if ($grantId !== null) academyGrantAuthoriseSelect($db, $grantId, $keyId, $variant);
+                return academyMediaVariantSelect($db, $actor . ($grantId !== null ? ' under grant ' . $grantId : ' with owner confirmation'), (string) $args['mediaId']) + ['published' => false];
+            case 'academy_subtitles_status':
+                return academySubtitlesStatus($db, isset($args['prefix']) ? (string) $args['prefix'] : null, $limit, $offset);
+            case 'academy_images_status':
+                return academyImagesStatus($db, isset($args['prefix']) ? (string) $args['prefix'] : null, $limit, $offset);
+            case 'academy_error_report':
+                return academyErrorReport($db, array_intersect_key($args, array_flip(['category', 'prefix'])), $limit, $offset) + ['limit' => $limit, 'offset' => $offset];
+            case 'academy_bulk_import_preview':
+                if (!isset(ACADEMY_LEVELS[(string) $args['level']]) || (isset($args['track']) && preg_match('/^[A-Z]{3}$/', (string) $args['track']) !== 1)) throw new InvalidArgumentException('Invalid level or track');
+                if (isset($args['chunk']) && (!is_int($args['chunk']) || $args['chunk'] < 0 || $args['chunk'] > 20)) throw new InvalidArgumentException('Invalid chunk');
+                $prefix = (string) $args['level'] . '-' . (isset($args['track']) ? (string) $args['track'] . '-' : '');
+                $mode = (string) ($args['mode'] ?? 'changed');
+                $all = academyDriveImportSelection($db, ['prefix' => $prefix, 'mode' => $mode]);
+                sort($all);
+                $chunk = (int) ($args['chunk'] ?? 0);
+                $lessons = array_slice($all, $chunk * ACADEMY_DRIVE_AGENT_CHUNK, ACADEMY_DRIVE_AGENT_CHUNK);
+                if ($lessons === []) return ['saved' => false, 'published' => false, 'totalLessons' => count($all), 'note' => $all === [] ? 'Nothing to import for ' . $prefix . ' in mode ' . $mode : 'That chunk is past the end'];
+                $drive = academyDriveAgentClient();
+                $id = academyDriveImportStart($db, $actor, ['lessons' => $lessons, 'mode' => $mode, 'dryRun' => true]);
+                return ['saved' => false, 'published' => false, 'totalLessons' => count($all), 'chunk' => $chunk, 'chunks' => (int) ceil(count($all) / ACADEMY_DRIVE_AGENT_CHUNK),
+                    'lessons' => $lessons, 'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
+            case 'academy_complete_missing':
+                $level = isset($args['level']) ? (string) $args['level'] : null;
+                if ($level !== null && !isset(ACADEMY_LEVELS[$level])) throw new InvalidArgumentException('Invalid level');
+                $prefix = strtoupper((string) preg_replace('/[^A-Za-z0-9-]/', '', (string) ($args['prefix'] ?? '')));
+                $inDrive = array_flip(academyDriveImportSelection($db, ['mode' => 'all'] + ($prefix !== '' ? ['prefix' => $prefix] : [])));
+                $targets = [];
+                foreach (academyMissingContent($db, $level, null, 5000, 0)['lessons'] as $l) {
+                    if (isset($inDrive[$l['lessonId']])) $targets[$l['lessonId']] = $l['missing'];
+                }
+                foreach (array_keys($inDrive) as $l) {
+                    if (($level === null || str_starts_with($l, $level . '-')) && !isset($targets[$l]) && academyItem($db, 'lesson', $l) === null) $targets[$l] = ['not imported'];
+                }
+                ksort($targets);
+                $targets = array_slice($targets, 0, 100, true);
+                if ($targets === []) return ['saved' => false, 'published' => false, 'lessons' => [], 'note' => 'No incomplete lesson has documents in Drive'];
+                $drive = academyDriveAgentClient();
+                $id = academyDriveImportStart($db, $actor, ['lessons' => array_keys($targets), 'mode' => 'all', 'dryRun' => true]);
+                return ['saved' => false, 'published' => false, 'lessons' => array_map(static fn (string $l, array $m): array => ['lessonId' => $l, 'missing' => $m], array_keys($targets), $targets),
+                    'job' => academyDriveAgentJobView($db, $actor, academyDriveImportStep($db, $drive, $id))];
+            case 'academy_exams_status':
+                return ['exams' => academyExamStatus($db), 'keysReturned' => false];
+            case 'academy_exam_extract':
+                if (preg_match('/^(' . ACADEMY_EXAM_ID_RE . ')$/', (string) $args['examId']) !== 1) throw new InvalidArgumentException('Invalid exam id');
+                $x = academyExamExtract($db, academyDriveAgentClient(), (string) $args['examId']);
+                unset($x['form']);
+                return $x + ['saved' => false, 'keysReturned' => false];
+            case 'academy_exam_import':
+                $examId = (string) $args['examId'];
+                if (preg_match('/^(' . ACADEMY_EXAM_ID_RE . ')$/', $examId) !== 1) throw new InvalidArgumentException('Invalid exam id');
+                $drive = academyDriveAgentClient();
+                if (($args['dryRun'] ?? null) === true) return academyExamImport($db, $drive, $examId, $actor, false) + ['published' => false];
+                $grantId = isset($args['grantId']) ? (string) $args['grantId'] : null;
+                if ($grantId === null && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation (or a grant that allows exams) is required');
+                if ($grantId !== null) academyGrantAuthoriseExam($db, $grantId, $keyId, $examId);
+                return academyExamImport($db, $drive, $examId, $actor, true) + ['published' => false];
         }
     } catch (InvalidArgumentException | RuntimeException $error) {
         throw new AgentError($error->getMessage());
