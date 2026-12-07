@@ -360,11 +360,50 @@ def _parse_flashcards_language_labels(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_inline_sides(lines, lesson_id):
+    """Four inline side labels with either a one-line or two-line card header."""
+    if not any(re.search(r"وجه:\s*.+\s+ظهر:\s*.+\s+Front:\s*.+\s+Back:", t) for _, t in lines):
+        return None
+    head = re.compile(rf"^({re.escape(lesson_id)}-[RF]\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)(?:\s*\|\s*(.*)|\s*:\s*(.*))$")
+    out, problems, seen = [], [], set()
+    cur = None
+    for _, raw in lines:
+        t = raw.strip()
+        if not t:
+            continue
+        m = head.match(t)
+        if m:
+            cur = {"id": m[1], "objective": m[2], "sourceText": [t]}
+            if cur["id"] in seen:
+                problems.append(f"{cur['id']}: duplicate card id")
+            seen.add(cur["id"])
+            t = (m[4] or m[3] or "").strip()
+            if not t.startswith("وجه:"):
+                continue
+        elif cur is not None:
+            cur["sourceText"].append(t)
+        else:
+            continue
+        m = re.match(r"^وجه:\s*(.+?)\s+ظهر:\s*(.+?)\s+Front:\s*(.+?)\s+Back:\s*(.+?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$", t)
+        if not m:
+            problems.append(f"{cur['id']}: inline sides or evidence missing")
+            cur = None
+            continue
+        cur["front"] = {"ar": m[1].strip(), "en": m[3].strip()}
+        cur["back"] = {"ar": m[2].strip(), "en": m[4].strip()}
+        cur["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", m[5])))
+        out.append(cur)
+        cur = None
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
     labelled = _parse_flashcards_language_labels(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_inline_sides(lines, lesson_id)
     if labelled is not None:
         out, problems = labelled
     elif any(re.match(rf"^{L}-[RF]\d{{2}}\s*•\s*(?![OE]\d)\S", t.strip()) for _, t in lines):
@@ -704,11 +743,84 @@ def _parse_letter_key_quiz(lines, lesson_id):
     return quiz, questions, problems
 
 
+def _parse_inline_word_quiz(lines, lesson_id):
+    """Pipe-headed MCQs: word IDs, slash-separated options, explicit bilingual Key line."""
+    head = re.compile(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*(.+)$")
+    if not any(re.match(r"^Key\s+[A-Z][A-Z0-9_]*\.\s*صواب:", t.strip()) for _, t in lines):
+        return None
+    if any(t.strip().startswith("Aggregate key:") for _, t in lines):
+        return None
+    questions, problems, intro = [], [], []
+    pass_mark = total = None
+    q = None
+
+    def pair(s):
+        p = s.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip() if len(p) > 1 else p[0] if re.fullmatch(r"[0-9]+(?::[0-9]+)?", p[0]) else ""}
+
+    for _, raw in lines:
+        t = raw.strip()
+        if not t:
+            continue
+        m = head.match(t)
+        if m:
+            q = {"id": m[1], "objective": m[2], "sourceHeading": t, "type": "multiple_choice",
+                 "options": [], "evidence": [], "feedback": {}, "sourceText": [t]}
+            questions.append(q)
+            continue
+        if q is None:
+            intro.append(t)
+            m = re.search(r"اجتياز\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)", t)
+            if m:
+                if pass_mark is not None:
+                    problems.append("duplicate pass mark")
+                pass_mark, total = int(m[1].translate(DIGITS)), int(m[2].translate(DIGITS))
+            continue
+        q["sourceText"].append(t)
+        opt = re.match(r"^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$", t)
+        key = re.match(r"^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)\.?$", t)
+        if opt and "answer" not in q:
+            q["options"].append({"id": opt[1], "text": pair(opt[2])})
+        elif key:
+            if "answer" in q:
+                problems.append(f"{q['id']}: duplicate key")
+            q["answer"] = key[1]
+            q["feedback"] = {"correct": {"ar": key[2].strip(), "en": key[4].strip()},
+                             "incorrect": {"ar": key[3].strip(), "en": key[5].strip()}}
+            q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", key[6])))
+        elif "prompt" not in q and not t.startswith("Key "):
+            q["prompt"] = pair(t)
+        elif "answer" not in q or not re.match(r"^التوزيع\b", t):
+            problems.append(f"{q['id']}: unplaced line: {t[:80]}")
+    for q in questions:
+        ids = [o["id"] for o in q["options"]]
+        if len(ids) < 2 or len(set(ids)) != len(ids) or q.get("answer", "") not in ids:
+            problems.append(f"{q['id']}: missing or invalid key/options")
+        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), q["feedback"].get("incorrect", {}), *[o["text"] for o in q["options"]]]:
+            if not bi.get("ar") or not bi.get("en"):
+                problems.append(f"{q['id']}: missing bilingual text")
+        if not q["evidence"]:
+            problems.append(f"{q['id']}: evidence locator missing")
+    if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
+        problems.append("quiz pass mark or question count is inconsistent")
+    ids = [q["id"] for q in questions]
+    for qid in dict.fromkeys(ids):
+        if ids.count(qid) > 1:
+            problems.append(f"{qid}: question id appears more than once")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": ids, "questionCount": len(questions), "sourceInstructions": "\n".join(intro)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
     letter = _parse_letter_key_quiz(lines, lesson_id)
     if letter is not None:
         return letter
+    inline = _parse_inline_word_quiz(lines, lesson_id)
+    if inline is not None:
+        return inline
     compact = _parse_compact_quiz(lines, lesson_id)
     if compact is not None:
         return compact

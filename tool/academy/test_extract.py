@@ -771,5 +771,39 @@ class FlashcardEvidenceRangeRegression(unittest.TestCase):
         self.assertIn("invalid evidence range", " ".join(x.parse_flashcards(rows, l)[1]))
 
 
+class InlineWordLayoutRegression(unittest.TestCase):
+    def test_explicit_key_and_numeric_option(self):
+        l = "INT-SAL-07"
+        n = "NORMAL_TEXT"
+        rows = [(n, "اجتياز 1/1"), (n, l + "-Q01 | O1 | فهم / comparison"),
+                (n, "سؤال؟ / Question?"), (n, "ONE — 1"), (n, "TWO — اثنان / Two"),
+                (n, "Key TWO. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+                (n, "التوزيع: مثال.")]
+        quiz, qs, problems = x.parse_quiz(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(qs[0]["answer"], "TWO")
+        self.assertEqual(qs[0]["options"][0]["text"], {"ar": "1", "en": "1"})
+        self.assertEqual(qs[0]["feedback"]["incorrect"], {"ar": "راجع.", "en": "Review."})
+        self.assertEqual(qs[0]["evidence"], [l + "-E01", l + "-E02"])
+        rows[5] = (n, rows[5][1].replace("Key TWO", "Key MISSING"))
+        self.assertIn("missing or invalid key/options", " ".join(x.parse_quiz(rows, l)[2]))
+        rows[5] = (n, rows[5][1].replace("Key MISSING", "Key TWO"))
+        self.assertTrue(x.parse_quiz(rows[:5], l)[2])
+
+    def test_inline_card_sides(self):
+        l = "INT-SAL-07"
+        n = "NORMAL_TEXT"
+        sides = "وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02."
+        rows = [(n, l + "-R01 | O1: " + sides),
+                (n, l + "-R02 | O2 | دليل / evidence"), (n, sides)]
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(cards), 2)
+        self.assertEqual(cards[0]["front"]["en"], "Question?")
+        self.assertEqual(cards[1]["evidence"], [l + "-E01", l + "-E02"])
+        self.assertTrue(x.parse_flashcards(rows[:-1], l)[1])
+
+
 if __name__ == "__main__":
     unittest.main()
