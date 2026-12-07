@@ -1199,11 +1199,98 @@ def _review_objectives(value):
     return out
 
 
+def _parse_prose_lesson_card(lines, lesson_id):
+    """Compact prose card with inline title and a file index split across paragraphs."""
+    L = re.escape(lesson_id)
+    card = {"lessonId": lesson_id}
+    internal = {"recording": [], "review": []}
+    assets, problems = [], []
+    pending = None
+    index = placed = False
+    for style, raw in lines:
+        text = raw.strip()
+        if not text or style == "TITLE":
+            continue
+        if "title" not in card:
+            m = re.match(rf"^{L}\s*•\s*([^•]+?)\s+\|\s+([^•]+)$", text)
+            if not m:
+                return None
+            card["title"] = {"ar": m[1].strip(), "en": m[2].strip()}
+            continue
+        if not placed:
+            m = re.match(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*وحدة\s+([^،]+)،\s*الدرس\s+([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\.", text)
+            if not m:
+                return None
+            placed = True
+            bi = _local_text(text)
+            for i, name in enumerate(("level", "track", "unit"), 1):
+                card[name] = {"ar": m[i].strip()}
+            card["trackOrder"] = int(m[4].translate(DIGITS))
+            card["trackSize"] = int(m[5].translate(DIGITS))
+            ep = re.match(r"^([^,]+),\s*([^,]+),\s*([^,]+?)\s+unit,\s*lesson\s+(\d+)\s+of\s+(\d+)", bi["en"], re.I)
+            if ep:
+                if card["trackOrder"] != int(ep[4]) or card["trackSize"] != int(ep[5]):
+                    problems.append("bilingual placement counts disagree")
+                for i, name in enumerate(("level", "track", "unit"), 1):
+                    card[name]["en"] = ep[i].strip()
+            vm = re.search(r"الإصدار\s+(\d+(?:\.\d+)*)", bi["ar"])
+            if vm:
+                card["version"] = "v" + vm[1]
+            pre = re.search(r"(?:يوصى بسبق|متطلب سابق)\s+(.+)$", bi["ar"])
+            if pre:
+                card["prerequisitesText"] = pre[0].strip()
+            card["placementText"] = text
+            internal["review"].append(text)
+            continue
+        if re.match(r"^فهرس الملفات\s*\|\s*File index$", text, re.I):
+            index = True
+            continue
+        if index:
+            url = DOC_URL.search(text)
+            if url:
+                label = re.sub(r"[\s<—–-]+$", "", text[:url.start()].strip())
+                if label and pending is not None:
+                    problems.append(f"asset line without a document link: {pending[:80]}")
+                assets.append({"label": label or pending or "", "fileId": url[1]})
+                pending = None
+            else:
+                if pending is not None:
+                    problems.append(f"asset line without a document link: {pending[:80]}")
+                pending = text
+            continue
+        if "description" not in card and re.match(r"^(?:يتعلم|يستطيع|يتمكن)\s+", text) and " | " in text:
+            card["description"] = card["objective"] = _local_text(text)
+            continue
+        if text.startswith("مدة المحتوى المتوقعة"):
+            card["duration"] = text.split("،", 1)[0].strip()
+            internal["recording"].append(text)
+            continue
+        if text.startswith("المحتوى التعليمي والمفاتيح:"):
+            internal["review"].append(text)
+            continue
+        problems.append(f"line not placed: {text[:80]}")
+    if not placed:
+        return None
+    if pending is not None:
+        problems.append(f"asset line without a document link: {pending[:80]}")
+    for field in ("title", "description", "objective"):
+        for lang in ("ar", "en"):
+            if not card.get(field, {}).get(lang):
+                problems.append(f"{lesson_id}: missing {field} {lang}")
+    if assets:
+        card["assets"] = assets
+    card["internal"] = internal
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    prose = _parse_prose_lesson_card(lines, lesson_id)
+    if prose is not None:
+        return prose
     L = re.escape(lesson_id)
     card, internal, assets, problems = {"lessonId": lesson_id}, {"recording": [], "review": []}, [], []
     section = "meta"
