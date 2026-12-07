@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Writes parity cases for the PHP port: each case is {name, kind, lessonId, doc, expected}, where `expected`
+is what this (reference) extractor produces. hosting/tests/academy_extract_parity_test.php replays the
+documents through hosting/admin/academy-extract.php and requires identical results. Synthetic documents only."""
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import extract_docs as x  # noqa: E402
+import test_extract as t  # noqa: E402
+
+N = "NORMAL_TEXT"
+doc = t.doc
+
+
+def cases():
+    out = []
+
+    def add(name, kind, lid, d):
+        lines = x.doc_lines(d)
+        if kind == "quiz":
+            q, qs, pr = x.parse_quiz(lines, lid)
+            exp = {"quiz": q, "questions": qs, "problems": pr}
+        elif kind == "cards":
+            c, pr = x.parse_flashcards(lines, lid)
+            exp = {"cards": c, "problems": pr}
+        elif kind == "activity":
+            a, un, pr = x.parse_activity(lines, lid)
+            exp = {"activity": a, "unparsed": un, "problems": pr}
+        elif kind == "evidence":
+            e, un, pr = x.parse_evidence(lines, lid)
+            exp = {"evidence": e, "unparsed": un, "problems": pr}
+        else:
+            title, blocks = x.parse_article(lines, "ar")
+            exp = {"title": title, "blocks": blocks}
+        out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
+
+    add("quiz foundation", "quiz", "FND-AQD-01", t.quiz_doc())
+    add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
+    add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
+    add("quiz empty", "quiz", "FND-AQD-01", doc(("TITLE", "x"), (N, "nothing")))
+    add("cards foundation", "cards", "FND-AQD-01", t.cards_doc(True))
+    add("cards foundation plain", "cards", "FND-AQD-01", t.cards_doc(False))
+    add("cards intermediate", "cards", "INT-AQD-01", doc(
+        ("TITLE", "بطاقات | Cards"), ("HEADING_1", "INT-AQD-01-R01 | O1 | فرق / distinction"),
+        (N, "وجه: سؤال؟"), (N, "Front: Question?"), (N, "ظهر: جواب."), (N, "Back: Answer."), (N, "E01 • موضع."),
+        ("HEADING_1", "INT-AQD-01-R02 | O2 | دليل / evidence"),
+        (N, "وجه: س؟"), (N, "Front: Q?"), (N, "ظهر: ج."), (N, "Back: A."), (N, "E02 / E03 • x"),
+        (N, "المراجعة بعد 1 و3 أيام. Review after 1 and 3 days.")))
+    add("cards advanced", "cards", "ADV-AQD-01", doc(
+        ("HEADING_1", "R01 • OBJ1 • مصطلح | Term"), (N, "أمام: سؤال؟ Front: Question?"),
+        (N, "خلف: جواب. Back: Answer. E05/S05."), (N, "مراجعة بعد 1 و3 يومًا. Practice scheduling.")))
+    add("cards incomplete", "cards", "ADV-AQD-01", doc(("HEADING_1", "R01 • OBJ1 • x | y"), (N, "أمام: فقط")))
+    add("activity foundation", "activity", "FND-AQD-04", doc(
+        ("TITLE", "عنوان | Title"), (N, "FND-AQD-04-A01 • مطابقة / Matching • دقيقتان | 2 minutes"),
+        (N, "هدف • Goal: g"), (N, "اسحب | Match each."), (N, "N1 • اسم أول | First name."), (N, "N2 • اسم ثان | Second name."),
+        (N, "D1 • طلب أول | First request."), (N, "D2 • طلب ثان | Second request."),
+        (N, "المفتاح | Key: N1 → D1, N2 → D2."), (N, "إذا أصاب N1: جيد | Good."), (N, "إذا أخطأ N1: أعد | Retry."),
+        (N, "يكتمل النشاط بصحة الوصلتين. | Complete both."), (N, "الأدلة | Sources: FND-AQD-04-E03، E04.")))
+    add("activity intermediate", "activity", "INT-AQD-01", doc(
+        ("TITLE", "عنوان | Title"),
+        (N, "INT-AQD-01-A01 • INT-AQD-01 • O1/O2 • تصنيف / classification • 1 • 5 دقائق / minutes • v1.0"),
+        ("HEADING_1", "للمتعلم | For the learner"), (N, "تعليمات. Instructions."),
+        (N, "TEXT — نص / quoted. CLAIM — دعوى / claim."),
+        (N, "INT-AQD-01-A01-I01"), (N, "بطاقة أولى"), (N, "First card."),
+        (N, "INT-AQD-01-A01-I02"), (N, "بطاقة ثانية"), (N, "Second card."),
+        ("HEADING_1", "مفتاح المعلّم | Key and feedback"),
+        (N, "I01 → TEXT | E03"), (N, "صواب: نعم. Correct: yes."), (N, "عند الخطأ: قارن. Compare."),
+        (N, "I02 → CLAIM | E01/E02"), (N, "صواب: لا. Correct: no."), (N, "الإتمام: تسليم. / Submit.")))
+    add("activity advanced", "activity", "ADV-AQD-01", doc(
+        ("TITLE", "عنوان | Title"), (N, "ADV-AQD-01-A01 • v0.1 • مسودة • 8 دقائق • OBJ1، OBJ2"),
+        ("HEADING_1", "فئات | Categories"), (N, "T — تعريف | Identifies."), (N, "U — نتيجة | Beyond."),
+        ("HEADING_1", "البطاقات | Cards"), (N, "B1 • عبارة أولى. First sentence."), (N, "B2 • عبارة ثانية. Second sentence."),
+        ("HEADING_1", "مفتاح | Feedback key"),
+        (N, "B1=T، E03. صواب: جيد. عند الخطأ: أعد. Correct: good. Recheck: again."),
+        (N, "B2=U، E01/O01. صواب: نعم. Correct: yes."),
+        (N, "الخريطة: I01. completion_mode: submit_classification، الترتيب حر.")))
+    add("activity broken", "activity", "FND-AQD-04", doc(
+        (N, "FND-AQD-04-A01 • مطابقة / Matching"), (N, "N1 • أ | A"), (N, "المفتاح | Key: N1 → Z9."), (N, "سطر غريب")))
+    add("evidence foundation", "evidence", "FND-AQD-04", doc(
+        ("TITLE", "سجل"), (N, "FND-AQD-04 • v1.0"),
+        ("HEADING_2", "FND-AQD-04-E01 • عنوان | Title"), (N, "شرح عربي. | English text. <https://example.org/a/1>"),
+        ("HEADING_2", "FND-AQD-04-E02 • ثان | Second"), (N, "نص ثان. | Text. <https://example.org/b>"),
+        ("HEADING_2", "النصوص ومعلومات التوثيق"), (N, "E01 • موضع"), (N, "نص مقتبس حرفي."),
+        (N, "FND-AQD-04-E03 • فقرة مستقلة https://example.org/c"), (N, "مواضع الاستخدام: E01 وE02.")))
+    add("evidence intermediate", "evidence", "INT-AQD-01", doc(
+        ("TITLE", "أدلة"), ("HEADING_1", "الأدلة | Evidence"),
+        (N, "INT-AQD-01-E01 • القرآن • SRC-Q4 وSRC-T4"), (N, "نص الدليل. Original explanation: text."),
+        ("HEADING_1", "قراءة موجّهة | Guided reading"), (N, "INT-AQD-01-S01 • SRC-T4، فقرة. سؤال؟"),
+        ("HEADING_1", "دراسة حالة | Case"), (N, "INT-AQD-01-C01 • حالة افتراضية."),
+        ("HEADING_1", "مواضع المصادر | Source register"), (N, "ملاحظة عامة عن الحقوق."),
+        (N, "SRC-Q4 — القرآن، النساء. https://example.org/q4"), (N, "SRC-T4 — الطبري. https://example.org/t4"),
+        ("HEADING_1", "خريطة الإحالات | Cross-reference"), (N, "E01 → SRC-Q4/T4 → O1، السؤال Q01.")))
+    add("evidence advanced", "evidence", "ADV-AQD-01", doc(
+        ("HEADING_1", "ملف الطالب | Source packet"), (N, "E01 • قرآن. موضع S01. نص."), (N, "E02 • تفسير، S02. ملخص."),
+        ("HEADING_1", "نسبة الأقوال | Attribution"), (N, "ADV-AQD-01-O01 • الطبري، E02. ADV-AQD-01-O02 • النووي، E04."),
+        ("HEADING_1", "سجل المصادر والإحالات | References"), (N, "S01 • المصحف. S02 • الطبري https://example.org/s2"),
+        (N, "Mapping: E01/S01, E02/S02. Q01 → E05.")))
+    add("evidence empty", "evidence", "ADV-AQD-01", doc((N, "x")))
+    add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
+    return out
+
+
+if __name__ == "__main__":
+    json.dump(cases(), sys.stdout, ensure_ascii=False)

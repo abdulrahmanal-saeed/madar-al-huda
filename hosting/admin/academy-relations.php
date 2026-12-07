@@ -45,6 +45,30 @@ function academyRelationInitialStatus(string $type): string
     return $type === 'quran_verse' ? 'resolved' : 'unresolved';
 }
 
+/**
+ * Whether the target exists in its own store on this server. true/false when the server can tell (hadith and fiqh
+ * issues live in this database), null when it cannot (adhkar, articles and story episodes are not checkable here, or
+ * the store has not been created on this host). A published-only check is deliberately not made: the person marking a
+ * link resolved judges whether the target is ready for learners.
+ */
+function academyRelationTargetExists(PDO $db, string $type, string $ref): ?bool
+{
+    $has = static fn (string $table): bool => (bool) $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = " . $db->quote($table))->fetchColumn();
+    if ($type === 'hadith') {
+        if (!$has('hadith_items')) return null;
+        $q = $db->prepare("SELECT 1 FROM hadith_items WHERE kind = 'hadith' AND (id = ? OR legacy_id = ?) LIMIT 1");
+        $q->execute([$ref, $ref]);
+        return (bool) $q->fetchColumn();
+    }
+    if ($type === 'fiqh_issue') {
+        if (!$has('fiqh_issues')) return null;
+        $q = $db->prepare('SELECT 1 FROM fiqh_issues WHERE id = ? OR number = ? OR slug = ? LIMIT 1');
+        $q->execute([$ref, $ref, $ref]);
+        return (bool) $q->fetchColumn();
+    }
+    return null;
+}
+
 function academyRelationSet(PDO $db, array $user, int $id, string $status, string $note = ''): array
 {
     academyAssertHuman($user, ACADEMY_ROLES_EDIT);
@@ -56,6 +80,9 @@ function academyRelationSet(PDO $db, array $user, int $id, string $status, strin
         $row->execute([$id]);
         $link = $row->fetch(PDO::FETCH_ASSOC);
         if (!$link) throw new InvalidArgumentException('الرابط غير موجود.');
+        if ($status === 'resolved' && academyRelationTargetExists($db, (string) $link['target_type'], (string) $link['target_ref']) === false) {
+            throw new InvalidArgumentException('الهدف غير موجود في مخزنه على هذا الخادم، فلا يمكن اعتماد الرابط. صحّح المرجع أو ارفض الرابط.');
+        }
         $db->prepare('UPDATE academy_relationships SET status = ?, note = ? WHERE id = ?')->execute([$status, $note, $id]);
         if (function_exists('audit') && function_exists('auditTable')) {
             auditTable($db);

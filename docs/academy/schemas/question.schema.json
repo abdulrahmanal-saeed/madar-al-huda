@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "academy-question",
+  "title": "question body",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "prompt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\\d{2}-Q\\d{2}$"
+    },
+    "type": {
+      "enum": [
+        "multiple_choice",
+        "true_false",
+        "scenario",
+        "matching",
+        "ordering",
+        "short_answer"
+      ]
+    },
+    "prompt": {
+      "type": "object",
+      "required": [
+        "ar"
+      ],
+      "properties": {
+        "ar": {
+          "type": "string",
+          "minLength": 1
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "eligibleFor": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "lesson_quiz",
+          "course_exam",
+          "final_exam",
+          "placement",
+          "review"
+        ]
+      }
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(O\\d{2}|T|F|[A-Za-z][A-Za-z0-9_]{1,31})$"
+          },
+          "text": {
+            "type": "object",
+            "required": [
+              "ar"
+            ],
+            "properties": {
+              "ar": {
+                "type": "string",
+                "minLength": 1
+              },
+              "en": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "answer": {
+      "type": "string"
+    }
+  }
+}

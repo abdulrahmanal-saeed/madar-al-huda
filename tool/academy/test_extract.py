@@ -46,6 +46,40 @@ def quiz_doc(lid="FND-AQD-01"):
     )
 
 
+def words_quiz_doc(lid="INT-AQD-01"):
+    n = "NORMAL_TEXT"
+    return doc(
+        ("TITLE", "اختبار الدرس | Quiz"), (n, f"{lid}-QUIZ • بعد الملخص"),
+        (n, "نقطة للسؤال، نجاح 1/2، لا خصم."),
+        ("HEADING_1", f"{lid}-Q01 | O1 | مباشر • attribution"),
+        (n, "سؤال؟"), (n, "Question?"),
+        (n, "ALPHA — الأول — First"), (n, "BETA — الثاني — Second"),
+        (n, "المفتاح / key: BETA. لأن ذلك. Because of that."),
+        (n, "عند الخطأ / retry: أعد. Retry."),
+        (n, "الدليل والموضع / source locator: E01/E02 — موضع"),
+        ("HEADING_1", f"{lid}-Q02 | O2 | فهم • scope"),
+        (n, "سؤال ثان؟"), (n, "Second?"),
+        (n, "ONE — واحد — One"), (n, "TWO — اثنان — Two"),
+        (n, "المفتاح / key: THREE. خطأ. Wrong."),
+    )
+
+
+def short_quiz_doc(lid="ADV-AQD-01"):
+    n = "NORMAL_TEXT"
+    return doc(
+        ("TITLE", "اختبار | Quiz"), (n, f"{lid}-QUIZ • v0.1 • أسئلة • كل معرف Q يبدأ بـ {lid}-"),
+        (n, "النقطة للصحيح. 1 من 2 تحقق حد 50%."),
+        ("HEADING_1", "Q01 • OBJ1 • فهم | Terminology • E05/S05"),
+        (n, "سؤال؟ Question?"),
+        (n, "loc • أين؟ Where?"), (n, "mean • ماذا؟ What?"),
+        (n, "المفتاح mean. صواب: لأن. عند الخطأ: أعد. Correct: because. Recheck: again."),
+        ("HEADING_1", "Q02 • OBJ2 • تحليل | Text • E01/S01"),
+        (n, "سؤال ثان؟ Second?"),
+        (n, "a • أول First"), (n, "b • ثان Second"),
+        (n, "المفتاح b. صواب: نعم. Correct: yes."),
+    )
+
+
 TRACKER = """\
 فهرس الدروس
 FND-AQD-01 • عنوان أول
@@ -61,7 +95,43 @@ FND-AQD-03 | نص التسجيل العربي https://docs.google.com/document/d
 """
 
 
+def cards_doc(prefix=True, lid="FND-AQD-01"):
+    q, a = ("س: ", "ج: ") if prefix else ("", "")
+    texts = [
+        f"{lid}-R01 • O1 • E02", f"{q}سؤال أول؟ / First question?", f"{a}جواب أول. / First answer.",
+        f"{lid}-R02 • O2 • E03", f"{q}سؤال ثانٍ؟ / Second question?",
+        f"{a}جواب فيه / شرطة / second answer / with extra slashes.",
+        "مراجعة استرجاعية بعد ١، ٣، ٧، ١٤، ٣٠ يومًا. / Recall after 1, 3, 7, 14 and 30 days.",
+    ]
+    return doc(("TITLE", "بطاقات المراجعة | Review cards"), *[("NORMAL_TEXT", t) for t in texts])
+
+
 class Extract(unittest.TestCase):
+    def test_flashcards_both_production_layouts(self):
+        for prefix in (True, False):
+            cards, problems = x.parse_flashcards(x.doc_lines(cards_doc(prefix)), "FND-AQD-01")
+            self.assertEqual([c["id"] for c in cards], ["FND-AQD-01-R01", "FND-AQD-01-R02"])
+            first = cards[0]
+            self.assertEqual(first["front"], {"ar": "سؤال أول؟", "en": "First question?"})
+            self.assertEqual(first["back"], {"ar": "جواب أول.", "en": "First answer."})
+            self.assertEqual((first["objective"], first["evidence"]), ("O1", ["E02"]))
+            # The closing interval note is not card content.
+            self.assertNotIn("استرجاعية", json.dumps(cards, ensure_ascii=False))
+            # A line that does not split cleanly is kept whole and reported, never guessed.
+            self.assertIn("raw", cards[1]["back"])
+            self.assertTrue(any("FND-AQD-01-R02: back did not split" in p for p in problems))
+
+    def test_flashcard_problems_are_reported(self):
+        lines = x.doc_lines(doc(*[("NORMAL_TEXT", t) for t in (
+            "FND-AQD-02-R01 • O1 • E01", "سؤال / Q", "جواب / A",
+            "FND-AQD-01-R01", "only a front / line", "FND-AQD-01-R01", "س / Q", "ج / A")]))
+        cards, problems = x.parse_flashcards(lines, "FND-AQD-01")
+        text = " ".join(problems)
+        self.assertIn("does not belong to FND-AQD-01", text)
+        self.assertIn("expected a front and a back line", text)
+        self.assertIn("appears more than once", text)
+
+
     def test_lines_and_tables(self):
         d = doc(("TITLE", "T"), ("NORMAL_TEXT", "a"), ("NORMAL_TEXT", "  "))
         d["content"]["tabs"][0]["documentTab"]["body"]["content"].append({"table": {"tableRows": [{"tableCells": [
@@ -119,15 +189,19 @@ class Extract(unittest.TestCase):
             (docs / "AR1.json").write_text(json.dumps(doc(("TITLE", "عنوان"), ("NORMAL_TEXT", "فقرة"))), encoding="utf-8")
             (docs / "EN1.json").write_text(json.dumps(doc(("TITLE", "Title"), ("NORMAL_TEXT", "Paragraph"))), encoding="utf-8")
             (docs / "QZ1.json").write_text(json.dumps(quiz_doc()), encoding="utf-8")
+            n = "NORMAL_TEXT"
+            (docs / "AC1.json").write_text(json.dumps(doc(
+                (n, "FND-AQD-01-A01 • مطابقة / Matching"), (n, "N1 • أ | A"), (n, "D1 • ب | B"),
+                (n, "المفتاح | Key: N1 → D1."))), encoding="utf-8")
             manifest = x.parse_tracker(TRACKER)
             report = x.build(manifest, docs, work / "out")
             self.assertEqual((report["lessons"], report["questions"]), (1, 2))
             # Lessons known only through an index or script document are reported, never guessed.
             self.assertEqual(report["problems"], ["FND-AQD-02: no article text, lesson record not written", "FND-AQD-03: no article text, lesson record not written"])
-            self.assertIn("FND-AQD-01:activity (format not verified yet)", report["unparsed"])
+            self.assertEqual(report["activities"], 1)
             self.assertTrue(any(m.startswith("FND-AQD-02:article_ar") for m in report["missingDocuments"]))
             package = json.loads((work / "out/package-0001.json").read_text(encoding="utf-8"))
-            self.assertEqual([i["kind"] for i in package["items"]], ["lesson", "quiz", "question", "question"])
+            self.assertEqual([i["kind"] for i in package["items"]], ["lesson", "quiz", "question", "question", "activity"])
             self.assertEqual(package["items"][0]["body"]["title"], {"ar": "عنوان", "en": "Title"})
             # Cross-check with the real PHP importer: every record must be accepted as a draft.
             if shutil.which("php"):
@@ -136,7 +210,7 @@ class Extract(unittest.TestCase):
                         "$r=academyImport($db,json_decode(file_get_contents($argv[1]),true),'t',true);"
                         "echo json_encode([$r['created'],$r['quarantined']]);")
                 run = subprocess.run(["php", "-r", code, str(work / "out/package-0001.json")], cwd=REPO, capture_output=True, text=True)
-                self.assertEqual(run.stdout.strip(), "[4,0]", run.stdout + run.stderr)
+                self.assertEqual(run.stdout.strip(), "[5,0]", run.stdout + run.stderr)
         finally:
             shutil.rmtree(work)
 
@@ -157,6 +231,239 @@ class Extract(unittest.TestCase):
             self.assertEqual([p["items"] for p in report["packages"]], [100, 20])
         finally:
             shutil.rmtree(work)
+
+
+class Evidence(unittest.TestCase):
+    n = "NORMAL_TEXT"
+
+    def test_foundation_headings_and_text_section(self):
+        n = self.n
+        d = doc(("TITLE", "سجل"), (n, "FND-AQD-04 • v1.0"),
+                ("HEADING_2", "FND-AQD-04-E01 • عنوان | Title"),
+                (n, "شرح عربي. | English text. <https://example.org/a/1>"),
+                ("HEADING_2", "FND-AQD-04-E02 • ثان | Second"), (n, "نص ثان. | Text. <https://example.org/b>"),
+                ("HEADING_2", "النصوص ومعلومات التوثيق"),
+                (n, "E01 • موضع"), (n, "نص مقتبس حرفي."),
+                (n, "FND-AQD-04-E03 • فقرة مستقلة https://example.org/c"),
+                (n, "مواضع الاستخدام: E01 وE02."))
+        ev, unparsed, problems = x.parse_evidence(x.doc_lines(d), "FND-AQD-04")
+        self.assertEqual(problems, [])
+        ids = [e["id"] for e in ev["entries"]]
+        self.assertEqual(ids, ["FND-AQD-04-E01", "FND-AQD-04-E02", "FND-AQD-04-E03"])
+        e1 = ev["entries"][0]
+        self.assertEqual(len(e1["parts"]), 2)
+        self.assertEqual(e1["parts"][1]["text"], ["نص مقتبس حرفي."])
+        self.assertEqual(e1["urls"], ["https://example.org/a/1"])
+        self.assertEqual(ev["entries"][2]["urls"], ["https://example.org/c"])
+
+    def test_intermediate_register_and_cross_references(self):
+        n = self.n
+        d = doc(("TITLE", "أدلة"),
+                ("HEADING_1", "الأدلة | Evidence"),
+                (n, "INT-AQD-01-E01 • القرآن • SRC-Q4 وSRC-T4"), (n, "نص الدليل. Original explanation: text."),
+                ("HEADING_1", "قراءة موجّهة | Guided reading"),
+                (n, "INT-AQD-01-S01 • SRC-T4، فقرة. سؤال؟"),
+                ("HEADING_1", "دراسة حالة | Case"),
+                (n, "INT-AQD-01-C01 • حالة افتراضية."),
+                ("HEADING_1", "مواضع المصادر | Source register"),
+                (n, "ملاحظة عامة عن الحقوق."),
+                (n, "SRC-Q4 — القرآن، النساء. https://example.org/q4"),
+                (n, "SRC-T4 — الطبري. https://example.org/t4"),
+                ("HEADING_1", "خريطة الإحالات | Cross-reference"),
+                (n, "E01 → SRC-Q4/T4 → O1، السؤال Q01."))
+        ev, unparsed, problems = x.parse_evidence(x.doc_lines(d), "INT-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual([r["code"] for r in ev["register"]], ["SRC-Q4", "SRC-T4"])
+        self.assertEqual(ev["register"][0]["urls"], ["https://example.org/q4"])
+        self.assertEqual([s["id"] for s in ev["studies"]], ["INT-AQD-01-S01", "INT-AQD-01-C01"])
+        self.assertEqual(ev["crossReferences"], ["E01 → SRC-Q4/T4 → O1، السؤال Q01."])
+        self.assertIn("ملاحظة عامة عن الحقوق.", ev["notes"])
+        self.assertEqual(ev["entries"][0]["sourceCodes"], ["SRC-Q4", "SRC-T4"])
+
+    def test_advanced_inline_paragraphs(self):
+        n = self.n
+        d = doc(("HEADING_1", "ملف الطالب | Source packet"),
+                (n, "E01 • قرآن. موضع S01. نص."), (n, "E02 • تفسير، S02. ملخص."),
+                ("HEADING_1", "نسبة الأقوال | Attribution"),
+                (n, "ADV-AQD-01-O01 • الطبري، E02. ADV-AQD-01-O02 • النووي، E04."),
+                ("HEADING_1", "سجل المصادر والإحالات | References"),
+                (n, "S01 • المصحف. S02 • الطبري https://example.org/s2"),
+                (n, "Mapping: E01/S01, E02/S02. Q01 → E05."))
+        ev, unparsed, problems = x.parse_evidence(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual([e["id"] for e in ev["entries"]], ["ADV-AQD-01-E01", "ADV-AQD-01-E02"])
+        self.assertEqual([s["id"] for s in ev["studies"]], ["ADV-AQD-01-O01", "ADV-AQD-01-O02"])
+        self.assertEqual([r["code"] for r in ev["register"]], ["S01", "S02"])
+        self.assertEqual(ev["entries"][0]["sourceCodes"], ["S01"])
+        self.assertEqual(len(ev["crossReferences"]), 1)
+
+    def test_build_flags_citations_the_evidence_file_does_not_define(self):
+        work = Path(tempfile.mkdtemp())
+        try:
+            docs = work / "docs"
+            docs.mkdir()
+            n = self.n
+            (docs / "AR1.json").write_text(json.dumps(doc(("TITLE", "ع"), (n, "ف"))), encoding="utf-8")
+            (docs / "QZ1.json").write_text(json.dumps(quiz_doc()), encoding="utf-8")
+            (docs / "EV1.json").write_text(json.dumps(doc(("HEADING_2", "FND-AQD-01-E01 • أ | A"), (n, "نص"),
+                                                          ("HEADING_2", "FND-AQD-01-E02 • ب | B"), (n, "نص"))), encoding="utf-8")
+            manifest = {"FND-AQD-01": {"title": "t", "docs": {"article_ar": "AR1", "quiz": "QZ1", "evidence": "EV1"}}}
+            report = x.build(manifest, docs, work / "out")
+            self.assertTrue(any("FND-AQD-01-E03 is cited" in p for p in report["problems"]), report["problems"])
+            package = json.loads((work / "out/package-0001.json").read_text(encoding="utf-8"))
+            lesson = package["items"][0]["body"]
+            self.assertEqual([e["id"] for e in lesson["evidence"]["entries"]], ["FND-AQD-01-E01", "FND-AQD-01-E02"])
+        finally:
+            shutil.rmtree(work)
+
+    def test_empty_is_a_problem(self):
+        _, _, problems = x.parse_evidence(x.doc_lines(doc(("NORMAL_TEXT", "x"))), "ADV-AQD-01")
+        self.assertTrue(problems)
+
+
+class Activities(unittest.TestCase):
+    n = "NORMAL_TEXT"
+
+    def test_foundation_matching(self):
+        n = self.n
+        d = doc(("TITLE", "عنوان | Title"),
+                (n, "FND-AQD-04-A01 • مطابقة / Matching • دقيقتان | 2 minutes"),
+                (n, "هدف • Goal: g"), (n, "اسحب | Match each."),
+                (n, "N1 • اسم أول | First name."), (n, "N2 • اسم ثان | Second name."),
+                (n, "D1 • طلب أول | First request."), (n, "D2 • طلب ثان | Second request."),
+                (n, "المفتاح | Key: N1 → D1, N2 → D2."),
+                (n, "إذا أصاب N1: جيد | Good."), (n, "إذا أخطأ N1: أعد | Retry."),
+                (n, "يكتمل النشاط بصحة الوصلتين. | Complete both."),
+                (n, "الأدلة | Sources: FND-AQD-04-E03، E04."))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "FND-AQD-04")
+        self.assertEqual(problems, [])
+        self.assertEqual(a["type"], "matching")
+        self.assertEqual(a["key"], {"N1": ["D1"], "N2": ["D2"]})
+        self.assertEqual([i["id"] for i in a["items"]], ["N1", "N2", "D1", "D2"])
+        self.assertEqual(a["feedback"]["N1"]["correct"], {"ar": "جيد", "en": "Good."})
+        self.assertEqual(a["evidence"], ["FND-AQD-04-E03", "FND-AQD-04-E04"])
+        self.assertIn("completion", a)
+
+    def test_intermediate_classification(self):
+        n = self.n
+        d = doc(("TITLE", "عنوان | Title"),
+                (n, "INT-AQD-01-A01 • INT-AQD-01 • O1/O2 • تصنيف / classification • 1 • 5 دقائق / minutes • v1.0"),
+                ("HEADING_1", "للمتعلم | For the learner"),
+                (n, "تعليمات. Instructions."),
+                (n, "TEXT — نص / quoted. CLAIM — دعوى / claim."),
+                (n, "INT-AQD-01-A01-I01"), (n, "بطاقة أولى"), (n, "First card."),
+                (n, "INT-AQD-01-A01-I02"), (n, "بطاقة ثانية"), (n, "Second card."),
+                ("HEADING_1", "مفتاح المعلّم | Key and feedback"),
+                (n, "I01 → TEXT | E03"), (n, "صواب: نعم. Correct: yes."), (n, "عند الخطأ: قارن. Compare."),
+                (n, "I02 → CLAIM | E01/E02"), (n, "صواب: لا. Correct: no."),
+                (n, "الإتمام: تسليم. / Submit."))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "INT-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["objectives"], ["O1", "O2"])
+        self.assertEqual([c["id"] for c in a["categories"]], ["TEXT", "CLAIM"])
+        self.assertEqual(a["key"], {"I01": ["TEXT"], "I02": ["CLAIM"]})
+        self.assertEqual(a["items"][0]["text"], {"ar": "بطاقة أولى", "en": "First card."})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-AQD-01-E01", "INT-AQD-01-E02"])
+        self.assertEqual(a["feedback"]["I01"]["correct"], {"ar": "نعم.", "en": "yes."})
+
+    def test_advanced_cards(self):
+        n = self.n
+        d = doc(("TITLE", "عنوان | Title"),
+                (n, "ADV-AQD-01-A01 • v0.1 • مسودة • 8 دقائق • OBJ1، OBJ2"),
+                ("HEADING_1", "فئات | Categories"),
+                (n, "T — تعريف | Identifies."), (n, "U — نتيجة | Beyond."),
+                ("HEADING_1", "البطاقات | Cards"),
+                (n, "B1 • عبارة أولى. First sentence."), (n, "B2 • عبارة ثانية. Second sentence."),
+                ("HEADING_1", "مفتاح | Feedback key"),
+                (n, "B1=T، E03. صواب: جيد. عند الخطأ: أعد. Correct: good. Recheck: again."),
+                (n, "B2=U، E01/O01. صواب: نعم. Correct: yes."),
+                (n, "الخريطة: I01. completion_mode: submit_classification، الترتيب حر."))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["key"], {"B1": ["T"], "B2": ["U"]})
+        self.assertEqual(a["items"][1]["text"], {"ar": "عبارة ثانية.", "en": "Second sentence."})
+        self.assertEqual(a["feedback"]["B1"]["incorrect"], {"ar": "أعد.", "en": "again."})
+
+    def test_bad_key_and_missing_parts_are_reported(self):
+        n = self.n
+        d = doc((n, "FND-AQD-04-A01 • مطابقة / Matching"), (n, "N1 • أ | A"), (n, "المفتاح | Key: N1 → Z9."), (n, "سطر غريب"))
+        a, unparsed, problems = x.parse_activity(x.doc_lines(d), "FND-AQD-04")
+        self.assertTrue(any("Z9" in p for p in problems))
+        self.assertIn("سطر غريب", unparsed)
+
+    def test_no_header(self):
+        a, _, problems = x.parse_activity(x.doc_lines(doc(("NORMAL_TEXT", "x"))), "FND-AQD-04")
+        self.assertIsNone(a)
+        self.assertTrue(problems)
+
+
+class LabeledCards(unittest.TestCase):
+    def test_intermediate_layout(self):
+        n = "NORMAL_TEXT"
+        d = doc(("TITLE", "بطاقات | Cards"), ("HEADING_1", "INT-AQD-01-R01 | O1 | فرق / distinction"),
+                (n, "وجه: سؤال؟"), (n, "Front: Question?"), (n, "ظهر: جواب."), (n, "Back: Answer."),
+                (n, "E01 • موضع."),
+                ("HEADING_1", "INT-AQD-01-R02 | O2 | دليل / evidence"),
+                (n, "وجه: س؟"), (n, "Front: Q?"), (n, "ظهر: ج."), (n, "Back: A."), (n, "E02 / E03 • x"),
+                (n, "المراجعة بعد 1 و3 أيام. Review after 1 and 3 days."))
+        cards, problems = x.parse_flashcards(x.doc_lines(d), "INT-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual([c["id"] for c in cards], ["INT-AQD-01-R01", "INT-AQD-01-R02"])
+        self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(cards[0]["evidence"], ["INT-AQD-01-E01"])
+        self.assertEqual(cards[1]["evidence"], ["INT-AQD-01-E02", "INT-AQD-01-E03"])
+
+    def test_advanced_layout(self):
+        n = "NORMAL_TEXT"
+        d = doc(("HEADING_1", "R01 • OBJ1 • مصطلح | Term"),
+                (n, "أمام: سؤال؟ Front: Question?"), (n, "خلف: جواب. Back: Answer. E05/S05."),
+                (n, "مراجعة بعد 1 و3 يومًا. Practice scheduling."))
+        cards, problems = x.parse_flashcards(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["id"], "ADV-AQD-01-R01")
+        self.assertEqual(cards[0]["back"], {"ar": "جواب.", "en": "Back: Answer."})
+        self.assertEqual(cards[0]["evidence"], ["ADV-AQD-01-E05"])
+
+    def test_incomplete_card_is_reported(self):
+        d = doc(("HEADING_1", "R01 • OBJ1 • x | y"), ("NORMAL_TEXT", "أمام: فقط"))
+        cards, problems = x.parse_flashcards(x.doc_lines(d), "ADV-AQD-01")
+        self.assertEqual(cards, [])
+        self.assertTrue(problems)
+
+
+class WordsQuiz(unittest.TestCase):
+    def test_reads_word_coded_options_without_renaming(self):
+        quiz, qs, problems = x.parse_quiz(x.doc_lines(words_quiz_doc()), "INT-AQD-01")
+        self.assertEqual([q["id"] for q in qs], ["INT-AQD-01-Q01", "INT-AQD-01-Q02"])
+        self.assertEqual(qs[0]["answer"], "BETA")
+        self.assertEqual([o["id"] for o in qs[0]["options"]], ["ALPHA", "BETA"])
+        self.assertEqual(qs[0]["evidence"], ["INT-AQD-01-E01", "INT-AQD-01-E02"])
+        self.assertEqual(qs[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(quiz["passMark"], 1)
+
+    def test_short_id_layout(self):
+        quiz, qs, problems = x.parse_quiz(x.doc_lines(short_quiz_doc()), "ADV-AQD-01")
+        self.assertEqual([q["id"] for q in qs], ["ADV-AQD-01-Q01", "ADV-AQD-01-Q02"])
+        self.assertEqual([o["id"] for o in qs[0]["options"]], ["loc", "mean"])
+        self.assertEqual(qs[0]["answer"], "mean")
+        self.assertEqual(qs[0]["objective"], "OBJ1")
+        self.assertEqual(qs[0]["sourceCodes"], ["E05", "S05"])
+        self.assertEqual(qs[0]["feedback"]["correct"], {"ar": "لأن.", "en": "because."})
+        self.assertEqual(qs[0]["feedback"]["incorrect"], {"ar": "أعد.", "en": "again."})
+        self.assertEqual(qs[0]["options"][0]["text"], {"ar": "أين؟", "en": "Where?"})
+        self.assertEqual(qs[0]["prompt"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(quiz["passMark"], 1)
+        self.assertEqual(problems, [])
+
+    def test_key_outside_options_is_reported(self):
+        _, _, problems = x.parse_quiz(x.doc_lines(words_quiz_doc()), "INT-AQD-01")
+        self.assertTrue(any("THREE" in p for p in problems))
+
+    def test_empty_quiz_is_a_problem(self):
+        _, qs, problems = x.parse_quiz(x.doc_lines(doc(("NORMAL_TEXT", "nothing"))), "INT-AQD-01")
+        self.assertEqual(qs, [])
+        self.assertTrue(any("no questions" in p for p in problems))
 
 
 if __name__ == "__main__":

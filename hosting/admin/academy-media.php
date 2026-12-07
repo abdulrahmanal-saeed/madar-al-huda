@@ -56,6 +56,30 @@ function academyMediaDiskCheck(string $dir, int $incoming, ?float $free = null):
     }
 }
 
+const ACADEMY_MEDIA_QUOTA_DEFAULT = 8 * 1024 * 1024 * 1024;
+
+/** The most lesson media this Academy may hold: set ACADEMY_MEDIA_QUOTA (bytes) to match the hosting plan. */
+function academyMediaQuota(): int
+{
+    return defined('ACADEMY_MEDIA_QUOTA') ? (int) constant('ACADEMY_MEDIA_QUOTA') : ACADEMY_MEDIA_QUOTA_DEFAULT;
+}
+
+/** Refuses a file that would take stored media plus open uploads past the quota. A replacement frees its old file. */
+function academyMediaQuotaCheck(PDO $db, int $incoming, ?string $slotId = null): void
+{
+    $used = (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media WHERE file IS NOT NULL')->fetchColumn();
+    $open = (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media_uploads')->fetchColumn();
+    $freed = 0;
+    if ($slotId !== null) {
+        $own = $db->prepare('SELECT COALESCE(bytes, 0) FROM academy_media WHERE id = ? AND file IS NOT NULL');
+        $own->execute([$slotId]);
+        $freed = (int) $own->fetchColumn();
+    }
+    if ($used + $open - $freed + $incoming > academyMediaQuota()) {
+        throw new InvalidArgumentException('حصة تخزين الوسائط ممتلئة (' . intdiv(academyMediaQuota(), 1048576) . ' ميجابايت). احذف ما لا حاجة له أو ارفع الحصة.');
+    }
+}
+
 function academyMediaSlot(PDO $db, string $id): ?array
 {
     $row = $db->prepare('SELECT * FROM academy_media WHERE id = ?');
@@ -135,6 +159,7 @@ function academyMediaUploadStart(PDO $db, string $actor, string $slotId, int $by
         throw new InvalidArgumentException('عمليات رفع مفتوحة كثيرة. أكمل ما بدأته أو انتظر انتهاءها.');
     }
     academyMediaDiskCheck(academyMediaDirectory(), $bytes);
+    academyMediaQuotaCheck($db, $bytes, $slotId);
     // One open upload per slot: a restart replaces the earlier attempt.
     foreach ($db->query("SELECT id FROM academy_media_uploads WHERE slot_id = " . $db->quote($slotId))->fetchAll(PDO::FETCH_COLUMN) as $old) {
         academyMediaDropUpload($db, (string) $old);
@@ -268,6 +293,7 @@ function academyMediaImportFolder(PDO $db, string $actor, string $folder, bool $
                 $facts = academyMediaVerify($file['path'], $slot);
                 if ($commit) {
                     academyMediaDiskCheck(academyMediaDirectory(), $facts['bytes']);
+                    academyMediaQuotaCheck($db, $facts['bytes'], $slot['id']);
                     academyTx($db, fn () => academyMediaAttach($db, $actor, $slot, $file['path'], $facts['sha256'], $facts['bytes'], null, false));
                 }
                 $outcome = 'attached';

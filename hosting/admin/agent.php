@@ -4,6 +4,7 @@ require_once __DIR__.'/fiqh-agent.php';
 require_once __DIR__.'/articles-agent.php';
 require_once __DIR__.'/hadith-agent.php';
 require_once __DIR__.'/academy-agent.php';
+require_once __DIR__.'/academy-drive-agent.php';
 require_once __DIR__.'/agent-limits.php';
 require_once __DIR__.'/episode-texts.php';
 
@@ -417,6 +418,7 @@ function agentTools(string $mode = 'chat'): array
         ...articleAgentTools(),
         ...hadithAgentTools(),
         ...academyAgentTools(),
+        ...academyDriveAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -491,6 +493,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'hadith_')) return hadithAgentCall($db,$key,$tool,$args);
+    if (in_array($tool, array_column(academyDriveAgentTools(),'name'), true)) return academyDriveAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'academy_')) return academyAgentCall($db,$key,$tool,$args);
     if (in_array($tool, ['list_text_series', 'get_episode_text', 'update_episode_text', 'bulk_update_episode_texts'], true)) {
         $draft = json_decode(library($db)['draft'], true, 64, JSON_THROW_ON_ERROR);
@@ -543,7 +546,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
                 'episode_text_tools' => array_column(agentEpisodeTextTools(), 'name'),
-                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name')];
+                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name'),'academy_drive_tools'=>array_column(academyDriveAgentTools(),'name')];
         case 'list_library_sections':
             $sections = [];
             foreach ($draft['appearance']['sections'] ?? [] as $section) {

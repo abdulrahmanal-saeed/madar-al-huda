@@ -79,6 +79,8 @@ const ACTION_ROLES = [
     'academy_review' => ['owner', 'reviewer'],
     'academy_publish' => ['owner'],
     'academy_withdraw' => ['owner'],
+    'academy_grant_create' => ['owner'],
+    'academy_grant_revoke' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -137,7 +139,7 @@ const AUDIT_ACTIONS = [
     'academy_media_start' => 'بدء رفع وسائط الأكاديمية', 'academy_media_chunk' => 'رفع جزء من وسائط الأكاديمية', 'academy_media_finish' => 'إنهاء رفع وسائط الأكاديمية',
     'academy_media_scan' => 'استيراد وسائط الأكاديمية من مجلد التجهيز', 'academy_media_dismiss' => 'إغلاق ملف غير مطابق',
     'academy_relation_set' => 'تحديث حالة رابط في الأكاديمية',
-    'academy_publish' => 'نشر محتوى الأكاديمية', 'academy_withdraw' => 'سحب محتوى الأكاديمية',
+    'academy_publish' => 'نشر محتوى الأكاديمية', 'academy_withdraw' => 'سحب محتوى الأكاديمية', 'academy_grant_create' => 'إنشاء تفويض استيراد للأكاديمية', 'academy_grant_revoke' => 'إلغاء تفويض استيراد للأكاديمية',
     'hadith_save' => 'حفظ مسودة حديث', 'hadith_save_form' => 'حفظ مسودة من النموذج', 'hadith_source_save' => 'حفظ مصدر حديث', 'hadith_submit' => 'إرسال حديث للمراجعة',
     'hadith_approve' => 'اعتماد حديث', 'hadith_reject' => 'رفض حديث', 'hadith_publish' => 'نشر حديث', 'hadith_archive' => 'سحب حديث من النشر',
     'hadith_bulk_submit' => 'إرسال جماعي للمراجعة', 'hadith_bulk_approve' => 'اعتماد جماعي', 'hadith_bulk_publish' => 'نشر جماعي',

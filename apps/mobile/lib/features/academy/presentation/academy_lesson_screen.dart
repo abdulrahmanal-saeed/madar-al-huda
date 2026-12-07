@@ -13,12 +13,13 @@ import '../data/academy_reading.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_blocks.dart';
 import '../domain/academy_lesson_state.dart';
+import 'academy_activity_panel.dart';
 import 'academy_links_panel.dart';
 import 'academy_media_panel.dart';
 
 /// One published lesson: its blocks in the learner's language, adjustable
 /// text size, a resumable reading position and completion, all kept on this
-/// device. Quizzes and activities arrive with the assessment engine.
+/// device. Practice activities sit under the text; quizzes open separately.
 class AcademyLessonScreen extends ConsumerStatefulWidget {
   const AcademyLessonScreen({required this.lessonId, super.key});
   final String lessonId;
@@ -211,6 +212,14 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                             ),
                           ),
                         },
+                      ),
+                    if (lesson.activities.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: AcademyActivityPanel(
+                          lessonId: lesson.id,
+                          activities: lesson.activities,
+                        ),
                       ),
                     if (lesson.links.isNotEmpty)
                       Padding(

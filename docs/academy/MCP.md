@@ -23,3 +23,45 @@ Tools live in `hosting/admin/academy-agent.php` and are served by the existing M
 - Rate and concurrency limits come from the existing per-key limits (`agent-limits.php`).
 
 Separate "update" tools are not needed: an update is an import entry with `baseRevision`.
+
+## Google Drive tools
+
+Drive is read-only (`drive.readonly`); nothing here approves, publishes, withdraws or deletes. All saves are drafts.
+
+| Tool | Reads/Writes | Purpose |
+|---|---|---|
+| `academy_drive_status` | read | Is the key present, which account the folder must be shared with, inventory counts by part and state. Never returns secrets. |
+| `academy_drive_scan` | job | Scan a shared folder tree into the inventory and run its first step. |
+| `academy_drive_job_step` | job | Advance a scan or import job by a bounded amount (repeat until `status` is `done`; resumes after a crash). |
+| `academy_drive_job` | read | One job with counts, per-lesson results and log lines, or the recent jobs. Paged (limit ≤ 50). |
+| `academy_drive_job_control` | job | `retry` failed lessons (3 attempts each) or `cancel` a running job. |
+| `academy_drive_inventory` | read | Documents found, by lesson, prefix, part or state (new, changed, unchanged). Paged. |
+| `academy_drive_extract` | read | Read one lesson's documents and report what the extractor found; saves nothing. |
+| `academy_drive_import_preview` | job | A dry-run import job for a scope (`lessons`, `prefix`, `mode`); an unscoped call is refused. A finished clean job returns `confirmation`. |
+| `academy_drive_import_commit` | write | Imports exactly what the preview covered as drafts. Needs `previewJob`, `confirmation` and `ownerConfirmed=true`. |
+
+The confirmation token binds the key, the preview job, the scope, the selected lessons, a fingerprint of their Drive files and the previewed counts. A commit is refused when the preview is unfinished, older than 15 minutes, had failed lessons, belongs to another key, or when any of those Drive files changed since the preview. A draft that a person edited after the last import is reported as a revision conflict and is not overwritten unless the preview was started with `force`.
+
+Typical cycle: `academy_drive_status` → `academy_drive_scan` (+ `academy_drive_job_step`) → `academy_drive_inventory` → `academy_drive_extract` for a sample lesson → `academy_drive_import_preview` (+ steps) → show the owner → `academy_drive_import_commit` (+ steps) → read the job. Not yet available: media tools and the readiness report.
+
+### Scoped grants
+
+The owner can create a grant in the dashboard (Academy → Overview): Drive folders, levels, document kinds, create and/or update, lessons per commit, up to 30 days, optionally one key. Pass its id as `grantId` on `academy_drive_import_commit` instead of `ownerConfirmed`. The grant is checked against the finished preview: revoked, expired, other key, `force`, a lesson outside the levels or folders, a document kind not allowed, creating or updating when not allowed, or too many lessons all refuse the commit and are logged. The preview, its token and the staleness checks still apply. A grant never approves, publishes, withdraws or deletes, and can be revoked at once.
+
+## Media tools
+
+| Tool | Purpose |
+|---|---|
+| `academy_media_status` | Slots by status/type, ready files without a recorded duration, size of the unmatched queue, a page of slots. |
+| `academy_media_verify` | Re-check one ready slot: file present, size, content type, SHA-256. |
+| `academy_media_import_from_drive` | Match audio/video in the Drive inventory to lesson slots by file name and, unless `dryRun`, download, verify by content and fill the slots (5 files per call; repeat until `remaining` is 0). Needs `ownerConfirmed=true` or a `grantId` with media allowed. |
+
+Rules: the lesson must already be imported; ambiguous names (two files, one slot), unmatched names, images/PDFs (not imported yet) and files whose content is not the declared type are reported and never guessed; a file already imported with the same Drive modified time is not downloaded again; the disk reserve is checked first. A filled slot is served only after its lesson is published by a person. Durations are not read from the file yet and stay empty. Grants need the media box ticked and are checked for key, expiry, levels, folders and size.
+
+## Readiness tools (read-only)
+
+| Tool | Purpose |
+|---|---|
+| `academy_list_missing_content` | Imported lessons that lack an Arabic or English article, quiz, questions, review cards, activity or evidence; filter by level or component; paged. |
+| `academy_validate_relationships` | Orphans (quiz/question/card/activity/media without their lesson or quiz), links that start at nothing or have an invalid target. Unresolved links are counted, not errors. |
+| `academy_readiness_report` | Planned vs imported vs complete lessons per level, missing components, media, links, items by status, next steps. "Complete" means all components exist as drafts, never that anything is reviewed, approved or publishable. |

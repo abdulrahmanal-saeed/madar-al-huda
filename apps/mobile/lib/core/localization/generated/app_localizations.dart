@@ -5515,6 +5515,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Story {ref}'**
   String academyLinkStory(String ref);
+
+  /// Heading above a lesson's practice activities.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get academyActivitiesHeading;
+
+  /// Placeholder of an activity answer menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose…'**
+  String get academyActivityPick;
+
+  /// Button that checks an activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Check my answers'**
+  String get academyActivityCheck;
+
+  /// Result of a checked activity.
+  ///
+  /// In en, this message translates to:
+  /// **'{correct} of {total} correct'**
+  String academyActivityResult(int correct, int total);
+
+  /// Note under activities.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice only: it is not graded and never counts toward a certificate.'**
+  String get academyActivityNotGraded;
+
+  /// Reveals a study activity's answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the model answer'**
+  String get academyActivityShowKey;
+
+  /// Marks a study activity done.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as done'**
+  String get academyActivityMarkDone;
+
+  /// Study activity is done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get academyActivityDone;
+
+  /// Home tile title for flashcard review.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily review'**
+  String get academyReviewTile;
+
+  /// Review tile subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing due today} =1{1 card due today} other{{count} cards due today}}'**
+  String academyReviewDue(int count);
+
+  /// Review screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily review'**
+  String get academyReviewTitle;
+
+  /// Flip a card.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the answer'**
+  String get academyReviewShowAnswer;
+
+  /// Card recalled.
+  ///
+  /// In en, this message translates to:
+  /// **'I remembered'**
+  String get academyReviewRemembered;
+
+  /// Card missed.
+  ///
+  /// In en, this message translates to:
+  /// **'I forgot'**
+  String get academyReviewForgot;
+
+  /// Position in the session.
+  ///
+  /// In en, this message translates to:
+  /// **'Card {index} of {total}'**
+  String academyReviewProgress(int index, int total);
+
+  /// End of a session.
+  ///
+  /// In en, this message translates to:
+  /// **'Review finished for today. Cards you missed come back soonest.'**
+  String get academyReviewFinished;
+
+  /// Nothing to review.
+  ///
+  /// In en, this message translates to:
+  /// **'No cards are due today.'**
+  String get academyReviewNothing;
+
+  /// Web message.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily review keeps its schedule on this device, so it needs the app. It is not available in the browser.'**
+  String get academyReviewNeedsApp;
+
+  /// Server asked the app to slow down.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many exam requests from this connection. Please wait a few minutes and try again.'**
+  String get academyExamTooMany;
 }
 
 class _AppLocalizationsDelegate

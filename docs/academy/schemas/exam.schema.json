@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "academy-exam",
+  "title": "exam blueprint body",
+  "type": "object",
+  "required": [
+    "id",
+    "questionCount",
+    "passMark"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^((FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-EXAM|(FND|INT|ADV)-FINAL|ACADEMY-FINAL)$"
+    },
+    "questionCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "passMark": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "distribution": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "level": {
+            "type": "string"
+          },
+          "track": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

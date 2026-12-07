@@ -3159,4 +3159,78 @@ class AppLocalizationsAr extends AppLocalizations {
   String academyLinkStory(String ref) {
     return 'قصة $ref';
   }
+
+  @override
+  String get academyActivitiesHeading => 'تدريب';
+
+  @override
+  String get academyActivityPick => 'اختر…';
+
+  @override
+  String get academyActivityCheck => 'تحقّق من إجاباتي';
+
+  @override
+  String academyActivityResult(int correct, int total) {
+    return '$correct من $total صحيحة';
+  }
+
+  @override
+  String get academyActivityNotGraded =>
+      'تدريب فقط: لا يُحتسب بدرجة ولا يدخل في أي شهادة.';
+
+  @override
+  String get academyActivityShowKey => 'أظهر الإجابة النموذجية';
+
+  @override
+  String get academyActivityMarkDone => 'تمّ';
+
+  @override
+  String get academyActivityDone => 'مكتمل';
+
+  @override
+  String get academyReviewTile => 'المراجعة اليومية';
+
+  @override
+  String academyReviewDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count بطاقات مستحقة اليوم',
+      one: 'بطاقة واحدة مستحقة اليوم',
+      zero: 'لا بطاقات مستحقة اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyReviewTitle => 'المراجعة اليومية';
+
+  @override
+  String get academyReviewShowAnswer => 'أظهر الجواب';
+
+  @override
+  String get academyReviewRemembered => 'تذكّرتها';
+
+  @override
+  String get academyReviewForgot => 'نسيتها';
+
+  @override
+  String academyReviewProgress(int index, int total) {
+    return 'البطاقة $index من $total';
+  }
+
+  @override
+  String get academyReviewFinished =>
+      'انتهت مراجعة اليوم. البطاقات التي أخطأت فيها تعود أولًا.';
+
+  @override
+  String get academyReviewNothing => 'لا توجد بطاقات مستحقة اليوم.';
+
+  @override
+  String get academyReviewNeedsApp =>
+      'المراجعة اليومية تحفظ جدولها على هذا الجهاز، لذلك تحتاج إلى التطبيق ولا تعمل في المتصفح.';
+
+  @override
+  String get academyExamTooMany =>
+      'طلبات الاختبار من هذا الاتصال كثيرة. انتظر بضع دقائق ثم حاول مجددًا.';
 }

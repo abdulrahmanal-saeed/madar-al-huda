@@ -15,7 +15,7 @@ A lesson can point to something the app already has. There is no new engine: the
 - The feed carries `links: [{targetType, targetRef}]` on a **published** lesson, resolved links only, no notes. Withdrawing the lesson removes them. Depth is one: a target is never expanded into its own links.
 
 ## Not done
-- The server does not check that a hadith/fiqh/article/adhkar id exists in its store; that is the human `resolved` step.
+- Existence is checked on the server only for `hadith` (id or legacy id) and `fiqh_issue` (id, number or slug): marking such a link `resolved` is refused when the target is not in its store, and `academy_validate_relationships` reports a link whose target is gone. `adhkar`, `article` and `seerah_episode` are not stored in this database, so they stay a human check. A store that does not exist on a host counts as unknown, not missing. Whether a target is published is not checked.
 - No per-item screens for fiqh issues, articles and story episodes (they open the section).
 - Links from quizzes, activities and flashcards (only lessons are linked).
 - Not looked at in a browser; app opening of a verse/hadith/group is tested through routes, not on a device.

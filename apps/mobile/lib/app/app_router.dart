@@ -9,6 +9,7 @@ import '../features/academy/presentation/academy_lesson_screen.dart';
 import '../features/academy/presentation/academy_level_screen.dart';
 import '../features/academy/presentation/academy_progress_screen.dart';
 import '../features/academy/presentation/academy_quiz_screen.dart';
+import '../features/academy/presentation/academy_review_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
@@ -188,6 +189,10 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                   GoRoute(
                     path: 'progress',
                     builder: (_, _) => const AcademyProgressScreen(),
+                  ),
+                  GoRoute(
+                    path: 'review',
+                    builder: (_, _) => const AcademyReviewScreen(),
                   ),
                   GoRoute(
                     path: 'level/:level',

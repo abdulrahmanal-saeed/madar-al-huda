@@ -23,12 +23,29 @@ const ACADEMY_ID_PATTERNS = [
     'question' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-Q\d{2}$/',
     'evidence' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-E\d{2}$/',
     'activity' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-A\d{2}$/',
-    'flashcard' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-F\d{2}$/',
-    'option' => '/^(O\d{2}|T|F)$/',
+    // Production review cards are -R<nn>; -F<nn> is a legacy alias accepted on input and stored as -R<nn>.
+    'flashcard' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-[RF]\d{2}$/',
+    // Foundation: O01/T/F. Intermediate and Advanced production files use word codes (SUMMARY, mean), local to a question.
+    'option' => '/^(O\d{2}|T|F|[A-Za-z][A-Za-z0-9_]{1,31})$/',
     'track_exam' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-EXAM$/',
     'level_final' => '/^(FND|INT|ADV)-FINAL$/',
     'academy_final' => '/^ACADEMY-FINAL$/',
 ];
+
+/** The stored form of an id: legacy review-card ids (-F<nn>) become the production form (-R<nn>). */
+function academyCanonicalId(string $kind, string $id): string
+{
+    if ($kind === 'flashcard' && preg_match('/^(.*-\d{2})-F(\d{2})$/', $id, $m) === 1) return "{$m[1]}-R{$m[2]}";
+    return $id;
+}
+
+/** Every spelling an id may already be stored under (canonical first). */
+function academyIdAliases(string $kind, string $id): array
+{
+    $canonical = academyCanonicalId($kind, $id);
+    if ($kind === 'flashcard' && preg_match('/^(.*-\d{2})-R(\d{2})$/', $canonical, $m) === 1) return [$canonical, "{$m[1]}-F{$m[2]}"];
+    return [$canonical];
+}
 
 function academyIdValid(string $type, string $id): bool
 {

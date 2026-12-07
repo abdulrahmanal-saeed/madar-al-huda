@@ -355,6 +355,10 @@ void main() {
         AcademyExamFailure.rejected,
       );
       expect(
+        await failure(MockClient((_) async => http.Response('{}', 429))),
+        AcademyExamFailure.tooManyRequests,
+      );
+      expect(
         await failure(MockClient((_) async => http.Response('<html>', 200))),
         AcademyExamFailure.unavailable,
       );

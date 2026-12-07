@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "academy-package-1",
+  "title": "academy-package/1",
+  "type": "object",
+  "required": [
+    "format",
+    "items"
+  ],
+  "properties": {
+    "format": {
+      "const": "academy-package/1"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "body"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "lesson",
+              "quiz",
+              "question",
+              "activity",
+              "flashcard",
+              "source",
+              "exam"
+            ]
+          },
+          "body": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "baseRevision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "media": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "lessonId",
+          "language",
+          "type"
+        ],
+        "properties": {
+          "lessonId": {
+            "type": "string",
+            "pattern": "^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\\d{2}$"
+          },
+          "language": {
+            "enum": [
+              "ar",
+              "en"
+            ]
+          },
+          "type": {
+            "enum": [
+              "audio",
+              "video"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "targetType",
+          "targetRef"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "targetType": {
+            "enum": [
+              "quran_verse",
+              "hadith",
+              "fiqh_issue",
+              "adhkar",
+              "article",
+              "seerah_episode"
+            ]
+          },
+          "targetRef": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "localized": {
+      "type": "object",
+      "required": [
+        "ar"
+      ],
+      "properties": {
+        "ar": {
+          "type": "string",
+          "minLength": 1
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

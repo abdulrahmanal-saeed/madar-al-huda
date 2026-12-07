@@ -77,4 +77,26 @@ acl($feedLinks() === ['none'], 'withdrawn lesson: links gone');
 $_POST = ['id' => (string) $hadith['id'], 'status' => 'resolved', 'note' => ''];
 acl(str_contains(academyAdminChange($db, $owner, 'academy_relation_set'), 'resolved'), 'dashboard action');
 
+// Target existence: checked where the server can tell, unknown elsewhere.
+acl(academyRelationTargetExists($db, 'hadith', 'h-1') === null && academyRelationTargetExists($db, 'fiqh_issue', 'x') === null, 'no store on this host: unknown, not refused');
+acl(academyRelationTargetExists($db, 'article', 'a-1') === null && academyRelationTargetExists($db, 'adhkar', 'g-1') === null, 'article and adhkar are not checkable here');
+$db->exec("CREATE TABLE hadith_items(kind TEXT NOT NULL, id TEXT NOT NULL, legacy_id TEXT)");
+$db->exec("CREATE TABLE fiqh_issues(id TEXT PRIMARY KEY, number TEXT NOT NULL UNIQUE, slug TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)");
+$db->exec("INSERT INTO hadith_items VALUES ('hadith', 'h-real', 'legacy-9'), ('collection', 'h-coll', NULL)");
+$db->exec("INSERT INTO fiqh_issues VALUES ('f1', '12', 'wudu-basics', 1)");
+acl(academyRelationTargetExists($db, 'hadith', 'h-real') === true && academyRelationTargetExists($db, 'hadith', 'legacy-9') === true, 'hadith by id or legacy id');
+acl(academyRelationTargetExists($db, 'hadith', 'h-missing') === false && academyRelationTargetExists($db, 'hadith', 'h-coll') === false, 'a missing hadith (or a non-hadith id) does not exist');
+acl(academyRelationTargetExists($db, 'fiqh_issue', 'wudu-basics') === true && academyRelationTargetExists($db, 'fiqh_issue', '12') === true && academyRelationTargetExists($db, 'fiqh_issue', 'zzz') === false, 'fiqh issue by id, number or slug');
+$import = academyImport($db, ['format' => ACADEMY_PACKAGE_FORMAT, 'items' => [], 'relationships' => [
+    ['from' => 'FND-AQD-01', 'targetType' => 'hadith', 'targetRef' => 'h-gone'], ['from' => 'FND-AQD-01', 'targetType' => 'hadith', 'targetRef' => 'h-real']]], 'user:1', true);
+$gone = $db->query("SELECT id FROM academy_relationships WHERE target_ref = 'h-gone'")->fetchColumn();
+$real = $db->query("SELECT id FROM academy_relationships WHERE target_ref = 'h-real'")->fetchColumn();
+aclReject(fn () => academyRelationSet($db, $owner, (int) $gone, 'resolved'), 'غير موجود في مخزنه');
+acl(academyRelationSet($db, $owner, (int) $gone, 'rejected')['status'] === 'rejected', 'a link to a missing target can still be rejected');
+acl(academyRelationSet($db, $owner, (int) $real, 'resolved')['status'] === 'resolved', 'an existing target can be resolved');
+$db->prepare("UPDATE academy_relationships SET status = 'resolved' WHERE id = ?")->execute([$gone]);
+require_once __DIR__ . '/../admin/academy-readiness.php';
+$check = academyValidateRelationships($db);
+acl(!$check['ok'] && str_contains(implode('|', array_column($check['problems'], 'problem')), 'h-gone, which does not exist on this server (marked resolved)'), 'validation reports a resolved link whose target vanished');
+
 echo "Academy relations tests passed\n";

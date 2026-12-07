@@ -3,6 +3,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/academy-review.php';
 require_once __DIR__ . '/academy-import.php';
 require_once __DIR__ . '/academy-media.php';
+require_once __DIR__ . '/academy-grants.php';
+require_once __DIR__ . '/academy-media-drive.php';
+require_once __DIR__ . '/academy-readiness.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -141,6 +144,20 @@ function academyAdminChange(PDO $db, array $user, string $action): string
             'academy_relation_set' => (static function () use ($db, $user): string {
                 $out = academyRelationSet($db, $user, (int) academyPost('id'), academyPost('status'), academyPost('note'));
                 return 'حُدّثت حالة الرابط: ' . $out['status'] . '. لا يظهر في التطبيق إلا إذا كان درسه منشورًا.';
+            })(),
+            'academy_grant_create' => (static function () use ($db, $user): string {
+                $list = static fn (string $name): array => array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', academyPost($name)) ?: [])));
+                $levels = array_values(array_filter(array_keys(ACADEMY_LEVELS), static fn (string $l): bool => academyPost('level_' . $l) === 'yes'));
+                $kinds = array_values(array_filter(array_keys(ACADEMY_GRANT_KINDS), static fn (string $k): bool => academyPost('kind_' . $k) === 'yes'));
+                $id = academyGrantCreate($db, $user, ['label' => academyPost('label'), 'folders' => $list('folders'), 'levels' => $levels, 'kinds' => $kinds,
+                    'keyId' => academyPost('key_id') === '' ? null : (int) academyPost('key_id'), 'allowCreate' => academyPost('allow_create') === 'yes',
+                    'allowUpdate' => academyPost('allow_update') === 'yes', 'allowMedia' => academyPost('allow_media') === 'yes',
+                    'maxLessons' => (int) academyPost('max_lessons'), 'days' => (int) academyPost('days')]);
+                return "أُنشئ التفويض {$id}. يسمح بالاستيراد كمسودات داخل حدوده فقط، ولا يعتمد ولا ينشر شيئًا، ويمكن إلغاؤه فورًا.";
+            })(),
+            'academy_grant_revoke' => (static function () use ($db, $user): string {
+                academyGrantRevoke($db, $user, academyPost('grant_id'));
+                return 'أُلغي التفويض فورًا.';
             })(),
             'academy_publish' => academyAdminPublish($db, $user),
             'academy_withdraw' => academyAdminWithdraw($db, $user),

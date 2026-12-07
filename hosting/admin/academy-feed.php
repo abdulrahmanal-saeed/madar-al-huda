@@ -64,6 +64,16 @@ function academyFeedSections(PDO $db): Generator
                 if ($media !== []) $entry['media'] = $media;
                 $links = academyRelationsForLesson($db, (string) $row['id']);
                 if ($links !== []) $entry['links'] = $links;
+                foreach (['flashcard' => 'cards', 'activity' => 'activities'] as $kind => $field) {
+                    $ids = $db->prepare("SELECT id, published_revision FROM academy_items WHERE kind = ? AND published_revision IS NOT NULL AND id LIKE ? ORDER BY id");
+                    $ids->execute([$kind, $row['id'] . '-%']);
+                    foreach ($ids->fetchAll(PDO::FETCH_ASSOC) as $published) {
+                        $part = academyRevisionBody($db, $kind, $published['id'], (int) $published['published_revision']);
+                        if ($part === null) continue;
+                        unset($part['sourceDocuments']);
+                        $entry[$field][] = ['revision' => (int) $published['published_revision']] + $part;
+                    }
+                }
                 $quiz = academyPublishedBody($db, 'quiz', $row['id'] . '-QUIZ');
                 if ($quiz !== null) {
                     $questions = [];
@@ -242,6 +252,34 @@ function academyExamGrade(PDO $db, string $examId, array $answers): array
 
 // ---------- HTTP ----------
 
+const ACADEMY_EXAM_RATE_WINDOW = 600;
+const ACADEMY_EXAM_RATE_MAX = ['academy-exam' => 20, 'academy-grade' => 30];
+
+/**
+ * Counts one request in the visitor's current window. @return int 0 when allowed, otherwise the seconds to wait.
+ * The visitor is a salted hash of the address, never the address; rows older than a window are removed.
+ */
+function academyRateHit(PDO $db, string $feed, string $visitor, ?int $now = null): int
+{
+    $now ??= time();
+    $max = ACADEMY_EXAM_RATE_MAX[$feed] ?? null;
+    if ($max === null) return 0;
+    $bucket = hash('sha256', 'academy-rate|' . $feed . '|' . $visitor);
+    return (int) academyTx($db, static function () use ($db, $bucket, $max, $now): int {
+        $db->prepare('DELETE FROM academy_rate_limits WHERE window_start < ?')->execute([$now - ACADEMY_EXAM_RATE_WINDOW]);
+        $row = $db->prepare('SELECT window_start, hits FROM academy_rate_limits WHERE bucket = ?');
+        $row->execute([$bucket]);
+        $r = $row->fetch(PDO::FETCH_ASSOC);
+        if ($r === false) {
+            $db->prepare('INSERT INTO academy_rate_limits(bucket, window_start, hits) VALUES (?,?,1)')->execute([$bucket, $now]);
+            return 0;
+        }
+        if ((int) $r['hits'] >= $max) return max(1, (int) $r['window_start'] + ACADEMY_EXAM_RATE_WINDOW - $now);
+        $db->prepare('UPDATE academy_rate_limits SET hits = hits + 1 WHERE bucket = ?')->execute([$bucket]);
+        return 0;
+    });
+}
+
 function serveAcademyFeed(PDO $db, string $feed, array $query, string $method, ?string $ifNoneMatch, ?string $postBody = null): never
 {
     academyMigrate($db);
@@ -255,6 +293,16 @@ function serveAcademyFeed(PDO $db, string $feed, array $query, string $method, ?
         exit;
     }
     $etag = true;
+    if (isset(ACADEMY_EXAM_RATE_MAX[$feed])) {
+        $wait = academyRateHit($db, $feed, (string) ($_SERVER['REMOTE_ADDR'] ?? 'local'));
+        if ($wait > 0) {
+            header('Retry-After: ' . $wait);
+            header('Cache-Control: no-store');
+            http_response_code(429);
+            echo libraryV2Json(['error' => 'Too many exam requests; try again later']);
+            exit;
+        }
+    }
     try {
         if ($feed === 'academy-manifest') {
             $body = libraryV2Json(academyFeedManifest($db));

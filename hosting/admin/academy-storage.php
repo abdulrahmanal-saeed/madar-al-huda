@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 3;
+const ACADEMY_SCHEMA_VERSION = 6;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -94,6 +94,46 @@ const ACADEMY_MIGRATIONS = [
             id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
             reason TEXT NOT NULL, at INTEGER NOT NULL)",
         "CREATE INDEX academy_media_unmatched_hash ON academy_media_unmatched(sha256)",
+    ],
+    4 => [
+        // Drive integration: inventory of source files, resumable jobs, per-job log. Read-only mirror; nothing is published.
+        "CREATE TABLE academy_drive_files(
+            file_id TEXT PRIMARY KEY, root_id TEXT NOT NULL, parent_id TEXT NOT NULL DEFAULT '', name TEXT NOT NULL,
+            path TEXT NOT NULL, mime TEXT NOT NULL, modified_time TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '',
+            md5 TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, lesson_id TEXT, part TEXT NOT NULL DEFAULT 'other',
+            state TEXT NOT NULL DEFAULT 'new', imported_modified TEXT, imported_sha256 TEXT,
+            first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL, seen_job TEXT NOT NULL DEFAULT '', removed INTEGER NOT NULL DEFAULT 0)",
+        "CREATE INDEX academy_drive_files_lesson ON academy_drive_files(lesson_id, part)",
+        "CREATE INDEX academy_drive_files_state ON academy_drive_files(state, removed)",
+        "CREATE TABLE academy_import_jobs(
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL, scope TEXT NOT NULL, status TEXT NOT NULL, cursor TEXT NOT NULL DEFAULT '{}',
+            counts TEXT NOT NULL DEFAULT '{}', actor TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+            finished_at INTEGER, error TEXT NOT NULL DEFAULT '')",
+        "CREATE TABLE academy_import_job_items(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, file_id TEXT NOT NULL, state TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '',
+            updated_at INTEGER NOT NULL, UNIQUE(job_id, file_id))",
+        "CREATE TABLE academy_import_log(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL,
+            file_id TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE INDEX academy_import_log_job ON academy_import_log(job_id, id)",
+    ],
+    5 => [
+        // Scoped bulk-import grants (owner-created, revocable) and their append-only use log.
+        "CREATE TABLE academy_import_grants(
+            id TEXT PRIMARY KEY, label TEXT NOT NULL, key_id INTEGER, folders TEXT NOT NULL, levels TEXT NOT NULL, kinds TEXT NOT NULL,
+            allow_create INTEGER NOT NULL DEFAULT 1, allow_update INTEGER NOT NULL DEFAULT 0, allow_media INTEGER NOT NULL DEFAULT 0,
+            max_lessons INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked_at INTEGER, revoked_by TEXT,
+            created_by TEXT NOT NULL, created_at INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE academy_grant_log(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, grant_id TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE TRIGGER academy_grant_log_no_update BEFORE UPDATE ON academy_grant_log BEGIN SELECT RAISE(ABORT, 'grant log is append-only'); END",
+        "CREATE TRIGGER academy_grant_log_no_delete BEFORE DELETE ON academy_grant_log BEGIN SELECT RAISE(ABORT, 'grant log is append-only'); END",
+    ],
+    6 => [
+        // Per-visitor request counts for the public exam endpoints. The visitor is stored only as a salted hash and rows expire.
+        "CREATE TABLE academy_rate_limits(bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)",
     ],
 ];
 
@@ -177,7 +217,7 @@ function academyActor(array $user): string
 function academyItem(PDO $db, string $kind, string $id): ?array
 {
     $row = $db->prepare('SELECT * FROM academy_items WHERE kind = ? AND id = ?');
-    $row->execute([$kind, $id]);
+    $row->execute([$kind, academyCanonicalId($kind, $id)]);
     return $row->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
@@ -213,10 +253,18 @@ function academySave(PDO $db, string $kind, array $body, int $expected, string $
 {
     $errors = academyValidate($kind, $body);
     if ($errors !== []) throw new InvalidArgumentException(implode('; ', array_slice($errors, 0, 8)));
-    $id = (string) $body['id'];
+    // One record per production id: a legacy spelling is stored under the canonical one.
+    $body['id'] = $id = academyCanonicalId($kind, (string) $body['id']);
+    foreach (array_slice(academyIdAliases($kind, $id), 1) as $legacy) {
+        $raw = $db->prepare('SELECT 1 FROM academy_items WHERE kind = ? AND id = ?');
+        $raw->execute([$kind, $legacy]);
+        if ($raw->fetchColumn()) {
+            throw new InvalidArgumentException("Record \"{$id}\" already exists under the legacy id \"{$legacy}\"; rename it before importing");
+        }
+    }
     [$level, $track, $number] = academyParts($id);
     $parent = match ($kind) {
-        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QAF]\d{2})$/', '', $id),
+        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QARF]\d{2})$/', '', $id),
         default => null,
     };
     $hash = academyHash($body);

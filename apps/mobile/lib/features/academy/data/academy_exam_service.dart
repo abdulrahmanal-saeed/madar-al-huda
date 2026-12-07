@@ -11,7 +11,7 @@ import 'package:http/http.dart' as http;
 import '../domain/academy_models.dart';
 
 /// Why an exam could not be taken or graded.
-enum AcademyExamFailure { offline, unavailable, rejected }
+enum AcademyExamFailure { offline, unavailable, rejected, tooManyRequests }
 
 final class AcademyExamException implements Exception {
   const AcademyExamException(this.failure, [this.message]);
@@ -91,6 +91,10 @@ class AcademyExamService {
       throw const AcademyExamException(AcademyExamFailure.offline);
     }
     final type = response.headers['content-type']?.split(';').first.trim();
+    if (response.statusCode == 429) {
+      await response.stream.listen(null).cancel();
+      throw const AcademyExamException(AcademyExamFailure.tooManyRequests);
+    }
     if (response.statusCode == 409 || response.statusCode == 422) {
       await response.stream.listen(null).cancel();
       throw const AcademyExamException(AcademyExamFailure.rejected);

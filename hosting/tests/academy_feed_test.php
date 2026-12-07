@@ -44,6 +44,10 @@ $save('question', acfQuestion('FND-PUR-01-Q02', 'O02', ['final_exam'], 'سؤال
 $save('question', acfQuestion('FND-AQD-02-Q01', 'O01', ['lesson_quiz', 'course_exam']));
 $save('quiz', ['id' => 'FND-AQD-01-QUIZ', 'lessonId' => 'FND-AQD-01', 'questionIds' => ['FND-AQD-01-Q01', 'FND-AQD-01-Q02'], 'questionCount' => 2, 'passMark' => 2]);
 $save('quiz', ['id' => 'FND-PUR-01-QUIZ', 'lessonId' => 'FND-PUR-01', 'questionIds' => ['FND-PUR-01-Q01'], 'questionCount' => 1, 'passMark' => 1]);
+$save('flashcard', ['id' => 'FND-AQD-01-R01', 'front' => ['ar' => 'سؤال', 'en' => 'Q'], 'back' => ['ar' => 'جواب', 'en' => 'A'], 'sourceDocuments' => ['x' => 'SECRETDOCID']]);
+$save('flashcard', ['id' => 'FND-AQD-01-R02', 'front' => ['ar' => 'مسودة', 'en' => 'Draft card'], 'back' => ['ar' => 'ب', 'en' => 'B']]);
+$save('activity', ['id' => 'FND-AQD-01-A01', 'lessonId' => 'FND-AQD-01', 'type' => 'matching', 'instructions' => ['ar' => '', 'en' => ''],
+    'items' => [['id' => 'N1', 'text' => ['ar' => 'أ', 'en' => 'A']], ['id' => 'D1', 'text' => ['ar' => 'ب', 'en' => 'B']]], 'key' => ['N1' => ['D1']]]);
 $save('exam', ['id' => 'FND-AQD-EXAM', 'questionCount' => 2, 'passMark' => 2]);
 $save('exam', ['id' => 'FND-FINAL', 'questionCount' => 3, 'passMark' => 2, 'distribution' => [['track' => 'AQD', 'count' => 2], ['track' => 'PUR', 'count' => 1]]]);
 
@@ -53,7 +57,7 @@ acf(count($empty['sections']) === 2 && $empty['bytes'] < 200, 'only empty catalo
 acfReject(fn() => academyExamBuild($db, 'FND-AQD-EXAM'), 'not published');
 
 foreach (['lesson' => ['FND-AQD-01', 'FND-PUR-01'], 'question' => ['FND-AQD-01-Q01', 'FND-AQD-01-Q02', 'FND-AQD-01-Q03', 'FND-PUR-01-Q01', 'FND-PUR-01-Q02'],
-    'quiz' => ['FND-AQD-01-QUIZ', 'FND-PUR-01-QUIZ'], 'exam' => ['FND-AQD-EXAM', 'FND-FINAL']] as $kind => $ids) {
+    'quiz' => ['FND-AQD-01-QUIZ', 'FND-PUR-01-QUIZ'], 'flashcard' => ['FND-AQD-01-R01'], 'activity' => ['FND-AQD-01-A01'], 'exam' => ['FND-AQD-EXAM', 'FND-FINAL']] as $kind => $ids) {
     foreach ($ids as $id) acfPublish($db, $owner, $kind, $id);
 }
 
@@ -86,6 +90,11 @@ $lessonQuiz = $byPath['lessons/FND/AQD']['FND-AQD-01']['quiz'];
 acf(count($lessonQuiz['questions']) === 2 && !array_key_exists('answer', $lessonQuiz['questions'][0]) && !array_key_exists('feedback', $lessonQuiz['questions'][0]), 'quiz questions carry no key');
 acf($byPath['quizKeys/FND/AQD']['FND-AQD-01-Q01']['answer'] === 'O02' && array_keys($byPath['quizKeys/FND/AQD']) === ['FND-AQD-01-Q01', 'FND-AQD-01-Q02'], 'lesson quiz keys ship separately');
 acf(substr_count($all, '"answer"') === 3, 'answers appear only in the quiz key sections');
+$published = $byPath['lessons/FND/AQD']['FND-AQD-01'];
+acf(count($published['cards']) === 1 && $published['cards'][0]['id'] === 'FND-AQD-01-R01' && $published['cards'][0]['revision'] === 1, 'published cards ship with the lesson');
+acf(!str_contains($all, 'Draft card'), 'an unpublished card never ships');
+acf(count($published['activities']) === 1 && $published['activities'][0]['key'] === ['N1' => ['D1']], 'published activities ship with their key (practice, not scored)');
+acf(!isset($byPath['lessons/FND/PUR']['FND-PUR-01']['cards']) && !isset($byPath['lessons/FND/PUR']['FND-PUR-01']['activities']), 'lessons without them carry no empty fields');
 acf(isset($byPath['exams']['FND-FINAL']) && !isset($byPath['exams']['FND-FINAL']['questionIds']), 'exam blueprints only');
 
 // Withdrawal removes content from the next manifest at once.
@@ -179,6 +188,25 @@ acf($run(['feed' => 'academy-grade'], 'POST', str_repeat('x', 70000))[0] === 413
 acf($run(['feed' => 'academy-grade'], 'POST', 'not json')[0] === 400, 'bad JSON refused');
 $tag = '"' . hash('sha256', $run(['feed' => 'academy-manifest'], 'GET')[1]) . '"';
 acf($run(['feed' => 'academy-manifest'], 'GET', null, $tag)[0] === 304, 'ETag honoured');
+
+// Rate limit: the public exam endpoints count requests per visitor and window; other feeds are untouched.
+$t0 = 1_800_000_000;
+for ($i = 0; $i < ACADEMY_EXAM_RATE_MAX['academy-exam']; $i++) acf(academyRateHit($db, 'academy-exam', '203.0.113.9', $t0 + $i) === 0, 'within the limit');
+$wait = academyRateHit($db, 'academy-exam', '203.0.113.9', $t0 + 30);
+acf($wait > 0 && $wait <= ACADEMY_EXAM_RATE_WINDOW, 'over the limit waits ' . $wait);
+acf(academyRateHit($db, 'academy-exam', '198.51.100.7', $t0 + 30) === 0, 'another visitor is not affected');
+acf(academyRateHit($db, 'academy-grade', '203.0.113.9', $t0 + 30) === 0, 'another endpoint has its own count');
+acf(academyRateHit($db, 'academy-manifest', '203.0.113.9', $t0) === 0, 'the manifest is not limited');
+acf(academyRateHit($db, 'academy-exam', '203.0.113.9', $t0 + ACADEMY_EXAM_RATE_WINDOW + 1) === 0, 'a new window starts clean');
+acf((int) $db->query("SELECT COUNT(*) FROM academy_rate_limits WHERE window_start < " . ($t0 + 1))->fetchColumn() === 0, 'expired rows are removed');
+acf(!str_contains(json_encode($db->query('SELECT * FROM academy_rate_limits')->fetchAll(PDO::FETCH_ASSOC)), '203.0.113'), 'no address is stored');
+// Over HTTP: a visitor already at the limit gets 429 with Retry-After and nothing else is served.
+$db->exec("DELETE FROM academy_rate_limits");
+$db->prepare('INSERT INTO academy_rate_limits(bucket, window_start, hits) VALUES (?,?,?)')
+    ->execute([hash('sha256', 'academy-rate|academy-exam|local'), time(), ACADEMY_EXAM_RATE_MAX['academy-exam']]);
+[$status, $out] = $run(['feed' => 'academy-exam', 'exam' => 'FND-AQD-EXAM'], 'GET');
+acf($status === 429 && !str_contains($out, 'questions'), 'a visitor over the limit is refused over HTTP');
+acf($run(['feed' => 'academy-manifest'], 'GET')[0] === 200, 'the manifest still works for them');
 
 unlink($file);
 echo "Academy feed tests passed\n";
