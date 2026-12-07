@@ -61,7 +61,43 @@ FND-AQD-03 | نص التسجيل العربي https://docs.google.com/document/d
 """
 
 
+def cards_doc(prefix=True, lid="FND-AQD-01"):
+    q, a = ("س: ", "ج: ") if prefix else ("", "")
+    texts = [
+        f"{lid}-R01 • O1 • E02", f"{q}سؤال أول؟ / First question?", f"{a}جواب أول. / First answer.",
+        f"{lid}-R02 • O2 • E03", f"{q}سؤال ثانٍ؟ / Second question?",
+        f"{a}جواب فيه / شرطة / second answer / with extra slashes.",
+        "مراجعة استرجاعية بعد ١، ٣، ٧، ١٤، ٣٠ يومًا. / Recall after 1, 3, 7, 14 and 30 days.",
+    ]
+    return doc(("TITLE", "بطاقات المراجعة | Review cards"), *[("NORMAL_TEXT", t) for t in texts])
+
+
 class Extract(unittest.TestCase):
+    def test_flashcards_both_production_layouts(self):
+        for prefix in (True, False):
+            cards, problems = x.parse_flashcards(x.doc_lines(cards_doc(prefix)), "FND-AQD-01")
+            self.assertEqual([c["id"] for c in cards], ["FND-AQD-01-R01", "FND-AQD-01-R02"])
+            first = cards[0]
+            self.assertEqual(first["front"], {"ar": "سؤال أول؟", "en": "First question?"})
+            self.assertEqual(first["back"], {"ar": "جواب أول.", "en": "First answer."})
+            self.assertEqual((first["objective"], first["evidence"]), ("O1", ["E02"]))
+            # The closing interval note is not card content.
+            self.assertNotIn("استرجاعية", json.dumps(cards, ensure_ascii=False))
+            # A line that does not split cleanly is kept whole and reported, never guessed.
+            self.assertIn("raw", cards[1]["back"])
+            self.assertTrue(any("FND-AQD-01-R02: back did not split" in p for p in problems))
+
+    def test_flashcard_problems_are_reported(self):
+        lines = x.doc_lines(doc(*[("NORMAL_TEXT", t) for t in (
+            "FND-AQD-02-R01 • O1 • E01", "سؤال / Q", "جواب / A",
+            "FND-AQD-01-R01", "only a front / line", "FND-AQD-01-R01", "س / Q", "ج / A")]))
+        cards, problems = x.parse_flashcards(lines, "FND-AQD-01")
+        text = " ".join(problems)
+        self.assertIn("does not belong to FND-AQD-01", text)
+        self.assertIn("expected a front and a back line", text)
+        self.assertIn("appears more than once", text)
+
+
     def test_lines_and_tables(self):
         d = doc(("TITLE", "T"), ("NORMAL_TEXT", "a"), ("NORMAL_TEXT", "  "))
         d["content"]["tabs"][0]["documentTab"]["body"]["content"].append({"table": {"tableRows": [{"tableCells": [

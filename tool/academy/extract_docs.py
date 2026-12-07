@@ -135,6 +135,68 @@ def _local_text(rest):
     return {"ar": ar.strip(), "en": en.strip()}
 
 
+CARD_HEAD = re.compile(r"^(" + ID + r"-[RF]\d{2})\b\s*(?:•\s*(O\d+))?\s*(?:•\s*(E\d+(?:\s*[,،]\s*E\d+)*))?\s*$")
+SCHEDULE = re.compile(r"^(?:مراجعة|راجع|Review|Recall)\b.*\d")
+QA_PREFIX = re.compile(r"^(?:س|ج|Q|A)\s*:\s*")
+
+
+def _split_bilingual(text):
+    """{'ar','en'} when the line has exactly one ' / ' (Arabic left, English right); else None."""
+    parts = text.split(" / ")
+    if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+        return {"ar": parts[0].strip(), "en": parts[1].strip()}
+    return None
+
+
+def parse_flashcards(lines, lesson_id):
+    """([flashcard bodies], [problems]). A card is a header line (id, objective, evidence)
+    followed by a front line and a back line, with or without the 's:'/'j:' markers.
+    Text is copied verbatim; a line that does not split cleanly into Arabic / English is
+    kept whole in 'raw' and reported, never guessed."""
+    cards, problems = [], []
+    cur = None
+    for style, text in lines:
+        text = text.strip()
+        head = CARD_HEAD.match(text)
+        if head:
+            card_id = head.group(1)
+            if not card_id.startswith(lesson_id + "-"):
+                problems.append(f"{card_id}: card id does not belong to {lesson_id}")
+            cur = {"id": card_id, "lines": []}
+            if head.group(2):
+                cur["objective"] = head.group(2)
+            if head.group(3):
+                cur["evidence"] = [e.strip() for e in re.split(r"[,،]", head.group(3))]
+            cards.append(cur)
+        elif cur is not None and style != "TITLE":
+            if SCHEDULE.match(text) and len(cur["lines"]) >= 2:
+                cur = None  # the closing review-interval note is not card content
+            else:
+                cur["lines"].append(text)
+    out = []
+    for card in cards:
+        body_lines = [QA_PREFIX.sub("", l, count=1) for l in card["lines"]]
+        if len(body_lines) != 2:
+            problems.append(f"{card['id']}: expected a front and a back line, found {len(body_lines)}; card not written")
+            continue
+        body = {"id": card["id"]}
+        for key in ("objective", "evidence"):
+            if key in card:
+                body[key] = card[key]
+        for field, text in zip(("front", "back"), body_lines):
+            split = _split_bilingual(text)
+            if split:
+                body[field] = split
+            else:
+                body[field] = {"raw": text}
+                problems.append(f"{card['id']}: {field} did not split into one Arabic and one English part; kept whole")
+        out.append(body)
+    ids = [c["id"] for c in cards]  # every header counts, even a card that was not written
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.append(f"{dup}: card id appears more than once")
+    return out, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems])."""
     questions, problems = [], []
@@ -249,7 +311,16 @@ def build(manifest, docs_dir, out_dir):
                 report["questions"] += len(questions)
         else:
             report["missingDocuments"].append(f"{lesson_id}:quiz")
-        for kind in ("activity", "flashcards", "evidence"):
+        if "flashcards" in docs:
+            lines = load(docs["flashcards"])
+            if lines is None:
+                report["missingDocuments"].append(f"{lesson_id}:flashcards (file not fetched)")
+            else:
+                cards, problems = parse_flashcards(lines, lesson_id)
+                report["problems"] += [f"{lesson_id}: {p}" for p in problems]
+                items += [{"kind": "flashcard", "body": c} for c in cards]
+                report["flashcards"] = report.get("flashcards", 0) + len(cards)
+        for kind in ("activity", "evidence"):
             if kind in docs:
                 report["unparsed"].append(f"{lesson_id}:{kind} (format not verified yet)")
     files = []

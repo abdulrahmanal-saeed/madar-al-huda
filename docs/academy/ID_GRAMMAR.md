@@ -11,6 +11,7 @@ Observed in the Foundation production files (read 2026-12-07). The importer must
 | Question | `<lesson>-Q<nn>` | `FND-AQD-01-Q01` |
 | Option | `O<nn>`, local to its question, kept when the display order is shuffled | `O02` |
 | Evidence | `<lesson>-E<nn>` | `FND-AQD-01-E03` |
+| Review card | `<lesson>-R<nn>` (production). `-F<nn>` is accepted as a legacy alias and stored as `-R<nn>` | `FND-AQD-05-R01` |
 | Track exam | `<LEVEL>-<TRACK>-EXAM` | `FND-HAD-EXAM` |
 | Level final | `<LEVEL>-FINAL` | `FND-FINAL` |
 | Comprehensive final | `ACADEMY-FINAL` | |

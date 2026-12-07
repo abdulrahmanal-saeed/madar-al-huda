@@ -177,7 +177,7 @@ function academyActor(array $user): string
 function academyItem(PDO $db, string $kind, string $id): ?array
 {
     $row = $db->prepare('SELECT * FROM academy_items WHERE kind = ? AND id = ?');
-    $row->execute([$kind, $id]);
+    $row->execute([$kind, academyCanonicalId($kind, $id)]);
     return $row->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
@@ -213,10 +213,18 @@ function academySave(PDO $db, string $kind, array $body, int $expected, string $
 {
     $errors = academyValidate($kind, $body);
     if ($errors !== []) throw new InvalidArgumentException(implode('; ', array_slice($errors, 0, 8)));
-    $id = (string) $body['id'];
+    // One record per production id: a legacy spelling is stored under the canonical one.
+    $body['id'] = $id = academyCanonicalId($kind, (string) $body['id']);
+    foreach (array_slice(academyIdAliases($kind, $id), 1) as $legacy) {
+        $raw = $db->prepare('SELECT 1 FROM academy_items WHERE kind = ? AND id = ?');
+        $raw->execute([$kind, $legacy]);
+        if ($raw->fetchColumn()) {
+            throw new InvalidArgumentException("Record \"{$id}\" already exists under the legacy id \"{$legacy}\"; rename it before importing");
+        }
+    }
     [$level, $track, $number] = academyParts($id);
     $parent = match ($kind) {
-        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QAF]\d{2})$/', '', $id),
+        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QARF]\d{2})$/', '', $id),
         default => null,
     };
     $hash = academyHash($body);
