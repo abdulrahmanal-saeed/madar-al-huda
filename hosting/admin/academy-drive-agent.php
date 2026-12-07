@@ -225,45 +225,18 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
     throw new AgentError('Unknown academy drive tool');
 }
 
-/** Reads a lesson's documents and summarises the extraction. Saves nothing. */
+/** Reads a lesson's documents and summarises the extraction, per component. Saves nothing. */
 function academyDriveAgentExtract(PDO $db, AcademyDriveClient $drive, string $lessonId): array
 {
-    $files = $db->prepare('SELECT file_id, part, name, modified_time FROM academy_drive_files WHERE lesson_id = ? AND removed = 0 ORDER BY part, modified_time DESC');
-    $files->execute([$lessonId]);
-    $byPart = [];
-    foreach ($files->fetchAll(PDO::FETCH_ASSOC) as $f) $byPart[$f['part']] ??= $f;
-    if ($byPart === []) throw new InvalidArgumentException('No documents for this lesson in the inventory; scan the folder first');
-    $report = ['lessonId' => $lessonId, 'parts' => [], 'problems' => []];
-    foreach ($byPart as $part => $file) {
-        if (!in_array($part, ACADEMY_IMPORT_PARTS, true)) {
-            $report['parts'][$part] = ['document' => $file['name'], 'extracted' => false, 'note' => 'part type is not imported yet'];
-            continue;
-        }
-        $lines = academyDocLines(academyDriveRetry(fn(): array => $drive->exportDocument($file['file_id'])));
-        $entry = ['document' => $file['name'], 'modified' => $file['modified_time'], 'lines' => count($lines), 'extracted' => true];
-        $problems = [];
-        if ($part === 'article_ar' || $part === 'article_en') {
-            [$title, $blocks] = academyParseArticle($lines, $part === 'article_ar' ? 'ar' : 'en');
-            $entry += ['title' => $title, 'blocks' => count($blocks)];
-            if ($blocks === []) $problems[] = 'no text blocks found';
-        } elseif ($part === 'quiz') {
-            [$quiz, $questions, $problems] = academyParseQuiz($lines, $lessonId);
-            $entry += ['questions' => count($questions)];
-        } elseif ($part === 'activity') {
-            [$activity, $unparsed, $problems] = academyParseActivity($lines, $lessonId);
-            $entry += ['activityFound' => $activity !== null, 'unplacedLines' => count($unparsed)];
-        } elseif ($part === 'flashcards') {
-            [$cards, $problems] = academyParseFlashcards($lines, $lessonId);
-            $entry += ['cards' => count($cards)];
-        } elseif ($part === 'evidence') {
-            [$evidence, $unparsed, $problems] = academyParseEvidence($lines, $lessonId);
-            $entry += ['entries' => count($evidence), 'unplacedLines' => count($unparsed)];
-        }
-        $entry['problems'] = $problems;
-        foreach ($problems as $p) $report['problems'][] = $part . ': ' . $p;
-        $report['parts'][$part] = $entry;
-    }
-    $report['importable'] = isset($byPart['article_ar']) || isset($byPart['article_en']);
-    $report['saved'] = false;
-    return $report;
+    $any = $db->prepare('SELECT part, name FROM academy_drive_files WHERE lesson_id = ? AND removed = 0 ORDER BY part, name');
+    $any->execute([$lessonId]);
+    $all = $any->fetchAll(PDO::FETCH_ASSOC);
+    if ($all === []) throw new InvalidArgumentException('No documents for this lesson in the inventory; scan the folder first');
+    $x = academyDriveLessonExtract($db, $drive, $lessonId);
+    $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1]), $x['components']);
+    $other = [];
+    foreach ($all as $f) if (!in_array($f['part'], ACADEMY_IMPORT_PARTS, true)) $other[$f['part']][] = $f['name'];
+    return ['lessonId' => $lessonId, 'importable' => $x['importable'], 'components' => $components, 'citations' => $x['citations'],
+        'problems' => $x['problems'], 'warnings' => $x['warnings'], 'otherFiles' => $other,
+        'records' => array_count_values(array_map(static fn(array $i): string => $i['kind'], $x['items'])), 'saved' => false];
 }

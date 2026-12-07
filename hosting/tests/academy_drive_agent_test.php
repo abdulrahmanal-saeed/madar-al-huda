@@ -111,7 +111,9 @@ adi($call('academy_drive_inventory', ['prefix' => 'INT-'])['total'] === 6, 'inve
 // extract: reads, saves nothing.
 $before = academyCounts($db);
 $x = $call('academy_drive_extract', ['lessonId' => 'FND-AQD-01']);
-adi($x['saved'] === false && $x['importable'] === true && $x['parts']['quiz']['questions'] === 1 && $x['parts']['article_ar']['blocks'] >= 1 && $x['problems'] === [], 'extract ' . json_encode($x));
+adi($x['saved'] === false && $x['importable'] === true && $x['components']['quiz']['questions'] === 1 && $x['components']['article_ar']['blocks'] >= 1 && $x['problems'] === [], 'extract ' . json_encode($x));
+adi($x['components']['evidence']['entries'] === 1 && $x['components']['evidence']['ids'] === ['FND-AQD-01-E01'], 'evidence entries are counted, not the keys of the evidence object');
+adi($x['components']['flashcards']['cards'] === 1 && $x['components']['review']['state'] === 'missing' && $x['components']['review']['required'] === false, 'optional lesson card reported as missing');
 adi(academyCounts($db) === $before, 'extract saved nothing');
 adaReject(fn() => $call('academy_drive_extract', ['lessonId' => 'FND-AQD-77']), 'No documents');
 

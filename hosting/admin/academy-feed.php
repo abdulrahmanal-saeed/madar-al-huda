@@ -58,7 +58,8 @@ function academyFeedSections(PDO $db): Generator
             foreach ($rows as $row) {
                 $body = academyRevisionBody($db, 'lesson', $row['id'], (int) $row['published_revision']);
                 if ($body === null) continue;
-                unset($body['sourceDocuments']);
+                // Internal: source ids, reviewer and recording notes, recording scripts.
+                unset($body['sourceDocuments'], $body['internal'], $body['scripts']);
                 $entry = ['revision' => (int) $row['published_revision'], 'lesson' => $body];
                 $media = academyMediaForLesson($db, (string) $row['id']);
                 if ($media !== []) $entry['media'] = $media;
@@ -70,7 +71,7 @@ function academyFeedSections(PDO $db): Generator
                     foreach ($ids->fetchAll(PDO::FETCH_ASSOC) as $published) {
                         $part = academyRevisionBody($db, $kind, $published['id'], (int) $published['published_revision']);
                         if ($part === null) continue;
-                        unset($part['sourceDocuments']);
+                        unset($part['sourceDocuments'], $part['delivery']); // delivery notes are for the app team, not learners
                         $entry[$field][] = ['revision' => (int) $published['published_revision']] + $part;
                     }
                 }

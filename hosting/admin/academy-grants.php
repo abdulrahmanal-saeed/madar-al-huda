@@ -18,7 +18,8 @@ const ACADEMY_GRANT_MAX_LESSONS = 400;
 
 /** Document kinds a grant can name, mapped to the import parts they cover. */
 const ACADEMY_GRANT_KINDS = [
-    'article' => ['article_ar', 'article_en'], 'quiz' => ['quiz'], 'flashcards' => ['flashcards'],
+    // The lesson card and the recording scripts belong to the lesson record, which the article kind already writes.
+    'article' => ['article_ar', 'article_en', 'review', 'script_ar', 'script_en'], 'quiz' => ['quiz'], 'flashcards' => ['flashcards'],
     'activity' => ['activity'], 'evidence' => ['evidence'],
 ];
 
