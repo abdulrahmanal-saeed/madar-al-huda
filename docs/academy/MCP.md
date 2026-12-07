@@ -23,3 +23,23 @@ Tools live in `hosting/admin/academy-agent.php` and are served by the existing M
 - Rate and concurrency limits come from the existing per-key limits (`agent-limits.php`).
 
 Separate "update" tools are not needed: an update is an import entry with `baseRevision`.
+
+## Google Drive tools
+
+Drive is read-only (`drive.readonly`); nothing here approves, publishes, withdraws or deletes. All saves are drafts.
+
+| Tool | Reads/Writes | Purpose |
+|---|---|---|
+| `academy_drive_status` | read | Is the key present, which account the folder must be shared with, inventory counts by part and state. Never returns secrets. |
+| `academy_drive_scan` | job | Scan a shared folder tree into the inventory and run its first step. |
+| `academy_drive_job_step` | job | Advance a scan or import job by a bounded amount (repeat until `status` is `done`; resumes after a crash). |
+| `academy_drive_job` | read | One job with counts, per-lesson results and log lines, or the recent jobs. Paged (limit ≤ 50). |
+| `academy_drive_job_control` | job | `retry` failed lessons (3 attempts each) or `cancel` a running job. |
+| `academy_drive_inventory` | read | Documents found, by lesson, prefix, part or state (new, changed, unchanged). Paged. |
+| `academy_drive_extract` | read | Read one lesson's documents and report what the extractor found; saves nothing. |
+| `academy_drive_import_preview` | job | A dry-run import job for a scope (`lessons`, `prefix`, `mode`); an unscoped call is refused. A finished clean job returns `confirmation`. |
+| `academy_drive_import_commit` | write | Imports exactly what the preview covered as drafts. Needs `previewJob`, `confirmation` and `ownerConfirmed=true`. |
+
+The confirmation token binds the key, the preview job, the scope, the selected lessons, a fingerprint of their Drive files and the previewed counts. A commit is refused when the preview is unfinished, older than 15 minutes, had failed lessons, belongs to another key, or when any of those Drive files changed since the preview. A draft that a person edited after the last import is reported as a revision conflict and is not overwritten unless the preview was started with `force`.
+
+Typical cycle: `academy_drive_status` → `academy_drive_scan` (+ `academy_drive_job_step`) → `academy_drive_inventory` → `academy_drive_extract` for a sample lesson → `academy_drive_import_preview` (+ steps) → show the owner → `academy_drive_import_commit` (+ steps) → read the job. Not yet available: media tools and the readiness report.

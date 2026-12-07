@@ -26,7 +26,8 @@ const ACADEMY_IMPORT_MAX_ATTEMPTS = 3;
  * @param array{lessons?: list<string>, prefix?: string, mode?: string, dryRun?: bool, force?: bool} $scope
  * mode "changed" (default) takes lessons with a new or changed document; "all" takes every lesson in the inventory.
  */
-function academyDriveImportStart(PDO $db, string $actor, array $scope): string
+/** Lesson ids a scope selects from the inventory (same rules as starting a job). @return list<string> */
+function academyDriveImportSelection(PDO $db, array $scope): array
 {
     $mode = ($scope['mode'] ?? 'changed') === 'all' ? 'all' : 'changed';
     $where = ['removed = 0', 'lesson_id IS NOT NULL', 'part IN (' . implode(',', array_fill(0, count(ACADEMY_IMPORT_PARTS), '?')) . ')'];
@@ -46,9 +47,30 @@ function academyDriveImportStart(PDO $db, string $actor, array $scope): string
     if ($mode === 'changed') $where[] = "state IN ('new','changed')";
     $stmt = $db->prepare('SELECT DISTINCT lesson_id FROM academy_drive_files WHERE ' . implode(' AND ', $where) . ' ORDER BY lesson_id');
     $stmt->execute($args);
-    $lessons = $stmt->fetchAll(PDO::FETCH_COLUMN);
+    return array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+}
+
+/** A fingerprint of the source files a selection would read: it changes when Drive changes after a preview. */
+function academyDriveImportSnapshot(PDO $db, array $lessons): string
+{
+    if ($lessons === []) return hash('sha256', '[]');
+    $stmt = $db->prepare('SELECT file_id, modified_time, version, md5, state FROM academy_drive_files WHERE removed = 0 AND lesson_id IN ('
+        . implode(',', array_fill(0, count($lessons), '?')) . ') ORDER BY file_id');
+    $stmt->execute($lessons);
+    return hash('sha256', json_encode($stmt->fetchAll(PDO::FETCH_NUM)));
+}
+
+/**
+ * @param array{lessons?: list<string>, prefix?: string, mode?: string, dryRun?: bool, force?: bool} $scope
+ * mode "changed" (default) takes lessons with a new or changed document; "all" takes every lesson in the inventory.
+ */
+function academyDriveImportStart(PDO $db, string $actor, array $scope): string
+{
+    $mode = ($scope['mode'] ?? 'changed') === 'all' ? 'all' : 'changed';
+    $lessons = academyDriveImportSelection($db, $scope);
     $clean = ['mode' => $mode, 'dryRun' => !empty($scope['dryRun']), 'force' => !empty($scope['force']),
         'lessons' => $scope['lessons'] ?? null, 'prefix' => $scope['prefix'] ?? null];
+    if (isset($scope['token'])) $clean['token'] = $scope['token'];
     $id = academyJobCreate($db, 'import', $clean, $actor);
     $ins = $db->prepare('INSERT INTO academy_import_job_items(job_id, file_id, state, updated_at) VALUES (?,?,?,?)');
     foreach ($lessons as $lesson) $ins->execute([$id, $lesson, 'queued', time()]);
