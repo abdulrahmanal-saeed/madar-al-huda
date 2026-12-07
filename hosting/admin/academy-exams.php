@@ -159,10 +159,16 @@ function axHasArabic(string $text): bool
 function academyExamBi(string $text): array
 {
     $text = axStrip($text);
-    if (str_contains($text, ' / ')) {
-        [$ar, $en] = explode(' / ', $text, 2);
-        if (axHasArabic($ar) && !axHasArabic($en)) return ['ar' => axStrip($ar), 'en' => axStrip($en)];
+    $numeric = static fn(string $v): bool => preg_match('/^[0-9٠-٩]+(?:[.,:][0-9٠-٩]+)*(?:\s*(?:g|kg|%))?$/uD', axStrip($v)) === 1;
+    $separator = str_contains($text, ' | ') ? ' | ' : (str_contains($text, ' / ') ? ' / ' : null);
+    if ($separator !== null) {
+        [$ar, $en] = explode($separator, $text, 2);
+        if ((axHasArabic($ar) && !axHasArabic($en)) || ($numeric($ar) && $numeric($en) && axStrip($ar) === axStrip($en))) {
+            return ['ar' => axStrip($ar), 'en' => axStrip($en)];
+        }
     }
+    // A standalone numeral, clock time or stated unit is identical in both languages.
+    if ($numeric($text)) return ['ar' => $text, 'en' => $text];
     if (preg_match('/^(.*?\p{Arabic}[^A-Za-z]*?[.!؟])\s+([A-Za-z].*)$/su', $text, $m) === 1 && !axHasArabic($m[2])) return ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
     return axHasArabic($text) ? ['ar' => $text, 'en' => ''] : ['ar' => '', 'en' => $text];
 }
@@ -243,6 +249,14 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
                 'originalId' => preg_match('/\boriginal\s+(\S+)/u', $head, $om) === 1 ? $om[1] : null, 'header' => $head !== '' ? $head : null,
                 'optionIds' => []], static fn(mixed $v): bool => $v !== null);
             $field = null;
+            if (preg_match('/(?<![A-Z-])((?:FND|INT|ADV)-[A-Z]{3}-\d{2})-Q\d{2,3}\b/u', $head, $orig) === 1) {
+                if (isset($keys[$cur]['lessonId']) && $keys[$cur]['lessonId'] !== $orig[1]) $problems[] = "{$cur}: linked lesson and original question disagree";
+                $keys[$cur]['lessonId'] = $orig[1];
+                $keys[$cur]['originalId'] = $orig[0];
+                // The first field of the compact source header names the original question.
+                $fields = array_map('axStrip', explode('|', $head));
+                if (isset($fields[1]) && preg_match('/(?:^|[-,\s])E\d{2}\b/u', $fields[1]) === 1) $keys[$cur]['evidence'] = $fields[1];
+            }
             // Compact exam key: answer | linked lesson | evidence ids | bilingual skill.
             if (preg_match('/^([A-Da-d])\s*\|\s*((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*\|\s*(E\d{2}(?:\s*[,،]\s*E\d{2})*)\s*\|\s*(.+)$/u', $head, $compact) === 1) {
                 $keys[$cur]['answer'] = strtolower($compact[1]);
@@ -254,6 +268,14 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
             $section = 'items';
             continue;
         }
+        if ($cur === null && str_contains($text, 'A/B/C') && str_contains($text, 'question_id-O01/O02/O03')) {
+            $facts['stableOptions'] = true;
+        }
+        if (preg_match('/^التغطية\s*:/u', $text) === 1) {
+            preg_match_all('/((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*:\s*([\d٠-٩]+)/u', $text, $coverage, PREG_SET_ORDER);
+            foreach ($coverage as $entry) $facts['coverage'][$entry[1]] = axDigits($entry[2]);
+            continue;
+        }
         if (preg_match('/^(?:تغطية الدروس|خريطة التغطية|Coverage)/u', $text) === 1) { $cur = null; $section = 'coverage'; continue; }
         if (preg_match('/مفتاح نسخة العرض|Display-order key/u', $text) === 1) { $cur = null; $section = 'display'; continue; }
         if ($section === 'display' && preg_match_all('/\bQ(\d{2,3})\s+([A-Da-d])\b/u', $text, $dm, PREG_SET_ORDER) > 0) {
@@ -262,11 +284,41 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
         }
         if ($section === 'coverage') {
             if (preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*:\s*([\d٠-٩]+)/u', $text, $cm) === 1
-                || preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*—\s*.+?\s*—\s*([\d٠-٩]+)\s*(?:أسئلة|سؤال)/u', $text, $cm) === 1) $facts['coverage'][$cm[1]] = axDigits($cm[2]);
+                || preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*—\s*.+?\s*—\s*([\d٠-٩]+)\s*(?:أسئلة|سؤال)/u', $text, $cm) === 1
+                || preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*:\s*.+?\s*—\s*([\d٠-٩]+)\s*questions?\b/iu', $text, $cm) === 1) $facts['coverage'][$cm[1]] = axDigits($cm[2]);
             continue;
         }
         if ($cur === null) continue;
         $k = &$keys[$cur];
+        if (preg_match('/^Key\s+([A-D])\s*\(([^)]+)\)\s*—\s*(.+)$/u', $text, $a) === 1) {
+            $k['answer'] = strtolower($a[1]);
+            $k['answerId'] = $a[2];
+            $k['answerText'] = academyExamBi($a[3]);
+            $k['strictAnswerText'] = true;
+            if (empty($facts['stableOptions'])) $problems[] = "{$cur}: stable option mapping is not declared";
+            $field = null; unset($k); continue;
+        }
+        if (preg_match('/^Answer:\s*([A-D])\.\s*(.+)$/u', $text, $a) === 1) {
+            $k['answer'] = strtolower($a[1]);
+            $k['answerText'] = academyExamBi($a[2]);
+            $k['strictAnswerText'] = true;
+            $field = null; unset($k); continue;
+        }
+        if (preg_match('/^(?:التفسير\s*\/\s*Explanation|Feedback)\s*:\s*(.+)$/u', $text, $a) === 1) {
+            $k['explanation'] = academyExamBi($a[1]); $field = null; unset($k); continue;
+        }
+        if (preg_match('/^عند الخطأ\s*\/\s*Incorrect\s*:\s*(.+)$/u', $text, $a) === 1) {
+            $k['incorrect'] = academyExamBi($a[1]); $field = null; unset($k); continue;
+        }
+        if (preg_match('/^صحيح:\s*(.*?)\s+خطأ:\s*(.+)$/u', $text, $a) === 1) {
+            $k['explanation'] = academyExamBi($a[1]); $k['incorrect'] = academyExamBi($a[2]); $field = null; unset($k); continue;
+        }
+        if (preg_match('/^Evidence:\s*(.+)$/u', $text, $a) === 1) {
+            $k['evidence'] = $a[1]; $field = null; unset($k); continue;
+        }
+        if (str_starts_with($text, 'عند الخطأ راجع') || str_starts_with($text, 'Review:')) {
+            $k['reviewNote'] = $text; unset($k); continue;
+        }
         if (preg_match('/^Correct answer\s*:\s*([A-Da-d])\b/iu', $text, $a) === 1) { $k['answer'] = strtolower($a[1]); $field = 'explanation'; unset($k); continue; }
         if (preg_match('/display_key\s*=\s*([A-Da-d])\b/u', $text, $a) === 1) {
             $k['answer'] = strtolower($a[1]);
@@ -328,10 +380,23 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         if ($k === null) { $problems[] = "{$id}: no answer key"; continue; }
         $answer = $k['answer'] ?? null;
         if ($answer === null || !isset($q['options'][$answer])) { $problems[] = "{$id}: the key names an option the question does not have"; continue; }
+        $stable = !empty($keyFacts['stableOptions']) && isset($k['answerId']);
+        if (!empty($keyFacts['stableOptions']) && !$stable) $problems[] = "{$id}: missing declared stable answer identifier";
+        if ($stable) {
+            foreach ($q['options'] as $oid => $_) {
+                if (!in_array($oid, ['a','b','c'], true)) $problems[] = "{$id}: option {$oid} is outside declared stable mapping";
+                else $k['optionIds'][$oid] = $id . '-O0' . (ord($oid) - ord('a') + 1);
+            }
+        }
         if (isset($k['answerId']) && ($k['optionIds'][$answer] ?? null) !== $k['answerId']) $problems[] = "{$id}: display key and answer id disagree";
         if (isset($keyFacts['display'][$id]) && $keyFacts['display'][$id] !== $answer) $problems[] = "{$id}: the display-order table names another option";
         if (isset($k['answerText']['ar']) && $k['answerText']['ar'] !== '' && axStrip($k['answerText']['ar']) !== axStrip($q['options'][$answer]['ar'])) {
             $problems[] = "{$id}: the key's answer text differs from option {$answer}";
+        }
+        if (!empty($k['strictAnswerText'])) {
+            foreach (['ar','en'] as $lang) if (empty($k['answerText'][$lang]) || axStrip($k['answerText'][$lang]) !== axStrip($q['options'][$answer][$lang])) {
+                $problems[] = "{$id}: the explicit {$lang} answer text differs from option {$answer}";
+            }
         }
         if (!isset($k['lessonId'])) $problems[] = "{$id}: the key gives no lesson id";
         elseif (!academyIdValid('lesson', $k['lessonId'])) $problems[] = "{$id}: lesson id {$k['lessonId']} is not a lesson id";
@@ -340,12 +405,13 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         if ($q['held'] !== !empty($k['held']) && isset($k['header'])) $problems[] = "{$id}: held in one document but not in the other";
         if ($isHeld) $held[] = $id;
         $options = [];
-        foreach ($q['options'] as $oid => $o) $options[] = ['id' => (string) $oid, 'text' => $o];
+        foreach ($q['options'] as $oid => $o) $options[] = ['id' => $stable ? ($k['optionIds'][$oid] ?? $oid) : (string) $oid, 'text' => $o];
         $questions[] = array_filter(['id' => $id, 'lessonId' => $k['lessonId'] ?? null, 'originalId' => $k['originalId'] ?? null,
             'held' => $isHeld ?: null, 'skill' => $k['skill'] ?? null, 'prompt' => $q['prompt'], 'options' => $options], static fn(mixed $v): bool => $v !== null);
-        $keyed[$id] = array_filter(['answer' => $answer, 'answerId' => $k['answerId'] ?? null, 'answerText' => $k['answerText'] ?? null,
+        $keyed[$id] = array_filter(['answer' => $stable ? $k['answerId'] : $answer, 'displayAnswer' => $stable ? $answer : null, 'answerId' => $k['answerId'] ?? null, 'answerText' => $k['answerText'] ?? null,
             'explanation' => $k['explanation'] ?? null, 'incorrect' => $k['incorrect'] ?? null, 'evidence' => $k['evidence'] ?? null,
-            'links' => $k['links'] ?? null], static fn(mixed $v): bool => $v !== null);
+            'links' => $k['links'] ?? null, 'sourceHeader' => !empty($k['strictAnswerText']) ? ($k['header'] ?? null) : null,
+            'reviewNote' => $k['reviewNote'] ?? null], static fn(mixed $v): bool => $v !== null);
     }
     foreach ($keyFacts['coverage'] as $lesson => $n) {
         if (($perLesson[$lesson] ?? 0) !== $n) $problems[] = "coverage lists {$n} questions for {$lesson} but the key has " . ($perLesson[$lesson] ?? 0);
