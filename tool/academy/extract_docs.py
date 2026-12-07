@@ -305,11 +305,63 @@ def parse_flashcards_headed(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_language_labels(lines, lesson_id):
+    """Four explicitly labelled sides, independent of order."""
+    if not any(re.match(r"^(?:Front|Back)\s+(?:AR|EN)\s*:", t.strip(), re.I) for _, t in lines):
+        return None
+    L = re.escape(lesson_id)
+    cards, problems, cur = {}, [], None
+    for _, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        m = re.match(rf"^({L}-[RF]\d{{2}})\s*\|\s*((?:O\d+)(?:\s*/\s*O\d+)*)\s*\|\s*(.+)$", text)
+        if m:
+            cur = m[1]
+            if cur in cards:
+                problems.append(f"{cur}: duplicate card id")
+                continue
+            cards[cur] = {"id": cur, "objective": m[2], "kind": _local_text(m[3]), "front": {}, "back": {}, "evidence": []}
+            continue
+        if cur is None:
+            continue
+        if re.match(r"^(?:جدول المراجعة|المراجعة بعد|مراجعة بعد|Review schedule|Review after)", text, re.I):
+            cur = None
+            continue
+        m = re.match(r"^(Front|Back)\s+(AR|EN)\s*:\s*(.+)$", text, re.I)
+        if m:
+            side, lang = m[1].lower(), m[2].lower()
+            if lang in cards[cur][side]:
+                problems.append(f"{cur}: duplicate {side} {lang}")
+            cards[cur][side][lang] = m[3]
+            continue
+        if re.match(r"^(?:Evidence:\s*)?E\d{2}\b", text):
+            refs = [f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", text)]
+            cards[cur]["evidence"] = list(dict.fromkeys(cards[cur]["evidence"] + refs))
+            cards[cur]["locator"] = text
+            continue
+        problems.append(f"{cur}: line not placed: {text[:80]}")
+    out = []
+    for card in cards.values():
+        ok = True
+        for side in ("front", "back"):
+            for lang in ("ar", "en"):
+                if not card[side].get(lang):
+                    problems.append(f"{card['id']}: missing {side} {lang}")
+                    ok = False
+        if ok:
+            out.append(card)
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    if any(re.match(rf"^{L}-[RF]\d{{2}}\s*•\s*(?![OE]\d)\S", t.strip()) for _, t in lines):
+    labelled = _parse_flashcards_language_labels(lines, lesson_id)
+    if labelled is not None:
+        out, problems = labelled
+    elif any(re.match(rf"^{L}-[RF]\d{{2}}\s*•\s*(?![OE]\d)\S", t.strip()) for _, t in lines):
         out, problems = parse_flashcards_headed(lines, lesson_id)
     else:
         out, problems = _parse_flashcards_basic(lines, lesson_id)
