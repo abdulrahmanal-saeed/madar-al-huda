@@ -154,4 +154,12 @@ aex($bad['importable'] === false && str_contains($joined, 'display key and answe
     [$n, 'c — نص عربي'], [$n, 'An English sentence with ﷺ in it.'],
 ], 'ADV-AQD-EXAM');
 aex($honorificProblems === [] && $honorificPaper['ADV-AQD-EXAM-Q01']['options']['c']['en'] === 'An English sentence with ﷺ in it.', 'English continuation with honorific is retained');
+[$inline, $inlineFacts, $inlineProblems] = academyParseExamPaperLines([
+    [$n, 'النجاح 1/1'], [$n, '1 سؤال'],
+    [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],
+    [$n, 'A جواب / Answer'], [$n, 'B بديل / Alternative'],
+], 'FND-PUR-EXAM');
+aex($inlineProblems === [] && $inlineFacts['pass'] === [1, 1], 'compact bilingual paper facts');
+aex($inline['FND-PUR-EXAM-Q01']['prompt'] === ['ar' => 'سؤال؟', 'en' => 'Question?'], 'inline question prompt retained');
+aex($inline['FND-PUR-EXAM-Q01']['options']['b'] === ['ar' => 'بديل', 'en' => 'Alternative'], 'space-separated bilingual options retained');
 echo "Academy exam tests passed\n";
