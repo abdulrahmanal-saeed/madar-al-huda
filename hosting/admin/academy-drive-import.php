@@ -94,6 +94,7 @@ function academyLatestRevisionActor(PDO $db, string $kind, string $id): ?string
     $row = $db->prepare('SELECT actor FROM academy_revisions WHERE kind = ? AND id = ? ORDER BY revision DESC LIMIT 1');
     $row->execute([$kind, $id]);
     $actor = $row->fetchColumn();
+    $row->closeCursor();
     return $actor === false ? null : (string) $actor;
 }
 
@@ -245,12 +246,74 @@ function academyLessonEditedByPerson(PDO $db, string $lessonId, array $items): ?
     $check = [['lesson', $lessonId]];
     foreach ($items as $i) $check[] = [$i['kind'], (string) $i['body']['id']];
     foreach ($check as [$kind, $id]) {
-        $item = academyItem($db, $kind, $id);
-        if ($item === null || $item['published_revision'] !== null) continue;
-        $last = academyLatestRevisionActor($db, $kind, $id);
-        if ($last !== null && !str_starts_with($last, ACADEMY_IMPORT_ACTOR_PREFIX)) return "{$kind} {$id} was last written by {$last}";
+        if (academyRecordOrigin($db, $kind, $id) !== 'person') continue;
+        return "{$kind} {$id} was last written by " . academyLatestRevisionActor($db, $kind, $id);
     }
     return null;
+}
+
+/*
+ * Who a draft belongs to, for an import from Drive:
+ *  - "person": its latest revision was written in the dashboard (not by an import): never touched without force.
+ *  - "package": it was created or changed by an owner-confirmed MCP package (actor mcp-key:N) at any revision.
+ *    Drive only completes it: existing values, questions, cards and activities are kept as they are; Drive adds
+ *    what is missing. The earlier revisions stay in history.
+ *  - null: unknown record, published record, or one that only Drive imports ever wrote (a normal update).
+ */
+const ACADEMY_PACKAGE_ACTOR_PREFIX = 'mcp-key:';
+
+function academyRecordOrigin(PDO $db, string $kind, string $id): ?string
+{
+    $item = academyItem($db, $kind, $id);
+    if ($item === null || $item['published_revision'] !== null) return null;
+    $last = academyLatestRevisionActor($db, $kind, $id);
+    if ($last !== null && !str_starts_with($last, ACADEMY_IMPORT_ACTOR_PREFIX) && !str_starts_with($last, ACADEMY_PACKAGE_ACTOR_PREFIX)) return 'person';
+    $stmt = $db->prepare('SELECT COUNT(*) FROM academy_revisions WHERE kind = ? AND id = ? AND actor LIKE ?');
+    $stmt->execute([$kind, $id, ACADEMY_PACKAGE_ACTOR_PREFIX . '%']);
+    $n = (int) $stmt->fetchColumn();
+    $stmt->closeCursor();
+    return $n > 0 ? 'package' : null;
+}
+
+function academyIsEmptyValue(mixed $v): bool
+{
+    return $v === null || $v === '' || $v === [];
+}
+
+/**
+ * Keeps every non-empty value of the existing draft and fills only what is missing from Drive. Lists (blocks,
+ * options, items) are whole values: an existing list is never merged or reordered. Returns [merged, added, differs].
+ * @return array{0: array, 1: list<string>, 2: list<string>}
+ */
+function academyCompleteBody(array $existing, array $fromDrive, string $path = ''): array
+{
+    $added = [];
+    $differs = [];
+    foreach ($fromDrive as $key => $value) {
+        $here = $path === '' ? (string) $key : $path . '.' . $key;
+        if (!array_key_exists($key, $existing) || academyIsEmptyValue($existing[$key])) {
+            if (academyIsEmptyValue($value)) continue;
+            $existing[$key] = $value;
+            $added[] = $here;
+        } elseif (is_array($existing[$key]) && is_array($value) && !array_is_list($existing[$key]) && !array_is_list($value)) {
+            [$existing[$key], $a, $d] = academyCompleteBody($existing[$key], $value, $here);
+            array_push($added, ...$a);
+            array_push($differs, ...$d);
+        } elseif (academyCanonicalJson($existing[$key]) !== academyCanonicalJson($value)) {
+            $differs[] = $here;
+        }
+    }
+    return [$existing, $added, $differs];
+}
+
+function academyCanonicalJson(mixed $v): string
+{
+    $sort = static function (mixed $x) use (&$sort): mixed {
+        if (!is_array($x)) return $x;
+        if (!array_is_list($x)) ksort($x);
+        return array_map($sort, $x);
+    };
+    return (string) json_encode($sort($v), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jobId, string $lessonId, array $scope, string $actor, ?callable $sleep): array
@@ -278,8 +341,32 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     // The new revision keeps whatever the last draft had that this import does not produce (nothing is lost).
     $lesson = $x['lesson'];
     $previous = academyLatestBody($db, 'lesson', $lessonId);
-    if (is_array($previous)) $lesson = array_replace($previous, $lesson);
-    $items = $x['items'];
+    $completion = null;
+    $force = !empty($scope['force']);
+    if (is_array($previous) && !$force && academyRecordOrigin($db, 'lesson', $lessonId) === 'package') {
+        // A draft saved from an owner-confirmed MCP package is completed, not replaced.
+        [$lesson, $added, $differs] = academyCompleteBody($previous, $lesson);
+        $completion = ['mode' => 'complete', 'lessonAdded' => $added, 'lessonKept' => $differs, 'itemsKept' => [], 'itemsKeptDiffer' => []];
+    } elseif (is_array($previous)) {
+        $lesson = array_replace($previous, $lesson);
+    }
+    $items = [];
+    foreach ($x['items'] as $i) {
+        $kind = (string) $i['kind'];
+        $id = (string) $i['body']['id'];
+        if (!$force && academyRecordOrigin($db, $kind, $id) === 'package') {
+            // Existing questions, cards, activities and quizzes from the package are kept exactly; never duplicated.
+            $completion ??= ['mode' => 'complete', 'lessonAdded' => [], 'lessonKept' => [], 'itemsKept' => [], 'itemsKeptDiffer' => []];
+            $same = academyCanonicalJson(academyLatestBody($db, $kind, $id)) === academyCanonicalJson($i['body']);
+            $completion[$same ? 'itemsKept' : 'itemsKeptDiffer'][] = "{$kind} {$id}";
+            if (!$same) academyJobLog($db, $jobId, 'warn', "{$lessonId}: kept the existing draft of {$kind} {$id}; Drive differs (a person decides in the dashboard)");
+            continue;
+        }
+        $items[] = $i;
+    }
+    if ($completion !== null && $completion['lessonKept'] !== []) {
+        academyJobLog($db, $jobId, 'warn', "{$lessonId}: kept the existing draft for " . implode(', ', $completion['lessonKept']) . '; Drive differs (a person decides in the dashboard)');
+    }
     array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
     $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'drive ' . $jobId, 'items' => $items];
     $dry = !empty($scope['dryRun']);
@@ -294,7 +381,8 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     }
     $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'unchanged' => $report['unchanged'], 'quarantined' => $report['quarantined']];
     $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1, 'ids' => 1]), $x['components']);
-    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'], 'components' => $components, 'dryRun' => $dry],
+    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'], 'components' => $components, 'dryRun' => $dry]
+        + ($completion === null ? [] : ['completion' => $completion]),
         JSON_UNESCAPED_UNICODE);
     return ['done', (string) $detail, $counts];
 }
