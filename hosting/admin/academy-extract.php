@@ -742,6 +742,9 @@ function axOpenTask(array $lines, string $lessonId): ?array
 /** Compact matching and study-card layouts with explicit source keys. */
 function axCompactMatching(array $lines, string $lessonId): ?array
 {
+    $detected = false;
+    foreach ($lines as [, $raw]) if (preg_match('/^(?:[LS]\d+\s*—\s*|الوجوه\s*\/\s*Fronts$)/u', axStrip($raw)) === 1) { $detected = true; break; }
+    if (!$detected) return null;
     $L = axQ($lessonId);
     $act = null; $title = null; $items = $targets = $key = $feedback = $ev = $notes = $unparsed = $problems = [];
     $phase = 'items';
