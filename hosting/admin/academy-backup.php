@@ -28,10 +28,16 @@ function academyBackupBeforeImport(PDO $db, string $label): string
     $name = 'academy-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.sqlite3';
     $path = $dir . '/' . $name;
     try {
-        $db->exec('VACUUM INTO ' . $db->quote($path));
+        // A fresh connection to the same file: VACUUM refuses to run while this connection has an unfinished
+        // statement (a half-read cursor anywhere in the request), and a snapshot of committed data is what we want.
+        $file = '';
+        foreach ($db->query('PRAGMA database_list')->fetchAll(PDO::FETCH_ASSOC) as $row) if ($row['name'] === 'main') $file = (string) $row['file'];
+        $source = $file !== '' ? new PDO('sqlite:' . $file) : $db;
+        $source->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $source->exec('VACUUM INTO ' . $source->quote($path));
     } catch (Throwable $e) {
         @unlink($path);
-        throw new RuntimeException('The backup could not be written; the import was not started');
+        throw new RuntimeException('The backup could not be written (' . mb_substr($e->getMessage(), 0, 160) . '); the import was not started');
     }
     if (!is_file($path) || filesize($path) === 0) throw new RuntimeException('The backup is empty; the import was not started');
     @chmod($path, 0600);
