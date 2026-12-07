@@ -615,8 +615,94 @@ def _parse_compact_quiz(lines, lesson_id):
     return quiz, questions, problems
 
 
+def _parse_letter_key_quiz(lines, lesson_id):
+    """Letter-coded MCQs with explicit bilingual feedback and an aggregate key."""
+    L = re.escape(lesson_id)
+    head = re.compile(rf"^({L}-Q\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*MCQ\s*\|\s*(.+)$")
+    if not any(head.match(t.strip()) for _, t in lines):
+        return None
+    questions, problems, aggregate = [], [], {}
+    q = None
+    pass_mark = total = None
+    for _, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        m = re.search(r"النجاح(?: المقترح)?\s*([\d٠-٩]+)\s*/\s*([\d٠-٩]+)", text) if q is None else None
+        if m:
+            pass_mark, total = int(m[1].translate(DIGITS)), int(m[2].translate(DIGITS))
+        h = head.match(text)
+        if h:
+            parts = h[3].split(" | ", 1)
+            q = {"id": h[1], "objective": h[2], "type": "multiple_choice", "skill": _local_text(parts[0]),
+                 "options": [], "feedback": {}, "evidence": [], "eligibleFor": ["lesson_quiz"]}
+            if len(parts) > 1:
+                q["sourceMetadata"] = parts[1]
+            questions.append(q)
+            continue
+        if q is None:
+            continue
+        if text.startswith("Aggregate key:"):
+            for qid, ans in re.findall(r"\b(Q\d{2})\s+([A-D])\b", text):
+                full = f"{lesson_id}-{qid}"
+                if full in aggregate:
+                    problems.append("duplicate aggregate key " + qid)
+                aggregate[full] = ans
+            continue
+        if "prompt" not in q:
+            q["prompt"] = _local_text(text)
+            continue
+        o = re.match(r"^([A-D])\s+(.+)$", text)
+        if o and "answer" not in q:
+            q["options"].append({"id": o[1], "text": _local_text(o[2])})
+            continue
+        k = re.match(r"^Key\s+([A-D])\.\s*(.+)$", text)
+        if k:
+            if "answer" in q:
+                problems.append(f"{q['id']}: duplicate key")
+            q["answer"], body = k[1], k[2]
+            tail = re.search(r"\s+(E\d{2}\b.*)$", body)
+            if tail:
+                q["locator"] = tail[1]
+                body = body[:tail.start()]
+                q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", q["locator"])))
+            fb = re.match(r"^(?:صحيح|صواب|التفسير):\s*(.*?)\s+(?:Correct|Explanation):\s*(.*?)\s+(?:خطأ|عند الخطأ):\s*(.*?)\s+(?:Retry|Incorrect):\s*(.+)$", body)
+            if fb:
+                q["feedback"] = {"correct": {"ar": fb[1].strip(), "en": fb[2].strip()},
+                                 "incorrect": {"ar": fb[3].strip(), "en": fb[4].strip()}}
+            else:
+                problems.append(f"{q['id']}: feedback labels could not be separated")
+            if not q["evidence"]:
+                problems.append(f"{q['id']}: evidence locator missing")
+            continue
+        problems.append(f"{q['id']}: unplaced line: {text[:80]}")
+    expected_keys = {}
+    for q in questions:
+        qid = q["id"]
+        ids = [o["id"] for o in q["options"]]
+        if qid in expected_keys:
+            problems.append(f"{qid}: duplicate question")
+        if q.get("answer") not in ids or len(ids) < 2 or len(set(ids)) != len(ids):
+            problems.append(f"{qid}: missing or invalid key/options")
+        expected_keys[qid] = q.get("answer", "")
+        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), q["feedback"].get("incorrect", {}), *[o["text"] for o in q["options"]]]:
+            if not bi.get("ar") or not bi.get("en"):
+                problems.append(f"{qid}: missing bilingual text")
+    if expected_keys != aggregate:
+        problems.append("aggregate key does not agree with the individual question keys")
+    if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
+        problems.append("quiz pass mark or question count is inconsistent")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions], "questionCount": len(questions)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    letter = _parse_letter_key_quiz(lines, lesson_id)
+    if letter is not None:
+        return letter
     compact = _parse_compact_quiz(lines, lesson_id)
     if compact is not None:
         return compact
