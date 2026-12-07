@@ -97,7 +97,7 @@ $db->exec("INSERT INTO academy_media(id, lesson_id, language, type, status, upda
 academySave($db, 'question', ['id' => 'FND-AQD-01-Q01', 'type' => 'multiple_choice', 'prompt' => ['ar' => '<b>س</b>', 'en' => ''],
     'options' => [['id' => 'O01', 'text' => ['ar' => 'أ']], ['id' => 'O02', 'text' => ['ar' => 'ب']]], 'answer' => 'O01', 'eligibleFor' => ['lesson_quiz']], 0, 'user:9');
 foreach ([$owner, $reviewer, $editor] as $u) {
-    foreach (['overview', 'curriculum', 'review', 'bank', 'import', 'media'] as $tab) {
+    foreach (['overview', 'curriculum', 'review', 'bank', 'center', 'import', 'media'] as $tab) {
         $html = $render($u, ['tab' => $tab]);
         aca(str_contains($html, 'أكاديمية مدار الهدى') && !str_contains($html, 'Warning') && !str_contains($html, 'Notice:'), "{$u['role']} renders {$tab}");
     }
@@ -118,6 +118,13 @@ $html = $render($owner, ['tab' => 'import'], $preview);
 aca(str_contains($html, 'نتيجة المعاينة') && str_contains($html, 'name="token"') && str_contains($html, 'hidden'), 'import page carries the preview and token');
 $html = $render($owner, ['tab' => 'media']);
 aca(str_contains($html, 'FND-AQD-01-AR.mp3'), 'media lists missing slots');
+$html = $render($owner, ['tab' => 'center']);
+aca(str_contains($html, 'مركز المتابعة') && str_contains($html, 'غير موصول') && str_contains($html, 'لا مهام بعد') && !str_contains($html, 'private_key')
+    && str_contains($html, 'لا أنها صحيحة أو مراجَعة'), 'monitoring centre renders the drive state, jobs and the honest disclaimer');
+aca(!str_contains($html, '<form'), 'the monitoring centre is read-only');
+$db->prepare("INSERT INTO academy_import_jobs(id, kind, scope, status, counts, actor, created_at, updated_at, error) VALUES ('job-20261207-000000-abcdef12','scan','{}','failed','{\"files\":3}','mcp-key:1',1,1,'<script>x</script>')")->execute();
+$html = $render($owner, ['tab' => 'center']);
+aca(str_contains($html, 'job-20261207-000000-abcdef12') && !str_contains($html, '<script>x'), 'jobs are listed and their errors escaped');
 $html = $render($owner, ['tab' => 'bogus', 'kind' => '"><script>', 'id' => '"><script>']);
 aca(!str_contains($html, '<script>'), 'unknown tab or ids never inject markup');
 

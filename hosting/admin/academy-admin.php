@@ -4,6 +4,8 @@ require_once __DIR__ . '/academy-review.php';
 require_once __DIR__ . '/academy-import.php';
 require_once __DIR__ . '/academy-media.php';
 require_once __DIR__ . '/academy-grants.php';
+require_once __DIR__ . '/academy-media-drive.php';
+require_once __DIR__ . '/academy-readiness.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same

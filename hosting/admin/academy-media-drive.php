@@ -90,6 +90,7 @@ function academyMediaDriveImport(PDO $db, AcademyDriveClient $drive, string $act
         $tmp = null;
         try {
             academyMediaDiskCheck(academyMediaDirectory(), (int) $f['size']);
+            academyMediaQuotaCheck($db, (int) $f['size'], $slot['id']);
             $tmp = tempnam(academyMediaDirectory(), '.incoming-');
             if ($tmp === false) throw new RuntimeException('temporary file could not be created');
             academyDriveRetry(fn(): int => $drive->downloadTo((string) $f['file_id'], $tmp, ACADEMY_MEDIA_MAX_BYTES), $sleep);

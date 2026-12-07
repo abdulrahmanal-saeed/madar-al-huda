@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'review' => 'المراجعة والنشر', 'bank' => 'بنك الأسئلة', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
+$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'review' => 'المراجعة والنشر', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
 $tab = is_string($_GET['tab'] ?? null) && isset($tabs[$_GET['tab']]) ? $_GET['tab'] : 'overview';
 $aLink = static fn (array $query): string => './?' . http_build_query(['section' => 'academy'] + $query);
 $canReview = in_array($user['role'], ACADEMY_REVIEW_ROLES_ALLOWED, true);
@@ -250,6 +250,64 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php if (!$links): ?><p>لا روابط مسجَّلة.</p><?php endif; ?>
 </section>
 
+<?php elseif ($tab === 'center'): ?>
+<?php
+  $drive = academyDriveSetupStatus();
+  $inventory = academyDriveSummary($db);
+  $jobs = academyJobList($db, 10);
+  $report = academyReadinessReport($db);
+  $mediaStatus = academyMediaStatus($db, null, null, 1, 0);
+?>
+<section class="panel">
+  <h2>مركز المتابعة</h2>
+  <p>نظرة واحدة على الاستيراد من Drive والمحتوى والوسائط. للقراءة فقط: لا يعتمد ولا ينشر شيئًا. «مكتمل» تعني أن المكونات كلها موجودة كمسودات، لا أنها صحيحة أو مراجَعة.</p>
+</section>
+<section class="panel">
+  <h2>الاتصال بـ Google Drive</h2>
+  <?php if ($drive['configured']): ?>
+    <div class="row"><span>الحالة</span><strong>موصول (قراءة فقط)</strong></div>
+    <div class="row"><span>شارك المجلد مع</span><bdi><?= e($drive['shareWith']) ?></bdi></div>
+    <?php if ($drive['warning'] !== ''): ?><p><?= e($drive['warning']) ?></p><?php endif; ?>
+  <?php else: ?>
+    <div class="row"><span>الحالة</span><strong>غير موصول</strong></div><p><?= e($drive['reason']) ?></p>
+  <?php endif; ?>
+  <h3>المستندات التي وُجدت</h3>
+  <?php if (!$inventory): ?><p>لم يُفحص أي مجلد بعد.</p><?php endif; ?>
+  <?php foreach ($inventory as $part => $byState): ?>
+    <div class="row"><span><?= e($part) ?></span><span><?php foreach ($byState as $state => $n): ?><?= e($state) ?> <bdi><?= e($n) ?></bdi> · <?php endforeach; ?></span></div>
+  <?php endforeach; ?>
+</section>
+<section class="panel">
+  <h2>آخر المهام</h2>
+  <?php if (!$jobs): ?><p>لا مهام بعد.</p><?php endif; ?>
+  <?php foreach ($jobs as $job): ?>
+    <div class="row"><span><bdi><?= e($job['id']) ?></bdi> · <?= e($job['kind']) ?> · <?= e($job['status']) ?></span>
+      <span><?php foreach ($job['counts'] as $k => $n): ?><?= e((string) $k) ?> <bdi><?= e((int) $n) ?></bdi> · <?php endforeach; ?><?= $job['error'] !== '' ? ' ⚠ ' . e($job['error']) : '' ?></span></div>
+  <?php endforeach; ?>
+</section>
+<section class="panel">
+  <h2>الجاهزية</h2>
+  <?php foreach ($report['levels'] as $code => $row): ?>
+    <div class="row"><span><strong><?= e($code) ?></strong></span>
+      <span>مخطط <bdi><?= e($row['planned']) ?></bdi> · مستورد <bdi><?= e($row['imported']) ?></bdi> · مكتمل المكونات <bdi><?= e($row['complete']) ?></bdi> · معتمد <bdi><?= e($row['approved']) ?></bdi> · منشور <bdi><?= e($row['published']) ?></bdi></span></div>
+  <?php endforeach; ?>
+  <h3>مكونات ناقصة (عدد الدروس)</h3>
+  <?php foreach ($report['missingComponents'] as $component => $n): ?>
+    <div class="row"><span><?= e($component) ?></span><strong><?= e($n) ?></strong></div>
+  <?php endforeach; ?>
+  <div class="row"><span>مشكلات ترابط</span><strong><?= e($report['referentialProblems']) ?></strong></div>
+  <div class="row"><span>روابط تنتظر حسم إنسان</span><strong><?= e($report['unresolvedLinks']) ?></strong></div>
+  <div class="row"><span>دروس بانتظار المراجعة البشرية</span><strong><?= e($report['humanReview']['lessonsAwaitingReview']) ?></strong></div>
+  <h3>الخطوات التالية</h3>
+  <ul><?php foreach ($report['nextSteps'] as $step): ?><li><?= e($step) ?></li><?php endforeach; ?></ul>
+  <p><?= e($report['disclaimer']) ?></p>
+</section>
+<section class="panel">
+  <h2>الوسائط</h2>
+  <?php foreach ($mediaStatus['counts'] as $row): ?><div class="row"><span><?= e($row['type']) ?> · <?= e($row['status']) ?></span><strong><?= e($row['c']) ?></strong></div><?php endforeach; ?>
+  <div class="row"><span>ملفات جاهزة بلا مدة مسجلة</span><strong><?= e($mediaStatus['readyWithoutDuration']) ?></strong></div>
+  <div class="row"><span>ملفات غير مطابقة بانتظار قرارك</span><strong><?= e($mediaStatus['unmatched']) ?></strong></div>
+</section>
 <?php elseif ($tab === 'media'): ?>
 <?php $statuses = $db->query('SELECT status, COUNT(*) AS n FROM academy_media GROUP BY status')->fetchAll(PDO::FETCH_ASSOC);
   $missing = $db->query("SELECT id, lesson_id, language, type FROM academy_media WHERE status = 'missing' ORDER BY lesson_id, language, type LIMIT 200")->fetchAll(PDO::FETCH_ASSOC); ?>

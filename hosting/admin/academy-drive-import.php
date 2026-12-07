@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/academy-drive.php';
 require_once __DIR__ . '/academy-extract.php';
 require_once __DIR__ . '/academy-import.php';
+require_once __DIR__ . '/academy-backup.php';
 
 /*
  * Drive -> draft records. One job imports a set of lessons; each lesson is one unit of work, so a failure
@@ -71,7 +72,10 @@ function academyDriveImportStart(PDO $db, string $actor, array $scope): string
     $clean = ['mode' => $mode, 'dryRun' => !empty($scope['dryRun']), 'force' => !empty($scope['force']),
         'lessons' => $scope['lessons'] ?? null, 'prefix' => $scope['prefix'] ?? null];
     if (isset($scope['token'])) $clean['token'] = $scope['token'];
+    // A real import is preceded by a snapshot; if none can be taken nothing starts.
+    $backup = $clean['dryRun'] || $lessons === [] ? null : academyBackupBeforeImport($db, 'import');
     $id = academyJobCreate($db, 'import', $clean, $actor);
+    if ($backup !== null) academyJobLog($db, $id, 'info', 'database snapshot taken before the import: ' . $backup);
     $ins = $db->prepare('INSERT INTO academy_import_job_items(job_id, file_id, state, updated_at) VALUES (?,?,?,?)');
     foreach ($lessons as $lesson) $ins->execute([$id, $lesson, 'queued', time()]);
     academyJobLog($db, $id, 'info', count($lessons) . ' lesson(s) queued (mode ' . $mode . ($clean['dryRun'] ? ', dry run' : '') . ')');

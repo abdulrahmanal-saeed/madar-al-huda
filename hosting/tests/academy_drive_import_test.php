@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+define('ACADEMY_BACKUP_DIR', sys_get_temp_dir() . '/acbk-' . bin2hex(random_bytes(4)));
 require_once __DIR__ . '/../admin/academy-drive-import.php';
 
 /* Drive -> drafts: import jobs, change detection by content, conflicts, resume, retry. Fake Drive, synthetic text. */
@@ -72,6 +73,11 @@ $j = academyDriveImportStep($db, $drive, $job, 1, 20.0, $noSleep);
 adi($j['status'] === 'running' && $j['counts']['done'] === 1, 'one lesson per step, job still running');
 $j = $run($job);
 adi($j['status'] === 'done' && $j['counts']['lessons'] === 3 && $j['counts']['done'] === 3 && $j['counts']['failed'] === 0, 'first import ' . json_encode($j['counts']));
+$snapshots = academyBackupList();
+adi(count($snapshots) === 1 && $snapshots[0]['bytes'] > 0, 'a snapshot was taken before the first real import');
+$snap = new PDO('sqlite:' . ACADEMY_BACKUP_DIR . '/' . $snapshots[0]['file']);
+adi((int) $snap->query("SELECT COUNT(*) FROM academy_items WHERE kind = 'lesson'")->fetchColumn() === 0, 'the snapshot holds the state from before the import');
+adi(str_contains(implode('|', array_column(academyJobLogLines($db, $job, 0, 50), 'message')), 'snapshot taken'), 'the job log names the snapshot');
 foreach (['lesson' => 'FND-AQD-01', 'quiz' => 'FND-AQD-01-QUIZ', 'question' => 'FND-AQD-01-Q01', 'activity' => 'FND-AQD-01-A01', 'flashcard' => 'FND-AQD-01-R01'] as $kind => $id) {
     $it = academyItem($db, $kind, $id);
     adi($it !== null && $it['status'] === 'draft', "{$kind} {$id} is a draft");
@@ -174,4 +180,15 @@ $drive->docs = $docs;
 try { academyDriveImportStart($db, 'u', ['lessons' => ['nonsense']]); adi(false, 'rejects'); } catch (InvalidArgumentException $e) { adi(true, 'ok'); }
 try { academyDriveImportStart($db, 'u', ['prefix' => '!!!']); adi(false, 'rejects'); } catch (InvalidArgumentException $e) { adi(true, 'ok'); }
 adi(count(academyJobList($db, 50, 0, 'import')) === 10, 'import jobs listed');
+// A dry run takes no snapshot; keeping only the newest few; failure refuses the import.
+$before = count(academyBackupList());
+$dry = academyDriveImportStart($db, 'user:1', ['mode' => 'all', 'dryRun' => true]);
+adi(count(academyBackupList()) === $before, 'a dry run takes no snapshot');
+for ($i = 0; $i < 8; $i++) academyBackupBeforeImport($db, 'x');
+adi(count(academyBackupList()) === ACADEMY_BACKUP_KEEP, 'only the newest snapshots are kept');
+$db->beginTransaction(); // a snapshot cannot be taken inside a transaction, so this stands for any failure
+$refused = false;
+try { academyDriveImportStart($db, 'user:1', ['mode' => 'all']); } catch (RuntimeException $e) { $refused = str_contains($e->getMessage(), 'import was not started'); }
+$db->rollBack();
+adi($refused, 'when no snapshot can be taken the import does not start');
 echo "Academy drive import tests passed\n";

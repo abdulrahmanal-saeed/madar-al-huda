@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+define('ACADEMY_BACKUP_DIR', sys_get_temp_dir() . '/acbk-' . bin2hex(random_bytes(4)));
 require __DIR__ . '/../admin/content.php';
 require __DIR__ . '/../admin/sections.php';
 require __DIR__ . '/../admin/library-media.php';

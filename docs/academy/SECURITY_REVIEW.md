@@ -23,3 +23,11 @@ A self-review of the code in this branch. It is not an external audit and nothin
 - The server does not verify that hadith/fiqh/article/adhkar targets exist; a human marks them resolved.
 - Exam grading is stateless and unproctored: a learner can retake or share questions. That is stated in the app.
 - Not exercised on the live host or in a browser; tests use synthetic files and in-memory databases.
+
+## Added with the Drive pipeline
+
+- **Backup before a bulk import:** a real Drive import takes a `VACUUM INTO` snapshot of the whole database first (newest 5 kept, file mode 0600, in the private storage folder, never served). If the snapshot cannot be written (no folder, low disk, failure) the import does not start. Dry runs take none. The job log names the snapshot. Restoring is a manual file replacement by the owner; there is no restore tool.
+- **Media quota:** stored media plus open uploads plus the incoming file may not exceed `ACADEMY_MEDIA_QUOTA` (default 8 GiB, set it to the hosting plan). Applies to chunked upload, the staging folder and Drive import; a replacement frees its old file. The 512 MiB free-disk reserve still applies.
+- **Drive access:** read-only scope, key outside the web root, never returned by any tool; an unconfigured host says so without detail.
+- **Grants:** owner-only creation, expiry within 30 days, per key, instant revoke, append-only log, no force, no approve/publish.
+- **Not done:** no automated restore, no antivirus/content scanning beyond type sniffing, no per-key upload byte quota (only the global one), not penetration tested.

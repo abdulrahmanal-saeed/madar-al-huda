@@ -174,4 +174,13 @@ foreach (['academy_media_start', 'academy_media_chunk', 'academy_media_finish', 
     acm(isset(ACTION_ROLES[$action]) && !in_array('viewer', ACTION_ROLES[$action], true), "{$action} has roles");
 }
 
+// Quota: stored media plus open uploads plus the incoming file may not pass it; a replacement frees its own file.
+acm(academyMediaQuota() === ACADEMY_MEDIA_QUOTA_DEFAULT, 'default quota');
+academyMediaQuotaCheck($db, 1024);
+acmReject(fn () => academyMediaQuotaCheck($db, ACADEMY_MEDIA_QUOTA_DEFAULT + 1), 'حصة');
+$db->exec("UPDATE academy_media SET bytes = " . (ACADEMY_MEDIA_QUOTA_DEFAULT - 1000) . ", file = 'Academy-" . str_repeat('a', 32) . ".mp3' WHERE id = 'FND-AQD-01-AR.mp3'");
+acmReject(fn () => academyMediaQuotaCheck($db, 2000), 'حصة');
+academyMediaQuotaCheck($db, 2000, 'FND-AQD-01-AR.mp3'); // replacing the big file frees its space
+acmReject(fn () => academyMediaUploadStart($db, $actor, 'FND-AQD-01-EN.mp3', 5000, str_repeat('b', 64)), 'حصة');
+
 echo "Academy media tests passed\n";
