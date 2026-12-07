@@ -20,7 +20,7 @@ Resume point. Read this first, then continue from the first unfinished slice. Br
 | ACA-06 | Docs extraction tool and pilot | REVIEW | `tool/academy/extract_docs.py`, `test_extract.py` (8 tests, PHP cross-check), `docs/academy/EXTRACTION.md`. Articles and quizzes parsed; activities/flashcards/evidence reported as unparsed. FND pilot only (quiz format verified on a real file); INT/ADV pilots not done |
 | ACA-07 | Review workflow and publication gates | REVIEW | `academy-review.php`, schema v2 (reviewer name, qualification, publication log); `academy_review_test.php` passing (forbidden transitions, stale hash, roles, withdrawal); `docs/academy/REVIEW_WORKFLOW.md`. Dashboard screens come with ACA-09 |
 | ACA-08 | Published feed and online exam grading | REVIEW | `academy-feed.php` + routes; `academy_feed_test.php` passing (leak tests, exam build/grade, pinned revisions, HTTP statuses); `docs/academy/FEED.md`. Found and fixed in ACA-07 code: kinds without source roles (exam) could never reach approved. Not done: per-IP rate limit on exam endpoints |
-| ACA-09 | Admin UI | TODO | |
+| ACA-09 | Admin UI | REVIEW | `academy-admin.php`, `academy-admin-view.php`, index/governance wiring; `academy_admin_test.php` (permissions, import token flow, review/publish/withdraw through the dashboard, render of every tab per role, escaping); all hosting tests pass; `docs/academy/ADMIN.md`. Not looked at in a browser; no record editor yet (content comes via packages); media tab is read-only |
 | ACA-10 – 17 | Flutter data layer, UI, activities, exams, spaced repetition, certificates, offline, media manager, relationships | TODO | |
 | ACA-18 | QA, security review, release notes, deployment plan | TODO | |
 

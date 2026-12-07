@@ -138,3 +138,10 @@ function academyExport(PDO $db, ?string $level = null, bool $withRevisions = fal
     }
     return ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'export', 'items' => $items];
 }
+
+/** Binds a commit to the previewed package, actor and outcome; stale when any of them changes. */
+function academyImportToken(string $actor, array $report): string
+{
+    return academyHash(['actor' => $actor, 'package' => $report['packageHash'], 'results' => array_map(
+        static fn (array $r): array => [$r['kind'], $r['id'], $r['outcome'], $r['detail']], $report['items'])]);
+}

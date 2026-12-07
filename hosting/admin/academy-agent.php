@@ -82,13 +82,6 @@ function academyAgentContract(): array
     ];
 }
 
-/** The commit token: the same package, actor and outcome as the preview. */
-function academyAgentToken(string $actor, array $report): string
-{
-    return academyHash(['actor' => $actor, 'package' => $report['packageHash'], 'results' => array_map(
-        static fn (array $r): array => [$r['kind'], $r['id'], $r['outcome'], $r['detail']], $report['items'])]);
-}
-
 function academyAgentCall(PDO $db, array $key, string $tool, array $args): array
 {
     $keyId = filter_var($key['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -179,7 +172,7 @@ function academyAgentCall(PDO $db, array $key, string $tool, array $args): array
                         'problems' => $problems, 'records' => $records];
                 }
                 $report = academyImport($db, $payload, $actor, false);
-                $token = academyAgentToken($actor, $report);
+                $token = academyImportToken($actor, $report);
                 if ($tool === 'academy_preview_import') {
                     return ['saved' => false, 'published' => false, 'confirmation' => $token] + array_diff_key($report, ['batch' => 1, 'committed' => 1]);
                 }
