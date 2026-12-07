@@ -117,6 +117,21 @@ function academyValidate(string $kind, array $body): array
     } elseif ($kind === 'exam') {
         if (!is_int($body['questionCount'] ?? null) || $body['questionCount'] < 1) $errors[] = 'questionCount must be a positive integer';
         if (!is_int($body['passMark'] ?? null) || $body['passMark'] < 1 || ($body['passMark'] > ($body['questionCount'] ?? 0))) $errors[] = 'passMark must be between 1 and questionCount';
+        if (isset($body['distribution'])) {
+            $sum = 0;
+            foreach ((array) $body['distribution'] as $rule) {
+                $count = is_array($rule) ? ($rule['count'] ?? null) : null;
+                $level = is_array($rule) ? ($rule['level'] ?? null) : null;
+                $track = is_array($rule) ? ($rule['track'] ?? null) : null;
+                if (!is_int($count) || $count < 1 || ($level === null && $track === null)
+                    || ($level !== null && !isset(ACADEMY_LEVELS[$level])) || ($track !== null && !in_array($track, ACADEMY_SUBJECTS, true))) {
+                    $errors[] = 'distribution rules need a count and a level and/or track';
+                    break;
+                }
+                $sum += $count;
+            }
+            if ($errors === [] && $sum !== ($body['questionCount'] ?? 0)) $errors[] = 'distribution counts must add up to questionCount';
+        }
     } elseif ($kind === 'source') {
         academyLocalized($body['title'] ?? null, 'title', $errors);
     }

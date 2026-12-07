@@ -99,6 +99,15 @@ $db->exec("INSERT INTO academy_media(id, lesson_id, language, type, file, status
 acr(in_array('media', academyRequiredRoles($db, 'lesson', 'FND-AQD-01'), true), 'media role once a file exists');
 acr(in_array('missing media review', academyBlockers($db, 'lesson', 'FND-AQD-01'), true), 'media review blocks');
 
+// A kind with no source roles (an exam) still reaches approved through its own roles.
+academySave($db, 'exam', ['id' => 'FND-FINAL', 'questionCount' => 80, 'passMark' => 64], 0, 'mcp-key:7');
+$ex = academyItem($db, 'exam', 'FND-FINAL');
+$last = '';
+foreach (['scholarly', 'language', 'assessment'] as $role) {
+    $last = academyReviewRecord($db, $reviewer, 'exam', 'FND-FINAL', (int) $ex['revision'], (string) $ex['content_hash'], $role, 'approve', 'Named Reviewer', 'Qualification')['status'];
+}
+acr($last === 'approved', 'exam reaches approved without source roles');
+
 // Queue lists what is waiting; immutability of the review trail.
 $queue = academyReviewQueue($db);
 acr(count($queue) >= 1 && $queue[0]['blockers'] !== [], 'queue carries blockers');

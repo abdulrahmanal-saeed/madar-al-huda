@@ -184,7 +184,7 @@
 | `ACA-05` | أدوات MCP للأكاديمية (مسودات فقط) | `REVIEW` | ACA-04 | `hosting/tests/academy_agent_test.php` |
 | `ACA-06` | أداة استخراج المستندات وتجربة درس لكل مستوى | `REVIEW` | ACA-04 | `tool/academy/test_extract.py` |
 | `ACA-07` | سير المراجعة وبوابات النشر | `REVIEW` | ACA-03 | `hosting/tests/academy_review_test.php` |
-| `ACA-08` | الخلاصة المنشورة وتصحيح الاختبارات الكبرى عبر الإنترنت | `TODO` | ACA-07 | — |
+| `ACA-08` | الخلاصة المنشورة وتصحيح الاختبارات الكبرى عبر الإنترنت | `REVIEW` | ACA-07 | `hosting/tests/academy_feed_test.php` |
 | `ACA-09` | واجهة لوحة الإدارة | `TODO` | ACA-07 | — |
 | `ACA-10` | طبقة بيانات Flutter وتخزين التقدم المحلي | `TODO` | ACA-08 | — |
 | `ACA-11` | واجهات المستوى والمسار والدرس | `TODO` | ACA-10 | — |

@@ -32,6 +32,7 @@ require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
 require_once __DIR__ . '/hadith-feed.php';
+require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/episode-texts.php';
 
 try {
@@ -47,6 +48,10 @@ try {
     if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
     if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-daily-ids', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-position', 'hadith-search'], true)) {
         serveHadithFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
+    }
+    if (in_array($_GET['feed'] ?? '', ['academy-manifest', 'academy-part', 'academy-exam', 'academy-grade'], true)) {
+        serveAcademyFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
+            ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string) file_get_contents('php://input', false, null, 0, 65537) : null);
     }
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');

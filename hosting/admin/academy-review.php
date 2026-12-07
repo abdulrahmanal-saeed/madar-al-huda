@@ -83,8 +83,8 @@ function academyStatusFor(PDO $db, string $kind, string $id): string
         if ($row['verdict'] !== 'approve') return 'draft';
     }
     $sourceRoles = array_values(array_intersect(['sources', 'rights'], $required));
-    if ($sourceRoles === [] || array_filter($sourceRoles, static fn (string $r): bool => !$ok($r)) !== []) return 'draft';
-    if (in_array('scholarly', $required, true) && !$ok('scholarly')) return 'source_verified';
+    if (array_filter($sourceRoles, static fn (string $r): bool => !$ok($r)) !== []) return 'draft';
+    if (in_array('scholarly', $required, true) && !$ok('scholarly')) return $sourceRoles === [] ? 'draft' : 'source_verified';
     if (in_array('language', $required, true) && !$ok('language')) return 'scholarly_reviewed';
     foreach ($required as $role) {
         if (!$ok($role)) return 'language_reviewed';

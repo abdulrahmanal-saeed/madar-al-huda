@@ -1,0 +1,32 @@
+# Academy published feed and online exams
+
+Code: `hosting/admin/academy-feed.php`, routed in `hosting/admin/index.php`. Nothing here publishes anything: it only reads records that a human owner has published (see `REVIEW_WORKFLOW.md`).
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `?feed=academy-manifest` | GET/HEAD | Sections with byte size, SHA-256 and part hashes (same protocol as `library-manifest`, 256 KiB parts, ETag) |
+| `?feed=academy-part&id=&part=&hash=` | GET | One part, served only if it matches the current published projection (409 otherwise) |
+| `?feed=academy-exam&exam=FND-FINAL` | GET | One built exam attempt: questions without keys, options reshuffled with ids kept; `no-store` |
+| `?feed=academy-grade` | POST JSON | `{examId, answers:[{id, revision, answer}]}` → score, pass, breakdown by level and track, explanations; `no-store`, 64 KiB cap, stores nothing |
+
+## Sections
+
+`catalog` (published lesson ids per level/track + planned 80/121/159), `exams` (published blueprints only), `lessons/<LEVEL>/<TRACK>` (lesson at its **published revision** plus its published lesson quiz), `quizKeys/<LEVEL>/<TRACK>` (keys for offline lesson quizzes).
+
+## What never leaves the server
+
+- Drafts, withdrawn records, records whose lesson is not published.
+- Internal fields (`sourceDocuments`, Drive document ids) and reviewer data.
+- The key (answer, feedback, evidence) of any question that is **not** in a published lesson quiz. Such an exam-only question appears only inside a built exam, without its key, and is graded on the server. Lesson-quiz keys ship in `quizKeys` because lesson quizzes must work offline and explain answers after submission anyway.
+
+## Exams
+
+- Pool: published questions of published lessons, eligible for `course_exam` (track exam, same level and track) or `final_exam` (level final: same level; academy final: all levels).
+- A blueprint may carry `distribution` rules (`level` and/or `track` plus `count`, summing to `questionCount`). If the pool cannot fill a rule the exam is refused (409), never built partially.
+- Scoring: one point per correct answer, zero for wrong or unanswered, no negative marking, no rounding; `passed = score >= passMark`.
+- An attempt must contain exactly `questionCount` distinct pool questions, each pinned to a revision that was published. Corrections therefore never regrade an attempt the learner already saw.
+- Stateless self-assessment: there is no account, no stored attempt and no proctoring. The result is kept on the device (certificates are local and say so).
+
+## Not done
+
+Rate limiting of the public exam endpoints beyond the body cap; the placement test (disabled until an approved bank exists); the Flutter client (ACA-10..12).
