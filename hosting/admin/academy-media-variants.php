@@ -230,7 +230,12 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
             $report['items'][] = ['mediaId' => $v['media_id'], 'fileId' => $v['drive_file_id'], 'file' => $v['original_name'], 'outcome' => $outcome, 'detail' => $detail];
         };
         if ($v['status'] === 'conflict') { $note('conflict', 'two Drive files claim this media id; nothing downloaded'); continue; }
-        if ($v['status'] === 'ready') { $note('unchanged', 'already imported and verified'); continue; }
+        if ($v['status'] === 'ready') {
+            // Recover from a previous call that completed the download but stopped before activation.
+            if (in_array($v['type'], ['audio', 'video', 'subtitle'], true)) $touched[$v['lesson_id'] . '|' . $v['lang'] . '|' . $v['type']] = true;
+            $note('unchanged', 'already imported and verified');
+            continue;
+        }
         if ($v['status'] === 'rejected' && empty($opts['retry'])) { $note('rejected', 'failed earlier: ' . $v['error'] . ' (pass retry to try again)'); continue; }
         if ($dry) { $note('imported', 'would be downloaded and verified (' . (int) $v['bytes'] . ' bytes)'); continue; }
         if ($spent >= $byteBudget || microtime(true) >= $deadline) { $report['remaining']++; continue; }
@@ -254,6 +259,7 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
     if (!$dry) {
         foreach (array_keys($touched) as $slotKey) {
             [$lesson, $lang, $type] = explode('|', $slotKey);
+            if (!in_array($type, ['audio', 'video', 'subtitle'], true)) continue; // Images and PDFs have no served active slot.
             $auto = academyMediaAutoActivate($db, $actor, $lesson, $lang, $type);
             if ($auto === 'activated') $report['activated']++;
             if ($auto === 'choice') $report['choiceRequired']++;
@@ -576,7 +582,16 @@ function academyMediaFillSlot(PDO $db, string $actor, array $v): ?string
     if (!is_file($source) || is_link($source)) throw new RuntimeException('stored file missing for ' . $v['media_id']);
     $name = 'Academy-' . bin2hex(random_bytes(16)) . '.' . $slot['extension'];
     $target = academyMediaDirectory() . '/' . $name;
-    if (!@link($source, $target) && !copy($source, $target)) throw new RuntimeException('media file could not be placed in its slot');
+    // Shared hosting can disable link() entirely; the @ operator does not suppress an undefined-function Error.
+    $linked = function_exists('link') && @link($source, $target);
+    if (!$linked) {
+        academyMediaDiskCheck(academyMediaDirectory(), (int) filesize($source));
+        if (!@copy($source, $target)) {
+            @unlink($target);
+            throw new RuntimeException('media file could not be placed in its slot');
+        }
+    }
+    chmod($target, 0600);
     $db->prepare("UPDATE academy_media SET file = ?, sha256 = ?, bytes = ?, duration_seconds = ?, status = 'ready', updated_at = ? WHERE id = ?")
         ->execute([$name, $v['sha256'], (int) $v['bytes'], (int) $v['duration_seconds'] > 0 ? (int) $v['duration_seconds'] : null, time(), $slot['id']]);
     if (function_exists('audit') && function_exists('auditTable')) {
