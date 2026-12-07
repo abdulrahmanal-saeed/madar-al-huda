@@ -3180,4 +3180,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String academyLinkStory(String ref) {
     return 'Story $ref';
   }
+
+  @override
+  String get academyActivitiesHeading => 'Practice';
+
+  @override
+  String get academyActivityPick => 'Choose…';
+
+  @override
+  String get academyActivityCheck => 'Check my answers';
+
+  @override
+  String academyActivityResult(int correct, int total) {
+    return '$correct of $total correct';
+  }
+
+  @override
+  String get academyActivityNotGraded =>
+      'Practice only: it is not graded and never counts toward a certificate.';
+
+  @override
+  String get academyActivityShowKey => 'Show the model answer';
+
+  @override
+  String get academyActivityMarkDone => 'Mark as done';
+
+  @override
+  String get academyActivityDone => 'Done';
+
+  @override
+  String get academyReviewTile => 'Daily review';
+
+  @override
+  String academyReviewDue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards due today',
+      one: '1 card due today',
+      zero: 'Nothing due today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyReviewTitle => 'Daily review';
+
+  @override
+  String get academyReviewShowAnswer => 'Show the answer';
+
+  @override
+  String get academyReviewRemembered => 'I remembered';
+
+  @override
+  String get academyReviewForgot => 'I forgot';
+
+  @override
+  String academyReviewProgress(int index, int total) {
+    return 'Card $index of $total';
+  }
+
+  @override
+  String get academyReviewFinished =>
+      'Review finished for today. Cards you missed come back soonest.';
+
+  @override
+  String get academyReviewNothing => 'No cards are due today.';
+
+  @override
+  String get academyReviewNeedsApp =>
+      'Daily review keeps its schedule on this device, so it needs the app. It is not available in the browser.';
 }

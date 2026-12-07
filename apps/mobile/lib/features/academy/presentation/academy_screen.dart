@@ -11,6 +11,7 @@ import '../data/academy_data.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_models.dart';
 import 'academy_labels.dart';
+import 'academy_review_screen.dart';
 import 'academy_widgets.dart';
 
 /// The Academy tab.
@@ -59,6 +60,15 @@ class AcademyScreen extends ConsumerWidget {
                   subtitle:
                       resume.title?.forLanguage(l10n.localeName) ?? resume.id,
                   route: AppRoutes.academyLesson(resume.id),
+                ),
+              if (catalog.lessons.values.any((l) => l.cards.isNotEmpty))
+                AcademyTile(
+                  title: l10n.academyReviewTile,
+                  subtitle: l10n.academyReviewDue(
+                    ref.watch(academyDueCardsProvider).asData?.value.length ??
+                        0,
+                  ),
+                  route: AppRoutes.academyReview,
                 ),
               AcademyTile(
                 title: l10n.academyViewProgress,

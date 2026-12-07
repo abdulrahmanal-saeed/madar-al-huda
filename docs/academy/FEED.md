@@ -38,3 +38,7 @@ The feed is cached on disk by `HostedFeed`/`PartitionedLibrary`; after a fully v
 ## Not done
 
 Rate limiting of the public exam endpoints beyond the body cap; the placement test (disabled until an approved bank exists); the Flutter client (ACA-10..12).
+
+## Cards and activities (added)
+
+A published lesson entry may also carry `cards` (published review cards: `id`, `revision`, `front`, `back`) and `activities` (published practice activities with their `key`, for self-checking; they never count toward a certificate). Both fields are left out when empty. Unpublished cards and activities never appear. Exam keys are still never shipped.

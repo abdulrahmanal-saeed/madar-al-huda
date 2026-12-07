@@ -221,6 +221,8 @@ final class AcademyLesson {
     this.quiz,
     this.media = const [],
     this.links = const [],
+    this.cards = const [],
+    this.activities = const [],
   });
 
   final String id;
@@ -231,6 +233,8 @@ final class AcademyLesson {
   final AcademyQuiz? quiz;
   final List<AcademyMedia> media;
   final List<AcademyLink> links;
+  final List<AcademyCard> cards;
+  final List<AcademyActivity> activities;
 
   AcademyText? get title => AcademyText.parse(body['title']);
 
@@ -259,6 +263,16 @@ final class AcademyLesson {
         for (final item
             in raw['links'] is List ? raw['links'] as List : const [])
           ?AcademyLink.parse(item),
+      ],
+      cards: [
+        for (final item
+            in raw['cards'] is List ? raw['cards'] as List : const [])
+          ?AcademyCard.parse(item),
+      ],
+      activities: [
+        for (final item
+            in raw['activities'] is List ? raw['activities'] as List : const [])
+          ?AcademyActivity.parse(item),
       ],
     );
   }
@@ -563,4 +577,109 @@ final class AcademyExamResult {
     total: questions.length,
     passed: passMark == null ? null : score >= passMark,
   );
+}
+
+/// A published review card: a front and a back, nothing else.
+final class AcademyCard {
+  const AcademyCard({
+    required this.id,
+    required this.revision,
+    required this.front,
+    required this.back,
+  });
+  final String id;
+  final int revision;
+  final AcademyText front;
+  final AcademyText back;
+
+  static AcademyCard? parse(Object? raw) {
+    if (raw is! Map || raw['id'] is! String || raw['revision'] is! int) {
+      return null;
+    }
+    final front = AcademyText.parse(raw['front']);
+    final back = AcademyText.parse(raw['back']);
+    if (front == null || back == null) return null;
+    return AcademyCard(
+      id: raw['id'] as String,
+      revision: raw['revision'] as int,
+      front: front,
+      back: back,
+    );
+  }
+}
+
+/// A published practice activity. Activities are never scored toward a
+/// certificate; the key is shipped so the learner can check themselves.
+final class AcademyActivity {
+  const AcademyActivity({
+    required this.id,
+    required this.revision,
+    required this.type,
+    required this.instructions,
+    required this.items,
+    required this.categories,
+    required this.key,
+    required this.feedback,
+  });
+  final String id;
+  final int revision;
+  final String type;
+  final AcademyText? instructions;
+  final List<AcademyOption> items;
+  final List<AcademyOption> categories;
+
+  /// Item id to the target ids that are right for it.
+  final Map<String, List<String>> key;
+
+  /// Item id to its feedback `{correct, incorrect}`.
+  final Map<String, ({AcademyText? correct, AcademyText? incorrect})> feedback;
+
+  static AcademyActivity? parse(Object? raw) {
+    if (raw is! Map || raw['id'] is! String || raw['revision'] is! int) {
+      return null;
+    }
+    if (raw['type'] is! String) return null;
+    List<AcademyOption> options(Object? list) => [
+      for (final o in list is List ? list : const [])
+        if (o is Map && o['id'] is String)
+          if (AcademyText.parse(o['text']) case final text?)
+            AcademyOption(id: o['id'] as String, text: text),
+    ];
+    final key = <String, List<String>>{};
+    final rawKey = raw['key'];
+    if (rawKey is Map) {
+      for (final e in rawKey.entries) {
+        if (e.key is String && e.value is List) {
+          key[e.key as String] = [
+            for (final t in e.value as List)
+              if (t is String) t,
+          ];
+        }
+      }
+    }
+    final feedback =
+        <String, ({AcademyText? correct, AcademyText? incorrect})>{};
+    final rawFeedback = raw['feedback'];
+    if (rawFeedback is Map) {
+      for (final e in rawFeedback.entries) {
+        if (e.key is String && e.value is Map) {
+          final v = e.value as Map;
+          feedback[e.key as String] = (
+            correct: AcademyText.parse(v['correct']),
+            incorrect: AcademyText.parse(v['incorrect']),
+          );
+        }
+      }
+    }
+    return AcademyActivity(
+      id: raw['id'] as String,
+      revision: raw['revision'] as int,
+      type: raw['type'] as String,
+      instructions: AcademyText.parse(raw['instructions']),
+      items: options(raw['items']),
+      categories: options(raw['categories']),
+      key: key,
+      feedback: feedback,
+    );
+  }
 }
