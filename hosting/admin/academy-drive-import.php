@@ -247,6 +247,21 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         $components['flashcards']['cards'] = count($cards);
         foreach ($cards as $card) { $items[] = ['kind' => 'flashcard', 'body' => $card]; $cite($card['id'], $card['evidence'] ?? []); }
     }
+    // The same record checks as the import: an extracted record that would be quarantined makes its part
+    // incomplete here, so academy_drive_extract never reports "importable" for a record the import would refuse.
+    $partOf = ['quiz' => 'quiz', 'question' => 'quiz', 'activity' => 'activity', 'flashcard' => 'flashcards'];
+    $refused = [];
+    foreach ($items as $item) {
+        $part = $partOf[$item['kind']] ?? null;
+        if ($part === null) continue;
+        $errors = academyValidate($item['kind'], $item['body']);
+        if ($errors === []) continue;
+        $fail($part, array_map(static fn(string $e): string => ($item['body']['id'] ?? $item['kind']) . ': ' . $e, $errors));
+        $refused[$part] = true;
+    }
+    if ($refused !== []) {
+        $items = array_values(array_filter($items, static fn(array $i): bool => !isset($refused[$partOf[$i['kind']] ?? ''])));
+    }
     $defined = [];
     if (isset($lines['evidence'])) {
         [$evidence, $unparsed, $problems] = academyParseEvidence($lines['evidence'], $lessonId);

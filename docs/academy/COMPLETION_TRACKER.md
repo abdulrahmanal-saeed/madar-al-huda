@@ -41,8 +41,17 @@ Cause found in production: FND-AQD-01 scanned (21 files) but extracted as `impor
 | PIF-11 | MCP tools: reclassify, grant status, media variants/select, subtitles, images, error report, bulk preview/commit, complete missing, exam status/extract/import | DONE | `academy_drive_agent_test.php` tool list; `MCP.md` |
 | PIF-12 | Arabic dashboard tab «الاستيراد من Drive»: ten states, stat cards, actions, real progress, filters, error drill-down, CSV/JSON | DONE | `academy_admin_test.php`; not yet looked at in a browser |
 | PIF-13 | App subtitles on video and offline subtitle copies | DONE | `academy_media_test.dart`; playback on a device not exercised |
-| PIF-14 | Pilot FND-AQD-01, FND-AQD-02, INT-AQD-01, ADV-AQD-01 `importable: true` | DONE (local, real text not committed) | run against real documents in a scratch folder; production check after deploy |
-| PIF-15 | Production: deploy, reclassify, rescan, extract, media dry run 2 MP3 / 8 MP4 / 2 SRT, grant-bound draft import, nothing published | IN PROGRESS | recorded below after the deploy |
+| PIF-14 | Pilot FND-AQD-01, FND-AQD-02, INT-AQD-01, ADV-AQD-01 `importable: true` | DONE (production) | Correction: the first local "DONE" was early; after #174 INT-AQD-01 and ADV-AQD-01 still failed in production. After #175 (deploy of `406af7e`) `academy_drive_extract` returned `importable: true`, 0 problems, 0 warnings for all four. See "Production verification after #175" below |
+| PIF-15 | Production: deploy, reclassify, extract, media dry run, preview; nothing approved or published by these tools | DONE | See "Production verification after #175" below |
+
+## Production verification after #175 (7 Dec 2026, deploy of `406af7e`, dry runs)
+- Reclassify: 617 files checked, 3 moved (the three bilingual exam papers to `exam_paper`).
+- `academy_drive_extract`: FND-AQD-01, FND-AQD-02, INT-AQD-01, ADV-AQD-01 importable, 0 problems, 0 warnings.
+- FND-AQD-01 preview (rev 1 by `mcp-key:2`): no conflict, completion mode; adds evidence, description, objective, indicators, duration, placement, scripts and review card; keeps the quiz and its 5 questions; adds 3 cards and 1 activity.
+- Media dry run FND-AQD-01: 12 files (2 MP3, 8 MP4, 2 SRT) already imported and verified; none ambiguous or unmatched; no version activated.
+- Exams: FND-AQD-EXAM 25/25 keyed, pass 20/25, 10 lessons; INT-AQD-EXAM 25/25, 20/25, 15 lessons; ADV-AQD-EXAM 25/25, 20/25, 20 lessons, 5 items held (Q02, Q08, Q12, Q18, Q19). No key returned, nothing saved.
+- Whole-track preview at that point (before #180–#191): only the lesson 01 pilots (and FND-AQD-02) read fully; FND-AQD-02's five questions were quarantined at import although extraction said "ok". The FND-AQD-02 quiz layout is read on `main` now; `academy_drive_extract` now also runs the import's record checks, so a record the import would quarantine is reported at extraction with its reason (`academy_drive_import_test.php`).
+- Afterwards the owner imported FND-AQD-01 rev 2 through the connected ChatGPT and published it, with other lessons, from the dashboard (`user:1`). These checks approved and published nothing.
 
 ## Facts read from real documents (private, not committed)
 - Foundation tracker: 80 lessons; each lesson links its own documents; the set varies by lesson (9 or 10 documents). Titles use `ID | Arabic | English` and the tracker lists a Drive folder per lesson.
