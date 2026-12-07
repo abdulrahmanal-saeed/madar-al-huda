@@ -2830,4 +2830,89 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hadithWarningQudsi =>
       'Classification as Hadith Qudsi is unverified';
+
+  @override
+  String get academyContinue => 'Continue learning';
+
+  @override
+  String get academyLevelFND => 'Foundation';
+
+  @override
+  String get academyLevelINT => 'Intermediate';
+
+  @override
+  String get academyLevelADV => 'Advanced';
+
+  @override
+  String academyLessonsProgress(int done, int total) {
+    return '$done of $total lessons';
+  }
+
+  @override
+  String academyLessonCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lessons',
+      one: '1 lesson',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyTrackAQD => 'Creed';
+
+  @override
+  String get academyTrackPUR => 'Purification';
+
+  @override
+  String get academyTrackSAL => 'Prayer';
+
+  @override
+  String get academyTrackFST => 'Fasting';
+
+  @override
+  String get academyTrackZAK => 'Zakat';
+
+  @override
+  String get academyTrackHAJ => 'Hajj and Umrah';
+
+  @override
+  String get academyTrackETH => 'Ethics and manners';
+
+  @override
+  String get academyTrackQUR => 'Quran sciences';
+
+  @override
+  String get academyTrackHAD => 'Hadith sciences';
+
+  @override
+  String get academyTrackUSL => 'Principles of jurisprudence';
+
+  @override
+  String get academyNoLessonsYet =>
+      'No lessons are published in this part yet.';
+
+  @override
+  String get academyMarkComplete => 'Mark lesson as complete';
+
+  @override
+  String get academyLessonCompleted => 'Completed';
+
+  @override
+  String get academyNextLesson => 'Next lesson';
+
+  @override
+  String get academyPreviousLesson => 'Previous lesson';
+
+  @override
+  String get academyTextSize => 'Text size';
+
+  @override
+  String get academyLessonUnavailable =>
+      'This lesson is not available. It may have been withdrawn or not downloaded yet.';
+
+  @override
+  String get academyCouldNotLoad =>
+      'The Academy could not be loaded. Check your connection and try again.';
 }

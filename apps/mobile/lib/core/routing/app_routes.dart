@@ -4,6 +4,10 @@ abstract final class AppRoutes {
   static const String home = '/home';
   static const String quran = '/quran';
   static const String academy = '/academy';
+  static String academyLevel(String level) => '/academy/level/$level';
+  static String academyTrack(String level, String track) =>
+      '/academy/track/$level/$track';
+  static String academyLesson(String id) => '/academy/lesson/$id';
   static const String library = '/library';
 
   /// Parent path of the prayer pages, Adhkar, the daily reading and the

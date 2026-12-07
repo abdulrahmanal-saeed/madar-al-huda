@@ -4945,6 +4945,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Classification as Hadith Qudsi is unverified'**
   String get hadithWarningQudsi;
+
+  /// Resume a lesson that was left unfinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue learning'**
+  String get academyContinue;
+
+  /// Academy level FND.
+  ///
+  /// In en, this message translates to:
+  /// **'Foundation'**
+  String get academyLevelFND;
+
+  /// Academy level INT.
+  ///
+  /// In en, this message translates to:
+  /// **'Intermediate'**
+  String get academyLevelINT;
+
+  /// Academy level ADV.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get academyLevelADV;
+
+  /// Progress line: lessons completed of lessons available.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total} lessons'**
+  String academyLessonsProgress(int done, int total);
+
+  /// Number of published lessons.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lesson} other{{count} lessons}}'**
+  String academyLessonCount(int count);
+
+  /// Track AQD title.
+  ///
+  /// In en, this message translates to:
+  /// **'Creed'**
+  String get academyTrackAQD;
+
+  /// Track PUR title.
+  ///
+  /// In en, this message translates to:
+  /// **'Purification'**
+  String get academyTrackPUR;
+
+  /// Track SAL title.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer'**
+  String get academyTrackSAL;
+
+  /// Track FST title.
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get academyTrackFST;
+
+  /// Track ZAK title.
+  ///
+  /// In en, this message translates to:
+  /// **'Zakat'**
+  String get academyTrackZAK;
+
+  /// Track HAJ title.
+  ///
+  /// In en, this message translates to:
+  /// **'Hajj and Umrah'**
+  String get academyTrackHAJ;
+
+  /// Track ETH title.
+  ///
+  /// In en, this message translates to:
+  /// **'Ethics and manners'**
+  String get academyTrackETH;
+
+  /// Track QUR title.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran sciences'**
+  String get academyTrackQUR;
+
+  /// Track HAD title.
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith sciences'**
+  String get academyTrackHAD;
+
+  /// Track USL title.
+  ///
+  /// In en, this message translates to:
+  /// **'Principles of jurisprudence'**
+  String get academyTrackUSL;
+
+  /// Empty level or track.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons are published in this part yet.'**
+  String get academyNoLessonsYet;
+
+  /// Button on a lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark lesson as complete'**
+  String get academyMarkComplete;
+
+  /// Shown on a finished lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get academyLessonCompleted;
+
+  /// Lesson navigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Next lesson'**
+  String get academyNextLesson;
+
+  /// Lesson navigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous lesson'**
+  String get academyPreviousLesson;
+
+  /// Reading text size control.
+  ///
+  /// In en, this message translates to:
+  /// **'Text size'**
+  String get academyTextSize;
+
+  /// Lesson not found in the published catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'This lesson is not available. It may have been withdrawn or not downloaded yet.'**
+  String get academyLessonUnavailable;
+
+  /// Catalog failed to load and nothing is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'The Academy could not be loaded. Check your connection and try again.'**
+  String get academyCouldNotLoad;
 }
 
 class _AppLocalizationsDelegate

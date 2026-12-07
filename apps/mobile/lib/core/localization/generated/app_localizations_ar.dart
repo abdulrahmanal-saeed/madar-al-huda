@@ -2808,4 +2808,90 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get hadithWarningQudsi => 'لم يُتحقق من تصنيفه حديثًا قدسيًا';
+
+  @override
+  String get academyContinue => 'أكمل التعلّم';
+
+  @override
+  String get academyLevelFND => 'المستوى التأسيسي';
+
+  @override
+  String get academyLevelINT => 'المستوى المتوسط';
+
+  @override
+  String get academyLevelADV => 'المستوى المتقدم';
+
+  @override
+  String academyLessonsProgress(int done, int total) {
+    return '$done من $total دروس';
+  }
+
+  @override
+  String academyLessonCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count درسًا',
+      few: '$count دروس',
+      two: 'درسان',
+      one: 'درس واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyTrackAQD => 'العقيدة';
+
+  @override
+  String get academyTrackPUR => 'الطهارة';
+
+  @override
+  String get academyTrackSAL => 'الصلاة';
+
+  @override
+  String get academyTrackFST => 'الصيام';
+
+  @override
+  String get academyTrackZAK => 'الزكاة';
+
+  @override
+  String get academyTrackHAJ => 'الحج والعمرة';
+
+  @override
+  String get academyTrackETH => 'الآداب والأخلاق';
+
+  @override
+  String get academyTrackQUR => 'علوم القرآن';
+
+  @override
+  String get academyTrackHAD => 'علوم الحديث';
+
+  @override
+  String get academyTrackUSL => 'أصول الفقه';
+
+  @override
+  String get academyNoLessonsYet => 'لا توجد دروس منشورة في هذا القسم بعد.';
+
+  @override
+  String get academyMarkComplete => 'تحديد الدرس كمكتمل';
+
+  @override
+  String get academyLessonCompleted => 'مكتمل';
+
+  @override
+  String get academyNextLesson => 'الدرس التالي';
+
+  @override
+  String get academyPreviousLesson => 'الدرس السابق';
+
+  @override
+  String get academyTextSize => 'حجم النص';
+
+  @override
+  String get academyLessonUnavailable =>
+      'هذا الدرس غير متاح. ربما سُحب أو لم يُنزَّل بعد.';
+
+  @override
+  String get academyCouldNotLoad =>
+      'تعذّر تحميل الأكاديمية. تحقق من الاتصال وحاول مرة أخرى.';
 }

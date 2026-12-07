@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/web_app.dart';
 import '../core/routing/app_routes.dart';
+import '../features/academy/presentation/academy_lesson_screen.dart';
+import '../features/academy/presentation/academy_level_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
+import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
@@ -178,6 +181,27 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
               GoRoute(
                 path: AppRoutes.academy,
                 builder: (_, _) => const AcademyScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'level/:level',
+                    builder: (_, state) => AcademyLevelScreen(
+                      level: state.pathParameters['level']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'track/:level/:track',
+                    builder: (_, state) => AcademyTrackScreen(
+                      level: state.pathParameters['level']!,
+                      track: state.pathParameters['track']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'lesson/:id',
+                    builder: (_, state) => AcademyLessonScreen(
+                      lessonId: state.pathParameters['id']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

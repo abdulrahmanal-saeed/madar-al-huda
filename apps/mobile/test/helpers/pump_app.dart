@@ -14,6 +14,9 @@ import 'package:madar_al_huda/core/connectivity/offline_banner.dart';
 import 'package:madar_al_huda/core/content/managed_library.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/features/academy/data/academy_data.dart';
+import 'package:madar_al_huda/features/academy/data/academy_user_store.dart';
+import 'package:madar_al_huda/features/academy/domain/academy_models.dart';
 import 'package:madar_al_huda/features/adhkar/data/adhkar_catalog.dart';
 import 'package:madar_al_huda/features/adhkar/data/quran_dua_index.dart';
 import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
@@ -72,6 +75,8 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   Uri? cairoRadioStream,
   HadithOnlineSource? hadithOnline,
   Map<String, Object?>? managedLibrary,
+  AcademyCatalog academyCatalog = AcademyCatalog.empty,
+  AcademyUserStore? academyStore,
   List<Override> additionalOverrides = const [],
 }) async {
   final kv = store ?? InMemoryKeyValueStore();
@@ -109,6 +114,9 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         hadithLocalProvider.overrideWith((_) => null),
         // Nor the network: online reading is tested with its own fake.
         hadithOnlineSourceProvider.overrideWithValue(hadithOnline),
+        // Nothing published and no device database unless a test supplies them.
+        academyCatalogProvider.overrideWith((_) => academyCatalog),
+        academyUserStoreProvider.overrideWith((_) => academyStore),
         // No platform link plugin in widget tests.
         appLinkStreamProvider.overrideWithValue(const Stream.empty()),
         if (quranApi != null) quranApiProvider.overrideWithValue(quranApi),
