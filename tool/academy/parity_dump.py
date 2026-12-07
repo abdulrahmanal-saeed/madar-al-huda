@@ -206,6 +206,19 @@ def cases():
         ("HEADING_1", "خريطتا الاستدلال | Two maps"), (N, "الموضع. E01 ← سؤال ← E02."),
         ("HEADING_1", "سجل المصادر | References"), (N, "S01 • مصدر. S02 • مصدر آخر. https://example.org/a"),
         (N, "Mapping: E01/S01, E02/S02.")))
+    add("explicit ungraded open task", "activity", "FND-AQD-03", doc(
+        ("TITLE", "تدريب | Practice"), (N, "FND-AQD-03-A01 • open_task • ٢–٤ دقائق • هدف: هدف / Goal."),
+        (N, "فكر. / Think."), (N, "P1 • سؤال؟ / Question?"),
+        (N, "M1 • نموذج. / Model. • FND-AQD-03-E01"),
+        (N, "فحص ذاتي: راجع. / Self-check: Review."),
+        (N, "إذا اكتمل المعنى: تابع. / If clear: Continue. إذا غاب شيء: راجع. / If missing: Review."),
+        (N, "يكتمل التدريب بالمراجعة. لا تصحيح آلي. / Complete by reviewing. No auto grading.")))
+    add("compact bilingual review", "review", "FND-AQD-03", doc(
+        ("TITLE", "بطاقة"), (N, "FND-AQD-03 • v1.0 • مسودة"),
+        (N, "عنوان | Title"), (N, "التأسيس / Foundation • العقيدة / Creed • مدخل / Introduction • ٣ من ١٠ في المسار، و٣ من ٨٠ في المستوى. لا متطلب إلزاميًا."),
+        (N, "الوصف: وصف. | Description."), (N, "الهدف: هدف. | Goal. مؤشرا الاختبار: فهم."),
+        ("HEADING_2", "دورة الدرس والمدة"), (N, "مقدمة ثم قراءة."),
+        ("HEADING_2", "المراجعة"), (N, "مسودة للمراجعة.")))
     add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
