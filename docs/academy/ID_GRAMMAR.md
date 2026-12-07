@@ -37,6 +37,6 @@ Read on 2026-12-07, one lesson per level. The extractor must pick the layout per
 | Activity | not read here (FND-AQD-05 matching) | `<L>-A01 • … • type • n • minutes`, items `<L>-A01-I01`, key `I01 → TEXT \| E03` | `<L>-A01 • … • OBJ1…`, cards `B1 •`, categories `T —`, key `B1=T، E03` |
 | Evidence file | per lesson | `<L>-E01 • kind • SRC-Q4 …`, `-S01` guided reading, `-C01` case, `SRC-*` register, cross-reference map | not read yet (a separate JSON-source evidence document exists per three-lesson group) |
 
-Option ids: the server grammar accepts `O01`/`T`/`F` and word codes (2-32 letters, digits, underscore, starting with a letter), unique per question.
+Option ids: the server grammar accepts `O01`/`T`/`F` and letter or word codes (1–32 ASCII letters, digits, underscore, starting with a letter), unique per question.
 
 Consequences: option ids and activity item ids are kept exactly as written (never renamed to `O01`); objective codes are `O1` or `OBJ1` and are not option ids; a short id gets the lesson prefix when the header says so.
