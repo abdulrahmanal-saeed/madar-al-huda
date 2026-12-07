@@ -32,6 +32,9 @@ def cases():
         elif kind == "evidence":
             e, un, pr = x.parse_evidence(lines, lid)
             exp = {"evidence": e, "unparsed": un, "problems": pr}
+        elif kind == "review":
+            card, pr = x.parse_review_log(lines, lid)
+            exp = {"card": card, "problems": pr}
         else:
             title, blocks = x.parse_article(lines, "ar")
             exp = {"title": title, "blocks": blocks}
@@ -99,6 +102,60 @@ def cases():
         ("HEADING_1", "سجل المصادر والإحالات | References"), (N, "S01 • المصحف. S02 • الطبري https://example.org/s2"),
         (N, "Mapping: E01/S01, E02/S02. Q01 → E05.")))
     add("evidence empty", "evidence", "ADV-AQD-01", doc((N, "x")))
+    # Layouts of the 2026 production documents (synthetic wording).
+    add("cards headed", "cards", "FND-AQD-07", doc(
+        ("TITLE", "بطاقات | Cards"), (N, "FND-AQD-07 • وحدة • v1.0"),
+        ("HEADING_2", "FND-AQD-07-R01 • عنوان أول | First title"),
+        (N, "الوجه: سؤال أول؟ | First question?"), (N, "الظهر: جواب أول. | First answer."),
+        (N, "المهارة: مهارة أولى / First skill. الدليل FND-AQD-07-E03."),
+        ("HEADING_2", "FND-AQD-07-R02 • عنوان ثان | Second title"),
+        (N, "س: سؤال ثان؟ / Second question?"), (N, "ج: جواب ثان. / Second answer."),
+        (N, "المهارة: مهارة / Skill. الدليلان FND-AQD-07-E01 وFND-AQD-07-E02."),
+        ("HEADING_2", "FND-AQD-07-F02 • مكرر | Duplicate"), (N, "Front: سؤال | Q"), (N, "Back: جواب | A"),
+        ("HEADING_2", "FND-AQD-07-R03 • ناقص | Incomplete"), (N, "الوجه: فقط | Only"), (N, "سطر حر"),
+        ("HEADING_2", "مواعيد العرض | Schedule"), (N, "بعد يوم ثم ٣ أيام.")))
+    add("cards declared only", "cards", "FND-AQD-07", doc(("TITLE", "x"), (N, "FND-AQD-07-R01"), (N, "FND-AQD-07-R02 • O1")))
+    add("activity headed", "activity", "FND-AQD-07", doc(
+        ("TITLE", "عنوان النشاط؟"), (N, "Activity title?"),
+        (N, "FND-AQD-07-A01 • classification • ترتيب العرض ١ • ٢–٤ دقائق • v1.0"),
+        (N, "الهدف: هدف النشاط. | Objective: The goal."),
+        ("HEADING_2", "تعليمات المتعلم | Instructions"), (N, "اقرأ البطاقات."), (N, "Read the cards."),
+        ("HEADING_2", "الفئات | Categories"), (N, "C1 • فئة أولى. | First group."), (N, "C2 • فئة ثانية. | Second group."),
+        ("HEADING_2", "البطاقات | Cards"), (N, "I1 • بطاقة أولى. | First card."), (N, "I2 • بطاقة ثانية. | Second card."),
+        ("HEADING_2", "مفتاح التصحيح والتغذية الراجعة | Key and feedback"),
+        (N, "I1 → C1 • صواب: جيد. | Correct: Good."),
+        (N, "عند الخطأ: أعد. | Try again: Look again. • FND-AQD-07-E05"),
+        (N, "I2 → C2 • صواب: نعم. | Correct: Yes."),
+        (N, "عند الخطأ: راجع. | Try again: Recheck. • FND-AQD-07-E04، FND-AQD-07-E06"),
+        ("HEADING_2", "التشغيل | Delivery"),
+        (N, "المعرّفات محلية. المفتاح الكامل I1=C1، I2=C2. تتاح الإعادة."), (N, "IDs are local."),
+        (N, "زر التحقق: تحقّق / Check. زر الإعادة: أعد / Retry. رسالة الإتمام: اكتمل. / Done.")))
+    add("activity full key disagrees", "activity", "FND-AQD-07", doc(
+        (N, "FND-AQD-07-A01 • matching"), ("HEADING_2", "الفئات | Categories"), (N, "C1 • أ | A"), (N, "C2 • ب | B"),
+        ("HEADING_2", "البطاقات"), (N, "I1 • س | Q"), ("HEADING_2", "المفتاح | Key"), (N, "I1 → C1 • صواب: نعم | Correct: yes"),
+        ("HEADING_2", "التشغيل | Delivery"), (N, "المفتاح الكامل I1=C2.")))
+    add("activity full key only", "activity", "FND-AQD-07", doc(
+        (N, "FND-AQD-07-A01 • تأمل / reflection"), ("HEADING_2", "الفئات | Categories"), (N, "C1 • أ | A"),
+        ("HEADING_2", "البطاقات"), (N, "I1 • س | Q"), ("HEADING_2", "التشغيل | Delivery"), (N, "المفتاح الكامل I1=C9.")))
+    add("evidence headed", "evidence", "FND-AQD-07", doc(
+        ("TITLE", "سجل"), (N, "FND-AQD-07 • v1.0"), (N, "تمهيد عام."),
+        ("HEADING_2", "FND-AQD-07-E01 • غاية | Purpose"), (N, "مصدر، الآية ١. ﴿نص مشكول﴾"),
+        (N, "المعنى التعليمي: معنى. | Meaning text. <https://example.org/1/1>"),
+        ("HEADING_2", "FND-AQD-07-E02 • رواية | Report"), (N, "راو. كتاب، باب، رقم ٥."), (N, "«متن» وجه الاستفادة. https://example.org/h/5"),
+        ("HEADING_2", "FND-AQD-07-E03 • بلا نص | Empty"),
+        ("HEADING_2", "النصوص والحقوق | Text and permissions"), (N, "ملاحظة حقوق أولى."), (N, "ملاحظة حقوق ثانية."),
+        ("HEADING_2", "الربط داخل مدار الهدى | In-app reading"), (N, "سجل hadeethenc:123، منشور. | Open it. https://example.org/x"),
+        ("HEADING_2", "سجل المصادر | Source register"), (N, "FND-AQD-07-E04 • مذكور في السجل فقط")))
+    add("review log", "review", "FND-AQD-07", doc(
+        ("TITLE", "بطاقة الدرس وسجل المراجعة"), (N, "FND-AQD-07 • v1.0 • ٤ ديسمبر • مسودة"),
+        ("HEADING_2", "بيانات الدرس | Lesson metadata"), (N, "العنوان: عنوان؟"), (N, "English title: Title?"),
+        (N, "التأسيس / Foundation • العقيدة / Creed (AQD) • الوحدة / Unit • الترتيب: ٧ من ١٠ في المسار، و٤٧ من ٨٠ في المستوى. متطلبات سابقة: FND-AQD-06."),
+        (N, "الوصف: وصف."), (N, "Description: Text."), (N, "الهدف المعتمد: هدف. | Goal."),
+        (N, "مؤشرات الفهم: مؤشر. | Indicator."), (N, "المدة: ٥ دقائق."),
+        ("HEADING_2", "مواد الإنتاج | Lesson assets"), (N, "المقال   https://docs.google.com/document/d/AbC_1-x/edit"), (N, "رابط مفقود"),
+        ("HEADING_2", "ملاحظات التسجيل | Recording notes"), (N, "ملاحظة تسجيل."),
+        ("HEADING_2", "سجل المراجعة | Review record"), (N, "ملاحظة مراجع داخلية."), ("HEADING_2", "أخرى"), (N, "سطر حر")))
+    add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
