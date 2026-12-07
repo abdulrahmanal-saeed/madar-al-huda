@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/features/academy/data/academy_user_store.dart';
+import 'package:madar_al_huda/features/academy/domain/academy_review.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  group('review schedule', reviewScheduleTests);
+
   late Directory folder;
   late DatabaseFactory factory;
   late String path;
@@ -101,11 +104,11 @@ void main() {
           cardId: 'FND-AQD-01-F0$i',
           lessonId: 'FND-AQD-01',
           level: 0,
-          dueAt: t0.add(Duration(hours: i)),
+          dueAt: DateTime.utc(2026, 12, 7).add(Duration(days: i)),
         ),
       );
     }
-    final due = await store.dueCards(t0.add(const Duration(hours: 5)));
+    final due = await store.dueCards(DateTime.utc(2026, 12, 12, 9));
     expect(due.map((c) => c.cardId), [
       'FND-AQD-01-F00',
       'FND-AQD-01-F01',
@@ -213,5 +216,109 @@ void main() {
     await store.eraseAll();
     expect(await store.allLessonProgress(), isEmpty);
     expect(await store.achievements(), isEmpty);
+  });
+}
+
+void reviewScheduleTests() {
+  late Directory folder;
+  late AcademyUserStore store;
+  final day = DateTime(2026, 12, 7, 21);
+
+  setUp(() async {
+    folder = await Directory.systemTemp.createTemp('academy-review');
+    sqfliteFfiInit();
+    store = await AcademyUserStore.open(
+      databaseFactoryFfiNoIsolate,
+      '${folder.path}/r.db',
+    );
+  });
+  tearDown(() async {
+    await store.close();
+    await folder.delete(recursive: true);
+  });
+
+  test('academy ladder is 1, 3, 7, 14, 30 days', () {
+    expect(academyReviewIntervals, [1, 3, 7, 14, 30]);
+    var level = 0;
+    final gaps = <int>[];
+    for (var i = 0; i < 6; i++) {
+      final r = academyReviewResult(
+        level: level,
+        lapses: 0,
+        remembered: true,
+        now: day,
+      );
+      gaps.add(r.due.difference(DateTime.utc(2026, 12, 7)).inDays);
+      level = r.level;
+    }
+    expect(gaps, [3, 7, 14, 30, 30, 30]);
+    expect(
+      academyReviewResult(level: 3, lapses: 1, remembered: false, now: day),
+      (level: 0, due: DateTime.utc(2026, 12, 8), lapses: 2),
+    );
+  });
+
+  test(
+    'sync adds new cards tomorrow, keeps progress, drops withdrawn ones',
+    () async {
+      await store.syncLessonCards('FND-AQD-01', [
+        'FND-AQD-01-F01',
+        'FND-AQD-01-F02',
+      ], now: day);
+      expect(
+        (await store.card('FND-AQD-01-F01'))!.dueAt,
+        DateTime.utc(2026, 12, 8),
+      );
+      // Not due today.
+      expect(await store.dueCards(day), isEmpty);
+
+      final next = DateTime(2026, 12, 8, 9);
+      await store.recordReview('FND-AQD-01-F01', remembered: true, now: next);
+      expect((await store.card('FND-AQD-01-F01'))!.level, 1);
+
+      // F02 was withdrawn, F03 is new; F01 keeps its level.
+      await store.syncLessonCards('FND-AQD-01', [
+        'FND-AQD-01-F01',
+        'FND-AQD-01-F03',
+      ], now: next);
+      expect(await store.card('FND-AQD-01-F02'), isNull);
+      expect((await store.card('FND-AQD-01-F01'))!.level, 1);
+      expect((await store.card('FND-AQD-01-F03'))!.level, 0);
+    },
+  );
+
+  test(
+    'a miss resets the card and counts a lapse; unknown cards are ignored',
+    () async {
+      await store.syncLessonCards('FND-AQD-01', ['FND-AQD-01-F01'], now: day);
+      final d1 = DateTime(2026, 12, 8, 9);
+      await store.recordReview('FND-AQD-01-F01', remembered: true, now: d1);
+      final missed = await store.recordReview(
+        'FND-AQD-01-F01',
+        remembered: false,
+        now: DateTime(2026, 12, 11, 9),
+      );
+      expect((missed!.level, missed.lapses), (0, 1));
+      expect(missed.dueAt, DateTime.utc(2026, 12, 12));
+      expect(
+        await store.recordReview('nope', remembered: true, now: d1),
+        isNull,
+      );
+    },
+  );
+
+  test('a daily session is at most five due cards, oldest first', () async {
+    await store.syncLessonCards('FND-AQD-01', [
+      for (var i = 1; i <= 8; i++) 'FND-AQD-01-F0$i',
+    ], now: day);
+    final due = await store.dueCards(
+      DateTime(2026, 12, 8, 8),
+      limit: academyDailyReviewSize,
+    );
+    expect(due, hasLength(5));
+    expect(
+      await store.dueCards(DateTime(2026, 12, 8, 8), limit: 20),
+      hasLength(8),
+    );
   });
 }

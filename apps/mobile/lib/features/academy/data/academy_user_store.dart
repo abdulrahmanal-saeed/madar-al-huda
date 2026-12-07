@@ -13,6 +13,9 @@ import 'dart:io';
 
 import 'package:sqflite/sqflite.dart';
 
+import '../../../core/learning/spaced_review.dart';
+import '../domain/academy_review.dart';
+
 final List<Future<void> Function(DatabaseExecutor)> academyUserMigrations = [
   _v1,
 ];
@@ -482,12 +485,78 @@ class AcademyUserStore {
   }) async {
     final rows = await _db.query(
       'academy_review_cards',
+      // Review dates are whole days: everything due today or earlier.
       where: 'due_at <= ?',
-      whereArgs: [_iso(now)],
+      whereArgs: [_iso(reviewStoredDay(now))],
       orderBy: 'due_at ASC, card_id ASC',
       limit: limit,
     );
     return [for (final row in rows) _card(row)];
+  }
+
+  /// Brings a lesson's cards in line with what is published: new cards start
+  /// at the first step, cards that are no longer published are removed, and
+  /// every card that stays keeps its level and due date.
+  Future<void> syncLessonCards(
+    String lessonId,
+    Iterable<String> cardIds, {
+    DateTime? now,
+  }) async {
+    final wanted = cardIds.toSet();
+    final due = _iso(academyReviewSchedule.dueAfter(0, now ?? DateTime.now()));
+    await _db.transaction((txn) async {
+      final rows = await txn.query(
+        'academy_review_cards',
+        columns: ['card_id'],
+        where: 'lesson_id = ?',
+        whereArgs: [lessonId],
+      );
+      final have = {for (final r in rows) r['card_id']! as String};
+      for (final id in have.difference(wanted)) {
+        await txn.delete(
+          'academy_review_cards',
+          where: 'card_id = ?',
+          whereArgs: [id],
+        );
+      }
+      for (final id in wanted.difference(have)) {
+        await txn.insert('academy_review_cards', {
+          'card_id': id,
+          'lesson_id': lessonId,
+          'level': 0,
+          'due_at': due,
+          'lapses': 0,
+        });
+      }
+    });
+  }
+
+  /// Records a recall (or a miss) and schedules the next review. Returns the
+  /// updated card, or null when it is no longer in the schedule.
+  Future<AcademyReviewCard?> recordReview(
+    String cardId, {
+    required bool remembered,
+    DateTime? now,
+  }) async {
+    final at = now ?? DateTime.now();
+    final current = await card(cardId);
+    if (current == null) return null;
+    final next = academyReviewResult(
+      level: current.level,
+      lapses: current.lapses,
+      remembered: remembered,
+      now: at,
+    );
+    final updated = AcademyReviewCard(
+      cardId: current.cardId,
+      lessonId: current.lessonId,
+      level: next.level,
+      dueAt: next.due,
+      lastReviewedAt: at.toUtc(),
+      lapses: next.lapses,
+    );
+    await saveCard(updated);
+    return updated;
   }
 
   Future<void> removeCardsOfLesson(String lessonId) => _db.delete(
