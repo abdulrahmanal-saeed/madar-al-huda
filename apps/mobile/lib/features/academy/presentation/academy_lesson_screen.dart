@@ -12,6 +12,7 @@ import '../data/academy_data.dart';
 import '../data/academy_reading.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_blocks.dart';
+import '../domain/academy_lesson_state.dart';
 
 /// One published lesson: its blocks in the learner's language, adjustable
 /// text size, a resumable reading position and completion, all kept on this
@@ -31,6 +32,7 @@ class AcademyLessonScreen extends ConsumerStatefulWidget {
 class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
   final _scroll = ScrollController();
   bool _restored = false;
+  bool _openedUpdated = false;
   AcademyUserStore? _store;
   int _revision = 0;
 
@@ -102,6 +104,16 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
     _store = store;
     _revision = lesson.revision;
     final mine = progress?[lesson.id];
+    if (progress != null && !_restored) {
+      // Decided once, when the lesson opens: saving the position below moves
+      // the stored revision up, which must not hide the notice at once.
+      _openedUpdated =
+          mine != null &&
+          academyLessonUpdated((
+            revision: mine.revision,
+            completed: mine.status == AcademyLessonStatus.completed,
+          ), lesson);
+    }
     if (progress != null) _restore(mine?.position ?? 0);
     final done = mine?.status == AcademyLessonStatus.completed;
     final blocks = lessonBlocks(lesson.body, l10n.localeName);
@@ -154,6 +166,14 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (_openedUpdated)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: Chip(
+                          avatar: const Icon(Icons.update, size: 18),
+                          label: Text(l10n.academyLessonUpdated),
+                        ),
+                      ),
                     for (final block in blocks)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),

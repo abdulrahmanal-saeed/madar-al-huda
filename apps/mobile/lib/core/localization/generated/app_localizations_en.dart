@@ -3094,4 +3094,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get academyShareFailed =>
       'Could not share the certificate on this device.';
+
+  @override
+  String get academyLessonUpdated => 'Updated since you read it';
+
+  @override
+  String get academyOfflineTitle => 'Academy offline copy';
+
+  @override
+  String get academyOfflineBody =>
+      'After the first load the published lessons and lesson quizzes are kept on this device. Exams need a connection. Your progress is never removed by this.';
+
+  @override
+  String academyCacheSize(String size) {
+    return 'Saved copy: $size';
+  }
+
+  @override
+  String get academyRefreshNow => 'Refresh now';
+
+  @override
+  String get academyClearCopy => 'Delete saved copy';
+
+  @override
+  String get academyClearConfirm =>
+      'Delete the saved copy of the Academy? Your progress stays. Without a connection the lessons will not open until you reconnect.';
+
+  @override
+  String get academyCopyCleared => 'Saved copy deleted.';
 }

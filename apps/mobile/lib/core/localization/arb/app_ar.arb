@@ -890,5 +890,13 @@
   "academyCertificateLocalNote": "صدرت على هذا الجهاز. هي سجل دراسة ذاتية، وليست إجازة ولا شهادة معتمدة ولا فتوى، ولا يمكن التحقق منها مركزيًا.",
   "academyCancel": "إلغاء",
   "academyShareCertificate": "مشاركة أو حفظ PDF",
-  "academyShareFailed": "تعذّرت مشاركة الشهادة على هذا الجهاز."
+  "academyShareFailed": "تعذّرت مشاركة الشهادة على هذا الجهاز.",
+  "academyLessonUpdated": "تم تحديث الدرس منذ قراءتك له",
+  "academyOfflineTitle": "نسخة الأكاديمية دون اتصال",
+  "academyOfflineBody": "بعد التحميل الأول تُحفظ الدروس المنشورة واختبارات الدروس على هذا الجهاز. أما الامتحانات فتحتاج إلى اتصال. ولا يحذف هذا تقدّمك أبدًا.",
+  "academyCacheSize": "النسخة المحفوظة: {size}",
+  "academyRefreshNow": "تحديث الآن",
+  "academyClearCopy": "حذف النسخة المحفوظة",
+  "academyClearConfirm": "حذف النسخة المحفوظة من الأكاديمية؟ يبقى تقدّمك كما هو. وبدون اتصال لن تُفتح الدروس حتى تتصل من جديد.",
+  "academyCopyCleared": "حُذفت النسخة المحفوظة."
 }

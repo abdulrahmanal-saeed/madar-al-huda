@@ -14,6 +14,7 @@ class PartitionedLibrary {
     this.feedName = 'library',
     this.cachePrefix = 'madar-library',
     this.maxPathDepth = 2,
+    this.onCommitted,
   });
 
   final HostedFeed _feed;
@@ -27,6 +28,11 @@ class PartitionedLibrary {
   /// Longest section path accepted (the library uses two keys, the Academy
   /// `lessons/<level>/<track>`).
   final int maxPathDepth;
+
+  /// Called after a whole snapshot was verified and committed, with the cache
+  /// names of every part it uses, so a caller can drop parts of older
+  /// snapshots. Never called for an incomplete or failed update.
+  final Future<void> Function(Set<String> partCacheNames)? onCommitted;
   static const maxBytes = 16 * 1024 * 1024;
   static const partBytes = 256 * 1024;
   static const _maxParts = 512;
@@ -76,6 +82,7 @@ class PartitionedLibrary {
     final catalog = <String, Object?>{};
     final ids = <String>{};
     final leaves = <List<String>>[];
+    final partNames = <String>{};
     var bytes = 0;
     var count = 0;
     for (final entry in sections) {
@@ -121,12 +128,13 @@ class PartitionedLibrary {
       final buffer = BytesBuilder(copy: false);
       for (var i = 0; i < hashes.length; i++) {
         final hash = hashes[i] as String;
+        partNames.add(_partName(id, i));
         final expected = i == hashes.length - 1
             ? size - i * partBytes
             : partBytes;
         final part = await _feed.load<List<int>?>(
           url: _url('$feedName-part', {'id': id, 'part': '$i', 'hash': hash}),
-          cacheName: '$cachePrefix-part-$id-$i',
+          cacheName: _partName(id, i),
           preferCache: true,
           decode: (value) {
             if (value is! Map<String, Object?> || value['data'] is! String) {
@@ -163,6 +171,13 @@ class PartitionedLibrary {
     if (bytes != raw['bytes']) {
       throw const FormatException('Library size mismatch');
     }
+    try {
+      await onCommitted?.call(partNames);
+    } on Object {
+      // Housekeeping must never fail an update that was verified.
+    }
     return catalog;
   }
+
+  String _partName(String id, int index) => '$cachePrefix-part-$id-$index';
 }

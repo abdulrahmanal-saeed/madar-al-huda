@@ -186,6 +186,25 @@ void main() {
       expect(find.text('Second lesson'), findsOneWidget);
     });
 
+    testWidgets('a lesson revised since it was read says so, once', (
+      tester,
+    ) async {
+      // Read at revision 0; the catalog now publishes revision 1.
+      await tester.runAsync(() async {
+        await store.savePosition('FND-AQD-01', revision: 0, position: 0.1);
+        await store.savePosition('FND-AQD-02', revision: 1, position: 0.1);
+      });
+      await open(tester, location: '/academy/track/FND/AQD');
+      expect(
+        find.text('FND-AQD-01 • Updated since you read it'),
+        findsOneWidget,
+      );
+      expect(find.text('FND-AQD-02'), findsOneWidget);
+      await tester.tap(find.text('First lesson'));
+      await tester.pumpAndSettle();
+      expect(find.text('Updated since you read it'), findsOneWidget);
+    });
+
     testWidgets('a lesson that is not published says so', (tester) async {
       await open(tester, location: '/academy/lesson/FND-AQD-09');
       expect(find.textContaining('not available'), findsOneWidget);

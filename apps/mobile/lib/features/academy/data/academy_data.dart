@@ -15,19 +15,29 @@ import '../../../core/content/hosted_feed.dart';
 import '../../../core/content/managed_library.dart' show libraryFeedUrl;
 import '../../../core/content/partitioned_library.dart';
 import '../domain/academy_models.dart';
+import 'academy_cache.dart';
 import 'academy_exam_service.dart';
 import 'academy_user_store.dart';
 
 /// Reads the Academy's published sections through the partitioned protocol,
 /// every part verified by SHA-256 before anything is shown.
-PartitionedLibrary academyFeedFor(HostedFeed feed, {Uri? url}) =>
-    PartitionedLibrary(
-      feed,
-      url ?? libraryFeedUrl,
-      feedName: 'academy',
-      cachePrefix: 'madar-academy',
-      maxPathDepth: 3,
-    );
+PartitionedLibrary academyFeedFor(
+  HostedFeed feed, {
+  Uri? url,
+  AcademyCache? cache,
+}) => PartitionedLibrary(
+  feed,
+  url ?? libraryFeedUrl,
+  feedName: 'academy',
+  cachePrefix: 'madar-academy',
+  maxPathDepth: 3,
+  // Parts of older snapshots are dropped once a new one is complete.
+  onCommitted: cache == null
+      ? null
+      : (names) async {
+          await cache.pruneParts(names);
+        },
+);
 
 /// The published Academy. Not requested at all while the dashboard switch is
 /// off; empty when nothing is published or the server cannot be reached and
@@ -39,10 +49,26 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
     return AcademyCatalog.empty;
   }
   final feed = ref.watch(hostedFeedProvider);
-  return academyFeedFor(feed).load<AcademyCatalog>(
-    decode: AcademyCatalog.fromFeed,
-    fallback: () async => AcademyCatalog.empty,
-  );
+  final catalog =
+      await academyFeedFor(
+        feed,
+        cache: ref.read(academyCacheProvider),
+      ).load<AcademyCatalog>(
+        decode: AcademyCatalog.fromFeed,
+        fallback: () async => AcademyCatalog.empty,
+      );
+  // Lessons that were withdrawn stop being reviewed; their progress stays so
+  // a republished lesson resumes. An empty catalog may only mean "offline and
+  // nothing saved", so it never removes anything.
+  if (!catalog.isEmpty) {
+    try {
+      final store = await ref.read(academyUserStoreProvider.future);
+      await store?.removeCardsOutside(catalog.lessons.keys.toSet());
+    } on Object {
+      // Housekeeping only.
+    }
+  }
+  return catalog;
 });
 
 final academyExamServiceProvider = Provider<AcademyExamService>((ref) {

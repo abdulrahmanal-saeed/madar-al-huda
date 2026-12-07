@@ -2294,5 +2294,21 @@
   "academyShareCertificate": "Share or save PDF",
   "@academyShareCertificate": {"description": "Button on an issued certificate."},
   "academyShareFailed": "Could not share the certificate on this device.",
-  "@academyShareFailed": {"description": "Share sheet unavailable."}
+  "@academyShareFailed": {"description": "Share sheet unavailable."},
+  "academyLessonUpdated": "Updated since you read it",
+  "@academyLessonUpdated": {"description": "Badge on a lesson that was revised."},
+  "academyOfflineTitle": "Academy offline copy",
+  "@academyOfflineTitle": {"description": "Download center card title."},
+  "academyOfflineBody": "After the first load the published lessons and lesson quizzes are kept on this device. Exams need a connection. Your progress is never removed by this.",
+  "@academyOfflineBody": {"description": "Download center card text."},
+  "academyCacheSize": "Saved copy: {size}",
+  "@academyCacheSize": {"description": "Size of the saved copy.", "placeholders": {"size": {"type": "String"}}},
+  "academyRefreshNow": "Refresh now",
+  "@academyRefreshNow": {"description": "Reload the published Academy."},
+  "academyClearCopy": "Delete saved copy",
+  "@academyClearCopy": {"description": "Remove the saved Academy copy."},
+  "academyClearConfirm": "Delete the saved copy of the Academy? Your progress stays. Without a connection the lessons will not open until you reconnect.",
+  "@academyClearConfirm": {"description": "Confirm text."},
+  "academyCopyCleared": "Saved copy deleted.",
+  "@academyCopyCleared": {"description": "Confirmation after delete."}
 }

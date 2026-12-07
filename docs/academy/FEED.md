@@ -27,6 +27,10 @@ Code: `hosting/admin/academy-feed.php`, routed in `hosting/admin/index.php`. Not
 - An attempt must contain exactly `questionCount` distinct pool questions, each pinned to a revision that was published. Corrections therefore never regrade an attempt the learner already saw.
 - Stateless self-assessment: there is no account, no stored attempt and no proctoring. The result is kept on the device (certificates are local and say so).
 
+## Offline and media
+
+The feed is cached on disk by `HostedFeed`/`PartitionedLibrary`; after a fully verified snapshot, part files the manifest no longer references are removed. Lesson media is not in the feed yet. When ACA-16 publishes media metadata, files will be fetched through `LearningFiles` (`learning-media-v1`, size-checked, `.part` files) and listed in the download center.
+
 ## Not done
 
 Rate limiting of the public exam endpoints beyond the body cap; the placement test (disabled until an approved bank exists); the Flutter client (ACA-10..12).

@@ -559,6 +559,28 @@ class AcademyUserStore {
     return updated;
   }
 
+  /// Removes review cards of lessons that are no longer published. Progress,
+  /// attempts and certificates are kept: a republished lesson resumes.
+  Future<int> removeCardsOutside(Set<String> publishedLessonIds) async {
+    final rows = await _db.query(
+      'academy_review_cards',
+      columns: ['lesson_id'],
+      distinct: true,
+    );
+    var removed = 0;
+    for (final row in rows) {
+      final id = row['lesson_id']! as String;
+      if (!publishedLessonIds.contains(id)) {
+        removed += await _db.delete(
+          'academy_review_cards',
+          where: 'lesson_id = ?',
+          whereArgs: [id],
+        );
+      }
+    }
+    return removed;
+  }
+
   Future<void> removeCardsOfLesson(String lessonId) => _db.delete(
     'academy_review_cards',
     where: 'lesson_id = ?',

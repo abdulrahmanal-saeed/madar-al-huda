@@ -3073,4 +3073,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyShareFailed => 'تعذّرت مشاركة الشهادة على هذا الجهاز.';
+
+  @override
+  String get academyLessonUpdated => 'تم تحديث الدرس منذ قراءتك له';
+
+  @override
+  String get academyOfflineTitle => 'نسخة الأكاديمية دون اتصال';
+
+  @override
+  String get academyOfflineBody =>
+      'بعد التحميل الأول تُحفظ الدروس المنشورة واختبارات الدروس على هذا الجهاز. أما الامتحانات فتحتاج إلى اتصال. ولا يحذف هذا تقدّمك أبدًا.';
+
+  @override
+  String academyCacheSize(String size) {
+    return 'النسخة المحفوظة: $size';
+  }
+
+  @override
+  String get academyRefreshNow => 'تحديث الآن';
+
+  @override
+  String get academyClearCopy => 'حذف النسخة المحفوظة';
+
+  @override
+  String get academyClearConfirm =>
+      'حذف النسخة المحفوظة من الأكاديمية؟ يبقى تقدّمك كما هو. وبدون اتصال لن تُفتح الدروس حتى تتصل من جديد.';
+
+  @override
+  String get academyCopyCleared => 'حُذفت النسخة المحفوظة.';
 }

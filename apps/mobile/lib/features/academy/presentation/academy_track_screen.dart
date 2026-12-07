@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
 import '../data/academy_data.dart';
 import '../data/academy_user_store.dart';
+import '../domain/academy_lesson_state.dart';
+import '../domain/academy_models.dart';
 import 'academy_labels.dart';
 import 'academy_widgets.dart';
 
@@ -17,6 +20,24 @@ class AcademyTrackScreen extends ConsumerWidget {
   });
   final String level;
   final String track;
+
+  static String _subtitle(
+    AppLocalizations l10n,
+    AcademyCatalog catalog,
+    Map<String, AcademyLessonProgress> progress,
+    String id,
+  ) {
+    final lesson = catalog.lessons[id];
+    final mark = progress[id];
+    final updated =
+        lesson != null &&
+        academyLessonUpdated((
+          revision: mark?.revision ?? lesson.revision,
+          completed: mark?.status == AcademyLessonStatus.completed,
+        ), lesson) &&
+        mark != null;
+    return updated ? '$id • ${l10n.academyLessonUpdated}' : id;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,7 +56,7 @@ class AcademyTrackScreen extends ConsumerWidget {
                 title:
                     catalog.lessons[id]?.title?.forLanguage(l10n.localeName) ??
                     id,
-                subtitle: id,
+                subtitle: _subtitle(l10n, catalog, progress, id),
                 done: progress[id]?.status == AcademyLessonStatus.completed,
                 route: AppRoutes.academyLesson(id),
               ),

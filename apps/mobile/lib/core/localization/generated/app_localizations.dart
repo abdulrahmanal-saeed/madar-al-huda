@@ -5377,6 +5377,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not share the certificate on this device.'**
   String get academyShareFailed;
+
+  /// Badge on a lesson that was revised.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated since you read it'**
+  String get academyLessonUpdated;
+
+  /// Download center card title.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy offline copy'**
+  String get academyOfflineTitle;
+
+  /// Download center card text.
+  ///
+  /// In en, this message translates to:
+  /// **'After the first load the published lessons and lesson quizzes are kept on this device. Exams need a connection. Your progress is never removed by this.'**
+  String get academyOfflineBody;
+
+  /// Size of the saved copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copy: {size}'**
+  String academyCacheSize(String size);
+
+  /// Reload the published Academy.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh now'**
+  String get academyRefreshNow;
+
+  /// Remove the saved Academy copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete saved copy'**
+  String get academyClearCopy;
+
+  /// Confirm text.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the saved copy of the Academy? Your progress stays. Without a connection the lessons will not open until you reconnect.'**
+  String get academyClearConfirm;
+
+  /// Confirmation after delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copy deleted.'**
+  String get academyCopyCleared;
 }
 
 class _AppLocalizationsDelegate
