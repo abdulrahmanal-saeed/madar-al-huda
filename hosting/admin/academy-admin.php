@@ -78,6 +78,13 @@ function academyAdminPublish(PDO $db, array $user): string
 {
     academyMigrate($db);
     if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد النشر بوضع علامة في خانة التأكيد.');
+    academyAssertHuman($user, ACADEMY_PUBLISH_ROLES);
+    if (isset($_POST['selected_lessons'])) {
+        if (!is_array($_POST['selected_lessons'])) throw new InvalidArgumentException('اختيار الدروس غير صالح.');
+        $out = academyPublishLessons($db, $user, $_POST['selected_lessons']);
+        return 'تم نشر ' . $out['lessons'] . ' درسًا وملحقاتها (' . $out['records'] . ' سجلًا).';
+    }
+    if (academyPost('kind') === 'lesson') throw new InvalidArgumentException('اختر الدرس من قائمة النشر الحالية وأعد المحاولة.');
     $revision = filter_var(academyPost('revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($revision === false) throw new InvalidArgumentException('رقم النسخة غير صالح.');
     $out = academyPublish($db, $user, academyPost('kind'), academyPost('id'), $revision);
@@ -89,7 +96,7 @@ function academyAdminWithdraw(PDO $db, array $user): string
     academyMigrate($db);
     if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد السحب بوضع علامة في خانة التأكيد.');
     $out = academyWithdraw($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
-    return 'سُحب ' . $out['id'] . ' من النشر. تحتاج إعادة نشره إلى مراجعة جديدة.';
+    return 'سُحب ' . $out['id'] . ' من النشر. يمكنك نشره مرة أخرى عند اختيارك.';
 }
 
 /** The staging folder the owner fills by FTP or the file manager: private, next to the other admin storage. */
@@ -136,7 +143,6 @@ function academyAdminChange(PDO $db, array $user, string $action): string
     try {
         return match ($action) {
             'academy_import_commit' => academyAdminImportCommit($db, $user),
-            'academy_review' => academyAdminReview($db, $user),
             'academy_media_scan' => academyAdminMediaScan($db, $user),
             'academy_media_dismiss' => (static function () use ($db): string {
                 academyMediaDismissUnmatched($db, (int) academyPost('id'));
@@ -172,8 +178,8 @@ function academyAdminChange(PDO $db, array $user, string $action): string
 
 function academyStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'source_verified' => 'المصادر مُتحقَّق منها', 'scholarly_reviewed' => 'روجع شرعيًا', 'language_reviewed' => 'روجع لغويًا',
-        'approved' => 'معتمد', 'published' => 'منشور', 'withdrawn' => 'مسحوب'][$status] ?? $status;
+    return ['draft' => 'مسودة', 'source_verified' => 'مسودة', 'scholarly_reviewed' => 'مسودة', 'language_reviewed' => 'مسودة',
+        'approved' => 'مسودة', 'published' => 'منشور', 'withdrawn' => 'مسحوب'][$status] ?? $status;
 }
 
 function academyRoleLabel(string $role): string
