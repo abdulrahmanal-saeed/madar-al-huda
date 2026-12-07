@@ -330,10 +330,10 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
             $k['repeatedOptions'][$oid] = academyExamBi($body); unset($k); continue;
         }
         if (preg_match('/^Answer key:\s*(O\d{2})\s*\(عرض الطالب\s+([A-D])\)/u', $text, $ak) === 1) {
-            $k['answerId'] = $ak[1]; $k['answer'] = strtolower($ak[2]); unset($k); continue;
+            $k['answerId'] = $ak[1]; $k['answer'] = strtolower($ak[2]); $k['useMappedIds'] = true; unset($k); continue;
         }
         if (preg_match('/^correct_option_id\s*=\s*([A-Za-z0-9_-]+)\s*\|\s*display_key\s*=\s*([A-Da-d])\b/u', $text, $ak) === 1) {
-            $k['answerId'] = $ak[1]; $k['answer'] = strtolower($ak[2]); unset($k); continue;
+            $k['answerId'] = $ak[1]; $k['answer'] = strtolower($ak[2]); $k['useMappedIds'] = true; unset($k); continue;
         }
         if (preg_match('/^(?:exam_key|answer_key)\s*=\s*(O\d{2}|[A-Da-d])\b/u', $text, $ak) === 1 && !str_contains($text, 'display_key')) {
             $k['answer'] = str_starts_with($ak[1], 'O') ? $ak[1] : strtolower($ak[1]);
@@ -420,7 +420,7 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
             if ($k[$field]['en'] === '' && $bi['ar'] === '') { $k[$field]['en'] = $bi['en']; unset($k); continue; }
         }
         // A numbered learner paper must be cross-checked against the repeated bank prompt.
-        if (!isset($k['repeatedPrompt'], $k['answer']) && empty($k['repeatedOptions'])) {
+        if (!isset($k['repeatedPrompt']) && !isset($k['answer']) && empty($k['repeatedOptions'])) {
             $candidate = academyExamBi($text);
             if ($candidate['ar'] !== '' && $candidate['en'] !== '') $k['repeatedPrompt'] = $candidate;
         }
@@ -453,6 +453,8 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         if ($answer === null || !isset($q['options'][$answer])) { $problems[] = "{$id}: the key names an option the question does not have"; continue; }
         $declaredStable = !empty($keyFacts['stableOptions']);
         $stable = isset($k['answerId']) && ($declaredStable || !empty($k['optionIds']));
+        // Existing letter-based forms retain their public option IDs; newly explicit stable-id forms use their declared IDs.
+        $useMapped = $stable && ($declaredStable || !empty($k['useMappedIds']));
         if ($declaredStable && !$stable) $problems[] = "{$id}: missing declared stable answer identifier";
         if ($declaredStable && $stable) {
             foreach ($q['options'] as $oid => $_) {
@@ -486,10 +488,10 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         if ($q['held'] !== !empty($k['held']) && isset($k['header'])) $problems[] = "{$id}: held in one document but not in the other";
         if ($isHeld) $held[] = $id;
         $options = [];
-        foreach ($q['options'] as $oid => $o) $options[] = ['id' => $stable ? ($k['optionIds'][$oid] ?? $oid) : (string) $oid, 'text' => $o];
+        foreach ($q['options'] as $oid => $o) $options[] = ['id' => $useMapped ? ($k['optionIds'][$oid] ?? $oid) : (string) $oid, 'text' => $o];
         $questions[] = array_filter(['id' => $id, 'lessonId' => $k['lessonId'] ?? null, 'originalId' => $k['originalId'] ?? null,
             'held' => $isHeld ?: null, 'skill' => $k['skill'] ?? null, 'prompt' => $q['prompt'], 'options' => $options], static fn(mixed $v): bool => $v !== null);
-        $keyed[$id] = array_filter(['answer' => $stable ? $k['answerId'] : $answer, 'displayAnswer' => $stable ? $answer : null, 'answerId' => $k['answerId'] ?? null, 'answerText' => $k['answerText'] ?? null,
+        $keyed[$id] = array_filter(['answer' => $useMapped ? $k['answerId'] : $answer, 'displayAnswer' => $useMapped ? $answer : null, 'answerId' => $k['answerId'] ?? null, 'answerText' => $k['answerText'] ?? null,
             'explanation' => $k['explanation'] ?? null, 'incorrect' => $k['incorrect'] ?? null, 'evidence' => $k['evidence'] ?? null,
             'links' => $k['links'] ?? null, 'sourceHeader' => !empty($k['strictAnswerText']) ? ($k['header'] ?? null) : null,
             'reviewNote' => $k['reviewNote'] ?? null, 'sourceMetadata' => $k['sourceMetadata'] ?? null,
