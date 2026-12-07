@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 6;
+const ACADEMY_SCHEMA_VERSION = 7;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -134,6 +134,31 @@ const ACADEMY_MIGRATIONS = [
     6 => [
         // Per-visitor request counts for the public exam endpoints. The visitor is stored only as a salted hash and rows expire.
         "CREATE TABLE academy_rate_limits(bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)",
+    ],
+    7 => [
+        // Path-aware classification (why a file got its part) and parsed media names (language, kind, variant, version).
+        "ALTER TABLE academy_drive_files ADD COLUMN reason TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE academy_drive_files ADD COLUMN media_lang TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE academy_drive_files ADD COLUMN media_type TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE academy_drive_files ADD COLUMN media_variant TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE academy_drive_files ADD COLUMN media_version INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE academy_drive_files ADD COLUMN extract_error TEXT NOT NULL DEFAULT ''",
+        // Every media file of a lesson, kept side by side. One per (lesson, lang, type) may be active; none is chosen
+        // automatically unless it is the only candidate. The original Drive name is kept as it was.
+        "CREATE TABLE academy_media_variants(
+            media_id TEXT PRIMARY KEY, lesson_id TEXT NOT NULL, lang TEXT NOT NULL, type TEXT NOT NULL, variant TEXT NOT NULL,
+            version INTEGER NOT NULL, ext TEXT NOT NULL, original_name TEXT NOT NULL, drive_file_id TEXT NOT NULL DEFAULT '',
+            path TEXT NOT NULL DEFAULT '', drive_modified TEXT NOT NULL DEFAULT '', sha256 TEXT NOT NULL DEFAULT '', mime TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL DEFAULT 0,
+            duration_seconds INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'discovered', is_active INTEGER NOT NULL DEFAULT 0,
+            selected_by TEXT NOT NULL DEFAULT '', selected_at INTEGER, error TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+        "CREATE INDEX academy_media_variants_slot ON academy_media_variants(lesson_id, lang, type)",
+        "CREATE UNIQUE INDEX academy_media_variants_active ON academy_media_variants(lesson_id, lang, type) WHERE is_active = 1",
+        "CREATE TABLE academy_media_variant_log(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, media_id TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE TRIGGER academy_media_variant_log_no_update BEFORE UPDATE ON academy_media_variant_log BEGIN SELECT RAISE(ABORT, 'media log is append-only'); END",
+        "CREATE TRIGGER academy_media_variant_log_no_delete BEFORE DELETE ON academy_media_variant_log BEGIN SELECT RAISE(ABORT, 'media log is append-only'); END",
     ],
 ];
 

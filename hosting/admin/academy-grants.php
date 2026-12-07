@@ -152,13 +152,16 @@ function academyGrantAuthoriseMedia(PDO $db, string $grantId, int $keyId, array 
     if ((int) $g['expires_at'] <= time()) $refuse('it expired');
     if ($g['key_id'] !== null && (int) $g['key_id'] !== $keyId) $refuse('it belongs to another key');
     if (!(int) $g['allow_media']) $refuse('it does not allow media');
-    $items = array_filter($dryReport['items'], static fn (array $i): bool => $i['outcome'] === 'attached');
-    if ($items === []) $refuse('nothing to import');
+    $items = array_filter($dryReport['items'], static fn (array $i): bool => in_array($i['outcome'], ['attached', 'imported', 'inProgress'], true));
+    if ($items === []) {
+        academyGrantLog($db, $grantId, 'used', $actor, 'media: nothing to download');
+        return $g;
+    }
     $levels = json_decode((string) $g['levels'], true);
     $folders = json_decode((string) $g['folders'], true);
     $lessons = [];
     foreach ($items as $i) {
-        $lesson = (string) preg_replace('/-(AR|EN)\.(mp3|mp4)$/', '', (string) $i['slot']);
+        $lesson = isset($i['mediaId']) ? explode('.', (string) $i['mediaId'])[0] : (string) preg_replace('/-(AR|EN)\.(mp3|mp4)$/', '', (string) $i['slot']);
         $lessons[$lesson] = true;
         if (!in_array(explode('-', $lesson)[0], $levels, true)) $refuse("{$lesson} is outside the allowed levels");
         $root = $db->prepare('SELECT root_id FROM academy_drive_files WHERE file_id = ?');

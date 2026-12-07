@@ -63,6 +63,12 @@ interface AcademyDriveClient
     public function exportDocument(string $fileId): array;
     /** Streams a binary file to $path; returns the byte count. Refuses to exceed $maxBytes. */
     public function downloadTo(string $fileId, string $path, int $maxBytes): int;
+
+    /**
+     * Appends bytes [$offset, $offset + $length) of a file to $path (a partial download), so a large file arrives over
+     * several calls and a broken connection resumes where it stopped. Returns the number of bytes appended (0 at the end).
+     */
+    public function downloadRange(string $fileId, string $path, int $offset, int $length): int;
 }
 
 /** Calls $work, retrying transient failures with exponential backoff (and jitter). */
@@ -175,6 +181,36 @@ final class AcademyGoogleDrive implements AcademyDriveClient
         return $size;
     }
 
+    public function downloadRange(string $fileId, string $path, int $offset, int $length): int
+    {
+        if (!academyDriveId($fileId)) throw new InvalidArgumentException('invalid file id');
+        if ($offset < 0 || $length < 1) throw new InvalidArgumentException('invalid range');
+        $url = 'https://www.googleapis.com/drive/v3/files/' . rawurlencode($fileId) . '?alt=media&supportsAllDrives=true';
+        $chunk = $path . '.chunk';
+        try {
+            $status = academyDriveRetry(function () use ($url, $offset, $length, $chunk): int {
+                [$status] = ($this->http)('GET', $url, ['Authorization: Bearer ' . $this->accessToken(), 'Range: bytes=' . $offset . '-' . ($offset + $length - 1)], null, $chunk);
+                if ($status === 429 || $status >= 500 || $status === 0) throw new AcademyDriveTransient("HTTP {$status}");
+                if ($status === 401) { $this->token = null; throw new AcademyDriveTransient('HTTP 401'); }
+                return $status;
+            }, $this->sleep);
+            if ($status === 416) return 0; // past the end: the file is complete
+            if ($status >= 400) throw new RuntimeException("Drive refused the request (HTTP {$status})");
+            // A server that ignores Range answers 200 with the whole file: only usable from the start.
+            if ($status === 200 && $offset > 0) throw new RuntimeException('Drive ignored the byte range; the download restarts from the beginning');
+            $got = (int) @filesize($chunk);
+            $in = fopen($chunk, 'rb');
+            $out = fopen($path, 'ab');
+            if ($in === false || $out === false) throw new RuntimeException('partial download could not be written');
+            stream_copy_to_stream($in, $out);
+            fclose($in);
+            fclose($out);
+            return $got;
+        } finally {
+            @unlink($chunk);
+        }
+    }
+
     /** Default transport. A sink path streams the body to disk instead of memory. @return array{0:int,1:string} */
     public static function curl(string $method, string $url, array $headers, ?string $body, ?string $sink): array
     {
@@ -235,26 +271,199 @@ final class AcademyFakeDrive implements AcademyDriveClient
         file_put_contents($path, $this->blobs[$fileId]);
         return strlen($this->blobs[$fileId]);
     }
+
+    public function downloadRange(string $fileId, string $path, int $offset, int $length): int
+    {
+        $this->calls++;
+        $this->maybeFail("blob:{$fileId}");
+        if (!isset($this->blobs[$fileId])) throw new RuntimeException('Drive refused the request (HTTP 404)');
+        $part = substr($this->blobs[$fileId], $offset, $length);
+        if ($part === '') return 0;
+        file_put_contents($path, $part, FILE_APPEND);
+        return strlen($part);
+    }
 }
 
-/** (lesson id, part) from a Drive file name. Parts: article_ar/en, script_ar/en, activity, quiz, flashcards, evidence, review, media, group_source, other. */
-function academyDriveClassify(string $name, string $mime): array
+const ACADEMY_TRACK_RE = 'AQD|PUR|SAL|FST|ZAK|HAD|HAJ|ETH|QUR|USL';
+
+/**
+ * The first lesson id in a text, or null. Unlike \b, the bounds treat "_" and spaces alike, so
+ * "FND-AQD-01_AR.mp3", "FND-AQD-01-AR.mp3", "fnd-aqd-01 AR" and "FND-AQD-01 — title" all give FND-AQD-01.
+ * A longer number ("FND-AQD-012") is not a lesson id.
+ */
+function academyDriveLessonId(string $text): ?string
 {
-    $lesson = preg_match('/\b((?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAD|HAJ|ETH|QUR|USL)-\d{2})\b/u', $name, $m) === 1 ? $m[1] : null;
-    if (preg_match('/\.(mp3|mp4|png|jpe?g|webp|pdf)$/i', $name) === 1) return [$lesson, 'media'];
+    return preg_match('/(?<![A-Za-z0-9])((?:FND|INT|ADV)-(?:' . ACADEMY_TRACK_RE . ')-\d{2})(?!\d)/iu', $text, $m) === 1 ? strtoupper($m[1]) : null;
+}
+
+/** Part named by one folder (or file-name fragment) such as "01 - Lesson AR", "09 - Media Production", "Voiceover-AR". */
+function academyDrivePartFromLabel(string $label): ?string
+{
+    $n = mb_strtolower(trim($label));
+    // A lesson id and a leading number ("01 - ", "INT-AQD-01 - 05 - ") are not part of the label.
+    $n = (string) preg_replace('/(?<![a-z0-9])(?:fnd|int|adv)-[a-z]{3}-\d{2}(?!\d)/u', ' ', $n);
+    $n = (string) preg_replace('/\bv\d+(?:\.\d+)*\b/u', ' ', $n);
+    $n = trim((string) preg_replace('/[\s\-–—_.|•:]+/u', ' ', $n));
+    $n = trim((string) preg_replace('/^(?:\d{1,2}\s+)+/u', '', $n));
+    $rules = [
+        // Order matters: "review cards" is flashcards, "voiceover ar" is a script, "بطاقات المراجعة" before "المراجعة".
+        'flashcards' => '/^(?:flash ?cards?|review cards?)\b|بطاقات المراجعة|^بطاقات/u',
+        'script_ar' => '/^voice ?over ar\b|^recording (?:script )?ar\b|نص التسجيل العربي|^التسجيل العربي/u',
+        'script_en' => '/^voice ?over en\b|^recording (?:script )?en\b|english recording script|^recording script\b/u',
+        'article_ar' => '/^lesson ar\b|^article ar\b|المقال العربي/u',
+        'article_en' => '/^lesson en\b|^article en\b|english article/u',
+        'activity' => '/^activit(?:y|ies)\b|نشاط|أنشطة/u',
+        'quiz' => '/^quiz\b|^quizzes\b|اختبار/u',
+        'evidence' => '/^evidence\b|^sources?\b|الأدلة/u',
+        'visual' => '/^visuals?\b|^media production\b|^diagrams?\b|^images?\b|الخريطة التعليمية|النص البديل|المخطط|الصور/u',
+        'review' => '/^review\b|^lesson card\b|بطاقة الدرس|سجل المراجعة|^المراجعة/u',
+    ];
+    foreach ($rules as $part => $re) {
+        if (preg_match($re, $n) === 1) return $part;
+    }
+    return null;
+}
+
+/** Language named in a media file name or its folder: "_AR", "-EN", " ar ", "Voiceover AR". */
+function academyDriveLangFromText(string $text): ?string
+{
+    return preg_match('/(?<![A-Za-z])(AR|EN)(?![A-Za-z])/i', $text, $m) === 1 ? strtoupper($m[1]) : null;
+}
+
+/**
+ * Parsed media name: language, type, variant and version. The original name is kept elsewhere; this is only
+ * the reading of it. "FND-AQD-01_AR_illustrated_v2.mp4" -> AR, video, illustrated, 2.
+ *
+ * @return array{lang: ?string, type: string, variant: string, version: int, ext: string}|null
+ */
+function academyMediaParseName(string $name, string $folderPath = ''): ?array
+{
+    if (preg_match('/\.([A-Za-z0-9]{2,5})$/', $name, $m) !== 1) return null;
+    $ext = strtolower($m[1]);
+    $type = match ($ext) {
+        'mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus' => 'audio',
+        'mp4', 'm4v', 'mov', 'webm' => 'video',
+        'srt', 'vtt' => 'subtitle',
+        'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg' => 'image',
+        'pdf' => 'pdf',
+        default => null,
+    };
+    if ($type === null) return null;
+    $stem = substr($name, 0, -strlen($ext) - 1);
+    $rest = $stem;
+    $id = academyDriveLessonId($stem);
+    if ($id !== null) $rest = (string) preg_replace('/(?<![A-Za-z0-9])' . preg_quote($id, '/') . '(?!\d)/i', ' ', $stem);
+    $lang = academyDriveLangFromText($rest);
+    if ($lang === null && $folderPath !== '') {
+        foreach (array_reverse(explode('/', $folderPath)) as $segment) {
+            if (preg_match('/voice ?over|recording|lesson|audio|video|subtitles?/i', $segment) === 1 && ($lang = academyDriveLangFromText($segment)) !== null) break;
+        }
+    }
+    $version = preg_match('/(?<![A-Za-z0-9])v(\d{1,3})(?!\d)/i', $rest, $vm) === 1 ? (int) $vm[1] : 1;
+    $variant = 'plain';
+    $clean = mb_strtolower(trim((string) preg_replace('/[\s_\-.]+/u', ' ', (string) preg_replace('/(?<![A-Za-z])(?:AR|EN|v\d{1,3})(?![A-Za-z0-9])/i', ' ', $rest))));
+    if ($clean !== '') $variant = (string) preg_replace('/[^a-z0-9]+/', '-', $clean) ?: 'plain';
+    if ($type === 'image' || $type === 'pdf') $variant = $clean === '' ? 'image' : $variant;
+    return ['lang' => $lang, 'type' => $type, 'variant' => trim($variant, '-') ?: 'plain', 'version' => max(1, $version), 'ext' => $ext];
+}
+
+/**
+ * Classifies one Drive file from its name, its MIME type and the folders above it (path relative to the scanned root).
+ * Parts: article_ar, article_en, script_ar, script_en, activity, quiz, flashcards, evidence, review, visual (a document of
+ * diagrams and alt text), media (audio/video), subtitle, image, pdf, group_source, other.
+ *
+ * Rules, in order: a known media/subtitle/image extension decides by itself; otherwise a part folder ("06 - Quiz") decides;
+ * otherwise the file name. The lesson comes from the file name, else from the nearest folder that carries an id.
+ * Renaming files in Drive is never needed. The reason says which rule applied, so a file in "other" can be explained.
+ *
+ * @return array{0: ?string, 1: string, 2: string, 3: ?array}
+ */
+function academyDriveClassify(string $name, string $mime, string $path = ''): array
+{
+    $folders = $path === '' ? [] : array_slice(explode('/', $path), 0, -1);
+    $lesson = academyDriveLessonId($name);
+    $lessonFrom = 'name';
+    if ($lesson === null) {
+        foreach (array_reverse($folders) as $segment) {
+            if (($lesson = academyDriveLessonId($segment)) !== null) { $lessonFrom = 'folder'; break; }
+        }
+    }
     $n = mb_strtolower($name);
-    if (str_starts_with($name, 'REL-ACADEMY-EVIDENCE') || str_contains($n, 'json source')) return [null, 'group_source'];
-    $part = 'other';
-    if (preg_match('/voiceover[\s-]*ar|نص التسجيل العربي/u', $n)) $part = 'script_ar';
-    elseif (preg_match('/voiceover[\s-]*en|recording script/u', $n)) $part = 'script_en';
-    elseif (preg_match('/lesson[\s-]*ar|المقال العربي/u', $n)) $part = 'article_ar';
-    elseif (preg_match('/lesson[\s-]*en|english article/u', $n)) $part = 'article_en';
-    elseif (str_contains($n, 'activity') || str_contains($n, 'نشاط')) $part = 'activity';
-    elseif (str_contains($n, 'quiz') || str_contains($n, 'اختبار')) $part = 'quiz';
-    elseif (str_contains($n, 'flashcard') || str_contains($n, 'بطاقات')) $part = 'flashcards';
-    elseif (str_contains($n, 'evidence') || str_contains($n, 'الأدلة')) $part = 'evidence';
-    elseif (str_contains($n, 'review') && $mime === ACADEMY_DRIVE_DOC_MIME) $part = 'review';
-    return [$lesson, $part];
+    if (str_starts_with($name, 'REL-ACADEMY-EVIDENCE') || str_contains($n, 'json source')) return [null, 'group_source', 'shared evidence source (not one lesson)', null];
+
+    $media = academyMediaParseName($name, implode('/', $folders));
+    if ($media === null && preg_match('#^(audio|video|image)/#', $mime, $mm) === 1) {
+        // No usable extension, but Drive says what it is.
+        $media = ['lang' => academyDriveLangFromText((string) preg_replace('/(?:FND|INT|ADV)-[A-Z]{3}-\d{2}/i', ' ', $name)), 'type' => $mm[1], 'variant' => 'plain', 'version' => 1, 'ext' => ''];
+    }
+    $noLesson = $lesson === null ? '; no lesson id in the file name or its folders' : '';
+    if ($media !== null) {
+        $part = match ($media['type']) { 'audio', 'video' => 'media', 'subtitle' => 'subtitle', 'image' => 'image', default => 'pdf' };
+        $lang = $media['lang'] === null && in_array($media['type'], ['audio', 'video', 'subtitle'], true) ? '; language not found (add _AR or _EN)' : '';
+        return [$lesson, $part, "{$media['type']} by extension, lesson from {$lessonFrom}{$noLesson}{$lang}", $media];
+    }
+
+    $isDoc = $mime === ACADEMY_DRIVE_DOC_MIME;
+    $folderPart = null;
+    $folderName = '';
+    foreach (array_reverse($folders) as $segment) {
+        if (($folderPart = academyDrivePartFromLabel($segment)) !== null) { $folderName = $segment; break; }
+    }
+    $namePart = academyDrivePartFromLabel($name);
+    if (!$isDoc) {
+        $why = $mime === '' ? 'unknown type' : "not a Google Doc ({$mime})";
+        return [$lesson, 'other', "{$why}; only Google Docs are read{$noLesson}", null];
+    }
+    if ($folderPart !== null) return [$lesson, $folderPart, "folder \"{$folderName}\"{$noLesson}", null];
+    if ($namePart !== null) return [$lesson, $namePart, "file name{$noLesson}", null];
+    // Older names put the part word anywhere in the title.
+    $legacy = null;
+    if (preg_match('/voiceover[\s-]*ar|نص التسجيل العربي/u', $n)) $legacy = 'script_ar';
+    elseif (preg_match('/voiceover[\s-]*en|recording script/u', $n)) $legacy = 'script_en';
+    elseif (preg_match('/lesson[\s-]*ar|المقال العربي/u', $n)) $legacy = 'article_ar';
+    elseif (preg_match('/lesson[\s-]*en|english article/u', $n)) $legacy = 'article_en';
+    elseif (str_contains($n, 'activit') || str_contains($n, 'نشاط')) $legacy = 'activity';
+    elseif (str_contains($n, 'quiz') || str_contains($n, 'اختبار')) $legacy = 'quiz';
+    elseif (str_contains($n, 'flashcard') || str_contains($n, 'بطاقات')) $legacy = 'flashcards';
+    elseif (str_contains($n, 'evidence') || str_contains($n, 'الأدلة')) $legacy = 'evidence';
+    elseif (str_contains($n, 'review') || str_contains($n, 'سجل المراجعة') || str_contains($n, 'بطاقة الدرس')) $legacy = 'review';
+    elseif (str_contains($n, 'النص البديل') || str_contains($n, 'الخريطة التعليمية') || str_contains($n, 'diagram')) $legacy = 'visual';
+    if ($legacy !== null) return [$lesson, $legacy, "word in the file name{$noLesson}", null];
+    return [$lesson, 'other', 'no part folder (e.g. "02 - Lesson EN") and no part word in the name' . $noLesson, null];
+}
+
+/**
+ * Re-runs the classifier over the stored inventory (no Drive calls), e.g. after the rules improved. A file whose
+ * lesson or part changes goes back to "changed" so the next import reads it; nothing imported is removed.
+ *
+ * @return array{checked: int, changed: int, byPart: array<string, int>, moves: list<array<string, mixed>>}
+ */
+function academyDriveReclassify(PDO $db, ?string $prefix = null, int $limitMoves = 200): array
+{
+    $sql = 'SELECT file_id, name, path, mime, lesson_id, part, reason, media_lang, media_type, media_variant, media_version, state FROM academy_drive_files WHERE removed = 0';
+    $args = [];
+    if ($prefix !== null && $prefix !== '') { $sql .= ' AND (lesson_id LIKE ? OR path LIKE ? OR name LIKE ?)'; $p = preg_replace('/[^A-Za-z0-9-]/', '', $prefix) . '%'; $args = [$p, '%' . $p, '%' . $p]; }
+    $stmt = $db->prepare($sql);
+    $stmt->execute($args);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $out = ['checked' => 0, 'changed' => 0, 'byPart' => [], 'moves' => []];
+    academyTx($db, function () use ($db, $rows, &$out, $limitMoves): void {
+        $update = $db->prepare('UPDATE academy_drive_files SET lesson_id=?, part=?, reason=?, media_lang=?, media_type=?, media_variant=?, media_version=?, state=? WHERE file_id=?');
+        foreach ($rows as $row) {
+            $out['checked']++;
+            [$lesson, $part, $reason, $media] = academyDriveClassify((string) $row['name'], (string) $row['mime'], (string) $row['path']);
+            $out['byPart'][$part] = ($out['byPart'][$part] ?? 0) + 1;
+            $moved = $lesson !== $row['lesson_id'] || $part !== $row['part'];
+            $state = $moved && $row['state'] === 'unchanged' ? 'changed' : (string) $row['state'];
+            if ($moved) {
+                $out['changed']++;
+                if (count($out['moves']) < $limitMoves) $out['moves'][] = ['fileId' => $row['file_id'], 'name' => $row['name'], 'from' => [$row['lesson_id'], $row['part']], 'to' => [$lesson, $part], 'reason' => $reason];
+            }
+            $update->execute([$lesson, $part, $reason, (string) ($media['lang'] ?? ''), (string) ($media['type'] ?? ''), (string) ($media['variant'] ?? ''), (int) ($media['version'] ?? 0), $state, $row['file_id']]);
+        }
+    });
+    ksort($out['byPart']);
+    return $out;
 }
 
 // ---------- jobs ----------
@@ -361,8 +570,8 @@ function academyDriveScanStep(PDO $db, AcademyDriveClient $drive, string $jobId,
                 }
                 if ($counts['files'] >= ACADEMY_DRIVE_MAX_FILES) continue;
                 $counts['files']++;
-                [$lesson, $part] = academyDriveClassify($name, $mime);
-                $state = academyDriveUpsert($db, $jobId, $root, (string) $folder['id'], $fid, $name, $path, $mime, $file, $lesson, $part);
+                [$lesson, $part, $reason, $media] = academyDriveClassify($name, $mime, $path);
+                $state = academyDriveUpsert($db, $jobId, $root, (string) $folder['id'], $fid, $name, $path, $mime, $file, $lesson, $part, $reason, $media);
                 $counts[$state]++;
             }
         });
@@ -385,24 +594,27 @@ function academyDriveScanStep(PDO $db, AcademyDriveClient $drive, string $jobId,
 }
 
 /** Inserts or refreshes one file row and returns its change state: new | changed | unchanged. */
-function academyDriveUpsert(PDO $db, string $jobId, string $root, string $parent, string $fid, string $name, string $path, string $mime, array $file, ?string $lesson, string $part): string
+function academyDriveUpsert(PDO $db, string $jobId, string $root, string $parent, string $fid, string $name, string $path, string $mime, array $file, ?string $lesson, string $part, string $reason = '', ?array $media = null): string
 {
+    $mediaFields = [(string) ($media['lang'] ?? ''), (string) ($media['type'] ?? ''), (string) ($media['variant'] ?? ''), (int) ($media['version'] ?? 0)];
     $now = time();
     $fields = [(string) ($file['modifiedTime'] ?? ''), (string) ($file['version'] ?? ''), (string) ($file['md5Checksum'] ?? ''), (int) ($file['size'] ?? 0)];
-    $row = $db->prepare('SELECT modified_time, version, md5, imported_modified FROM academy_drive_files WHERE file_id = ?');
+    $row = $db->prepare('SELECT modified_time, version, md5, imported_modified, lesson_id, part FROM academy_drive_files WHERE file_id = ?');
     $row->execute([$fid]);
     $old = $row->fetch(PDO::FETCH_ASSOC);
     if (!is_array($old)) {
-        $db->prepare('INSERT INTO academy_drive_files(file_id, root_id, parent_id, name, path, mime, modified_time, version, md5, size, lesson_id, part, state, first_seen, last_seen, seen_job)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$fid, $root, $parent, $name, $path, $mime, ...$fields, $lesson, $part, 'new', $now, $now, $jobId]);
+        $db->prepare('INSERT INTO academy_drive_files(file_id, root_id, parent_id, name, path, mime, modified_time, version, md5, size, lesson_id, part, state, first_seen, last_seen, seen_job, reason, media_lang, media_type, media_variant, media_version)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$fid, $root, $parent, $name, $path, $mime, ...$fields, $lesson, $part, 'new', $now, $now, $jobId, $reason, ...$mediaFields]);
         return 'new';
     }
-    $changed = $old['modified_time'] !== $fields[0] || $old['version'] !== $fields[1] || $old['md5'] !== $fields[2];
+    // A file whose content is the same but whose classification moved (better rules) is read again by the next import.
+    $changed = $old['modified_time'] !== $fields[0] || $old['version'] !== $fields[1] || $old['md5'] !== $fields[2]
+        || $old['lesson_id'] !== $lesson || $old['part'] !== $part;
     // A file that was imported and is unchanged since stays "unchanged"; one never imported keeps its "new" state.
     $imported = $old['imported_modified'] !== null;
     $state = $changed ? 'changed' : ($imported ? 'unchanged' : 'new');
-    $db->prepare('UPDATE academy_drive_files SET root_id=?, parent_id=?, name=?, path=?, mime=?, modified_time=?, version=?, md5=?, size=?, lesson_id=?, part=?, state=?, last_seen=?, seen_job=?, removed=0 WHERE file_id=?')
-        ->execute([$root, $parent, $name, $path, $mime, ...$fields, $lesson, $part, $state, $now, $jobId, $fid]);
+    $db->prepare('UPDATE academy_drive_files SET root_id=?, parent_id=?, name=?, path=?, mime=?, modified_time=?, version=?, md5=?, size=?, lesson_id=?, part=?, state=?, last_seen=?, seen_job=?, removed=0, reason=?, media_lang=?, media_type=?, media_variant=?, media_version=? WHERE file_id=?')
+        ->execute([$root, $parent, $name, $path, $mime, ...$fields, $lesson, $part, $state, $now, $jobId, $reason, ...$mediaFields, $fid]);
     return $changed ? 'changed' : ($imported ? 'unchanged' : 'new');
 }
 
@@ -416,7 +628,7 @@ function academyDriveInventory(PDO $db, array $filter = [], int $limit = 100, in
     }
     if (isset($filter['prefix']) && $filter['prefix'] !== '') { $where[] = 'lesson_id LIKE ?'; $args[] = preg_replace('/[^A-Z0-9-]/', '', (string) $filter['prefix']) . '%'; }
     $limit = max(1, min(500, $limit));
-    $stmt = $db->prepare('SELECT file_id, name, path, mime, modified_time, md5, size, lesson_id, part, state, imported_modified FROM academy_drive_files WHERE '
+    $stmt = $db->prepare('SELECT file_id, name, path, mime, modified_time, md5, size, lesson_id, part, state, imported_modified, reason, media_lang, media_type, media_variant, media_version, extract_error FROM academy_drive_files WHERE '
         . implode(' AND ', $where) . ' ORDER BY path LIMIT ? OFFSET ?');
     $stmt->execute([...$args, $limit, max(0, $offset)]);
     $total = $db->prepare('SELECT COUNT(*) FROM academy_drive_files WHERE ' . implode(' AND ', $where));

@@ -76,6 +76,7 @@ jobs:
           php hosting/tests/academy_drive_import_test.php
           php hosting/tests/academy_drive_agent_test.php
           php hosting/tests/academy_media_drive_test.php
+          php hosting/tests/academy_media_variants_test.php
           php hosting/tests/academy_extract_parity_test.php
           php hosting/tests/academy_relations_test.php
           php hosting/tests/academy_ids_test.php

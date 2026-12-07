@@ -67,7 +67,7 @@ function academyMediaQuota(): int
 /** Refuses a file that would take stored media plus open uploads past the quota. A replacement frees its old file. */
 function academyMediaQuotaCheck(PDO $db, int $incoming, ?string $slotId = null): void
 {
-    $used = (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media WHERE file IS NOT NULL')->fetchColumn();
+    $used = function_exists('academyMediaBytesUsed') ? academyMediaBytesUsed($db) : (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media WHERE file IS NOT NULL')->fetchColumn();
     $open = (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media_uploads')->fetchColumn();
     $freed = 0;
     if ($slotId !== null) {
@@ -328,6 +328,9 @@ function academyMediaStorageReport(PDO $db): array
     $used = array_flip($db->query("SELECT file FROM academy_media WHERE file IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN));
     $orphans = [];
     $bytes = 0;
+    if (is_dir($dir . '/variants')) {
+        foreach (glob($dir . '/variants/V-*') ?: [] as $path) $bytes += (int) filesize($path);
+    }
     foreach (glob($dir . '/Academy-*') ?: [] as $path) {
         $bytes += (int) filesize($path);
         if (!isset($used[basename($path)])) $orphans[] = basename($path);
@@ -350,10 +353,12 @@ function academyMediaForLesson(PDO $db, string $lessonId): array
 /** A slot is servable only while its lesson is published and the file on disk still has the recorded size. */
 function academyMediaServable(PDO $db, string $slotId): ?array
 {
+    // Audio/video slots, and subtitle slots (FND-AQD-01-AR.vtt) filled from an active subtitle file.
     $slot = academyMediaSlotFromName($slotId);
-    if ($slot === null || $slot['id'] !== $slotId) return null;
+    $isSubtitle = preg_match('/\A(?:FND|INT|ADV)-[A-Z]{3}-\d{2}-(?:AR|EN)\.vtt\z/', $slotId) === 1;
+    if (!$isSubtitle && ($slot === null || $slot['id'] !== $slotId)) return null;
     $row = academyMediaSlot($db, $slotId);
-    if ($row === null || $row['status'] !== 'ready' || !is_string($row['file']) || !preg_match('/\AAcademy-[a-f0-9]{32}\.(mp3|mp4)\z/', $row['file'])) return null;
+    if ($row === null || $row['status'] !== 'ready' || !is_string($row['file']) || !preg_match('/\AAcademy-[a-f0-9]{32}\.(mp3|mp4|vtt)\z/', $row['file'])) return null;
     $item = academyItem($db, 'lesson', (string) $row['lesson_id']);
     if ($item === null || $item['published_revision'] === null) return null;
     $path = academyMediaDirectory() . '/' . $row['file'];
@@ -388,7 +393,7 @@ function serveAcademyMedia(PDO $db, mixed $id): never
     }
     [$start, $end] = $bounds;
     $remaining = $end - $start + 1;
-    header('Content-Type: ' . ($media['type'] === 'audio' ? 'audio/mpeg' : 'video/mp4'));
+    header('Content-Type: ' . match ($media['type']) { 'audio' => 'audio/mpeg', 'subtitle' => 'text/vtt; charset=utf-8', default => 'video/mp4' });
     header('Content-Length: ' . $remaining);
     if ($range !== '') {
         http_response_code(206);

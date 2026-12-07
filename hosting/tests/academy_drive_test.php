@@ -42,6 +42,51 @@ foreach ([
     [$l, $p] = academyDriveClassify($name, ACADEMY_DRIVE_DOC_MIME);
     acd($l === $lesson && $p === $part, "classify {$name}: got " . json_encode([$l, $p]));
 }
+// Path-aware classification of the real FND layout (one folder per part, names without part words) and the flat
+// INT/ADV layout; media with "_" after the id; subtitles; images. File names are never required to change.
+foreach ([
+    ['FND-AQD-01 — ما الإسلام؟ وما غاية وجود الإنسان؟ — v1.0', '01 - Lesson AR/FND-AQD-01 — ما الإسلام؟ وما غاية وجود الإنسان؟ — v1.0', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'article_ar'],
+    ['FND-AQD-01 — What Is Islam and the Purpose of Life? — v1.0', '02 - Lesson EN/FND-AQD-01 — What Is Islam and the Purpose of Life? — v1.0', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'article_en'],
+    ['FND-AQD-01 — نص التسجيل العربي — v1.0', '03 - Voiceover AR/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'script_ar'],
+    ['FND-AQD-01 — English recording script — v1.0', '04 - Voiceover EN/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'script_en'],
+    ['FND-AQD-01 — نشاط التصنيف | Classification — v1.0', '05 - Activity/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'activity'],
+    ['FND-AQD-01 — الاختبار ومفتاح الإجابة | Quiz — v1.0', '06 - Quiz/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'quiz'],
+    ['FND-AQD-01 — بطاقات المراجعة | Flashcards — v1.0', '07 - Flashcards/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'flashcards'],
+    ['FND-AQD-01 — سجل الأدلة والمصادر والربط الداخلي — v1.0', '08 - Evidence & Sources/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'evidence'],
+    ['FND-AQD-02 — الخريطة التعليمية والنص البديل — v1.0', '09 - Media Production/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-02', 'visual'],
+    ['FND-AQD-01 — بطاقة الدرس وسجل المراجعة — v1.0', '10 - Review/x', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'review'],
+    ['FND-AQD-01 — بطاقة الدرس وسجل المراجعة — v1.0', '', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'review'],
+    ['FND-AQD-01 — بطاقات المراجعة | Flashcards — v1.0', '', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-01', 'flashcards'],
+    ['FND-AQD-02 — المقال العربي — v1.0', '', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-02', 'article_ar'],
+    ['FND-AQD-02 — English article — v1.0', '', ACADEMY_DRIVE_DOC_MIME, 'FND-AQD-02', 'article_en'],
+    ['ADV-AQD-01 - Voiceover-EN', 'ADV-AQD-01/ADV-AQD-01 - Voiceover-EN', ACADEMY_DRIVE_DOC_MIME, 'ADV-AQD-01', 'script_en'],
+    ['INT-AQD-01 - 02 - Lesson EN', 'INT-AQD-01/INT-AQD-01 - 02 - Lesson EN', ACADEMY_DRIVE_DOC_MIME, 'INT-AQD-01', 'article_en'],
+    ['Lesson notes', 'INT-AQD-03/06 - Quiz/Lesson notes', ACADEMY_DRIVE_DOC_MIME, 'INT-AQD-03', 'quiz'],
+    ['FND-AQD-01_AR.mp3', '03 - Voiceover AR/FND-AQD-01_AR.mp3', 'audio/mpeg', 'FND-AQD-01', 'media'],
+    ['FND-AQD-01_EN_illustrated_v3.mp4', '04 - Voiceover EN/FND-AQD-01_EN_illustrated_v3.mp4', 'video/mp4', 'FND-AQD-01', 'media'],
+    ['FND-AQD-01_AR.srt', '03 - Voiceover AR/FND-AQD-01_AR.srt', 'application/octet-stream', 'FND-AQD-01', 'subtitle'],
+    ['INT-AQD-01_EN.vtt', '', 'text/vtt', 'INT-AQD-01', 'subtitle'],
+    ['FND-AQD-02-map-EN.png', '09 - Media Production/FND-AQD-02-map-EN.png', 'image/png', 'FND-AQD-02', 'image'],
+    ['FND-AQD-01 notes.docx', '', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'FND-AQD-01', 'other'],
+] as [$name, $path, $mime, $lesson, $part]) {
+    [$l, $p, $why] = academyDriveClassify($name, $mime, $path);
+    acd($l === $lesson && $p === $part && $why !== '', "path classify {$path}|{$name}: got " . json_encode([$l, $p, $why], JSON_UNESCAPED_UNICODE));
+}
+foreach (['FND-AQD-01_AR.mp3' => 'FND-AQD-01', 'fnd-aqd-01-en.mp4' => 'FND-AQD-01', 'x_INT-HAD-12_EN' => 'INT-HAD-12', 'FND-AQD-012' => null, 'FND-XYZ-01' => null] as $text => $want) {
+    acd(academyDriveLessonId($text) === $want, "lesson id from {$text}");
+}
+$names = ['FND-AQD-01_AR.mp3' => ['AR', 'audio', 'plain', 1], 'FND-AQD-01_EN.mp4' => ['EN', 'video', 'plain', 1],
+    'FND-AQD-01_AR_illustrated.mp4' => ['AR', 'video', 'illustrated', 1], 'FND-AQD-01_EN_illustrated_v2.mp4' => ['EN', 'video', 'illustrated', 2],
+    'FND-AQD-01_AR_illustrated_v3.mp4' => ['AR', 'video', 'illustrated', 3], 'FND-AQD-01-AR.mp3' => ['AR', 'audio', 'plain', 1],
+    'FND-AQD-01_EN.srt' => ['EN', 'subtitle', 'plain', 1], 'FND-AQD-02-map-AR.png' => ['AR', 'image', 'map', 1]];
+foreach ($names as $name => [$lang, $type, $variant, $version]) {
+    $m = academyMediaParseName($name);
+    acd($m !== null && [$m['lang'], $m['type'], $m['variant'], $m['version']] === [$lang, $type, $variant, $version], "media name {$name}: " . json_encode($m));
+}
+acd(academyMediaParseName('FND-AQD-01.mp3', 'FND-AQD-01/04 - Voiceover EN')['lang'] === 'EN', 'language from the voiceover folder');
+[, $p, $why] = academyDriveClassify('random.docx', 'application/msword', 'a/random.docx');
+acd($p === 'other' && str_contains($why, 'Google Doc') && str_contains($why, 'no lesson id'), 'other explains itself: ' . $why);
+
 [$l, $p] = academyDriveClassify('REL-ACADEMY-EVIDENCE-029 — Intermediate creed evidence INT-AQD-01–03 (JSON source)', ACADEMY_DRIVE_DOC_MIME);
 acd($p === 'group_source', 'group evidence source is not attached to one lesson');
 
@@ -88,6 +133,7 @@ $brokenDrive = new class($broken) implements AcademyDriveClient {
     public function listFolder(string $folderId, ?string $pageToken): array { throw new RuntimeException('Drive refused the request (HTTP 403)'); }
     public function exportDocument(string $fileId): array { return []; }
     public function downloadTo(string $fileId, string $path, int $maxBytes): int { return 0; }
+    public function downloadRange(string $fileId, string $path, int $offset, int $length): int { return 0; }
 };
 $job3 = academyDriveScanStart($db, $root, 'user:1');
 $j = academyDriveScanStep($db, $brokenDrive, $job3);
