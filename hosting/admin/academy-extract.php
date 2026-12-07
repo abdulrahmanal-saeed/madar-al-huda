@@ -1151,11 +1151,11 @@ function academyParseEvidence(array $lines, string $lessonId): array
         foreach (preg_split("/\\s+(?={$L}-[ESCIO]\\d{2}\\s*•)/u", $text) as $seg) {
             $seg = axStrip($seg);
             if ($seg === '') continue;
-            $m = axM("/^(?:{$L}-)?E(\\d{2})\\s*[•|]\\s*(.*)$/", $seg);
+            $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*(SRC\\d{2}))?\\s*[•|—]\\s*(.*)$/", $seg);
             if ($m !== null && in_array($section, ['entries', 'other', 'study'], true)) {
                 $eid = "{$lessonId}-E{$m[1]}";
                 $entries[$eid] ??= ['id' => $eid, 'parts' => []];
-                $entries[$eid]['parts'][] = ['label' => $m[2], 'text' => []];
+                $entries[$eid]['parts'][] = ['label' => (($m[2] ?? '') !== '' ? $m[2] . ' | ' : '') . $m[3], 'text' => []];
                 $inline[$eid . '#' . (count($entries[$eid]['parts']) - 1)] = true;
                 $curEntry = $eid;
                 $curStudy = null;
@@ -1201,7 +1201,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
     if ($entries === []) $problems[] = 'no evidence entries (E##) were recognised';
     $declared = [];
     foreach ($lines as [, $text]) {
-        $m = axM("/^(?:{$L}-)?E(\\d{2})\\s*[•|]/", axStrip($text));
+        $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*SRC\\d{2})?\\s*[•|—]/", axStrip($text));
         if ($m !== null && !in_array("{$lessonId}-E{$m[1]}", $declared, true)) $declared[] = "{$lessonId}-E{$m[1]}";
     }
     foreach ($declared as $d) if (!isset($entries[$d])) $problems[] = "{$d}: declared in the document but not extracted";
@@ -1215,7 +1215,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
         }
         $blob = implode(' ', array_map(static fn(array $p): string => $p['label'] . ' ' . implode(' ', $p['text']), $e['parts']));
         $e['urls'] = axUrls($blob);
-        preg_match_all('/(?<![A-Za-z0-9-])SRC-[A-Z0-9]+(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])/u', $blob, $codes);
+        preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Z0-9]+|SRC\d{2})(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])/u', $blob, $codes);
         $unique = array_values(array_unique($codes[0]));
         sort($unique);
         $e['sourceCodes'] = $unique;
