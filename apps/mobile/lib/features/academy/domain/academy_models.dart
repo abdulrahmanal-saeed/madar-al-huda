@@ -635,6 +635,7 @@ final class AcademyActivity {
     this.isPrivate = false,
     this.strings = const {},
     this.itemOptions = const {},
+    this.trackCompletion = true,
   });
   final String id;
   final int revision;
@@ -644,6 +645,9 @@ final class AcademyActivity {
 
   /// A reflection: what the learner writes stays on the screen only.
   final bool isPrivate;
+
+  /// Whether marking the activity done may persist a completion marker.
+  final bool trackCompletion;
 
   /// Button and completion wording from the source (check, retry, complete).
   final Map<String, AcademyText> strings;
@@ -715,6 +719,7 @@ final class AcademyActivity {
       title: AcademyText.parse(raw['title']),
       objective: AcademyText.parse(raw['objective']),
       isPrivate: raw['private'] == true || raw['type'] == 'reflection',
+      trackCompletion: raw['trackCompletion'] != false,
       strings: {
         if (raw['strings'] case final Map<Object?, Object?> strings)
           for (final e in strings.entries)

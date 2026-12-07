@@ -291,6 +291,8 @@ def cases():
         (N, "INT-SAL-07-R02 | O2 | دليل / evidence"),
         (N, "وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02.")))
     add("scenario classification with repeated categories", "activity", "INT-SAL-08", t.scenario_classification_doc())
+    add("keyed matching bank and aggregate", "activity", "INT-SAL-15", t.keyed_matching_doc())
+    add("private untracked plan", "activity", "INT-SAL-14", t.private_plan_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 

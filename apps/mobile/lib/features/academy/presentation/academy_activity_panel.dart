@@ -508,7 +508,9 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
           : () {
               // A reflection's text is never saved: only that it was done.
               setState(() => _done = true);
-              unawaited(_save('done'));
+              if (widget.activity.trackCompletion) {
+                unawaited(_save('done'));
+              }
             },
       child: Text(
         _done ? l10n.academyActivityDone : l10n.academyActivityMarkDone,
