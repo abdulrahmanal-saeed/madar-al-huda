@@ -946,8 +946,109 @@ function axCompactMatching(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Shared category activities: a bilingual list and individual, explicit letter keys. */
+function axSharedCategoryActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $act = null; $cats = $items = $key = $feedback = $ev = $locators = $problems = $unparsed = $pre = $footer = [];
+    $original = array_map(static fn(array $line): string => $line[1], $lines);
+    foreach ($lines as [, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '') continue;
+        if ($act === null) {
+            $h = axM("/^({$L}-A\\d{2})\\s*\\|\\s*(.*?)\\s*\\|\\s*v[\\d.]+$/u", $text);
+            if ($h === null) return null;
+            $title = axLocal($h[2]);
+            if (empty($title['en'])) return null;
+            $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => $title];
+            continue;
+        }
+        if ($items === [] && $cats === []) {
+            // Categories occur on a single line, separated by Arabic semicolons.
+            if (preg_match('/(?:^|\s)A\s+(?=\p{Arabic})/u', $text, $start, PREG_OFFSET_CAPTURE) === 1) {
+                $offset = $start[0][1] + strpos($start[0][0], 'A');
+                $candidate = [];
+                $notes = [];
+                foreach (preg_split('/\s*؛\s*/u', substr($text, $offset)) ?: [] as $part) {
+                    $m = axM('/^([A-Z])\s+(.+?)\s+\/\s+(.+)$/u', axStrip($part));
+                    if ($m === null || isset($candidate[$m[1]])) { $candidate = []; break; }
+                    $en = axStrip($m[3]);
+                    if (preg_match('/^(.*?[.!?])\s+(\p{Arabic}.*)$/u', $en, $tail) === 1) {
+                        $en = $tail[1]; $notes[] = $tail[2];
+                    }
+                    $candidate[$m[1]] = ['ar' => axStrip($m[2]), 'en' => $en];
+                }
+                if (count($candidate) >= 2 && isset($candidate['A'])) {
+                    $cats = $candidate;
+                    $lead = axStrip(substr($text, 0, $offset));
+                    if ($lead !== '') $pre[] = $lead;
+                    array_push($pre, ...$notes);
+                    continue;
+                }
+            }
+        }
+        if (($m = axM('/^(I\d{2})\s*[—–:]\s*(.*?)\s+Key\s+([A-Z])\s*[,;]\s*((?:E\d{2})(?:\s*(?:\/|,|[–—-])\s*E\d{2})*)\.\s*(.*)$/u', $text)) !== null) {
+            if ($cats === []) return null;
+            $id = $m[1];
+            if (isset($items[$id])) $problems[] = 'duplicate item ' . $id;
+            $bi = axSlashPair($m[2]);
+            if ($bi === null) { [$ar, $en] = axSplitMixed($m[2]); $bi = ['ar' => $ar, 'en' => $en]; }
+            $items[$id] = $bi;
+            $key[$id] = [$m[3]];
+            if (!isset($cats[$m[3]])) $problems[] = 'unknown category ' . $m[3] . ' for ' . $id;
+            $locators[$id] = $m[4];
+            // Expand only explicitly stated inclusive ranges, retain the original notation.
+            $expanded = preg_replace_callback('/E(\d{2})\s*[–—-]\s*E(\d{2})/u', static function (array $r): string {
+                $a = (int) $r[1]; $b = (int) $r[2];
+                if ($b < $a) return $r[0];
+                return implode('/', array_map(static fn(int $n): string => sprintf('E%02d', $n), range($a, $b)));
+            }, $m[4]) ?? $m[4];
+            preg_match_all('/\bE\d{2}\b/u', $expanded, $refs);
+            $ev[$id] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0])));
+            if ($m[5] !== '') {
+                $fb = axM('/^(?:صحيح|صواب):\s*(.*?)\s+Correct:\s*(.+)$/u', $m[5]);
+                if ($fb !== null) $feedback[$id]['correct'] = ['ar' => axStrip($fb[1]), 'en' => axStrip($fb[2])];
+                else { [$ar, $en] = axSplitMixed($m[5]); $feedback[$id]['correct'] = ['ar' => $ar, 'en' => $en]; }
+            }
+            continue;
+        }
+        if ($items === []) { $pre[] = $text; continue; }
+        if (preg_match('/^(?:التغذية الراجعة|Feedback:|مفتاح)/u', $text) === 1) { $footer[] = $text; continue; }
+        $unparsed[] = $text;
+    }
+    if ($act === null || $cats === [] || $items === []) return null;
+    $act['items'] = []; $act['categories'] = [];
+    foreach ($items as $id => $text) $act['items'][] = ['id' => $id, 'text' => $text];
+    foreach ($cats as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['itemLocators'] = $locators;
+    $act['sourceText'] = $original;
+    // Keep source instructions in their original wording; split a separately supplied English sentence where possible.
+    $instructions = ['ar' => [], 'en' => []];
+    foreach ($pre as $p) {
+        [$ar, $en] = axSplitMixed($p);
+        if ($ar !== '') $instructions['ar'][] = $ar;
+        if ($en !== '') $instructions['en'][] = $en;
+    }
+    $act['instructions'] = ['ar' => implode("\n", $instructions['ar']), 'en' => implode("\n", $instructions['en'])];
+    if ($footer !== []) $act['completion'] = implode("\n", $footer);
+    foreach ($footer as $p) {
+        if (preg_match('/مفتاح(?:\s+A\d{2})?\s*[:：]?\s*([A-Z](?:\s*[\/,]\s*[A-Z])+)(?![A-Z])/u', $p, $agg) === 1) {
+            $expected = preg_split('/\s*[\/,]\s*/u', $agg[1]);
+            if ($expected !== array_map(static fn(array $k): string => $k[0], array_values($key))) $problems[] = 'aggregate activity key disagrees with item keys';
+        }
+    }
+    foreach (array_merge(array_values($items), array_values($cats)) as $bi) {
+        if (empty($bi['ar']) || empty($bi['en'])) $problems[] = 'activity item or category is missing bilingual text';
+    }
+    // A row that failed to parse is never silently discarded.
+    foreach ($original as $line) if (preg_match('/^(I\d{2})\b/u', axStrip($line), $m) === 1 && !isset($items[$m[1]])) $problems[] = 'unread activity item ' . $m[1];
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $shared = axSharedCategoryActivity($lines, $lessonId);
+    if ($shared !== null) return $shared;
     $compact = axCompactMatching($lines, $lessonId);
     if ($compact !== null) return $compact;
     $open = axOpenTask($lines, $lessonId);

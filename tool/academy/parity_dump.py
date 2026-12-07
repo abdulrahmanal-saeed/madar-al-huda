@@ -267,6 +267,13 @@ def cases():
         (N, "Front EN: Question?"), (N, "Back EN: Answer."), (N, "Evidence: E01 SRC-X.")))
     add("dash and paired source evidence", "evidence", "ADV-AQD-07", doc(
         (N, "E01/SRC01 | دليل. نص المصدر."), (N, "E02 — دليل آخر. نص آخر.")))
+    add("shared letter classification", "activity", "INT-AQD-08", doc(
+        (N, "INT-AQD-08-A01 | تصنيف / Classification | v0.1"),
+        (N, "اقرأ العبارات. Read the statements."),
+        (N, "الفئات / Categories: A نص / Text؛ B شرح / Commentary."),
+        (N, "I01 — عبارة / Statement. Key A, E01–E03. صحيح: نص. Correct: Text."),
+        (N, "I02 — شرح / Explanation. Key B; E04. صحيح: شرح. Correct: Commentary."),
+        (N, "التغذية الراجعة: راجع المصدر. مفتاح A/B.")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
