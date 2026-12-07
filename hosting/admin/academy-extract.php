@@ -575,9 +575,75 @@ function axStripLabels(array $side): array
     return $side;
 }
 
+/** Explicitly ungraded open tasks: prompts and supplied model answers, never a fabricated key. */
+function axOpenTask(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $act = null;
+    $title = null;
+    $prompts = $models = $feedback = $evidence = $unparsed = $problems = [];
+    foreach ($lines as [$style, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '') continue;
+        if ($act === null) {
+            $head = axM("/^({$L}-A\\d{2})\\s*•\\s*open_task\\s*•\\s*(.*?)\\s*•\\s*هدف:\\s*(.*)$/u", $text);
+            if ($head !== null) {
+                $act = ['id' => $head[1], 'lessonId' => $lessonId, 'type' => 'reflection', 'private' => true,
+                    'title' => $title ?? ['ar' => '', 'en' => ''], 'duration' => $head[2], 'objective' => axLocal($head[3])];
+            } elseif ($style === 'TITLE') $title = axLocal($text);
+            continue;
+        }
+        if (($m = axM('/^P(\d+)\s*•\s*(.*)$/u', $text)) !== null) {
+            if (isset($prompts[$m[1]])) $problems[] = 'duplicate prompt P' . $m[1];
+            $prompts[$m[1]] = axLocal($m[2]);
+            continue;
+        }
+        if (($m = axM('/^M(\d+)\s*•\s*(.*)$/u', $text)) !== null) {
+            if (isset($models[$m[1]])) $problems[] = 'duplicate model M' . $m[1];
+            $body = $m[2];
+            if (preg_match("/\\s*•\\s*((?:{$L}-E\\d{2})(?:\\s*[،,]\\s*{$L}-E\\d{2})*)\\.?$/u", $body, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                preg_match_all("/{$L}-E\\d{2}/u", $tail[1][0], $refs);
+                $evidence['P' . $m[1]] = $refs[0];
+                $body = substr($body, 0, $tail[0][1]);
+            }
+            $models[$m[1]] = axLocal($body);
+            continue;
+        }
+        if (str_starts_with($text, 'فحص ذاتي:')) { $feedback['selfCheck']['correct'] = axLocal($text); continue; }
+        if (str_starts_with($text, 'إذا اكتمل المعنى:')) {
+            $parts = preg_split('/\s+(?=إذا غاب شيء:)/u', $text, 2);
+            foreach ($parts as $i => $part) $feedback['guidance' . ($i + 1)]['correct'] = axLocal($part);
+            continue;
+        }
+        if (str_starts_with($text, 'يكتمل التدريب')) { $act['completion'] = $text; continue; }
+        if (!isset($act['instructions']) && $prompts === []) { $act['instructions'] = axLocal($text); continue; }
+        $unparsed[] = $text;
+    }
+    if ($act === null) return null;
+    $act['items'] = [];
+    $act['key'] = [];
+    $act['feedback'] = [];
+    foreach ($prompts as $n => $v) {
+        $act['items'][] = ['id' => 'P' . $n, 'text' => $v];
+        if (!isset($models[$n])) $problems[] = 'missing model for P' . $n;
+        else $act['feedback']['P' . $n]['correct'] = $models[$n];
+    }
+    foreach ($models as $n => $v) if (!isset($prompts[$n])) $problems[] = 'model M' . $n . ' has no prompt';
+    $act['feedback'] = array_merge($act['feedback'], $feedback);
+    if ($evidence !== []) $act['itemEvidence'] = $evidence;
+    if ($prompts === []) $problems[] = 'open task has no prompts';
+    if (!isset($act['completion']) || !str_contains($act['completion'], 'لا تصحيح آلي')) $problems[] = 'open task must explicitly be ungraded';
+    foreach (array_merge(array_values($prompts), array_values($models), [$act['instructions'] ?? [], $act['objective'], $act['title']]) as $pair) {
+        if (empty($pair['ar']) || empty($pair['en'])) $problems[] = 'open task is missing bilingual text';
+    }
+    return [$act, $unparsed, $problems];
+}
+
 /** @return array{0:?array,1:list<string>,2:list<string>} [activity, unparsed, problems] */
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $open = axOpenTask($lines, $lessonId);
+    if ($open !== null) return $open;
     $L = axQ($lessonId);
     $act = null;
     $unparsed = $problems = $items = $instructions = $completion = [];
@@ -1055,7 +1121,7 @@ function academyParseReviewLog(array $lines, string $lessonId): array
         if ($style === 'TITLE') { $docTitle ??= $text; continue; }
         if (str_starts_with($style, 'HEADING')) {
             if (preg_match('/مواد|assets|فهرس|ملفات/iu', $text) === 1) $section = 'assets';
-            elseif (preg_match('/زمن التعلم|Timing|التسجيل|Recording|القراءة والصوت|الوسيط|وسائط/u', $text) === 1) $section = 'recording';
+            elseif (preg_match('/زمن التعلم|دورة الدرس والمدة|Timing|التسجيل|Recording|القراءة والصوت|الوسيط|وسائط/u', $text) === 1) $section = 'recording';
             elseif (preg_match('/سجل المراجعة|Review record|المراجعة|تحقق/u', $text) === 1) $section = 'review';
             elseif (preg_match('/الوصف|Description/u', $text) === 1) $section = 'describe';
             else $section = 'meta';
@@ -1093,6 +1159,15 @@ function academyParseReviewLog(array $lines, string $lessonId): array
             continue;
         }
         if ($section === 'recording' || $section === 'review') { $internal[$section][] = $text; continue; }
+        if (($desc = axM('/^الوصف\s*:\s*(.*)$/u', $text)) !== null && (str_contains($desc[1], ' | ') || str_contains($desc[1], ' / '))) {
+            $card['description'] = axLocal($desc[1]);
+            continue;
+        }
+        if (($ob = axM('/^الهدف\s*:\s*(.*?)\s+(مؤشرا الاختبار:\s*.*)$/u', $text)) !== null) {
+            $card['objective'] = axLocal($ob[1]);
+            $card['indicators'] = ['ar' => $ob[2], 'en' => ''];
+            continue;
+        }
         $placed = false;
         foreach (ACADEMY_X_REVIEW_FIELDS as [$label, $field, $bi]) {
             $m = axM("/^(?:{$label})\\s*:\\s*(.*)$/", $text);
@@ -1126,14 +1201,14 @@ function academyParseReviewLog(array $lines, string $lessonId): array
             $card['placementText'] = $text;
             continue;
         }
-        if (preg_match('/([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المسار\s*و\s*([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المستوى\.?/u', $text, $o, PREG_OFFSET_CAPTURE) === 1) {
+        if (preg_match('/([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المسار\s*[،,]?\s*و\s*([\d٠-٩]+)\s*من\s*([\d٠-٩]+)\s*في المستوى\.?/u', $text, $o, PREG_OFFSET_CAPTURE) === 1) {
             [$arPart, $enPart] = array_pad(explode(' | ', $text, 2), 2, '');
             $card['trackOrder'] = axDigits($o[1][0]);
             $card['trackSize'] = axDigits($o[2][0]);
             $card['levelOrder'] = axDigits($o[3][0]);
             $card['levelSize'] = axDigits($o[4][0]);
             $bits = array_values(array_filter(array_map('axStrip', explode('•', substr($text, 0, $o[0][1]))), static fn(string $x): bool => $x !== ''));
-            foreach (['level', 'track', 'unit'] as $i => $name) if (isset($bits[$i])) $card[$name] = ['ar' => $bits[$i]];
+            foreach (['level', 'track', 'unit'] as $i => $name) if (isset($bits[$i])) $card[$name] = str_contains($bits[$i], ' / ') ? axLocal($bits[$i]) : ['ar' => $bits[$i]];
             $after = axStrip(substr($arPart, $o[0][1] + strlen($o[0][0])));
             if ($after !== '') {
                 $card['prerequisitesText'] = $after;
