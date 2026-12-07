@@ -739,8 +739,85 @@ function axOpenTask(array $lines, string $lessonId): ?array
 }
 
 /** @return array{0:?array,1:list<string>,2:list<string>} [activity, unparsed, problems] */
+/** Compact matching and study-card layouts with explicit source keys. */
+function axCompactMatching(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $act = null; $title = null; $items = $targets = $key = $feedback = $ev = $notes = $unparsed = $problems = [];
+    $phase = 'items';
+    foreach ($lines as [$style, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '') continue;
+        if ($act === null) {
+            if ($style === 'TITLE') { $title = axLocal($text); continue; }
+            $h = axM("/^({$L}-A\\d{2})\\s*•\\s*(O\\d+)\\s*•\\s*matching\\s*•\\s*(.+)$/u", $text);
+            $s = axM("/^({$L}-A\\d{2})\\s*•\\s*بطاقات تعليمية\\s*\\/\\s*Study cards\\s*•\\s*(O\\d+)\\s*•\\s*(.+)$/u", $text);
+            if ($h === null && $s === null) return null;
+            $m = $h ?? $s;
+            $act = ['id' => $m[1], 'lessonId' => $lessonId, 'type' => $h !== null ? 'matching' : 'study_cards',
+                'title' => $title ?? ['ar' => '', 'en' => ''], 'objectives' => [$m[2]], 'duration' => $m[3]];
+            continue;
+        }
+        $study = $act['type'] === 'study_cards';
+        if (!isset($act['instructions'])) { $act['instructions'] = axLocal($text); continue; }
+        if (str_starts_with($text, 'الإتمام')) { $act['completion'] = $text; continue; }
+        if (!$study) {
+            if (($m = axM('/^([LS]\d+)\s*—\s*(.+)$/u', $text)) !== null) {
+                if (isset($items[$m[1]]) || isset($targets[$m[1]])) $problems[] = 'duplicate activity option ' . $m[1];
+                if ($m[1][0] === 'L') $items[$m[1]] = axLocal($m[2]);
+                else $targets[$m[1]] = axLocal($m[2]);
+                continue;
+            }
+            if (($m = axM('/^المفتاح\s*\|\s*Key\s*•\s*(.+)$/u', $text)) !== null) {
+                foreach (preg_split('/\s*[,،]\s*/u', rtrim($m[1], '.')) ?: [] as $pair) {
+                    if (($k = axM('/^(L\d+)\s*[–—-]\s*(S\d+)\s*\((E\d{2})\)$/u', $pair)) === null) { $unparsed[] = $pair; continue; }
+                    if (isset($key[$k[1]])) $problems[] = 'duplicate key ' . $k[1];
+                    $key[$k[1]] = [$k[2]]; $ev[$k[1]] = [$lessonId . '-' . $k[3]];
+                }
+                continue;
+            }
+            if ($text === 'التغذية الراجعة / Feedback') continue;
+            if (($m = axM('/^(L\d+)\s*✓\s*(.*?)\s*↺\s*(.+)$/u', $text)) !== null) {
+                $feedback[$m[1]] = ['correct' => axLocal($m[2]), 'incorrect' => axLocal($m[3])]; continue;
+            }
+        } else {
+            if ($text === 'الوجوه / Fronts') { $phase = 'items'; continue; }
+            if ($text === 'الأظهر / Backs') { $phase = 'targets'; continue; }
+            if ($text === 'مفتاح التقليب والتغذية الراجعة / Flip to check') { $phase = 'key'; continue; }
+            if ($phase !== 'key' && ($m = axM('/^([A-Z][A-Z0-9_]+)\s+(.+)$/u', $text)) !== null) {
+                if (isset($items[$m[1]]) || isset($targets[$m[1]])) $problems[] = 'duplicate activity option ' . $m[1];
+                if ($phase === 'items') $items[$m[1]] = axLocal($m[2]);
+                else $targets[$m[1]] = axLocal($m[2]);
+                continue;
+            }
+            if (($m = axM('/^([A-Z][A-Z0-9_]+)\s+(.+?)\s+—\s+([A-Z][A-Z0-9_]+)\s+(.+?)\s+•\s*(E\d{2})\s+•\s+(.+)$/u', $text)) !== null) {
+                if (isset($key[$m[1]])) $problems[] = 'duplicate key ' . $m[1];
+                if (($items[$m[1]] ?? null) !== axLocal($m[2]) || ($targets[$m[3]] ?? null) !== axLocal($m[4])) $problems[] = 'study card text disagrees with list: ' . $m[1];
+                $key[$m[1]] = [$m[3]]; $ev[$m[1]] = [$lessonId . '-' . $m[5]];
+                $feedback[$m[1]] = ['correct' => axLocal($m[6])];
+                continue;
+            }
+            if (str_starts_with($text, 'صحيح:') || str_starts_with($text, 'عند الخطأ:')) { $notes[] = $text; continue; }
+        }
+        $unparsed[] = $text;
+    }
+    if ($act === null) return null;
+    $act['items'] = []; $act['categories'] = [];
+    foreach ($items as $id => $text) $act['items'][] = ['id' => $id, 'text' => $text];
+    foreach ($targets as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev;
+    if ($notes !== []) $act['delivery'] = $notes;
+    if ($items === [] || $targets === [] || count($key) !== count($items)) $problems[] = 'compact activity has incomplete items or key';
+    foreach ($key as $id => $to) if (!isset($items[$id], $targets[$to[0]], $feedback[$id], $ev[$id])) $problems[] = 'invalid or incomplete compact key ' . $id;
+    foreach (array_merge(array_values($items), array_values($targets), [$act['title'], $act['instructions'] ?? []]) as $bi) if (empty($bi['ar']) || empty($bi['en'])) $problems[] = 'compact activity is missing bilingual text';
+    if (!isset($act['completion'])) $problems[] = 'compact activity has no completion rule';
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $compact = axCompactMatching($lines, $lessonId);
+    if ($compact !== null) return $compact;
     $open = axOpenTask($lines, $lessonId);
     if ($open !== null) return $open;
     $L = axQ($lessonId);
