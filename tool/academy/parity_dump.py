@@ -226,6 +226,28 @@ def cases():
         (N, "مدة المحتوى المتوقعة ٥–٨ دقائق لكل لغة، ملاحظة."),
         (N, "المحتوى التعليمي والمفاتيح: ملاحظة."),
         (N, "فهرس الملفات | File index"), (N, "درس عربي"), (N, "https://docs.google.com/document/d/AbC_4/edit")))
+    add("compact matching with passage keys", "activity", "FND-AQD-05", doc(
+        ("TITLE", "مطابقة | Matching"), (N, "FND-AQD-05-A01 • O2 • matching • 3 دقائق / minutes"),
+        (N, "صل. / Match."), (N, "L1 — عبارة / Statement"), (N, "S1 — دليل / Passage"),
+        (N, "المفتاح | Key • L1–S1 (E03)."), (N, "التغذية الراجعة / Feedback"),
+        (N, "L1 ✓ صحيح. / Correct. ↺ راجع. / Retry."), (N, "الإتمام بالمطابقة. / Complete by matching.")))
+    add("compact study cards with evidence", "activity", "FND-AQD-06", doc(
+        ("TITLE", "بطاقات | Cards"), (N, "FND-AQD-06-A01 • بطاقات تعليمية / Study cards • O1 • 3–5 min"),
+        (N, "راجع. / Study."), (N, "الوجوه / Fronts"), (N, "ONE أول / First"),
+        (N, "الأظهر / Backs"), (N, "TWO ثان / Second"), (N, "مفتاح التقليب والتغذية الراجعة / Flip to check"),
+        (N, "ONE أول / First — TWO ثان / Second • E02 • دليل / Reference"),
+        (N, "صحيح: اقرأ. / Correct: read."), (N, "الإتمام بالمراجعة. / Complete by reviewing.")))
+    add("ordinal outcome card", "review", "FND-AQD-05", doc(
+        ("TITLE", "بطاقة"), (N, "التأسيس • العقيدة • الدرس الخامس | Foundation • Creed • Lesson 5"),
+        (N, "عنوان | Title • v1.0 • مسودة"), (N, "يتعلم الطالب مفهومًا. / Learners explain a concept."),
+        (N, "O1 هدف / Outcome"), (N, "للمراجعة السابقة: FND-AQD-02."), (N, "خريطة 03: نص."), (N, "Editorial checks completed.")))
+    add("code-header outcome card", "review", "FND-AQD-06", doc(
+        ("TITLE", "بطاقة"), (N, "FND-AQD-06 • العقيدة / Creed • التأسيس / Foundation • 6 • v1.0 • 4 Dec 2026"),
+        (N, "عنوان / Title"), (N, "وصف: وصف. / Description."), (N, "O1 هدف / Outcome"),
+        (N, "مراجعة سابقة: FND-AQD-02."), (N, "المادة البصرية: نص."), (N, "Human scholarly and language approval pending.")))
+    add("recall answer and separate bilingual reference", "flashcards", "FND-AQD-06", doc(
+        ("TITLE", "بطاقات"), (N, "FND-AQD-06-R01 • O1 • E01"), (N, "سؤال؟ / Question?"),
+        (N, "جواب. / Answer. مرجع / Reference.")))
     add("review log empty", "review", "FND-AQD-07", doc(("TITLE", "x")))
     add("compact Foundation letter options", "quiz", "FND-AQD-04", doc(
         (N, "النجاح ١ من ١"), (N, "FND-AQD-04-Q01 • فهم | Understanding • سهل • الدرس/المسار"),
