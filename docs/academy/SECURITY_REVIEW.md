@@ -17,7 +17,7 @@ A self-review of the code in this branch. It is not an external audit and nothin
 | Public repo | no real religious content in git | `check_private_content.py` |
 
 ## Known gaps
-- No per-IP rate limit on the public exam endpoints (only a body cap).
+- Public exam endpoints (`academy-exam`, `academy-grade`) are rate limited per visitor: 20 builds and 30 gradings per 10 minutes, then HTTP 429 with `Retry-After`. The visitor is stored only as a salted hash and rows expire after a window. The manifest and parts are not limited. A shared network address (a school, a mosque) shares one count; the limits are deliberately generous for that reason. Not load-tested.
 - Chunk upload endpoints are session + CSRF protected but have no per-user upload quota beyond the 20 open sessions and the disk reserve.
 - Durations are typed in, not read from files; the SHA-256 in the feed is not re-checked on the device (size only).
 - The server does not verify that hadith/fiqh/article/adhkar targets exist; a human marks them resolved.

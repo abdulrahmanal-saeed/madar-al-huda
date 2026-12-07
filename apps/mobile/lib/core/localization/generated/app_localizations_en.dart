@@ -3250,4 +3250,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get academyReviewNeedsApp =>
       'Daily review keeps its schedule on this device, so it needs the app. It is not available in the browser.';
+
+  @override
+  String get academyExamTooMany =>
+      'Too many exam requests from this connection. Please wait a few minutes and try again.';
 }

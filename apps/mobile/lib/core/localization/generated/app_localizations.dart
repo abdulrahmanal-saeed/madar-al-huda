@@ -5623,6 +5623,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daily review keeps its schedule on this device, so it needs the app. It is not available in the browser.'**
   String get academyReviewNeedsApp;
+
+  /// Server asked the app to slow down.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many exam requests from this connection. Please wait a few minutes and try again.'**
+  String get academyExamTooMany;
 }
 
 class _AppLocalizationsDelegate

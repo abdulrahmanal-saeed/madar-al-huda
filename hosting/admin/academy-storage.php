@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 5;
+const ACADEMY_SCHEMA_VERSION = 6;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -130,6 +130,10 @@ const ACADEMY_MIGRATIONS = [
             detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
         "CREATE TRIGGER academy_grant_log_no_update BEFORE UPDATE ON academy_grant_log BEGIN SELECT RAISE(ABORT, 'grant log is append-only'); END",
         "CREATE TRIGGER academy_grant_log_no_delete BEFORE DELETE ON academy_grant_log BEGIN SELECT RAISE(ABORT, 'grant log is append-only'); END",
+    ],
+    6 => [
+        // Per-visitor request counts for the public exam endpoints. The visitor is stored only as a salted hash and rows expire.
+        "CREATE TABLE academy_rate_limits(bucket TEXT PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)",
     ],
 ];
 

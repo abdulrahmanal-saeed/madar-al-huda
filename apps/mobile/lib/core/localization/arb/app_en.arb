@@ -2376,5 +2376,7 @@
   "academyReviewNothing": "No cards are due today.",
   "@academyReviewNothing": {"description": "Nothing to review."},
   "academyReviewNeedsApp": "Daily review keeps its schedule on this device, so it needs the app. It is not available in the browser.",
-  "@academyReviewNeedsApp": {"description": "Web message."}
+  "@academyReviewNeedsApp": {"description": "Web message."},
+  "academyExamTooMany": "Too many exam requests from this connection. Please wait a few minutes and try again.",
+  "@academyExamTooMany": {"description": "Server asked the app to slow down."}
 }

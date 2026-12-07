@@ -118,6 +118,7 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
             AcademyExamFailure.offline => l10n.academyExamOffline,
             AcademyExamFailure.unavailable => l10n.academyExamUnavailable,
             AcademyExamFailure.rejected => l10n.academyExamRejected,
+            AcademyExamFailure.tooManyRequests => l10n.academyExamTooMany,
           };
     Widget body;
     if (blueprint == null) {

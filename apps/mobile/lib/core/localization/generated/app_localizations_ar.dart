@@ -3229,4 +3229,8 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get academyReviewNeedsApp =>
       'المراجعة اليومية تحفظ جدولها على هذا الجهاز، لذلك تحتاج إلى التطبيق ولا تعمل في المتصفح.';
+
+  @override
+  String get academyExamTooMany =>
+      'طلبات الاختبار من هذا الاتصال كثيرة. انتظر بضع دقائق ثم حاول مجددًا.';
 }

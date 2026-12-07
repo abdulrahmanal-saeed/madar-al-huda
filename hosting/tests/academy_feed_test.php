@@ -189,5 +189,24 @@ acf($run(['feed' => 'academy-grade'], 'POST', 'not json')[0] === 400, 'bad JSON 
 $tag = '"' . hash('sha256', $run(['feed' => 'academy-manifest'], 'GET')[1]) . '"';
 acf($run(['feed' => 'academy-manifest'], 'GET', null, $tag)[0] === 304, 'ETag honoured');
 
+// Rate limit: the public exam endpoints count requests per visitor and window; other feeds are untouched.
+$t0 = 1_800_000_000;
+for ($i = 0; $i < ACADEMY_EXAM_RATE_MAX['academy-exam']; $i++) acf(academyRateHit($db, 'academy-exam', '203.0.113.9', $t0 + $i) === 0, 'within the limit');
+$wait = academyRateHit($db, 'academy-exam', '203.0.113.9', $t0 + 30);
+acf($wait > 0 && $wait <= ACADEMY_EXAM_RATE_WINDOW, 'over the limit waits ' . $wait);
+acf(academyRateHit($db, 'academy-exam', '198.51.100.7', $t0 + 30) === 0, 'another visitor is not affected');
+acf(academyRateHit($db, 'academy-grade', '203.0.113.9', $t0 + 30) === 0, 'another endpoint has its own count');
+acf(academyRateHit($db, 'academy-manifest', '203.0.113.9', $t0) === 0, 'the manifest is not limited');
+acf(academyRateHit($db, 'academy-exam', '203.0.113.9', $t0 + ACADEMY_EXAM_RATE_WINDOW + 1) === 0, 'a new window starts clean');
+acf((int) $db->query("SELECT COUNT(*) FROM academy_rate_limits WHERE window_start < " . ($t0 + 1))->fetchColumn() === 0, 'expired rows are removed');
+acf(!str_contains(json_encode($db->query('SELECT * FROM academy_rate_limits')->fetchAll(PDO::FETCH_ASSOC)), '203.0.113'), 'no address is stored');
+// Over HTTP: a visitor already at the limit gets 429 with Retry-After and nothing else is served.
+$db->exec("DELETE FROM academy_rate_limits");
+$db->prepare('INSERT INTO academy_rate_limits(bucket, window_start, hits) VALUES (?,?,?)')
+    ->execute([hash('sha256', 'academy-rate|academy-exam|local'), time(), ACADEMY_EXAM_RATE_MAX['academy-exam']]);
+[$status, $out] = $run(['feed' => 'academy-exam', 'exam' => 'FND-AQD-EXAM'], 'GET');
+acf($status === 429 && !str_contains($out, 'questions'), 'a visitor over the limit is refused over HTTP');
+acf($run(['feed' => 'academy-manifest'], 'GET')[0] === 200, 'the manifest still works for them');
+
 unlink($file);
 echo "Academy feed tests passed\n";
