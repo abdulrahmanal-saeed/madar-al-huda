@@ -18,7 +18,7 @@ Resume point. Read this first, then continue from the first unfinished slice. Br
 | ACA-04 | Import engine (dry run, idempotent, rollback) | REVIEW | `academy-import.php` (package format `academy-package/1`, preview=rollback, strict mode, quarantine, history, export); `academy_import_test.php` passing. Tool-side JSON schema file deferred to ACA-06 |
 | ACA-05 | MCP tools | REVIEW | `academy-agent.php` (12 tools), registered in `agent.php`; `academy_agent_test.php` passing with hadith/fiqh/articles/limits/media agent tests; `docs/academy/MCP.md`. Update tools folded into import via `baseRevision` |
 | ACA-06 | Docs extraction tool and pilot | REVIEW | `tool/academy/extract_docs.py`, `test_extract.py` (8 tests, PHP cross-check), `docs/academy/EXTRACTION.md`. Articles and quizzes parsed; activities/flashcards/evidence reported as unparsed. FND pilot only (quiz format verified on a real file); INT/ADV pilots not done |
-| ACA-07 | Review workflow and publication gates | TODO | |
+| ACA-07 | Review workflow and publication gates | REVIEW | `academy-review.php`, schema v2 (reviewer name, qualification, publication log); `academy_review_test.php` passing (forbidden transitions, stale hash, roles, withdrawal); `docs/academy/REVIEW_WORKFLOW.md`. Dashboard screens come with ACA-09 |
 | ACA-08 | Published feed and online exam grading | TODO | |
 | ACA-09 | Admin UI | TODO | |
 | ACA-10 – 17 | Flutter data layer, UI, activities, exams, spaced repetition, certificates, offline, media manager, relationships | TODO | |

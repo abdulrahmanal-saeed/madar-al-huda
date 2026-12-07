@@ -12,17 +12,11 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-function academyMigrate(PDO $db): void
-{
-    $db->exec('CREATE TABLE IF NOT EXISTS academy_migrations(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
-    if ($db->query('SELECT 1 FROM academy_migrations WHERE version = 1')->fetchColumn()) return;
-    $db->exec('BEGIN IMMEDIATE');
-    try {
-        if ($db->query('SELECT 1 FROM academy_migrations WHERE version = 1')->fetchColumn()) {
-            $db->exec('COMMIT');
-            return;
-        }
-        foreach ([
+const ACADEMY_SCHEMA_VERSION = 2;
+
+/** Version => statements. Versions only ever add. */
+const ACADEMY_MIGRATIONS = [
+    1 => [
             "CREATE TABLE academy_items(
                 kind TEXT NOT NULL, id TEXT NOT NULL, level TEXT, track TEXT, parent_id TEXT,
                 revision INTEGER NOT NULL, status TEXT NOT NULL,
@@ -77,14 +71,44 @@ function academyMigrate(PDO $db): void
                 outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')",
             "CREATE INDEX academy_import_items_batch ON academy_import_items(batch_id)",
             "CREATE TABLE academy_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)",
-        ] as $statement) {
-            $db->exec($statement);
+        ],
+    2 => [
+        // Reviews name the responsible person; publication steps are logged on their own.
+        'ALTER TABLE academy_reviews ADD COLUMN reviewer_name TEXT NOT NULL DEFAULT \'\'',
+        'ALTER TABLE academy_reviews ADD COLUMN qualification TEXT NOT NULL DEFAULT \'\'',
+        "CREATE TABLE academy_publications(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, item_id TEXT NOT NULL, revision INTEGER NOT NULL,
+            content_hash TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL, reason TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE INDEX academy_publications_item ON academy_publications(kind, item_id, id)",
+        "CREATE TRIGGER academy_publications_no_update BEFORE UPDATE ON academy_publications
+            BEGIN SELECT RAISE(ABORT, 'academy publications are immutable'); END",
+        "CREATE TRIGGER academy_publications_no_delete BEFORE DELETE ON academy_publications
+            BEGIN SELECT RAISE(ABORT, 'academy publications are immutable'); END",
+    ],
+];
+
+function academyMigrate(PDO $db): void
+{
+    $db->exec('CREATE TABLE IF NOT EXISTS academy_migrations(version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
+    $applied = static fn (int $v): bool => (bool) $db->query('SELECT 1 FROM academy_migrations WHERE version = ' . $v)->fetchColumn();
+    foreach (ACADEMY_MIGRATIONS as $version => $statements) {
+        if ($applied($version)) continue;
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            // Several PHP processes can arrive together: the one that gets the lock upgrades, the others find it done.
+            if ($applied($version)) {
+                $db->exec('COMMIT');
+                continue;
+            }
+            foreach ($statements as $statement) {
+                $db->exec($statement);
+            }
+            $db->prepare('INSERT INTO academy_migrations(version, applied_at) VALUES (?, ?)')->execute([$version, time()]);
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            $db->exec('ROLLBACK');
+            throw $error;
         }
-        $db->prepare('INSERT INTO academy_migrations(version, applied_at) VALUES (1, ?)')->execute([time()]);
-        $db->exec('COMMIT');
-    } catch (Throwable $error) {
-        $db->exec('ROLLBACK');
-        throw $error;
     }
 }
 

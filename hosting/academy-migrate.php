@@ -21,7 +21,7 @@ try {
     $db->exec('PRAGMA busy_timeout=10000');
     $tables = array_column($db->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(), 'name');
     $done = in_array('academy_migrations', $tables, true)
-        && (bool) $db->query('SELECT 1 FROM academy_migrations WHERE version = 1')->fetchColumn();
+        && (bool) $db->query('SELECT 1 FROM academy_migrations WHERE version = ' . ACADEMY_SCHEMA_VERSION)->fetchColumn();
     $report = ['database' => basename($database), 'state' => $done ? 'already migrated' : 'will create the academy_* tables', 'existingTables' => count($tables)];
     $report['confirmation'] = hash('sha256', json_encode($report, JSON_THROW_ON_ERROR));
     $apply = $options['apply'] ?? null;
