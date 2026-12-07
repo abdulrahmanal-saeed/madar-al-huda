@@ -241,10 +241,13 @@ def parse_flashcards_headed(lines, lesson_id):
         if style.startswith("HEADING"):
             cur = None  # a heading without a card id (the review schedule) ends the cards
             continue
-        if re.match(r"^(?:مواعيد المراجعة|جدول المراجعة|Review schedule)\s*:", text):
+        if re.match(r"^(?:مواعيد المراجعة|جدول المراجعة|المواعيد المقترحة|Review schedule)\s*:", text):
             cur = None  # the closing review-schedule note belongs to the deck, not to the last card
             continue
         if cur is None or style == "TITLE":
+            continue
+        if len(cur["side"]) == 2 and text.startswith("اعرض السؤال قبل الجواب"):
+            cur = None
             continue
         m = SIDE_LABEL.match(text)
         if m:
@@ -263,6 +266,20 @@ def parse_flashcards_headed(lines, lesson_id):
             body = re.split(rf"\s+(?:الدليلان|الأدلة|الدليل|Evidence)\s*:?\s+(?={L}-E)", m.group(1), maxsplit=1)[0]
             cur["skill"] = _local_text(body)
             continue
+        if len(cur["side"]) < 2:
+            side_text = text
+            evidence = []
+            tail = re.search(rf"\s*•\s*({L}-E\d{{2}}(?:\s*[،,]\s*{L}-E\d{{2}})*)\.?\s*$", side_text)
+            if tail:
+                evidence = re.findall(rf"{L}-E\d{{2}}", tail.group(1))
+                side_text = side_text[:tail.start()]
+            side = _local_text(side_text)
+            if side["ar"] and side["en"] and re.search(r"[\u0600-\u06ff]", side["ar"]) and re.search(r"[A-Za-z]", side["en"]):
+                cur["side"]["back" if "front" in cur["side"] else "front"] = side
+                for e in evidence:
+                    if e not in cur["evidence"]:
+                        cur["evidence"].append(e)
+                continue
         problems.append(f"{cur['id']}: line not placed: {text[:80]}")
     out, seen = [], {}
     for c in cards:
