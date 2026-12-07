@@ -1000,10 +1000,120 @@ def _parse_compact_matching(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_shared_category_activity(lines, lesson_id):
+    """Bilingual shared categories and explicitly keyed individual statements."""
+    L = re.escape(lesson_id)
+    act = None
+    cats, items, key, feedback, ev, locators = {}, {}, {}, {}, {}, {}
+    problems, unparsed, pre, footer = [], [], [], []
+    original = [line[1] for line in lines]
+    for _, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        if act is None:
+            h = re.match(rf"^({L}-A\d{{2}})\s*\|\s*(.*?)\s*\|\s*v[\d.]+$", text)
+            if not h:
+                return None
+            title = _local_text(h[2])
+            if not title["en"]:
+                return None
+            act = {"id": h[1], "lessonId": lesson_id, "type": "classification", "title": title}
+            continue
+        if not items and not cats:
+            start = re.search(r"(?:^|\s)A\s+(?=[\u0600-\u06ff])", text)
+            if start:
+                offset = start.start() + start[0].index("A")
+                candidate, notes = {}, []
+                for part in re.split(r"\s*؛\s*", text[offset:]):
+                    m = re.match(r"^([A-Z])\s+(.+?)\s+/\s+(.+)$", part.strip())
+                    if not m or m[1] in candidate:
+                        candidate = {}
+                        break
+                    en = m[3].strip()
+                    tail = re.match(r"^(.*?[.!?])\s+([\u0600-\u06ff].*)$", en)
+                    if tail:
+                        en = tail[1]
+                        notes.append(tail[2])
+                    candidate[m[1]] = {"ar": m[2].strip(), "en": en}
+                if len(candidate) >= 2 and "A" in candidate:
+                    cats = candidate
+                    lead = text[:offset].strip()
+                    if lead:
+                        pre.append(lead)
+                    pre.extend(notes)
+                    continue
+        m = re.match(r"^(I\d{2})\s*[—–:]\s*(.*?)\s+Key\s+([A-Z])\s*[,;]\s*((?:E\d{2})(?:\s*(?:/|,|[–—-])\s*E\d{2})*)\.\s*(.*)$", text)
+        if m:
+            if not cats:
+                return None
+            iid = m[1]
+            if iid in items:
+                problems.append("duplicate item " + iid)
+            bi = _split_bilingual(m[2])
+            if bi is None:
+                ar, en = split_mixed(m[2])
+                bi = {"ar": ar, "en": en}
+            items[iid], key[iid] = bi, [m[3]]
+            if m[3] not in cats:
+                problems.append("unknown category " + m[3] + " for " + iid)
+            locators[iid] = m[4]
+            def expand(r):
+                a, b = int(r[1]), int(r[2])
+                return "/".join(f"E{n:02}" for n in range(a, b + 1)) if a <= b else r[0]
+            expanded = re.sub(r"E(\d{2})\s*[–—-]\s*E(\d{2})", expand, m[4])
+            ev[iid] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", expanded)))
+            if m[5]:
+                fb = re.match(r"^(?:صحيح|صواب):\s*(.*?)\s+Correct:\s*(.+)$", m[5])
+                if fb:
+                    feedback[iid] = {"correct": {"ar": fb[1].strip(), "en": fb[2].strip()}}
+                else:
+                    ar, en = split_mixed(m[5])
+                    feedback[iid] = {"correct": {"ar": ar, "en": en}}
+            continue
+        if not items:
+            pre.append(text)
+            continue
+        if re.match(r"^(?:التغذية الراجعة|Feedback:|مفتاح)", text):
+            footer.append(text)
+            continue
+        unparsed.append(text)
+    if act is None or not cats or not items:
+        return None
+    act.update(items=[{"id": k, "text": v} for k, v in items.items()],
+               categories=[{"id": k, "text": v} for k, v in cats.items()],
+               key=key, feedback=feedback, itemEvidence=ev, itemLocators=locators, sourceText=original)
+    instructions = {"ar": [], "en": []}
+    for p in pre:
+        ar, en = split_mixed(p)
+        if ar:
+            instructions["ar"].append(ar)
+        if en:
+            instructions["en"].append(en)
+    act["instructions"] = {lang: "\n".join(parts) for lang, parts in instructions.items()}
+    if footer:
+        act["completion"] = "\n".join(footer)
+    for p in footer:
+        agg = re.search(r"مفتاح(?:\s+A\d{2})?\s*[:：]?\s*([A-Z](?:\s*[/,]\s*[A-Z])+)(?![A-Z])", p)
+        if agg and re.split(r"\s*[/,]\s*", agg[1]) != [k[0] for k in key.values()]:
+            problems.append("aggregate activity key disagrees with item keys")
+    for bi in [*items.values(), *cats.values()]:
+        if not bi["ar"] or not bi["en"]:
+            problems.append("activity item or category is missing bilingual text")
+    for line in original:
+        m = re.match(r"^(I\d{2})\b", line.strip())
+        if m and m[1] not in items:
+            problems.append("unread activity item " + m[1])
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    shared = _parse_shared_category_activity(lines, lesson_id)
+    if shared is not None:
+        return shared
     compact = _parse_compact_matching(lines, lesson_id)
     if compact is not None:
         return compact
