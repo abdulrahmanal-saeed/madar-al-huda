@@ -312,9 +312,53 @@ function axFlashcardsInlineSides(array $lines, string $lessonId): ?array
     return [$out, $problems];
 }
 
+/** Separate front labels, combined bilingual back, and explicit source locator. */
+function axFlashcardsCombinedBack(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    if (!array_filter($lines, static fn(array $l): bool => preg_match('/^ظهر\s*\/\s*Back:/u', axStrip($l[1])) === 1)) return null;
+    $cards = $problems = []; $cur = null;
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '') continue;
+        if (($m = axM("/^({$L}-R\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\/O\\d+)*)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $cur = $m[1];
+            if (isset($cards[$cur])) { $problems[] = "{$cur}: duplicate card id"; continue; }
+            $cards[$cur] = ['id' => $cur, 'objective' => $m[2], 'kind' => axLocal($m[3]), 'front' => [], 'back' => [], 'evidence' => [], 'sourceText' => [$t]];
+            continue;
+        }
+        if ($cur === null) continue;
+        $c = &$cards[$cur]; $c['sourceText'][] = $t;
+        if (($m = axM('/^(وجه|Front):\s*(.+)$/', $t)) !== null) {
+            $lang = $m[1] === 'وجه' ? 'ar' : 'en';
+            if (isset($c['front'][$lang])) $problems[] = "{$cur}: duplicate front {$lang}";
+            $c['front'][$lang] = $m[2];
+        } elseif (($m = axM('/^ظهر\s*\/\s*Back:\s*(.+?)\s+\/\s+(.+)$/', $t)) !== null) {
+            if ($c['back'] !== []) $problems[] = "{$cur}: duplicate back";
+            $c['back'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+        } elseif (preg_match('/^المصدر\s*\/\s*evidence:/iu', $t)) {
+            if (isset($c['locator'])) $problems[] = "{$cur}: duplicate source locator";
+            $c['locator'] = $t;
+            preg_match_all('/\bE\d{2}\b/u', $t, $refs);
+            $c['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
+        } elseif (preg_match('/^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل)/u', $t) && $c['evidence'] !== []) {
+            unset($c); $cur = null; continue;
+        } else $problems[] = "{$cur}: line not placed: " . mb_substr($t, 0, 80);
+        unset($c);
+    }
+    $out = [];
+    foreach ($cards as $c) {
+        $ok = true;
+        foreach (['front', 'back'] as $side) foreach (['ar', 'en'] as $lang) if (empty($c[$side][$lang])) { $problems[] = "{$c['id']}: missing {$side} {$lang}"; $ok = false; }
+        if ($c['evidence'] === []) { $problems[] = "{$c['id']}: evidence locator missing"; $ok = false; }
+        if ($ok) $out[] = $c;
+    }
+    return [$out, $problems];
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
-    $labelled = axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
+    $labelled = axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }

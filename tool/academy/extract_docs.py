@@ -397,11 +397,70 @@ def _parse_flashcards_inline_sides(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_combined_back(lines, lesson_id):
+    """Separate front labels, combined bilingual back, explicit source locator."""
+    if not any(re.match(r"^ظهر\s*/\s*Back:", t.strip()) for _, t in lines):
+        return None
+    cards, problems, cur = {}, [], None
+    for _, raw in lines:
+        t = raw.strip()
+        if not t:
+            continue
+        m = re.match(rf"^({re.escape(lesson_id)}-R\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*(.+)$", t)
+        if m:
+            cur = m[1]
+            if cur in cards:
+                problems.append(f"{cur}: duplicate card id")
+                continue
+            cards[cur] = {"id": cur, "objective": m[2], "kind": _local_text(m[3]), "front": {}, "back": {}, "evidence": [], "sourceText": [t]}
+            continue
+        if cur is None:
+            continue
+        c = cards[cur]
+        c["sourceText"].append(t)
+        m = re.match(r"^(وجه|Front):\s*(.+)$", t)
+        back = re.match(r"^ظهر\s*/\s*Back:\s*(.+?)\s+/\s+(.+)$", t)
+        if m:
+            lang = "ar" if m[1] == "وجه" else "en"
+            if lang in c["front"]:
+                problems.append(f"{cur}: duplicate front {lang}")
+            c["front"][lang] = m[2]
+        elif back:
+            if c["back"]:
+                problems.append(f"{cur}: duplicate back")
+            c["back"] = {"ar": back[1].strip(), "en": back[2].strip()}
+        elif re.match(r"^المصدر\s*/\s*evidence:", t, re.I):
+            if "locator" in c:
+                problems.append(f"{cur}: duplicate source locator")
+            c["locator"] = t
+            c["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", t)))
+        elif re.match(r"^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل)", t) and c["evidence"]:
+            cur = None
+        else:
+            problems.append(f"{cur}: line not placed: {t[:80]}")
+    out = []
+    for c in cards.values():
+        ok = True
+        for side in ("front", "back"):
+            for lang in ("ar", "en"):
+                if not c[side].get(lang):
+                    problems.append(f"{c['id']}: missing {side} {lang}")
+                    ok = False
+        if not c["evidence"]:
+            problems.append(f"{c['id']}: evidence locator missing")
+            ok = False
+        if ok:
+            out.append(c)
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    labelled = _parse_flashcards_language_labels(lines, lesson_id)
+    labelled = _parse_flashcards_combined_back(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_language_labels(lines, lesson_id)
     if labelled is None:
         labelled = _parse_flashcards_inline_sides(lines, lesson_id)
     if labelled is not None:

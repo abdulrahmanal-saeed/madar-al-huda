@@ -833,5 +833,28 @@ class InlineWordLayoutRegression(unittest.TestCase):
         self.assertTrue(x.parse_flashcards(rows[:-1], l)[1])
 
 
+def combined_back_cards_doc(lid="INT-SAL-15"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-R01 | O2/O3 | فرق / Distinction"),
+        (n, "وجه: سؤال؟"), (n, "Front: Question?"),
+        (n, "ظهر / Back: جواب. / Answer."),
+        (n, "المصدر / evidence: E01,E02؛ يتوقف على إقرار المقارنة"),
+        (n, "لا تُفعّل قبل الإقرار."))
+
+
+class CombinedBackCardsRegression(unittest.TestCase):
+    def test_explicit_combined_back(self):
+        l = "INT-SAL-15"
+        rows = x.doc_lines(combined_back_cards_doc(l))
+        cards, problems = x.parse_flashcards(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["objective"], "O2/O3")
+        self.assertEqual(cards[0]["back"], {"ar": "جواب.", "en": "Answer."})
+        self.assertEqual(cards[0]["evidence"], [l + "-E01", l + "-E02"])
+        self.assertIn("يتوقف على إقرار المقارنة", cards[0]["locator"])
+        self.assertTrue(x.parse_flashcards([(s, t) for s, t in rows if not t.startswith("Front:")], l)[1])
+
+
 if __name__ == "__main__":
     unittest.main()
