@@ -378,6 +378,28 @@ function academyMediaParseName(string $name, string $folderPath = ''): ?array
  *
  * @return array{0: ?string, 1: string, 2: string, 3: ?array}
  */
+const ACADEMY_EXAM_ID_RE = '(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-EXAM|(?:FND|INT|ADV)-FINAL|ACADEMY-FINAL';
+const ACADEMY_EXAM_PARTS = ['exam_ar', 'exam_en', 'exam_key', 'exam_bank', 'exam_coverage', 'exam_evidence', 'exam_review', 'exam_tracker'];
+
+/** [examId, part] for an exam document ("03 - ADV-FINAL - Answer Key"), else null. */
+function academyDriveExamPart(string $name): ?array
+{
+    if (preg_match('/(?<![A-Za-z0-9])(' . ACADEMY_EXAM_ID_RE . ')(?![A-Za-z0-9])/i', $name, $m) !== 1) return null;
+    $rest = mb_strtolower($name);
+    $part = match (true) {
+        (bool) preg_match('/exam\s*ar\b|الامتحان العربي/u', $rest) => 'exam_ar',
+        (bool) preg_match('/exam\s*en\b/u', $rest) => 'exam_en',
+        (bool) preg_match('/answer key|مفتاح/u', $rest) => 'exam_key',
+        (bool) preg_match('/question bank|بنك الأسئلة/u', $rest) => 'exam_bank',
+        (bool) preg_match('/coverage|مصفوفة/u', $rest) => 'exam_coverage',
+        (bool) preg_match('/evidence|الأدلة/u', $rest) => 'exam_evidence',
+        (bool) preg_match('/review|validation|المراجعة/u', $rest) => 'exam_review',
+        (bool) preg_match('/tracker|متابعة/u', $rest) => 'exam_tracker',
+        default => null,
+    };
+    return $part === null ? null : [strtoupper($m[1]), $part];
+}
+
 function academyDriveClassify(string $name, string $mime, string $path = ''): array
 {
     $folders = $path === '' ? [] : array_slice(explode('/', $path), 0, -1);
@@ -390,6 +412,7 @@ function academyDriveClassify(string $name, string $mime, string $path = ''): ar
     }
     $n = mb_strtolower($name);
     if (str_starts_with($name, 'REL-ACADEMY-EVIDENCE') || str_contains($n, 'json source')) return [null, 'group_source', 'shared evidence source (not one lesson)', null];
+    if ($mime === ACADEMY_DRIVE_DOC_MIME && ($exam = academyDriveExamPart($name)) !== null) return [null, $exam[1], "exam document of {$exam[0]}", null];
 
     $media = academyMediaParseName($name, implode('/', $folders));
     if ($media === null && preg_match('#^(audio|video|image)/#', $mime, $mm) === 1) {

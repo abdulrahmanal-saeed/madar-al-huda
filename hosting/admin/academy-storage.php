@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 7;
+const ACADEMY_SCHEMA_VERSION = 8;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -159,6 +159,16 @@ const ACADEMY_MIGRATIONS = [
             detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
         "CREATE TRIGGER academy_media_variant_log_no_update BEFORE UPDATE ON academy_media_variant_log BEGIN SELECT RAISE(ABORT, 'media log is append-only'); END",
         "CREATE TRIGGER academy_media_variant_log_no_delete BEFORE DELETE ON academy_media_variant_log BEGIN SELECT RAISE(ABORT, 'media log is append-only'); END",
+    ],
+    8 => [
+        // Fixed exam forms read from Drive (track exams, level finals, the academy final). Questions without keys and
+        // the keys are stored apart; keys never leave the server. Every revision is kept (append-only).
+        "CREATE TABLE academy_exam_forms(
+            exam_id TEXT NOT NULL, revision INTEGER NOT NULL, content_sha256 TEXT NOT NULL, question_count INTEGER NOT NULL,
+            pass_mark INTEGER NOT NULL, pass_total INTEGER NOT NULL, questions TEXT NOT NULL, keys TEXT NOT NULL, sources TEXT NOT NULL,
+            actor TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (exam_id, revision))",
+        "CREATE TRIGGER academy_exam_forms_no_update BEFORE UPDATE ON academy_exam_forms BEGIN SELECT RAISE(ABORT, 'exam forms are append-only'); END",
+        "CREATE TRIGGER academy_exam_forms_no_delete BEFORE DELETE ON academy_exam_forms BEGIN SELECT RAISE(ABORT, 'exam forms are append-only'); END",
     ],
 ];
 

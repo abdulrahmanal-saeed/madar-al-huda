@@ -97,7 +97,7 @@ function academyFeedSections(PDO $db): Generator
     $exams = [];
     foreach ($db->query("SELECT id FROM academy_items WHERE kind = 'exam' AND published_revision IS NOT NULL ORDER BY id")->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $body = academyPublishedBody($db, 'exam', (string) $id);
-        if ($body !== null) $exams[$id] = array_diff_key($body, ['notes' => 1]);
+        if ($body !== null) $exams[$id] = array_diff_key($body, ['notes' => 1, 'sourceDocuments' => 1]);
     }
     yield [['catalog'], $catalog];
     yield [['exams'], $exams];
@@ -177,6 +177,9 @@ function academyExamBlueprint(PDO $db, string $examId): array
 function academyExamBuild(PDO $db, string $examId): array
 {
     $blueprint = academyExamBlueprint($db, $examId);
+    // A fixed form read from Drive is answered as written, not drawn from the pool; online delivery of fixed forms
+    // is not built yet, so such an exam is refused rather than replaced by a different set of questions.
+    if (isset($blueprint['fixedForm'])) throw new RuntimeException('This exam uses a fixed form that is not available online yet');
     $pool = academyExamPool($db, $examId);
     $rules = $blueprint['distribution'] ?? [['count' => $blueprint['questionCount']]];
     $chosen = [];
