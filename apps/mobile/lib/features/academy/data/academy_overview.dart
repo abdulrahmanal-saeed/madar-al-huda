@@ -12,6 +12,7 @@ import '../domain/academy_progress.dart';
 import '../domain/certificate_content.dart';
 import '../presentation/academy_labels.dart';
 import 'academy_data.dart';
+import 'academy_path_data.dart';
 import 'academy_user_store.dart';
 
 final class AcademyOverview {
@@ -94,7 +95,10 @@ Future<AcademyOverview> loadAcademyOverview(
   ];
   return AcademyOverview(
     stats: stats,
-    achievements: await store.achievements(),
+    achievements: {
+      for (final e in (await store.achievements()).entries)
+        if (!e.key.startsWith(academyClearedTrackPrefix)) e.key: e.value,
+    },
     offers: offers,
     issued: issued,
   );

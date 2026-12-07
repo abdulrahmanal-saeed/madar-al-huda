@@ -3278,4 +3278,164 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get academyExamTooMany =>
       'Too many exam requests from this connection. Please wait a few minutes and try again.';
+
+  @override
+  String get academyTrackStatusDone => 'Completed';
+
+  @override
+  String get academyTrackStatusByExam => 'Passed by exam';
+
+  @override
+  String get academyTrackStatusCurrent => 'You are here';
+
+  @override
+  String get academyTrackStatusOpen => 'Open';
+
+  @override
+  String get academyTrackStatusLocked => 'Locked';
+
+  @override
+  String academyLevelPathHeading(String level) {
+    return '$level path';
+  }
+
+  @override
+  String get academyInOrder => 'In order';
+
+  @override
+  String academyTracksCleared(String done, String total) {
+    return '$done of $total tracks';
+  }
+
+  @override
+  String academyLessonOf(String index, String total) {
+    return 'Lesson $index of $total';
+  }
+
+  @override
+  String academyLessonNumber(String index) {
+    return 'Lesson $index';
+  }
+
+  @override
+  String get academyContinueLesson => 'Continue the lesson';
+
+  @override
+  String academySkipByExamLink(String track) {
+    return 'Know it already? Take the $track exam to skip it';
+  }
+
+  @override
+  String get academySkipTrackTitle => 'Skip the track with the exam';
+
+  @override
+  String academySkipTrackBody(String track, String next) {
+    return 'Pass the $track exam and $next opens right away.';
+  }
+
+  @override
+  String academySkipTrackBodyLast(String track) {
+    return 'Pass the $track exam to clear this track.';
+  }
+
+  @override
+  String academyLessonLockedTitle(String index) {
+    return 'Lesson $index is locked';
+  }
+
+  @override
+  String get academyLessonLockedBody =>
+      'Lessons open in order. Complete the lesson before it, or pass its short quiz, and this one opens.';
+
+  @override
+  String get academyNeededNow => 'Needed now';
+
+  @override
+  String academyGoToLesson(String index) {
+    return 'Go to lesson $index';
+  }
+
+  @override
+  String get academyOrTakeTrackExam => 'Or take the track exam to skip it';
+
+  @override
+  String academyTrackLockedTitle(String track) {
+    return '$track is locked';
+  }
+
+  @override
+  String academyTrackLockedBody(String track, String previous) {
+    return '$track opens after $previous, in one of two ways:';
+  }
+
+  @override
+  String academyWayFinishLessons(String track) {
+    return 'Complete the $track lessons';
+  }
+
+  @override
+  String academyWayPassExam(String track) {
+    return 'Or pass the $track exam';
+  }
+
+  @override
+  String academyContinueTrack(String track) {
+    return 'Continue $track';
+  }
+
+  @override
+  String academyTakeTrackExam(String track) {
+    return 'Take the $track exam';
+  }
+
+  @override
+  String academyLevelLockedBody(String level, String previous) {
+    return '$level opens once every track of $previous is cleared, by its lessons or by its exam.';
+  }
+
+  @override
+  String get academyExamLockedNote =>
+      'This exam opens with its track. Clear the track before it first.';
+
+  @override
+  String get academyExamIfPassTitle => 'If you pass';
+
+  @override
+  String get academyExamIfPass =>
+      'This track counts as cleared and the next one opens at once. Its lessons all stay open to read.';
+
+  @override
+  String get academyExamIfFailTitle => 'If you do not pass';
+
+  @override
+  String get academyExamIfFail =>
+      'You lose nothing: your lesson progress stays as it is, and you can try again right away.';
+
+  @override
+  String get academyOpenedNow => 'Opened now';
+
+  @override
+  String get academyExamProgressKept =>
+      'Your lesson progress is kept. Try again whenever you are ready.';
+
+  @override
+  String get academyNextLockedHint =>
+      'Complete this lesson or pass its short quiz to open the next one.';
+
+  @override
+  String get academyFinalLocked => 'Opens after the three levels';
+
+  @override
+  String academyTrackPosition(String level, String index, String total) {
+    return '$level · track $index of $total';
+  }
+
+  @override
+  String get academyLevelShortFND => 'Foundation';
+
+  @override
+  String get academyLevelShortINT => 'Intermediate';
+
+  @override
+  String get academyLevelShortADV => 'Advanced';
 }
