@@ -29,7 +29,7 @@ Code: `hosting/admin/academy-feed.php`, routed in `hosting/admin/index.php`. Not
 
 ## Offline and media
 
-The feed is cached on disk by `HostedFeed`/`PartitionedLibrary`; after a fully verified snapshot, part files the manifest no longer references are removed. Lesson media is not in the feed yet. When ACA-16 publishes media metadata, files will be fetched through `LearningFiles` (`learning-media-v1`, size-checked, `.part` files) and listed in the download center.
+The feed is cached on disk by `HostedFeed`/`PartitionedLibrary`; after a fully verified snapshot, part files the manifest no longer references are removed. Lesson entries now carry `media` metadata (see MEDIA.md; served by `?feed=academy-media`). The app does not read it yet; files will be fetched through `LearningFiles` (`learning-media-v1`, size-checked, `.part` files) and listed in the download center.
 
 ## Not done
 

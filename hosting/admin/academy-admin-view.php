@@ -213,9 +213,30 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   $missing = $db->query("SELECT id, lesson_id, language, type FROM academy_media WHERE status = 'missing' ORDER BY lesson_id, language, type LIMIT 200")->fetchAll(PDO::FETCH_ASSOC); ?>
 <section class="panel">
   <h2>الوسائط</h2>
-  <p>الوسائط تُخزَّن على استضافة Hostinger وليس داخل التطبيق أو GitHub. رفع الملفات ومطابقتها تأتي في خطوة لاحقة.</p>
+  <p>الوسائط تُخزَّن على استضافة Hostinger وليس داخل التطبيق أو GitHub، وتُربط بالخانة باسم الملف فقط (مثل <bdi>FND-AQD-01-AR.mp3</bdi>). ضع الملفات في مجلد التجهيز الخاص ثم عاين الربط.</p>
   <?php foreach ($statuses as $row): ?><div class="row"><span><?= e($row['status']) ?></span><strong><?= e($row['n']) ?></strong></div><?php endforeach; ?>
   <?php if (!$statuses): ?><p>لا خانات وسائط مسجَّلة.</p><?php endif; ?>
+</section>
+<?php $storage = academyMediaStorageReport($db); $unmatched = academyMediaUnmatched($db, 100); ?>
+<section class="panel">
+  <h2>استيراد من مجلد التجهيز</h2>
+  <div class="row"><span>المساحة الحرة</span><strong><bdi><?= e(number_format($storage['freeBytes'] / 1048576, 0)) ?></bdi> MB</strong></div>
+  <div class="row"><span>ملفات الأكاديمية على القرص</span><strong><bdi><?= e(number_format($storage['bytes'] / 1048576, 0)) ?></bdi> MB · غير مرتبطة <bdi><?= e(count($storage['orphans'])) ?></bdi></strong></div>
+  <form method="post">
+    <?php controls('academy_media_scan'); ?>
+    <label><input type="checkbox" name="academy_confirm" value="yes"> احفظ الربط (بدون العلامة تكون معاينة فقط)</label>
+    <button class="primary">ربط الملفات</button>
+  </form>
+</section>
+<section class="panel">
+  <h2>ملفات غير مطابقة</h2>
+  <?php foreach ($unmatched as $row): ?>
+    <form method="post" class="row">
+      <?php controls('academy_media_dismiss'); ?><input type="hidden" name="id" value="<?= e($row['id']) ?>">
+      <span><bdi><?= e($row['name']) ?></bdi> · <?= e($row['reason']) ?></span><button>إغلاق</button>
+    </form>
+  <?php endforeach; ?>
+  <?php if (!$unmatched): ?><p>لا ملفات تنتظر المطابقة.</p><?php endif; ?>
 </section>
 <section class="panel">
   <h2>خانات بلا ملف (أول 200)</h2>

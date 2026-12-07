@@ -9,7 +9,7 @@ Section «الأكاديمية» under المكتبة (`hosting/admin/academy-ad
 | المراجعة والنشر | view: all; review: owner + reviewer; publish/withdraw: owner | Review queue with blockers; per record: required roles with the named reviewers, content (read-only, escaped), review form bound to the exact revision and hash, publish (owner, confirmation box), withdraw (owner, reason + confirmation), full event log |
 | بنك الأسئلة | all roles | Questions per lesson of a level, by `eligible_for` use |
 | الاستيراد | owner, reviewer, editor | Paste an `academy-package/1`, preview (rolled back), commit with the preview token (stale previews refused), strict mode, import history |
-| الوسائط | all roles | Media slot status and missing slots. Upload and matching come with ACA-16 |
+| الوسائط | all roles | Media slot status and missing slots. Staging-folder import, unmatched queue and disk report (see MEDIA.md) |
 
 ## Rules
 
@@ -19,4 +19,4 @@ Section «الأكاديمية» under المكتبة (`hosting/admin/academy-ad
 
 ## Not done
 
-Per-record editing forms (content arrives through packages), the media manager (ACA-16), visual check in a browser (the pages are covered by render tests, not yet looked at on a running dashboard).
+Per-record editing forms (content arrives through packages), a browser upload page, visual check in a browser (the pages are covered by render tests, not yet looked at on a running dashboard).

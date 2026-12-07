@@ -192,7 +192,7 @@
 | `ACA-13` | المراجعة المتباعدة والبطاقات | `PARTIAL` | ACA-12 | `test/core/learning/spaced_review_test.dart` (المنطق المشترك فقط؛ لا واجهة ولا بطاقات منشورة) |
 | `ACA-14` | الإنجازات والشهادات | `PARTIAL` | ACA-12 | `test/features/academy/academy_certificates_test.dart` (المشاركة عبر share_plus مثبّت؛ نافذة المشاركة الحقيقية لم تُجرَّب على جهاز) |
 | `ACA-15` | الدراسة دون إنترنت | `PARTIAL` | ACA-11 | `test/features/academy/academy_offline_test.dart` (تنزيل وسائط الدروس ينتظر ACA-16) |
-| `ACA-16` | إدارة الوسائط والرفع المجزأ | `TODO` | ACA-09 | — |
+| `ACA-16` | إدارة الوسائط والرفع المجزأ | `PARTIAL` | ACA-09 | `hosting/tests/academy_media_test.php` (الخلفية فقط؛ التطبيق لا يقرأ الوسائط بعد) |
 | `ACA-17` | الروابط مع أقسام التطبيق | `TODO` | ACA-11 | — |
 | `ACA-18` | QA ومراجعة أمنية وملاحظات الإصدار وخطة النشر | `TODO` | كل ما سبق | — |
 

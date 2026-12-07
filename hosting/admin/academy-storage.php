@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 2;
+const ACADEMY_SCHEMA_VERSION = 3;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -84,6 +84,16 @@ const ACADEMY_MIGRATIONS = [
             BEGIN SELECT RAISE(ABORT, 'academy publications are immutable'); END",
         "CREATE TRIGGER academy_publications_no_delete BEFORE DELETE ON academy_publications
             BEGIN SELECT RAISE(ABORT, 'academy publications are immutable'); END",
+    ],
+    3 => [
+        // Media manager: chunked upload sessions and the queue of files that matched no slot.
+        "CREATE TABLE academy_media_uploads(
+            id TEXT PRIMARY KEY, slot_id TEXT NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+            received INTEGER NOT NULL DEFAULT 0, actor TEXT NOT NULL, created_at INTEGER NOT NULL)",
+        "CREATE TABLE academy_media_unmatched(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL,
+            reason TEXT NOT NULL, at INTEGER NOT NULL)",
+        "CREATE INDEX academy_media_unmatched_hash ON academy_media_unmatched(sha256)",
     ],
 ];
 

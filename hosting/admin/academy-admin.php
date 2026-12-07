@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/academy-review.php';
 require_once __DIR__ . '/academy-import.php';
+require_once __DIR__ . '/academy-media.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -87,6 +88,44 @@ function academyAdminWithdraw(PDO $db, array $user): string
     return 'سُحب ' . $out['id'] . ' من النشر. تحتاج إعادة نشره إلى مراجعة جديدة.';
 }
 
+/** The staging folder the owner fills by FTP or the file manager: private, next to the other admin storage. */
+function academyMediaStagingFolder(): string
+{
+    $dir = defined('ACADEMY_MEDIA_STAGING') ? ACADEMY_MEDIA_STAGING : storage() . '/academy-media-staging';
+    if ((!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) || is_link($dir)) throw new RuntimeException('Staging folder unavailable');
+    return $dir;
+}
+
+/** JSON steps of a chunked upload: start (slot, bytes, sha256), chunk (uploadId, offset, binary), finish. */
+function academyAdminMediaUpload(PDO $db, array $user, string $action): array
+{
+    academyMigrate($db);
+    $actor = academyActor($user);
+    $int = static fn (string $name): int => (int) (filter_var(academyPost($name), FILTER_VALIDATE_INT) ?: 0);
+    try {
+        return match ($action) {
+            'academy_media_start' => academyMediaUploadStart($db, $actor, academyPost('slot'), $int('bytes'), academyPost('sha256')),
+            'academy_media_chunk' => (static function () use ($db, $actor, $int): array {
+                $tmp = $_FILES['chunk']['tmp_name'] ?? '';
+                if (($_FILES['chunk']['error'] ?? null) !== UPLOAD_ERR_OK || !is_string($tmp) || !is_uploaded_file($tmp)) throw new InvalidArgumentException('تعذّر استلام الجزء.');
+                $data = file_get_contents($tmp, false, null, 0, ACADEMY_MEDIA_CHUNK_BYTES + 1);
+                return academyMediaUploadChunk($db, $actor, academyPost('uploadId'), $int('offset'), $data === false ? '' : $data);
+            })(),
+            'academy_media_finish' => academyMediaUploadFinish($db, $actor, academyPost('uploadId'), academyPost('duration')),
+        };
+    } catch (RuntimeException $failure) {
+        throw new InvalidArgumentException($failure->getMessage());
+    }
+}
+
+function academyAdminMediaScan(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    $report = academyMediaImportFolder($db, academyActor($user), academyMediaStagingFolder(), academyPost('academy_confirm') === 'yes');
+    $head = $report['committed'] ? 'اكتمل الاستيراد' : 'معاينة فقط (لم يُحفظ شيء، ضع علامة التأكيد للحفظ)';
+    return "{$head}: رُبط {$report['attached']}، غير مطابق {$report['unmatched']}، ملتبس {$report['ambiguous']}، مكرر {$report['duplicate']}، مرفوض {$report['rejected']}. لم يُعتمد أو يُنشر شيء.";
+}
+
 /** Runs one non-preview action and returns the notice. Errors surface as InvalidArgumentException. */
 function academyAdminChange(PDO $db, array $user, string $action): string
 {
@@ -94,6 +133,11 @@ function academyAdminChange(PDO $db, array $user, string $action): string
         return match ($action) {
             'academy_import_commit' => academyAdminImportCommit($db, $user),
             'academy_review' => academyAdminReview($db, $user),
+            'academy_media_scan' => academyAdminMediaScan($db, $user),
+            'academy_media_dismiss' => (static function () use ($db): string {
+                academyMediaDismissUnmatched($db, (int) academyPost('id'));
+                return 'أُغلق الملف غير المطابق.';
+            })(),
             'academy_publish' => academyAdminPublish($db, $user),
             'academy_withdraw' => academyAdminWithdraw($db, $user),
             default => throw new InvalidArgumentException('إجراء غير معروف.'),

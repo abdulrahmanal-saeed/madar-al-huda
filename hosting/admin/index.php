@@ -54,6 +54,7 @@ try {
         serveAcademyFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
             ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string) file_get_contents('php://input', false, null, 0, 65537) : null);
     }
+    if (($_GET['feed'] ?? '') === 'academy-media') serveAcademyMedia($db, $_GET['id'] ?? null);
     if (in_array($_GET['feed'] ?? '', ['episode-texts', 'episode-text'], true)) serveEpisodeTexts($db, $_GET['feed']);
     if (isset($_GET['article'])) serveArticlePage($db,$_GET['article'],$_GET['lang']??'ar');
     if (in_array($_GET['feed'] ?? '', ['library-manifest', 'library-part'], true)) serveLibraryV2($db);
@@ -406,6 +407,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = hadithAdminCommit($db, $user);
         } elseif ($action === 'academy_import_preview') {
             $academyPreview = academyAdminImportPreview($db, $user);
+        } elseif (in_array($action, ['academy_media_start', 'academy_media_chunk', 'academy_media_finish'], true)) {
+            if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            echo json_encode(academyAdminMediaUpload($db, $user, $action), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            exit;
         } elseif (str_starts_with($action, 'academy_')) {
             $_SESSION['notice'] = academyAdminChange($db, $user, $action);
         } elseif (str_starts_with($action, 'hadith_')) {
