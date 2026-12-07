@@ -43,3 +43,8 @@ Built and tested against a fake Drive (pagination, resume, change detection, rem
 - Lesson status is per component (imported, found, alternative media, missing). An import of an existing lesson writes a new revision and keeps the old one in history.
 - The error report lists classification, extraction, import and media problems with file, path, reason and action, and can be downloaded as CSV (UTF-8 with BOM, spreadsheet formulas neutralised) or JSON from the dashboard.
 - Internal reviewer notes in the review log are kept admin-only and never enter the feed.
+
+## Layouts read from the real pilots
+- **Lesson cards:** compact (a placement line «… ٢ من ١٠ في المسار و٢ من ٨٠ في المستوى»), prose («المستوى …، المسار …، الوحدة …، الترتيب ١ من ١٥ في المسار», `وصف: … Description: …`, numbered `O1`/`OBJ1` outcomes) and heading-style (English title and order in the head line; the Arabic title from a review document titled «مراجعة مسودة …»). Text is stored as written.
+- **Evidence:** headed entries, `E01 • …` paragraphs, and one-line entries (`E01 • source. text`), whose first sentence becomes the label.
+- **Exams:** separate Arabic and English forms, or one bilingual paper (`Question paper`, `Learner Paper AR EN`, `Student Exam Draft`) with its key. A key is read as `Correct answer: A`, `display_key=B` (checked against `answer_key=` and the option's `[ID]`, and against the display-order table) or `Key: b — text` (checked against the option text); a coverage table is checked against the lessons in the key. Items in a «held / مؤجل» section are kept and reported as held: the form is a draft and is not to be administered or scored until they are approved. Answer keys stay on the server.

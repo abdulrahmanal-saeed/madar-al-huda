@@ -114,4 +114,38 @@ $r = $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => false, 'grantId' =
 aex($r['revision'] === 2 && $r['published'] === false && academyItem($db, 'exam', $E)['published_revision'] === null, 'grant-bound exam import: new revision, still a draft');
 aex(!str_contains(json_encode($r), 'Correct'), 'import result holds no key');
 try { $mcp('academy_exam_extract', ['examId' => 'FND-AQD-01']); aex(false, 'bad id'); } catch (AgentError $e) { aex(true, ''); }
+
+// Bilingual papers (one paper in both languages, its own key): the three real layouts, synthetic wording.
+$B = 'INT-AQD-EXAM';
+$paper = aexDoc([['TITLE', "{$B} — امتحان"], [$n, 'تعليمات الطالب: 3 أسئلة. النجاح 2/3.'], [$n, 'Learner instructions: 3 questions. Pass at 2/3.'],
+    ['HEADING_2', 'القسم الأول / Section A: candidate items'],
+    [$n, "{$B}-Q01"], [$n, 'سؤال أول؟ / First question?'], [$n, 'A — خيار أ / Option A'], [$n, 'B — خيار ب / Option B'],
+    [$n, "{$B}-Q02"], [$n, 'سؤال ثان؟'], [$n, 'Second question?'], [$n, 'A. أول / First'], [$n, 'B. ثان / Second'],
+    ['HEADING_2', 'القسم الثاني: أسئلة مؤجلة لا تحتسب / Section B: held items — do not score'],
+    ['HEADING_2', "{$B}-Q03"], [$n, 'سؤال ثالث؟'], [$n, 'Third question?'], [$n, 'a. جواب أ.'], [$n, 'Answer a.'], [$n, 'b. جواب ب.'], [$n, 'Answer b.'],
+    [$n, 'نهاية الامتحان / End of examination']]);
+$bkey = static fn(string $q2display, string $q3text): array => aexDoc([['TITLE', "{$B} — Question bank"],
+    [$n, "{$B}-Q01 | INT-AQD-01 | موضوع / Topic | فهم | multiple_choice | INT-AQD-01-E01"], [$n, 'Correct answer: B'], [$n, 'شرح. / Because.'],
+    [$n, "{$B}-Q02 | lesson_id INT-AQD-02 | original INT-AQD-02-Q01 | type MCQ"], [$n, 'سؤال ثان؟'], [$n, 'A [ONE] أول / First'], [$n, 'B [TWO] ثان / Second'],
+    [$n, "answer_key=TWO; display_key={$q2display}; points=1."], [$n, 'explanation_correct AR/EN: شرح. Because.'],
+    ['HEADING_2', "{$B}-Q03 | مؤجل / HELD | فهم | INT-AQD-03"], [$n, 'الأصل / Origin: Q01; الأدلة / Evidence: E01'],
+    [$n, "المفتاح / Key: a — {$q3text} / Answer a."], [$n, 'التفسير عند الصواب / Correct feedback: شرح.'], [$n, 'Explanation.'],
+    [$n, 'مفتاح نسخة العرض الثابتة / Display-order key:'], [$n, 'Q01 B | Q02 B | Q03 A'],
+    [$n, 'تغطية الدروس / Coverage'], [$n, 'INT-AQD-01: 1 أسئلة / items'], [$n, 'INT-AQD-02: 1 أسئلة / items'], [$n, 'INT-AQD-03: 1 أسئلة / items']]);
+$tree['BILFOLDER00001'] = [$file('BILPAPER00001', "{$B} - 01 - Learner Paper AR EN"), $file('BILKEY000001', "{$B} - 02 - Question Bank & Answer Key")];
+$bd = new AcademyFakeDrive($tree, ['BILPAPER00001' => $paper, 'BILKEY000001' => $bkey('B', 'جواب أ.')]);
+$job = academyDriveScanStart($db, 'BILFOLDER00001', 'user:1');
+do { $j = academyDriveScanStep($db, $bd, $job, 50); } while ($j['status'] === 'running');
+$bp = $db->query("SELECT part FROM academy_drive_files WHERE file_id IN ('BILPAPER00001','BILKEY000001') ORDER BY part")->fetchAll(PDO::FETCH_COLUMN);
+aex($bp === ['exam_key', 'exam_paper'], 'bilingual paper classified ' . json_encode($bp));
+$bx = academyExamExtract($db, $bd, $B);
+aex($bx['importable'] === true && $bx['questionCount'] === 3 && $bx['passMark'] === '2/3' && $bx['held'] === ["{$B}-Q03"], 'bilingual extract ' . json_encode($bx['problems']));
+$q2 = $bx['form']['questions'][1];
+aex($q2['prompt'] === ['ar' => 'سؤال ثان؟', 'en' => 'Second question?'] && $q2['options'][1]['text'] === ['ar' => 'ثان', 'en' => 'Second'] && $bx['form']['questions'][2]['options'][0]['text']['en'] === 'Answer a.', 'both languages kept as written');
+aex($bx['form']['keys']["{$B}-Q02"]['answer'] === 'b' && $bx['form']['keys']["{$B}-Q01"]['explanation'] === ['ar' => 'شرح.', 'en' => 'Because.'], 'keys read');
+aex(!str_contains(json_encode(array_diff_key($bx, ['form' => 1])), 'Because'), 'the bilingual report holds no key');
+// A display key that disagrees with the answer id, or a key text that differs from the option, is refused.
+$bad = academyExamExtract($db, new AcademyFakeDrive($tree, ['BILPAPER00001' => $paper, 'BILKEY000001' => $bkey('A', 'جواب آخر')]), $B);
+$joined = implode(' | ', $bad['problems']);
+aex($bad['importable'] === false && str_contains($joined, 'display key and answer id disagree') && str_contains($joined, 'display-order table') && str_contains($joined, "answer text differs"), 'disagreements refused: ' . $joined);
 echo "Academy exam tests passed\n";

@@ -379,7 +379,7 @@ function academyMediaParseName(string $name, string $folderPath = ''): ?array
  * @return array{0: ?string, 1: string, 2: string, 3: ?array}
  */
 const ACADEMY_EXAM_ID_RE = '(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-EXAM|(?:FND|INT|ADV)-FINAL|ACADEMY-FINAL';
-const ACADEMY_EXAM_PARTS = ['exam_ar', 'exam_en', 'exam_key', 'exam_bank', 'exam_coverage', 'exam_evidence', 'exam_review', 'exam_tracker'];
+const ACADEMY_EXAM_PARTS = ['exam_ar', 'exam_en', 'exam_paper', 'exam_key', 'exam_bank', 'exam_coverage', 'exam_evidence', 'exam_review', 'exam_tracker'];
 
 /** [examId, part] for an exam document ("03 - ADV-FINAL - Answer Key"), else null. */
 function academyDriveExamPart(string $name): ?array
@@ -389,6 +389,7 @@ function academyDriveExamPart(string $name): ?array
     $part = match (true) {
         (bool) preg_match('/exam\s*ar\b|الامتحان العربي/u', $rest) => 'exam_ar',
         (bool) preg_match('/exam\s*en\b/u', $rest) => 'exam_en',
+        (bool) preg_match('/question paper|exam paper|learner paper|student exam|ورقة الأسئلة/u', $rest) => 'exam_paper',
         (bool) preg_match('/answer key|مفتاح/u', $rest) => 'exam_key',
         (bool) preg_match('/question bank|بنك الأسئلة/u', $rest) => 'exam_bank',
         (bool) preg_match('/coverage|مصفوفة/u', $rest) => 'exam_coverage',
