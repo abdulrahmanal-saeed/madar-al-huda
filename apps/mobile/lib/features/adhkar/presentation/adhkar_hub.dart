@@ -3,13 +3,17 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/app_settings.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../library/presentation/library_promo_carousel.dart';
+import '../../tasbih/application/tasbih_controller.dart';
 import '../../worship/application/current_worship_moment.dart';
 import '../data/adhkar_catalog.dart';
 import '../data/adhkar_progress.dart';
@@ -44,8 +48,6 @@ class AdhkarHub extends ConsumerWidget {
       (group) =>
           progress.completedInGroup(day, group) == progress.groupGoal(group),
     );
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final routineTitle = catalog.sections['routine']!.inLanguage(language);
     final cards = [
       for (final group in groups)
@@ -56,6 +58,10 @@ class AdhkarHub extends ConsumerWidget {
             number(progress.completedInGroup(day, group)),
             number(progress.groupGoal(group)),
           ),
+          ratio: progress.groupGoal(group) == 0
+              ? 0.0
+              : progress.completedInGroup(day, group) /
+                    progress.groupGoal(group),
           active: group == current,
           open: () => _openGroup(context, group),
         ),
@@ -66,6 +72,7 @@ class AdhkarHub extends ConsumerWidget {
           number(done.length),
           number(selected.length),
         ),
+        ratio: selected.isEmpty ? 0.0 : done.length / selected.length,
         active: false,
         open: () => openAdhkarPage(context, AdhkarRoutine(catalog: catalog)),
       ),
@@ -92,165 +99,291 @@ class AdhkarHub extends ConsumerWidget {
                   if (current == null)
                     const LibraryPromoCarousel(height: 190)
                   else
-                    MadarPanel(
-                      radius: const BorderRadius.vertical(
-                        top: Radius.circular(104),
-                        bottom: Radius.circular(22),
-                      ),
-                      color: scheme.surfaceContainerHighest,
-                      onTap: () => _openGroup(context, current),
-                      child: Column(
-                        children: [
-                          Text(
-                            l10n.adhkarToday,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            current.title.inLanguage(language),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineLarge?.merge(
-                              AppTheme.headingStyle(FontWeight.w800),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 6,
-                            children: [
-                              Text(l10n.adhkarResume),
-                              Text(
-                                l10n.adhkarPosition(
-                                  number(
-                                    progress.completedInGroup(day, current),
-                                  ),
-                                  number(progress.groupGoal(current)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          FilledButton(
-                            onPressed: () => _openGroup(context, current),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(120, 44),
-                            ),
-                            child: Text(l10n.homeNowStart),
-                          ),
-                        ],
-                      ),
+                    _NowHero(
+                      kicker: l10n.adhkarToday,
+                      title: current.title.inLanguage(language),
+                      done: progress.completedInGroup(day, current),
+                      goal: progress.groupGoal(current),
+                      onOpen: () => _openGroup(context, current),
                     ),
-                  const SizedBox(height: 10),
-                  LayoutBuilder(
-                    builder: (context, size) => Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final (index, card) in cards.indexed)
-                          SizedBox(
-                            width: (size.maxWidth - 10) / 2,
-                            child: MadarPanel(
-                              radius: BorderRadiusDirectional.only(
-                                topStart: const Radius.circular(19),
-                                topEnd: const Radius.circular(19),
-                                bottomStart: Radius.circular(
-                                  index.isEven ? 19 : 6,
-                                ),
-                                bottomEnd: Radius.circular(
-                                  index.isEven ? 6 : 19,
-                                ),
-                              ),
-                              color: card.active ? scheme.primary : null,
-                              padding: const EdgeInsets.all(13),
-                              onTap: card.open,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    card.icon,
-                                    size: 20,
-                                    color: card.active
-                                        ? scheme.onPrimary
-                                        : scheme.secondary,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    card.title,
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      color: card.active
-                                          ? scheme.onPrimary
-                                          : scheme.onSurface,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    card.progress,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: card.active
-                                          ? scheme.onPrimary
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final (id, screen) in [
-                          ('hisn', HisnScreen(catalog: catalog)),
-                          ('merits', MeritsScreen(catalog: catalog)),
-                          ('quranDuas', const QuranDuas()),
-                        ])
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                              ),
-                              child: MadarPanel(
-                                radius: BorderRadius.circular(32),
-                                padding: const EdgeInsets.all(10),
-                                onTap: () => openAdhkarPage(context, screen),
-                                child: Center(
-                                  child: Text(
-                                    catalog.sections[id]!.inLanguage(language),
-                                    textAlign: TextAlign.center,
-                                    style: theme.textTheme.titleSmall,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  MadarPanel(
-                    onTap: () => context.push(AppRoutes.listeningDuas),
-                    child: Row(
-                      spacing: 10,
-                      children: [
-                        Icon(Icons.headphones, color: scheme.secondary),
-                        Expanded(
-                          child: Text(
-                            l10n.listeningDuasTitle,
-                            style: theme.textTheme.titleSmall,
-                          ),
+                  MadarSectionTitle(l10n.adhkarSectionsTitle),
+                  _Grid(
+                    children: [
+                      for (final card in cards)
+                        _HubCard(
+                          title: card.title,
+                          icon: card.icon,
+                          subtitle: card.progress,
+                          progress: card.ratio,
+                          active: card.active,
+                          onTap: card.open,
                         ),
-                      ],
-                    ),
+                      for (final (id, icon, screen) in [
+                        (
+                          'hisn',
+                          Icons.shield_outlined,
+                          HisnScreen(catalog: catalog) as Widget,
+                        ),
+                        (
+                          'merits',
+                          Icons.auto_awesome_outlined,
+                          MeritsScreen(catalog: catalog),
+                        ),
+                        (
+                          'quranDuas',
+                          Icons.menu_book_outlined,
+                          const QuranDuas(),
+                        ),
+                      ])
+                        _HubCard(
+                          title: catalog.sections[id]!.inLanguage(language),
+                          icon: icon,
+                          onTap: () => openAdhkarPage(context, screen),
+                        ),
+                      _HubCard(
+                        title: l10n.listeningDuasTitle,
+                        icon: Icons.headphones_outlined,
+                        onTap: () => context.push(AppRoutes.listeningDuas),
+                      ),
+                    ],
                   ),
+                  if (ref
+                      .watch(appSettingsProvider)
+                      .shows(AppFeature.tasbih)) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    const _TasbihCard(),
+                  ],
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The remembrance of this time of day, with its progress and one button.
+class _NowHero extends StatelessWidget {
+  const _NowHero({
+    required this.kicker,
+    required this.title,
+    required this.done,
+    required this.goal,
+    required this.onOpen,
+  });
+
+  final String kicker;
+  final String title;
+  final int done;
+  final int goal;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = madarHeroColors(context);
+    final number = decimalFormat(context.adhkarLanguage).format;
+    return MadarHero(
+      key: const Key('adhkar-now'),
+      onTap: onOpen,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            kicker,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.glow,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            title,
+            style: theme.textTheme.headlineMedium
+                ?.merge(AppTheme.headingStyle(FontWeight.w800))
+                .copyWith(color: colors.ink),
+          ),
+          Text(
+            l10n.adhkarResume,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.ink.withValues(alpha: .8),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: MadarBar(
+                  value: goal == 0 ? 0 : done / goal,
+                  height: 6,
+                  background: colors.ink.withValues(alpha: .18),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                l10n.adhkarPosition(number(done), number(goal)),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton.icon(
+            onPressed: onOpen,
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            icon: const Icon(Icons.arrow_forward),
+            label: Text(done == 0 ? l10n.homeNowStart : l10n.homeNowContinue),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two equal columns that wrap.
+class _Grid extends StatelessWidget {
+  const _Grid({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, size) {
+      final width = (size.maxWidth - AppSpacing.sm) / 2;
+      final rows = <Widget>[];
+      for (var i = 0; i < children.length; i += 2) {
+        rows.add(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(width: width, child: children[i]),
+                const SizedBox(width: AppSpacing.sm),
+                if (i + 1 < children.length)
+                  SizedBox(width: width, child: children[i + 1])
+                else
+                  SizedBox(width: width),
+              ],
+            ),
+          ),
+        );
+      }
+      return Column(spacing: AppSpacing.sm, children: rows);
+    },
+  );
+}
+
+class _HubCard extends StatelessWidget {
+  const _HubCard({
+    required this.title,
+    required this.icon,
+    required this.onTap,
+    this.subtitle,
+    this.progress,
+    this.active = false,
+  });
+
+  final String title;
+  final IconData icon;
+  final String? subtitle;
+  final double? progress;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tone = active ? MadarTone.warm : MadarTone.calm;
+    return MadarCard(
+      onTap: onTap,
+      borderColor: active ? scheme.primary.withValues(alpha: .45) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MadarBadge(icon: icon, tone: tone, size: 42),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.merge(
+              AppTheme.headingStyle(FontWeight.w700),
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              subtitle!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (progress != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            MadarBar(value: progress!, color: tone.accent(scheme)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The tasbih and today's count.
+class _TasbihCard extends ConsumerWidget {
+  const _TasbihCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final number = decimalFormat(context.adhkarLanguage).format;
+    final today = ref.watch(tasbihProvider.select((s) => s.today));
+    return MadarCard(
+      key: const Key('adhkar-tasbih'),
+      color: scheme.secondaryContainer,
+      borderColor: Colors.transparent,
+      onTap: () => context.push(AppRoutes.tasbih),
+      child: Row(
+        children: [
+          MadarBadge(
+            icon: Icons.touch_app_outlined,
+            size: 48,
+            background: scheme.surface,
+            foreground: scheme.primary,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.tasbihTitle,
+                  style: theme.textTheme.titleMedium
+                      ?.merge(AppTheme.headingStyle(FontWeight.w700))
+                      .copyWith(color: scheme.onSecondaryContainer),
+                ),
+                Text(
+                  l10n.tasbihToday(number(today)),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left
+                : Icons.chevron_right,
+            color: scheme.onSecondaryContainer,
+          ),
+        ],
       ),
     );
   }

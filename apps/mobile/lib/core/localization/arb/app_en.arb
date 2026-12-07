@@ -2472,5 +2472,17 @@
   "academyLevelShortINT": "Intermediate",
   "@academyLevelShortINT": {"description": "Short level name for the level switcher."},
   "academyLevelShortADV": "Advanced",
-  "@academyLevelShortADV": {"description": "Short level name for the level switcher."}
+  "@academyLevelShortADV": {"description": "Short level name for the level switcher."},
+  "homeContinueTitle": "Continue where you left off",
+  "@homeContinueTitle": {"description": "Home section heading above the continue cards (Mushaf, Academy, radio)."},
+  "adhkarSectionsTitle": "Sections",
+  "@adhkarSectionsTitle": {"description": "Adhkar hub heading above the remembrance groups and sections."},
+  "tasbihStatToday": "Today",
+  "@tasbihStatToday": {"description": "Label under today's tasbih count."},
+  "tasbihStatTotal": "All time",
+  "@tasbihStatTotal": {"description": "Label under the all-time tasbih count."},
+  "searchFilterAll": "All",
+  "@searchFilterAll": {"description": "Search filter chip showing every kind of result."},
+  "searchFilterQuran": "Quran",
+  "@searchFilterQuran": {"description": "Search filter chip showing surahs and verses only."}
 }

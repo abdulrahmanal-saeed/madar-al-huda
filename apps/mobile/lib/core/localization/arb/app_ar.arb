@@ -979,5 +979,11 @@
   "academyTrackPosition": "{level} · المسار {index} من {total}",
   "academyLevelShortFND": "التأسيسي",
   "academyLevelShortINT": "المتوسط",
-  "academyLevelShortADV": "المتقدم"
+  "academyLevelShortADV": "المتقدم",
+  "homeContinueTitle": "تابع من حيث توقفت",
+  "adhkarSectionsTitle": "الأقسام",
+  "tasbihStatToday": "اليوم",
+  "tasbihStatTotal": "الإجمالي",
+  "searchFilterAll": "الكل",
+  "searchFilterQuran": "القرآن"
 }

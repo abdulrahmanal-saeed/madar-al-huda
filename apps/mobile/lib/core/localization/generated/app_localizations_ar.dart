@@ -3417,4 +3417,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyLevelShortADV => 'المتقدم';
+
+  @override
+  String get homeContinueTitle => 'تابع من حيث توقفت';
+
+  @override
+  String get adhkarSectionsTitle => 'الأقسام';
+
+  @override
+  String get tasbihStatToday => 'اليوم';
+
+  @override
+  String get tasbihStatTotal => 'الإجمالي';
+
+  @override
+  String get searchFilterAll => 'الكل';
+
+  @override
+  String get searchFilterQuran => 'القرآن';
 }

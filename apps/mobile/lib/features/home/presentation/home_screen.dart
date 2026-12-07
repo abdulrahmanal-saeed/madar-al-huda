@@ -18,12 +18,15 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/brand_colors.dart';
-import '../../../core/theme/brand_palette.dart';
 import '../../../core/theme/brand_season.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
+import '../../academy/data/academy_data.dart';
+import '../../academy/data/academy_path_data.dart';
+import '../../academy/domain/academy_path.dart';
+import '../../academy/presentation/academy_labels.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/presentation/hadith_learning.dart';
 import '../../library/presentation/library_promo_carousel.dart';
@@ -155,28 +158,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       _AnnouncementCard(announcement: announcement),
                       const SizedBox(height: AppSpacing.md),
                     ],
-                    _ContinueReading(edition: edition, season: season),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _PrayerTile(
-                            schedule: schedule,
-                            now: now,
-                            iqama: schedule == null
-                                ? null
-                                : pendingIqama(
-                                    schedule,
-                                    now,
-                                    ref.watch(iqamaOffsetsProvider),
-                                  ),
-                          ),
+                    if (schedule != null)
+                      PrayerHeroCard(
+                        schedule: schedule,
+                        now: now,
+                        location: ref
+                            .watch(worshipLocationProvider)
+                            .place
+                            ?.label(locale.languageCode),
+                        iqama: pendingIqama(
+                          schedule,
+                          now,
+                          ref.watch(iqamaOffsetsProvider),
                         ),
-                        if (shows(AppFeature.radio)) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          const Expanded(child: _RadioTile()),
-                        ],
-                      ],
+                        onTap: () => context.go(AppRoutes.prayerTimes),
+                      )
+                    else if (showPrayer)
+                      const _PrayerSetupHero(),
+                    MadarSectionTitle(l10n.homeContinueTitle),
+                    _ContinueRow(
+                      edition: edition,
+                      showRadio: shows(AppFeature.radio),
                     ),
                     const WebAppBanner(),
                     if (schedule != null &&
@@ -203,19 +205,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         key: Key('home-hadith-day-slot'),
                         showLearning: false,
                       ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      l10n.homeQuickAccess,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
+                    MadarSectionTitle(l10n.homeQuickAccess),
                     GridView.count(
                       crossAxisCount: 4,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       mainAxisSpacing: AppSpacing.sm,
                       crossAxisSpacing: AppSpacing.sm,
-                      childAspectRatio: 0.92,
+                      childAspectRatio: 0.82,
                       children: [
                         _HomeShortcut(
                           Icons.menu_book_outlined,
@@ -348,80 +345,97 @@ class _HomeShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final secondary = switch (route) {
+    final calm = switch (route) {
       AppRoutes.qibla ||
       AppRoutes.memorize ||
       AppRoutes.morningAdhkar ||
-      AppRoutes.stories => true,
-      _ => false,
+      AppRoutes.stories => false,
+      _ => true,
     };
-    final accent = secondary ? scheme.secondary : scheme.primary;
-    final foreground = secondary ? scheme.onSecondary : scheme.onPrimary;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: AppRadii.lgAll,
-        onTap: () {
-          if (route == AppRoutes.dailyReading ||
-              route == AppRoutes.tasbih ||
-              route == AppRoutes.memorize ||
-              route.startsWith(AppRoutes.settings)) {
-            context.push(route);
-          } else {
-            context.go(route);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-          child: Column(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  borderRadius: AppRadii.lgAll,
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [accent, Color.lerp(accent, scheme.scrim, .16)!],
-                  ),
-                  border: Border.all(color: foreground.withValues(alpha: .18)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: .26),
-                      blurRadius: 9,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Icon(icon, color: foreground),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ),
-            ],
+    return MadarToolTile(
+      icon: icon,
+      label: label,
+      tone: calm ? MadarTone.calm : MadarTone.warm,
+      onTap: () {
+        if (route == AppRoutes.dailyReading ||
+            route == AppRoutes.tasbih ||
+            route == AppRoutes.memorize ||
+            route.startsWith(AppRoutes.settings)) {
+          context.push(route);
+        } else {
+          context.go(route);
+        }
+      },
+    );
+  }
+}
+
+/// Shown on Home until a location is chosen: prayer times start there.
+class _PrayerSetupHero extends StatelessWidget {
+  const _PrayerSetupHero();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = madarHeroColors(context);
+    return MadarHero(
+      key: const Key('prayer-setup-hero'),
+      onTap: () => context.go(AppRoutes.prayerTimes),
+      child: Row(
+        children: [
+          MadarBadge(
+            icon: Icons.mosque_outlined,
+            size: 52,
+            background: colors.ink.withValues(alpha: .12),
+            foreground: colors.ink,
           ),
-        ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.sectionPrayerTimesTitle,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.glow,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  l10n.locationChooseTitle,
+                  style: theme.textTheme.titleMedium
+                      ?.merge(AppTheme.headingStyle(FontWeight.w700))
+                      .copyWith(color: colors.ink),
+                ),
+                Text(
+                  l10n.locationChooseHint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.ink.withValues(alpha: .8),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left
+                : Icons.chevron_right,
+            color: colors.ink,
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ContinueReading extends ConsumerWidget {
-  const _ContinueReading({required this.edition, required this.season});
-
-  final BrandSeason season;
+/// "Continue where you left off": the Mushaf, the Academy lesson and the
+/// radio, side by side.
+class _ContinueRow extends ConsumerWidget {
+  const _ContinueRow({required this.edition, required this.showRadio});
 
   final MushafEdition? edition;
+  final bool showRadio;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -436,155 +450,66 @@ class _ContinueReading extends ConsumerWidget {
         ? position
         : null;
     final page = verse == null ? null : book!.pageOf(verse) + 1;
-    final theme = Theme.of(context);
-    final chrome =
-        theme.extension<BrandChrome>() ??
-        BrandColors.fallback(
-          season.profile(dark: theme.brightness == Brightness.dark),
-        ).chrome;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [chrome.heroStart, chrome.heroEnd],
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-          ),
-        ),
-        child: Stack(
-          children: [
-            PositionedDirectional(
-              end: -35,
-              bottom: -15,
-              width: 210,
-              child: Image.asset(
-                BrandSeason.regular.asset(
-                  'book',
-                  dark: theme.brightness == Brightness.dark,
-                ),
-                excludeFromSemantics: true,
-              ),
-            ),
-            FractionallySizedBox(
-              widthFactor: 0.62,
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.homeContinueReading,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: chrome.heroInk,
-                      ),
-                    ),
-                    if (verse != null)
-                      Text(
-                        book!.surahs[verse.surah - 1].name(locale),
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: chrome.heroInk,
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.sm),
-                    FilledButton(
-                      onPressed: () => context.go(
-                        verse == null
-                            ? AppRoutes.quran
-                            : AppRoutes.verse(verse.surah, verse.ayah),
-                      ),
-                      child: Text(
-                        page == null
-                            ? l10n.homeReadQuran
-                            : l10n.homeOpenPage(number(page)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final academyOn = ref.watch(
+      appSettingsProvider.select((s) => s.academyEnabled),
     );
-  }
-}
-
-class _PrayerTile extends StatelessWidget {
-  const _PrayerTile({required this.now, required this.schedule, this.iqama});
-
-  final DateTime now;
-  final PrayerSchedule? schedule;
-
-  /// Set between a prayer's adhan and its iqama: the tile counts down to
-  /// the iqama instead of the next prayer.
-  final ({PrayerEvent event, DateTime iqama})? iqama;
-
-  @override
-  Widget build(BuildContext context) {
-    final next = schedule?.next;
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final number = decimalFormat(Localizations.localeOf(context).languageCode)
-        .format;
-    final iqama = this.iqama;
-    final remaining = iqama != null
-        ? iqama.iqama.difference(now)
-        : next?.time.difference(now);
-    final minutes = remaining == null ? null : (remaining.inSeconds + 59) ~/ 60;
-    // The ring fills over the wait: six hours to a prayer, the gap to an iqama.
-    final span = iqama == null
-        ? 360
-        : iqama.iqama.difference(iqama.event.time).inMinutes.clamp(1, 360);
-    final label = minutes == null
+    final catalog = academyOn
+        ? ref.watch(academyCatalogProvider).asData?.value
+        : null;
+    final path = catalog == null || catalog.isEmpty
         ? null
-        : minutes < 60
-        ? l10n.homePrayerMinutes(minutes, number(minutes))
-        : l10n.homePrayerHours(number(minutes ~/ 60), number(minutes % 60));
-    return Card(
-      child: InkWell(
-        onTap: () => context.go(AppRoutes.prayerTimes),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 116),
-          child: Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (minutes != null)
-                  SizedBox.square(
-                    dimension: 102,
-                    child: CircularProgressIndicator(
-                      value: (1 - minutes / span).clamp(.02, 1).toDouble(),
-                      strokeWidth: 5,
-                      strokeCap: StrokeCap.round,
-                      backgroundColor: theme.colorScheme.primaryContainer,
-                    ),
-                  ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (next == null) const Icon(Icons.mosque_outlined),
-                    Text(
-                      iqama != null
-                          ? l10n.iqamaOf(prayerName(iqama.event.slot, l10n))
-                          : next == null
-                          ? l10n.sectionPrayerTimesTitle
-                          : prayerName(next.slot, l10n),
-                      style: theme.textTheme.titleMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    if (label != null)
-                      Text(
-                        label,
-                        key: const Key('next-prayer-countdown'),
-                        style: theme.textTheme.labelSmall,
-                        textAlign: TextAlign.center,
-                      ),
-                  ],
-                ),
-              ],
-            ),
+        : ref.watch(academyPathProvider).asData?.value;
+    final lessonId = path?.currentLessonId;
+    final lesson = lessonId == null ? null : catalog!.lessons[lessonId];
+    final trackIds = lesson == null
+        ? const <String>[]
+        : catalog!.levels[lesson.level]?[lesson.track] ?? const <String>[];
+    final cards = <Widget>[
+      if (book != null)
+        MadarContinueCard(
+          key: const ValueKey('home-continue-mushaf'),
+          icon: Icons.menu_book_outlined,
+          kicker: l10n.homeContinueReading,
+          title: verse == null
+              ? l10n.homeReadQuran
+              : book.surahs[verse.surah - 1].name(locale),
+          subtitle: page == null ? null : l10n.homeOpenPage(number(page)),
+          progress: page == null ? null : page / book.pageStarts.length,
+          onTap: () => context.go(
+            verse == null
+                ? AppRoutes.quran
+                : AppRoutes.verse(verse.surah, verse.ayah),
           ),
+        ),
+      if (lesson != null && path != null)
+        MadarContinueCard(
+          key: const ValueKey('home-continue-academy'),
+          icon: Icons.school_outlined,
+          tone: MadarTone.warm,
+          kicker: l10n.navAcademy,
+          title: lesson.title?.forLanguage(locale) ?? lesson.id,
+          subtitle: academyTrackTitle(l10n, lesson.track),
+          progress: trackIds.isEmpty
+              ? null
+              : trackIds.where((id) => path.lesson(id).isCleared).length /
+                    trackIds.length,
+          onTap: () => context.push(AppRoutes.academyLesson(lesson.id)),
+        ),
+      if (showRadio) const _RadioTile(),
+    ];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, card) in cards.indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpacing.sm),
+              card,
+            ],
+          ],
         ),
       ),
     );
@@ -599,36 +524,18 @@ class _RadioTile extends ConsumerWidget {
     final l10n = context.l10n;
     final playback = ref.watch(audioPlaybackProvider);
     final playing = cairoRadioOn(playback);
-    final theme = Theme.of(context);
-    return Card(
-      child: InkWell(
+    return Semantics(
+      label: playing ? l10n.radioStop : l10n.radioPlay,
+      child: MadarContinueCard(
         key: const ValueKey('home-radio'),
+        icon: playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
+        tone: MadarTone.warm,
+        kicker: cairoRadioConnecting(playback)
+            ? l10n.radioConnecting
+            : l10n.radioLive,
+        title: l10n.homeRadio,
+        width: 150,
         onTap: () => toggleCairoRadio(context, ref),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 116),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  playing
-                      ? Icons.stop_circle_outlined
-                      : Icons.play_circle_outline,
-                  color: theme.colorScheme.primary,
-                  size: 30,
-                  semanticLabel: playing ? l10n.radioStop : l10n.radioPlay,
-                ),
-                Text(l10n.homeRadio, style: theme.textTheme.titleMedium),
-                Text(
-                  cairoRadioConnecting(playback)
-                      ? l10n.radioConnecting
-                      : l10n.radioLive,
-                  style: theme.textTheme.labelSmall,
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

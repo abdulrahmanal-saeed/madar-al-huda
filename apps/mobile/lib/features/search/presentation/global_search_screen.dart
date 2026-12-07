@@ -12,6 +12,7 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../hadith/data/hadeeth_enc.dart';
 import '../../hadith/presentation/hadith_screen.dart';
@@ -163,6 +164,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   Timer? _delay;
   String _query = '';
   bool _allVerses = false;
+  _Filter _filter = _Filter.all;
   GlobalSearchIndex? _index;
   Object? _indexKey;
 
@@ -180,6 +182,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         setState(() {
           _query = value;
           _allVerses = false;
+          _filter = _Filter.all;
         });
       }
     });
@@ -236,30 +239,95 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     );
     final results = index?.search(_query, verseLimit: _allVerses ? 300 : 20);
 
-    Widget header(String title, IconData icon, [int? count]) => Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: scheme.primary),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            count == null ? title : '$title (${numbers.format(count)})',
-            style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary),
-          ),
-        ],
-      ),
-    );
-
     final children = <Widget>[];
+    bool shows(_Filter group) => _filter == _Filter.all || _filter == group;
+
+    /// One group of results: a heading, its rows in a card, and [after].
+    void section(String title, List<Widget> rows, {int? count, Widget? after}) {
+      if (rows.isEmpty) return;
+      children
+        ..add(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: MadarSectionTitle(
+              title,
+              trailing: count == null
+                  ? null
+                  : Text(
+                      numbers.format(count),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ),
+        )
+        ..add(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: MadarCard(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Column(children: rows),
+            ),
+          ),
+        );
+      if (after != null) children.add(after);
+    }
+
+    Widget badge(IconData icon, {MadarTone tone = MadarTone.calm}) =>
+        MadarBadge(icon: icon, size: 40, tone: tone);
+
+    final available = <_Filter>{};
     if (results != null && !results.isEmpty) {
-      if (results.shortcuts.isNotEmpty) {
+      if (results.shortcuts.isNotEmpty) available.add(_Filter.sections);
+      if (results.surahs.isNotEmpty || results.versesTotal > 0) {
+        available.add(_Filter.quran);
+      }
+      if (results.adhkar.isNotEmpty) available.add(_Filter.adhkar);
+      if (results.hadithTopics.isNotEmpty) available.add(_Filter.hadith);
+      if (available.length > 1) {
+        children.add(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              0,
+            ),
+            child: Row(
+              spacing: AppSpacing.sm,
+              children: [
+                for (final filter in [
+                  _Filter.all,
+                  ..._Filter.values.where(available.contains),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('search-filter-${filter.name}'),
+                    label: Text(switch (filter) {
+                      _Filter.all => l10n.searchFilterAll,
+                      _Filter.sections => l10n.searchSections,
+                      _Filter.quran => l10n.searchFilterQuran,
+                      _Filter.adhkar => l10n.sectionAdhkarTitle,
+                      _Filter.hadith => l10n.sectionHadithTitle,
+                    }),
+                    selected: _filter == filter,
+                    onSelected: (_) => setState(() => _filter = filter),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }
+      if (results.shortcuts.isNotEmpty && shows(_Filter.sections)) {
         children
-          ..add(header(l10n.searchSections, Icons.apps))
+          ..add(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: MadarSectionTitle(l10n.searchSections),
+            ),
+          )
           ..add(
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
@@ -282,15 +350,14 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
             ),
           );
       }
-      if (results.surahs.isNotEmpty) {
-        children.add(header(l10n.searchSurahs, Icons.menu_book_outlined));
-        for (final surah in results.surahs) {
-          children.add(
+      if (shows(_Filter.quran)) {
+        section(l10n.searchSurahs, [
+          for (final surah in results.surahs)
             ListTile(
               key: ValueKey('search-surah-${surah.id}'),
               leading: CircleAvatar(
-                backgroundColor: scheme.secondaryContainer,
-                foregroundColor: scheme.onSecondaryContainer,
+                backgroundColor: scheme.primaryContainer,
+                foregroundColor: scheme.secondary,
                 child: Text(numbers.format(surah.id)),
               ),
               title: Text(surah.name(language)),
@@ -299,81 +366,74 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
               ),
               onTap: () => _open(AppRoutes.verse(surah.id, 1)),
             ),
-          );
-        }
-      }
-      if (results.versesTotal > 0 && edition != null) {
-        children.add(
-          header(
+        ]);
+        if (edition != null) {
+          section(
             l10n.searchVerses,
-            Icons.format_align_right,
-            results.versesTotal,
-          ),
-        );
-        for (final verse in results.verses) {
-          final surah = edition.surahs[verse.ref.surah - 1];
-          children.add(
-            ListTile(
-              key: ValueKey(
-                'search-verse-${verse.ref.surah}-${verse.ref.ayah}',
-              ),
-              title: Text(
-                verse.text,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  fontFamily: AppTheme.quranFontFamily,
-                  fontSize: 19,
-                  height: 1.8,
-                ),
-              ),
-              subtitle: Text(
-                '${surah.name(language)} ${numbers.format(verse.ref.ayah)}',
-              ),
-              onTap: () =>
-                  _open(AppRoutes.verse(verse.ref.surah, verse.ref.ayah)),
-            ),
-          );
-        }
-        if (results.versesTotal > results.verses.length && !_allVerses) {
-          children.add(
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: TextButton(
-                  onPressed: () => setState(() => _allVerses = true),
-                  child: Text(
-                    l10n.searchShowAll(numbers.format(results.versesTotal)),
+            [
+              for (final verse in results.verses)
+                ListTile(
+                  key: ValueKey(
+                    'search-verse-${verse.ref.surah}-${verse.ref.ayah}',
                   ),
+                  leading: badge(Icons.menu_book_outlined),
+                  title: Text(
+                    verse.text,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: TextDirection.rtl,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.quranFontFamily,
+                      fontSize: 19,
+                      height: 1.8,
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${edition.surahs[verse.ref.surah - 1].name(language)} '
+                    '${numbers.format(verse.ref.ayah)}',
+                  ),
+                  onTap: () =>
+                      _open(AppRoutes.verse(verse.ref.surah, verse.ref.ayah)),
                 ),
-              ),
-            ),
+            ],
+            count: results.versesTotal,
+            after: results.versesTotal > results.verses.length && !_allVerses
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      child: TextButton(
+                        onPressed: () => setState(() => _allVerses = true),
+                        child: Text(
+                          l10n.searchShowAll(
+                            numbers.format(results.versesTotal),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : null,
           );
         }
       }
-      if (results.adhkar.isNotEmpty) {
-        children.add(header(l10n.sectionAdhkarTitle, Icons.wb_twilight));
-        for (final hit in results.adhkar) {
-          children.add(
+      if (shows(_Filter.adhkar)) {
+        section(l10n.sectionAdhkarTitle, [
+          for (final hit in results.adhkar)
             ListTile(
-              leading: const Icon(Icons.auto_awesome_outlined),
+              leading: badge(Icons.wb_twilight),
               title: Text(hit.entry.title.inLanguage(language)),
               subtitle: Text(hit.group.title.inLanguage(language)),
               onTap: () => _open(AppRoutes.adhkarGroup(hit.group.id)),
             ),
-          );
-        }
+        ]);
       }
-      if (results.hadithTopics.isNotEmpty) {
-        children.add(
-          header(l10n.searchHadithTopics, Icons.format_quote_outlined),
-        );
-        for (final topic in results.hadithTopics) {
-          children.add(
+      if (shows(_Filter.hadith)) {
+        section(l10n.searchHadithTopics, [
+          for (final topic in results.hadithTopics)
             ListTile(
-              leading: const Icon(Icons.topic_outlined),
+              leading: badge(Icons.format_quote_outlined, tone: MadarTone.warm),
               title: Text(topic.title),
               subtitle: Text(
                 l10n.hadithCount(numbers.format(topic.count), topic.count),
@@ -384,23 +444,50 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 ),
               ),
             ),
-          );
-        }
+        ]);
       }
     }
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: TextField(
-          key: const Key('global-search'),
-          controller: _input,
-          autofocus: true,
-          onChanged: _changed,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: l10n.searchHint,
-            border: InputBorder.none,
+        toolbarHeight: 68,
+        title: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: Navigator.of(context).canPop() ? 0 : AppSpacing.md,
+            end: AppSpacing.md,
+          ),
+          child: TextField(
+            key: const Key('global-search'),
+            controller: _input,
+            autofocus: true,
+            onChanged: _changed,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: l10n.searchHint,
+              isDense: true,
+              filled: true,
+              fillColor: scheme.surfaceContainerLowest,
+              prefixIcon: Icon(Icons.search, color: scheme.secondary),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(99),
+                borderSide: BorderSide(color: scheme.outlineVariant),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(99),
+                borderSide: BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: .5),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(99),
+                borderSide: BorderSide(color: scheme.secondary, width: 1.5),
+              ),
+            ),
           ),
         ),
         actions: [
@@ -471,10 +558,13 @@ class _Suggestions extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
-        Text(l10n.searchIntro, style: theme.textTheme.bodyLarge),
-        const SizedBox(height: AppSpacing.lg),
-        Text(l10n.searchTry, style: theme.textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.sm),
+        Text(
+          l10n.searchIntro,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        MadarSectionTitle(l10n.searchTry),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
@@ -487,6 +577,9 @@ class _Suggestions extends StatelessWidget {
     );
   }
 }
+
+/// Which group of results is shown.
+enum _Filter { all, sections, quran, adhkar, hadith }
 
 /// The dashboard switch that hides a search shortcut, if any.
 AppFeature? _featureOf(String place) => switch (place) {

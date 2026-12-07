@@ -5911,6 +5911,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Advanced'**
   String get academyLevelShortADV;
+
+  /// Home section heading above the continue cards (Mushaf, Academy, radio).
+  ///
+  /// In en, this message translates to:
+  /// **'Continue where you left off'**
+  String get homeContinueTitle;
+
+  /// Adhkar hub heading above the remembrance groups and sections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get adhkarSectionsTitle;
+
+  /// Label under today's tasbih count.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get tasbihStatToday;
+
+  /// Label under the all-time tasbih count.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get tasbihStatTotal;
+
+  /// Search filter chip showing every kind of result.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchFilterAll;
+
+  /// Search filter chip showing surahs and verses only.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran'**
+  String get searchFilterQuran;
 }
 
 class _AppLocalizationsDelegate

@@ -3438,4 +3438,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyLevelShortADV => 'Advanced';
+
+  @override
+  String get homeContinueTitle => 'Continue where you left off';
+
+  @override
+  String get adhkarSectionsTitle => 'Sections';
+
+  @override
+  String get tasbihStatToday => 'Today';
+
+  @override
+  String get tasbihStatTotal => 'All time';
+
+  @override
+  String get searchFilterAll => 'All';
+
+  @override
+  String get searchFilterQuran => 'Quran';
 }
