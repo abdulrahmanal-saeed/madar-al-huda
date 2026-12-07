@@ -274,6 +274,15 @@ def cases():
         (N, "I01 — عبارة / Statement. Key A, E01–E03. صحيح: نص. Correct: Text."),
         (N, "I02 — شرح / Explanation. Key B; E04. صحيح: شرح. Correct: Commentary."),
         (N, "التغذية الراجعة: راجع المصدر. مفتاح A/B.")))
+    add("inline word quiz with explicit feedback", "quiz", "INT-SAL-07", doc(
+        (N, "اجتياز 1/1"), (N, "INT-SAL-07-Q01 | O1 | فهم / comparison"),
+        (N, "سؤال؟ / Question?"), (N, "ONE — 1"), (N, "TWO — اثنان / Two"),
+        (N, "Key TWO. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+        (N, "التوزيع: مثال.")))
+    add("inline card sides with one and two line headers", "cards", "INT-SAL-07", doc(
+        (N, "INT-SAL-07-R01 | O1: وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02."),
+        (N, "INT-SAL-07-R02 | O2 | دليل / evidence"),
+        (N, "وجه: سؤال؟ ظهر: جواب. Front: Question? Back: Answer. E01/E02.")))
     add("scenario classification with repeated categories", "activity", "INT-SAL-08", t.scenario_classification_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
