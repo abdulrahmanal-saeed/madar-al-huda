@@ -161,8 +161,9 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
         }
         if (str_starts_with($style, 'HEADING')) { $ci = -1; continue; }
         // The closing review-schedule note belongs to the deck, not to the last card.
-        if (preg_match('/^(?:مواعيد المراجعة|جدول المراجعة|Review schedule)\s*:/u', $text) === 1) { $ci = -1; continue; }
+        if (preg_match('/^(?:مواعيد المراجعة|جدول المراجعة|المواعيد المقترحة|Review schedule)\s*:/u', $text) === 1) { $ci = -1; continue; }
         if ($ci < 0 || $style === 'TITLE') continue;
+        if (count($cards[$ci]['side']) === 2 && preg_match('/^اعرض السؤال قبل الجواب/u', $text) === 1) { $ci = -1; continue; }
         $m = axM('/^(الوجه|وجه|الأمام|أمام|Front|الظهر|ظهر|الخلف|خلف|Back|س|ج|Q|A)\s*:\s*(.*)$/', $text);
         if ($m !== null) {
             $sideText = $m[2];
@@ -181,6 +182,23 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
             $body = preg_split("/\\s+(?:الدليلان|الأدلة|الدليل|Evidence)\\s*:?\\s+(?={$L}-E)/u", $m[1], 2)[0];
             $cards[$ci]['skill'] = axLocal($body);
             continue;
+        }
+        // Headed cards can also have exactly two unlabeled bilingual lines.
+        if (count($cards[$ci]['side']) < 2) {
+            $sideText = $text;
+            $evidence = [];
+            if (preg_match("/\\s*•\\s*({$L}-E\\d{2}(?:\\s*[،,]\\s*{$L}-E\\d{2})*)\\.?\\s*$/u", $sideText, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                preg_match_all("/{$L}-E\\d{2}/u", $tail[1][0], $e);
+                $evidence = $e[0];
+                $sideText = substr($sideText, 0, $tail[0][1]);
+            }
+            $side = axLocal($sideText);
+            if ($side['ar'] !== '' && $side['en'] !== '' && preg_match('/\p{Arabic}/u', $side['ar']) === 1 && preg_match('/[A-Za-z]/', $side['en']) === 1) {
+                $field = isset($cards[$ci]['side']['front']) ? 'back' : 'front';
+                $cards[$ci]['side'][$field] = $side;
+                $cards[$ci]['evidence'] = array_values(array_unique(array_merge($cards[$ci]['evidence'], $evidence)));
+                continue;
+            }
         }
         $problems[] = "{$cards[$ci]['id']}: line not placed: " . mb_substr($text, 0, 80);
     }
