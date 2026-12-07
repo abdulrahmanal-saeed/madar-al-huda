@@ -71,3 +71,7 @@ Status: IN REVIEW. The owner explicitly requested removing separate rights, sour
 
 ## Combined import fixes — production follow-up
 Status: IN REVIEW. PR #180 merged and Hostinger deploy succeeded; actual FND-PUR-EXAM re-extraction recognized 25 question prompts/options but still rejected 25 keys because the compact header stores the answer, lesson, evidence and skill inline. Add compact key and coverage matrix support, with synthetic fixtures and mismatch rejection. PR #182 combines #178 and #179 with the new owner publication workflow; verify full CI and deployed extraction before import. Existing content and original documents unchanged.
+
+## Production retry after #182
+- #182 merged, admin/web deploy and main CI succeeded. FND-AQD-03 imported (11 records), 2 audio and 2 subtitles verified and activated; FND-PUR-EXAM stored (25 questions, 20/25). Both remain drafts. Four previously imported lessons and their components are published by owner. Total: 5 lessons and 4 exams stored. 
+- FND-AQD-04 preview job job-20261207-175115-73073f60 created 11 candidate records, zero quarantined but blocked on the prose metadata card. This patch supports the actual inline-title, placement, description/objective, recording notes and separate file-index labels/links format in PHP/Python. Original sources unchanged. The source's single learning-outcome statement supplies both description and objective; no new prose invented. Requires CI and live retry. FND-AQD-05/06 and INT-AQD-02 still have additional parser gaps.

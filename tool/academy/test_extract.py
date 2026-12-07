@@ -628,5 +628,24 @@ class OpenPracticeRegression(unittest.TestCase):
         self.assertEqual(card["internal"]["recording"], ["مقدمة ثم قراءة."])
 
 
+class ProseLessonCardRegression(unittest.TestCase):
+    def test_split_file_index_and_prose(self):
+        l = "FND-AQD-04"
+        n = "NORMAL_TEXT"
+        rows = [("TITLE", "بطاقة | Record"), (n, l + " • عنوان | Title"),
+                (n, "المستوى التأسيسي، المسار العقيدة، وحدة مدخل، الدرس ٤ من ١٠. الإصدار 1.0، مسودة. يوصى بسبق درس سابق. | Foundation, Creed, Introduction unit, lesson 4 of 10."),
+                (n, "يتعلم الطالب مفهومًا. | Learners explain a concept."),
+                (n, "مدة المحتوى المتوقعة ٥–٨ دقائق لكل لغة، ملاحظة."),
+                (n, "المحتوى التعليمي والمفاتيح: ملاحظة."),
+                (n, "فهرس الملفات | File index"), (n, "درس عربي"), (n, "https://docs.google.com/document/d/AbC_4/edit")]
+        card, problems = x.parse_review_log(rows, l)
+        self.assertEqual(problems, [])
+        self.assertEqual(card["title"], {"ar": "عنوان", "en": "Title"})
+        self.assertEqual(card["trackOrder"], 4)
+        self.assertEqual(card["objective"], card["description"])
+        self.assertEqual(card["assets"], [{"label": "درس عربي", "fileId": "AbC_4"}])
+        self.assertTrue(x.parse_review_log(rows[:-1], l)[1])
+
+
 if __name__ == "__main__":
     unittest.main()
