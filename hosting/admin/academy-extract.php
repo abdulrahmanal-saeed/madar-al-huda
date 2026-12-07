@@ -229,12 +229,58 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
 }
 
 /** Every card id the document declares must come out as a card; a document with no card at all is a problem. */
+/** Explicitly language-labelled card sides, independent of their order. */
+function axFlashcardsLanguageLabels(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $detected = false;
+    foreach ($lines as [, $text]) if (preg_match('/^(?:Front|Back)\s+(?:AR|EN)\s*:/i', axStrip($text)) === 1) { $detected = true; break; }
+    if (!$detected) return null;
+    $cards = $problems = [];
+    $cur = null;
+    foreach ($lines as [, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '') continue;
+        if (($m = axM("/^({$L}-[RF]\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\s*\\/\\s*O\\d+)*)\\s*\\|\\s*(.+)$/u", $text)) !== null) {
+            $cur = $m[1];
+            if (isset($cards[$cur])) { $problems[] = "{$cur}: duplicate card id"; continue; }
+            $cards[$cur] = ['id' => $cur, 'objective' => $m[2], 'kind' => axLocal($m[3]), 'front' => [], 'back' => [], 'evidence' => []];
+            continue;
+        }
+        if ($cur === null) continue;
+        if (preg_match('/^(?:جدول المراجعة|المراجعة بعد|مراجعة بعد|Review schedule|Review after)/iu', $text) === 1) { $cur = null; continue; }
+        if (($m = axM('/^(Front|Back)\s+(AR|EN)\s*:\s*(.+)$/iu', $text)) !== null) {
+            $side = strtolower($m[1]); $lang = strtolower($m[2]);
+            if (isset($cards[$cur][$side][$lang])) $problems[] = "{$cur}: duplicate {$side} {$lang}";
+            $cards[$cur][$side][$lang] = $m[3];
+            continue;
+        }
+        if (preg_match('/^(?:Evidence:\s*)?E\d{2}\b/u', $text) === 1) {
+            preg_match_all('/\bE\d{2}\b/u', $text, $refs);
+            $cards[$cur]['evidence'] = array_values(array_unique(array_merge($cards[$cur]['evidence'], array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0]))));
+            $cards[$cur]['locator'] = $text;
+            continue;
+        }
+        $problems[] = "{$cur}: line not placed: " . mb_substr($text, 0, 80);
+    }
+    $out = [];
+    foreach ($cards as $card) {
+        $ok = true;
+        foreach (['front','back'] as $side) foreach (['ar','en'] as $lang) if (empty($card[$side][$lang])) {
+            $ok = false; $problems[] = "{$card['id']}: missing {$side} {$lang}";
+        }
+        if ($ok) $out[] = $card;
+    }
+    return [$out, $problems];
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
+    $labelled = axFlashcardsLanguageLabels($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
-    [$out, $problems] = $headed ? axFlashcardsHeaded($lines, $lessonId) : axFlashcardsBasic($lines, $lessonId);
+    [$out, $problems] = $labelled ?? ($headed ? axFlashcardsHeaded($lines, $lessonId) : axFlashcardsBasic($lines, $lessonId));
     $got = array_map(static fn(array $c): string => substr($c['id'], -2), $out);
     $declared = [];
     foreach ($lines as [, $t]) {
