@@ -366,6 +366,10 @@ def _parse_flashcards_basic(lines, lesson_id):
                 body[key] = card[key]
         for field, text in zip(("front", "back"), body_lines):
             split = _split_bilingual(text)
+            if not split and field == "back" and len(text.split(" / ")) == 3:
+                pair = re.match(r"^(.+?)\s+/\s+([^\u0600-\u06ff]+[.!?])\s+([\u0600-\u06ff].+?)\s+/\s+([^\u0600-\u06ff]+)$", text)
+                if pair and re.search(r"[\u0600-\u06ff]", pair[1]):
+                    split = {"ar": pair[1].strip() + " " + pair[3].strip(), "en": pair[2].strip() + " " + pair[4].strip()}
             if split:
                 body[field] = split
             else:
