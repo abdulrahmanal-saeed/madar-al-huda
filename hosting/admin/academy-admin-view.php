@@ -373,13 +373,13 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <div class="table-wrap"><table class="data-table">
     <thead><tr><th>المهمة</th><th>النوع</th><th>الحالة</th><th>التقدم</th><th>الأعداد</th><th>إجراءات</th></tr></thead>
     <tbody>
-    <?php foreach ($jobs as $job): $p = academyJobProgress($job); $isPreview = $job['kind'] === 'import' && !empty($job['scope']['dryRun']); ?>
+    <?php foreach ($jobs as $job): $p = academyJobProgress($job); $isPreview = $job['kind'] === 'import' && !empty($job['scope']['dryRun']); $clean = $job['kind'] !== 'import' || $job['status'] !== 'done' || academyDriveAgentPreviewClean($db, $job); ?>
       <tr>
         <td><a href="<?= e($aLink(['tab' => 'drive', 'job' => $job['id']])) ?>"><bdi><?= e($job['id']) ?></bdi></a></td>
         <td><?= e(academyLabel(ACADEMY_JOB_LABELS, $job['kind'])) ?><?= $isPreview ? ' (معاينة)' : '' ?></td>
-        <td><?= e(academyLabel(ACADEMY_JOB_LABELS, $job['status'])) ?><?= $job['error'] !== '' ? ' — ' . e($job['error']) : '' ?></td>
+        <td><?= e(!$clean ? 'انتهت المعالجة مع مشكلات' : ($isPreview && $job['status'] === 'done' ? 'جاهزة للحفظ (معاينة فقط)' : academyLabel(ACADEMY_JOB_LABELS, $job['status']))) ?><?= $job['error'] !== '' ? ' — ' . e($job['error']) : '' ?></td>
         <td><progress class="job" max="<?= e(max(1, $p['total'])) ?>" value="<?= e($p['done']) ?>"></progress> <bdi><?= e($p['done']) ?>/<?= e($p['total']) ?></bdi> <?= e($p['unit']) ?> (<?= e($p['percent']) ?>%)</td>
-        <td><?php foreach ($job['counts'] as $k => $n): ?><?= e(academyLabel(ACADEMY_JOB_LABELS + ['lessons' => 'دروس', 'created' => 'جديد', 'updated' => 'محدَّث', 'unchanged' => 'بلا تغيير', 'quarantined' => 'معزول', 'folders' => 'مجلدات', 'files' => 'ملفات', 'new' => 'جديد', 'changed' => 'معدّل', 'removed' => 'محذوف'], (string) $k)) ?> <bdi><?= e((int) $n) ?></bdi> · <?php endforeach; ?></td>
+        <td><?= $isPreview ? 'أعداد متوقعة، لا حفظ — ' : '' ?><?php foreach ($job['counts'] as $k => $n): ?><?= e(academyLabel(ACADEMY_JOB_LABELS + ['lessons' => 'دروس', 'created' => 'جديد', 'updated' => 'محدَّث', 'unchanged' => 'بلا تغيير', 'quarantined' => 'معزول', 'folders' => 'مجلدات', 'files' => 'ملفات', 'new' => 'جديد', 'changed' => 'معدّل', 'removed' => 'محذوف'], (string) $k)) ?> <bdi><?= e((int) $n) ?></bdi> · <?php endforeach; ?></td>
         <td>
           <?php if ($job['status'] === 'running'): ?>
             <form method="post" style="display:inline"><?php controls('academy_job_step'); ?><input type="hidden" name="job_id" value="<?= e($job['id']) ?>"><button class="quiet">متابعة</button></form>
@@ -390,7 +390,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
           <?php if ($job['kind'] === 'import' && (int) ($job['counts']['failed'] ?? 0) > 0 && $job['status'] === 'done'): ?>
             <form method="post" style="display:inline"><?php controls('academy_job_retry'); ?><input type="hidden" name="job_id" value="<?= e($job['id']) ?>"><button class="quiet">إعادة المحاولة</button></form>
           <?php endif; ?>
-          <?php if ($isPreview && $job['status'] === 'done' && (int) ($job['counts']['failed'] ?? 0) === 0 && time() - (int) $job['updated_at'] <= ACADEMY_DRIVE_AGENT_PREVIEW_TTL): ?>
+          <?php if ($isPreview && $job['status'] === 'done' && $clean && time() - (int) $job['updated_at'] <= ACADEMY_DRIVE_AGENT_PREVIEW_TTL): ?>
             <form method="post" style="display:inline"><?php controls('academy_drive_commit'); ?><input type="hidden" name="job_id" value="<?= e($job['id']) ?>"><input type="hidden" name="confirmation" value="<?= e(academyDriveAgentToken($db, (string) $job['actor'], $job)) ?>">
               <label class="check"><input type="checkbox" name="academy_confirm" value="yes" required> راجعت المعاينة</label><button class="primary">استيراد كمسودات</button></form>
           <?php endif; ?>
@@ -413,7 +413,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
         <td><?php foreach ((array) ($d['components'] ?? []) as $part => $c): ?>
           <div><?= e(academyLabel(ACADEMY_PART_LABELS, (string) $part)) ?>: <span class="<?= ($c['state'] ?? '') === 'ok' ? 'state-ok' : 'state-bad' ?>"><?= e(['ok' => 'سليم', 'incomplete' => 'ناقص', 'missing' => !empty($c['required']) ? 'ناقص' : 'غير مطلوب'][$c['state'] ?? ''] ?? '') ?></span>
           <?php foreach ((array) ($c['problems'] ?? []) as $pr): ?><br><small><?= e($pr) ?></small><?php endforeach; ?></div>
-        <?php endforeach; ?></td></tr>
+        <?php endforeach; ?><?php foreach ((array) ($d['rejectedRecords'] ?? []) as $rejected): ?><div class="state-bad"><bdi><?= e($rejected['id'] ?? '') ?></bdi>: <?= e($rejected['detail'] ?? '') ?></div><?php endforeach; ?></td></tr>
     <?php endforeach; ?>
     </tbody>
   </table></div>
