@@ -22,3 +22,12 @@ Scope `drive.readonly` only. Only the fixed hosts `oauth2.googleapis.com`, `www.
 
 ## Honest status
 Built and tested against a fake Drive (pagination, resume, change detection, removal, retry/backoff, token signing and caching, id validation). **Not exercised against the real Google endpoints from the host**: that needs the owner's key. Document extraction on the host (Docs JSON to draft package) and media download are the next steps (CMP-05b, CMP-06).
+
+## Import jobs (Drive to drafts)
+- **Scope:** specific lessons, a prefix (`FND`, `INT-AQD`), or everything; `mode: changed` (default) takes lessons whose documents are new or changed, `mode: all` re-reads everything.
+- **Unit of work:** one lesson. A failure only fails that lesson; the job continues, can be resumed (call the step again) and failed lessons can be retried (up to three attempts each).
+- **Dedupe:** each document's extracted text is hashed (SHA-256) and stored with Drive's modified time. A document Drive reports as touched but whose text is identical is skipped.
+- **Dry run:** runs the real writes in a transaction and rolls back; nothing is stored and documents are not marked imported.
+- **Drafts only:** records land as drafts. Nothing is reviewed, approved or published by an import.
+- **Human edits are protected:** if the latest revision of a lesson was written by a person (not a Drive import) and it is not published, the import stops with a revision conflict. Re-run with `force` to import over it as a new revision (the earlier revision stays in history).
+- **Half-read documents:** a quiz or activity with structural problems (no pass mark, key not among the options, unplaced lines that matter) is not imported, so there are no partial question sets; the problem is logged on the job with the document id and the document stays "changed".
