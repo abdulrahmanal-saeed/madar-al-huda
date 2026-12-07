@@ -47,3 +47,13 @@ Typical cycle: `academy_drive_status` → `academy_drive_scan` (+ `academy_drive
 ### Scoped grants
 
 The owner can create a grant in the dashboard (Academy → Overview): Drive folders, levels, document kinds, create and/or update, lessons per commit, up to 30 days, optionally one key. Pass its id as `grantId` on `academy_drive_import_commit` instead of `ownerConfirmed`. The grant is checked against the finished preview: revoked, expired, other key, `force`, a lesson outside the levels or folders, a document kind not allowed, creating or updating when not allowed, or too many lessons all refuse the commit and are logged. The preview, its token and the staleness checks still apply. A grant never approves, publishes, withdraws or deletes, and can be revoked at once.
+
+## Media tools
+
+| Tool | Purpose |
+|---|---|
+| `academy_media_status` | Slots by status/type, ready files without a recorded duration, size of the unmatched queue, a page of slots. |
+| `academy_media_verify` | Re-check one ready slot: file present, size, content type, SHA-256. |
+| `academy_media_import_from_drive` | Match audio/video in the Drive inventory to lesson slots by file name and, unless `dryRun`, download, verify by content and fill the slots (5 files per call; repeat until `remaining` is 0). Needs `ownerConfirmed=true` or a `grantId` with media allowed. |
+
+Rules: the lesson must already be imported; ambiguous names (two files, one slot), unmatched names, images/PDFs (not imported yet) and files whose content is not the declared type are reported and never guessed; a file already imported with the same Drive modified time is not downloaded again; the disk reserve is checked first. A filled slot is served only after its lesson is published by a person. Durations are not read from the file yet and stay empty. Grants need the media box ticked and are checked for key, expiry, levels, folders and size.

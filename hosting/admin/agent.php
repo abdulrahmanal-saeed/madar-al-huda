@@ -493,7 +493,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'hadith_')) return hadithAgentCall($db,$key,$tool,$args);
-    if (str_starts_with($tool,'academy_drive_')) return academyDriveAgentCall($db,$key,$tool,$args);
+    if (str_starts_with($tool,'academy_drive_') || str_starts_with($tool,'academy_media_')) return academyDriveAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'academy_')) return academyAgentCall($db,$key,$tool,$args);
     if (in_array($tool, ['list_text_series', 'get_episode_text', 'update_episode_text', 'bulk_update_episode_texts'], true)) {
         $draft = json_decode(library($db)['draft'], true, 64, JSON_THROW_ON_ERROR);

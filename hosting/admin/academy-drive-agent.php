@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/academy-drive-import.php';
 require_once __DIR__ . '/academy-grants.php';
+require_once __DIR__ . '/academy-media-drive.php';
 require_once __DIR__ . '/agent-limits.php';
 
 /*
@@ -66,6 +67,13 @@ function academyDriveAgentTools(): array
             'inputSchema' => $schema(['previewJob' => $jobId, 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
                 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]],
                 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['previewJob', 'confirmation']), 'annotations' => $write],
+        ['name' => 'academy_media_status', 'description' => 'Lesson media slots: counts by status and type, how many ready files have no recorded duration, the unmatched-file queue size, and a page of slots (filter by status or lesson prefix).',
+            'inputSchema' => $schema(['status' => ['type' => 'string', 'enum' => ['missing', 'ready']], 'prefix' => ['type' => 'string', 'maxLength' => 20]] + $paging, []), 'annotations' => $read],
+        ['name' => 'academy_media_verify', 'description' => 'Re-check one ready slot against storage: file present, size, content type and SHA-256 match the record.',
+            'inputSchema' => $schema(['slotId' => ['type' => 'string', 'pattern' => '^(FND|INT|ADV)-[A-Z]{3}-[0-9]{2}-(AR|EN)\\.(mp3|mp4)$']], ['slotId']), 'annotations' => $read],
+        ['name' => 'academy_media_import_from_drive', 'description' => 'Match the audio/video files found in Drive to lesson slots by file name (e.g. FND-AQD-01-AR.mp3) and, unless dryRun, download, verify by content and fill them (up to 5 files per call; repeat until remaining is 0). The lesson must already be imported. Ambiguous, unmatched and unsupported files are reported, never guessed. Real runs need ownerConfirmed=true or a grantId that allows media. Nothing is published.',
+            'inputSchema' => $schema(['lessons' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => $lesson], 'prefix' => ['type' => 'string', 'maxLength' => 20],
+                'dryRun' => ['type' => 'boolean'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['dryRun']), 'annotations' => $write],
     ];
 }
 
@@ -123,6 +131,19 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
             return $job;
         };
         switch ($tool) {
+            case 'academy_media_status':
+                return academyMediaStatus($db, isset($args['status']) ? (string) $args['status'] : null, isset($args['prefix']) ? (string) $args['prefix'] : null, $limit, $offset);
+            case 'academy_media_verify':
+                return academyMediaVerifySlot($db, (string) $args['slotId']);
+            case 'academy_media_import_from_drive':
+                $opts = array_intersect_key($args, array_flip(['lessons', 'prefix']));
+                if ($opts === []) throw new InvalidArgumentException('Give lessons or a prefix; an unscoped media import is refused');
+                if (($args['dryRun'] ?? null) === true) return academyMediaDriveImport($db, academyDriveAgentClient(), $actor, $opts + ['dryRun' => true]);
+                $grantId = isset($args['grantId']) ? (string) $args['grantId'] : null;
+                if ($grantId === null && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation (or a grant that allows media) is required');
+                $drive = academyDriveAgentClient();
+                if ($grantId !== null) academyGrantAuthoriseMedia($db, $grantId, $keyId, academyMediaDriveImport($db, $drive, $actor, $opts + ['dryRun' => true]));
+                return academyMediaDriveImport($db, $drive, $actor, $opts + ['dryRun' => false]);
             case 'academy_drive_status':
                 $setup = academyDriveSetupStatus();
                 return ['drive' => $setup, 'inventory' => academyDriveSummary($db), 'readOnly' => true, 'scope' => ACADEMY_DRIVE_SCOPE];

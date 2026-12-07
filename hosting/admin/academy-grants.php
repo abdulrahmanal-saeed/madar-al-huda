@@ -132,3 +132,41 @@ function academyGrantAuthorise(PDO $db, string $grantId, int $keyId, array $prev
     academyGrantLog($db, $grantId, 'used', $actor, sprintf('%d lesson(s) from preview %s', count($lessons), $preview['id']));
     return $g;
 }
+
+/**
+ * Whether the grant covers downloading the media files a dry run listed (items with fileId and slot). Same checks as
+ * academyGrantAuthorise, plus allow_media; kinds and create/update do not apply to media.
+ */
+function academyGrantAuthoriseMedia(PDO $db, string $grantId, int $keyId, array $dryReport): array
+{
+    $actor = 'mcp-key:' . $keyId;
+    $refuse = static function (string $why) use ($db, $grantId, $actor): never {
+        academyGrantLog($db, $grantId, 'refused', $actor, 'media: ' . $why);
+        throw new InvalidArgumentException('The grant does not cover this media import: ' . $why);
+    };
+    $row = $db->prepare('SELECT * FROM academy_import_grants WHERE id = ?');
+    $row->execute([$grantId]);
+    $g = $row->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($g)) throw new InvalidArgumentException('Grant not found');
+    if ($g['revoked_at'] !== null) $refuse('it was revoked');
+    if ((int) $g['expires_at'] <= time()) $refuse('it expired');
+    if ($g['key_id'] !== null && (int) $g['key_id'] !== $keyId) $refuse('it belongs to another key');
+    if (!(int) $g['allow_media']) $refuse('it does not allow media');
+    $items = array_filter($dryReport['items'], static fn (array $i): bool => $i['outcome'] === 'attached');
+    if ($items === []) $refuse('nothing to import');
+    $levels = json_decode((string) $g['levels'], true);
+    $folders = json_decode((string) $g['folders'], true);
+    $lessons = [];
+    foreach ($items as $i) {
+        $lesson = (string) preg_replace('/-(AR|EN)\.(mp3|mp4)$/', '', (string) $i['slot']);
+        $lessons[$lesson] = true;
+        if (!in_array(explode('-', $lesson)[0], $levels, true)) $refuse("{$lesson} is outside the allowed levels");
+        $root = $db->prepare('SELECT root_id FROM academy_drive_files WHERE file_id = ?');
+        $root->execute([$i['fileId']]);
+        if (!in_array($root->fetchColumn(), $folders, true)) $refuse("{$i['file']} comes from a folder the grant does not name");
+    }
+    if (count($lessons) > (int) $g['max_lessons']) $refuse(count($lessons) . ' lessons exceed the limit of ' . $g['max_lessons']);
+    $db->prepare('UPDATE academy_import_grants SET uses = uses + 1 WHERE id = ?')->execute([$grantId]);
+    academyGrantLog($db, $grantId, 'used', $actor, sprintf('media: %d file(s), %d lesson(s)', count($items), count($lessons)));
+    return $g;
+}
