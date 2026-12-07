@@ -3122,4 +3122,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyCopyCleared => 'Saved copy deleted.';
+
+  @override
+  String get academyMediaTitle => 'Listen and watch';
+
+  @override
+  String get academyMediaAudio => 'Audio';
+
+  @override
+  String get academyMediaVideo => 'Video';
+
+  @override
+  String get academyMediaPlay => 'Play';
+
+  @override
+  String get academyMediaSave => 'Save for offline';
+
+  @override
+  String get academyMediaRemove => 'Remove saved copy';
+
+  @override
+  String get academyMediaFailed =>
+      'Could not play this file. Check your connection and try again.';
+
+  @override
+  String get academyMediaSaveFailed => 'Could not save this file.';
 }

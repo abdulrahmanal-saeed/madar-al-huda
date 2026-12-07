@@ -2310,5 +2310,21 @@
   "academyClearConfirm": "Delete the saved copy of the Academy? Your progress stays. Without a connection the lessons will not open until you reconnect.",
   "@academyClearConfirm": {"description": "Confirm text."},
   "academyCopyCleared": "Saved copy deleted.",
-  "@academyCopyCleared": {"description": "Confirmation after delete."}
+  "@academyCopyCleared": {"description": "Confirmation after delete."},
+  "academyMediaTitle": "Listen and watch",
+  "@academyMediaTitle": {"description": "Lesson media section title."},
+  "academyMediaAudio": "Audio",
+  "@academyMediaAudio": {"description": "Audio file label."},
+  "academyMediaVideo": "Video",
+  "@academyMediaVideo": {"description": "Video file label."},
+  "academyMediaPlay": "Play",
+  "@academyMediaPlay": {"description": "Play tooltip."},
+  "academyMediaSave": "Save for offline",
+  "@academyMediaSave": {"description": "Save for offline tooltip."},
+  "academyMediaRemove": "Remove saved copy",
+  "@academyMediaRemove": {"description": "Remove saved copy tooltip."},
+  "academyMediaFailed": "Could not play this file. Check your connection and try again.",
+  "@academyMediaFailed": {"description": "Playback error."},
+  "academyMediaSaveFailed": "Could not save this file.",
+  "@academyMediaSaveFailed": {"description": "Save error."}
 }

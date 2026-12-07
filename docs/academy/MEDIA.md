@@ -21,6 +21,6 @@ A slot is created by the import package (`media: [{lessonId, language, type}]`) 
 ## Not done
 - No browser upload page (the dashboard blocks scripts); the chunk endpoints are for a script or tool.
 - Durations are not read from the file (no ffprobe); they are entered at finish or left empty.
-- The Flutter app does not yet read `media` or download/play it (next slice); direct Drive import needs the owner's service account.
+- App side (done, tested without a player): the lesson reads `media`, lists files with the learner's language first, saves/removes an offline copy through `LearningFiles` (size-checked, `.part` file; the SHA-256 in the feed is not re-checked on the device). **Playback itself (just_audio / video_player) is reused from the stories screens and was not run here.** Direct Drive import needs the owner's service account.
 - Rights/licence per file stays a human review (`rights`, `media` roles).
 - Not looked at in a browser or on the live host; tested with synthetic files only.

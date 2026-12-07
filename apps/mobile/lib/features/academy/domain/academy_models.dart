@@ -134,6 +134,48 @@ final class AcademyQuiz {
   }
 }
 
+/// One published audio or video file of a lesson. The id is the slot name
+/// (`FND-AQD-01-AR.mp3`); the private file name never reaches the app.
+final class AcademyMedia {
+  const AcademyMedia({
+    required this.id,
+    required this.language,
+    required this.isVideo,
+    required this.bytes,
+    this.sha256,
+    this.durationSeconds,
+  });
+
+  static final _slot = RegExp(
+    r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4)$',
+  );
+
+  final String id;
+  final String language;
+  final bool isVideo;
+  final int bytes;
+  final String? sha256;
+  final int? durationSeconds;
+
+  static AcademyMedia? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'], bytes = raw['bytes'], type = raw['type'];
+    final match = id is String ? _slot.firstMatch(id) : null;
+    if (match == null || bytes is! int || bytes < 1) return null;
+    final video = match.group(4) == 'mp4';
+    if (type != (video ? 'video' : 'audio')) return null;
+    final duration = raw['durationSeconds'];
+    return AcademyMedia(
+      id: id as String,
+      language: match.group(3)!.toLowerCase(),
+      isVideo: video,
+      bytes: bytes,
+      sha256: raw['sha256'] is String ? raw['sha256'] as String : null,
+      durationSeconds: duration is int && duration > 0 ? duration : null,
+    );
+  }
+}
+
 /// A published lesson at one revision. The block content stays as published
 /// (`body`); the UI layer renders the block types it knows and skips others.
 final class AcademyLesson {
@@ -144,6 +186,7 @@ final class AcademyLesson {
     required this.track,
     required this.body,
     this.quiz,
+    this.media = const [],
   });
 
   final String id;
@@ -152,6 +195,7 @@ final class AcademyLesson {
   final String track;
   final Map<String, Object?> body;
   final AcademyQuiz? quiz;
+  final List<AcademyMedia> media;
 
   AcademyText? get title => AcademyText.parse(body['title']);
 
@@ -171,6 +215,11 @@ final class AcademyLesson {
       track: track,
       body: Map<String, Object?>.from(lesson),
       quiz: AcademyQuiz.parse(raw['quiz']),
+      media: [
+        for (final item
+            in raw['media'] is List ? raw['media'] as List : const [])
+          ?AcademyMedia.parse(item),
+      ],
     );
   }
 }

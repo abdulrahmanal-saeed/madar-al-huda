@@ -898,5 +898,13 @@
   "academyRefreshNow": "تحديث الآن",
   "academyClearCopy": "حذف النسخة المحفوظة",
   "academyClearConfirm": "حذف النسخة المحفوظة من الأكاديمية؟ يبقى تقدّمك كما هو. وبدون اتصال لن تُفتح الدروس حتى تتصل من جديد.",
-  "academyCopyCleared": "حُذفت النسخة المحفوظة."
+  "academyCopyCleared": "حُذفت النسخة المحفوظة.",
+  "academyMediaTitle": "استمع وشاهد",
+  "academyMediaAudio": "صوت",
+  "academyMediaVideo": "فيديو",
+  "academyMediaPlay": "تشغيل",
+  "academyMediaSave": "حفظ للاستخدام بدون إنترنت",
+  "academyMediaRemove": "حذف النسخة المحفوظة",
+  "academyMediaFailed": "تعذّر تشغيل هذا الملف. تحقق من الاتصال وحاول مرة أخرى.",
+  "academyMediaSaveFailed": "تعذّر حفظ هذا الملف."
 }

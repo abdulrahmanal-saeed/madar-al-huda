@@ -13,6 +13,7 @@ import '../data/academy_reading.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_blocks.dart';
 import '../domain/academy_lesson_state.dart';
+import 'academy_media_panel.dart';
 
 /// One published lesson: its blocks in the learner's language, adjustable
 /// text size, a resumable reading position and completion, all kept on this
@@ -172,6 +173,17 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                         child: Chip(
                           avatar: const Icon(Icons.update, size: 18),
                           label: Text(l10n.academyLessonUpdated),
+                        ),
+                      ),
+                    if (lesson.media.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: AcademyMediaPanel(
+                          lessonId: lesson.id,
+                          title:
+                              lesson.title?.forLanguage(l10n.localeName) ??
+                              lesson.id,
+                          media: lesson.media,
                         ),
                       ),
                     for (final block in blocks)

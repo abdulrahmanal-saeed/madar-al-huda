@@ -5425,6 +5425,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved copy deleted.'**
   String get academyCopyCleared;
+
+  /// Lesson media section title.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen and watch'**
+  String get academyMediaTitle;
+
+  /// Audio file label.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get academyMediaAudio;
+
+  /// Video file label.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get academyMediaVideo;
+
+  /// Play tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get academyMediaPlay;
+
+  /// Save for offline tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Save for offline'**
+  String get academyMediaSave;
+
+  /// Remove saved copy tooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove saved copy'**
+  String get academyMediaRemove;
+
+  /// Playback error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play this file. Check your connection and try again.'**
+  String get academyMediaFailed;
+
+  /// Save error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this file.'**
+  String get academyMediaSaveFailed;
 }
 
 class _AppLocalizationsDelegate

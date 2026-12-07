@@ -38,3 +38,6 @@ const academyTrackOrder = [
   'HAD',
   'USL',
 ];
+
+String academyLanguageName(AppLocalizations l10n, String language) =>
+    language == 'ar' ? l10n.languageArabic : l10n.languageEnglish;

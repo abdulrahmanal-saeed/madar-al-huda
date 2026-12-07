@@ -3101,4 +3101,29 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyCopyCleared => 'حُذفت النسخة المحفوظة.';
+
+  @override
+  String get academyMediaTitle => 'استمع وشاهد';
+
+  @override
+  String get academyMediaAudio => 'صوت';
+
+  @override
+  String get academyMediaVideo => 'فيديو';
+
+  @override
+  String get academyMediaPlay => 'تشغيل';
+
+  @override
+  String get academyMediaSave => 'حفظ للاستخدام بدون إنترنت';
+
+  @override
+  String get academyMediaRemove => 'حذف النسخة المحفوظة';
+
+  @override
+  String get academyMediaFailed =>
+      'تعذّر تشغيل هذا الملف. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get academyMediaSaveFailed => 'تعذّر حفظ هذا الملف.';
 }
