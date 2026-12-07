@@ -1900,8 +1900,8 @@ function axInlineMetadataCard(array $lines, string $lessonId): ?array
     foreach ($lines as [$style, $raw]) {
         $t = axStrip($raw);
         if ($t === '' || $style === 'TITLE') continue;
-        if (($m = axM('/^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s*([^،]+)،\s*الترتيب\s+([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\.\s*(.*?)\s+\/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$/', $t)) !== null) {
-            $card['level'] = ['ar' => axStrip($m[1])]; $card['track'] = ['ar' => axStrip($m[2])]; $card['unit'] = ['ar' => axStrip($m[3])];
+        if (($m = axM('/^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*(?:الوحدة\s*([^،]+)،\s*)?الترتيب\s+([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\.\s*(.*?)\s+\/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$/', $t)) !== null) {
+            $card['level'] = ['ar' => axStrip($m[1])]; $card['track'] = ['ar' => axStrip($m[2])]; if ($m[3] !== '') $card['unit'] = ['ar' => axStrip($m[3])];
             $card['trackOrder'] = axDigits($m[4]); $card['trackSize'] = axDigits($m[5]);
             $card['title'] = ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])]; $card['version'] = $m[8];
             $card['placementText'] = $t;
@@ -1934,8 +1934,55 @@ function axInlineMetadataCard(array $lines, string $lessonId): ?array
     return [$card, $problems];
 }
 
+/** Metadata whose source explicitly supplies Arabic-only outcomes and an unconfirmed unit. */
+function axDraftMetadataCard(array $lines, string $lessonId): ?array
+{
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!array_filter($source, static fn(string $s): bool => str_starts_with($s, 'هدف المنهج:'))
+        || !array_filter($source, static fn(string $s): bool => str_starts_with($s, 'البيانات:') || str_starts_with($s, 'عنوان المنهج:'))) return null;
+    $card = ['lessonId' => $lessonId];
+    $internal = ['recording' => [], 'review' => $source];
+    $problems = [];
+    foreach ($source as $t) {
+        if (($m = axM('/^عنوان المنهج:\s*(.*?)\s*\|\s*(.*?)\.?$/', $t)) !== null) {
+            $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+        } elseif (($m = axM('/^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)،\s*course_code=([A-Z]+)،\s*order=(\d+)\/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$/', $t)) !== null) {
+            $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+            $card['level'] = ['ar' => $m[3]]; $card['track'] = ['ar' => $m[4]];
+            $card['trackOrder'] = (int) $m[5]; $card['trackSize'] = (int) $m[6];
+            $card['description'] = ['ar' => axStrip($m[8]), 'en' => axStrip($m[9])];
+            $card['placementText'] = $t;
+        } elseif (($m = axM('/^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*الوحدة:\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$/', $t)) !== null) {
+            $card['level'] = ['ar' => $m[1]]; $card['track'] = ['ar' => $m[2]];
+            $card['trackOrder'] = (int) $m[3]; $card['trackSize'] = (int) $m[4];
+            $card['description'] = ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])];
+            $card['placementText'] = $t;
+        } elseif (($m = axM('/^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+المحاور بالترتيب:\s*(.*)$/', $t)) !== null) {
+            $card['objective'] = ['ar' => axStrip($m[1]) . ' ' . axStrip($m[2]), 'en' => ''];
+            $card['outline'] = $m[3];
+            if (preg_match('/(?:المتطلبات المساندة|متطلبات مساندة|متطلب مساند)\s*:?\s*(.*)$/u', $m[3], $pre)) {
+                $card['prerequisitesText'] = axStrip($pre[1]);
+                preg_match_all('/' . ACADEMY_X_ID . '/u', $pre[1], $refs);
+                $card['prerequisites'] = array_values(array_unique($refs[0]));
+            }
+        } elseif (preg_match('/^(?:القراءة:|المقالات:)/u', $t)) $internal['recording'][] = $t;
+        if (!isset($card['version']) && preg_match('/\bv(\d+(?:\.\d+)*)\b/u', $t, $v)) $card['version'] = 'v' . $v[1];
+    }
+    foreach (['title','description'] as $f) foreach (['ar','en'] as $lang) if (empty($card[$f][$lang])) $problems[] = "{$lessonId}: missing {$f} {$lang}";
+    if (empty($card['objective']['ar'])) $problems[] = "{$lessonId}: missing Arabic objective";
+    // Preserve the gap explicitly instead of claiming the source has an English objective.
+    elseif ($card['objective']['en'] === '') $internal['review'][] = 'Source objective is Arabic-only; English objective requires human review.';
+    if (!isset($card['trackOrder'], $card['trackSize']) || $card['trackOrder'] < 1 || $card['trackOrder'] > $card['trackSize']) $problems[] = "{$lessonId}: invalid placement";
+    [$level, $track, $order] = explode('-', $lessonId);
+    if (($card['level']['ar'] ?? '') !== $level || ($card['track']['ar'] ?? '') !== $track || ($card['trackOrder'] ?? 0) !== (int) $order) $problems[] = "{$lessonId}: placement disagrees with lesson id";
+    $card['internal'] = $internal;
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $draft = axDraftMetadataCard($lines, $lessonId);
+    if ($draft !== null) return $draft;
     $inline = axInlineMetadataCard($lines, $lessonId);
     if ($inline !== null) return $inline;
     $outcome = axOutcomeLessonCard($lines, $lessonId);

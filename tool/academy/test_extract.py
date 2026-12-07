@@ -865,5 +865,39 @@ class ScenarioClassificationRegression(unittest.TestCase):
         self.assertTrue(x.parse_activity(bad, l)[2])
 
 
+def draft_metadata_doc(lid="INT-SAL-13"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, "v0.1 | مسودة."),
+        (n, "البيانات: عنوان | Title. level=INT، course_code=SAL، order=13/15. الوحدة تحتاج مطابقة. وصف: وصف. Description: Description."),
+        (n, "هدف المنهج: هدف. O1 نتيجة؛ O2 تطبيق. المحاور بالترتيب: نص. متطلبات مساندة: INT-SAL-01؛ لا رابط."),
+        (n, "القراءة: تقديرية."))
+
+
+def unitless_metadata_doc():
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, "المستوى INT، المسار SAL، الترتيب 10/15. عنوان / Title. v0.1، تاريخ."),
+        (n, "وصف AR: وصف. EN: Description. هدف المنهج: هدف. O1 نتيجة / Outcome. المحاور: نص."))
+
+
+class ReviewVariantsRegression(unittest.TestCase):
+    def test_unitless(self):
+        c, problems = x.parse_review_log(x.doc_lines(unitless_metadata_doc()), "INT-SAL-10")
+        self.assertEqual(problems, [])
+        self.assertEqual(c["trackOrder"], 10)
+        self.assertNotIn("unit", c)
+        self.assertEqual(c["title"]["en"], "Title")
+
+    def test_arabic_only_outcomes(self):
+        c, problems = x.parse_review_log(x.doc_lines(draft_metadata_doc()), "INT-SAL-13")
+        self.assertEqual(problems, [])
+        self.assertEqual(c["objective"]["en"], "")
+        self.assertNotIn("unit", c)
+        self.assertEqual(c["prerequisites"], ["INT-SAL-01"])
+        self.assertIn("requires human review", c["internal"]["review"][-1])
+        self.assertTrue(x.parse_review_log(x.doc_lines(draft_metadata_doc()), "INT-SAL-14")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

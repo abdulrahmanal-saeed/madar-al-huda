@@ -2010,10 +2010,11 @@ def _parse_inline_metadata_card(lines, lesson_id):
         t = raw.strip()
         if not t or style == "TITLE":
             continue
-        m = re.match(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*الوحدة\s*([^،]+)،\s*الترتيب\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\.\s*(.*?)\s+/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$", t)
+        m = re.match(r"^المستوى\s+([^،]+)،\s*المسار\s+([^،]+)،\s*(?:الوحدة\s*([^،]+)،\s*)?الترتيب\s+([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\.\s*(.*?)\s+/\s+(.*?)\.\s*(v\d+(?:\.\d+)*)\b.*$", t)
         if m:
             for i, f in enumerate(("level", "track", "unit"), 1):
-                card[f] = {"ar": m[i].strip()}
+                if m[i]:
+                    card[f] = {"ar": m[i].strip()}
             card["trackOrder"], card["trackSize"] = int(m[4].translate(DIGITS)), int(m[5].translate(DIGITS))
             card["title"] = {"ar": m[6].strip(), "en": m[7].strip()}
             card["version"], card["placementText"] = m[8], t
@@ -2053,11 +2054,69 @@ def _parse_inline_metadata_card(lines, lesson_id):
     return card, problems
 
 
+def _parse_draft_metadata_card(lines, lesson_id):
+    """Source explicitly supplies Arabic-only outcomes and an unconfirmed unit."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    if not any(t.startswith("هدف المنهج:") for t in source) or not any(t.startswith(("البيانات:", "عنوان المنهج:")) for t in source):
+        return None
+    card = {"lessonId": lesson_id}
+    internal = {"recording": [], "review": list(source)}
+    problems = []
+    for t in source:
+        title = re.match(r"^عنوان المنهج:\s*(.*?)\s*\|\s*(.*?)\.?$", t)
+        data = re.match(r"^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)،\s*course_code=([A-Z]+)،\s*order=(\d+)/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
+        place = re.match(r"^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*الوحدة:\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
+        ob = re.match(r"^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+المحاور بالترتيب:\s*(.*)$", t)
+        if title:
+            card["title"] = {"ar": title[1].strip(), "en": title[2].strip()}
+        elif data:
+            card["title"] = {"ar": data[1].strip(), "en": data[2].strip()}
+            card["level"], card["track"] = {"ar": data[3]}, {"ar": data[4]}
+            card["trackOrder"], card["trackSize"] = int(data[5]), int(data[6])
+            card["description"] = {"ar": data[8].strip(), "en": data[9].strip()}
+            card["placementText"] = t
+        elif place:
+            card["level"], card["track"] = {"ar": place[1]}, {"ar": place[2]}
+            card["trackOrder"], card["trackSize"] = int(place[3]), int(place[4])
+            card["description"] = {"ar": place[6].strip(), "en": place[7].strip()}
+            card["placementText"] = t
+        elif ob:
+            card["objective"] = {"ar": ob[1].strip() + " " + ob[2].strip(), "en": ""}
+            card["outline"] = ob[3]
+            pre = re.search(r"(?:المتطلبات المساندة|متطلبات مساندة|متطلب مساند)\s*:?\s*(.*)$", ob[3])
+            if pre:
+                card["prerequisitesText"] = pre[1].strip()
+                card["prerequisites"] = list(dict.fromkeys(re.findall(ID, pre[1])))
+        elif t.startswith(("القراءة:", "المقالات:")):
+            internal["recording"].append(t)
+        v = re.search(r"\bv(\d+(?:\.\d+)*)\b", t)
+        if "version" not in card and v:
+            card["version"] = "v" + v[1]
+    for f in ("title", "description"):
+        for lang in ("ar", "en"):
+            if not card.get(f, {}).get(lang):
+                problems.append(f"{lesson_id}: missing {f} {lang}")
+    if not card.get("objective", {}).get("ar"):
+        problems.append(f"{lesson_id}: missing Arabic objective")
+    elif not card["objective"]["en"]:
+        internal["review"].append("Source objective is Arabic-only; English objective requires human review.")
+    if not 1 <= card.get("trackOrder", 0) <= card.get("trackSize", 0):
+        problems.append(f"{lesson_id}: invalid placement")
+    level, track, order = lesson_id.split("-")
+    if card.get("level", {}).get("ar") != level or card.get("track", {}).get("ar") != track or card.get("trackOrder", 0) != int(order):
+        problems.append(f"{lesson_id}: placement disagrees with lesson id")
+    card["internal"] = internal
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    draft = _parse_draft_metadata_card(lines, lesson_id)
+    if draft is not None:
+        return draft
     inline = _parse_inline_metadata_card(lines, lesson_id)
     if inline is not None:
         return inline
