@@ -193,4 +193,12 @@ try { academyDriveImportStart($db, 'user:1', ['mode' => 'all']); } catch (Runtim
 unlink(ACADEMY_BACKUP_DIR);
 rename(ACADEMY_BACKUP_DIR . '.away', ACADEMY_BACKUP_DIR);
 adi($refused, 'when no snapshot can be taken the import does not start');
+// The combined file is split only at distinct ordered boundaries.
+$combined = [['NORMAL_TEXT', 'ADV-AQD-07 — Activity, Quiz & Flashcards'],
+    ['NORMAL_TEXT', 'A01 | Activity'], ['NORMAL_TEXT', 'QUIZ | ADV-AQD-07-QUIZ | 1/1'],
+    ['NORMAL_TEXT', 'Q01 | Question'], ['NORMAL_TEXT', 'FLASHCARDS | Review'],
+    ['NORMAL_TEXT', 'R01 | Card']];
+$split = academyDriveSplitAssessment($combined, 'ADV-AQD-07');
+adi($split !== null && count($split['activity']) === 2 && count($split['quiz']) === 2 && count($split['flashcards']) === 2, 'combined assessment boundaries');
+adi(academyDriveSplitAssessment(array_slice($combined, 0, 4), 'ADV-AQD-07') === null, 'missing card section cannot be inferred');
 echo "Academy drive import tests passed\n";
