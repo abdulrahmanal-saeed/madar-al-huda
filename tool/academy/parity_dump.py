@@ -274,6 +274,7 @@ def cases():
         (N, "I01 — عبارة / Statement. Key A, E01–E03. صحيح: نص. Correct: Text."),
         (N, "I02 — شرح / Explanation. Key B; E04. صحيح: شرح. Correct: Commentary."),
         (N, "التغذية الراجعة: راجع المصدر. مفتاح A/B.")))
+    add("scenario classification with repeated categories", "activity", "INT-SAL-08", t.scenario_classification_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 

@@ -1051,8 +1051,91 @@ function axSharedCategoryActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Scenario blocks with the same explicit categories on every item. */
+function axScenarioClassification(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $detected = false;
+    foreach ($lines as [, $raw]) if (preg_match('/^lesson_id\s+.*\|\s*scenario_classification\s*\|/u', axStrip($raw))) { $detected = true; break; }
+    if (!$detected) return null;
+    $act = null;
+    $items = $categories = $key = $feedback = $ev = $problems = $unparsed = $source = [];
+    $instructions = ['ar' => '', 'en' => ''];
+    $cur = null;
+    $opts = [];
+    $finish = static function () use (&$cur, &$opts, &$items, &$categories, &$key, &$feedback, &$ev, &$problems): void {
+        if ($cur === null) return;
+        $id = $cur['id'];
+        if (!isset($cur['text']) || empty($cur['text']['ar']) || empty($cur['text']['en'])) $problems[] = "{$id}: missing bilingual scenario";
+        if (count($opts) < 2) $problems[] = "{$id}: fewer than two categories";
+        if ($categories === []) $categories = $opts;
+        else {
+            $a = $categories; $b = $opts; ksort($a); ksort($b);
+            if ($a !== $b) $problems[] = "{$id}: categories differ from other scenarios";
+        }
+        if (!isset($key[$id]) || !isset($opts[$key[$id][0]])) $problems[] = "{$id}: missing or invalid key";
+        if (!isset($feedback[$id]) || !isset($ev[$id])) $problems[] = "{$id}: missing feedback or evidence";
+        if (isset($cur['text'])) $items[] = $cur;
+        $cur = null; $opts = [];
+    };
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '') continue;
+        $source[] = $t;
+        if ($act === null && ($h = axM("/^({$L}-A\\d{2})\\s*—\\s*(.*?)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+            continue;
+        }
+        if ($act === null) { $unparsed[] = $t; continue; }
+        if (str_starts_with($t, 'lesson_id ')) continue;
+        if (($m = axM('/^(?:التعليمات|تعليمات):\s*(.+)$/', $t)) !== null) { $instructions['ar'] = $m[1]; continue; }
+        if (str_starts_with($t, 'Instructions:')) { $instructions['en'] = axStrip(substr($t, strlen('Instructions:'))); continue; }
+        if (($m = axM('/^' . axQ($act['id']) . '-(I\d{2})\s*\|\s*(.+)$/', $t)) !== null) {
+            $finish();
+            if (in_array($m[1], array_column($items, 'id'), true)) $problems[] = "duplicate item {$m[1]}";
+            $cur = ['id' => $m[1]];
+            continue;
+        }
+        if (preg_match('/^الإتمام\s*:/u', $t)) { $finish(); $act['completion'] = $t; continue; }
+        if ($cur === null) { $unparsed[] = $t; continue; }
+        $id = $cur['id'];
+        if (($m = axM('/^([A-Z][A-Z0-9_]*)\s+—\s+(.+)$/', $t)) !== null) {
+            $p = axSlashPair($m[2]);
+            if ($p === null || empty($p['ar']) || empty($p['en'])) $problems[] = "{$id}: category is missing bilingual text";
+            elseif (isset($opts[$m[1]])) $problems[] = "{$id}: duplicate category {$m[1]}";
+            else $opts[$m[1]] = $p;
+            continue;
+        }
+        if (($m = axM('/^Key\s+([A-Z][A-Z0-9_]*)\.\s*صواب:\s*(.*?)\s*خطأ:\s*(.*?)\s*\/\s*Correct:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}(?:\s*\/\s*E\d{2})*)\.?$/', $t)) !== null) {
+            if (isset($key[$id])) $problems[] = "{$id}: duplicate key";
+            $key[$id] = [$m[1]];
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[4])], 'incorrect' => ['ar' => axStrip($m[3]), 'en' => axStrip($m[5])]];
+            preg_match_all('/\bE\d{2}\b/u', $m[6], $refs);
+            $ev[$id] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0])));
+            foreach ($feedback[$id] as $bi) if (empty($bi['ar']) || empty($bi['en'])) $problems[] = "{$id}: missing bilingual feedback";
+            continue;
+        }
+        if (!isset($cur['text']) && !str_starts_with($t, 'Key ')) {
+            $p = axSlashPair($t);
+            if ($p !== null) { $cur['text'] = $p; continue; }
+        }
+        $unparsed[] = $t;
+    }
+    $finish();
+    if ($act === null) return [null, $unparsed, ['scenario activity header missing']];
+    if ($items === [] || count($key) !== count($items)) $problems[] = 'scenario items or keys incomplete';
+    if ($instructions['ar'] === '' || $instructions['en'] === '') $problems[] = 'missing bilingual instructions';
+    $act['instructions'] = $instructions;
+    $act['items'] = $items; $act['categories'] = [];
+    foreach ($categories as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $scenario = axScenarioClassification($lines, $lessonId);
+    if ($scenario !== null) return $scenario;
     $shared = axSharedCategoryActivity($lines, $lessonId);
     if ($shared !== null) return $shared;
     $compact = axCompactMatching($lines, $lessonId);

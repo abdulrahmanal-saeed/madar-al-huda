@@ -771,5 +771,37 @@ class FlashcardEvidenceRangeRegression(unittest.TestCase):
         self.assertIn("invalid evidence range", " ".join(x.parse_flashcards(rows, l)[1]))
 
 
+def scenario_classification_doc(lid="INT-SAL-08"):
+    n = "NORMAL_TEXT"
+    return doc(
+        (n, lid + "-A01 — تصنيف | Classification"),
+        (n, "lesson_id " + lid + " | O1 | scenario_classification | draft"),
+        (n, "التعليمات: صنف."), (n, "Instructions: Classify."),
+        (n, lid + "-A01-I01 | O1"), (n, "حالة أولى / First case"),
+        (n, "YES — نعم / Yes"), (n, "NO — لا / No"),
+        (n, "Key YES. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E01/E02."),
+        (n, lid + "-A01-I02 | O1"), (n, "حالة ثانية / Second case"),
+        (n, "NO — لا / No"), (n, "YES — نعم / Yes"),
+        (n, "Key NO. صواب: صحيح. خطأ: راجع. / Correct: Right. Retry: Review. E02."),
+        (n, "الإتمام: انتهى."))
+
+
+class ScenarioClassificationRegression(unittest.TestCase):
+    def test_explicit_reordered_categories(self):
+        l = "INT-SAL-08"
+        rows = x.doc_lines(scenario_classification_doc(l))
+        a, un, problems = x.parse_activity(rows, l)
+        self.assertEqual((un, problems), ([], []))
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["key"], {"I01": ["YES"], "I02": ["NO"]})
+        self.assertEqual(a["itemEvidence"]["I01"], [l + "-E01", l + "-E02"])
+        self.assertEqual(a["feedback"]["I02"]["incorrect"]["en"], "Review.")
+        bad = [(style, text.replace("Key NO.", "Key UNKNOWN.")) for style, text in rows]
+        self.assertTrue(x.parse_activity(bad, l)[2])
+        bad = [(style, text.replace("NO — لا / No", "NO — مختلف / Different") if idx == 11 else text)
+               for idx, (style, text) in enumerate(rows)]
+        self.assertTrue(x.parse_activity(bad, l)[2])
+
+
 if __name__ == "__main__":
     unittest.main()
