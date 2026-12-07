@@ -73,8 +73,9 @@ function academyMigrate(PDO $db): void
                 created INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL DEFAULT 0, unchanged INTEGER NOT NULL DEFAULT 0,
                 quarantined INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)",
             "CREATE TABLE academy_import_items(
-                batch_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL, outcome TEXT NOT NULL,
-                detail TEXT NOT NULL DEFAULT '', PRIMARY KEY(batch_id, kind, item_id))",
+                id INTEGER PRIMARY KEY AUTOINCREMENT, batch_id TEXT NOT NULL, kind TEXT NOT NULL, item_id TEXT NOT NULL,
+                outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')",
+            "CREATE INDEX academy_import_items_batch ON academy_import_items(batch_id)",
             "CREATE TABLE academy_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)",
         ] as $statement) {
             $db->exec($statement);
