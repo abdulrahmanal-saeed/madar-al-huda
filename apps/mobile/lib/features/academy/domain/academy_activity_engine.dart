@@ -14,6 +14,9 @@ enum AcademyActivityMode {
   /// The learner assigns each item a target; the key checks it.
   assign,
 
+  /// Each item has its own explicitly supplied choices.
+  choice,
+
   /// The learner puts the items in order; the key's positions check it.
   order,
 
@@ -33,6 +36,11 @@ AcademyActivityMode academyActivityMode(AcademyActivity activity) {
   if (activity.isPrivate || activity.type == 'reflection') {
     return AcademyActivityMode.reflect;
   }
+  if (activity.itemOptions.isNotEmpty && activity.type != 'ordering') {
+    return academyActivityHasValidChoices(activity)
+        ? AcademyActivityMode.choice
+        : AcademyActivityMode.study;
+  }
   if (activity.type == 'ordering') {
     return academyActivityPositions(activity) != null
         ? AcademyActivityMode.order
@@ -44,6 +52,29 @@ AcademyActivityMode academyActivityMode(AcademyActivity activity) {
           academyActivityTargets(activity).length >= 2
       ? AcademyActivityMode.assign
       : AcademyActivityMode.study;
+}
+
+/// Do not grade an incomplete mixed activity or invent distractors.
+bool academyActivityHasValidChoices(AcademyActivity activity) {
+  if (activity.items.isEmpty) return false;
+  final ids = activity.items.map((item) => item.id).toSet();
+  if (ids.length != activity.items.length ||
+      activity.key.length != ids.length ||
+      activity.itemOptions.length != ids.length) {
+    return false;
+  }
+  for (final item in activity.items) {
+    final options = activity.itemOptions[item.id] ?? const [];
+    final optionIds = options.map((o) => o.id).toSet();
+    final key = activity.key[item.id] ?? const [];
+    if (options.length < 2 ||
+        optionIds.length != options.length ||
+        key.length != 1 ||
+        !optionIds.contains(key.single)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 final _position = RegExp(r'^[A-Z]*(\d+)$');
@@ -119,7 +150,10 @@ AcademyActivityOutcome academyActivityCheck(
   for (final item in academyActivityPlaceable(activity)) {
     final chosen = answers[item.id];
     perItem[item.id] =
-        chosen != null && (activity.key[item.id] ?? const []).contains(chosen);
+        chosen != null &&
+        (activity.key[item.id] ?? const []).contains(chosen) &&
+        (!activity.itemOptions.containsKey(item.id) ||
+            activity.itemOptions[item.id]!.any((o) => o.id == chosen));
   }
   return (
     correct: perItem.values.where((v) => v).length,
