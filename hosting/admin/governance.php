@@ -76,7 +76,6 @@ const ACTION_ROLES = [
     'academy_media_scan' => ['owner', 'reviewer', 'editor'],
     'academy_media_dismiss' => ['owner', 'reviewer', 'editor'],
     'academy_relation_set' => ['owner', 'reviewer', 'editor'],
-    'academy_review' => ['owner', 'reviewer'],
     'academy_publish' => ['owner'],
     'academy_withdraw' => ['owner'],
     'academy_grant_create' => ['owner'],

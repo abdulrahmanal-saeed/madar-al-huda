@@ -31,7 +31,7 @@ $editor = ['id' => 3, 'role' => 'editor', 'name' => 'e'];
 foreach (['academy_import_preview', 'academy_import_commit'] as $a) {
     foreach ([$owner, $reviewer, $editor] as $u) aca(allowedAction($u, $a, 'academy'), "{$u['role']} may {$a}");
 }
-aca(allowedAction($reviewer, 'academy_review', 'academy') && !allowedAction($editor, 'academy_review', 'academy'), 'reviewers review, editors do not');
+foreach ([$owner, $reviewer, $editor] as $u) aca(!allowedAction($u, 'academy_review', 'academy'), 'review workflow disabled');
 foreach (['academy_publish', 'academy_withdraw', 'academy_grant_create', 'academy_grant_revoke'] as $a) {
     aca(allowedAction($owner, $a, 'academy') && !allowedAction($reviewer, $a, 'academy') && !allowedAction($editor, $a, 'academy'), "only the owner may {$a}");
 }
@@ -64,22 +64,13 @@ acaRejects(fn() => academyAdminImportPreview($db, $editor), 'أكبر');
 
 // Review and publish through the dashboard actions.
 $item = fn () => academyItem($db, 'lesson', 'FND-AQD-01');
-$review = function (array $u, string $role) use ($db, $item): string {
-    $_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'revision' => (string) $item()['revision'], 'hash' => $item()['content_hash'], 'role' => $role,
-        'verdict' => 'approve', 'reviewer_name' => 'Named Reviewer', 'qualification' => 'Qualification', 'note' => ''];
-    return academyAdminChange($db, $u, 'academy_review');
-};
-acaRejects(fn() => $review($editor, 'sources'), 'role');
-foreach (['sources', 'rights', 'scholarly'] as $role) $review($reviewer, $role);
-$notice = $review($reviewer, 'language');
-aca(str_contains($notice, 'معتمد') && $item()['status'] === 'approved', 'fully reviewed lesson is approved');
-$_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'revision' => '1', 'hash' => 'stale', 'role' => 'sources', 'verdict' => 'approve', 'reviewer_name' => 'Named Reviewer'];
-acaRejects(fn() => academyAdminChange($db, $reviewer, 'academy_review'), 'changed');
-$_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'revision' => '1'];
+acaRejects(fn() => academyAdminChange($db, $owner, 'academy_review'), 'غير معروف');
+$selection = 'FND-AQD-01:' . academyPublicationSnapshot(academyPublicationBundle($db, 'FND-AQD-01'));
+$_POST = ['selected_lessons' => [$selection]];
 acaRejects(fn() => academyAdminChange($db, $owner, 'academy_publish'), 'أكّد');
 $_POST['academy_confirm'] = 'yes';
 acaRejects(fn() => academyAdminChange($db, $reviewer, 'academy_publish'), 'role');
-aca(str_contains(academyAdminChange($db, $owner, 'academy_publish'), 'نُشرت') && $item()['published_revision'] == 1, 'owner publishes with confirmation');
+aca(str_contains(academyAdminChange($db, $owner, 'academy_publish'), 'تم نشر') && $item()['published_revision'] == 1, 'owner publishes draft with confirmation');
 $_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'reason' => 'سبب'];
 acaRejects(fn() => academyAdminChange($db, $owner, 'academy_withdraw'), 'أكّد');
 $_POST['academy_confirm'] = 'yes';
@@ -108,11 +99,13 @@ foreach ([$owner, $reviewer, $editor] as $u) {
 $html = $render($owner, ['tab' => 'overview']);
 aca(str_contains($html, 'FND') && str_contains($html, '/ 80') && str_contains($html, 'مُطفأ'), 'overview shows planned counts and the switch');
 $html = $render($reviewer, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والسحب'), 'reviewer sees the review form but not publish');
+aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والسحب'), 'reviewer has no review or publication form');
 $html = $render($owner, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(str_contains($html, 'النشر والسحب') && str_contains($html, 'name="action" value="academy_publish"') === false, 'owner sees publish area; not approved, so no publish form');
+aca(str_contains($html, 'النشر والسحب') && str_contains($html, 'name="action" value="academy_publish"') && !str_contains($html, 'تسجيل مراجعة'), 'owner can publish directly');
 $html = $render($editor, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
 aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والسحب'), 'editor sees neither form');
+$html = $render($owner, ['tab' => 'review']);
+aca(str_contains($html, 'نشر الدروس المحددة') && str_contains($html, 'selected_lessons[]'), 'owner sees bulk selection');
 $html = $render($owner, ['tab' => 'bank']);
 aca(str_contains($html, 'FND-AQD-01') && !str_contains($html, '<b>س</b>'), 'bank lists coverage');
 $html = $render($owner, ['tab' => 'review', 'kind' => 'question', 'id' => 'FND-AQD-01-Q01']);
