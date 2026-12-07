@@ -193,4 +193,16 @@ try { academyDriveImportStart($db, 'user:1', ['mode' => 'all']); } catch (Runtim
 unlink(ACADEMY_BACKUP_DIR);
 rename(ACADEMY_BACKUP_DIR . '.away', ACADEMY_BACKUP_DIR);
 adi($refused, 'when no snapshot can be taken the import does not start');
+
+// 10. A question the import would quarantine (here an unknown eligible_for) makes the quiz incomplete at
+// extraction, with the record's own reason, so "importable" never hides it.
+$docs['FNDAQD02QZXXXX'] = adiDoc([['TITLE', 'اختبار | Quiz'], ['NORMAL_TEXT', 'FND-AQD-02-QUIZ • ١ سؤال'],
+    ['NORMAL_TEXT', 'FND-AQD-02-Q01 • multiple_choice • فهم / comprehension • eligible_for: lesson_quiz, homework'], ['NORMAL_TEXT', 'سؤال؟ | Question?'],
+    ['NORMAL_TEXT', 'O01 • أ | A'], ['NORMAL_TEXT', 'O02 • ب | B'], ['NORMAL_TEXT', 'المفتاح O02. صواب: لأن | Correct: because'],
+    ['HEADING_2', 'التصحيح | Scoring'], ['NORMAL_TEXT', 'النجاح ١ من ١.']]);
+$drive->docs = $docs;
+$x = academyDriveLessonExtract($db, $drive, 'FND-AQD-02');
+adi(!$x['importable'] && $x['components']['quiz']['state'] === 'incomplete'
+    && str_contains(implode(' ', $x['components']['quiz']['problems']), 'FND-AQD-02-Q01: unknown eligible_for homework'), 'record checks run at extraction ' . json_encode($x['components']['quiz'], JSON_UNESCAPED_UNICODE));
+adi(array_filter($x['items'], static fn(array $i): bool => in_array($i['kind'], ['quiz', 'question'], true)) === [], 'no part of a refused quiz is carried');
 echo "Academy drive import tests passed\n";

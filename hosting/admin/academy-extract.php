@@ -88,6 +88,17 @@ function axSplitBilingual(string $text): array
     return [axStrip($text), ''];
 }
 
+/** 'ar | en', or one 'ar / en' whose right side is Latin and left side Arabic; otherwise axSplitMixed. */
+function axSplitSlash(string $text): array
+{
+    if (str_contains($text, ' | ')) return axSplitBilingual($text);
+    $parts = explode(' / ', $text);
+    if (count($parts) === 2 && preg_match('/[\x{0600}-\x{06FF}]/u', $parts[0]) === 1 && preg_match('/^[A-Za-z“"\'‘]/u', trim($parts[1])) === 1) {
+        return [axStrip($parts[0]), axStrip($parts[1])];
+    }
+    return axSplitMixed($text);
+}
+
 /** 'عربي English' with no separator -> split at the first Latin word that follows Arabic. */
 function axSplitMixed(string $text): array
 {
@@ -364,6 +375,24 @@ function axFlashcardsLabeled(array $lines, string $lessonId): array
 
 // ---------- quiz ----------
 
+const ACADEMY_X_QUESTION_TYPES = ['multiple_choice', 'true_false', 'scenario', 'matching', 'ordering', 'short_answer'];
+
+/** `type • skill • eligible_for: …` (in the question heading, or on the line under a topic heading). */
+function axQuizMeta(array &$q, array $parts): void
+{
+    $q['type'] = $parts[0];
+    foreach (array_slice($parts, 1) as $part) {
+        if (str_starts_with($part, 'eligible_for:')) {
+            $items = explode(',', explode(':', $part, 2)[1]);
+            $q['eligibleFor'] = array_values(array_filter(array_map('axStrip', $items), static fn(string $x): bool => $x !== ''));
+        } elseif (str_starts_with($part, 'الهدف:')) {
+            $q['objective'] = axLocal(preg_replace('/ \/ /u', ' | ', axStrip(explode(':', $part, 2)[1]), 1));
+        } elseif (!isset($q['skill'])) {
+            $q['skill'] = axLocal(preg_replace('/ \/ /u', ' | ', $part, 1));
+        }
+    }
+}
+
 function academyParseQuiz(array $lines, string $lessonId): array
 {
     $L = axQ($lessonId);
@@ -384,16 +413,11 @@ function academyParseQuiz(array $lines, string $lessonId): array
         if (preg_match("/^{$L}-QUIZ\\b.*?([\\d٠-٩]+)\\s*(?:أسئلة|سؤال|questions)/u", $text, $d) === 1) $expected = axDigits($d[1]);
         if (preg_match("/^({$L}-Q\\d{2})\\s*•\\s*(.*)$/u", $text, $h) === 1) {
             $parts = array_map('axStrip', explode(' • ', $h[2]));
-            $q = ['id' => $h[1], 'options' => [], 'feedback' => [], 'evidence' => [], 'eligibleFor' => [], 'type' => $parts[0]];
-            foreach (array_slice($parts, 1) as $part) {
-                if (str_starts_with($part, 'eligible_for:')) {
-                    $items = explode(',', explode(':', $part, 2)[1]);
-                    $q['eligibleFor'] = array_values(array_filter(array_map('axStrip', $items), static fn(string $x): bool => $x !== ''));
-                } elseif (str_starts_with($part, 'الهدف:')) {
-                    $q['objective'] = axLocal(preg_replace('/ \/ /u', ' | ', axStrip(explode(':', $part, 2)[1]), 1));
-                } elseif (!isset($q['skill'])) {
-                    $q['skill'] = axLocal(preg_replace('/ \/ /u', ' | ', $part, 1));
-                }
+            $q = ['id' => $h[1], 'options' => [], 'feedback' => [], 'evidence' => [], 'eligibleFor' => []];
+            if (in_array($parts[0], ACADEMY_X_QUESTION_TYPES, true)) {
+                axQuizMeta($q, $parts);
+            } else { // `ID • topic ar / topic en`, the type line follows
+                $q['topic'] = axLocal(preg_replace('/ \/ /u', ' | ', axStrip($h[2]), 1));
             }
             $questions[] = $q;
             $ci = count($questions) - 1;
@@ -404,18 +428,26 @@ function academyParseQuiz(array $lines, string $lessonId): array
             continue;
         }
         if ($ci < 0) continue;
+        if (!isset($questions[$ci]['type'])) {
+            $meta = array_map('axStrip', explode(' • ', $text));
+            if (in_array($meta[0], ACADEMY_X_QUESTION_TYPES, true)) {
+                axQuizMeta($questions[$ci], $meta);
+                continue;
+            }
+        }
         $opt = axM('/^(O\d{2}|T|F)\s*•\s*(.*)$/', $text);
         $key = axM('/^المفتاح\s+(O\d{2}|T|F)\.\s*(.*)$/', $text);
-        $fix = axM('/^تصحيح:\s*(.*)$/', $text);
+        $fix = axM('/^تصحيح(?:\s+الخطأ\s*\/\s*Try again)?:\s*(.*)$/', $text);
         $ev = axM('/^(?:الدليل|الدليلان|الأدلة)\s+(.*)$/', $text);
         if ($opt !== null) {
             $questions[$ci]['options'][] = ['id' => $opt[1], 'text' => axLocal($opt[2])];
         } elseif ($key !== null) {
             $questions[$ci]['answer'] = $key[1];
-            [$ar, $en] = axSplitBilingual(preg_replace('/^صواب:\s*/u', '', $key[2]));
+            $body = preg_replace('/^(?:الصواب\s*\/\s*Correct|صواب):\s*/u', '', $key[2]);
+            [$ar, $en] = (str_contains($body, ' | ') || !str_contains($body, ' / ')) ? axSplitBilingual($body) : axSplitSlash($body);
             $questions[$ci]['feedback']['correct'] = ['ar' => $ar, 'en' => preg_replace('/^Correct:\s*/u', '', $en)];
         } elseif ($fix !== null) {
-            [$ar, $en] = axSplitBilingual($fix[1]);
+            [$ar, $en] = (str_contains($fix[1], ' | ') || !str_contains($fix[1], ' / ')) ? axSplitBilingual($fix[1]) : axSplitSlash($fix[1]);
             $questions[$ci]['feedback']['incorrect'] = ['ar' => $ar, 'en' => preg_replace('/^Try again:\s*/u', '', $en)];
         } elseif ($ev !== null) {
             preg_match_all("/{$L}-E\\d{2}/u", $text, $e);
@@ -423,11 +455,13 @@ function academyParseQuiz(array $lines, string $lessonId): array
         } elseif (!isset($questions[$ci]['prompt'])) {
             [$ar, $en] = axSplitBilingual($text);
             $questions[$ci]['prompt'] = ['ar' => $ar, 'en' => $en];
+        } elseif ($questions[$ci]['prompt']['en'] === '' && $questions[$ci]['options'] === []) { // the English prompt on its own line
+            $questions[$ci]['prompt']['en'] = $text;
         }
     }
     if ($questions === []) $problems[] = 'no questions were recognised in the quiz document';
     foreach ($questions as $q) {
-        foreach (['prompt', 'answer'] as $needed) if (!isset($q[$needed])) $problems[] = "{$q['id']}: no {$needed} found";
+        foreach (['type', 'prompt', 'answer'] as $needed) if (!isset($q[$needed])) $problems[] = "{$q['id']}: no {$needed} found";
     }
     if ($expected !== null && $expected !== count($questions)) $problems[] = "the quiz header declares {$expected} questions but " . count($questions) . ' were read';
     $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'), 'questionCount' => count($questions)];

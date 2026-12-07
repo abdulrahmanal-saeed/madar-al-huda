@@ -76,6 +76,16 @@ def split_bilingual(text):
     return text.strip(), ""
 
 
+def split_slash(text):
+    """'ar | en', or one 'ar / en' whose right side is Latin and left side Arabic -> (ar, en); else split_mixed."""
+    if " | " in text:
+        return split_bilingual(text)
+    parts = text.split(" / ")
+    if len(parts) == 2 and re.search(r"[\u0600-\u06FF]", parts[0]) and re.match(r"^[A-Za-z“\"'‘]", parts[1].strip()):
+        return parts[0].strip(), parts[1].strip()
+    return split_mixed(text)
+
+
 _LATIN_START = re.compile(r"(?:(?<=\s)|^)(?=[A-Za-z“\"'‘][A-Za-z])")
 
 
@@ -444,6 +454,21 @@ def parse_quiz_words(lines, lesson_id):
     return quiz, questions, problems
 
 
+QUESTION_TYPES = ("multiple_choice", "true_false", "scenario", "matching", "ordering", "short_answer")
+
+
+def _quiz_meta(cur, parts):
+    """`type • skill • eligible_for: …` (in the question heading, or on the line under a topic heading)."""
+    cur["type"] = parts[0]
+    for part in parts[1:]:
+        if part.startswith("eligible_for:"):
+            cur["eligibleFor"] = [x.strip() for x in part.split(":", 1)[1].split(",") if x.strip()]
+        elif part.startswith("الهدف:"):
+            cur["objective"] = _local_text(part.split(":", 1)[1].strip().replace(" / ", " | ", 1))
+        elif "skill" not in cur:
+            cur["skill"] = _local_text(part.replace(" / ", " | ", 1))
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
     if any(re.match(rf"^(?:{re.escape(lesson_id)}-)?Q\d{{2}}\s*[|•]\s*O(?:BJ)?\d+\b", t) for _, t in lines):
@@ -466,14 +491,10 @@ def parse_quiz(lines, lesson_id):
         if head:
             cur = {"id": head.group(1), "options": [], "feedback": {}, "evidence": [], "eligibleFor": []}
             parts = [p.strip() for p in head.group(2).split(" • ")]
-            cur["type"] = parts[0]
-            for part in parts[1:]:
-                if part.startswith("eligible_for:"):
-                    cur["eligibleFor"] = [x.strip() for x in part.split(":", 1)[1].split(",") if x.strip()]
-                elif part.startswith("الهدف:"):
-                    cur["objective"] = _local_text(part.split(":", 1)[1].strip().replace(" / ", " | ", 1))
-                elif "skill" not in cur:
-                    cur["skill"] = _local_text(part.replace(" / ", " | ", 1))
+            if parts[0] in QUESTION_TYPES:
+                _quiz_meta(cur, parts)
+            else:  # `ID • topic ar / topic en`, the type line follows
+                cur["topic"] = _local_text(head.group(2).strip().replace(" / ", " | ", 1))
             questions.append(cur)
             continue
         if style.startswith("HEADING") and "Scoring" in text:
@@ -481,30 +502,37 @@ def parse_quiz(lines, lesson_id):
             continue
         if cur is None:
             continue
+        if "type" not in cur:
+            meta = [p.strip() for p in text.split(" • ")]
+            if meta[0] in QUESTION_TYPES:
+                _quiz_meta(cur, meta)
+                continue
         opt = re.match(r"^(O\d{2}|T|F)\s*•\s*(.*)$", text)
         key = re.match(r"^المفتاح\s+(O\d{2}|T|F)\.\s*(.*)$", text)
-        fix = re.match(r"^تصحيح:\s*(.*)$", text)
+        fix = re.match(r"^تصحيح(?:\s+الخطأ\s*/\s*Try again)?:\s*(.*)$", text)
         ev = re.match(r"^(?:الدليل|الدليلان|الأدلة)\s+(.*)$", text)
         if opt:
             item = _local_text(opt.group(2))
             cur["options"].append({"id": opt.group(1), "text": item})
         elif key:
             cur["answer"] = key.group(1)
-            body = re.sub(r"^صواب:\s*", "", key.group(2))
-            ar, en = split_bilingual(body)
+            body = re.sub(r"^(?:الصواب\s*/\s*Correct|صواب):\s*", "", key.group(2))
+            ar, en = split_bilingual(body) if " | " in body or " / " not in body else split_slash(body)
             cur["feedback"]["correct"] = {"ar": ar, "en": re.sub(r"^Correct:\s*", "", en)}
         elif fix:
-            ar, en = split_bilingual(fix.group(1))
+            ar, en = split_bilingual(fix.group(1)) if " | " in fix.group(1) or " / " not in fix.group(1) else split_slash(fix.group(1))
             cur["feedback"]["incorrect"] = {"ar": ar, "en": re.sub(r"^Try again:\s*", "", en)}
         elif ev:
             cur["evidence"] = re.findall(rf"{re.escape(lesson_id)}-E\d{{2}}", text)
         elif "prompt" not in cur:
             ar, en = split_bilingual(text)
             cur["prompt"] = {"ar": ar, "en": en}
+        elif not cur["prompt"]["en"] and not cur["options"]:  # the English prompt on its own line
+            cur["prompt"]["en"] = text
     if not questions:
         problems.append("no questions were recognised in the quiz document")
     for q in questions:
-        for needed in ("prompt", "answer"):
+        for needed in ("type", "prompt", "answer"):
             if needed not in q:
                 problems.append(f"{q['id']}: no {needed} found")
     if expected is not None and expected != len(questions):

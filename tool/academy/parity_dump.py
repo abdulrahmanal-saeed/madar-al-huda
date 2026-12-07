@@ -44,6 +44,19 @@ def cases():
     add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
     add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
     add("quiz empty", "quiz", "FND-AQD-01", doc(("TITLE", "x"), (N, "nothing")))
+    add("quiz topic heading", "quiz", "FND-AQD-09", doc(
+        ("TITLE", "اختبار | Lesson quiz"), (N, "FND-AQD-09-QUIZ • v1.0 • حد النجاح ١/٢"),
+        ("HEADING_2", "FND-AQD-09-Q01 • موضوع أول / First topic"),
+        (N, "multiple_choice • معرفة / recall • eligible_for: lesson_quiz, placement"),
+        (N, "سؤال أول؟"), (N, "First question?"),
+        (N, "O01 • خيار أ. / Option a."), (N, "O02 • خيار ب. / Option b."),
+        (N, "المفتاح O02. الصواب / Correct: لأن ب. / Because b."),
+        (N, "تصحيح الخطأ / Try again: راجع. / Review it."), (N, "الدليل FND-AQD-09-E01."),
+        ("HEADING_2", "FND-AQD-09-Q02 • موضوع ثان / Second topic"),
+        (N, "true_false • فهم / comprehension • eligible_for: lesson_quiz"),
+        (N, "عبارة."), (N, "A statement."), (N, "O01 • خطأ / False"), (N, "O02 • صواب / True"),
+        (N, "المفتاح O01. الصواب / Correct: ليست صحيحة. / It is not."),
+        ("HEADING_2", "التصحيح | Scoring"), (N, "النجاح ١ من ٢.")))
     add("cards foundation", "cards", "FND-AQD-01", t.cards_doc(True))
     add("cards foundation plain", "cards", "FND-AQD-01", t.cards_doc(False))
     add("cards intermediate", "cards", "INT-AQD-01", doc(

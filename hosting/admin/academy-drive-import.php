@@ -204,6 +204,20 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         $components['flashcards']['cards'] = count($cards);
         foreach ($cards as $card) { $items[] = ['kind' => 'flashcard', 'body' => $card]; $cite($card['id'], $card['evidence'] ?? []); }
     }
+    // The same record checks as the import: an extracted record that would be quarantined makes its part
+    // incomplete here, so "importable" never hides a record the import would refuse.
+    $partOf = ['quiz' => 'quiz', 'question' => 'quiz', 'activity' => 'activity', 'flashcard' => 'flashcards'];
+    $refused = [];
+    foreach ($items as $item) {
+        $errors = academyValidate($item['kind'], $item['body']);
+        if ($errors === []) continue;
+        $part = $partOf[$item['kind']];
+        $fail($part, array_map(static fn(string $e): string => ($item['body']['id'] ?? $item['kind']) . ': ' . $e, $errors));
+        $refused[$part] = true;
+    }
+    if ($refused !== []) {
+        $items = array_values(array_filter($items, static fn(array $i): bool => !isset($refused[$partOf[$i['kind']]])));
+    }
     $defined = [];
     if (isset($lines['evidence'])) {
         [$evidence, $unparsed, $problems] = academyParseEvidence($lines['evidence'], $lessonId);
@@ -381,7 +395,11 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     }
     $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'unchanged' => $report['unchanged'], 'quarantined' => $report['quarantined']];
     $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1, 'ids' => 1]), $x['components']);
+    // Why a record was refused is part of the result: a count alone cannot be acted on.
+    $refusedRecords = array_values(array_map(static fn(array $i): array => ['kind' => $i['kind'], 'id' => $i['id'], 'reason' => $i['detail']],
+        array_filter($report['items'], static fn(array $i): bool => $i['outcome'] === 'quarantined')));
     $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'], 'components' => $components, 'dryRun' => $dry]
+        + ($refusedRecords === [] ? [] : ['quarantined' => $refusedRecords])
         + ($completion === null ? [] : ['completion' => $completion]),
         JSON_UNESCAPED_UNICODE);
     return ['done', (string) $detail, $counts];
