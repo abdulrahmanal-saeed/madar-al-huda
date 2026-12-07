@@ -305,11 +305,63 @@ def parse_flashcards_headed(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_language_labels(lines, lesson_id):
+    """Four explicitly labelled sides, independent of order."""
+    if not any(re.match(r"^(?:Front|Back)\s+(?:AR|EN)\s*:", t.strip(), re.I) for _, t in lines):
+        return None
+    L = re.escape(lesson_id)
+    cards, problems, cur = {}, [], None
+    for _, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        m = re.match(rf"^({L}-[RF]\d{{2}})\s*\|\s*((?:O\d+)(?:\s*/\s*O\d+)*)\s*\|\s*(.+)$", text)
+        if m:
+            cur = m[1]
+            if cur in cards:
+                problems.append(f"{cur}: duplicate card id")
+                continue
+            cards[cur] = {"id": cur, "objective": m[2], "kind": _local_text(m[3]), "front": {}, "back": {}, "evidence": []}
+            continue
+        if cur is None:
+            continue
+        if re.match(r"^(?:جدول المراجعة|المراجعة بعد|مراجعة بعد|Review schedule|Review after)", text, re.I):
+            cur = None
+            continue
+        m = re.match(r"^(Front|Back)\s+(AR|EN)\s*:\s*(.+)$", text, re.I)
+        if m:
+            side, lang = m[1].lower(), m[2].lower()
+            if lang in cards[cur][side]:
+                problems.append(f"{cur}: duplicate {side} {lang}")
+            cards[cur][side][lang] = m[3]
+            continue
+        if re.match(r"^(?:Evidence:\s*)?E\d{2}\b", text):
+            refs = [f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", text)]
+            cards[cur]["evidence"] = list(dict.fromkeys(cards[cur]["evidence"] + refs))
+            cards[cur]["locator"] = text
+            continue
+        problems.append(f"{cur}: line not placed: {text[:80]}")
+    out = []
+    for card in cards.values():
+        ok = True
+        for side in ("front", "back"):
+            for lang in ("ar", "en"):
+                if not card[side].get(lang):
+                    problems.append(f"{card['id']}: missing {side} {lang}")
+                    ok = False
+        if ok:
+            out.append(card)
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    if any(re.match(rf"^{L}-[RF]\d{{2}}\s*•\s*(?![OE]\d)\S", t.strip()) for _, t in lines):
+    labelled = _parse_flashcards_language_labels(lines, lesson_id)
+    if labelled is not None:
+        out, problems = labelled
+    elif any(re.match(rf"^{L}-[RF]\d{{2}}\s*•\s*(?![OE]\d)\S", t.strip()) for _, t in lines):
         out, problems = parse_flashcards_headed(lines, lesson_id)
     else:
         out, problems = _parse_flashcards_basic(lines, lesson_id)
@@ -563,8 +615,94 @@ def _parse_compact_quiz(lines, lesson_id):
     return quiz, questions, problems
 
 
+def _parse_letter_key_quiz(lines, lesson_id):
+    """Letter-coded MCQs with explicit bilingual feedback and an aggregate key."""
+    L = re.escape(lesson_id)
+    head = re.compile(rf"^({L}-Q\d{{2}})\s*\|\s*((?:O\d+)(?:/O\d+)*)\s*\|\s*MCQ\s*\|\s*(.+)$")
+    if not any(head.match(t.strip()) for _, t in lines):
+        return None
+    questions, problems, aggregate = [], [], {}
+    q = None
+    pass_mark = total = None
+    for _, raw in lines:
+        text = raw.strip()
+        if not text:
+            continue
+        m = re.search(r"النجاح(?: المقترح)?\s*([\d٠-٩]+)\s*/\s*([\d٠-٩]+)", text) if q is None else None
+        if m:
+            pass_mark, total = int(m[1].translate(DIGITS)), int(m[2].translate(DIGITS))
+        h = head.match(text)
+        if h:
+            parts = h[3].split(" | ", 1)
+            q = {"id": h[1], "objective": h[2], "type": "multiple_choice", "skill": _local_text(parts[0]),
+                 "options": [], "feedback": {}, "evidence": [], "eligibleFor": ["lesson_quiz"]}
+            if len(parts) > 1:
+                q["sourceMetadata"] = parts[1]
+            questions.append(q)
+            continue
+        if q is None:
+            continue
+        if text.startswith("Aggregate key:"):
+            for qid, ans in re.findall(r"\b(Q\d{2})\s+([A-D])\b", text):
+                full = f"{lesson_id}-{qid}"
+                if full in aggregate:
+                    problems.append("duplicate aggregate key " + qid)
+                aggregate[full] = ans
+            continue
+        if "prompt" not in q:
+            q["prompt"] = _local_text(text)
+            continue
+        o = re.match(r"^([A-D])\s+(.+)$", text)
+        if o and "answer" not in q:
+            q["options"].append({"id": o[1], "text": _local_text(o[2])})
+            continue
+        k = re.match(r"^Key\s+([A-D])\.\s*(.+)$", text)
+        if k:
+            if "answer" in q:
+                problems.append(f"{q['id']}: duplicate key")
+            q["answer"], body = k[1], k[2]
+            tail = re.search(r"\s+(E\d{2}\b.*)$", body)
+            if tail:
+                q["locator"] = tail[1]
+                body = body[:tail.start()]
+                q["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", q["locator"])))
+            fb = re.match(r"^(?:صحيح|صواب|التفسير):\s*(.*?)\s+(?:Correct|Explanation):\s*(.*?)\s+(?:خطأ|عند الخطأ):\s*(.*?)\s+(?:Retry|Incorrect):\s*(.+)$", body)
+            if fb:
+                q["feedback"] = {"correct": {"ar": fb[1].strip(), "en": fb[2].strip()},
+                                 "incorrect": {"ar": fb[3].strip(), "en": fb[4].strip()}}
+            else:
+                problems.append(f"{q['id']}: feedback labels could not be separated")
+            if not q["evidence"]:
+                problems.append(f"{q['id']}: evidence locator missing")
+            continue
+        problems.append(f"{q['id']}: unplaced line: {text[:80]}")
+    expected_keys = {}
+    for q in questions:
+        qid = q["id"]
+        ids = [o["id"] for o in q["options"]]
+        if qid in expected_keys:
+            problems.append(f"{qid}: duplicate question")
+        if q.get("answer") not in ids or len(ids) < 2 or len(set(ids)) != len(ids):
+            problems.append(f"{qid}: missing or invalid key/options")
+        expected_keys[qid] = q.get("answer", "")
+        for bi in [q.get("prompt", {}), q["feedback"].get("correct", {}), q["feedback"].get("incorrect", {}), *[o["text"] for o in q["options"]]]:
+            if not bi.get("ar") or not bi.get("en"):
+                problems.append(f"{qid}: missing bilingual text")
+    if expected_keys != aggregate:
+        problems.append("aggregate key does not agree with the individual question keys")
+    if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
+        problems.append("quiz pass mark or question count is inconsistent")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions], "questionCount": len(questions)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    letter = _parse_letter_key_quiz(lines, lesson_id)
+    if letter is not None:
+        return letter
     compact = _parse_compact_quiz(lines, lesson_id)
     if compact is not None:
         return compact
@@ -1138,7 +1276,7 @@ def parse_evidence(lines, lesson_id):
     cur_entry = cur_study = None
     inline = set()  # (id, part) of entries written on one line ("E01 • source. text …"), not under a heading
     section = "entries"
-    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})\s*[•|]\s*(.*)$")
+    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*(SRC\d{{2}}))?\s*[•|—]\s*(.*)$")
     s_head = re.compile(rf"^{L}-([SCIO]\d{{2}})\s*[•|]?\s*(.*)$")
     for style, text in lines:
         text = text.strip()
@@ -1186,7 +1324,7 @@ def parse_evidence(lines, lesson_id):
             if m and section in ("entries", "other", "study"):
                 eid = f"{lesson_id}-E{m.group(1)}"
                 cur_entry = entries.setdefault(eid, {"id": eid, "parts": []})
-                cur_entry["parts"].append({"label": m.group(2), "text": []})
+                cur_entry["parts"].append({"label": ((m.group(2) + " | ") if m.group(2) else "") + m.group(3), "text": []})
                 inline.add((eid, len(cur_entry["parts"]) - 1))
                 cur_study = None
                 continue
@@ -1228,7 +1366,7 @@ def parse_evidence(lines, lesson_id):
         problems.append("no evidence entries (E##) were recognised")
     declared = []
     for style, text in lines:
-        m = re.match(rf"^(?:{L}-)?E(\d{{2}})\s*[•|]", text.strip())
+        m = re.match(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*SRC\d{{2}})?\s*[•|—]", text.strip())
         if m and f"{lesson_id}-E{m.group(1)}" not in declared:
             declared.append(f"{lesson_id}-E{m.group(1)}")
     for d in declared:
@@ -1243,7 +1381,7 @@ def parse_evidence(lines, lesson_id):
                 e["parts"][k] = {"label": sp.group(1).strip(), "text": [sp.group(2).strip()]}
         blob = " ".join([p["label"] + " " + " ".join(p["text"]) for p in e["parts"]])
         e["urls"] = _urls(blob)
-        e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])SRC-[A-Z0-9]+(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])", blob)))
+        e["sourceCodes"] = sorted(set(re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Z0-9]+|SRC\d{2})(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])", blob)))
         e["quotes"] = re.findall(r"﴿[^﴾]*﴾|«[^»]*»", blob)
         head = re.match(rf"^(?:{L}-)?E\d{{2}}\s*[•|]\s*(.*)$", e["parts"][0]["label"])
         e["title"] = _local_text(head.group(1) if head else e["parts"][0]["label"])

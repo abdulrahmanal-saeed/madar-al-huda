@@ -229,12 +229,58 @@ function axFlashcardsHeaded(array $lines, string $lessonId): array
 }
 
 /** Every card id the document declares must come out as a card; a document with no card at all is a problem. */
+/** Explicitly language-labelled card sides, independent of their order. */
+function axFlashcardsLanguageLabels(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $detected = false;
+    foreach ($lines as [, $text]) if (preg_match('/^(?:Front|Back)\s+(?:AR|EN)\s*:/i', axStrip($text)) === 1) { $detected = true; break; }
+    if (!$detected) return null;
+    $cards = $problems = [];
+    $cur = null;
+    foreach ($lines as [, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '') continue;
+        if (($m = axM("/^({$L}-[RF]\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\s*\\/\\s*O\\d+)*)\\s*\\|\\s*(.+)$/u", $text)) !== null) {
+            $cur = $m[1];
+            if (isset($cards[$cur])) { $problems[] = "{$cur}: duplicate card id"; continue; }
+            $cards[$cur] = ['id' => $cur, 'objective' => $m[2], 'kind' => axLocal($m[3]), 'front' => [], 'back' => [], 'evidence' => []];
+            continue;
+        }
+        if ($cur === null) continue;
+        if (preg_match('/^(?:جدول المراجعة|المراجعة بعد|مراجعة بعد|Review schedule|Review after)/iu', $text) === 1) { $cur = null; continue; }
+        if (($m = axM('/^(Front|Back)\s+(AR|EN)\s*:\s*(.+)$/iu', $text)) !== null) {
+            $side = strtolower($m[1]); $lang = strtolower($m[2]);
+            if (isset($cards[$cur][$side][$lang])) $problems[] = "{$cur}: duplicate {$side} {$lang}";
+            $cards[$cur][$side][$lang] = $m[3];
+            continue;
+        }
+        if (preg_match('/^(?:Evidence:\s*)?E\d{2}\b/u', $text) === 1) {
+            preg_match_all('/\bE\d{2}\b/u', $text, $refs);
+            $cards[$cur]['evidence'] = array_values(array_unique(array_merge($cards[$cur]['evidence'], array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0]))));
+            $cards[$cur]['locator'] = $text;
+            continue;
+        }
+        $problems[] = "{$cur}: line not placed: " . mb_substr($text, 0, 80);
+    }
+    $out = [];
+    foreach ($cards as $card) {
+        $ok = true;
+        foreach (['front','back'] as $side) foreach (['ar','en'] as $lang) if (empty($card[$side][$lang])) {
+            $ok = false; $problems[] = "{$card['id']}: missing {$side} {$lang}";
+        }
+        if ($ok) $out[] = $card;
+    }
+    return [$out, $problems];
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
+    $labelled = axFlashcardsLanguageLabels($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
-    [$out, $problems] = $headed ? axFlashcardsHeaded($lines, $lessonId) : axFlashcardsBasic($lines, $lessonId);
+    [$out, $problems] = $labelled ?? ($headed ? axFlashcardsHeaded($lines, $lessonId) : axFlashcardsBasic($lines, $lessonId));
     $got = array_map(static fn(array $c): string => substr($c['id'], -2), $out);
     $declared = [];
     foreach ($lines as [, $t]) {
@@ -485,8 +531,85 @@ function axCompactQuiz(array $lines, string $lessonId): ?array
     return [$quiz, $questions, array_merge($problems, axDuplicates(array_column($questions, 'id'), 'question id appears more than once'))];
 }
 
+/** Letter-coded MCQ bank with explicit bilingual feedback and a second aggregate answer key. */
+function axLetterKeyQuiz(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $headRe = "/^({$L}-Q\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\/O\\d+)*)\\s*\\|\\s*MCQ\\s*\\|\\s*(.+)$/u";
+    $detected = false;
+    foreach ($lines as [, $t]) if (preg_match($headRe, axStrip($t)) === 1) { $detected = true; break; }
+    if (!$detected) return null;
+    $questions = $problems = $aggregate = [];
+    $ci = -1; $pass = $total = null;
+    foreach ($lines as [, $raw]) {
+        $text = axStrip($raw);
+        if ($text === '') continue;
+        if ($ci < 0 && preg_match('/النجاح(?: المقترح)?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/u', $text, $m) === 1) {
+            $pass = axDigits($m[1]); $total = axDigits($m[2]);
+        }
+        if (($h = axM($headRe, $text)) !== null) {
+            $parts = explode(' | ', $h[3], 2);
+            $q = ['id' => $h[1], 'objective' => $h[2], 'type' => 'multiple_choice', 'skill' => axLocal($parts[0]),
+                'options' => [], 'feedback' => [], 'evidence' => [], 'eligibleFor' => ['lesson_quiz']];
+            if (isset($parts[1])) $q['sourceMetadata'] = $parts[1];
+            $questions[] = $q; $ci++; continue;
+        }
+        if ($ci < 0) continue;
+        if (str_starts_with($text, 'Aggregate key:')) {
+            preg_match_all('/\b(Q\d{2})\s+([A-D])\b/u', $text, $keys, PREG_SET_ORDER);
+            foreach ($keys as $k) {
+                if (isset($aggregate["{$lessonId}-{$k[1]}"])) $problems[] = 'duplicate aggregate key ' . $k[1];
+                $aggregate["{$lessonId}-{$k[1]}"] = $k[2];
+            }
+            continue;
+        }
+        $q = &$questions[$ci];
+        if (!isset($q['prompt'])) {
+            $q['prompt'] = axLocal($text); unset($q); continue;
+        }
+        if (($o = axM('/^([A-D])\s+(.+)$/u', $text)) !== null && !isset($q['answer'])) {
+            $q['options'][] = ['id' => $o[1], 'text' => axLocal($o[2])]; unset($q); continue;
+        }
+        if (($k = axM('/^Key\s+([A-D])\.\s*(.+)$/u', $text)) !== null) {
+            if (isset($q['answer'])) $problems[] = "{$q['id']}: duplicate key";
+            $q['answer'] = $k[1]; $body = $k[2];
+            if (preg_match('/\s+(E\d{2}\b.*)$/u', $body, $tail, PREG_OFFSET_CAPTURE) === 1) {
+                $q['locator'] = $tail[1][0]; $body = substr($body, 0, $tail[0][1]);
+                preg_match_all('/\bE\d{2}\b/u', $q['locator'], $refs);
+                $q['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
+            }
+            if (($fb = axM('/^(?:صحيح|صواب|التفسير):\s*(.*?)\s+(?:Correct|Explanation):\s*(.*?)\s+(?:خطأ|عند الخطأ):\s*(.*?)\s+(?:Retry|Incorrect):\s*(.+)$/u', $body)) !== null) {
+                $q['feedback'] = ['correct' => ['ar' => axStrip($fb[1]), 'en' => axStrip($fb[2])],
+                    'incorrect' => ['ar' => axStrip($fb[3]), 'en' => axStrip($fb[4])]];
+            } else $problems[] = "{$q['id']}: feedback labels could not be separated";
+            if ($q['evidence'] === []) $problems[] = "{$q['id']}: evidence locator missing";
+            unset($q); continue;
+        }
+        $problems[] = "{$q['id']}: unplaced line: " . mb_substr($text, 0, 80);
+        unset($q);
+    }
+    $expectedKeys = [];
+    foreach ($questions as $q) {
+        $id = $q['id']; $ids = array_column($q['options'], 'id');
+        if (isset($expectedKeys[$id])) $problems[] = "{$id}: duplicate question";
+        if (!isset($q['answer']) || !in_array($q['answer'], $ids, true) || count($ids) < 2 || count(array_unique($ids)) !== count($ids)) $problems[] = "{$id}: missing or invalid key/options";
+        $expectedKeys[$id] = $q['answer'] ?? '';
+        foreach (array_merge([$q['prompt'] ?? [], $q['feedback']['correct'] ?? [], $q['feedback']['incorrect'] ?? []], array_column($q['options'], 'text')) as $bi) {
+            if (empty($bi['ar']) || empty($bi['en'])) $problems[] = "{$id}: missing bilingual text";
+        }
+    }
+    ksort($expectedKeys); ksort($aggregate);
+    if ($expectedKeys !== $aggregate) $problems[] = 'aggregate key does not agree with the individual question keys';
+    if ($pass === null || $total !== count($questions) || $pass < 1 || $pass > $total) $problems[] = 'quiz pass mark or question count is inconsistent';
+    $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'), 'questionCount' => count($questions)];
+    if ($pass !== null) $quiz['passMark'] = $pass;
+    return [$quiz, $questions, $problems];
+}
+
 function academyParseQuiz(array $lines, string $lessonId): array
 {
+    $letter = axLetterKeyQuiz($lines, $lessonId);
+    if ($letter !== null) return $letter;
     $compact = axCompactQuiz($lines, $lessonId);
     if ($compact !== null) return $compact;
     $L = axQ($lessonId);
@@ -1151,11 +1274,11 @@ function academyParseEvidence(array $lines, string $lessonId): array
         foreach (preg_split("/\\s+(?={$L}-[ESCIO]\\d{2}\\s*•)/u", $text) as $seg) {
             $seg = axStrip($seg);
             if ($seg === '') continue;
-            $m = axM("/^(?:{$L}-)?E(\\d{2})\\s*[•|]\\s*(.*)$/", $seg);
+            $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*(SRC\\d{2}))?\\s*[•|—]\\s*(.*)$/", $seg);
             if ($m !== null && in_array($section, ['entries', 'other', 'study'], true)) {
                 $eid = "{$lessonId}-E{$m[1]}";
                 $entries[$eid] ??= ['id' => $eid, 'parts' => []];
-                $entries[$eid]['parts'][] = ['label' => $m[2], 'text' => []];
+                $entries[$eid]['parts'][] = ['label' => (($m[2] ?? '') !== '' ? $m[2] . ' | ' : '') . $m[3], 'text' => []];
                 $inline[$eid . '#' . (count($entries[$eid]['parts']) - 1)] = true;
                 $curEntry = $eid;
                 $curStudy = null;
@@ -1201,7 +1324,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
     if ($entries === []) $problems[] = 'no evidence entries (E##) were recognised';
     $declared = [];
     foreach ($lines as [, $text]) {
-        $m = axM("/^(?:{$L}-)?E(\\d{2})\\s*[•|]/", axStrip($text));
+        $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*SRC\\d{2})?\\s*[•|—]/", axStrip($text));
         if ($m !== null && !in_array("{$lessonId}-E{$m[1]}", $declared, true)) $declared[] = "{$lessonId}-E{$m[1]}";
     }
     foreach ($declared as $d) if (!isset($entries[$d])) $problems[] = "{$d}: declared in the document but not extracted";
@@ -1215,7 +1338,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
         }
         $blob = implode(' ', array_map(static fn(array $p): string => $p['label'] . ' ' . implode(' ', $p['text']), $e['parts']));
         $e['urls'] = axUrls($blob);
-        preg_match_all('/(?<![A-Za-z0-9-])SRC-[A-Z0-9]+(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])/u', $blob, $codes);
+        preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Z0-9]+|SRC\d{2})(?![A-Za-z0-9-])|(?<![A-Za-z0-9-])S\d{2}(?![A-Za-z0-9-])/u', $blob, $codes);
         $unique = array_values(array_unique($codes[0]));
         sort($unique);
         $e['sourceCodes'] = $unique;
