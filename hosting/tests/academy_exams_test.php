@@ -198,6 +198,8 @@ aex($endProblems === [], 'end-of-paper line closes the paper: ' . json_encode($e
 ], 'INT-ZAK-EXAM');
 aex($numProblems === [] && $numPaper['INT-ZAK-EXAM-Q01']['options'] === ['O01' => ['ar' => '600', 'en' => '600'], 'O02' => ['ar' => '25% (1/4)', 'en' => '25% (1/4)']]
     && $numPaper['INT-ZAK-EXAM-Q01']['prompt'] === ['ar' => 'كم المقدار؟', 'en' => 'What is the amount?'], 'language-neutral options: ' . json_encode($numPaper, JSON_UNESCAPED_UNICODE));
+// An English prompt that quotes an Arabic word keeps its English side.
+aex(academyExamBi('ما حكم الميم في كلمة؟ / What is the rule of the mim in كلمة؟') === ['ar' => 'ما حكم الميم في كلمة؟', 'en' => 'What is the rule of the mim in كلمة؟'], 'English side quoting Arabic');
 aex($inline['FND-PUR-EXAM-Q01']['prompt'] === ['ar' => 'سؤال؟', 'en' => 'Question?'], 'inline question prompt retained');
 aex($inline['FND-PUR-EXAM-Q01']['options']['b'] === ['ar' => 'بديل', 'en' => 'Alternative'], 'space-separated bilingual options retained');
 $compactPaper = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],

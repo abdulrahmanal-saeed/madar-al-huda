@@ -163,7 +163,9 @@ function academyExamBi(string $text): array
     $separator = str_contains($text, ' | ') ? ' | ' : (str_contains($text, ' / ') ? ' / ' : null);
     if ($separator !== null) {
         [$ar, $en] = explode($separator, $text, 2);
-        if ((axHasArabic($ar) && !axHasArabic($en)) || ($numeric($ar) && $numeric($en) && axStrip($ar) === axStrip($en))) {
+        // The English side may quote an Arabic word (`the mim in كيدهم`) as long as it starts in Latin letters.
+        $english = !axHasArabic($en) || preg_match('/^[^\p{L}]*[A-Za-z]/u', axStrip($en)) === 1;
+        if ((axHasArabic($ar) && $english) || ($numeric($ar) && $numeric($en) && axStrip($ar) === axStrip($en))) {
             return ['ar' => axStrip($ar), 'en' => axStrip($en)];
         }
     }
