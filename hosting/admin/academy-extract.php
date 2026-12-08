@@ -2236,8 +2236,47 @@ function axAssignedEvidence(array $lines, string $lessonId): ?array
     return [['entries' => $entries, 'register' => [], 'studies' => [], 'crossReferences' => [], 'notes' => $notes], [], $problems];
 }
 
+/** One-paragraph evidence: explicit E## and source code before colon/dash.
+ * Preserve original source text and supplementary notes; never infer a missing ID. */
+function axSourcePrefixedEvidence(array $lines, string $lessonId): ?array
+{
+    $pattern = '/^(E\d{2})(?:\s*\/\s*(SRC\d{2})\s*:|\s+(SRC-[A-Za-z0-9-]+(?:\/(?:SRC-)?[A-Za-z0-9-]+)*)\s+—)\s*(.*)$/u';
+    $detected = false;
+    foreach ($lines as [, $raw]) if (preg_match($pattern, axStrip($raw))) { $detected = true; break; }
+    if (!$detected) return null;
+    $entries = $notes = $problems = $seen = [];
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '') continue;
+        if (!preg_match($pattern, $t, $m)) {
+            if (preg_match('/^E\d{2}(?:\s+SRC|\s*\/\s*SRC|\s*[:•|—])/u', $t)) $problems[] = 'unsupported evidence entry in source-prefixed register: ' . mb_substr($t, 0, 60);
+            $notes[] = $t;
+            continue;
+        }
+        $id = "{$lessonId}-{$m[1]}"; $code = $m[2] !== '' ? $m[2] : $m[3];
+        $body = axStrip($m[4]);
+        if (isset($seen[$id]) || $body === '') {
+            $problems[] = "{$id}: duplicate id or missing evidence text";
+            $notes[] = $t;
+            continue;
+        }
+        $seen[$id] = true;
+        // The entire original prefix is retained rather than synthesising a title from the quotation.
+        $label = axStrip(substr($t, 0, strlen($t) - strlen($m[4])));
+        preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9-]+|SRC\d{2})(?![A-Za-z0-9-])/u', $t, $codes);
+        $sourceCodes = array_values(array_unique(array_merge(explode('/', $code), $codes[0]))); sort($sourceCodes);
+        preg_match_all('/﴿[^﴾]*﴾|«[^»]*»/u', $body, $quotes);
+        $entries[] = ['id' => $id, 'title' => ['ar' => $code, 'en' => ''],
+            'parts' => [['label' => $label, 'text' => [$body]]],
+            'sourceCodes' => $sourceCodes, 'quotes' => $quotes[0], 'urls' => axUrls($body)];
+    }
+    return [['entries' => $entries, 'register' => [], 'studies' => [], 'crossReferences' => [], 'notes' => $notes], [], $problems];
+}
+
 function academyParseEvidence(array $lines, string $lessonId): array
 {
+    $prefixed = axSourcePrefixedEvidence($lines, $lessonId);
+    if ($prefixed !== null) return $prefixed;
     $assigned = axAssignedEvidence($lines, $lessonId);
     if ($assigned !== null) return $assigned;
     $L = axQ($lessonId);
