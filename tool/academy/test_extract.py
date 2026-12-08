@@ -1475,5 +1475,27 @@ class PipeSimulationRegression(unittest.TestCase):
         self.assertIn("aggregate simulation key disagrees with item keys", x.parse_activity(x.doc_lines(pipe_simulation_activity_doc(wrong=True)), "INT-ZAK-04")[2])
 
 
+def inline_key_comparison_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-01-A01 — مقارنة | Comparison"),
+               (n, "lesson_id=INT-ZAK-01؛ type=comparison؛ order=1؛"),
+               (n, "I01 | O1 | سؤال؟ / Question? key=A؛ A=أول / First; B=ثان / Second. صحيح: جواب. الخطأ: راجع. / Review. E01,E02."),
+               (n, "I02 | O2 | مثال؟ / Example? key=B؛ A=أول / First; B=ثان / Second. الصحيح: جواب. / Answer. E03–E05."),
+               (n, "مهمة مفتوحة: نموذج غير محسوب. / Model. المفاتيح A/A." if wrong else "مهمة مفتوحة: نموذج غير محسوب. / Model. المفاتيح A/B."))
+
+
+class InlineKeyComparisonRegression(unittest.TestCase):
+    def test_explicit_comparison_keys_and_missing_translation(self):
+        a, un, pr = x.parse_activity(x.doc_lines(inline_key_comparison_doc()), "INT-ZAK-01")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["key"], {"I01": ["A"], "I02": ["B"]})
+        self.assertEqual(a["feedback"]["I01"]["correct"], {"ar": "جواب.", "en": ""})
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ZAK-01-E03", "INT-ZAK-01-E04", "INT-ZAK-01-E05"])
+
+    def test_summary_conflict_refused(self):
+        self.assertIn("aggregate comparison key disagrees with item keys", x.parse_activity(x.doc_lines(inline_key_comparison_doc(wrong=True)), "INT-ZAK-01")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

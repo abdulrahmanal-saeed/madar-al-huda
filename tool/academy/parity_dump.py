@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("inline key comparison", "activity", "INT-ZAK-01", t.inline_key_comparison_doc())
+    add("inline key comparison conflict", "activity", "INT-ZAK-01", t.inline_key_comparison_doc(wrong=True))
     add("pipe simulation activity", "activity", "INT-ZAK-04", t.pipe_simulation_activity_doc())
     add("pipe simulation conflicting keys", "activity", "INT-ZAK-04", t.pipe_simulation_activity_doc(wrong=True))
     add("prose category activity", "activity", "INT-ZAK-07", t.prose_category_activity_doc())
