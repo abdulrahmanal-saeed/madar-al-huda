@@ -42,6 +42,8 @@ def cases():
 
     add("header evidence cards", "cards", "INT-HAJ-06", t.header_evidence_cards_doc())
     add("header evidence cards conflicting IDs", "cards", "INT-HAJ-06", t.header_evidence_cards_doc(wrong=True))
+    add("tagged header evidence quiz", "quiz", "INT-ETH-03", t.tagged_header_evidence_doc())
+    add("tagged header evidence invalid answer", "quiz", "INT-ETH-03", t.tagged_header_evidence_doc(wrong=True))
     add("header evidence quiz", "quiz", "INT-HAJ-06", t.header_evidence_quiz_doc())
     add("header evidence quiz invalid answer", "quiz", "INT-HAJ-06", t.header_evidence_quiz_doc(wrong=True))
     add("short category bank nodes", "activity", "INT-HAJ-02", t.short_category_bank_doc())

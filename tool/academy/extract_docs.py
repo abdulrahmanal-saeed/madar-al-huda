@@ -1142,9 +1142,9 @@ def _parse_tagged_option_quiz(lines, lesson_id):
     """Tagged pipe quiz: preserve IDs and verify the redundant key."""
     head = re.compile(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*(O(?:BJ)?\d+(?:/O(?:BJ)?\d+)*)\s*\|\s*(.+)$")
     source = [t.strip().strip("\ufeff").strip() for _, t in lines]
-    header_evidence = re.compile(rf"^(?:(Q\d{{2}})\s*(?:\|\s*|\s+))?({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*([^|]+?)\s*\|\s*(E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?(?:\s*/\s*E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?)*)$")
+    header_evidence = re.compile(rf"^(?:(Q\d{{2}})\s*(?:\|\s*|\s+))?({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*([^|]+?)\s*\|\s*(E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?(?:\s*/\s*E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?)*)(?:\s*\|\s*tag:\s*([A-Za-z0-9_-]+))?$")
     tagged = any(head.match(t) and "tag:" in t for t in source)
-    header_mode = not tagged and any(header_evidence.match(t) for t in source) and any(re.match(r"^key\s+O\d{2}\.\s*(?:الصحيح|صحيح):.+\s+Incorrect:", t) for t in source)
+    header_mode = any(header_evidence.match(t) for t in source) and any(re.match(r"^key\s+O\d{2}\.\s*(?:الصحيح|صحيح):.+\s+Incorrect:", t) for t in source)
     if not (tagged or header_mode) or not any(re.match(r"^O\d{2}\s+.+ / .+$", t) for t in source):
         return None
 
@@ -1178,6 +1178,8 @@ def _parse_tagged_option_quiz(lines, lesson_id):
                 ev.extend(f"{lesson_id}-E{n:02d}" for n in range(a, b + 1))
             cur = {"id": he[2], "objective": he[3], "options": [], "feedback": {}, "evidence": list(dict.fromkeys(ev)),
                    "sourceCodes": [], "layout": "words", "type": "multiple_choice", "skill": _local_text(he[4])}
+            if he[6]:
+                cur["tag"] = he[6]
             questions.append(cur)
             continue
         h = head.match(t) if not header_mode else None
