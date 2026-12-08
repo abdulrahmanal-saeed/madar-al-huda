@@ -2561,7 +2561,8 @@ def _parse_prose_category_activity(lines, lesson_id):
     if not h:
         return None
     bank_re = re.compile(r"^(?:الفئات\s*/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):\s*(.*)$")
-    if not any(bank_re.match(t) for t in source) or not any(re.match(r"^I\d{2}\s+.+\s+key\s+F\d{2}\.", t) for t in source):
+    inline_bank_re = re.compile(r"^(تعليمات:.*?)\s+الفئات:\s*(F\d{2}\s+.+)$")
+    if not any(bank_re.match(t) or inline_bank_re.match(t) for t in source) or not any(re.match(r"^I\d{2}\s+.+\s+key\s+F\d{2}\.", t) for t in source):
         return None
 
     def pair(t):
@@ -2585,6 +2586,14 @@ def _parse_prose_category_activity(lines, lesson_id):
             cats[m[1]] = bi
 
     for t in source[1:]:
+        inline = inline_bank_re.match(t)
+        if inline:
+            if items or cats:
+                problems.append("duplicate or late category bank")
+            pre.append(inline[1].strip())
+            for row in re.split(r"\s*[؛;]\s*(?=F\d{2}\s)", inline[2]):
+                add(row)
+            continue
         m = bank_re.match(t)
         if m:
             if items or cats:
@@ -2628,7 +2637,7 @@ def _parse_prose_category_activity(lines, lesson_id):
             feedback[ident] = {"correct": {"ar": m[4].strip(), "en": m[5].strip()},
                                "incorrect": {"ar": m[6].strip(), "en": m[7].strip()}}
             continue
-        m = re.match(r"^(?:المفتاح|مفتاح)\s+(F\d{2}(?:/F\d{2})*)(?:[.;؛]|\s|$)", t)
+        m = re.match(r"^(?:المفتاح|مفتاح)\s+(F\d{2}(?:/F\d{2})*)(?:[.;؛،]|\s|$)", t)
         if m:
             if summary is not None:
                 problems.append("duplicate aggregate activity key")
