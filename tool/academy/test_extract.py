@@ -1923,5 +1923,34 @@ class SeparatedClassificationRegression(unittest.TestCase):
         self.assertIn("incomplete or inconsistent classification sequence", x.parse_activity(x.doc_lines(separated_classification_doc(True)), "INT-ETH-07")[2])
 
 
+def quran_inline_cards_doc(piped=False, wrong=False):
+    n = "NORMAL_TEXT"
+    lid = "INT-QUR-12" if piped else "INT-QUR-10"
+    refs = "E03–E01" if wrong else "E01–E03"
+    if piped:
+        row = f"R01 O1/O2 {refs} | سؤال؟ / Question? | جواب / Answer."
+    else:
+        row = f"R01 O1/O2: سؤال؟ / Question? ظهر: جواب. / Answer. {refs}. تنبيه تعليمي."
+    return doc((n, lid + " | v0.1 | AR/EN"), (n, row),
+               (n, "مراجعة أيام 1،3،7،14،30؛ حتى خمس بطاقات."))
+
+
+class QuranInlineCardsRegression(unittest.TestCase):
+    def test_explicit_sides_and_inclusive_range(self):
+        for piped in (False, True):
+            lid = "INT-QUR-12" if piped else "INT-QUR-10"
+            cards, problems = x.parse_flashcards(x.doc_lines(quran_inline_cards_doc(piped)), lid)
+            self.assertEqual(problems, [])
+            self.assertEqual(len(cards), 1)
+            self.assertEqual(cards[0]["id"], lid + "-R01")
+            self.assertEqual(cards[0]["front"]["en"], "Question?")
+            self.assertEqual(cards[0]["objective"], "O1/O2")
+            self.assertEqual(cards[0]["evidence"], [lid + "-E01", lid + "-E02", lid + "-E03"])
+            self.assertIn("مراجعة أيام", cards[0]["sourceText"][1])
+            if not piped:
+                self.assertIn("تنبيه تعليمي", cards[0]["locator"])
+            self.assertIn(lid + "-R01: reversed evidence range", x.parse_flashcards(x.doc_lines(quran_inline_cards_doc(piped, True)), lid)[1])
+
+
 if __name__ == "__main__":
     unittest.main()
