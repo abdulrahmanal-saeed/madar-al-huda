@@ -2138,7 +2138,8 @@ function axProseCategoryActivity(array $lines, string $lessonId): ?array
     $header = $source[0] ?? '';
     if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $header, $h)) return null;
     $inlineBank = '/^(تعليمات:.*?)\s+الفئات:\s*(F\d{2}\s+.+)$/u';
-    if (!array_filter($source, static fn(string $t): bool => preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):/u', $t) === 1 || preg_match($inlineBank, $t) === 1)) return null;
+    $shortBank = '/^(?:(?:العقد|فئات)\s+)?(F\d{2}\s+.+[؛;]\s*F\d{2}\s+.+)$/u';
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):/u', $t) === 1 || preg_match($inlineBank, $t) === 1 || preg_match($shortBank, $t) === 1)) return null;
     if (!array_filter($source, static fn(string $t): bool => preg_match('/^I\d{2}\s+.+\s+key\s+F\d{2}\./u', $t) === 1)) return null;
     $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
     $cats = $items = $key = $feedback = $ev = $problems = $unparsed = $pre = [];
@@ -2150,6 +2151,11 @@ function axProseCategoryActivity(array $lines, string $lessonId): ?array
         else $cats[$m[1]] = $bi;
     };
     foreach (array_slice($source, 1) as $t) {
+        if (preg_match($shortBank, $t, $short)) {
+            if ($items !== [] || $cats !== []) $problems[] = 'duplicate or late category bank';
+            foreach (preg_split('/\s*[؛;]\s*(?=F\d{2}\s)/u', $short[1]) as $row) $add($row);
+            continue;
+        }
         if (preg_match($inlineBank, $t, $inline)) {
             if ($items !== [] || $cats !== []) $problems[] = 'duplicate or late category bank';
             $pre[] = axStrip($inline[1]);
