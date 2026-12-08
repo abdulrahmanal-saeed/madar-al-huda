@@ -1821,5 +1821,33 @@ class TaggedHeaderEvidenceRegression(unittest.TestCase):
         self.assertIn("INT-ETH-03-Q01: missing or invalid answer", x.parse_quiz(x.doc_lines(tagged_header_evidence_doc(wrong=True)), "INT-ETH-03")[2])
 
 
+def separate_locale_review_title_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    ordinal = "7" if wrong else "6"
+    return doc((n, "INT-HAJ-06 — بيانات الدرس وسجل المراجعة | v0.1 | تاريخ"),
+               (n, "العنوان: عنوان | Title."),
+               (n, f"INT، HAJ، الدرس {ordinal}/10؛ اسم الوحدة ومعرفها الداخلي يحتاجان مقابلة سجل المنهج الفعلي. هدف المنهج: هدف. O1 نتيجة؛ O2 تطبيق. وصف AR: وصف عربي. EN: English description. المتطلبات المقترحة: INT-HAJ-03 وINT-HAJ-05، مثبت وجودهما."),
+               (n, "محاور المنهج بالترتيب: موضوع؛ موضوع آخر. النشاط ترتيب. المقالان 100 كلمة. السكريبتان 120 كلمة."),
+               (n, "الملفات: 01 المقال العربي، 02 المقال الإنجليزي."),
+               (n, "الحالة: مسودة غير معتمدة."))
+
+
+class SeparateLocaleReviewTitleRegression(unittest.TestCase):
+    def test_explicit_title_line_and_metadata(self):
+        card, problems = x.parse_review_log(x.doc_lines(separate_locale_review_title_doc()), "INT-HAJ-06")
+        self.assertEqual(problems, [])
+        self.assertEqual(card["title"], {"ar": "عنوان", "en": "Title"})
+        self.assertEqual(card["description"], {"ar": "وصف عربي.", "en": "English description."})
+        self.assertEqual(card["objective"], {"ar": "هدف. O1 نتيجة؛ O2 تطبيق.", "en": ""})
+        self.assertEqual(card["trackOrder"], 6)
+        self.assertNotIn("unit", card)
+        self.assertIn("INT-HAJ-03", card["prerequisitesText"])
+        self.assertEqual(card["outline"], "محاور المنهج بالترتيب: موضوع؛ موضوع آخر.")
+        self.assertIn("السكريبتان 120 كلمة.", card["internal"]["recording"][0])
+        self.assertIn("الحالة: مسودة غير معتمدة.", card["internal"]["review"])
+        self.assertIn("Source does not establish a unit; curriculum placement requires human review.", card["internal"]["review"])
+        self.assertIn("INT-HAJ-06: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(separate_locale_review_title_doc(True)), "INT-HAJ-06")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

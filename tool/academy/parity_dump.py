@@ -82,6 +82,8 @@ def cases():
     add("numeric tagged quiz pipe", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc())
     add("numeric tagged quiz spaces", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc(spaced=True))
     add("numeric tagged quiz conflicting keys", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc(wrong=True))
+    add("separate locale review title", "review", "INT-HAJ-06", t.separate_locale_review_title_doc())
+    add("separate locale review title mismatch", "review", "INT-HAJ-06", t.separate_locale_review_title_doc(True))
     add("locale prose review", "review", "INT-HAJ-07", t.locale_prose_review_doc())
     add("locale prose review objective first", "review", "INT-HAJ-07", t.locale_prose_review_doc(True))
     add("locale prose review mismatch", "review", "INT-HAJ-07", t.locale_prose_review_doc(wrong=True))

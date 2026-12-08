@@ -3494,7 +3494,13 @@ function axLocaleProseReview(array $lines, string $lessonId): ?array
     $L = axQ($lessonId);
     $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
     if (count($source) < 3 || !preg_match("/^{$L}\\s+—\\s+(?:بيانات الدرس وسجل المراجعة|سجل المراجعة)\\s*\\|\\s*(v\\d+(?:\\.\\d+)*)\\s*\\|/u", $source[0], $h)) return null;
-    $meta = $source[1];
+    $meta = $source[1]; $bodyStart = 2;
+    if (count($source) >= 4
+        && preg_match('/^العنوان:\s*(.+?)\s*\|\s*(.+?)\.?$/u', $source[1], $title)
+        && preg_match('/^([A-Z]+)،\s*([A-Z]+)،\s*الدرس\s+(\d+)\/(\d+)[؛،]\s*(.+)$/u', $source[2], $place)) {
+        $meta = "{$place[1]}، {$place[2]}، ترتيب {$place[3]}/{$place[4]}. AR {$title[1]}؛ EN {$title[2]}. {$place[5]}";
+        $bodyStart = 3;
+    }
     if (!preg_match('/^(?:المستوى\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:(?:المسار|مسار)\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:الترتيب|ترتيب)\s+(\d+)\/(\d+)\.\s*(?:العنوان\s+)?AR\s+(.+?)؛\s*EN\s+(.+?)\.\s+(.*)$/u', $meta, $m)) return null;
     $rest = $m[7];
     // English description ends at the next explicit metadata label, never an inferred sentence boundary.
@@ -3513,10 +3519,12 @@ function axLocaleProseReview(array $lines, string $lessonId): ?array
     foreach (['title','description'] as $field) foreach (['ar','en'] as $lang) if ($card[$field][$lang] === '') $problems[] = "{$lessonId}: missing {$lang} {$field}";
     if ($card['objective']['ar'] === '') $problems[] = "{$lessonId}: missing Arabic objective";
     else $card['internal']['review'][] = 'Source objective is Arabic-only; English objective requires human review.';
-    if (preg_match('/(?:الوحدة|اسم الوحدة)[^.;؛]*(?:غير مثبت|غير مثبتة|غير مثبتان)/u', $rest)) $card['internal']['review'][] = 'Source does not establish a unit; curriculum placement requires human review.';
+    if (preg_match('/(?:الوحدة|اسم الوحدة)[^.;؛]*(?:غير مثبت|غير مثبتة|غير مثبتان|يحتاجان مقابلة)/u', $rest)) $card['internal']['review'][] = 'Source does not establish a unit; curriculum placement requires human review.';
     if (preg_match('/(?:^|\s)(المتطلبات(?: المقترحة)?\s*:?\s*.*?)(?=\s+(?:المحاور|محاور المنهج|قوبل|المنهج وخريطة|خريطة العرض:|النشاط )|$)/u', $rest, $p)) $card['prerequisitesText'] = axStrip($p[1]);
     if (preg_match('/(?:^|\s)((?:محاور المنهج|المحاور)[^:]*:\s*.*?)(?=\s+(?:المتطلبات|قوبل|المنهج وخريطة|خريطة العرض:|النشاط )|$)/u', $rest, $outline)) $card['outline'] = axStrip($outline[1]);
-    foreach (array_slice($source, 2) as $t) {
+    foreach (array_slice($source, $bodyStart) as $t) {
+        if (!isset($card['outline']) && preg_match('/^(محاور المنهج[^:]*:\s*.*?)(?=\s+النشاط |$)/u', $t, $out)) $card['outline'] = axStrip($out[1]);
+        if (str_starts_with($t, 'محاور المنهج') && (str_contains($t, 'المقالان ') || str_contains($t, 'السكريبتان '))) $card['internal']['recording'][] = $t;
         if (preg_match('/^(?:المقالان|المقالات|مقالات AR\/EN|المدة:|الوسيط:|الوسائط:)/u', $t)) $card['internal']['recording'][] = $t;
         if (preg_match('/^(.+?)\s+—\s+https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/u', $t, $a)) $card['assets'][] = ['label' => $a[1], 'fileId' => $a[2]];
     }
