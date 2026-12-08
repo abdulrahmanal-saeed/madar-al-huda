@@ -1250,5 +1250,40 @@ class CompactFastingRegression(unittest.TestCase):
         self.assertEqual(a["feedback"]["fullModel"]["correct"]["en"], "Model.")
 
 
+def tagged_option_quiz_doc(ordered=False, wrong=False):
+    n, lid = "NORMAL_TEXT", "INT-ZAK-04"
+    summary = "المفتاح Q01–02 O02/O01." if ordered else "مفتاح Q01:O02 Q02:O01."
+    if wrong:
+        summary = summary.replace("O02", "O01", 1)
+    return doc((n, lid + "-QUIZ | اختبار | Quiz"), (n, "النجاح 2/2."),
+               (n, lid + "-Q01 | O1 | فهم/understanding | tag: example"),
+               (n, "سؤال؟ / Question?"), (n, "O01 أ / A"), (n, "O02 ب / B"),
+               (n, "المفتاح O02. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E01/E02؛ S01."),
+               (n, lid + "-Q02 | O1/O2 | تطبيق/application | tag: example"),
+               (n, "مثال؟ / Example?"), (n, "O01 أ / A"), (n, "O02 ب / B"),
+               (n, "key O01. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E03–E05."),
+               (n, summary))
+
+
+class TaggedOptionQuizRegression(unittest.TestCase):
+    def test_explicit_option_ids_feedback_and_compound_objectives(self):
+        for ordered in (False, True):
+            rows = x.doc_lines(tagged_option_quiz_doc(ordered=ordered))
+            q, qs, problems = x.parse_quiz(rows, "INT-ZAK-04")
+            self.assertEqual(problems, [])
+            self.assertEqual(q["passMark"], 2)
+            self.assertEqual([v["answer"] for v in qs], ["O02", "O01"])
+            self.assertEqual(qs[1]["objective"], "O1/O2")
+            self.assertEqual(qs[0]["feedback"]["incorrect"], {"ar": "راجع.", "en": "Review."})
+            self.assertEqual(qs[1]["evidence"], ["INT-ZAK-04-E03", "INT-ZAK-04-E04", "INT-ZAK-04-E05"])
+            self.assertEqual(qs[0]["locator"], "E01/E02؛ S01.")
+
+    def test_conflicting_or_missing_key_is_not_inferred(self):
+        rows = x.doc_lines(tagged_option_quiz_doc(wrong=True))
+        self.assertIn("aggregate key does not match individual keys", x.parse_quiz(rows, "INT-ZAK-04")[2])
+        rows = [(s, t) for s, t in x.doc_lines(tagged_option_quiz_doc()) if not t.startswith("key O01.")]
+        self.assertIn("INT-ZAK-04-Q02: missing or invalid answer", x.parse_quiz(rows, "INT-ZAK-04")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
