@@ -4147,7 +4147,13 @@ def _parse_locale_prose_review(lines, lesson_id):
     h = re.match(rf"^{re.escape(lesson_id)}\s+—\s+(?:بيانات الدرس وسجل المراجعة|سجل المراجعة)\s*\|\s*(v\d+(?:\.\d+)*)\s*\|", source[0])
     if not h:
         return None
-    m = re.fullmatch(r"(?:المستوى\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:(?:المسار|مسار)\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:الترتيب|ترتيب)\s+(\d+)/(\d+)\.\s*(?:العنوان\s+)?AR\s+(.+?)؛\s*EN\s+(.+?)\.\s+(.*)", source[1])
+    meta, body_start = source[1], 2
+    title = re.fullmatch(r"العنوان:\s*(.+?)\s*\|\s*(.+?)\.?", source[1])
+    place = re.fullmatch(r"([A-Z]+)،\s*([A-Z]+)،\s*الدرس\s+(\d+)/(\d+)[؛،]\s*(.+)", source[2])
+    if len(source) >= 4 and title and place:
+        meta = f"{place[1]}، {place[2]}، ترتيب {place[3]}/{place[4]}. AR {title[1]}؛ EN {title[2]}. {place[5]}"
+        body_start = 3
+    m = re.fullmatch(r"(?:المستوى\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:(?:المسار|مسار)\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:الترتيب|ترتيب)\s+(\d+)/(\d+)\.\s*(?:العنوان\s+)?AR\s+(.+?)؛\s*EN\s+(.+?)\.\s+(.*)", meta)
     if not m:
         return None
     rest = m[7]
@@ -4172,7 +4178,7 @@ def _parse_locale_prose_review(lines, lesson_id):
         problems.append(f"{lesson_id}: missing Arabic objective")
     else:
         card["internal"]["review"].append("Source objective is Arabic-only; English objective requires human review.")
-    if re.search(r"(?:الوحدة|اسم الوحدة)[^.;؛]*(?:غير مثبت|غير مثبتة|غير مثبتان)", rest):
+    if re.search(r"(?:الوحدة|اسم الوحدة)[^.;؛]*(?:غير مثبت|غير مثبتة|غير مثبتان|يحتاجان مقابلة)", rest):
         card["internal"]["review"].append("Source does not establish a unit; curriculum placement requires human review.")
     p = re.search(r"(?:^|\s)(المتطلبات(?: المقترحة)?\s*:?\s*.*?)(?=\s+(?:المحاور|محاور المنهج|قوبل|المنهج وخريطة|خريطة العرض:|النشاط )|$)", rest)
     if p:
@@ -4180,7 +4186,12 @@ def _parse_locale_prose_review(lines, lesson_id):
     outline = re.search(r"(?:^|\s)((?:محاور المنهج|المحاور)[^:]*:\s*.*?)(?=\s+(?:المتطلبات|قوبل|المنهج وخريطة|خريطة العرض:|النشاط )|$)", rest)
     if outline:
         card["outline"] = outline[1].strip()
-    for t in source[2:]:
+    for t in source[body_start:]:
+        out = re.match(r"^(محاور المنهج[^:]*:\s*.*?)(?=\s+النشاط |$)", t)
+        if "outline" not in card and out:
+            card["outline"] = out[1].strip()
+        if t.startswith("محاور المنهج") and ("المقالان " in t or "السكريبتان " in t):
+            card["internal"]["recording"].append(t)
         if re.match(r"^(?:المقالان|المقالات|مقالات AR/EN|المدة:|الوسيط:|الوسائط:)", t):
             card["internal"]["recording"].append(t)
         a = re.match(r"^(.+?)\s+—\s+https://docs\.google\.com/document/d/([A-Za-z0-9_-]+)", t)
