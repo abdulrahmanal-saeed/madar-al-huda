@@ -44,6 +44,20 @@ function academyQuestionKey(array $body): array
         static fn (mixed $v): bool => $v !== null);
 }
 
+/**
+ * The item served in a quiz slot. An item that needs a media asset (`media`) is served only once its media is marked
+ * approved (`mediaReady` true); until then its written alternative (`alternatives`, e.g. Q05 → Q05-T) takes the slot,
+ * so an attempt keeps its count and never holds both.
+ */
+function academyServedQuestionId(PDO $db, array $quiz, string $qid): string
+{
+    $alternative = $quiz['alternatives'][$qid] ?? null;
+    if (!is_string($alternative)) return $qid;
+    $body = academyPublishedBody($db, 'question', $qid);
+    if ($body !== null && (!isset($body['media']) || ($body['mediaReady'] ?? false) === true)) return $qid;
+    return $alternative;
+}
+
 /** Published lessons with their lesson quiz, grouped level/track. */
 function academyFeedSections(PDO $db): Generator
 {
@@ -80,8 +94,9 @@ function academyFeedSections(PDO $db): Generator
                 if ($quiz !== null) {
                     $questions = [];
                     foreach ((array) ($quiz['questionIds'] ?? []) as $qid) {
-                        $qItem = academyItem($db, 'question', (string) $qid);
-                        $qBody = academyPublishedBody($db, 'question', (string) $qid);
+                        $qid = academyServedQuestionId($db, $quiz, (string) $qid);
+                        $qItem = academyItem($db, 'question', $qid);
+                        $qBody = academyPublishedBody($db, 'question', $qid);
                         if ($qBody === null) continue;
                         $questions[] = academyPublicQuestion($qBody, (int) $qItem['published_revision']);
                         $keys[(string) $qid] = ['revision' => (int) $qItem['published_revision']] + academyQuestionKey($qBody);

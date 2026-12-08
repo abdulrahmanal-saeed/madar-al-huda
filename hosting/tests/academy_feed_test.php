@@ -211,5 +211,29 @@ $db->prepare('INSERT INTO academy_rate_limits(bucket, window_start, hits) VALUES
 acf($status === 429 && !str_contains($out, 'questions'), 'a visitor over the limit is refused over HTTP');
 acf($run(['feed' => 'academy-manifest'], 'GET')[0] === 200, 'the manifest still works for them');
 
+// A quiz item that needs a media asset is served only once its media is marked ready; until then its written
+// alternative (Q03-T) takes its slot, so the attempt keeps its count and never holds both.
+$media = acfQuestion('FND-AQD-01-Q05', 'O01', ['lesson_quiz']) + ['media' => 'CLIP-01'];
+$save('question', $media);
+$save('question', acfQuestion('FND-AQD-01-Q05-T', 'O02', ['lesson_quiz'], 'بديلمكتوب') + ['alternativeFor' => 'FND-AQD-01-Q05']);
+academySave($db, 'quiz', ['id' => 'FND-AQD-01-QUIZ', 'lessonId' => 'FND-AQD-01', 'questionIds' => ['FND-AQD-01-Q01', 'FND-AQD-01-Q05'],
+    'alternatives' => ['FND-AQD-01-Q05' => 'FND-AQD-01-Q05-T'], 'questionCount' => 2, 'passMark' => 2], (int) academyItem($db, 'quiz', 'FND-AQD-01-QUIZ')['revision'], 'user:9');
+acf(academyItem($db, 'question', 'FND-AQD-01-Q05-T')['parent_id'] === 'FND-AQD-01', 'a written alternative belongs to its lesson');
+foreach (['question' => ['FND-AQD-01-Q05', 'FND-AQD-01-Q05-T'], 'quiz' => ['FND-AQD-01-QUIZ']] as $kind => $ids) {
+    foreach ($ids as $id) acfPublish($db, $owner, $kind, $id);
+}
+$served = static function () use ($db): array {
+    foreach (academyFeedSections($db) as [$path, $data]) {
+        if ($path === ['lessons', 'FND', 'AQD']) return array_column($data['FND-AQD-01']['quiz']['questions'], 'id');
+    }
+    return [];
+};
+acf(academyIdValid('question', 'FND-AQD-01-Q05-T') && !academyIdValid('question', 'FND-AQD-01-Q05-X'), 'a written alternative has its own stable id');
+acf($served() === ['FND-AQD-01-Q01', 'FND-AQD-01-Q05-T'], 'the written alternative is served while the media is not ready');
+acf(!academyQuestionFitsExam('FND-AQD-EXAM', 'FND-AQD-01-Q05', $media + ['eligibleFor' => ['course_exam']]), 'an item whose media is not ready never enters an exam');
+academySave($db, 'question', $media + ['mediaReady' => true], (int) academyItem($db, 'question', 'FND-AQD-01-Q05')['revision'], 'user:9');
+acfPublish($db, $owner, 'question', 'FND-AQD-01-Q05');
+acf($served() === ['FND-AQD-01-Q01', 'FND-AQD-01-Q05'], 'the media item is served once its media is ready, never with its alternative');
+
 unlink($file);
 echo "Academy feed tests passed\n";

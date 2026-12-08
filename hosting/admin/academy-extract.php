@@ -1220,16 +1220,20 @@ function axQuranCompactQuiz(array $lines, string $lessonId): ?array
 
 /**
  * The layout readers first; when they leave questions without options or a key, the generic block reader is
- * tried and used only if it reads the whole document without a problem.
+ * tried (see below for when its reading is used).
  */
 function academyParseQuiz(array $lines, string $lessonId): array
 {
     $layout = axParseQuizLayouts($lines, $lessonId);
     if ($layout[2] === []) return $layout;
-    $unread = $layout[1] === [] || array_filter($layout[1], static fn(array $q): bool => !isset($q['answer']) || count($q['options'] ?? []) < 2) !== [];
-    if (!$unread) return $layout;
+    $unread = static fn(array $qs): bool => array_filter($qs, static fn(array $q): bool => !isset($q['answer']) || count($q['options'] ?? []) < 2) !== [];
+    if ($layout[1] !== [] && !$unread($layout[1])) return $layout;
     $generic = axGenericQuiz($lines, $lessonId);
-    return $generic !== null && $generic[1] !== [] && $generic[2] === [] ? $generic : $layout;
+    if ($generic === null || $generic[1] === []) return $layout;
+    // Read whole, or read every question's options and key and more questions than the layout reader: the generic
+    // reader's problems then name the real gaps in the document (a missing English prompt), not a layout mismatch.
+    if ($generic[2] === [] || (!$unread($generic[1]) && count($generic[1]) > count($layout[1]))) return $generic;
+    return $layout;
 }
 
 function axParseQuizLayouts(array $lines, string $lessonId): array

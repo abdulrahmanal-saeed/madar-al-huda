@@ -26,7 +26,7 @@ axg($p === [], 'one-line layout read: ' . json_encode($p, JSON_UNESCAPED_UNICODE
 axg($quiz['passMark'] === 2 && $quiz['questionCount'] === 2, 'pass mark from the header');
 axg($qs[0]['prompt'] === ['ar' => 'ما الفكرة الأولى؟', 'en' => 'What is the first idea?'], 'prompt split at the question mark');
 axg($qs[1]['prompt']['en'] === 'A post says something. What should you do?' && array_column($qs[1]['options'], 'id') === ['A', 'B', 'C'], 'an English prompt starting with "A" is not an option');
-axg($qs[1]['evidence'] === ["{$L}-E02", "{$L}-E04"] && $qs[0]['objective'] === 'O1' && $qs[0]['skill']['ar'] === 'recall', 'metadata');
+axg($qs[1]['evidence'] === ["{$L}-E02", "{$L}-E04"] && $qs[0]['objective'] === 'O1' && $qs[0]['skill'] === ['ar' => '', 'en' => 'recall'], 'metadata');
 axg($qs[0]['feedback']['correct'] === ['ar' => 'السبب الأول.', 'en' => 'First reason.'], 'rationale is the correct-answer feedback');
 $valid($qs);
 
@@ -63,7 +63,7 @@ $L = 'INT-USL-01';
     'التفسير / Correct: لأنه كذلك. / Because it is so.',
     'عند الخطأ / Incorrect: راجع المقال. Revisit the article.',
 ]), $L);
-axg($p === [] && $qs[0]['answer'] === 'B' && $qs[0]['skill']['ar'] === 'recall', 'lettered option lines read: ' . json_encode($p, JSON_UNESCAPED_UNICODE));
+axg($p === [] && $qs[0]['answer'] === 'B' && $qs[0]['skill'] === ['ar' => '', 'en' => 'recall'], 'lettered option lines read: ' . json_encode($p, JSON_UNESCAPED_UNICODE));
 axg($qs[0]['feedback']['incorrect'] === ['ar' => 'راجع المقال.', 'en' => 'Revisit the article.'] && $qs[0]['feedback']['correct']['en'] === 'Because it is so.', 'explanation lines');
 $valid($qs);
 
