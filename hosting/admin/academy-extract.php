@@ -762,8 +762,97 @@ function axInlineWordQuiz(array $lines, string $lessonId): ?array
     return [$quiz, $questions, array_merge($problems, axDuplicates($ids, 'question id appears more than once'))];
 }
 
+/** Numbered options, separate prompts and explicit aggregate keys. */
+function axNumberedQuiz(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^key=O\d{2}(?:\.|$)/u', $t) === 1)
+        || !array_filter($source, static fn(string $t): bool => preg_match('/^O\d{2}:?\s+.+\s+\/\s+.+$/u', $t) === 1)) return null;
+    $questions = $problems = $intro = [];
+    $cur = null; $pass = $total = null; $aggregate = null; $closing = null;
+    $pair = static function (string $t): ?array {
+        $p = explode(' / ', $t, 2);
+        return count($p) === 2 && axStrip($p[0]) !== '' && axStrip($p[1]) !== '' ? ['ar' => axStrip($p[0]), 'en' => axStrip($p[1])] : null;
+    };
+    $finish = static function () use (&$cur, &$questions, &$problems): void {
+        if ($cur === null) return;
+        $id = $cur['id']; $ids = array_column($cur['options'], 'id');
+        if (count($ids) < 2 || count(array_unique($ids)) !== count($ids) || !in_array($cur['answer'] ?? '', $ids, true)) $problems[] = "{$id}: missing or invalid answer/options";
+        foreach (array_merge([$cur['prompt'] ?? [], $cur['feedback']['correct'] ?? [], $cur['feedback']['incorrect'] ?? []], array_column($cur['options'], 'text')) as $bi)
+            if (empty($bi['ar']) || empty($bi['en'])) $problems[] = "{$id}: missing bilingual text";
+        if ($cur['evidence'] === []) $problems[] = "{$id}: missing evidence";
+        $questions[] = $cur; $cur = null;
+    };
+    foreach ($source as $t) {
+        if (($m = axM("/^({$L}-Q\\d{2})\\s*\\|\\s*((?:O\\d+)(?:\\/O\\d+)*)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $finish();
+            $cur = ['id' => $m[1], 'objective' => $m[2], 'sourceHeading' => $t, 'type' => 'multiple_choice', 'options' => [], 'feedback' => [], 'evidence' => [], 'sourceText' => [$t]];
+            continue;
+        }
+        if (preg_match('/^(?:مراجعة المفاتيح|المفاتيح):/u', $t)) {
+            $finish(); $closing = $t; $aggregate = [];
+            preg_match_all('/\b(Q\d{2})\s+(O\d{2})\b/u', $t, $pairs, PREG_SET_ORDER);
+            foreach ($pairs as $m) { $qid = "{$lessonId}-{$m[1]}"; if (isset($aggregate[$qid])) $problems[] = 'duplicate aggregate quiz key'; $aggregate[$qid] = $m[2]; }
+            continue;
+        }
+        if ($cur === null) {
+            if ($questions !== []) { $problems[] = 'unplaced quiz line: ' . mb_substr($t, 0, 80); continue; }
+            $intro[] = $t;
+            if (($m = axM('/النجاح\s+([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/u', $t)) !== null) {
+                if ($pass !== null) $problems[] = 'duplicate pass mark';
+                $pass = axDigits($m[1]); $total = axDigits($m[2]);
+            }
+            continue;
+        }
+        $cur['sourceText'][] = $t; $id = $cur['id'];
+        if (($m = axM('/^(O\d{2}):?\s+(.+)$/', $t)) !== null && !isset($cur['answer'])) {
+            $p = $pair($m[2]); if ($p === null) $problems[] = "{$id}: invalid bilingual option"; else $cur['options'][] = ['id' => $m[1], 'text' => $p]; continue;
+        }
+        if (($m = axM('/^key=(O\d{2})(?:\.\s*صحيح:\s*(.*?)\s*Correct:\s*(.+))?$/', $t)) !== null) {
+            if (isset($cur['answer'])) $problems[] = "{$id}: duplicate answer";
+            $cur['answer'] = $m[1];
+            if (isset($m[2], $m[3])) $cur['feedback']['correct'] = ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])];
+            continue;
+        }
+        if (($m = axM('/^صحيح\s*\/\s*correct:\s*(.+)$/i', $t)) !== null) {
+            if (isset($cur['feedback']['correct'])) $problems[] = "{$id}: duplicate correct feedback";
+            $p = $pair($m[1]); if ($p === null) $problems[] = "{$id}: invalid correct feedback"; else $cur['feedback']['correct'] = $p; continue;
+        }
+        if (($m = axM('/^عند الخطأ\s*\/\s*retry:\s*(.+)$/i', $t)) !== null) {
+            if (isset($cur['feedback']['incorrect'])) $problems[] = "{$id}: duplicate retry";
+            $p = $pair($m[1]); if ($p === null) $problems[] = "{$id}: invalid retry feedback"; else $cur['feedback']['incorrect'] = $p; continue;
+        }
+        if (($m = axM('/^عند الخطأ:\s*(.*?)\s*Retry:\s*(.*?)\s+(E\d{2}\b.*)$/', $t)) !== null) {
+            if (isset($cur['feedback']['incorrect']) || $cur['evidence'] !== []) $problems[] = "{$id}: duplicate retry or evidence";
+            $cur['feedback']['incorrect'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
+            $cur['locator'] = $m[3]; preg_match_all('/\bE\d{2}\b/u', $m[3], $refs); $cur['evidence'] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]))); continue;
+        }
+        if (preg_match('/^التوثيق\s*\/\s*source:/iu', $t)) {
+            if ($cur['evidence'] !== []) $problems[] = "{$id}: duplicate evidence";
+            $cur['locator'] = $t; preg_match_all('/\bE\d{2}\b/u', $t, $refs); $cur['evidence'] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]))); continue;
+        }
+        if (!isset($cur['answer']) && $cur['options'] === []) {
+            if (!isset($cur['prompt']['ar'])) { $cur['prompt']['ar'] = $t; continue; }
+            if (!isset($cur['prompt']['en'])) { $cur['prompt']['en'] = $t; continue; }
+        }
+        $problems[] = "{$id}: unplaced line: " . mb_substr($t, 0, 80);
+    }
+    $finish();
+    $ids = array_column($questions, 'id');
+    $keys = []; foreach ($questions as $q) $keys[$q['id']] = $q['answer'] ?? '';
+    if ($aggregate === null || $aggregate != $keys) $problems[] = 'aggregate quiz key disagrees with item keys';
+    if ($pass === null || $total !== count($questions) || $pass < 1 || $pass > $total) $problems[] = 'quiz pass mark or question count is inconsistent';
+    $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => $ids, 'questionCount' => count($questions), 'sourceInstructions' => implode("\n", $intro)];
+    if ($closing !== null) $quiz['sourceReview'] = $closing;
+    if ($pass !== null) $quiz['passMark'] = $pass;
+    return [$quiz, $questions, array_merge($problems, axDuplicates($ids, 'question id appears more than once'))];
+}
+
 function academyParseQuiz(array $lines, string $lessonId): array
 {
+    $numbered = axNumberedQuiz($lines, $lessonId);
+    if ($numbered !== null) return $numbered;
     $letter = axLetterKeyQuiz($lines, $lessonId);
     if ($letter !== null) return $letter;
     $inline = axInlineWordQuiz($lines, $lessonId);

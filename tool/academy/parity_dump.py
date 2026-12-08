@@ -302,6 +302,8 @@ def cases():
     add("private untracked plan", "activity", "INT-SAL-14", t.private_plan_doc())
     add("inline case study choices", "activity", "INT-SAL-12", t.case_study_doc())
     add("decision tree text choices", "activity", "INT-SAL-13", t.decision_tree_doc())
+    add("numbered quiz inline key", "quiz", "INT-SAL-12", t.numbered_quiz_doc("INT-SAL-12", True))
+    add("numbered quiz separated key and feedback", "quiz", "INT-SAL-13", t.numbered_quiz_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
