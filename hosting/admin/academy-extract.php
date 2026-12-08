@@ -401,9 +401,52 @@ function axFlashcardsOneParagraph(array $lines, string $lessonId): ?array
     return $detected ? [$out, $problems] : null;
 }
 
+/** Explicit short/full card IDs and evidence in the header, with labelled sides. */
+function axFlashcardsHeaderEvidence(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $head = "/^(R\\d{2})\\s*\\|\\s*({$L}-R\\d{2})\\s*\\|\\s*(O\\d+(?:\\/O\\d+)*)\\s*\\|\\s*([^|]+?)\\s*\\|\\s*(E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?(?:\\s*\\/\\s*E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?)*)$/u";
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!array_filter($source, static fn(string $t): bool => preg_match($head, $t) === 1)) return null;
+    $cards = $problems = [];
+    $i = -1; $closed = false;
+    foreach ($source as $t) {
+        if (preg_match($head, $t, $m)) {
+            if ($closed) $problems[] = 'card after review schedule';
+            if (!str_ends_with($m[2], '-' . $m[1])) $problems[] = $m[2] . ': card header codes disagree';
+            $ev = [];
+            preg_match_all('/E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?/u', $m[5], $refs, PREG_SET_ORDER);
+            foreach ($refs as $r) {
+                $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                if ($a > $b) $problems[] = $m[2] . ': reversed evidence range';
+                for ($n = $a; $n <= $b; $n++) $ev[] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $cards[] = ['id' => $m[2], 'objective' => $m[3], 'kind' => ['ar' => axStrip($m[4]), 'en' => ''],
+                'evidence' => array_values(array_unique($ev)), 'locator' => $m[5]];
+            $i++; continue;
+        }
+        if ($i < 0) continue;
+        $id = $cards[$i]['id'];
+        if (preg_match('/^(?:سياق مشترك، المراجعة|المراجعة بعد|Review after)/u', $t)) { $closed = true; continue; }
+        if (!$closed && preg_match('/^(وجه|ظهر):\s*(.*?)\s+\/\s+(?:(Front|Back):\s*)?(.+)$/u', $t, $m)) {
+            $side = $m[1] === 'وجه' ? 'front' : 'back';
+            if ($m[3] !== '' && strtolower($m[3]) !== $side) $problems[] = "{$id}: conflicting side labels";
+            if (isset($cards[$i][$side])) $problems[] = "{$id}: duplicate {$side}";
+            $cards[$i][$side] = ['ar' => axStrip($m[2]), 'en' => axStrip($m[4])];
+            continue;
+        }
+        $problems[] = "{$id}: unplaced card line";
+    }
+    foreach ($cards as $c) {
+        foreach (['front', 'back'] as $side) if (empty($c[$side]['ar']) || empty($c[$side]['en'])) $problems[] = $c['id'] . ": missing bilingual {$side}";
+        if ($c['evidence'] === []) $problems[] = $c['id'] . ': missing evidence';
+    }
+    return [$cards, array_merge($problems, axDuplicates(array_column($cards, 'id'), 'card id appears more than once'))];
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
-    $labelled = axFlashcardsOneParagraph($lines, $lessonId) ?? axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
+    $labelled = axFlashcardsHeaderEvidence($lines, $lessonId) ?? axFlashcardsOneParagraph($lines, $lessonId) ?? axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
