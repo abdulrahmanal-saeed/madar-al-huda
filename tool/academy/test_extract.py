@@ -1766,5 +1766,33 @@ class IncompleteReviewMetadataRegression(unittest.TestCase):
                 self.assertEqual(card["assets"][0]["fileId"], "ExampleFileID")
 
 
+def locale_prose_review_doc(objective_first=False, wrong=False):
+    n = "NORMAL_TEXT"
+    title = f"المستوى INT، مسار HAJ فقه الحج والعمرة، ترتيب {'8' if wrong else '7'}/10. العنوان AR عنوان؛ EN Title. "
+    obj = "هدف المنهج: هدف. O1 نتيجة؛ O2 تطبيق. "
+    desc = "وصف AR: وصف عربي. EN: English description. "
+    rest = "الوحدة/المعرف الداخلي غير مثبت. المتطلبات المقترحة: INT-HAJ-06 مثبت. المحاور بالترتيب: موضوع."
+    meta = title + (obj + desc if objective_first else desc + obj) + rest
+    return doc((n, "INT-HAJ-07 — بيانات الدرس وسجل المراجعة | v0.1 | تاريخ"),
+               (n, meta), (n, "المقالان 100 كلمة."), (n, "الحالة: مسودة غير معتمدة."),
+               (n, "ملف — https://docs.google.com/document/d/ExampleFileID/edit"))
+
+
+class LocaleProseReviewRegression(unittest.TestCase):
+    def test_explicit_locale_metadata_both_orders(self):
+        for first in (True, False):
+            with self.subTest(objective_first=first):
+                card, problems = x.parse_review_log(x.doc_lines(locale_prose_review_doc(first)), "INT-HAJ-07")
+                self.assertEqual(problems, [])
+                self.assertEqual(card["title"], {"ar": "عنوان", "en": "Title"})
+                self.assertEqual(card["description"], {"ar": "وصف عربي.", "en": "English description."})
+                self.assertEqual(card["objective"], {"ar": "هدف. O1 نتيجة؛ O2 تطبيق.", "en": ""})
+                self.assertEqual(card["trackOrder"], 7)
+                self.assertNotIn("unit", card)
+                self.assertIn("الحالة: مسودة غير معتمدة.", card["internal"]["review"])
+                self.assertEqual(card["assets"][0]["fileId"], "ExampleFileID")
+        self.assertIn("INT-HAJ-07: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(locale_prose_review_doc(wrong=True)), "INT-HAJ-07")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
