@@ -849,8 +849,98 @@ function axNumberedQuiz(array $lines, string $lessonId): ?array
     return [$quiz, $questions, array_merge($problems, axDuplicates($ids, 'question id appears more than once'))];
 }
 
+/** Tagged pipe quiz with numbered options. Verify the redundant answer key; never infer answers. */
+function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $head = "/^({$L}-Q\\d{2})\\s*\\|\\s*(O(?:BJ)?\\d+(?:\\/O(?:BJ)?\\d+)*)\\s*\\|\\s*(.+)$/u";
+    $tagged = $numbered = false;
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if (preg_match($head, $t) && str_contains($t, 'tag:')) $tagged = true;
+        if (preg_match('/^O\d{2}\s+.+ \/ .+$/u', $t)) $numbered = true;
+    }
+    if (!$tagged || !$numbered) return null;
+    $questions = $problems = [];
+    $pass = $total = $summary = null;
+    $i = -1;
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '') continue;
+        if ($i < 0 && preg_match('/النجاح\s+(\d+)\s*\/\s*(\d+)/u', $t, $m)) {
+            $p = axDigits($m[1]); $n = axDigits($m[2]);
+            if ($pass !== null && ($p !== $pass || $n !== $total)) $problems[] = 'conflicting pass marks';
+            $pass = $p; $total = $n;
+        }
+        if (preg_match($head, $t, $m)) {
+            if ($summary !== null) $problems[] = 'question after aggregate key';
+            $questions[] = ['id' => $m[1], 'objective' => $m[2], 'options' => [], 'feedback' => [], 'evidence' => [],
+                'sourceCodes' => [], 'layout' => 'words', 'type' => 'multiple_choice',
+                'skill' => axLocal(preg_replace('/\s*\/\s*/u', ' / ', $m[3], 1))];
+            $i++; continue;
+        }
+        if ($i < 0) continue;
+        if (preg_match('/^(?:المفتاح|مفتاح)\s+Q(\d{2})[–-](?:Q)?(\d{2})\s+(O\d{2}(?:\/O\d{2})*)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate key';
+            $summary = []; $keys = explode('/', $m[3]);
+            if (count($keys) !== (int)$m[2] - (int)$m[1] + 1) $problems[] = 'aggregate key range mismatch';
+            foreach ($keys as $n => $key) $summary[] = [sprintf('%s-Q%02d', $lessonId, (int)$m[1] + $n), $key];
+            continue;
+        }
+        if (preg_match('/^(?:المفتاح|مفتاح)\s+(Q\d{2}:O\d{2}(?:\s+Q\d{2}:O\d{2})*)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate key';
+            $summary = [];
+            foreach (preg_split('/\s+/u', $m[1]) as $p) {
+                [$id, $key] = explode(':', $p, 2); $summary[] = ["{$lessonId}-{$id}", $key];
+            }
+            continue;
+        }
+        $q = &$questions[$i]; $id = $q['id'];
+        if ($summary !== null) $problems[] = 'unplaced text after aggregate key';
+        elseif (preg_match('/^(O\d{2})\s+(.+)$/u', $t, $m)) {
+            if (isset($q['answer'])) $problems[] = "{$id}: option after key";
+            $bi = axSlashPair($m[2]);
+            if ($bi === null) $problems[] = "{$id}: invalid bilingual option";
+            else $q['options'][] = ['id' => $m[1], 'text' => $bi];
+        } elseif (preg_match('/^(?:key|المفتاح)\s+(O\d{2})\.\s*(?:الصواب|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*[\/,،–-]\s*E\d{2})*)(.*)$/u', $t, $m)) {
+            if (isset($q['answer'])) $problems[] = "{$id}: duplicate key";
+            $q['answer'] = $m[1];
+            $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])],
+                'incorrect' => ['ar' => axStrip($m[4]), 'en' => axStrip($m[5])]];
+            $q['locator'] = axStrip($m[6] . $m[7]);
+            preg_match_all('/E(\d{2})(?:\s*[–-]\s*E(\d{2}))?/u', $m[6], $refs, PREG_SET_ORDER);
+            foreach ($refs as $ref) {
+                $a = (int)$ref[1]; $b = isset($ref[2]) ? (int)$ref[2] : $a;
+                if ($a > $b) $problems[] = "{$id}: invalid evidence range";
+                for ($n = $a; $n <= $b; $n++) $q['evidence'][] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $q['evidence'] = array_values(array_unique($q['evidence']));
+        } elseif (!isset($q['prompt']) && ($bi = axSlashPair($t)) !== null) $q['prompt'] = $bi;
+        else $problems[] = "{$id}: unplaced tagged quiz line";
+        unset($q);
+    }
+    $actual = []; $seen = [];
+    foreach ($questions as $q) {
+        $id = $q['id']; $ids = array_column($q['options'], 'id');
+        if (isset($seen[$id])) $problems[] = "{$id}: duplicate question";
+        $seen[$id] = true;
+        if (empty($q['prompt']['ar']) || empty($q['prompt']['en'])) $problems[] = "{$id}: missing bilingual prompt";
+        if (count($ids) < 2 || count($ids) !== count(array_unique($ids))) $problems[] = "{$id}: missing or duplicate options";
+        if (!isset($q['answer']) || !in_array($q['answer'], $ids, true)) $problems[] = "{$id}: missing or invalid answer";
+        if (empty($q['evidence'])) $problems[] = "{$id}: missing evidence";
+        $actual[] = [$id, $q['answer'] ?? ''];
+    }
+    if ($summary !== $actual) $problems[] = 'aggregate key does not match individual keys';
+    if ($pass === null || $total !== count($questions) || $pass < 1 || $pass > $total) $problems[] = 'tagged quiz count or pass mark mismatch';
+    $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'), 'questionCount' => count($questions)];
+    if ($pass !== null) $quiz['passMark'] = $pass;
+    return [$quiz, $questions, $problems];
+}
+
 function academyParseQuiz(array $lines, string $lessonId): array
 {
+    $tagged = axTaggedOptionQuiz($lines, $lessonId);
+    if ($tagged !== null) return $tagged;
     $numbered = axNumberedQuiz($lines, $lessonId);
     if ($numbered !== null) return $numbered;
     $letter = axLetterKeyQuiz($lines, $lessonId);

@@ -1004,8 +1004,117 @@ def _parse_numbered_quiz(lines, lesson_id):
     return quiz, questions, problems + [f"{i}: question id appears more than once" for i in sorted(set(ids)) if ids.count(i) > 1]
 
 
+def _parse_tagged_option_quiz(lines, lesson_id):
+    """Tagged pipe quiz: preserve IDs and verify the redundant key."""
+    head = re.compile(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*(O(?:BJ)?\d+(?:/O(?:BJ)?\d+)*)\s*\|\s*(.+)$")
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines]
+    if not any(head.match(t) and "tag:" in t for t in source) or not any(re.match(r"^O\d{2}\s+.+ / .+$", t) for t in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    questions, problems = [], []
+    pass_mark = total = summary = cur = None
+    for t in source:
+        if not t:
+            continue
+        if cur is None:
+            m = re.search(r"النجاح\s+(\d+)\s*/\s*(\d+)", t)
+            if m:
+                p, n = int(m[1].translate(DIGITS)), int(m[2].translate(DIGITS))
+                if pass_mark is not None and (p != pass_mark or n != total):
+                    problems.append("conflicting pass marks")
+                pass_mark, total = p, n
+        h = head.match(t)
+        if h:
+            if summary is not None:
+                problems.append("question after aggregate key")
+            cur = {"id": h[1], "objective": h[2], "options": [], "feedback": {}, "evidence": [],
+                   "sourceCodes": [], "layout": "words", "type": "multiple_choice",
+                   "skill": _local_text(re.sub(r"\s*/\s*", " / ", h[3], count=1))}
+            questions.append(cur)
+            continue
+        if cur is None:
+            continue
+        m = re.match(r"^(?:المفتاح|مفتاح)\s+Q(\d{2})[–-](?:Q)?(\d{2})\s+(O\d{2}(?:/O\d{2})*)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate key")
+            keys = m[3].split("/")
+            if len(keys) != int(m[2]) - int(m[1]) + 1:
+                problems.append("aggregate key range mismatch")
+            summary = [[f"{lesson_id}-Q{int(m[1])+i:02d}", key] for i, key in enumerate(keys)]
+            continue
+        m = re.match(r"^(?:المفتاح|مفتاح)\s+(Q\d{2}:O\d{2}(?:\s+Q\d{2}:O\d{2})*)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate key")
+            summary = [[f"{lesson_id}-{p.split(':')[0]}", p.split(':')[1]] for p in m[1].split()]
+            continue
+        ident = cur["id"]
+        opt = re.match(r"^(O\d{2})\s+(.+)$", t)
+        key = re.match(r"^(?:key|المفتاح)\s+(O\d{2})\.\s*(?:الصواب|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*[/,،–-]\s*E\d{2})*)(.*)$", t)
+        if summary is not None:
+            problems.append("unplaced text after aggregate key")
+        elif opt:
+            if "answer" in cur:
+                problems.append(f"{ident}: option after key")
+            bi = pair(opt[2])
+            if bi is None:
+                problems.append(f"{ident}: invalid bilingual option")
+            else:
+                cur["options"].append({"id": opt[1], "text": bi})
+        elif key:
+            if "answer" in cur:
+                problems.append(f"{ident}: duplicate key")
+            cur["answer"] = key[1]
+            cur["feedback"] = {"correct": {"ar": key[2].strip(), "en": key[3].strip()},
+                               "incorrect": {"ar": key[4].strip(), "en": key[5].strip()}}
+            cur["locator"] = (key[6] + key[7]).strip()
+            for a, b in re.findall(r"E(\d{2})(?:\s*[–-]\s*E(\d{2}))?", key[6]):
+                start, end = int(a), int(b or a)
+                if start > end:
+                    problems.append(f"{ident}: invalid evidence range")
+                cur["evidence"].extend(f"{lesson_id}-E{n:02d}" for n in range(start, end + 1))
+            cur["evidence"] = list(dict.fromkeys(cur["evidence"]))
+        elif "prompt" not in cur and pair(t) is not None:
+            cur["prompt"] = pair(t)
+        else:
+            problems.append(f"{ident}: unplaced tagged quiz line")
+    actual, seen = [], set()
+    for q in questions:
+        ident = q["id"]
+        ids = [o["id"] for o in q["options"]]
+        if ident in seen:
+            problems.append(f"{ident}: duplicate question")
+        seen.add(ident)
+        if not q.get("prompt", {}).get("ar") or not q.get("prompt", {}).get("en"):
+            problems.append(f"{ident}: missing bilingual prompt")
+        if len(ids) < 2 or len(ids) != len(set(ids)):
+            problems.append(f"{ident}: missing or duplicate options")
+        if q.get("answer") not in ids:
+            problems.append(f"{ident}: missing or invalid answer")
+        if not q["evidence"]:
+            problems.append(f"{ident}: missing evidence")
+        actual.append([ident, q.get("answer", "")])
+    if summary != actual:
+        problems.append("aggregate key does not match individual keys")
+    if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
+        problems.append("tagged quiz count or pass mark mismatch")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions],
+            "questionCount": len(questions)}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    tagged = _parse_tagged_option_quiz(lines, lesson_id)
+    if tagged is not None:
+        return tagged
     numbered = _parse_numbered_quiz(lines, lesson_id)
     if numbered is not None:
         return numbered
