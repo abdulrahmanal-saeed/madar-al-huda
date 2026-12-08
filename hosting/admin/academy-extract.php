@@ -501,9 +501,9 @@ function axFlashcardsLabeled(array $lines, string $lessonId): array
     $ci = -1;
     foreach ($lines as [, $text]) {
         $text = axStrip($text);
-        $head = axM("/^(?:{$L}-)?(R\\d{2})\\s*[|•]\\s*(O(?:BJ)?\\d+)\\s*[|•]\\s*(.*)$/", $text);
+        $head = axM("/^(?:{$L}-)?(R\\d{2})\\s*[|•]\\s*(O(?:BJ)?\\d+(?:\\s*\\/\\s*O(?:BJ)?\\d+)*)\\s*[|•]\\s*(.*)$/", $text);
         if ($head !== null) {
-            [$kar, $ken] = axSplitBilingual(preg_replace('/ \/ /u', ' | ', $head[3], 1));
+            [$kar, $ken] = axSplitBilingual(preg_replace('/\s*\/\s*/u', ' | ', $head[3], 1));
             $cards[] = ['id' => "{$lessonId}-{$head[1]}", 'objective' => $head[2], 'kind' => ['ar' => $kar, 'en' => $ken], 'side' => [], 'evidence' => [], 'last' => null];
             $ci = count($cards) - 1;
             continue;
@@ -519,9 +519,15 @@ function axFlashcardsLabeled(array $lines, string $lessonId): array
             if (($side === 'front') !== ($m[3] === 'Front')) { $problems[] = "{$cards[$ci]['id']}: conflicting side labels"; continue; }
             if (isset($cards[$ci]['side'][$side])) $problems[] = "{$cards[$ci]['id']}: duplicate {$side}";
             $en = axStrip($m[4]);
-            if ($side === 'back' && preg_match('/\s+(E\d{2}(?:\s*[\/،,]\s*E\d{2})*)(?=\s|[؛;,.]|$)(.*)$/u', $en, $loc, PREG_OFFSET_CAPTURE)) {
-                preg_match_all('/E\d{2}/u', $loc[1][0], $refs);
-                $cards[$ci]['evidence'] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0])));
+            if ($side === 'back' && preg_match('/\s+(E\d{2}(?:\s*[–-]\s*E?\d{2})?(?:\s*[\/،,]\s*E\d{2}(?:\s*[–-]\s*E?\d{2})?)*)(?=\s|[؛;,.]|$)(.*)$/u', $en, $loc, PREG_OFFSET_CAPTURE)) {
+                preg_match_all('/E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?/u', $loc[1][0], $refs, PREG_SET_ORDER);
+                $found = [];
+                foreach ($refs as $r) {
+                    $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                    if ($a > $b) $problems[] = "{$cards[$ci]['id']}: reversed evidence range";
+                    for ($n = $a; $n <= $b; $n++) $found[] = sprintf('%s-E%02d', $lessonId, $n);
+                }
+                $cards[$ci]['evidence'] = array_values(array_unique($found));
                 $cards[$ci]['locator'] = axStrip(substr($en, $loc[0][1]));
                 $en = axStrip(substr($en, 0, $loc[0][1]));
             }
