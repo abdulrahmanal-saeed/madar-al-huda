@@ -47,6 +47,9 @@ def cases():
         (N, "المستوى INT، المسار SAL، الوحدة الثانية، الترتيب 8/15. عنوان / Title. v0.1، تاريخ."),
         (N, "وصف AR: وصف. EN: Description. هدف المنهج: هدف. O1 نتيجة / Outcome. O2 تطبيق / Apply. المحاور: نص. المتطلبات المنهجية INT-SAL-03/04/06، ملاحظة."),
         (N, "المقال AR 1000 كلمة."), (N, "الحالة: مسودة.")))
+    add("quiz tagged keyed summary", "quiz", "INT-ZAK-04", t.tagged_option_quiz_doc())
+    add("quiz tagged ordered summary", "quiz", "INT-ZAK-04", t.tagged_option_quiz_doc(ordered=True))
+    add("quiz tagged conflicting summary", "quiz", "INT-ZAK-04", t.tagged_option_quiz_doc(wrong=True))
     add("quiz foundation", "quiz", "FND-AQD-01", t.quiz_doc())
     add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
     add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
