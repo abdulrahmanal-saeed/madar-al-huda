@@ -2232,8 +2232,68 @@ function axPipeSimulationActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Comparison items with inline explicit A/B choices, source feedback, and ordered key. */
+function axInlineKeyComparison(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*(?:—|\\|)\\s*(.*?)\\s*\\|\\s*([^|]+)$/u", $source[0] ?? '', $h)) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/(?:^|[؛;]\s*)type=comparison[؛;]/u', $t) === 1)) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^I\d{2}\s*\|.*\skey=[A-Z]؛\s*A=/u', $t) === 1)) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $items = $key = $feedback = $ev = $problems = $unparsed = $pre = [];
+    $summary = null;
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^(I\d{2})\s*\|\s*(O\d+)\s*\|\s*(.*?)\s+key=([A-Z])؛\s*(.*?)\.\s*((?:الصحيح|صحيح|صواب):\s*.*?)\s+(E\d{2}(?:\s*(?:,|\/|–|-)\s*E\d{2})*)\.$/u', $t, $m)) {
+            $id = $m[1]; $prompt = axSlashPair($m[3]); $opts = []; $seen = [];
+            if (isset($key[$id]) || $summary !== null) $problems[] = 'duplicate or late comparison item ' . $id;
+            foreach (preg_split('/\s*;\s*(?=[A-Z]=)/u', $m[5]) as $part) {
+                if (!preg_match('/^([A-Z])=(.+)$/u', $part, $o)) { $problems[] = "{$id}: invalid option row"; continue; }
+                $bi = axSlashPair($o[2]);
+                if ($bi === null || isset($seen[$o[1]])) { $problems[] = "{$id}: invalid or duplicate option"; continue; }
+                $seen[$o[1]] = true; $opts[] = ['id' => $o[1], 'text' => $bi];
+            }
+            if ($prompt === null || count($opts) < 2 || !isset($seen[$m[4]])) $problems[] = "{$id}: incomplete comparison item";
+            $items[] = ['id' => $id, 'objective' => $m[2], 'text' => $prompt ?? ['ar' => '', 'en' => ''], 'options' => $opts];
+            $key[$id] = [$m[4]];
+            // Split explicit feedback labels only. Do not treat a translation of the error as the correct answer.
+            $parts = preg_split('/\s+(?=(?:الخطأ|خطأ):)/u', $m[6], 2);
+            $good = preg_replace('/^(?:الصحيح|صحيح|صواب):\s*/u', '', $parts[0]);
+            $feedback[$id]['correct'] = axSlashPair($good) ?? ['ar' => axStrip($good), 'en' => ''];
+            if (isset($parts[1])) {
+                $bad = preg_replace('/^(?:الخطأ|خطأ):\s*/u', '', $parts[1]);
+                $feedback[$id]['incorrect'] = axSlashPair($bad) ?? ['ar' => axStrip($bad), 'en' => ''];
+            }
+            preg_match_all('/E(\d{2})(?:\s*[–-]\s*E(\d{2}))?/u', $m[7], $refs, PREG_SET_ORDER);
+            $found = [];
+            foreach ($refs as $r) {
+                $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                if ($a > $b) $problems[] = "{$id}: reversed evidence range";
+                for ($n = $a; $n <= $b; $n++) $found[] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $ev[$id] = array_values(array_unique($found));
+            continue;
+        }
+        if (preg_match('/^(?:مهمة مفتوحة:.*?\s+)?المفاتيح\s+([A-Z](?:\/[A-Z])+)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate comparison key';
+            $summary = explode('/', $m[1]); $act['completion'] = $t; continue;
+        }
+        if (preg_match('/^I\d{2}\b/u', $t)) { $problems[] = 'unread comparison item'; $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t;
+        else $unparsed[] = $t;
+    }
+    if ($items === [] || $pre === []) $problems[] = 'incomplete comparison activity';
+    if ($summary !== array_map(static fn(array $k): string => $k[0], array_values($key))) $problems[] = 'aggregate comparison key disagrees with item keys';
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['items'] = $items; $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $inlineComparison = axInlineKeyComparison($lines, $lessonId);
+    if ($inlineComparison !== null) return $inlineComparison;
     $pipeSimulation = axPipeSimulationActivity($lines, $lessonId);
     if ($pipeSimulation !== null) return $pipeSimulation;
     $proseCategory = axProseCategoryActivity($lines, $lessonId);
