@@ -2430,10 +2430,99 @@ def _parse_compact_fasting_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_plain_category_activity(lines, lesson_id):
+    """Plain paragraph classification, with explicit per-item and aggregate keys."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.*?)\s*\|\s*v[\d.]+\s*\|.*$", source[0])
+    if not h or "تصنيف" not in h[2] or "classification" not in h[2]:
+        return None
+    if not any(re.match(r"^F\d{2}\s+.+ / .+$", t) for t in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    title = pair(h[2])
+    if title is None:
+        return None
+    act = {"id": h[1], "lessonId": lesson_id, "type": "classification", "title": title}
+    cats, items, key, feedback, ev = {}, {}, {}, {}, {}
+    problems, unparsed, pre, footer = [], [], [], []
+    summary = None
+    for t in source[1:]:
+        m = re.match(r"^(F\d{2})\s+(.+)$", t)
+        if m:
+            if items:
+                problems.append("category after item")
+            bi = pair(m[2])
+            if bi is None or m[1] in cats:
+                problems.append("invalid or duplicate category " + m[1])
+            else:
+                cats[m[1]] = bi
+            continue
+        m = re.match(r"^(I\d{2})\s+(.+?)\s+key\s+(F\d{2})\s+(E\d{2}(?:\s*[/,،–-]\s*E\d{2})*)\.\s*(?:صحيح|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)$", t)
+        if m:
+            ident = m[1]
+            if ident in items or summary is not None:
+                problems.append("duplicate or late item " + ident)
+            bi = pair(m[2])
+            if bi is None:
+                problems.append("invalid bilingual item " + ident)
+                unparsed.append(t)
+                continue
+            items[ident], key[ident] = bi, [m[3]]
+            if m[3] not in cats:
+                problems.append(f"unknown category {m[3]} for {ident}")
+            refs = []
+            for a, b in re.findall(r"E(\d{2})(?:\s*[–-]\s*E(\d{2}))?", m[4]):
+                start, end = int(a), int(b or a)
+                if start > end:
+                    problems.append("invalid evidence range for " + ident)
+                refs.extend(f"{lesson_id}-E{n:02d}" for n in range(start, end + 1))
+            ev[ident] = list(dict.fromkeys(refs))
+            feedback[ident] = {"correct": {"ar": m[5].strip(), "en": m[6].strip()},
+                               "incorrect": {"ar": m[7].strip(), "en": m[8].strip()}}
+            continue
+        m = re.match(r"^completion formative[؛;]\s*keys\s+(F\d{2}(?:/F\d{2})*)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate activity key")
+            summary = m[1].split("/")
+            footer.append(t)
+            continue
+        if re.match(r"^[IF]\d{2}\b", t):
+            problems.append("unread classification row: " + t[:60])
+            unparsed.append(t)
+            continue
+        if not items:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if len(cats) < 2 or not items or not pre:
+        problems.append("incomplete classification activity")
+    if summary != [v[0] for v in key.values()]:
+        problems.append("aggregate activity key disagrees with item keys")
+    act["items"] = [{"id": k, "text": v} for k, v in items.items()]
+    act["categories"] = [{"id": k, "text": v} for k, v in cats.items()]
+    instructions = "\n".join(pre)
+    act["instructions"] = {"ar": instructions, "en": instructions}
+    act["key"], act["feedback"], act["itemEvidence"] = key, feedback, ev
+    act["sourceText"] = source
+    if footer:
+        act["completion"] = "\n".join(footer)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    plain_category = _parse_plain_category_activity(lines, lesson_id)
+    if plain_category is not None:
+        return plain_category
     audio = _parse_audio_text_matching(lines, lesson_id)
     if audio is not None:
         return audio
