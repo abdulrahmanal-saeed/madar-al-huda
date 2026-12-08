@@ -1688,5 +1688,32 @@ class ShortCategoryBankRegression(unittest.TestCase):
                 self.assertIn("بعد الإقرار", a["feedback"]["I01"]["incorrect"]["en"])
 
 
+def header_evidence_quiz_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-HAJ-06-QUIZ | v0.1 | مسودة"),
+               (n, "اختيار واحد، 2/2 للنجاح."),
+               (n, "Q01 | INT-HAJ-06-Q01 | O1 | معرفة / recall | E01–E03"),
+               (n, "سؤال؟ / Question?"), (n, "O01 أول / First"), (n, "O02 ثان / Second"),
+               (n, "key O03. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review." if wrong else "key O01. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "Q02 INT-HAJ-06-Q02 | O2 | فهم | E04/E05"),
+               (n, "مثال؟ / Example?"), (n, "O01 أول / First"), (n, "O02 ثان / Second"),
+               (n, "key O02. الصحيح: جواب. Correct: Answer. الخطأ: راجع. Incorrect: Review."),
+               (n, "مرجع الأدلة: ملف08."))
+
+
+class HeaderEvidenceQuizRegression(unittest.TestCase):
+    def test_explicit_header_references_and_keys(self):
+        q, questions, problems = x.parse_quiz(x.doc_lines(header_evidence_quiz_doc()), "INT-HAJ-06")
+        self.assertEqual(problems, [])
+        self.assertEqual(q["passMark"], 2)
+        self.assertEqual([v["answer"] for v in questions], ["O01", "O02"])
+        self.assertEqual(questions[0]["evidence"], ["INT-HAJ-06-E01", "INT-HAJ-06-E02", "INT-HAJ-06-E03"])
+        self.assertEqual(questions[1]["feedback"]["incorrect"]["en"], "Review.")
+        self.assertIn("مرجع الأدلة: ملف08.", q["sourceText"])
+
+    def test_unknown_answer_refused(self):
+        self.assertIn("INT-HAJ-06-Q01: missing or invalid answer", x.parse_quiz(x.doc_lines(header_evidence_quiz_doc(wrong=True)), "INT-HAJ-06")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

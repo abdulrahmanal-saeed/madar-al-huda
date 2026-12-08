@@ -1087,7 +1087,10 @@ def _parse_tagged_option_quiz(lines, lesson_id):
     """Tagged pipe quiz: preserve IDs and verify the redundant key."""
     head = re.compile(rf"^({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*(O(?:BJ)?\d+(?:/O(?:BJ)?\d+)*)\s*\|\s*(.+)$")
     source = [t.strip().strip("\ufeff").strip() for _, t in lines]
-    if not any(head.match(t) and "tag:" in t for t in source) or not any(re.match(r"^O\d{2}\s+.+ / .+$", t) for t in source):
+    header_evidence = re.compile(rf"^(?:(Q\d{{2}})\s*(?:\|\s*|\s+))?({re.escape(lesson_id)}-Q\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*([^|]+?)\s*\|\s*(E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?(?:\s*/\s*E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?)*)$")
+    tagged = any(head.match(t) and "tag:" in t for t in source)
+    header_mode = not tagged and any(header_evidence.match(t) for t in source) and any(re.match(r"^key\s+O\d{2}\.\s*(?:الصحيح|صحيح):.+\s+Incorrect:", t) for t in source)
+    if not (tagged or header_mode) or not any(re.match(r"^O\d{2}\s+.+ / .+$", t) for t in source):
         return None
 
     def pair(t):
@@ -1101,12 +1104,28 @@ def _parse_tagged_option_quiz(lines, lesson_id):
             continue
         if cur is None:
             m = re.search(r"النجاح\s+(\d+)\s*/\s*(\d+)", t)
+            if not m and header_mode:
+                m = re.search(r"(\d+)\s*/\s*(\d+)\s+للنجاح", t)
             if m:
                 p, n = int(m[1].translate(DIGITS)), int(m[2].translate(DIGITS))
                 if pass_mark is not None and (p != pass_mark or n != total):
                     problems.append("conflicting pass marks")
                 pass_mark, total = p, n
-        h = head.match(t)
+        he = header_evidence.match(t) if header_mode else None
+        if he:
+            if he[1] and not he[2].endswith("-" + he[1]):
+                problems.append("question header codes disagree: " + he[2])
+            ev = []
+            for first, last in re.findall(r"E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?", he[5]):
+                a, b = int(first), int(last or first)
+                if a > b:
+                    problems.append(f"{he[2]}: invalid evidence range")
+                ev.extend(f"{lesson_id}-E{n:02d}" for n in range(a, b + 1))
+            cur = {"id": he[2], "objective": he[3], "options": [], "feedback": {}, "evidence": list(dict.fromkeys(ev)),
+                   "sourceCodes": [], "layout": "words", "type": "multiple_choice", "skill": _local_text(he[4])}
+            questions.append(cur)
+            continue
+        h = head.match(t) if not header_mode else None
         if h:
             if summary is not None:
                 problems.append("question after aggregate key")
@@ -1139,6 +1158,16 @@ def _parse_tagged_option_quiz(lines, lesson_id):
             summary = [[f"{lesson_id}-Q{n+1:02d}", key] for n, key in enumerate(m[1].split("/"))]
             continue
         ident = cur["id"]
+        if header_mode and "answer" in cur and re.match(r"^(?:لا (?:اختبار|درجات)|المصادر والمواضع|مرجع الأدلة)", t):
+            continue
+        hk = re.fullmatch(r"key\s+(O\d{2})\.\s*(?:الصحيح|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Incorrect:\s*(.+)", t) if header_mode else None
+        if hk:
+            if "answer" in cur:
+                problems.append(f"{ident}: duplicate key")
+            cur["answer"] = hk[1]
+            cur["feedback"] = {"correct": {"ar": hk[2].strip(), "en": hk[3].strip()},
+                               "incorrect": {"ar": hk[4].strip(), "en": hk[5].strip()}}
+            continue
         opt = re.match(r"^(O\d{2})\s+(.+)$", t)
         key = re.match(r"^(?:key|المفتاح)\s+(O\d{2})\.\s*(?:الصواب|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*[/,،–-]\s*E\d{2})*)(.*)$", t)
         if summary is not None:
@@ -1188,7 +1217,7 @@ def _parse_tagged_option_quiz(lines, lesson_id):
         if not q["evidence"]:
             problems.append(f"{ident}: missing evidence")
         actual.append([ident, q.get("answer", "")])
-    if summary != actual:
+    if (not header_mode or summary is not None) and summary != actual:
         problems.append("aggregate key does not match individual keys")
     if pass_mark is None or total != len(questions) or not 1 <= pass_mark <= total:
         problems.append("tagged quiz count or pass mark mismatch")
@@ -1196,6 +1225,8 @@ def _parse_tagged_option_quiz(lines, lesson_id):
             "questionCount": len(questions)}
     if pass_mark is not None:
         quiz["passMark"] = pass_mark
+    if header_mode:
+        quiz["sourceText"] = [t for t in source if t]
     return quiz, questions, problems
 
 
