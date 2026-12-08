@@ -2484,8 +2484,69 @@ function axSpaceSimulationActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Explicit timeline dates and classification choices remain separate per item. */
+function axTimelineChoiceBanks(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $source[0] ?? '', $h)) return null;
+    if (!array_filter($source, static fn(string $s): bool => str_contains($s, '| timeline/classification |'))) return null;
+    if (!array_filter($source, static fn(string $s): bool => str_starts_with($s, 'خيارات التواريخ T01 '))) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $banks = ['T' => [], 'F' => []];
+    $items = $keys = $feedback = $ev = $problems = $unparsed = $pre = $footer = $cases = [];
+    $summary = null;
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^خيارات التواريخ\s+(T\d{2}\s+.+?)\.\s+فئات\s+(F\d{2}\s+.+)\.$/u', $t, $m)) {
+            if ($items !== [] || $banks['T'] !== [] || $banks['F'] !== []) $problems[] = 'duplicate or late timeline banks';
+            foreach (['T' => $m[1], 'F' => $m[2]] as $prefix => $bank) {
+                foreach (preg_split('/\s*،\s*(?=[TF]\d{2}\s)/u', $bank) as $row) {
+                    if (!preg_match('/^([TF]\d{2})\s+([^\/]+)\/([^\/]+)$/u', $row, $r) || $r[1][0] !== $prefix || isset($banks[$prefix][$r[1]])) { $problems[] = 'invalid timeline option'; continue; }
+                    $banks[$prefix][$r[1]] = ['id' => $r[1], 'text' => ['ar' => axStrip($r[2]), 'en' => axStrip($r[3])]];
+                }
+            }
+            continue;
+        }
+        if ($items === [] && preg_match('/^(C\d{2}):\s+.+$/u', $t, $m)) {
+            if (isset($cases[$m[1]])) $problems[] = 'duplicate timeline case ' . $m[1];
+            $cases[$m[1]] = true; $pre[] = $t; continue;
+        }
+        if (preg_match('/^(I\d{2})\s+(C\d{2}):\s*(.+?؟)\s+(.+?\?)\s+([TF]\d{2})\.\s*(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\/E\d{2})*)\.$/u', $t, $m)) {
+            $id = $m[1]; $target = $m[5]; $bank = $banks[$target[0]];
+            if (isset($keys[$id]) || $summary !== null) $problems[] = 'duplicate or late timeline item ' . $id;
+            if (!isset($cases[$m[2]]) || !isset($bank[$target]) || count($bank) < 2) $problems[] = 'incomplete timeline item ' . $id;
+            $items[] = ['id' => $id, 'text' => ['ar' => $m[2] . ': ' . axStrip($m[3]), 'en' => $m[2] . ': ' . axStrip($m[4])], 'options' => array_values($bank)];
+            $keys[$id] = [$target];
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])], 'incorrect' => ['ar' => axStrip($m[8]), 'en' => axStrip($m[9])]];
+            $ev[$id] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", explode('/', $m[10]))));
+            continue;
+        }
+        if (preg_match('/^مفتاح ثابت\s+((?:I\d{2}:[TF]\d{2})(?:\s+I\d{2}:[TF]\d{2})*)[؛.](.*)$/u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate timeline key';
+            $summary = [];
+            foreach (preg_split('/\s+/u', $m[1]) as $p) {
+                [$id, $target] = explode(':', $p, 2);
+                if (isset($summary[$id])) $problems[] = 'duplicate aggregate timeline item ' . $id;
+                $summary[$id] = [$target];
+            }
+            $footer[] = $t; continue;
+        }
+        if ($summary !== null && str_starts_with($t, 'مهمة مفتوحة:')) { $footer[] = $t; continue; }
+        if (preg_match('/^[ICTF]\d{2}\b/u', $t)) { $problems[] = 'unread timeline row'; $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t; else $unparsed[] = $t;
+    }
+    if ($items === [] || $pre === [] || $cases === [] || count($banks['T']) < 2 || count($banks['F']) < 2) $problems[] = 'incomplete timeline activity';
+    if ($summary !== $keys) $problems[] = 'aggregate timeline key disagrees with item keys';
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['items'] = $items; $act['key'] = $keys; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['completion'] = implode("\n", $footer); $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $timelineBanks = axTimelineChoiceBanks($lines, $lessonId);
+    if ($timelineBanks !== null) return $timelineBanks;
     $spaceSimulation = axSpaceSimulationActivity($lines, $lessonId);
     if ($spaceSimulation !== null) return $spaceSimulation;
     $proseMatching = axProseMatchingActivity($lines, $lessonId);
