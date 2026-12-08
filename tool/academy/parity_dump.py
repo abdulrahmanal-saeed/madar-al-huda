@@ -82,6 +82,7 @@ def cases():
     add("cards paragraph pipe", "cards", "INT-ETH-01", t.one_paragraph_cards_doc())
     add("cards paragraph labelled", "cards", "INT-ETH-01", t.one_paragraph_cards_doc(labelled=True))
     add("cards paragraph ambiguous", "cards", "INT-ETH-01", t.one_paragraph_cards_doc(ambiguous=True))
+    add("multiple objectives and inclusive card evidence", "cards", "INT-HAJ-01", t.multiobjective_cards_doc())
     add("explicit labelled card with numeric Arabic answer", "cards", "INT-ZAK-03", t.explicit_card_sides_doc())
     add("cards foundation", "cards", "FND-AQD-01", t.cards_doc(True))
     add("cards foundation plain", "cards", "FND-AQD-01", t.cards_doc(False))
