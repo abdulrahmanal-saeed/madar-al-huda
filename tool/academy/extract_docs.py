@@ -4093,18 +4093,18 @@ def _parse_separate_prose_review(lines, lesson_id):
     title = re.split(r"\s+(?:\||—)\s+", source[1])
     if len(title) != 2 or not all(t.strip() for t in title):
         return None
-    p = re.match(r"^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*(.*?)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*(v\d+(?:\.\d+)*)\b", source[2])
+    p = re.match(r"^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*(?:(.*?)،\s*)?الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*(v\d+(?:\.\d+)*)\b", source[2])
     if not p:
         p = re.match(r"^([A-Z]+)\s*\|\s*([A-Z]+)\s*\|\s*(.*?)\s*\|\s*الدرس\s+(\d+)\s+من\s+(\d+)\s*\|\s*(v\d+(?:\.\d+)*)\b", source[2])
     if not p:
         return None
-    m = re.match(r"^(?:الهدف المنهجي|الهدف المعتمد):\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.*?)(?=\s+المتطلب(?:ات)?\s+|\s+المحاور(?: الخمسة حسب المنهج)?:|$)(.*)$", source[3])
+    m = re.match(r"^(?:الهدف المنهجي|الهدف المعتمد):\s*(.*?)(?:\s+وصف:\s*(.*?))?\s+Description:\s*(.*?)(?=\s+المتطلب(?:ات)?\s+|\s+المحاور(?: الخمسة حسب المنهج)?:|$)(.*)$", source[3])
     if not m:
         return None
     card = {"lessonId": lesson_id, "title": {"ar": title[0].strip(), "en": title[1].strip()},
-            "level": {"ar": p[1]}, "track": {"ar": p[2]}, "unit": {"ar": p[3].strip()},
+            "level": {"ar": p[1]}, "track": {"ar": p[2]}, "unit": {"ar": (p[3] or "").strip()},
             "trackOrder": int(p[4]), "trackSize": int(p[5]), "version": p[6],
-            "description": {"ar": m[2].strip(), "en": m[3].strip()},
+            "description": {"ar": (m[2] or "").strip(), "en": m[3].strip()},
             "objective": {"ar": m[1].strip(), "en": ""},
             "internal": {"recording": [], "review": source.copy()}}
     problems = []
@@ -4114,6 +4114,10 @@ def _parse_separate_prose_review(lines, lesson_id):
     for lang in ("ar", "en"):
         if not card["description"][lang]:
             problems.append(f"{lesson_id}: missing {lang} description")
+    if not card["description"]["ar"]:
+        card["internal"]["review"].append("Source description is English-only; Arabic description requires human review.")
+    if not card["unit"]["ar"]:
+        card["internal"]["review"].append("Source does not name a unit; curriculum placement requires human review.")
     if not card["objective"]["ar"]:
         problems.append(f"{lesson_id}: missing Arabic objective")
     else:
