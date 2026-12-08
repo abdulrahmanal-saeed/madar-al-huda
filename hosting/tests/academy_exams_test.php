@@ -191,6 +191,13 @@ aex($inlineProblems === [] && $inlineFacts['pass'] === [1, 1], 'compact bilingua
     [$n, 'نهاية ورقة الأسئلة | End of paper'],
 ], 'FND-PUR-EXAM');
 aex($endProblems === [], 'end-of-paper line closes the paper: ' . json_encode($endProblems, JSON_UNESCAPED_UNICODE));
+// Options with no letters (amounts, percentages) are the same in both languages; an `O01` label is an option.
+[$numPaper, , $numProblems] = academyParseExamPaperLines([
+    [$n, 'INT-ZAK-EXAM-Q01'], [$n, 'كم المقدار؟ / What is the amount?'],
+    [$n, 'O01  600'], [$n, 'O02  25% (1/4)'],
+], 'INT-ZAK-EXAM');
+aex($numProblems === [] && $numPaper['INT-ZAK-EXAM-Q01']['options'] === ['O01' => ['ar' => '600', 'en' => '600'], 'O02' => ['ar' => '25% (1/4)', 'en' => '25% (1/4)']]
+    && $numPaper['INT-ZAK-EXAM-Q01']['prompt'] === ['ar' => 'كم المقدار؟', 'en' => 'What is the amount?'], 'language-neutral options: ' . json_encode($numPaper, JSON_UNESCAPED_UNICODE));
 aex($inline['FND-PUR-EXAM-Q01']['prompt'] === ['ar' => 'سؤال؟', 'en' => 'Question?'], 'inline question prompt retained');
 aex($inline['FND-PUR-EXAM-Q01']['options']['b'] === ['ar' => 'بديل', 'en' => 'Alternative'], 'space-separated bilingual options retained');
 $compactPaper = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],
