@@ -2669,13 +2669,13 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
             if ($current !== null || isset($keys[$id]) || $openSeen || $summary !== null || $prompt === null) $problems[] = 'invalid case ' . $id;
             $current = ['id' => $id, 'text' => $prompt ?? ['ar' => '', 'en' => ''], 'options' => []]; continue;
         }
-        if ($current !== null && preg_match('/^([A-Z]|O\d{2})\s+(.+)$/u', $t, $o)) {
+        if ($current !== null && preg_match('/^(O\d{2}|[A-Z])\s+(.+)$/u', $t, $o)) {
             $bi = $pair($o[2]);
             if ($bi === null || in_array($o[1], array_column($current['options'], 'id'), true)) $problems[] = 'invalid case option';
             else $current['options'][] = ['id' => $o[1], 'text' => $bi];
             continue;
         }
-        if ($current !== null && preg_match('/^key\s+([A-Z]|O\d{2})\s*(?:\|\s*)?(E\d{2}(?:\/E\d{2})*)(?:\s*\(إحالة أولية؛ لا سؤال على المذاهب\)|؛ تطبيق (?:سلامة|حماية) عام)?\.\s*صحيح:\s*(.+)$/u', $t, $k)) {
+        if ($current !== null && preg_match('/^key\s+(O\d{2}|[A-Z])\s*(?:\|\s*)?(E\d{2}(?:\/E\d{2})*)(?:\s*\(إحالة أولية؛ لا سؤال على المذاهب\)|؛ تطبيق (?:سلامة|حماية) عام)?\.\s*صحيح:\s*(.+)$/u', $t, $k)) {
             $id = $current['id'];
             if (count($current['options']) < 2 || !in_array($k[1], array_column($current['options'], 'id'), true)) $problems[] = 'invalid case key ' . $id;
             $body = $k[3];
@@ -2691,7 +2691,7 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
             $ev[$id] = array_map(static fn(string $e): string => $lessonId . '-' . $e, explode('/', $k[2]));
             $items[] = $current; $current = null; continue;
         }
-        if (preg_match('/I01[–-](?:I)?(0[456])\s+(?:(?:مفاتيح(?: ثابتة)?|keys)\s+)?((?:[A-Z]|O\d{2})(?:\/(?:[A-Z]|O\d{2}))+)/u', $t, $s) && (str_starts_with($t, 'completion formative') || str_starts_with($t, 'تلميح:') || str_starts_with($t, 'مفتاح I01') || str_starts_with($t, 'I01–06 keys'))) {
+        if (preg_match('/I01[–-](?:I)?(0[456])\s+(?:(?:مفاتيح(?: ثابتة)?|keys)\s+)?((?:O\d{2}|[A-Z])(?:\/(?:O\d{2}|[A-Z]))+)/u', $t, $s) && (str_starts_with($t, 'completion formative') || str_starts_with($t, 'تلميح:') || str_starts_with($t, 'مفتاح I01') || str_starts_with($t, 'I01–06 keys'))) {
             if ($summary !== null || $current !== null) $problems[] = 'duplicate or premature case summary';
             $summary = explode('/', $s[2]); if ((int)$s[1] !== count($items)) $problems[] = 'case summary count disagrees with items'; $footer[] = $t; continue;
         }
