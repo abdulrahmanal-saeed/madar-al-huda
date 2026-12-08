@@ -2425,8 +2425,69 @@ function axProseMatchingActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Explicit inline choice codes and source feedback, including untranslated numeric explanations. */
+function axSpaceSimulationActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $source[0] ?? '', $h)) return null;
+    // Do not steal pipe-separated layouts or infer a bank from unlabeled values.
+    if (!array_filter($source, static fn(string $s): bool => preg_match('/^I\d{2}\s+[^|]+\s+O01\s+[^|]+\s+O02\s+[^|]+\.\s+key\s+O\d{2}[.:]/u', $s) === 1)) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $items = $keys = $feedback = $ev = $problems = $unparsed = $pre = [];
+    $summary = null;
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^(I\d{2})\s+(.+?)\s+(O01\s+[^|]+?)\.\s+key\s+(O\d{2})[.:]\s*(.+)$/u', $t, $m)) {
+            $id = $m[1]; $prompt = axSlashPair($m[2]); $opts = []; $seen = [];
+            if (isset($keys[$id]) || $summary !== null) $problems[] = 'duplicate or late simulation item ' . $id;
+            foreach (preg_split('/\s+(?=O\d{2}\s)/u', $m[3]) as $part) {
+                if (!preg_match('/^(O\d{2})\s+(.+)$/u', $part, $o)) { $problems[] = "{$id}: invalid option row"; continue; }
+                $value = axStrip($o[2]);
+                $bi = preg_match('/^\d+(?:[,.]\d+)*%?$/u', $value) ? ['ar' => $value, 'en' => $value] : axSlashPair($value);
+                if ($bi === null || isset($seen[$o[1]])) { $problems[] = "{$id}: invalid or duplicate option"; continue; }
+                $seen[$o[1]] = true; $opts[] = ['id' => $o[1], 'text' => $bi];
+            }
+            if ($prompt === null || count($opts) < 2 || !isset($seen[$m[4]])) $problems[] = "{$id}: incomplete simulation item";
+            $items[] = ['id' => $id, 'text' => $prompt ?? ['ar' => '', 'en' => ''], 'options' => $opts];
+            $keys[$id] = [$m[4]];
+            // Keep explicitly cited evidence even when it occurs inside the explanation.
+            $body = $m[5];
+            preg_match_all('/(?<![A-Za-z0-9-])E\d{2}(?!\d)/u', $body, $refs);
+            $ev[$id] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0])));
+            if ($ev[$id] === []) $problems[] = "{$id}: missing evidence";
+            $body = preg_replace('/\s+E\d{2}(?:\/E\d{2})*\.$/u', '', $body);
+            if (!preg_match('/^(.*?)\s+(?:الخطأ|خطأ):\s*(.*?)\s+Retry:\s*(.+)$/u', $body, $fb)) {
+                $problems[] = "{$id}: unplaced feedback"; continue;
+            }
+            $good = preg_replace('/^(?:الصواب|صواب|صحيح)\s*:?\s*/u', '', $fb[1]);
+            $parts = preg_split('/\s+Correct\s*:?\s+/u', $good, 2);
+            $ar = axStrip($parts[0]); $en = axStrip($parts[1] ?? '');
+            // A bare arithmetic expression is shared literally, not translated.
+            if ($en === '' && preg_match('/^[\d,.+\-×÷\/=()\s]+[.]?$/u', $ar)) $en = $ar;
+            if ($ar === '') $problems[] = "{$id}: missing correct feedback";
+            $feedback[$id] = ['correct' => ['ar' => $ar, 'en' => $en],
+                'incorrect' => ['ar' => axStrip($fb[2]), 'en' => axStrip($fb[3])]];
+            continue;
+        }
+        if (preg_match('/^(?:المفتاح|مفتاح)\s+(O\d{2}(?:\/O\d{2})+)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate simulation key';
+            $summary = explode('/', $m[1]); $act['completion'] = $t; continue;
+        }
+        if (preg_match('/^I\d{2}\b/u', $t)) { $problems[] = 'unread simulation item'; $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t; else $unparsed[] = $t;
+    }
+    if ($items === [] || $pre === []) $problems[] = 'incomplete simulation activity';
+    if ($summary !== array_map(static fn(array $k): string => $k[0], array_values($keys))) $problems[] = 'aggregate simulation key disagrees with item keys';
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['items'] = $items; $act['key'] = $keys; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $spaceSimulation = axSpaceSimulationActivity($lines, $lessonId);
+    if ($spaceSimulation !== null) return $spaceSimulation;
     $proseMatching = axProseMatchingActivity($lines, $lessonId);
     if ($proseMatching !== null) return $proseMatching;
     $sharedCases = axSharedProseCaseOptions($lines, $lessonId);

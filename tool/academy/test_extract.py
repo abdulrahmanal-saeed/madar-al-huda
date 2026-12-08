@@ -1568,5 +1568,28 @@ class ProseMatchingRegression(unittest.TestCase):
         self.assertIn("incomplete matching item I01", x.parse_activity(x.doc_lines(prose_matching_doc(wrong=True)), "INT-ZAK-06")[2])
 
 
+def space_simulation_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-05-A01 | محاكاة | Simulation"),
+               (n, "فرضيات: أرقام وهمية. / Fictional numbers."),
+               (n, "I01 كم؟ / How much? O01 100 O02 200 O03 300. key O02: 100+100=200. خطأ: راجع. Retry: Review. E01."),
+               (n, "I02 أي نوع؟ / Which type? O01 أول / First O02 ثان / Second. key O01. E02؛ جواب. Correct: Answer. خطأ: راجع. Retry: Review."),
+               (n, "مفتاح O01/O01. مهمة مفتوحة بلا درجة." if wrong else "مفتاح O02/O01. مهمة مفتوحة بلا درجة."))
+
+
+class SpaceSimulationRegression(unittest.TestCase):
+    def test_numeric_and_bilingual_options(self):
+        a, un, pr = x.parse_activity(x.doc_lines(space_simulation_doc()), "INT-ZAK-05")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["key"], {"I01": ["O02"], "I02": ["O01"]})
+        self.assertEqual(a["items"][0]["options"][1]["text"], {"ar": "200", "en": "200"})
+        self.assertEqual(a["feedback"]["I01"]["correct"], {"ar": "100+100=200.", "en": "100+100=200."})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ZAK-05-E02"])
+        self.assertEqual(a["feedback"]["I02"]["correct"]["en"], "Answer.")
+
+    def test_summary_conflict_refused(self):
+        self.assertIn("aggregate simulation key disagrees with item keys", x.parse_activity(x.doc_lines(space_simulation_doc(wrong=True)), "INT-ZAK-05")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

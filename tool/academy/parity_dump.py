@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("space simulation options", "activity", "INT-ZAK-05", t.space_simulation_doc())
+    add("space simulation conflict", "activity", "INT-ZAK-05", t.space_simulation_doc(wrong=True))
     add("prose matching sections", "activity", "INT-ZAK-06", t.prose_matching_doc())
     add("prose matching unknown target", "activity", "INT-ZAK-06", t.prose_matching_doc(wrong=True))
     add("shared prose cases", "activity", "INT-ZAK-10", t.shared_prose_cases_doc())
