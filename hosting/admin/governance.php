@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -102,6 +102,14 @@ const ACTION_ROLES = [
     'academy_media_drive' => ['owner', 'reviewer', 'editor'],
     'academy_media_select' => ['owner', 'reviewer'],
     'academy_exam_import' => ['owner', 'reviewer'],
+    'cloud_save_config' => ['owner'],
+    'cloud_connect' => ['owner'],
+    'cloud_disconnect' => ['owner'],
+    'cloud_test' => ['owner'],
+    'cloud_backup_now' => ['owner'],
+    'cloud_run_worker' => ['owner'],
+    'cloud_scan_existing' => ['owner'],
+    'cloud_set_wrap' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
