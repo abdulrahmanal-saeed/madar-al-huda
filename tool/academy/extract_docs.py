@@ -4137,11 +4137,64 @@ def _parse_separate_prose_review(lines, lesson_id):
     return card, problems
 
 
+def _parse_locale_prose_review(lines, lesson_id):
+    """Compact prose review with explicit locale markers and full internal source."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if len(source) < 3:
+        return None
+    h = re.match(rf"^{re.escape(lesson_id)}\s+—\s+(?:بيانات الدرس وسجل المراجعة|سجل المراجعة)\s*\|\s*(v\d+(?:\.\d+)*)\s*\|", source[0])
+    if not h:
+        return None
+    m = re.fullmatch(r"(?:المستوى\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:(?:المسار|مسار)\s+)?([A-Z]+)[^،؛]*[،؛]\s*(?:الترتيب|ترتيب)\s+(\d+)/(\d+)\.\s*(?:العنوان\s+)?AR\s+(.+?)؛\s*EN\s+(.+?)\.\s+(.*)", source[1])
+    if not m:
+        return None
+    rest = m[7]
+    boundary = r"(?:هدف المنهج:|(?:الوحدة|اسم الوحدة)|المتطلب(?:ات)?|محاور المنهج|المحاور|(?:الوصف|وصف)(?:\s+AR)?:|قوبل|خريطة العرض:)"
+    d = re.search(r"(?:^|\s)(?:الوصف|وصف)(?:\s+AR)?:\s*(.*?)\s+EN:\s*(.*?)(?=\s+" + boundary + r"|$)", rest)
+    o = re.search(r"(?:^|\s)هدف المنهج:\s*(.*?)(?=\s+" + boundary + r"|$)", rest)
+    if not d or not o:
+        return None
+    card = {"lessonId": lesson_id, "title": {"ar": m[5].strip(), "en": m[6].strip()},
+            "level": {"ar": m[1]}, "track": {"ar": m[2]}, "trackOrder": int(m[3]), "trackSize": int(m[4]),
+            "version": h[1], "description": {"ar": d[1].strip(), "en": d[2].strip()},
+            "objective": {"ar": o[1].strip(), "en": ""}, "internal": {"recording": [], "review": source.copy()}}
+    problems = []
+    level, track, order = lesson_id.split("-")
+    if level != m[1] or track != m[2] or int(order) != card["trackOrder"] or not 1 <= card["trackOrder"] <= card["trackSize"]:
+        problems.append(f"{lesson_id}: placement disagrees with lesson id")
+    for field in ("title", "description"):
+        for lang in ("ar", "en"):
+            if not card[field][lang]:
+                problems.append(f"{lesson_id}: missing {lang} {field}")
+    if not card["objective"]["ar"]:
+        problems.append(f"{lesson_id}: missing Arabic objective")
+    else:
+        card["internal"]["review"].append("Source objective is Arabic-only; English objective requires human review.")
+    if re.search(r"(?:الوحدة|اسم الوحدة)[^.;؛]*(?:غير مثبت|غير مثبتة|غير مثبتان)", rest):
+        card["internal"]["review"].append("Source does not establish a unit; curriculum placement requires human review.")
+    p = re.search(r"(?:^|\s)(المتطلبات(?: المقترحة)?\s*:?\s*.*?)(?=\s+(?:المحاور|محاور المنهج|قوبل|المنهج وخريطة|خريطة العرض:|النشاط )|$)", rest)
+    if p:
+        card["prerequisitesText"] = p[1].strip()
+    outline = re.search(r"(?:^|\s)((?:محاور المنهج|المحاور)[^:]*:\s*.*?)(?=\s+(?:المتطلبات|قوبل|المنهج وخريطة|خريطة العرض:|النشاط )|$)", rest)
+    if outline:
+        card["outline"] = outline[1].strip()
+    for t in source[2:]:
+        if re.match(r"^(?:المقالان|المقالات|مقالات AR/EN|المدة:|الوسيط:|الوسائط:)", t):
+            card["internal"]["recording"].append(t)
+        a = re.match(r"^(.+?)\s+—\s+https://docs\.google\.com/document/d/([A-Za-z0-9_-]+)", t)
+        if a:
+            card.setdefault("assets", []).append({"label": a[1], "fileId": a[2]})
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    locale = _parse_locale_prose_review(lines, lesson_id)
+    if locale is not None:
+        return locale
     separate = _parse_separate_prose_review(lines, lesson_id)
     if separate is not None:
         return separate
