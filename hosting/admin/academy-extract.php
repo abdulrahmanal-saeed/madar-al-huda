@@ -3460,10 +3460,10 @@ function axSeparateProseReview(array $lines, string $lessonId): ?array
     if (count($source) < 4 || !preg_match("/^{$L}\\s*\\|\\s*(?:بيانات الدرس وسجل المراجعة|سجل مراجعة الدرس)\\s*\\|\\s*Review$/u", $source[0])) return null;
     $title = preg_split('/\s+(?:\||—)\s+/u', $source[1]);
     if (count($title) !== 2 || axStrip($title[0]) === '' || axStrip($title[1]) === '') return null;
-    $placement = '/^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*(.*?)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*(v\d+(?:\.\d+)*)\b/u';
+    $placement = '/^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*(?:(.*?)،\s*)?الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*(v\d+(?:\.\d+)*)\b/u';
     $pipe = '/^([A-Z]+)\s*\|\s*([A-Z]+)\s*\|\s*(.*?)\s*\|\s*الدرس\s+(\d+)\s+من\s+(\d+)\s*\|\s*(v\d+(?:\.\d+)*)\b/u';
     if (!preg_match($placement, $source[2], $p) && !preg_match($pipe, $source[2], $p)) return null;
-    if (!preg_match('/^(?:الهدف المنهجي|الهدف المعتمد):\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.*?)(?=\s+المتطلب(?:ات)?\s+|\s+المحاور(?: الخمسة حسب المنهج)?:|$)(.*)$/u', $source[3], $m)) return null;
+    if (!preg_match('/^(?:الهدف المنهجي|الهدف المعتمد):\s*(.*?)(?:\s+وصف:\s*(.*?))?\s+Description:\s*(.*?)(?=\s+المتطلب(?:ات)?\s+|\s+المحاور(?: الخمسة حسب المنهج)?:|$)(.*)$/u', $source[3], $m)) return null;
     $card = ['lessonId' => $lessonId, 'title' => ['ar' => axStrip($title[0]), 'en' => axStrip($title[1])],
         'level' => ['ar' => $p[1]], 'track' => ['ar' => $p[2]], 'unit' => ['ar' => axStrip($p[3])],
         'trackOrder' => (int)$p[4], 'trackSize' => (int)$p[5], 'version' => $p[6],
@@ -3474,6 +3474,8 @@ function axSeparateProseReview(array $lines, string $lessonId): ?array
     [$level, $track, $order] = explode('-', $lessonId);
     if ($level !== $p[1] || $track !== $p[2] || (int)$order !== $card['trackOrder'] || $card['trackOrder'] < 1 || $card['trackOrder'] > $card['trackSize']) $problems[] = "{$lessonId}: placement disagrees with lesson id";
     foreach (['ar', 'en'] as $lang) if ($card['description'][$lang] === '') $problems[] = "{$lessonId}: missing {$lang} description";
+    if ($card['description']['ar'] === '') $card['internal']['review'][] = 'Source description is English-only; Arabic description requires human review.';
+    if ($card['unit']['ar'] === '') $card['internal']['review'][] = 'Source does not name a unit; curriculum placement requires human review.';
     if ($card['objective']['ar'] === '') $problems[] = "{$lessonId}: missing Arabic objective";
     else $card['internal']['review'][] = 'Source objective is Arabic-only; English objective requires human review.';
     if (preg_match('/^\s*(المتطلب(?:ات)?\s+.*?)(?=\s+المحاور(?: الخمسة حسب المنهج)?:|$)/u', $m[4], $pre)) $card['prerequisitesText'] = axStrip($pre[1]);
