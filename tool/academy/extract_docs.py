@@ -2706,10 +2706,90 @@ def _parse_pipe_simulation_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_inline_key_comparison(lines, lesson_id):
+    """Inline letter options with explicit key and source feedback, without inferred translation."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*(?:—|\|)\s*(.*?)\s*\|\s*([^|]+)", source[0])
+    if not h or not any(re.search(r"(?:^|[؛;]\s*)type=comparison[؛;]", t) for t in source) or not any(re.match(r"^I\d{2}\s*\|.*\skey=[A-Z]؛\s*A=", t) for t in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    act = {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3].strip()}}
+    items, key, feedback, ev = [], {}, {}, {}
+    problems, unparsed, pre = [], [], []
+    summary = None
+    for t in source[1:]:
+        m = re.fullmatch(r"(I\d{2})\s*\|\s*(O\d+)\s*\|\s*(.*?)\s+key=([A-Z])؛\s*(.*?)\.\s*((?:الصحيح|صحيح|صواب):\s*.*?)\s+(E\d{2}(?:\s*(?:,|/|–|-)\s*E\d{2})*)\.", t)
+        if m:
+            ident, prompt = m[1], pair(m[3])
+            opts, seen = [], set()
+            if ident in key or summary is not None:
+                problems.append("duplicate or late comparison item " + ident)
+            for part in re.split(r"\s*;\s*(?=[A-Z]=)", m[5]):
+                o = re.fullmatch(r"([A-Z])=(.+)", part)
+                if not o:
+                    problems.append(f"{ident}: invalid option row")
+                    continue
+                bi = pair(o[2])
+                if bi is None or o[1] in seen:
+                    problems.append(f"{ident}: invalid or duplicate option")
+                    continue
+                seen.add(o[1])
+                opts.append({"id": o[1], "text": bi})
+            if prompt is None or len(opts) < 2 or m[4] not in seen:
+                problems.append(f"{ident}: incomplete comparison item")
+            items.append({"id": ident, "objective": m[2], "text": prompt or {"ar": "", "en": ""}, "options": opts})
+            key[ident] = [m[4]]
+            parts = re.split(r"\s+(?=(?:الخطأ|خطأ):)", m[6], maxsplit=1)
+            good = re.sub(r"^(?:الصحيح|صحيح|صواب):\s*", "", parts[0])
+            feedback[ident] = {"correct": pair(good) or {"ar": good.strip(), "en": ""}}
+            if len(parts) == 2:
+                bad = re.sub(r"^(?:الخطأ|خطأ):\s*", "", parts[1])
+                feedback[ident]["incorrect"] = pair(bad) or {"ar": bad.strip(), "en": ""}
+            found = []
+            for a, b in re.findall(r"E(\d{2})(?:\s*[–-]\s*E(\d{2}))?", m[7]):
+                start, end = int(a), int(b or a)
+                if start > end:
+                    problems.append(f"{ident}: reversed evidence range")
+                found.extend(f"{lesson_id}-E{n:02d}" for n in range(start, end + 1))
+            ev[ident] = list(dict.fromkeys(found))
+            continue
+        m = re.match(r"^(?:مهمة مفتوحة:.*?\s+)?المفاتيح\s+([A-Z](?:/[A-Z])+)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate comparison key")
+            summary = m[1].split("/")
+            act["completion"] = t
+            continue
+        if re.match(r"^I\d{2}\b", t):
+            problems.append("unread comparison item")
+            unparsed.append(t)
+            continue
+        if not items:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if not items or not pre:
+        problems.append("incomplete comparison activity")
+    if summary != [v[0] for v in key.values()]:
+        problems.append("aggregate comparison key disagrees with item keys")
+    instructions = "\n".join(pre)
+    act.update(instructions={"ar": instructions, "en": instructions}, items=items, key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    inline_comparison = _parse_inline_key_comparison(lines, lesson_id)
+    if inline_comparison is not None:
+        return inline_comparison
     pipe_simulation = _parse_pipe_simulation_activity(lines, lesson_id)
     if pipe_simulation is not None:
         return pipe_simulation
