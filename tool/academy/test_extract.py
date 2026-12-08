@@ -1352,5 +1352,31 @@ class SourcePrefixedEvidenceRegression(unittest.TestCase):
         self.assertIn("INT-QUR-02-E03: duplicate id or missing evidence text", problems)
 
 
+def plain_category_activity_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ETH-03-A01 | تصنيف أمثلة / Example classification | v0.1 | O1–O3"),
+               (n, "اختر الفئة. / Select the category."),
+               (n, "F01 فئة أولى / First category"), (n, "F02 فئة ثانية / Second category"),
+               (n, "I01 مثال أول. / First example. key F01 E01/E02. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "I02 مثال ثان. / Second example. key F02 E03–E05. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "completion formative؛ keys F02/F02." if wrong else "completion formative؛ keys F01/F02. لا درجة."))
+
+
+class PlainCategoryActivityRegression(unittest.TestCase):
+    def test_explicit_category_and_key(self):
+        rows = x.doc_lines(plain_category_activity_doc())
+        a, un, pr = x.parse_activity(rows, "INT-ETH-03")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["key"], {"I01": ["F01"], "I02": ["F02"]})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ETH-03-E03", "INT-ETH-03-E04", "INT-ETH-03-E05"])
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+        self.assertIn("لا درجة", a["completion"])
+
+    def test_aggregate_mismatch_refused(self):
+        rows = x.doc_lines(plain_category_activity_doc(wrong=True))
+        self.assertIn("aggregate activity key disagrees with item keys", x.parse_activity(rows, "INT-ETH-03")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
