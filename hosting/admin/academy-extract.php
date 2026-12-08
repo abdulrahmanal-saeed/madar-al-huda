@@ -1687,10 +1687,100 @@ function axCaseDecisionActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Shared bilingual category bank with separate case prompts, keyed feedback and ordered summary. */
+function axSharedCaseBank(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    $mode = null;
+    foreach ($source as $t) if (($m = axM('/^lesson_id=.*[؛;]\s*(?:activity_)?type=(classification|matching|case_study)[؛;]/', $t)) !== null) $mode = $m[1];
+    if ($mode === null || !array_filter($source, static fn(string $t): bool => preg_match('/^key=[A-Z][A-Z0-9_]*$/u', $t) === 1)) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^(?:المفاتيح|مفتاح)\s+[A-Z](?:\/[A-Z])+\b/u', $t) === 1)) return null;
+    $act = null; $cur = null; $aggregate = null;
+    $items = $bank = $key = $feedback = $ev = $problems = $unparsed = $instructions = [];
+    $pair = static function (string $t): ?array {
+        $p = explode(' / ', $t, 2);
+        return count($p) === 2 && axStrip($p[0]) !== '' && axStrip($p[1]) !== '' ? ['ar' => axStrip($p[0]), 'en' => axStrip($p[1])] : null;
+    };
+    $finish = static function () use (&$cur, &$items, &$key, &$feedback, &$ev, &$bank, &$problems): void {
+        if ($cur === null) return;
+        $id = $cur['id'];
+        if (empty($cur['text']['ar']) || empty($cur['text']['en']) || !isset($key[$id], $ev[$id]) || !isset($bank[$key[$id][0]]) || empty($ev[$id])) $problems[] = "{$id}: incomplete shared case";
+        foreach (['correct','incorrect'] as $f) foreach (['ar','en'] as $lang) if (empty($feedback[$id][$f][$lang])) $problems[] = "{$id}: missing {$f} {$lang}";
+        $items[] = $cur; $cur = null;
+    };
+    foreach ($source as $t) {
+        if ($act === null && ($h = axM("/^({$L}-A\\d{2})\\s*(?:\\||—)\\s*(.*?)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => $mode === 'matching' ? 'matching' : 'classification', 'title' => ['ar' => $h[2], 'en' => $h[3]]]; continue;
+        }
+        if ($act === null) { $unparsed[] = $t; continue; }
+        if (($h = axM('/^' . axQ($act['id']) . '-(I\d{2})\s*\|\s*(C\d{2})\s*\|\s*(O\d+(?:\/O\d+)*)$/', $t)) !== null) {
+            $finish();
+            if (in_array($h[1], array_column($items, 'id'), true)) $problems[] = 'duplicate shared case ' . $h[1];
+            $cur = ['id' => $h[1], 'sourceCase' => $h[2], 'objective' => $h[3], 'text' => []]; continue;
+        }
+        if (($m = axM('/^(?:المفاتيح|مفتاح)\s+([A-Z](?:\/[A-Z])+)\b(.*)$/', $t)) !== null) {
+            $finish();
+            if ($aggregate !== null) $problems[] = 'duplicate ordered summary';
+            $aggregate = explode('/', $m[1]); $act['completion'] = $t; continue;
+        }
+        if ($cur === null && $items === [] && preg_match('/^[A-Z]\s*[:=]\s*/u', $t)) {
+            foreach (preg_split('/\s*؛\s*(?=[A-Z]\s*[:=])/u', $t) as $p) {
+                $m = axM('/^([A-Z])\s*[:=]\s*(.+)$/', $p); $bi = $m !== null ? $pair($m[2]) : null;
+                if ($bi === null || isset($bank[$m[1]])) $problems[] = 'invalid or duplicate shared category'; else $bank[$m[1]] = $bi;
+            }
+            continue;
+        }
+        if ($cur === null && $items === [] && $aggregate === null) { $instructions[] = $t; continue; }
+        if ($cur === null) { $unparsed[] = $t; continue; }
+        $id = $cur['id'];
+        if (($m = axM('/^key=([A-Z])$/', $t)) !== null) {
+            if (isset($key[$id])) $problems[] = "{$id}: duplicate key"; $key[$id] = [$m[1]]; continue;
+        }
+        if (($m = axM('/^(?:صحيح\s*\/\s*Correct|عند الخطأ\s*\/\s*Retry):\s*(.+)$/', $t)) !== null) {
+            $f = str_starts_with($t, 'صحيح') ? 'correct' : 'incorrect'; $bi = $pair($m[1]);
+            if ($bi === null || isset($feedback[$id][$f])) $problems[] = "{$id}: invalid or duplicate {$f} feedback"; else $feedback[$id][$f] = $bi; continue;
+        }
+        if (($m = axM('/^صحيح:\s*(.+)$/', $t)) !== null) {
+            if (isset($feedback[$id]['correct']['ar'])) $problems[] = "{$id}: duplicate correct ar";
+            $feedback[$id]['correct']['ar'] = $m[1]; continue;
+        }
+        if (($m = axM('/^Correct:\s*(.+)$/', $t)) !== null) {
+            if (isset($feedback[$id]['correct']['en'])) $problems[] = "{$id}: duplicate correct en";
+            $feedback[$id]['correct']['en'] = $m[1]; continue;
+        }
+        if (($m = axM('/^عند الخطأ:\s*(.*?)\s*\/\s*Retry:\s*(.+)$/', $t)) !== null) {
+            if (isset($feedback[$id]['incorrect'])) $problems[] = "{$id}: duplicate incorrect feedback";
+            $feedback[$id]['incorrect'] = ['ar' => $m[1], 'en' => $m[2]]; continue;
+        }
+        if (($m = axM('/^(?:(?:الدليل\s*\/\s*)?Evidence:\s*)?(E\d{2}(?:\s*,\s*E\d{2})*)\.?$/', $t)) !== null) {
+            if (isset($ev[$id])) $problems[] = "{$id}: duplicate evidence";
+            preg_match_all('/\bE\d{2}\b/u', $m[1], $refs); $ev[$id] = array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0]); continue;
+        }
+        if (!isset($key[$id])) {
+            if (!isset($cur['text']['ar'])) { $cur['text']['ar'] = $t; continue; }
+            if (!isset($cur['text']['en'])) { $cur['text']['en'] = $t; continue; }
+        }
+        $unparsed[] = $t;
+    }
+    $finish();
+    if ($act === null) return [null, $unparsed, ['missing shared case header']];
+    $ordered = []; foreach ($items as $item) $ordered[] = $key[$item['id']][0] ?? '';
+    if ($aggregate !== $ordered) $problems[] = 'ordered summary disagrees with case keys';
+    if (count($bank) < 2 || $items === [] || count($key) !== count($items) || $instructions === []) $problems[] = 'incomplete shared case activity';
+    $instruction = implode("\n", $instructions); $act['instructions'] = ['ar' => $instruction, 'en' => $instruction];
+    $act['items'] = $items; $act['categories'] = [];
+    foreach ($bank as $id => $label) $act['categories'][] = ['id' => $id, 'text' => $label];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
     $audio = axAudioTextMatching($lines, $lessonId);
     if ($audio !== null) return $audio;
+    $sharedCase = axSharedCaseBank($lines, $lessonId);
+    if ($sharedCase !== null) return $sharedCase;
     $matched = axKeyedMatching($lines, $lessonId);
     if ($matched !== null) return $matched;
     $plan = axPrivatePlan($lines, $lessonId);

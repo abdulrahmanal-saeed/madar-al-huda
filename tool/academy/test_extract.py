@@ -1179,5 +1179,35 @@ class FastingLayoutRegression(unittest.TestCase):
             self.assertEqual(card["objective"]["en"], "")
 
 
+def shared_case_doc(lid="INT-FST-08", separate=False):
+    n = "NORMAL_TEXT"
+    header = [(n, lid + "-A01 — حالات | Cases"),
+              (n, "lesson_id=" + lid + "؛ type=classification؛ order=1؛ مسودة."),
+              (n, "اقرأ الحالات. Read the cases."),
+              (n, "A: نعم / Yes؛ B: لا / No.")]
+    body = []
+    for i, opt in enumerate(("A", "B"), 1):
+        body += [(n, f"{lid}-A01-I{i:02d} | C{i:02d} | O1"),
+                 (n, "حالة."), (n, "Case."), (n, "key=" + opt)]
+        body += ([(n, "صحيح: جواب."), (n, "Correct: Answer."),
+                  (n, "عند الخطأ: راجع. / Retry: Review.")] if separate else
+                 [(n, "صحيح / Correct: جواب. / Answer."),
+                  (n, "عند الخطأ / Retry: راجع. / Review.")])
+        body += [(n, "Evidence: E01,E02")]
+    return doc(*(header + body + [(n, "المفاتيح A/B؛ لا تفعيل قبل المراجعة. completion_mode=practice only after review.")]))
+
+class SharedCaseBankRegression(unittest.TestCase):
+    def test_shared_bank_and_ordered_summary(self):
+        for separate in (True, False):
+            rows = x.doc_lines(shared_case_doc(separate=separate))
+            a, un, pr = x.parse_activity(rows, "INT-FST-08")
+            self.assertEqual((un, pr), ([], []))
+            self.assertEqual(a["key"], {"I01": ["A"], "I02": ["B"]})
+            self.assertEqual(a["feedback"]["I01"]["correct"]["en"], "Answer.")
+            self.assertEqual(a["itemEvidence"]["I02"], ["INT-FST-08-E01", "INT-FST-08-E02"])
+            self.assertIn("لا تفعيل", a["completion"])
+            self.assertTrue(x.parse_activity([(s, t.replace("المفاتيح A/B", "المفاتيح B/A")) for s, t in rows], "INT-FST-08")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
