@@ -37,7 +37,7 @@ const ACADEMY_ACTIVITY_GRADING = ['automatic', 'self_assessed', 'ungraded'];
 const ACADEMY_ACTIVITY_COMPLETION = ['submit_answer', 'complete_interaction', 'view_model_answer', 'mark_complete'];
 const ACADEMY_ACTIVITY_BLOCKS = ['heading', 'paragraph', 'list_item', 'quote', 'table'];
 /** Fields the app never receives. */
-const ACADEMY_ACTIVITY_INTERNAL = ['sourceDocuments', 'delivery', 'internalLines', 'internal'];
+const ACADEMY_ACTIVITY_INTERNAL = ['sourceDocuments', 'delivery', 'internalLines', 'internal', 'extraction', 'reader'];
 
 /** {ar, en} where either side may be empty but not both. */
 function academyActivityText(mixed $value, string $field, array &$errors): void

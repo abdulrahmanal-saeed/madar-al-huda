@@ -8,6 +8,7 @@ require_once __DIR__ . '/academy-media-drive.php';
 require_once __DIR__ . '/academy-readiness.php';
 require_once __DIR__ . '/academy-admin-drive.php';
 require_once __DIR__ . '/academy-editor.php';
+require_once __DIR__ . '/academy-admin-ai.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -208,6 +209,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
             'academy_unpublish', 'academy_restore' => academyAdminUnpublish($db, $user),
             'academy_item_save' => academyAdminItemSave($db, $user),
             'academy_exam_decide' => academyAdminExamDecide($db, $user),
+            'academy_ai_commit' => academyAdminAiCommit($db, $user),
             default => in_array($action, ACADEMY_DRIVE_ACTIONS, true) ? academyAdminDriveAction($db, $user, $action) : throw new InvalidArgumentException('إجراء غير معروف.'),
         };
     } catch (RuntimeException $conflict) {

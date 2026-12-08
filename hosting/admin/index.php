@@ -427,6 +427,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = hadithAdminCommit($db, $user);
         } elseif ($action === 'academy_import_preview') {
             $academyPreview = academyAdminImportPreview($db, $user);
+        } elseif ($action === 'academy_ai_preview' || $action === 'academy_ai_run') {
+            $academyPreview = academyAdminAiPreview($db, $user, $action === 'academy_ai_run');
         } elseif (in_array($action, ['academy_media_start', 'academy_media_chunk', 'academy_media_finish'], true)) {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             header('Content-Type: application/json; charset=utf-8');

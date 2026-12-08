@@ -151,7 +151,12 @@ function academyDriveSplitAssessment(array $lines, string $lessonId): ?array
     return $parts;
 }
 
-function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $lessonId, ?string $jobId = null, ?callable $sleep = null): array
+/**
+ * The lesson's source documents read from Drive (read-only, no transaction held): lines per part, after splitting a
+ * combined assessment or bilingual article document, with each part's document row and content hash.
+ * @return array{byPart: array<string, array>, lines: array<string, list<array>>, hashes: array<string, string>, warnings: list<string>}
+ */
+function academyDriveLessonSources(PDO $db, AcademyDriveClient $drive, string $lessonId, ?callable $sleep = null): array
 {
     $files = $db->prepare('SELECT * FROM academy_drive_files WHERE lesson_id = ? AND removed = 0 AND part IN (' . implode(',', array_fill(0, count(ACADEMY_IMPORT_PARTS), '?')) . ') ORDER BY modified_time DESC, file_id');
     $files->execute([$lessonId, ...ACADEMY_IMPORT_PARTS]);
@@ -196,6 +201,12 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         $warnings[] = 'one document holds both articles; read as Arabic and English parts';
         break;
     }
+    return ['byPart' => $byPart, 'lines' => $lines, 'hashes' => $hashes, 'warnings' => $warnings];
+}
+
+function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $lessonId, ?string $jobId = null, ?callable $sleep = null): array
+{
+    ['byPart' => $byPart, 'lines' => $lines, 'hashes' => $hashes, 'warnings' => $warnings] = academyDriveLessonSources($db, $drive, $lessonId, $sleep);
     $components = [];
     foreach (array_merge(ACADEMY_REQUIRED_PARTS, ['review', 'script_ar', 'script_en']) as $part) {
         $components[$part] = isset($byPart[$part])

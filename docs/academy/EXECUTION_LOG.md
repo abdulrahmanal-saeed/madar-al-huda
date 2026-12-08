@@ -210,3 +210,24 @@ Read against the ten INT quiz documents named in the brief (local check only, no
   - Fill in the blanks is checked against the key and the accepted alternatives, with spelling variants folded.
   - Works right to left and left to right, with language fallback, screen-reader headings and live regions.
 - **Blocked:** the backfill must not run in production until imports are safe again (batch 13; PR #252 awaits the owner's decision).
+
+### Batch 15 — AI extraction fallback (2026-12-08)
+
+- **Hybrid pipeline:** the deterministic parsers run first, and an AI reading is offered only for a part they cannot read (activity, flashcards, quiz). The Academy works with no AI provider at all. See [AI_EXTRACTION.md](AI_EXTRACTION.md).
+- **Manual mode** (dashboard lesson page and MCP `academy_ai_source` / `academy_ai_submit`):
+  - The source is read from stored lines or from Drive, read-only.
+  - A prompt is generated with the source between markers.
+  - The pasted JSON is validated and diffed against what is stored, then previewed.
+  - Saving needs the token and a confirmation. It takes a snapshot first and saves drafts only.
+- **Source preservation:**
+  - Every learner-facing text must appear in the source.
+  - A key needs a source excerpt that names it.
+  - State and internal fields are refused.
+  - Provenance is kept on the record: source hash and revision, parser and schema versions, method, provider and model. It is never served.
+- **Automated mode (optional):**
+  - Providers: OpenAI-compatible (OpenAI, DeepSeek, local servers), Anthropic and Gemini.
+  - Settings live in private storage or the environment; the key is never shown or logged.
+  - Daily call and input limits, a timeout, retries with backoff, and a response cache.
+  - Never called inside a transaction.
+- **Diagnostic codes:** all 12 from the brief.
+- **Refactor:** the lesson's Drive sources are now read by `academyDriveLessonSources`, which the importer and the fallback share.
