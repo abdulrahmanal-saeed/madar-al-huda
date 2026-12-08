@@ -1539,5 +1539,34 @@ class SharedProseCasesRegression(unittest.TestCase):
         self.assertIn("aggregate case key disagrees with item keys", x.parse_activity(x.doc_lines(shared_prose_cases_doc(wrong=True)), "INT-ZAK-10")[2])
 
 
+def prose_matching_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-06-A01 | مطابقة | Matching"),
+               (n, "lesson_id INT-ZAK-06 | matching | v0.1"),
+               (n, "البطاقات / items:"),
+               (n, "I01 أول / First"), (n, "I02 ثان / Second"),
+               (n, "الفئات / targets:"),
+               (n, "T01 فئة أ / Target A"), (n, "T02 فئة ب / Target B"),
+               (n, "المفتاح I01:T03 I02:T01." if wrong else "المفتاح I01:T02 I02:T01."),
+               (n, "التغذية الراجعة:"),
+               (n, "I01 صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E01/E02."),
+               (n, "I02 صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E03."),
+               (n, "مهمة مفتوحة: تدريب بلا درجة."))
+
+
+class ProseMatchingRegression(unittest.TestCase):
+    def test_explicit_mapping_and_feedback(self):
+        a, un, pr = x.parse_activity(x.doc_lines(prose_matching_doc()), "INT-ZAK-06")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["type"], "matching")
+        self.assertEqual(a["key"], {"I01": ["T02"], "I02": ["T01"]})
+        self.assertEqual(a["categories"][1]["text"]["en"], "Target B")
+        self.assertEqual(a["itemEvidence"]["I01"], ["INT-ZAK-06-E01", "INT-ZAK-06-E02"])
+        self.assertIn("مهمة مفتوحة", a["completion"])
+
+    def test_unknown_target_refused(self):
+        self.assertIn("incomplete matching item I01", x.parse_activity(x.doc_lines(prose_matching_doc(wrong=True)), "INT-ZAK-06")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

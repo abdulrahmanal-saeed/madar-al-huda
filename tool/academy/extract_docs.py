@@ -2880,10 +2880,99 @@ def _parse_shared_prose_case_options(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_prose_matching_activity(lines, lesson_id):
+    """Matching with distinct item/target sections, explicit mapping and keyed feedback."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*([^|]+?)\s*\|\s*([^|]+)", source[0])
+    if not h or "البطاقات / items:" not in source or "الفئات / targets:" not in source or not any(re.match(r"^المفتاح\s+I\d{2}:T\d{2}", s) for s in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    act = {"id": h[1], "lessonId": lesson_id, "type": "matching", "title": {"ar": h[2].strip(), "en": h[3].strip()}}
+    items, bank, key, feedback, ev = {}, {}, {}, {}, {}
+    problems, unparsed, pre, footer = [], [], [], []
+    phase = 0
+    for t in source[1:]:
+        if t == "البطاقات / items:":
+            if phase != 0:
+                problems.append("unexpected items section")
+            phase = 1
+            continue
+        if t == "الفئات / targets:":
+            if phase != 1:
+                problems.append("unexpected targets section")
+            phase = 2
+            continue
+        m = re.fullmatch(r"المفتاح\s+((?:I\d{2}:T\d{2})(?:\s+I\d{2}:T\d{2})*)\.(.*)", t)
+        if m:
+            if phase != 2 or key:
+                problems.append("unexpected or duplicate matching key")
+            for p in m[1].split():
+                ident, target = p.split(":", 1)
+                if ident in key:
+                    problems.append("duplicate matching key " + ident)
+                key[ident] = [target]
+            footer.append(t)
+            phase = 3
+            continue
+        if t == "التغذية الراجعة:":
+            if phase != 3:
+                problems.append("unexpected feedback section")
+            phase = 4
+            continue
+        if phase in (1, 2):
+            m = re.fullmatch(r"(I\d{2})\s+(.+)" if phase == 1 else r"(T\d{2})\s+(.+)", t)
+            if not m:
+                unparsed.append(t)
+                continue
+            bi = pair(m[2])
+            if bi is None or m[1] in items or m[1] in bank:
+                problems.append("invalid or duplicate matching row " + m[1])
+                continue
+            (items if phase == 1 else bank)[m[1]] = bi
+            continue
+        m = re.fullmatch(r"(I\d{2})\s+(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:/E\d{2})*)\.", t)
+        if phase == 4 and m:
+            ident = m[1]
+            if ident in feedback:
+                problems.append("duplicate feedback " + ident)
+            feedback[ident] = {"correct": {"ar": m[2].strip(), "en": m[3].strip()}, "incorrect": {"ar": m[4].strip(), "en": m[5].strip()}}
+            ev[ident] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in m[6].split("/")))
+            continue
+        if phase == 4 and t.startswith("مهمة مفتوحة:"):
+            footer.append(t)
+            phase = 5
+            continue
+        if phase == 0:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if len(bank) < 2 or not items or not pre or phase < 4:
+        problems.append("incomplete prose matching activity")
+    for ident in items:
+        if ident not in key or ident not in feedback or ident not in ev or key[ident][0] not in bank:
+            problems.append("incomplete matching item " + ident)
+    for ident in dict.fromkeys(list(key) + list(feedback)):
+        if ident not in items:
+            problems.append("unknown matching item " + ident)
+    instructions = "\n".join(pre)
+    act.update(items=[{"id": k, "text": v} for k, v in items.items()], categories=[{"id": k, "text": v} for k, v in bank.items()],
+               instructions={"ar": instructions, "en": instructions}, key=key, feedback=feedback, itemEvidence=ev, completion="\n".join(footer), sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    prose_matching = _parse_prose_matching_activity(lines, lesson_id)
+    if prose_matching is not None:
+        return prose_matching
     shared_cases = _parse_shared_prose_case_options(lines, lesson_id)
     if shared_cases is not None:
         return shared_cases
