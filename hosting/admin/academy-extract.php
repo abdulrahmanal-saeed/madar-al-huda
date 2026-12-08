@@ -2033,8 +2033,73 @@ function axCompactFastingActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Explicit category bank in plain paragraphs, with individual and aggregate keys.
+ * Only this fully keyed classification layout is handled; compound activities are not flattened. */
+function axPlainCategoryActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    $header = $source[0] ?? '';
+    $h = axM("/^({$L}-A\\d{2})\\s*\\|\\s*(.*?)\\s*\\|\\s*v[\\d.]+\\s*\\|.*$/", $header);
+    if ($h === null || !str_contains($h[2], 'تصنيف') || !str_contains($h[2], 'classification')) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^F\d{2}\s+.+ \/ .+$/u', $t) === 1)) return null;
+    $title = axSlashPair($h[2]);
+    if ($title === null) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => $title];
+    $cats = $items = $key = $feedback = $ev = $problems = $unparsed = $pre = $footer = [];
+    $summary = null;
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^(F\d{2})\s+(.+)$/u', $t, $m)) {
+            if ($items !== []) $problems[] = 'category after item';
+            $bi = axSlashPair($m[2]);
+            if ($bi === null || isset($cats[$m[1]])) $problems[] = 'invalid or duplicate category ' . $m[1];
+            else $cats[$m[1]] = $bi;
+            continue;
+        }
+        if (preg_match('/^(I\d{2})\s+(.+?)\s+key\s+(F\d{2})\s+(E\d{2}(?:\s*[\/,،–-]\s*E\d{2})*)\.\s*(?:صحيح|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)$/u', $t, $m)) {
+            $id = $m[1];
+            if (isset($items[$id]) || $summary !== null) $problems[] = 'duplicate or late item ' . $id;
+            $bi = axSlashPair($m[2]);
+            if ($bi === null) { $problems[] = 'invalid bilingual item ' . $id; $unparsed[] = $t; continue; }
+            $items[$id] = $bi; $key[$id] = [$m[3]];
+            if (!isset($cats[$m[3]])) $problems[] = 'unknown category ' . $m[3] . ' for ' . $id;
+            $refs = [];
+            preg_match_all('/E(\d{2})(?:\s*[–-]\s*E(\d{2}))?/u', $m[4], $matches, PREG_SET_ORDER);
+            foreach ($matches as $r) {
+                $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                if ($a > $b) $problems[] = 'invalid evidence range for ' . $id;
+                for ($n = $a; $n <= $b; $n++) $refs[] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $ev[$id] = array_values(array_unique($refs));
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[5]), 'en' => axStrip($m[6])],
+                'incorrect' => ['ar' => axStrip($m[7]), 'en' => axStrip($m[8])]];
+            continue;
+        }
+        if (preg_match('/^completion formative[؛;]\s*keys\s+(F\d{2}(?:\/F\d{2})*)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate activity key';
+            $summary = explode('/', $m[1]); $footer[] = $t; continue;
+        }
+        if (preg_match('/^[IF]\d{2}\b/u', $t)) { $problems[] = 'unread classification row: ' . mb_substr($t, 0, 60); $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t;
+        else $unparsed[] = $t;
+    }
+    if (count($cats) < 2 || $items === [] || $pre === []) $problems[] = 'incomplete classification activity';
+    if ($summary !== array_map(static fn(array $k): string => $k[0], array_values($key))) $problems[] = 'aggregate activity key disagrees with item keys';
+    $act['items'] = []; $act['categories'] = [];
+    foreach ($items as $id => $text) $act['items'][] = ['id' => $id, 'text' => $text];
+    foreach ($cats as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev;
+    $act['sourceText'] = $source;
+    if ($footer !== []) $act['completion'] = implode("\n", $footer);
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $plainCategory = axPlainCategoryActivity($lines, $lessonId);
+    if ($plainCategory !== null) return $plainCategory;
     $audio = axAudioTextMatching($lines, $lessonId);
     if ($audio !== null) return $audio;
     $compactFasting = axCompactFastingActivity($lines, $lessonId);
