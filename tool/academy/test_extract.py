@@ -1715,5 +1715,31 @@ class HeaderEvidenceQuizRegression(unittest.TestCase):
         self.assertIn("INT-HAJ-06-Q01: missing or invalid answer", x.parse_quiz(x.doc_lines(header_evidence_quiz_doc(wrong=True)), "INT-HAJ-06")[2])
 
 
+def header_evidence_cards_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-HAJ-06 | Flashcards | v0.1"),
+               (n, "R02 | INT-HAJ-06-R01 | O1 | مصطلح | E01–E03" if wrong else "R01 | INT-HAJ-06-R01 | O1 | مصطلح | E01–E03"),
+               (n, "وجه: سؤال؟ / Front: Question?"),
+               (n, "ظهر: جواب. / Back: Answer."),
+               (n, "R02 | INT-HAJ-06-R02 | O2 | فرق | E04/E05"),
+               (n, "وجه: مثال؟ / Example?"),
+               (n, "ظهر: جواب آخر. / Another answer."),
+               (n, "سياق مشترك، المراجعة 1 و3 أيام."))
+
+
+class HeaderEvidenceCardsRegression(unittest.TestCase):
+    def test_header_ids_and_evidence(self):
+        cards, problems = x.parse_flashcards(x.doc_lines(header_evidence_cards_doc()), "INT-HAJ-06")
+        self.assertEqual(problems, [])
+        self.assertEqual([v["id"] for v in cards], ["INT-HAJ-06-R01", "INT-HAJ-06-R02"])
+        self.assertEqual(cards[0]["evidence"], ["INT-HAJ-06-E01", "INT-HAJ-06-E02", "INT-HAJ-06-E03"])
+        self.assertEqual(cards[1]["front"], {"ar": "مثال؟", "en": "Example?"})
+        self.assertEqual(cards[1]["back"]["en"], "Another answer.")
+        self.assertEqual(cards[1]["kind"], {"ar": "فرق", "en": ""})
+
+    def test_conflicting_ids_refused(self):
+        self.assertIn("INT-HAJ-06-R01: card header codes disagree", x.parse_flashcards(x.doc_lines(header_evidence_cards_doc(wrong=True)), "INT-HAJ-06")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
