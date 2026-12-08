@@ -48,7 +48,7 @@ foreach ($cases as $c) {
             $got = ['card' => $card, 'problems' => $problems];
             break;
         default:
-            [$title, $blocks] = academyParseArticle($lines, 'ar');
+            [$title, $blocks] = academyParseArticle($lines, 'ar', $lid);
             $got = ['title' => $title, 'blocks' => $blocks];
     }
     $a = json_encode(axpCanon($got), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);

@@ -121,11 +121,17 @@ def parse_tracker(text):
 
 # ---------- Article ----------
 
-def parse_article(lines, language):
-    """Blocks copied verbatim. The first TITLE line is the title and is not repeated as a block."""
+def parse_article(lines, language, lesson_id=None):
+    """Blocks copied verbatim. The first TITLE line is the title and is not repeated as a block. With no line in
+    the Title style, a first line that is the title written beside the lesson id is the title."""
     title, blocks = "", []
+    first = None
+    if lesson_id is not None and not any(style == "TITLE" for style, _ in lines):
+        first = generic_article_title(lines, lesson_id)
     for style, text in lines:
-        if style == "TITLE" and not title:
+        if first is not None and not title:
+            title = first
+        elif style == "TITLE" and not title:
             title = text
         elif style.startswith("HEADING"):
             blocks.append({"type": "heading", "level": int(style[-1]), "language": language, "text": {language: text}})
@@ -134,6 +140,317 @@ def parse_article(lines, language):
         else:
             blocks.append({"type": "paragraph", "language": language, "text": {language: text}})
     return title, blocks
+
+
+# ---------- Generic block readers (fallback; hosting/admin/academy-extract-generic.php) ----------
+# A record starts at its id (Q01 / <lesson>-Q01, R01 / <lesson>-R01) and runs to the next record or a closing
+# note. Inside it the reader looks for the parts every layout has: metadata (O#, E##, a skill word), a bilingual
+# prompt, lettered options, one key and labelled feedback. Used only when the layout readers could not read a
+# document, so documents that already import are never read differently. Nothing is invented.
+
+_ARABIC = re.compile(r"[؀-ۿ]")
+
+
+def _g_sorted_dups(ids, message):
+    return [f"{d}: {message}" for d in sorted({i for i in ids if ids.count(i) > 1})]
+
+
+def _g_evidence(text, lesson_id):
+    def expand(r):
+        a, b = int(r.group(1)), int(r.group(2))
+        if b < a or b - a > 30:
+            return r.group(0)
+        return "/".join(f"E{i:02d}" for i in range(a, b + 1))
+    text = re.sub(r"\bE(\d{2})\s*[–—-]\s*E(\d{2})\b", expand, text)
+    return list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", text)))
+
+
+def _g_bi(text):
+    text = text.strip()
+    for sep in (" / ", " | "):
+        if sep in text:
+            ar, en = text.split(sep, 1)
+            if ar.strip() and en.strip():
+                return {"ar": ar.strip(), "en": en.strip()}
+    m = re.match(r"^(.*?[؟?])\s+([A-Za-z“\"‘'].*)$", text, re.S)
+    if m and _ARABIC.search(m.group(1)):
+        return {"ar": m.group(1).strip(), "en": m.group(2).strip()}
+    ar, en = split_mixed(text)
+    return {"ar": ar, "en": en}
+
+
+_G_LABELS = r"(?:التفسير\s*/\s*Correct|عند الخطأ\s*/\s*Incorrect|عند الخطأ|الصواب|صواب|صحيح|خطأ|Correct|Incorrect|Try again|Retry)\s*:"
+
+
+def _g_feedback(text):
+    text = text.strip()
+    if not text:
+        return {}
+    parts = re.split("(" + _G_LABELS + ")", text)
+    fb = {}
+
+    def put(kind, english_only, body):
+        body = body.strip()
+        if not body:
+            return
+        pair = {"ar": "", "en": body} if english_only else _g_bi(body)
+        for lang in ("ar", "en"):
+            if pair[lang] and not fb.get(kind, {}).get(lang):
+                fb.setdefault(kind, {})[lang] = pair[lang]
+    put("correct", False, parts[0])
+    for i in range(1, len(parts) - 1, 2):
+        kind = "incorrect" if re.search(r"خطأ|Incorrect|Try again|Retry", parts[i]) else "correct"
+        put(kind, bool(re.match(r"^(?:Correct|Incorrect|Try again|Retry)", parts[i])), parts[i + 1])
+    return {k: {"ar": v.get("ar", ""), "en": v.get("en", "")} for k, v in sorted(fb.items())}
+
+
+def _g_meta(s, lesson_id, prompt_follows):
+    meta = {"objective": None, "evidence": [], "skill": None, "rest": ""}
+    s = s.lstrip(" \t|•:-")
+    while s:
+        m = re.match(r"^(O\d+(?:\s*[/,،–—-]\s*O\d+)*)(?:\s*[|•.]\s*|\s+|$)", s)
+        if m:
+            if meta["objective"] is None:
+                meta["objective"] = re.sub(r"\s+", "", m.group(1))
+        else:
+            m = re.match(r"^(E\d{2}(?:\s*[/,،–—-]\s*E\d{2})*)(?:\s*[|•.]\s*|\s+|$)", s)
+            if m:
+                meta["evidence"] = list(dict.fromkeys(meta["evidence"] + _g_evidence(m.group(1), lesson_id)))
+            else:
+                m = re.match(r"^([^|•؟?]{1,48}?)\s*[|•]\s*", s) if meta["skill"] is None else None
+                if m:
+                    meta["skill"] = _g_bi(m.group(1))
+                else:
+                    m = re.match(r"^([a-z][a-z_ ]{1,30})\.\s+", s) if meta["skill"] is None else None
+                    if m:
+                        meta["skill"] = {"ar": "", "en": m.group(1).strip()}
+                    else:
+                        break
+        s = s[len(m.group(0)):].lstrip(" \t|•")
+    if prompt_follows and meta["skill"] is None and s and not re.search(r"[؟?]", s) and len(s) <= 48:
+        meta["skill"] = _g_bi(s)
+        s = ""
+    meta["rest"] = s
+    return meta
+
+
+def _g_options(text):
+    def clean(s):
+        return _g_bi(re.sub(r"[\s.;؛,،]+$", "", s.strip()))
+    opts, keep = [], []
+    for line in text.split("\n"):
+        m = re.match(r"^([A-Da-d])\s*(?:—|–|-|:|\)|\.)\s+(.+)$", line.strip())
+        if m:
+            opts.append({"id": m.group(1), "text": clean(m.group(2))})
+        else:
+            keep.append(line)
+    if len(opts) >= 2:
+        return opts, "\n".join(keep).strip()
+    flat = re.sub(r"\s+", " ", text)
+    m = re.search(r"(?:^|\s)([aA]):\s", flat)
+    if m:
+        start = m.start()
+        parts = [p for p in re.split(r"(?:^|\s)([a-dA-D]):\s+", flat[start:]) if p]
+        opts = [{"id": parts[i], "text": clean(parts[i + 1])} for i in range(0, len(parts) - 1, 2)]
+        if len(opts) >= 2:
+            return opts, flat[:start].strip()
+    for m in reversed(list(re.finditer(r"(?:^|\s)A\s+", flat))):
+        tail = flat[m.start():]
+        if not re.match(r"^\s*A\s+.+?\s*[;؛]\s*B\s+", tail, re.S):
+            continue
+        opts = []
+        for part in re.split(r"\s*[;؛]\s*(?=[B-D]\s)", tail.strip()):
+            o = re.match(r"^([A-D])\s+(.+)$", part, re.S)
+            if not o:
+                return None
+            opts.append({"id": o.group(1), "text": clean(o.group(2))})
+        return opts, flat[:m.start()].strip()
+    return None
+
+
+_G_KEY_LINE = re.compile(r"^(?:answer_key\s*=|Key\s*[:=]?\s*[A-Da-d]\b|المفتاح\s*[:=]?\s*[A-Da-d]\b)")
+_G_KEY_ANY = re.compile(r"(?:answer_key\s*=|\bKey\s*[:=]?\s*[A-Da-d]\b|المفتاح\s*[:=]?\s*[A-Da-d]\b)")
+
+
+def generic_quiz(lines, lesson_id):
+    """(quiz, [questions], [problems]) or None when the document has no Q## record."""
+    L = re.escape(lesson_id)
+    head = re.compile(rf"^(?:{L}-)?Q(\d{{2}})(?![0-9])(.*)$")
+    end = re.compile(rf"^(?:(?:{L}-)?(?:[RIAF]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|Case model\b|completion_mode\b|(?:Full key|المفتاح|Key)\s*:?\s*[A-Da-d]\s*[,،])")
+    header, blocks, aggregate, cur = [], [], None, -1
+    for style, raw in lines:
+        t = raw.replace("\\_", "_").strip()
+        if not t or style == "TITLE":
+            continue
+        k = re.match(r"^(?:Full key|المفتاح)\s*:?\s*([A-Da-d](?:\s*[,،]\s*[A-Da-d])+)", t)
+        if k:
+            aggregate = re.split(r"\s*[,،]\s*", k.group(1))
+            cur = -1
+            continue
+        m = head.match(t)
+        if m:
+            blocks.append({"num": m.group(1), "head": m.group(2), "lines": []})
+            cur = len(blocks) - 1
+            continue
+        if cur < 0:
+            if not blocks:
+                header.append(t)
+            continue
+        if end.match(t):
+            cur = -1
+            continue
+        if _G_KEY_LINE.match(t) and _G_KEY_ANY.search("\n".join([blocks[cur]["head"]] + blocks[cur]["lines"])):
+            cur = -1
+            continue
+        blocks[cur]["lines"].append(t)
+    if not blocks:
+        return None
+    questions, problems = [], []
+    for b in blocks:
+        qid = f"{lesson_id}-Q{b['num']}"
+        text = b["head"] + ("\n" + "\n".join(b["lines"]) if b["lines"] else "")
+        q = {"id": qid, "type": "multiple_choice", "options": [], "feedback": {}, "evidence": []}
+        key = None
+        k = re.search(r"(?:^|[\s.])(?:answer_key\s*=\s*|Key\s*[:=]?\s*|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![^\W_])\.?", text)
+        if k:
+            key = k.group(1)
+            after = text[k.end():]
+            text = text[:k.start()]
+            ev = re.match(r"^\s*((?:E\d{2}(?:\s*[,،/–—-]\s*)?)+)\.?", after)
+            if ev:
+                q["evidence"] = _g_evidence(ev.group(1), lesson_id)
+                after = after[ev.end():]
+            q["feedback"] = _g_feedback(re.sub(r"\s+", " ", after))
+        parts = text.split("\n", 1)
+        meta = _g_meta(parts[0], lesson_id, len(parts) > 1)
+        body = (meta["rest"] + ("\n" + parts[1] if len(parts) > 1 else "")).strip()
+        opt = _g_options(body)
+        if opt is None:
+            problems.append(f"{qid}: fewer than two options read")
+            prompt = body
+        else:
+            q["options"], prompt = opt
+        if meta["objective"] is not None:
+            q["objective"] = meta["objective"]
+        if meta["skill"] is not None:
+            q["skill"] = meta["skill"]
+        q["evidence"] = list(dict.fromkeys(meta["evidence"] + q["evidence"]))
+        q["prompt"] = _g_bi(re.sub(r"\s*\n\s*", " ", prompt))
+        if key is not None:
+            q["answer"] = key
+        ids = [o["id"] for o in q["options"]]
+        if key is None:
+            problems.append(f"{qid}: no answer found")
+        elif opt is not None and key not in ids:
+            problems.append(f"{qid}: key {key} is not one of its options")
+        if len(set(ids)) != len(ids):
+            problems.append(f"{qid}: option id repeated")
+        if not q["prompt"]["ar"] or not q["prompt"]["en"]:
+            problems.append(f"{qid}: the prompt is missing its Arabic or English text")
+        for o in q["options"]:
+            if not o["text"]["ar"]:
+                problems.append(f"{qid}: option {o['id']} has no Arabic text")
+                break
+        questions.append(q)
+    pass_mark = total = declared = None
+    for t in header:
+        m = re.search(r"(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*/\s*([\d٠-٩]+)|([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\s*(?:passes|للنجاح)", t, re.I)
+        if pass_mark is None and m:
+            pass_mark = int((m.group(1) or m.group(3)).translate(DIGITS))
+            total = int((m.group(2) or m.group(4)).translate(DIGITS))
+        m = re.search(r"\b(\d+)\s*×\s*1\b|\b(\d+)\s+(?:single[- ]choice\s+)?questions\b", t)
+        if declared is None and m:
+            declared = int(m.group(1) or m.group(2))
+    n = len(questions)
+    if pass_mark is None:
+        problems.append("pass mark not found in the quiz header")
+    elif total != n or pass_mark < 1 or pass_mark > n:
+        problems.append(f"the pass mark {pass_mark}/{total} does not agree with the {n} questions read")
+    if declared is not None and declared != n:
+        problems.append(f"the quiz header declares {declared} questions but {n} were read")
+    if aggregate is not None and aggregate != [str(q.get("answer", "")) for q in questions]:
+        problems.append("the summary key does not agree with the keys of the questions")
+    problems += _g_sorted_dups([q["id"] for q in questions], "question id appears more than once")
+    quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions], "questionCount": n}
+    if pass_mark is not None:
+        quiz["passMark"] = pass_mark
+    return quiz, questions, problems
+
+
+_G_FRONT = r"(?:وجه\s*/\s*Front|الوجه|وجه|الأمام|أمام|Front|س)\s*:"
+_G_BACK = r"(?:ظهر\s*/\s*Back|الظهر|ظهر|الخلف|خلف|Back|ج)\s*:"
+
+
+def generic_flashcards(lines, lesson_id):
+    """([cards], [problems]) or None when the document has no R##/F## record."""
+    L = re.escape(lesson_id)
+    head = re.compile(rf"^(?:{L}-)?([RF])(\d{{2}})(?![0-9])(.*)$")
+    end = re.compile(rf"^(?:(?:{L}-)?(?:[QIA]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|All short IDs\b|(?:جدول المراجعة|المراجعة|مراجعة|مواعيد المراجعة|Review schedule|Review after|Review according)\b)")
+    blocks, cur = [], -1
+    for style, raw in lines:
+        t = raw.strip()
+        if not t or style == "TITLE":
+            continue
+        m = head.match(t)
+        if m:
+            blocks.append({"letter": m.group(1), "num": m.group(2), "text": m.group(3)})
+            cur = len(blocks) - 1
+            continue
+        if cur < 0:
+            continue
+        if end.match(t):
+            cur = -1
+            continue
+        blocks[cur]["text"] += "\n" + t
+    if not blocks:
+        return None
+    cards, problems = [], []
+    for b in blocks:
+        cid = f"{lesson_id}-{b['letter']}{b['num']}"
+        flat = re.sub(r"\s*\n\s*", " ", b["text"]).strip()
+        sides = None
+        m = re.match(rf"^(.*?){_G_FRONT}\s*(.*?)\s*{_G_BACK}\s*(.*)$", flat, re.S)
+        if m:
+            sides = [m.group(1), m.group(2), m.group(3)]
+        else:
+            segments = [s.strip() for s in flat.split("|")]
+            bi = [i for i, s in enumerate(segments) if " / " in s]
+            if len(bi) >= 2:
+                f, k = bi[-2], bi[-1]
+                if k == f + 1 and k == len(segments) - 1:
+                    sides = [" | ".join(segments[:f]), segments[f], segments[k]]
+        if sides is None:
+            problems.append(f"{cid}: front and back not found")
+            continue
+        meta = _g_meta(sides[0], lesson_id, False)
+        card = {"id": cid, "front": _g_bi(sides[1]), "back": _g_bi(re.sub(r"[\s.]+$", "", sides[2])), "evidence": meta["evidence"]}
+        if meta["objective"] is not None:
+            card["objective"] = meta["objective"]
+        kind = meta["skill"] if meta["skill"] is not None else (_g_bi(meta["rest"].rstrip(".")) if meta["rest"] else None)
+        if kind is not None:
+            card["kind"] = kind
+        ok = True
+        for side in ("front", "back"):
+            for lang in ("ar", "en"):
+                if not card[side][lang]:
+                    ok = False
+                    problems.append(f"{cid}: missing {side} {lang}")
+        if ok:
+            cards.append(card)
+    return cards, problems + _g_sorted_dups([c["id"] for c in cards], "card id appears more than once")
+
+
+def generic_article_title(lines, lesson_id):
+    """The title written beside the lesson id on the first line, when no line has the Title style."""
+    for _, raw in lines:
+        t = raw.strip()
+        if not t:
+            continue
+        if lesson_id not in t or len(t) > 200:
+            return None
+        title = re.sub(r"\s*[—–|:-]?\s*" + re.escape(lesson_id) + r"\s*[—–|:-]?\s*", " ", t).strip()
+        return title or None
+    return None
 
 
 # ---------- Quiz ----------
@@ -638,6 +955,16 @@ def _parse_quran_inline_cards(lines, lesson_id):
 
 
 def parse_flashcards(lines, lesson_id):
+    """The layout readers first; when they write no card at all, the generic block reader is used if it reads
+    every card."""
+    out, problems = _parse_flashcards_layouts(lines, lesson_id)
+    if not problems or out:
+        return out, problems
+    generic = generic_flashcards(lines, lesson_id)
+    return generic if generic is not None and generic[0] and not generic[1] else (out, problems)
+
+
+def _parse_flashcards_layouts(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
@@ -1421,6 +1748,19 @@ def _parse_quran_compact_quiz(lines, lesson_id):
 
 
 def parse_quiz(lines, lesson_id):
+    """The layout readers first; when they leave questions without options or a key, the generic block reader is
+    tried and used only if it reads the whole document without a problem."""
+    layout = _parse_quiz_layouts(lines, lesson_id)
+    if not layout[2]:
+        return layout
+    unread = not layout[1] or any("answer" not in q or len(q.get("options") or []) < 2 for q in layout[1])
+    if not unread:
+        return layout
+    generic = generic_quiz(lines, lesson_id)
+    return generic if generic is not None and generic[1] and not generic[2] else layout
+
+
+def _parse_quiz_layouts(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
     quran_compact = _parse_quran_compact_quiz(lines, lesson_id)
     if quran_compact is not None:
@@ -4713,7 +5053,7 @@ def build(manifest, docs_dir, out_dir):
             if lines is None:
                 report["missingDocuments"].append(f"{lesson_id}:{kind} (file not fetched)")
                 continue
-            title, article = parse_article(lines, lang)
+            title, article = parse_article(lines, lang, lesson_id)
             titles[lang] = title or titles[lang]
             blocks += article
         if blocks:

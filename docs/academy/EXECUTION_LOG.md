@@ -5,10 +5,10 @@ Updated after each batch. A phase is marked done only with its evidence.
 
 ## Resume point
 
-Read this section first. Next step: the owner merges PR #244 (code only, publishes nothing); then a fresh extraction of every level
-(the stored error report predates the current extractor), then the rest of Phase 3 for what still fails, then Phase 6 (import everything as drafts through
-MCP, after the PR is merged and deployed so the live server has the three-state model and the owner-edit protection).
-Code, tests and docs of Phases 2, 4, 5, 8 and 9 (server and app parts) are in this branch.
+Read this section first. PR #244 is merged and deployed (three states, exam engine, editor). Batch 3 imported 34 INT lessons
+as drafts. Next: merge and deploy the generic quiz/card readers (batch 4), then rerun the INT and ADV previews
+(`academy_drive_import_preview` with `prefix`, step one call at a time: parallel calls lock the database), commit what is
+importable with `ownerConfirmed=true`, then FND changes, exams and media. Nothing is published.
 
 ## Baseline from the live server (2026-12-08, before any change, read through MCP)
 
@@ -34,7 +34,7 @@ Code, tests and docs of Phases 2, 4, 5, 8 and 9 (server and app parts) are in th
 | 3 Content engine | in progress | Found: the stored error report is **stale**. A fresh `academy_drive_extract` of INT-PUR-04 reads its quiz (5 questions) and cards (3) that the report still lists as failing; only the activity blocks. Done: review-record and script problems are warnings, not errors (`ACADEMY_OPTIONAL_NOTE_PARTS`); an unreadable or missing activity no longer blocks a lesson: kept as written internally, reported, document left unmarked (`ACADEMY_DEFERRABLE_PARTS`). Tests: `academy_lesson_complete_test.php`, `academy_admin_test.php`. Left: structured parsers for the remaining activity layouts (e.g. "I01: … Key HB. E03. Correct: … Retry: …" matrix items), evidence layouts reported as "no E## entries" (re-check after a fresh extraction), exam papers with ordering/matching. ACADEMY-FINAL: its Drive folder holds only 04 Question Bank, 05 Coverage Matrix, 06 Evidence, 07 Review, 10 Tracker; there is **no exam paper (01/02) and no answer key (03)**, and the folder is not in the scanned inventory. It cannot be imported as a fixed form until the owner adds those documents (nothing is invented). |
 | 4 Exam engine | done (code) | `academy-exam-runtime.php`: typed error codes (AR/EN messages in the app), attempts pinned by a signed attempt id, idempotent grading (`academy_exam_attempts`), all types (single, multiple select, true/false, ordering, matching), keys never sent before grading, held/unkeyed questions refused with ids. App: resume an attempt (`academy_exam_drafts.dart`), structured answers, one message per error code. Tests: `academy_exam_runtime_test.php`, `academy_exams_test.php`, `academy_feed_test.php`, app `academy_data_test.dart`, `academy_assessment_test.dart`, `academy_exam_drafts_test.dart`. Live exams still held until the owner decides (Phase 5 tools) or the Drive documents change. |
 | 5 Dashboard | done (first pass) | Tabs: الدروس والنشر (no review tab), الامتحانات (new). Lesson page: technical errors, notes, Drive links, publish/unpublish/archive/restore, JSON editor (new draft). Exam page: questions, keys (owner only), held/excluded status, the owner's decision per question with reason, pass mark, key self-test. `academy-editor.php`; `academy_editor_test.php`, `academy_admin_test.php`. Not done: a structured (non-JSON) lesson editor; students/certificates sections (progress stays on the device by design, D-11). |
-| 6 Drive import | not started | After deploy: fresh scan, extract per level, bulk preview, commit as drafts with `ownerConfirmed=true`; exams with `academy_exam_import`; media. Nothing is published. |
+| 6 Drive import | in progress | Batch 3: 34 INT lessons saved as drafts (job `job-20261208-051627-c0a565c7`: 290 records created, 88 updated, 0 quarantined, nothing published). The other 50 changed INT lessons and most ADV lessons wait for the generic readers (batch 4). ADV-AQD-02/03/04 have no quiz or card document in Drive. |
 | 7 AI verification | not started | Warnings stored on each item (`warnings`), shown as notes. |
 | 8 Data protection | done (code) | Deploy snapshot; nothing deleted (archive only); an automatic import never overwrites a person's revision (quarantined conflict); exam re-import keeps the owner's form or reports a conflict; nothing auto-published (MCP has no publish tool). |
 | 9 Tests | done for the code above | All `hosting/tests/*_test.php` pass; `flutter analyze --fatal-infos` clean; full `flutter test` 810 passing. |
@@ -45,3 +45,13 @@ Code, tests and docs of Phases 2, 4, 5, 8 and 9 (server and app parts) are in th
 
 1. 2026-12-08 — lifecycle, exam engine, dashboard editor, data protection, docs. Commit `b54a76d`, draft PR #244.
 2. 2026-12-08 — extraction: optional-document notes as warnings, activities deferred instead of blocking; ACADEMY-FINAL and stale-report findings.
+3. 2026-12-08 — import: INT preview of 84 changed lessons (34 importable); the 34 committed as drafts. Found: another MCP key
+   (`mcp-key:2`) runs import jobs at the same time, which locks the database; steps retried one at a time.
+4. 2026-12-08 — extraction: generic block readers for quizzes and cards (`academy-extract-generic.php`, same in
+   `extract_docs.py`), used only when the layout readers leave a document unread, so documents that already import are
+   unchanged (parity: 136 cases). They read one-line questions (`Q01 O1 | … | prompt A …; B …. Key A.`), option lines
+   (`a: … b: …`, `A — …`), keys (`Key A`, `answer_key=A`, `المفتاح A`), labelled feedback, summary keys (checked), and cards
+   as `R01 … | front | back`, `أمام: … خلف: …` or `وجه / Front:` lines. A lesson title written beside the lesson id on the
+   first article line is read when no line has the Title style (11 INT lessons were quarantined for a missing title).
+   Option id grammar accepts a single lowercase letter (`a`), as the ADV quizzes write it (ids are never renamed).
+   Tests: `academy_extract_generic_test.php`, parity cases.

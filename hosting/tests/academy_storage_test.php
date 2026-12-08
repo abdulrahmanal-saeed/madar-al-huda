@@ -33,10 +33,10 @@ function acsQuestion(string $id = 'FND-AQD-01-Q01'): array
 foreach (['FND-AQD-01', 'INT-USL-20', 'ADV-HAD-159'] as $i => $id) {
     acs(academyIdValid('lesson', $id) === ($i < 2), "lesson id {$id}");
 }
-foreach (['FND-AQD-01-QUIZ' => 'quiz', 'FND-AQD-01-Q01' => 'question', 'FND-AQD-01-E03' => 'evidence', 'FND-HAD-EXAM' => 'track_exam', 'FND-FINAL' => 'level_final', 'ACADEMY-FINAL' => 'academy_final', 'O02' => 'option', 'T' => 'option', 'SUMMARY' => 'option', 'mean' => 'option', 'A' => 'option', 'B' => 'option', 'C' => 'option'] as $id => $type) {
+foreach (['FND-AQD-01-QUIZ' => 'quiz', 'FND-AQD-01-Q01' => 'question', 'FND-AQD-01-E03' => 'evidence', 'FND-HAD-EXAM' => 'track_exam', 'FND-FINAL' => 'level_final', 'ACADEMY-FINAL' => 'academy_final', 'O02' => 'option', 'T' => 'option', 'SUMMARY' => 'option', 'mean' => 'option', 'A' => 'option', 'B' => 'option', 'C' => 'option', 'a' => 'option'] as $id => $type) {
     acs(academyIdValid($type, $id), "{$type} {$id}");
 }
-foreach (['', 'a', '1x', 'bad id', '../x', 'a-b', str_repeat('x', 40)] as $bad) {
+foreach (['', '1x', 'bad id', '../x', 'a-b', str_repeat('x', 40)] as $bad) {
     acs(!academyIdValid('option', $bad), "option rejects '{$bad}'");
 }
 foreach (['fnd-aqd-01', 'FND-XXX-01', 'FND-AQD-1', 'FND-AQD-01-Q1', 'EXT-FINAL', ' FND-FINAL'] as $bad) {
