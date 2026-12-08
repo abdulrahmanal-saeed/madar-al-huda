@@ -2681,7 +2681,7 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
             $body = $k[3];
             if (preg_match('/^(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)$/u', $body, $fb)) {
                 [, $ga, $ge, $ba, $be] = $fb;
-            } elseif (preg_match('/^(.+?)؛\s*خطأ:\s*(.+?)\s+Correct:\s*(.+?)؛\s*incorrect:\s*(.+)$/u', $body, $fb)) {
+            } elseif (preg_match('/^(.+?)؛\s*خطأ:\s*(.+?)\s+Correct:\s*(.+?)[;؛]\s*incorrect:\s*(.+)$/u', $body, $fb)) {
                 [, $ga, $ba, $ge, $be] = $fb;
             } else {
                 $problems[] = 'invalid case feedback ' . $id; $fb = null;
