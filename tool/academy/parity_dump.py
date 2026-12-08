@@ -372,6 +372,9 @@ def cases():
     add("inconsistent ethics summary", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True, True))
     add("separated ethics category keys", "activity", "INT-ETH-07", t.separated_classification_doc())
     add("inconsistent separated category keys", "activity", "INT-ETH-07", t.separated_classification_doc(True))
+    add("Quran compact labelled cards", "cards", "INT-QUR-10", t.quran_inline_cards_doc())
+    add("Quran compact piped cards", "cards", "INT-QUR-12", t.quran_inline_cards_doc(True))
+    add("Quran reversed card evidence range", "cards", "INT-QUR-12", t.quran_inline_cards_doc(True, True))
     return out
 
 
