@@ -375,6 +375,9 @@ def cases():
     add("Quran compact labelled cards", "cards", "INT-QUR-10", t.quran_inline_cards_doc())
     add("Quran compact piped cards", "cards", "INT-QUR-12", t.quran_inline_cards_doc(True))
     add("Quran reversed card evidence range", "cards", "INT-QUR-12", t.quran_inline_cards_doc(True, True))
+    add("Quran compact quiz", "quiz", "INT-QUR-01", t.quran_compact_quiz_doc())
+    add("Quran compact quiz inconsistent key", "quiz", "INT-QUR-01", t.quran_compact_quiz_doc(True))
+    add("Quran compact quiz reversed evidence range", "quiz", "INT-QUR-01", t.quran_compact_quiz_doc(False, True))
     return out
 
 
