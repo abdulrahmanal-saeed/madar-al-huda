@@ -1138,5 +1138,46 @@ class NumberedQuizRegression(unittest.TestCase):
             self.assertTrue(x.parse_quiz([(s, t.replace("Q01 O01", "Q01 O02")) for s, t in rows], l)[2])
 
 
+def fasting_variant_docs():
+    n = "NORMAL_TEXT"
+    l = "INT-FST-06"
+    quiz = numbered_quiz_doc(l)
+    # Construct the original punctuation variant, rather than normalizing the input.
+    quiz = doc(*[(s, t.replace("المفاتيح:", "المفاتيح")) for s, t in x.doc_lines(quiz)])
+    cards = doc((n, l + "-R01 | O1 | دليل / evidence"),
+                (n, "وجه: سؤال؟"), (n, "Front: Question?"),
+                (n, "ظهر / Back: جواب / Answer"),
+                (n, "المصدر / evidence: E01"),
+                (n, "R01 بعد إقرار المقارنة. لا تفعيل قبل المراجعة."))
+    review = doc((n, "v0.1 | مسودة"),
+                 (n, "البيانات: الصيام | Fasting. level=INT؛ course_code=FST؛ order=6/10. اسم الوحدة يطابق مع المنهج قبل إدخال البيانات؛ لا معرف مخترع. وصف: وصف. Description: Description."),
+                 (n, "هدف المنهج: يميز. O1 يفرق؛ O2 يقارن؛ O3 يحدد. محاور المنهج: العذر؛ الخلاف."))
+    return quiz, cards, review
+
+
+class FastingLayoutRegression(unittest.TestCase):
+    def test_quiz_without_colon(self):
+        quiz, _, _ = fasting_variant_docs()
+        q, qs, problems = x.parse_quiz(x.doc_lines(quiz), "INT-FST-06")
+        self.assertEqual(problems, [])
+        self.assertEqual(qs[0]["answer"], "O01")
+        self.assertIn("لا تفعيل", q["sourceReview"])
+
+    def test_preserve_card_review_note(self):
+        _, cards, _ = fasting_variant_docs()
+        out, problems = x._parse_flashcards_combined_back(x.doc_lines(cards), "INT-FST-06")
+        self.assertEqual(problems, [])
+        self.assertIn("لا تفعيل", out[0]["sourceText"][-1])
+
+    def test_metadata_variants(self):
+        _, _, review = fasting_variant_docs()
+        for heading in ("المحاور", "المحاور حسب المنهج", "محاور المنهج"):
+            rows = [(s, t.replace("محاور المنهج", heading)) for s, t in x.doc_lines(review)]
+            card, problems = x._parse_draft_metadata_card(rows, "INT-FST-06")
+            self.assertEqual(problems, [])
+            self.assertEqual(card["trackOrder"], 6)
+            self.assertEqual(card["objective"]["en"], "")
+
+
 if __name__ == "__main__":
     unittest.main()

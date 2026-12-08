@@ -304,6 +304,10 @@ def cases():
     add("decision tree text choices", "activity", "INT-SAL-13", t.decision_tree_doc())
     add("numbered quiz inline key", "quiz", "INT-SAL-12", t.numbered_quiz_doc("INT-SAL-12", True))
     add("numbered quiz separated key and feedback", "quiz", "INT-SAL-13", t.numbered_quiz_doc())
+    fq, fc, fr = t.fasting_variant_docs()
+    add("fasting quiz footer without colon", "quiz", "INT-FST-06", fq)
+    add("fasting card review footer", "cards", "INT-FST-06", fc)
+    add("fasting metadata punctuation", "review", "INT-FST-06", fr)
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
