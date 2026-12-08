@@ -1250,5 +1250,40 @@ class CompactFastingRegression(unittest.TestCase):
         self.assertEqual(a["feedback"]["fullModel"]["correct"]["en"], "Model.")
 
 
+def source_prefixed_evidence_doc(invalid=False):
+    n = "NORMAL_TEXT"
+    rows = [(n, "INT-QUR-02 | Evidence"), (n, "ملاحظة أولى."),
+            (n, "E01 SRC-TEST-A/SRC-TEST-B — مصدر. «نص تجريبي». / Test explanation. https://example.org/a"),
+            (n, "E02/SRC02: نص تجريبي. / Test evidence."),
+            (n, "S01: دراسة. / Study."), (n, "Mapping: E01/E02."),
+            (n, "تحديث التحقق: ملاحظة أصلية.")]
+    if invalid:
+        rows.extend([(n, "E02/SRC03: duplicate."), (n, "E03/SRC04:")])
+    return doc(*rows)
+
+
+class SourcePrefixedEvidenceRegression(unittest.TestCase):
+    def test_explicit_ids_and_source_text(self):
+        rows = x.doc_lines(source_prefixed_evidence_doc())
+        evidence, unparsed, problems = x.parse_evidence(rows, "INT-QUR-02")
+        self.assertEqual((unparsed, problems), ([], []))
+        a, b = evidence["entries"]
+        self.assertEqual([a["id"], b["id"]], ["INT-QUR-02-E01", "INT-QUR-02-E02"])
+        self.assertEqual(a["sourceCodes"], ["SRC-TEST-A", "SRC-TEST-B"])
+        self.assertEqual(a["quotes"], ["«نص تجريبي»"])
+        self.assertEqual(a["urls"], ["https://example.org/a"])
+        self.assertEqual(a["parts"][0]["label"], "E01 SRC-TEST-A/SRC-TEST-B —")
+        self.assertEqual(b["parts"][0]["text"], ["نص تجريبي. / Test evidence."])
+        self.assertIn("Mapping: E01/E02.", evidence["notes"])
+        self.assertIn("تحديث التحقق: ملاحظة أصلية.", evidence["notes"])
+
+    def test_duplicate_and_empty_entry_are_refused(self):
+        rows = x.doc_lines(source_prefixed_evidence_doc(invalid=True))
+        evidence, _, problems = x.parse_evidence(rows, "INT-QUR-02")
+        self.assertEqual(len(evidence["entries"]), 2)
+        self.assertIn("INT-QUR-02-E02: duplicate id or missing evidence text", problems)
+        self.assertIn("INT-QUR-02-E03: duplicate id or missing evidence text", problems)
+
+
 if __name__ == "__main__":
     unittest.main()
