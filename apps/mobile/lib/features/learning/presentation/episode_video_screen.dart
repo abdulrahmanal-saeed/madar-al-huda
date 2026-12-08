@@ -9,6 +9,7 @@ import '../../../core/audio/playback_speeds.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
@@ -146,9 +147,7 @@ class _EpisodeVideoScreenState extends State<EpisodeVideoScreen> {
 
     final Widget player;
     if (_loading) {
-      player = frame(
-        const Center(child: CircularProgressIndicator(color: Colors.white)),
-      );
+      player = frame(const Center(child: MadarLoader(color: Colors.white)));
     } else if (_failed || controller == null) {
       player = frame(
         Center(

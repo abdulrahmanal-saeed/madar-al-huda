@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/localization/l10n_extension.dart';
-import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../downloads/data/download_usage.dart';
 import '../../learning/data/learning_catalog.dart';
 import '../../learning/data/learning_files.dart';
@@ -136,93 +136,158 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
     }
   }
 
+  /// The files to offer: for audio and for video, only those in the
+  /// interface language. A kind with nothing in that language falls back to
+  /// what the lesson has, so no lesson loses its only recording.
+  List<AcademyMedia> _offered(String language) {
+    final offered = <AcademyMedia>[];
+    for (final video in [false, true]) {
+      final kind = [
+        for (final m in widget.media)
+          if (!m.isSubtitle && m.isVideo == video) m,
+      ];
+      final mine = [
+        for (final m in kind)
+          if (m.language == language) m,
+      ];
+      offered.addAll(mine.isNotEmpty ? mine : kind);
+    }
+    return offered;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final language = l10n.localeName;
-    final items =
-        [
-          for (final m in widget.media)
-            if (!m.isSubtitle) m,
-        ]..sort((a, b) {
-          int rank(AcademyMedia m) =>
-              (m.language == language ? 0 : 2) + (m.isVideo ? 1 : 0);
-          return rank(a).compareTo(rank(b));
-        });
+    final theme = Theme.of(context);
+    final items = _offered(l10n.localeName);
     if (items.isEmpty) return const SizedBox.shrink();
-    final format = decimalFormat(language);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.academyMediaTitle,
-              style: Theme.of(context).textTheme.titleMedium,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: AppSpacing.xs,
+            bottom: AppSpacing.sm,
+          ),
+          child: Text(
+            l10n.academyMediaTitle,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
-            for (final item in items) ...[
-              const SizedBox(height: AppSpacing.sm),
-              _row(context, item, format.format, language),
-            ],
-          ],
+          ),
         ),
-      ),
+        for (final item in items) ...[
+          _row(context, item, l10n.localeName),
+          if (item != items.last) const SizedBox(height: AppSpacing.sm),
+        ],
+      ],
     );
   }
 
-  Widget _row(
-    BuildContext context,
-    AcademyMedia item,
-    String Function(num) number,
-    String language,
-  ) {
+  Widget _row(BuildContext context, AcademyMedia item, String language) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final media = _media(item);
     final saved = ref.watch(lessonSavedProvider(media)).asData?.value == true;
     final busy = _busy.contains(item.id);
-    final megabytes = item.bytes / (1024 * 1024);
-    final size = '${number(double.parse(megabytes.toStringAsFixed(1)))} MB';
-    return Row(
-      children: [
-        Icon(
-          item.isVideo ? Icons.videocam_outlined : Icons.headphones_outlined,
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            '${item.isVideo ? l10n.academyMediaVideo : l10n.academyMediaAudio}'
-            ' • ${academyLanguageName(l10n, item.language)} • $size'
-            '${_subtitlesFor(item) != null ? ' • ${l10n.academyMediaSubtitles}' : ''}',
+    final details = [
+      if (item.language != language) academyLanguageName(l10n, item.language),
+      if (_subtitlesFor(item) != null) l10n.academyMediaSubtitles,
+      if (saved) l10n.academyMediaSaved,
+    ];
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: busy ? null : () => _play(item),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.sm,
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.sm,
           ),
-        ),
-        IconButton(
-          key: AcademyMediaPanel.playKey(item.id),
-          tooltip: l10n.academyMediaPlay,
-          onPressed: busy ? null : () => _play(item),
-          icon: const Icon(Icons.play_arrow),
-        ),
-        busy
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : IconButton(
-                key: saved
-                    ? AcademyMediaPanel.removeKey(item.id)
-                    : AcademyMediaPanel.saveKey(item.id),
-                tooltip: saved
-                    ? l10n.academyMediaRemove
-                    : l10n.academyMediaSave,
-                onPressed: () => _save(item, saved: saved),
+          child: Row(
+            children: [
+              IconButton.filled(
+                key: AcademyMediaPanel.playKey(item.id),
+                tooltip: l10n.academyMediaPlay,
+                onPressed: busy ? null : () => _play(item),
+                iconSize: 28,
+                style: IconButton.styleFrom(fixedSize: const Size.square(52)),
                 icon: Icon(
-                  saved
-                      ? Icons.delete_outline
-                      : Icons.download_for_offline_outlined,
+                  item.isVideo
+                      ? Icons.smart_display_rounded
+                      : Icons.play_arrow_rounded,
                 ),
               ),
-      ],
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          item.isVideo
+                              ? Icons.videocam_rounded
+                              : Icons.headphones_rounded,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Flexible(
+                          child: Text(
+                            item.isVideo
+                                ? l10n.academyMediaVideo
+                                : l10n.academyMediaAudio,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (details.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        details.join(' · '),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (busy)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.sm),
+                  child: MadarLoader(size: 28),
+                )
+              else
+                IconButton(
+                  key: saved
+                      ? AcademyMediaPanel.removeKey(item.id)
+                      : AcademyMediaPanel.saveKey(item.id),
+                  tooltip: saved
+                      ? l10n.academyMediaRemove
+                      : l10n.academyMediaSave,
+                  onPressed: () => _save(item, saved: saved),
+                  icon: Icon(
+                    saved
+                        ? Icons.download_done_rounded
+                        : Icons.download_rounded,
+                    color: saved ? scheme.primary : null,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

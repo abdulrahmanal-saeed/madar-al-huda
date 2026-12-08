@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
@@ -90,6 +91,11 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
         takenAt: DateTime.now(),
       ),
     );
+    // The quiz is how a lesson is completed: passing it (or taking a
+    // practice-only quiz, which has no pass mark) completes the lesson.
+    if (result.passed != false) {
+      await store.completeLesson(lesson.id, revision: lesson.revision);
+    }
     ref.read(academyProgressVersionProvider.notifier).bump();
   }
 
@@ -102,7 +108,7 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
     if (catalog == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: MadarLoader()),
       );
     }
     if (lesson == null || quiz == null || quiz.questions.isEmpty) {

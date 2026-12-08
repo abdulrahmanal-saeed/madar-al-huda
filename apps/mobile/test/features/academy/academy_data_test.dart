@@ -351,8 +351,10 @@ void main() {
         AcademyExamFailure.offline,
       );
       expect(
+        // A refused start is "not available", never "changed during the
+        // attempt": nothing was under way yet.
         await failure(MockClient((_) async => http.Response('{}', 409))),
-        AcademyExamFailure.rejected,
+        AcademyExamFailure.unavailable,
       );
       expect(
         await failure(MockClient((_) async => http.Response('{}', 429))),

@@ -9,6 +9,7 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/learning_catalog.dart';
@@ -87,7 +88,7 @@ class ProphetStoriesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.sectionStoriesTitle)),
       body: stories.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: MadarLoader()),
         error: (_, _) => Center(child: Text(l10n.learningMediaUnavailable)),
         data: (series) {
           final episodes = series.fold<int>(

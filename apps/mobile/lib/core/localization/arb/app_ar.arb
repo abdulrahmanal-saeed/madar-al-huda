@@ -988,5 +988,16 @@
   "searchFilterQuran": "القرآن",
   "academyAccountPromptTitle": "تقدّمك محفوظ على هذا الجهاز",
   "academyAccountPromptBody": "دروسك ونتائج اختباراتك وشهاداتك تُحفظ على هذا الجهاز فقط ولا تُرفع إلى أي خادم، فقد تفقدها إذا حذفت التطبيق أو غيّرت هاتفك. حفظ التقدّم في الحساب غير متاح بعد؛ يمكنك تسجيل الدخول بحساب Google الآن ليكون حسابك جاهزًا عند إتاحته.",
-  "academyAccountPromptLater": "ليس الآن"
+  "academyAccountPromptLater": "ليس الآن",
+  "academyTrackExamName": "اختبار مسار {track}",
+  "academyLevelFinalName": "الاختبار النهائي: {level}",
+  "academyFinalName": "الاختبار النهائي للأكاديمية",
+  "academyExamGenericName": "الاختبار",
+  "academyQuizCompletesLesson": "اجتزه ويكتمل الدرس تلقائيًا",
+  "academyRetakeQuiz": "إعادة اختبار الدرس",
+  "academyLessonDoneNote": "أحسنت، أنهيت هذا الدرس",
+  "academyMarkCompleteHint": "بعد أن تقرأ الدرس وتستمع إليه",
+  "academyStartExamHint": "يحتاج إلى اتصال بالإنترنت",
+  "loadingLabel": "جارٍ التحميل",
+  "academyMediaSaved": "محفوظ على الجهاز"
 }

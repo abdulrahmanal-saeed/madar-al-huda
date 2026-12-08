@@ -200,11 +200,8 @@ void main() {
         await store.savePosition('FND-AQD-02', revision: 1, position: 0.1);
       });
       await open(tester, location: '/academy/track/FND/AQD');
-      expect(
-        find.text('FND-AQD-01 • Updated since you read it'),
-        findsOneWidget,
-      );
-      expect(find.text('FND-AQD-02'), findsOneWidget);
+      expect(find.text('Updated since you read it'), findsOneWidget);
+      expect(find.textContaining('FND-AQD'), findsNothing);
       await tester.tap(find.text('First lesson'));
       await tester.pumpAndSettle();
       expect(find.text('Updated since you read it'), findsOneWidget);

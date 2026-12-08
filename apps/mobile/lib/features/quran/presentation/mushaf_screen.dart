@@ -17,6 +17,7 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../worship/data/daily_reading_plan.dart';
 import '../application/reading_preferences.dart';
@@ -54,7 +55,7 @@ class MushafScreen extends ConsumerWidget {
       ),
       loading: () => Scaffold(
         appBar: AppBar(title: Text(l10n.navQuran)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: MadarLoader()),
       ),
       error: (_, _) => Scaffold(
         appBar: AppBar(title: Text(l10n.navQuran)),
@@ -471,6 +472,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             configured: selection.configured,
           ),
           chapterCount: widget.edition.surahs[verse.surah - 1].verses.length,
+          language: Localizations.localeOf(context).languageCode,
         ),
       ),
     );
@@ -905,6 +907,7 @@ class _TafsirSheet extends ConsumerStatefulWidget {
     required this.reciters,
     required this.resources,
     required this.chapterCount,
+    required this.language,
   });
   final MushafEdition edition;
   final AyahRef verse;
@@ -914,6 +917,9 @@ class _TafsirSheet extends ConsumerStatefulWidget {
   final List<ChapterReciter> reciters;
   final List<QuranResource> resources;
   final int chapterCount;
+
+  /// The interface language, which decides what opens first.
+  final String language;
 
   @override
   ConsumerState<_TafsirSheet> createState() => _TafsirSheetState();
@@ -927,8 +933,13 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
   @override
   void initState() {
     super.initState();
-    final source = widget.resources.firstOrNull;
+    // Open a tafsir in the interface language when one is offered. In
+    // English with only Arabic tafsir, open the verified English meaning
+    // instead; the Arabic tafsir stays one tap away.
+    final own = tafsirInLanguage(widget.resources, widget.language);
+    final source = own ?? widget.resources.firstOrNull;
     if (source != null) _load(source);
+    _showMeaning = widget.language == 'en' && own == null;
   }
 
   void _load(QuranResource resource) {
@@ -1145,4 +1156,17 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
       ),
     );
   }
+}
+
+/// The first tafsir written in [languageCode] (`ar` or `en`), if any.
+/// Resources name their language in full ("arabic", "english").
+QuranResource? tafsirInLanguage(
+  List<QuranResource> resources,
+  String languageCode,
+) {
+  final name = languageCode == 'ar' ? 'arabic' : 'english';
+  for (final resource in resources) {
+    if (resource.language?.toLowerCase() == name) return resource;
+  }
+  return null;
 }

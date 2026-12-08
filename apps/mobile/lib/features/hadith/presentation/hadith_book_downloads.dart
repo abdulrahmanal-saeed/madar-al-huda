@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_content_store.dart';
 import '../data/packages/hadith_package.dart';
@@ -159,7 +160,7 @@ class HadithBookDownloads extends ConsumerWidget {
         if (manifest.isLoading)
           const Padding(
             padding: EdgeInsets.all(AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: MadarLoader()),
           )
         else if (manifest.hasError)
           Padding(

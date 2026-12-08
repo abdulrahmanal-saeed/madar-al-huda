@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
 import '../data/academy_overview.dart';
@@ -104,7 +105,7 @@ class AcademyProgressScreen extends ConsumerWidget {
       body: SafeArea(
         top: false,
         child: overview.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: MadarLoader()),
           error: (_, _) => Center(child: Text(l10n.academyCouldNotLoad)),
           data: (data) => SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),

@@ -72,7 +72,21 @@ $db->exec("UPDATE academy_items SET published_revision = revision WHERE id = '{$
 foreach (academyFeedSections($db) as [$path, $data]) {
     if ($path === ['exams']) aex(isset($data[$E]) && !str_contains(json_encode($data), 'Correct') && !isset($data[$E]['sourceDocuments']), 'exam feed has no keys or sources');
 }
-try { academyExamBuild($db, $E); aex(false, 'fixed form built from the pool'); } catch (RuntimeException $e) { aex(str_contains($e->getMessage(), 'fixed form'), 'fixed form refused'); }
+// A fixed form is served as written (its questions, in order, no keys) and graded against the stored key.
+$att = academyExamBuild($db, $E);
+aex(array_column($att['questions'], 'id') === ["{$E}-Q001", "{$E}-Q002", "{$E}-Q003"] && $att['questionCount'] === 3 && $att['passMark'] === 2, 'fixed form served as written');
+aex($att['questions'][0]['revision'] === 1 && $att['questions'][0]['prompt'] === ['ar' => 'سؤال 1؟', 'en' => 'Question 1?'], 'bilingual prompt at the form revision');
+aex(!str_contains(json_encode($att), '"answer"') && !str_contains(json_encode($att), 'Because') && !str_contains(json_encode($att), 'lessonId'), 'the attempt carries no key, feedback or lesson link');
+$answers = static fn(array $given, int $rev = 1): array => array_map(static fn(string $id, ?string $a): array => ['id' => $id, 'revision' => $rev, 'answer' => $a],
+    array_keys($given), array_values($given));
+$g = academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', "{$E}-Q003" => 'a']));
+aex($g['score'] === 2 && $g['total'] === 3 && $g['passed'] === true && $g['breakdown']['level']['ADV']['correct'] === 2, 'graded against the key ' . json_encode($g['breakdown']));
+aex($g['review'][2]['correct'] === false && $g['review'][2]['answer'] === 'b' && $g['review'][2]['feedback'] === ['ar' => 'راجع.', 'en' => 'Review.'], 'wrong choice gets the written note');
+aex($g['review'][0]['feedback'] === ['ar' => 'شرح.', 'en' => 'Because.'], 'right choice gets the explanation');
+aex(academyExamGrade($db, $E, $answers(["{$E}-Q001" => null, "{$E}-Q002" => 'a', "{$E}-Q003" => 'a']))['passed'] === false, 'a failing attempt fails');
+try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b'])); aex(false, 'partial attempt graded'); } catch (InvalidArgumentException $e) { aex(true, ''); }
+try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', 'ADV-AQD-01-Q01' => 'b'])); aex(false, 'foreign question graded'); } catch (InvalidArgumentException $e) { aex(true, ''); }
+try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', "{$E}-Q003" => 'b'], 2)); aex(false, 'other revision graded'); } catch (RuntimeException $e) { aex(str_contains($e->getMessage(), 'changed'), 'a stale revision is refused'); }
 $db->exec("UPDATE academy_items SET published_revision = NULL WHERE id = '{$E}'");
 
 // Append-only.
@@ -246,4 +260,9 @@ $kk = [[$n, "{$eid}-Q01 | ADV-PUR-01 | O1"], [$n, 'المفتاح المقترح
 [$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
 aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'b' && $ff['questions'][0]['prompt']['ar'] === 'سؤال؟', 'proposed key and lesson header ' . json_encode($ee));
 aex(academyExamBi('375 U / 375 U') === ['ar' => '375 U', 'en' => '375 U'], 'hypothetical unit preserved');
+// A form with an item held for review is neither served nor scored.
+$heldQ = [['id' => "{$E}-Q001", 'held' => true, 'prompt' => ['ar' => 'س', 'en' => 'Q'], 'options' => [['id' => 'a', 'text' => ['ar' => 'أ', 'en' => 'A']]]]];
+$db->prepare('INSERT INTO academy_exam_forms(exam_id, revision, content_sha256, question_count, pass_mark, pass_total, questions, keys, sources, actor, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    ->execute(['HELD-TEST', 1, 'x', 1, 1, 1, json_encode($heldQ), json_encode(["{$E}-Q001" => ['answer' => 'a']]), '{}', 'test', time()]);
+try { academyExamFixedForm($db, 'HELD-TEST', 1); aex(false, 'held form served'); } catch (RuntimeException $e) { aex(str_contains($e->getMessage(), 'held'), 'held form refused'); }
 echo "Academy exam tests passed\n";

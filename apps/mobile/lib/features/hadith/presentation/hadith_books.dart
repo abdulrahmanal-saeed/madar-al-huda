@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../data/hadith_app_data.dart';
@@ -183,7 +184,7 @@ class HadithBooksTab extends ConsumerWidget {
                   if (library.isLoading && books.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(AppSpacing.xl),
-                      child: Center(child: CircularProgressIndicator()),
+                      child: Center(child: MadarLoader()),
                     ),
                   if (library.hasError)
                     Padding(
@@ -520,7 +521,7 @@ class HadithBookScreen extends ConsumerWidget {
         ],
       ),
       body: book.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: MadarLoader()),
         error: (_, _) => Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -748,9 +749,8 @@ class _HadithEntrySliver extends ConsumerWidget {
     final entries = ref.watch(provider);
     return SliverResponsiveContent(
       sliver: entries.when(
-        loading: () => const SliverToBoxAdapter(
-          child: Center(child: CircularProgressIndicator()),
-        ),
+        loading: () =>
+            const SliverToBoxAdapter(child: Center(child: MadarLoader())),
         error: (_, _) => SliverToBoxAdapter(
           child: Column(
             children: [

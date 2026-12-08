@@ -178,6 +178,8 @@ void main() {
       tester,
     ) async {
       await open(tester, '/academy/lesson/FND-AQD-01');
+      // A lesson with a quiz is completed by the quiz, not by hand.
+      expect(find.byKey(AcademyLessonScreen.completeKey), findsNothing);
       await tester.ensureVisible(find.byKey(AcademyLessonScreen.quizKey));
       await tester.tap(find.byKey(AcademyLessonScreen.quizKey));
       await tester.pumpAndSettle();
@@ -203,6 +205,12 @@ void main() {
       expect(saved.single.assessmentRevision, 4);
       expect(saved.single.answers['FND-AQD-01-Q01']!.answer, 'O01');
       expect(saved.single.answers['FND-AQD-01-Q02']!.answer, isNull);
+      // Passing the quiz completes the lesson; no separate button is needed.
+      final progress = await tester.runAsync(
+        () => store.lessonProgress('FND-AQD-01'),
+      );
+      expect(progress!.status, AcademyLessonStatus.completed);
+      expect(progress.revision, 4);
 
       await tester.ensureVisible(find.byKey(AcademyQuizScreen.retryKey));
       await tester.tap(find.byKey(AcademyQuizScreen.retryKey));
@@ -296,7 +304,8 @@ void main() {
 
     testWidgets('level page lists its exams', (tester) async {
       await open(tester, '/academy/level/FND');
-      expect(find.textContaining('FND-AQD-EXAM'), findsOneWidget);
+      expect(find.text('Take the Creed exam'), findsOneWidget);
+      expect(find.textContaining('FND-AQD-EXAM'), findsNothing);
     });
   });
 }

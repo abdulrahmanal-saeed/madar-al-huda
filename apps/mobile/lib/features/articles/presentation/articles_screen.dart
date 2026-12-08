@@ -9,6 +9,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/text/reading_markdown.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -31,7 +32,7 @@ class ArticlesScreen extends ConsumerWidget {
     if (catalog == null && result.isLoading) {
       return Scaffold(
         appBar: AppBar(title: Text(AppSection.articles.title(context.l10n))),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: MadarLoader()),
       );
     }
     if (catalog == null) {

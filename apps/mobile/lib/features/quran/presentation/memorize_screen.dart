@@ -9,6 +9,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../application/memorization.dart';
 import '../data/mushaf_edition.dart';
 
@@ -36,7 +37,7 @@ class _MemorizeScreenState extends ConsumerState<MemorizeScreen> {
     if (edition == null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.memorizeTitle)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: MadarLoader()),
       );
     }
     final total = edition.verses.length;

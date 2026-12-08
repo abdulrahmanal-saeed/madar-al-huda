@@ -22,6 +22,7 @@ Code: `hosting/admin/academy-feed.php`, routed in `hosting/admin/index.php`. Not
 ## Exams
 
 - Pool: published questions of published lessons, eligible for `course_exam` (track exam, same level and track) or `final_exam` (level final: same level; academy final: all levels).
+- A blueprint with `fixedForm` (an exam imported from the owner's document) is served as that stored form, in its written order, every question pinned to the form revision, with no key. It is graded on the server against the form's keys (`academyExamGradeFixedForm`): the attempt must hold exactly the form's questions at the form revision (a different revision is a 409 «changed during the attempt»). A form with any question held for review, or an unkeyed question, is refused (409) and the app says the exam is not available.
 - A blueprint may carry `distribution` rules (`level` and/or `track` plus `count`, summing to `questionCount`). If the pool cannot fill a rule the exam is refused (409), never built partially.
 - Scoring: one point per correct answer, zero for wrong or unanswered, no negative marking, no rounding; `passed = score >= passMark`.
 - An attempt must contain exactly `questionCount` distinct pool questions, each pinned to a revision that was published. Corrections therefore never regrade an attempt the learner already saw.

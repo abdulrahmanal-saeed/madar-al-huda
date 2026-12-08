@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../theme/brand_palette.dart';
+import 'madar_loader.dart';
 import 'orbit_motif.dart';
 
 /// Which accent a badge or card uses: [warm] is the theme's primary (the
@@ -355,6 +356,116 @@ class MadarToolTile extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A prominent call to action: a filled, rounded card with an icon badge,
+/// a title, an optional subtitle and a forward arrow. With [done] it turns
+/// into a calm "finished" card (check badge, no arrow) that may still be
+/// tapped when [onTap] is given.
+class MadarActionCard extends StatelessWidget {
+  const MadarActionCard({
+    required this.icon,
+    required this.title,
+    super.key,
+    this.subtitle,
+    this.onTap,
+    this.done = false,
+    this.busy = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+  final bool done;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final enabled = onTap != null && !busy;
+    final background = done
+        ? scheme.secondaryContainer
+        : enabled
+        ? scheme.primary
+        : scheme.onSurface.withValues(alpha: .12);
+    final ink = done
+        ? scheme.onSecondaryContainer
+        : enabled
+        ? scheme.onPrimary
+        : scheme.onSurface.withValues(alpha: .5);
+    return Semantics(
+      button: onTap != null,
+      enabled: enabled,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.md,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: ink.withValues(alpha: .16),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  alignment: Alignment.center,
+                  child: busy
+                      ? SizedBox.square(
+                          dimension: 22,
+                          child: MadarLoader(color: ink),
+                        )
+                      : Icon(
+                          done ? Icons.check_rounded : icon,
+                          color: ink,
+                          size: 26,
+                        ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: ink.withValues(alpha: .85),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (!done && onTap != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  Icon(Icons.arrow_forward_rounded, color: ink),
+                ],
+              ],
+            ),
           ),
         ),
       ),

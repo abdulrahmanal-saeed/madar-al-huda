@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
 import '../data/academy_exam_service.dart';
@@ -181,10 +182,13 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
             ),
           ],
           const SizedBox(height: AppSpacing.lg),
-          FilledButton(
+          MadarActionCard(
             key: AcademyExamScreen.startKey,
-            onPressed: _busy ? null : () => unawaited(_start()),
-            child: Text(l10n.academyStartExam),
+            icon: Icons.play_arrow_rounded,
+            title: l10n.academyStartExam,
+            subtitle: l10n.academyStartExamHint,
+            busy: _busy,
+            onTap: () => unawaited(_start()),
           ),
         ],
       );
@@ -259,7 +263,7 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.examId)),
+      appBar: AppBar(title: Text(academyExamTitle(l10n, widget.examId))),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(

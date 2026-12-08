@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../feedback/feedback_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../fiqh/presentation/fiqh_screen.dart';
@@ -185,7 +186,7 @@ class _HadithRecordReaderState extends ConsumerState<HadithRecordReaderScreen> {
                     return Center(
                       child: snapshot.connectionState == ConnectionState.done
                           ? Text(l10n.hadithUnavailable)
-                          : const CircularProgressIndicator(),
+                          : const MadarLoader(),
                     );
                   }
                   return HadithRecordView(
@@ -302,7 +303,7 @@ class HadithRecordView extends ConsumerWidget {
     return ref
         .watch(hadithRecordProvider(stableId))
         .when(
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const Center(child: MadarLoader()),
           error: (_, _) => Center(child: Text(l10n.hadithRecordUnavailable)),
           data: (record) => record == null
               ? Center(

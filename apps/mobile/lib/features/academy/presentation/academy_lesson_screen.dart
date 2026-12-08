@@ -8,6 +8,8 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
@@ -195,7 +197,7 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
     if (catalog == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: MadarLoader()),
       );
     }
     if (lesson == null) {
@@ -226,6 +228,7 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
     }
     if (progress != null) _restore(mine?.position ?? 0);
     final done = mine?.status == AcademyLessonStatus.completed;
+    final hasQuiz = lesson.quiz != null && lesson.quiz!.questions.isNotEmpty;
     final blocks = lessonBlocks(lesson.body, l10n.localeName);
     final ids = catalog.levels[lesson.level]?[lesson.track] ?? const [];
     final index = ids.indexOf(lesson.id);
@@ -389,43 +392,42 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                         child: AcademyLinksPanel(links: lesson.links),
                       ),
                     const SizedBox(height: AppSpacing.lg),
-                    Card(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            FilledButton.icon(
-                              key: AcademyLessonScreen.completeKey,
-                              onPressed: done || store == null
-                                  ? null
-                                  : _complete,
-                              icon: Icon(
-                                done ? Icons.check_circle : Icons.check,
-                              ),
-                              label: Text(
-                                done
-                                    ? l10n.academyLessonCompleted
-                                    : l10n.academyMarkComplete,
-                              ),
-                            ),
-                            if (lesson.quiz != null &&
-                                lesson.quiz!.questions.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              OutlinedButton.icon(
-                                key: AcademyLessonScreen.quizKey,
-                                onPressed: () => context.push(
-                                  AppRoutes.academyQuiz(lesson.id),
-                                ),
-                                icon: const Icon(Icons.quiz_outlined),
-                                label: Text(l10n.academyTakeQuiz),
-                              ),
-                            ],
-                          ],
-                        ),
+                    if (hasQuiz && !done)
+                      MadarActionCard(
+                        key: AcademyLessonScreen.quizKey,
+                        icon: Icons.quiz_rounded,
+                        title: l10n.academyTakeQuiz,
+                        subtitle: l10n.academyQuizCompletesLesson,
+                        onTap: () =>
+                            context.push(AppRoutes.academyQuiz(lesson.id)),
+                      )
+                    else if (done) ...[
+                      MadarActionCard(
+                        key: AcademyLessonScreen.completeKey,
+                        icon: Icons.check_rounded,
+                        title: l10n.academyLessonCompleted,
+                        subtitle: l10n.academyLessonDoneNote,
+                        done: true,
                       ),
-                    ),
+                      if (hasQuiz)
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton.icon(
+                            key: AcademyLessonScreen.quizKey,
+                            onPressed: () =>
+                                context.push(AppRoutes.academyQuiz(lesson.id)),
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(l10n.academyRetakeQuiz),
+                          ),
+                        ),
+                    ] else
+                      MadarActionCard(
+                        key: AcademyLessonScreen.completeKey,
+                        icon: Icons.task_alt_rounded,
+                        title: l10n.academyMarkComplete,
+                        subtitle: l10n.academyMarkCompleteHint,
+                        onTap: store == null ? null : _complete,
+                      ),
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [

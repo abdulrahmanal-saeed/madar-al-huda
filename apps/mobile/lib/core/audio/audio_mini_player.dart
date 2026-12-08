@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../localization/l10n_extension.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/madar_loader.dart';
 import '../widgets/madar_surfaces.dart';
 import 'audio_full_player.dart';
 import 'audio_playback.dart';
@@ -164,10 +165,7 @@ class AudioMiniPlayer extends ConsumerWidget {
                           icon: busy
                               ? SizedBox.square(
                                   dimension: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: colors.onPrimary,
-                                  ),
+                                  child: MadarLoader(color: colors.onPrimary),
                                 )
                               : Icon(
                                   playing

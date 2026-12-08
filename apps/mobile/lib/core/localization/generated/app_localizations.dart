@@ -5965,6 +5965,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not now'**
   String get academyAccountPromptLater;
+
+  /// Name of a track exam shown to learners instead of its internal id.
+  ///
+  /// In en, this message translates to:
+  /// **'{track} track exam'**
+  String academyTrackExamName(String track);
+
+  /// Name of a level's final exam.
+  ///
+  /// In en, this message translates to:
+  /// **'{level}: final exam'**
+  String academyLevelFinalName(String level);
+
+  /// Name of the Academy's final exam.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy final exam'**
+  String get academyFinalName;
+
+  /// Name of an exam with no known kind.
+  ///
+  /// In en, this message translates to:
+  /// **'Exam'**
+  String get academyExamGenericName;
+
+  /// Under the lesson quiz button: passing the quiz completes the lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass it and the lesson is completed'**
+  String get academyQuizCompletesLesson;
+
+  /// Button on a completed lesson to take its quiz again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake the lesson quiz'**
+  String get academyRetakeQuiz;
+
+  /// Subtitle of the finished-lesson card.
+  ///
+  /// In en, this message translates to:
+  /// **'Well done, you finished this lesson'**
+  String get academyLessonDoneNote;
+
+  /// Subtitle of the mark-complete button on a lesson without a quiz.
+  ///
+  /// In en, this message translates to:
+  /// **'Once you have read and listened'**
+  String get academyMarkCompleteHint;
+
+  /// Subtitle of the start-exam button.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs an internet connection'**
+  String get academyStartExamHint;
+
+  /// Screen-reader label of the app's loading indicator.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get loadingLabel;
+
+  /// Shown on a lesson audio or video that is saved on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device'**
+  String get academyMediaSaved;
 }
 
 class _AppLocalizationsDelegate

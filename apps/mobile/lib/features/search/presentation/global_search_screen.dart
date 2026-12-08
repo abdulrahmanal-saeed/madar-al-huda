@@ -12,6 +12,7 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
 import '../../hadith/data/hadeeth_enc.dart';
@@ -503,7 +504,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         ],
       ),
       body: index == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: MadarLoader())
           : _query.trim().isEmpty
           ? _Suggestions(
               onPick: (text) {

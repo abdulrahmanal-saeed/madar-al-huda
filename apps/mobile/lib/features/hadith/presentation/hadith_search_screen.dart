@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../domain/hadith_highlight.dart';
@@ -164,7 +165,7 @@ class _HadithSearchState extends ConsumerState<HadithSearchScreen> {
               result.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(AppSpacing.xl),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: MadarLoader()),
                 ),
                 error: (_, _) => Text(l10n.hadithUnavailable),
                 data: (page) {

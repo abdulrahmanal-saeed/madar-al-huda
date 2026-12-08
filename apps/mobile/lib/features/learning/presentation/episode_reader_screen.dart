@@ -6,6 +6,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/text/reading_markdown.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
@@ -141,7 +142,7 @@ class _EpisodeReaderScreenState extends ConsumerState<EpisodeReaderScreen> {
                     ),
                   AsyncLoading() => const Padding(
                     padding: EdgeInsets.all(AppSpacing.xl),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: MadarLoader()),
                   ),
                   _ => Text(
                     arabic
