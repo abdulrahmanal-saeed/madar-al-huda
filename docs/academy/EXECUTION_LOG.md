@@ -181,3 +181,9 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - Tests (synthetic): WAL database with rows only in the WAL and a concurrent reader, restore drill in an isolated
   folder (integrity_check, every row, byte-identical, writable, back to WAL), both methods, fallback, broken file,
   lock held by another process, stale partials, diagnostics returning no content.
+- PR #251 merged. Its deploy stopped on the server at the deploy's own pre-deploy snapshot (`php -r … VACUUM INTO`,
+  exit 255, before any file was replaced, so production kept the previous code): the same copy that fails for the
+  import fails over SSH too, which rules out a web-server-only cause. The deploy keeps a full database copy in
+  `backups/admin-ci.*` on every run and never removed one. Follow-up: the deploy prints a storage report (df, inodes,
+  quota, file-size limit, database/WAL/SHM sizes, folder sizes, snapshot count), keeps the newest three deploy
+  snapshots and prints the SQLite error if the copy still fails.
