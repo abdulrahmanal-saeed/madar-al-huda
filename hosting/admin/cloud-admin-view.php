@@ -21,7 +21,7 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
   <h2>إدارة التخزين والنسخ الاحتياطية</h2>
   <p class="muted">يرفع النظام نسخًا مشفّرة إلى حساب Google Drive الشخصي (OAuth منفصل عن Service Account القديم). لا يتم حذف أي ملف محلي تلقائيًا.</p>
   <div class="grid cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
-    <div class="card"><strong>الحالة</strong><div><?= $ov['connected'] ? '✅ متصل' : 'لاT_✅ متصل' ?></div><div class="muted"><?= $e($ov['account_email'] ?: '?') ?></div></div>
+    <div class="card"><strong>الحالة</strong><div><?= $ov['connected'] ? '✅ متصل' : '⚠️ غير متصل' ?></div><div class="muted"><?= $e($ov['account_email'] ?: '?') ?></div></div>
     <div class="card"><strong>الاستخدام المحلي (تقديري)</strong><div><?= $e($fmtBytes($usedLocal)) ?> / <?= $e($fmtBytes($quota)) ?> (<?= $e($pct) ?>%)</div><div class="muted">المستوى: <?= $e($level) ?></div></div>
     <div class="card"><strong>النسخ المُتحقق منها سحابيًا</strong><div><?= $e((int)($ov['manifests']['verified'] ?? 0)) ?></div><div class="muted"><?= $e($fmtBytes((int)$ov['verified_bytes'])) ?></div></div>
     <div class="card"><strong>مهام معلقة/فاشلة</strong><div>queued: <?= $e((int)($ov['jobs']['queued'] ?? 0)) ?> ? retry: <?= $e((int)($ov['jobs']['retry'] ?? 0)) ?> ? failed: <?= $e((int)($ov['jobs']['failed'] ?? 0)) ?></div></div>
@@ -37,12 +37,12 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
     <label>Redirect URI <input type="text" name="redirect_uri" value="<?= $e((string)($cloudConfig['redirect_uri'] ?? 'https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback')) ?>" class="input"></label>
     <label>حصة التخزين (GB) <input type="number" step="1" min="1" name="quota_gb" value="<?= $e((string)round($quota/1073741824)) ?>" class="input"></label>
     <label>اسم مجلد Drive الجذر <input type="text" name="folder_root" value="<?= $e((string)($ov['folder_root'] ?? 'Madar Al Huda Cloud Storage')) ?>" class="input"></label>
-    <button class="button" type="submit">SAVE_إعدادات الاتصال (Google Drive الشخصي)</button>
+    <button class="button" type="submit">حفظ الإعدادات</button>
   </form>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
     <form method="post"><?php controls('cloud_connect'); ?><button class="button primary" type="submit">ربط Google Drive</button></form>
     <form method="post"><?php controls('cloud_test'); ?><button class="button" type="submit">اختبار الاتصال</button></form>
-    <form method="post"><?php controls('cloud_disconnect'); ?><button class="button danger" type="submit" data-confirm="DISربط Google Drive_CONFIRM">DISربط Google Drive</button></form>
+    <form method="post"><?php controls('cloud_disconnect'); ?><button class="button danger" type="submit" data-confirm="فصل الحساب؟ لن تُحذف النسخ الموجودة على Drive.">فصل الحساب</button></form>
   </div>
   <p class="muted" style="margin-top:8px;">بصمة مفتاح التشفير: <code><?= $e($ov['fingerprint'] ?: 'لم يُنشأ بعد') ?></code> ? نسخة استعادة بعبارة مرور: <?= $ov['has_wrap'] ? '✅ محفوظة' : '⚠️ غير محفوظة' ?></p>
   <form method="post" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
@@ -77,7 +77,7 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
   <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>النوع</th><th>الحالة</th><th>محاولات</th><th>آخر خطأ</th><th>تحديث</th></tr></thead><tbody>
   <?php foreach ($cloudJobs as $j): ?>
     <tr><td><code><?= $e($j['id']) ?></code></td><td><?= $e($j['kind']) ?></td><td><?= $e($j['status']) ?></td><td><?= $e((int)$j['attempts']) ?>/<?= $e((int)$j['max_attempts']) ?></td><td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="<?= $e($j['last_error']) ?>"><?= $e($j['last_error']) ?></td><td><?= $e(date('Y-m-d H:i', (int)$j['updated_at'])) ?></td></tr>
-  <?php endforeach; if (empty($cloudJobs)): ?><tr><td colspan="6" class="muted">لا_JOBS</td></tr><?php endif; ?>
+  <?php endforeach; if (empty($cloudJobs)): ?><tr><td colspan="6" class="muted">لا توجد مهام بعد.</td></tr><?php endif; ?>
   </tbody></table></div>
 </section>
 
@@ -94,6 +94,6 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
       <td><code><?= $e($m['drive_file_id'] ?: '?') ?></code></td>
       <td><?= $e(date('Y-m-d H:i', (int)$m['updated_at'])) ?></td>
     </tr>
-  <?php endforeach; if (empty($cloudManifests)): ?><tr><td colspan="7" class="muted">لا_MANIFEST</td></tr><?php endif; ?>
+  <?php endforeach; if (empty($cloudManifests)): ?><tr><td colspan="7" class="muted">لا يوجد Manifest بعد.</td></tr><?php endif; ?>
   </tbody></table></div>
 </section>
