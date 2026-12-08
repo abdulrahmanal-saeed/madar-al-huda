@@ -2137,7 +2137,8 @@ function axProseCategoryActivity(array $lines, string $lessonId): ?array
     $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
     $header = $source[0] ?? '';
     if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $header, $h)) return null;
-    if (!array_filter($source, static fn(string $t): bool => preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):/u', $t) === 1)) return null;
+    $inlineBank = '/^(تعليمات:.*?)\s+الفئات:\s*(F\d{2}\s+.+)$/u';
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):/u', $t) === 1 || preg_match($inlineBank, $t) === 1)) return null;
     if (!array_filter($source, static fn(string $t): bool => preg_match('/^I\d{2}\s+.+\s+key\s+F\d{2}\./u', $t) === 1)) return null;
     $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
     $cats = $items = $key = $feedback = $ev = $problems = $unparsed = $pre = [];
@@ -2149,6 +2150,12 @@ function axProseCategoryActivity(array $lines, string $lessonId): ?array
         else $cats[$m[1]] = $bi;
     };
     foreach (array_slice($source, 1) as $t) {
+        if (preg_match($inlineBank, $t, $inline)) {
+            if ($items !== [] || $cats !== []) $problems[] = 'duplicate or late category bank';
+            $pre[] = axStrip($inline[1]);
+            foreach (preg_split('/\s*[؛;]\s*(?=F\d{2}\s)/u', $inline[2]) as $row) $add($row);
+            continue;
+        }
         if (preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):\s*(.*)$/u', $t, $m)) {
             if ($items !== [] || $cats !== []) $problems[] = 'duplicate or late category bank';
             $bank = $m[1];
@@ -2181,7 +2188,7 @@ function axProseCategoryActivity(array $lines, string $lessonId): ?array
                 'incorrect' => ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])]];
             continue;
         }
-        if (preg_match('/^(?:المفتاح|مفتاح)\s+(F\d{2}(?:\/F\d{2})*)(?:[.;؛]|\s|$)/u', $t, $m)) {
+        if (preg_match('/^(?:المفتاح|مفتاح)\s+(F\d{2}(?:\/F\d{2})*)(?:[.;؛،]|\s|$)/u', $t, $m)) {
             if ($summary !== null) $problems[] = 'duplicate aggregate activity key';
             $summary = explode('/', $m[1]); $act['completion'] = $t; continue;
         }
