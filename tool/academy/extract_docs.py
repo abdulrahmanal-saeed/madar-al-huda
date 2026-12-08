@@ -178,6 +178,24 @@ def parse_flashcards_labeled(lines, lesson_id):
         if re.search(r"مراجعة بعد|^Review after", text):
             cur = None
             continue
+        explicit = re.fullmatch(r"(وجه|أمام|ظهر|خلف)\s*:\s*(.*?)\s+/\s+(Front|Back)\s*:\s*(.+)", text)
+        if explicit:
+            side = "front" if explicit[1] in ("وجه", "أمام") else "back"
+            if (side == "front") != (explicit[3] == "Front"):
+                problems.append(f"{cur['id']}: conflicting side labels")
+                continue
+            if side in cur["side"]:
+                problems.append(f"{cur['id']}: duplicate {side}")
+            en = explicit[4].strip()
+            if side == "back":
+                loc = re.search(r"\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)(?=\s|[؛;,.]|$)(.*)$", en)
+                if loc:
+                    cur["evidence"] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", loc[1])))
+                    cur["locator"] = en[loc.start():].strip()
+                    en = en[:loc.start()].strip()
+            cur["side"][side] = {"ar": explicit[2].strip(), "en": en}
+            cur["last"] = side
+            continue
         m = re.match(r"^(وجه|أمام|Front|ظهر|خلف|Back)\s*:\s*(.*)$", text)
         if m:
             side = "front" if m.group(1) in ("وجه", "أمام", "Front") else "back"
@@ -212,6 +230,8 @@ def parse_flashcards_labeled(lines, lesson_id):
                 body["kind"] = c["kind"]
             if c["evidence"]:
                 body["evidence"] = c["evidence"]
+            if "locator" in c:
+                body["locator"] = c["locator"]
             out.append(body)
     ids = [c["id"] for c in cards]
     for dup in sorted({i for i in ids if ids.count(i) > 1}):
