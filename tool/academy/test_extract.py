@@ -1450,5 +1450,30 @@ class ProseCategoryRegression(unittest.TestCase):
         self.assertIn("aggregate activity key disagrees with item keys", x.parse_activity(x.doc_lines(prose_category_activity_doc(wrong=True)), "INT-ZAK-07")[2])
 
 
+def pipe_simulation_activity_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-04-A01 | مثال حسابي | Calculation example"),
+               (n, "فرضيات: أرقام وهمية. / Fictional numbers."),
+               (n, "I01: ما العدد؟ / Which number? O01 2.5 | O02 10,000 | O03 5%. key O02. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E01/E02."),
+               (n, "I02 ما التصنيف؟ / Which type? O01 أول / First | O02 ثان / Second | O03 ثالث / Third. key O01. صواب جواب؛ Correct: Answer. خطأ: راجع. Retry: Review. E03–E05."),
+               (n, "مهمة مفتوحة: نموذج غير محسوب. / Ungraded example."),
+               (n, "المفتاح: O01/O01." if wrong else "المفتاح: O02/O01."))
+
+
+class PipeSimulationRegression(unittest.TestCase):
+    def test_numeric_and_bilingual_options(self):
+        a, un, pr = x.parse_activity(x.doc_lines(pipe_simulation_activity_doc()), "INT-ZAK-04")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["type"], "scenario")
+        self.assertEqual(a["key"], {"I01": ["O02"], "I02": ["O01"]})
+        self.assertEqual(a["items"][0]["options"][1], {"id": "O02", "text": {"ar": "10,000", "en": "10,000"}})
+        self.assertEqual(a["items"][1]["options"][0]["text"], {"ar": "أول", "en": "First"})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ZAK-04-E03", "INT-ZAK-04-E04", "INT-ZAK-04-E05"])
+        self.assertIn("مهمة مفتوحة", a["completion"])
+
+    def test_conflicting_keys_refused(self):
+        self.assertIn("aggregate simulation key disagrees with item keys", x.parse_activity(x.doc_lines(pipe_simulation_activity_doc(wrong=True)), "INT-ZAK-04")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
