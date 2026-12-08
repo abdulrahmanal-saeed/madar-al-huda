@@ -231,3 +231,15 @@ Read against the ten INT quiz documents named in the brief (local check only, no
   - Never called inside a transaction.
 - **Diagnostic codes:** all 12 from the brief.
 - **Refactor:** the lesson's Drive sources are now read by `academyDriveLessonSources`, which the importer and the fallback share.
+
+### Batch 16 — visual lesson editor (2026-12-08)
+
+- **New "محرر الدروس" tab.** One page per lesson, with these sections: general, article, evidence, research, quiz, cards, activities, media, student preview and revisions. See [EDITOR.md](EDITOR.md).
+- **Every save is a draft revision.** It runs in one transaction, keeps fields the editor does not show, and never renames an id. New records take the next free id.
+- **Concurrency:** base revisions are sent with the form. A record saved by anyone since then refuses the whole save, and what was typed is shown again.
+- **Bilingual fields:** each field has an Arabic (right to left) and an English (left to right) box.
+- **Errors and warnings** are shown inside the lesson.
+- **Restore:** an earlier revision is restored as a new draft.
+- **Student preview** shows no answer keys.
+- **Only three states:** draft, published and archived. There is no review step. Publishing stays a separate owner action on the publish panel.
+- **Permissions:** saving and restoring are owner-only and audited. Other roles see the editor read-only.

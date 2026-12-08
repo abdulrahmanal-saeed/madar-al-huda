@@ -9,6 +9,7 @@ require_once __DIR__ . '/academy-readiness.php';
 require_once __DIR__ . '/academy-admin-drive.php';
 require_once __DIR__ . '/academy-editor.php';
 require_once __DIR__ . '/academy-admin-ai.php';
+require_once __DIR__ . '/academy-lesson-editor.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -210,6 +211,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
             'academy_item_save' => academyAdminItemSave($db, $user),
             'academy_exam_decide' => academyAdminExamDecide($db, $user),
             'academy_ai_commit' => academyAdminAiCommit($db, $user),
+            'academy_editor_restore' => academyAdminEditorRestore($db, $user),
             default => in_array($action, ACADEMY_DRIVE_ACTIONS, true) ? academyAdminDriveAction($db, $user, $action) : throw new InvalidArgumentException('إجراء غير معروف.'),
         };
     } catch (RuntimeException $conflict) {
@@ -246,4 +248,31 @@ function academyQuestionCoverage(PDO $db, string $level): array
     }
     ksort($coverage);
     return $coverage;
+}
+
+/** Restores an earlier revision of a lesson record as a new draft (the editor's "Revisions" section). */
+function academyAdminEditorRestore(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('ضع علامة التأكيد للاستعادة.');
+    $kind = academyPost('kind');
+    $id = academyPost('record_id');
+    if (!in_array($kind, ACADEMY_EDITABLE_KINDS, true) || !academyIdValid($kind, $id)) throw new InvalidArgumentException('سجل غير صالح.');
+    $revision = academyPost('restore_revision');
+    $base = academyPost('base_revision');
+    if (!ctype_digit($revision) || !ctype_digit($base)) throw new InvalidArgumentException('رقم النسخة غير صالح.');
+    $saved = academyEditorRestore($db, $user, $kind, $id, (int) $revision, (int) $base);
+    return $saved['changed'] ? "استُعيدت النسخة {$revision} كمسودة جديدة ({$saved['revision']}). لم يُنشر شيء." : 'النسخة المختارة مطابقة للحالية؛ لم يتغير شيء.';
+}
+
+/** Saves one editor section as drafts; on errors or a conflict the page is shown again with what was typed. */
+function academyAdminEditorSave(PDO $db, array $user): array
+{
+    academyMigrate($db);
+    $lessonId = academyPost('lesson_id');
+    $section = academyPost('section');
+    if (!academyIdValid('lesson', $lessonId)) throw new InvalidArgumentException('معرّف الدرس غير صالح.');
+    if (!isset(ACADEMY_EDITOR_SECTIONS[$section]) || in_array($section, ['media', 'preview', 'revisions'], true)) throw new InvalidArgumentException('قسم غير قابل للحفظ.');
+    $result = academyEditorSave($db, $user, $lessonId, $section, $_POST);
+    return ['editor' => true, 'lessonId' => $lessonId, 'section' => $section] + $result;
 }

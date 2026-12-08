@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
+$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
 $requestedTab = ($_GET['tab'] ?? null) === 'review' ? 'lessons' : ($_GET['tab'] ?? null); // the old "review" links still open the lessons
 $tab = is_string($requestedTab) && isset($tabs[$requestedTab]) ? $requestedTab : 'overview';
 $driveLink = static fn (string $fileId): string => 'https://drive.google.com/file/d/' . rawurlencode($fileId) . '/view';
@@ -92,6 +92,8 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   </form>
 </section>
 <?php endif; ?>
+<?php elseif ($tab === 'editor'): ?>
+<?php require __DIR__ . '/academy-admin-editor-view.php'; ?>
 <?php elseif ($tab === 'curriculum'): ?>
 <?php $tree = academyCurriculum($db); ?>
 <?php foreach (ACADEMY_LEVELS as $code => $planned): ?>
@@ -438,7 +440,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     <button class="primary">معاينة</button>
   </form>
 </section>
-<?php if ($academyPreview !== null): $report = $academyPreview['report']; ?>
+<?php if (isset($academyPreview['report'])): $report = $academyPreview['report']; ?>
 <section class="panel">
   <h2>نتيجة المعاينة</h2>
   <div class="row"><span>جديد</span><strong><?= e($report['created']) ?></strong></div>
