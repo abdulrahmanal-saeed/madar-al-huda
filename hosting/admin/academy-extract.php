@@ -341,7 +341,7 @@ function axFlashcardsCombinedBack(array $lines, string $lessonId): ?array
             $c['locator'] = $t;
             preg_match_all('/\bE\d{2}\b/u', $t, $refs);
             $c['evidence'] = array_values(array_unique(array_map(static fn(string $id): string => "{$lessonId}-{$id}", $refs[0])));
-        } elseif (preg_match('/^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل)/u', $t) && $c['evidence'] !== []) {
+        } elseif (preg_match('/^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل|لا تفعيل قبل (?:الإقرار|المراجعة)|R\d{2}(?:[\/–-]R\d{2})*\s+(?:معلق|بعد إقرار).*لا تفعيل قبل)/u', $t) && $c['evidence'] !== []) {
             unset($c); $cur = null; continue;
         } else $problems[] = "{$cur}: line not placed: " . mb_substr($t, 0, 80);
         unset($c);
@@ -790,7 +790,7 @@ function axNumberedQuiz(array $lines, string $lessonId): ?array
             $cur = ['id' => $m[1], 'objective' => $m[2], 'sourceHeading' => $t, 'type' => 'multiple_choice', 'options' => [], 'feedback' => [], 'evidence' => [], 'sourceText' => [$t]];
             continue;
         }
-        if (preg_match('/^(?:مراجعة المفاتيح|المفاتيح):/u', $t)) {
+        if (preg_match('/^(?:مراجعة المفاتيح|المفاتيح)(?::|\s+(?=Q\d{2}\s+O\d{2}))/u', $t)) {
             $finish(); $closing = $t; $aggregate = [];
             preg_match_all('/\b(Q\d{2})\s+(O\d{2})\b/u', $t, $pairs, PREG_SET_ORDER);
             foreach ($pairs as $m) { $qid = "{$lessonId}-{$m[1]}"; if (isset($aggregate[$qid])) $problems[] = 'duplicate aggregate quiz key'; $aggregate[$qid] = $m[2]; }
@@ -2408,7 +2408,7 @@ function axDraftMetadataCard(array $lines, string $lessonId): ?array
     foreach ($source as $t) {
         if (($m = axM('/^عنوان المنهج:\s*(.*?)\s*\|\s*(.*?)\.?$/', $t)) !== null) {
             $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
-        } elseif (($m = axM('/^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)،\s*course_code=([A-Z]+)،\s*order=(\d+)\/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$/', $t)) !== null) {
+        } elseif (($m = axM('/^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)[،؛]\s*course_code=([A-Z]+)[،؛]\s*order=(\d+)\/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$/', $t)) !== null) {
             $card['title'] = ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
             $card['level'] = ['ar' => $m[3]]; $card['track'] = ['ar' => $m[4]];
             $card['trackOrder'] = (int) $m[5]; $card['trackSize'] = (int) $m[6];
@@ -2419,7 +2419,7 @@ function axDraftMetadataCard(array $lines, string $lessonId): ?array
             $card['trackOrder'] = (int) $m[3]; $card['trackSize'] = (int) $m[4];
             $card['description'] = ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])];
             $card['placementText'] = $t;
-        } elseif (($m = axM('/^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+المحاور بالترتيب:\s*(.*)$/', $t)) !== null) {
+        } elseif (($m = axM('/^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+(?:المحاور(?: بالترتيب| حسب المنهج)?|محاور المنهج):\s*(.*)$/', $t)) !== null) {
             $card['objective'] = ['ar' => axStrip($m[1]) . ' ' . axStrip($m[2]), 'en' => ''];
             $card['outline'] = $m[3];
             if (preg_match('/(?:المتطلبات المساندة|متطلبات مساندة|متطلب مساند)\s*:?\s*(.*)$/u', $m[3], $pre)) {

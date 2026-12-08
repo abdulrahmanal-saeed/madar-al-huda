@@ -434,7 +434,7 @@ def _parse_flashcards_combined_back(lines, lesson_id):
                 problems.append(f"{cur}: duplicate source locator")
             c["locator"] = t
             c["evidence"] = list(dict.fromkeys(f"{lesson_id}-{eid}" for eid in re.findall(r"\bE\d{2}\b", t)))
-        elif re.match(r"^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل)", t) and c["evidence"]:
+        elif re.match(r"^(?:لا تقويم طبي|كل بطاقة تختبر|لا تُفعّل|لا تفعيل قبل (?:الإقرار|المراجعة)|R\d{2}(?:[/–-]R\d{2})*\s+(?:معلق|بعد إقرار).*لا تفعيل قبل)", t) and c["evidence"]:
             cur = None
         else:
             problems.append(f"{cur}: line not placed: {t[:80]}")
@@ -918,7 +918,7 @@ def _parse_numbered_quiz(lines, lesson_id):
             finish()
             cur = {"id": m[1], "objective": m[2], "sourceHeading": t, "type": "multiple_choice", "options": [], "feedback": {}, "evidence": [], "sourceText": [t]}
             continue
-        if re.match(r"^(?:مراجعة المفاتيح|المفاتيح):", t):
+        if re.match(r"^(?:مراجعة المفاتيح|المفاتيح)(?::|\s+(?=Q\d{2}\s+O\d{2}))", t):
             finish()
             closing, aggregate = t, {}
             for qid, opt in re.findall(r"\b(Q\d{2})\s+(O\d{2})\b", t):
@@ -2715,9 +2715,9 @@ def _parse_draft_metadata_card(lines, lesson_id):
     problems = []
     for t in source:
         title = re.match(r"^عنوان المنهج:\s*(.*?)\s*\|\s*(.*?)\.?$", t)
-        data = re.match(r"^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)،\s*course_code=([A-Z]+)،\s*order=(\d+)/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
+        data = re.match(r"^البيانات:\s*(.*?)\s*\|\s*(.*?)\.\s*level=([A-Z]+)[،؛]\s*course_code=([A-Z]+)[،؛]\s*order=(\d+)/(\d+)\.\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
         place = re.match(r"^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*الوحدة:\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.+)$", t)
-        ob = re.match(r"^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+المحاور بالترتيب:\s*(.*)$", t)
+        ob = re.match(r"^هدف المنهج:\s*(.*?)\s+(O1.*?)\s+(?:المحاور(?: بالترتيب| حسب المنهج)?|محاور المنهج):\s*(.*)$", t)
         if title:
             card["title"] = {"ar": title[1].strip(), "en": title[2].strip()}
         elif data:
