@@ -155,4 +155,16 @@ alc($j['counts']['failed'] === 1, 'conflict reported ' . json_encode($j['counts'
 alc(str_contains(implode('|', array_column(academyDriveImportItems($db, $job), 'error')), "flashcard {$L}-R01 was last written by user:2"), 'conflict names the edited card');
 alc(academyLatestBody($db, 'flashcard', "{$L}-R01")['back']['en'] === 'Edited by a reviewer.', 'the reviewer edit is intact');
 
+// An activity the extractor cannot read does not hold the lesson back: kept as written (internal), reported as a warning,
+// its document left unmarked so a later extraction completes it. Nothing is invented for it.
+$drive->docs['DOCAC0000001'] = alcDoc([['TITLE', 'نشاط'], [$n, "{$L}-A01 | نشاط بصيغة غير معروفة / Unknown layout | v0.1"], [$n, 'I01: سطر تجريبي؟ / Sample line? Key X.']]);
+$drive->tree['FOLDERPART05'][0]['modifiedTime'] = '2026-12-07T00:00:00Z';
+$job = academyDriveScanStart($db, 'ROOTFOLDER0001', 'user:1');
+do { $j = academyDriveScanStep($db, $drive, $job, 50); } while ($j['status'] === 'running');
+$x = academyDriveLessonExtract($db, $drive, $L);
+alc($x['importable'] === true && $x['deferred'] === ['activity'] && $x['skipped'] === [] && $x['components']['activity']['state'] === 'incomplete', 'an unreadable activity is deferred ' . json_encode($x['problems'], JSON_UNESCAPED_UNICODE));
+alc(str_contains(implode('|', $x['warnings']), 'activity: not read as structured items') && !str_contains(implode('|', $x['problems']), 'activity'), 'reported as a warning, not a blocking problem');
+alc(($x['lesson']['internal']['activityRaw'][1][1] ?? '') === "{$L}-A01 | نشاط بصيغة غير معروفة / Unknown layout | v0.1", 'the activity is kept as written');
+alc(!in_array('activity', array_column($x['items'], 'kind'), true), 'no activity record is made up');
+
 echo "Academy lesson completion tests passed\n";

@@ -74,7 +74,10 @@ aca(str_contains(academyAdminChange($db, $owner, 'academy_publish'), 'تم نش�
 $_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'reason' => 'سبب'];
 acaRejects(fn() => academyAdminChange($db, $owner, 'academy_withdraw'), 'أكّد');
 $_POST['academy_confirm'] = 'yes';
-aca(str_contains(academyAdminChange($db, $owner, 'academy_withdraw'), 'سُحب') && $item()['status'] === 'withdrawn', 'owner withdraws with reason and confirmation');
+aca(str_contains(academyAdminChange($db, $owner, 'academy_withdraw'), 'أُرشف') && $item()['status'] === 'archived' && $item()['published_revision'] === null, 'the old withdraw action archives, with reason and confirmation');
+$_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'reason' => '', 'academy_confirm' => 'yes'];
+aca(str_contains(academyAdminChange($db, $owner, 'academy_restore'), 'مسودة') && $item()['status'] === 'draft', 'owner brings an archived lesson back to draft');
+acaRejects(fn() => academyAdminChange($db, $reviewer, 'academy_archive'), 'role');
 acaRejects(fn() => academyAdminChange($db, $owner, 'academy_nothing'), 'غير معروف');
 
 // Pages render for every role and tab (and keep markup safe).
@@ -91,7 +94,7 @@ $db->exec("INSERT INTO academy_media(id, lesson_id, language, type, status, upda
 academySave($db, 'question', ['id' => 'FND-AQD-01-Q01', 'type' => 'multiple_choice', 'prompt' => ['ar' => '<b>س</b>', 'en' => ''],
     'options' => [['id' => 'O01', 'text' => ['ar' => 'أ']], ['id' => 'O02', 'text' => ['ar' => 'ب']]], 'answer' => 'O01', 'eligibleFor' => ['lesson_quiz']], 0, 'user:9');
 foreach ([$owner, $reviewer, $editor] as $u) {
-    foreach (['overview', 'curriculum', 'review', 'bank', 'center', 'drive', 'import', 'media'] as $tab) {
+    foreach (['overview', 'curriculum', 'lessons', 'review', 'exams', 'bank', 'center', 'drive', 'import', 'media'] as $tab) {
         $html = $render($u, ['tab' => $tab]);
         aca(str_contains($html, 'أكاديمية مدار الهدى') && !str_contains($html, 'Warning') && !str_contains($html, 'Notice:'), "{$u['role']} renders {$tab}");
     }
@@ -99,11 +102,18 @@ foreach ([$owner, $reviewer, $editor] as $u) {
 $html = $render($owner, ['tab' => 'overview']);
 aca(str_contains($html, 'FND') && str_contains($html, '/ 80') && str_contains($html, 'مُطفأ'), 'overview shows planned counts and the switch');
 $html = $render($reviewer, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والسحب'), 'reviewer has no review or publication form');
+aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والحالة'), 'reviewer has no review or publication form');
 $html = $render($owner, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(str_contains($html, 'النشر والسحب') && str_contains($html, 'name="action" value="academy_publish"') && !str_contains($html, 'تسجيل مراجعة'), 'owner can publish directly');
+aca(str_contains($html, 'النشر والحالة') && str_contains($html, 'name="action" value="academy_publish"') && !str_contains($html, 'تسجيل مراجعة'), 'owner can publish directly');
 $html = $render($editor, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والسحب'), 'editor sees neither form');
+aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والحالة'), 'editor sees neither form');
+$html = $render($owner, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
+aca(str_contains($html, 'value="academy_item_save"') && str_contains($html, 'value="academy_archive"') && !str_contains($html, 'academy_withdraw')
+    && str_contains($html, 'الحالة الفنية والملاحظات'), 'lesson page: edit, archive, technical state; no withdraw');
+$html = $render($editor, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
+aca(!str_contains($html, 'academy_item_save') && !str_contains($html, 'academy_archive'), 'editor cannot edit or archive');
+$html = $render($owner, ['tab' => 'overview']);
+aca(!str_contains($html, '>النشر<') && !str_contains($html, 'مراجعة') && str_contains($html, 'tab=exams'), 'no review tab; an exams tab');
 $html = $render($owner, ['tab' => 'review']);
 aca(str_contains($html, 'نشر الدروس المحددة') && str_contains($html, 'selected_lessons[]'), 'owner sees bulk selection');
 $html = $render($owner, ['tab' => 'bank']);
@@ -177,6 +187,11 @@ aca($p['percent'] === 100 && $p['done'] === $p['total'] && $p['unit'] === 'مج�
 $_POST = ['job_id' => 'job-1'];
 acaRejects(fn() => academyAdminChange($db, $editor, 'academy_job_step'), 'غير موجودة');
 $_POST = [];
+$db->exec("INSERT INTO academy_drive_files(file_id, root_id, first_seen, last_seen, name, path, mime, modified_time, lesson_id, part, state, extract_error)
+    VALUES ('REVIEWDOC001', 'DRIVEROOT0001', 1, 1, 'FND-AQD-02 - 10 - Review', 'x/FND-AQD-02 - 10 - Review', 'application/vnd.google-apps.document', '2026-12-08T00:00:00Z', 'FND-AQD-02', 'review', 'new', 'line not placed: x')");
+$noteRows = array_values(array_filter(academyErrorReport($db, ['category' => 'extraction'])['rows'], static fn (array $r): bool => $r['file'] === 'FND-AQD-02 - 10 - Review'));
+aca(count($noteRows) === 1 && $noteRows[0]['severity'] === 'warning' && str_contains($noteRows[0]['action'], 'does not block'), 'a lesson-card note is a warning, not an error');
+$db->exec("DELETE FROM academy_drive_files WHERE file_id = 'REVIEWDOC001'");
 $err = academyErrorReport($db);
 aca($err['counts']['classification'] >= 1 && in_array('notes.txt', array_column($err['rows'], 'file'), true), 'stray file in the error report');
 $cards = academyDriveStatCards($db);

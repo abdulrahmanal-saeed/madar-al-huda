@@ -18,6 +18,7 @@ import 'core/diagnostics/error_log.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/storage_providers.dart';
 import 'core/theme/remote_theme.dart';
+import 'features/academy/data/academy_exam_drafts.dart';
 import 'features/academy/data/academy_reading.dart';
 import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
@@ -121,6 +122,7 @@ final Set<String> storageAllowList = {
   IqamaOverrides.key,
   HadithFavorites.key,
   AcademyTextScale.key,
+  AcademyExamDrafts.key,
   HadithTextScale.key,
   HadithGridPreference.key,
   HadithGoalPreference.key,

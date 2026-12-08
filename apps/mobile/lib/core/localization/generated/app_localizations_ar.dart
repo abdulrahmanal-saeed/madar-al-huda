@@ -2972,14 +2972,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyExamOffline =>
-      'يحتاج الاختبار إلى اتصال بالإنترنت. اتصل وحاول مرة أخرى.';
+      'يحتاج الاختبار إلى اتصال بالإنترنت. إجاباتك محفوظة على هذا الجهاز؛ اتصل وحاول مرة أخرى.';
 
   @override
   String get academyExamUnavailable => 'الاختبار غير متاح الآن.';
 
   @override
   String get academyExamRejected =>
-      'تغيّر الاختبار أثناء أدائك له. ابدأ من جديد.';
+      'تعذّر قبول الإجابات. راجعها وأرسلها مرة أخرى.';
 
   @override
   String get academyViewProgress => 'تقدّمي';
@@ -3482,4 +3482,55 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyMediaSaved => 'محفوظ على الجهاز';
+
+  @override
+  String get academyExamNotFound => 'هذا الامتحان غير موجود في التطبيق.';
+
+  @override
+  String get academyExamNotPublished => 'هذا الامتحان غير متاح حاليًا.';
+
+  @override
+  String get academyExamVersionGone =>
+      'حُدِّث هذا الامتحان ولم تعد النسخة التي كنت تجيب عنها متاحة. ابدأ محاولة جديدة.';
+
+  @override
+  String get academyExamNotReady =>
+      'هذا الامتحان قيد الإعداد ولا يمكن أداؤه بعد.';
+
+  @override
+  String get academyExamAttemptGone =>
+      'لم يعد ممكنًا تسليم هذه المحاولة: انتهت مدتها أو لم يُتعرَّف عليها. ابدأ محاولة جديدة.';
+
+  @override
+  String get academyExamAlreadySubmitted =>
+      'سُلِّمت هذه المحاولة من قبل. ابدأ محاولة جديدة إن أردت الإعادة.';
+
+  @override
+  String get academyExamServerError =>
+      'حدث خطأ في الخادم. إجاباتك محفوظة على هذا الجهاز؛ حاول مرة أخرى بعد قليل.';
+
+  @override
+  String get academyExamResumed =>
+      'تكمل محاولة بدأتها من قبل، وإجاباتك محفوظة على هذا الجهاز.';
+
+  @override
+  String get academyChooseAllThatApply => 'اختر كل الإجابات الصحيحة.';
+
+  @override
+  String get academyPutInOrder => 'رتّب العناصر بالترتيب الصحيح.';
+
+  @override
+  String get academyMatchItems => 'صِل كل عنصر بما يناسبه.';
+
+  @override
+  String get academyMoveUp => 'تحريك لأعلى';
+
+  @override
+  String get academyMoveDown => 'تحريك لأسفل';
+
+  @override
+  String get academyKeepThisOrder => 'اعتمد هذا الترتيب إجابةً';
+
+  @override
+  String get academyChooseMatch => 'اختر';
 }

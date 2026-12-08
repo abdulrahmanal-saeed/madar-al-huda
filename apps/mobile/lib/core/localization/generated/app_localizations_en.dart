@@ -2992,14 +2992,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyExamOffline =>
-      'The exam needs an internet connection. Connect and try again.';
+      'The exam needs an internet connection. Your answers are kept on this device; connect and try again.';
 
   @override
   String get academyExamUnavailable => 'The exam is not available right now.';
 
   @override
   String get academyExamRejected =>
-      'The exam changed while you were taking it. Please start again.';
+      'The answers could not be accepted. Please check them and submit again.';
 
   @override
   String get academyViewProgress => 'My progress';
@@ -3504,4 +3504,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyMediaSaved => 'Saved on this device';
+
+  @override
+  String get academyExamNotFound => 'This exam is not available in the app.';
+
+  @override
+  String get academyExamNotPublished => 'This exam is not open at the moment.';
+
+  @override
+  String get academyExamVersionGone =>
+      'This exam was updated and the version you were answering is no longer available. Start a new attempt.';
+
+  @override
+  String get academyExamNotReady =>
+      'This exam is still being prepared and cannot be taken yet.';
+
+  @override
+  String get academyExamAttemptGone =>
+      'This attempt can no longer be submitted: it expired or was not recognised. Start a new attempt.';
+
+  @override
+  String get academyExamAlreadySubmitted =>
+      'This attempt was already submitted. Start a new attempt to try again.';
+
+  @override
+  String get academyExamServerError =>
+      'Something went wrong on the server. Your answers are kept on this device; try again shortly.';
+
+  @override
+  String get academyExamResumed =>
+      'You are continuing an attempt you started earlier. Your answers were kept on this device.';
+
+  @override
+  String get academyChooseAllThatApply => 'Choose every correct answer.';
+
+  @override
+  String get academyPutInOrder => 'Put the items in the right order.';
+
+  @override
+  String get academyMatchItems => 'Match each item with its pair.';
+
+  @override
+  String get academyMoveUp => 'Move up';
+
+  @override
+  String get academyMoveDown => 'Move down';
+
+  @override
+  String get academyKeepThisOrder => 'Keep this order as my answer';
+
+  @override
+  String get academyChooseMatch => 'Choose';
 }

@@ -5150,7 +5150,7 @@ abstract class AppLocalizations {
   /// **'Not answered'**
   String get academyUnanswered;
 
-  /// Shows the right option.
+  /// Shown after grading.
   ///
   /// In en, this message translates to:
   /// **'Correct answer: {answer}'**
@@ -5207,7 +5207,7 @@ abstract class AppLocalizations {
   /// Exam could not be reached.
   ///
   /// In en, this message translates to:
-  /// **'The exam needs an internet connection. Connect and try again.'**
+  /// **'The exam needs an internet connection. Your answers are kept on this device; connect and try again.'**
   String get academyExamOffline;
 
   /// Exam server refused or answered badly.
@@ -5219,7 +5219,7 @@ abstract class AppLocalizations {
   /// Exam attempt no longer valid.
   ///
   /// In en, this message translates to:
-  /// **'The exam changed while you were taking it. Please start again.'**
+  /// **'The answers could not be accepted. Please check them and submit again.'**
   String get academyExamRejected;
 
   /// Home tile opening progress and certificates.
@@ -6031,6 +6031,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved on this device'**
   String get academyMediaSaved;
+
+  /// Exam id unknown to the server.
+  ///
+  /// In en, this message translates to:
+  /// **'This exam is not available in the app.'**
+  String get academyExamNotFound;
+
+  /// Exam exists but is not published.
+  ///
+  /// In en, this message translates to:
+  /// **'This exam is not open at the moment.'**
+  String get academyExamNotPublished;
+
+  /// The pinned exam version cannot be graded any more.
+  ///
+  /// In en, this message translates to:
+  /// **'This exam was updated and the version you were answering is no longer available. Start a new attempt.'**
+  String get academyExamVersionGone;
+
+  /// Exam has held or unkeyed questions.
+  ///
+  /// In en, this message translates to:
+  /// **'This exam is still being prepared and cannot be taken yet.'**
+  String get academyExamNotReady;
+
+  /// Attempt id unknown or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'This attempt can no longer be submitted: it expired or was not recognised. Start a new attempt.'**
+  String get academyExamAttemptGone;
+
+  /// Attempt graded before with other answers.
+  ///
+  /// In en, this message translates to:
+  /// **'This attempt was already submitted. Start a new attempt to try again.'**
+  String get academyExamAlreadySubmitted;
+
+  /// Server failure.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong on the server. Your answers are kept on this device; try again shortly.'**
+  String get academyExamServerError;
+
+  /// Shown when an unfinished attempt is resumed.
+  ///
+  /// In en, this message translates to:
+  /// **'You are continuing an attempt you started earlier. Your answers were kept on this device.'**
+  String get academyExamResumed;
+
+  /// Hint for a several-answer question.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose every correct answer.'**
+  String get academyChooseAllThatApply;
+
+  /// Hint for an ordering question.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the items in the right order.'**
+  String get academyPutInOrder;
+
+  /// Hint for a matching question.
+  ///
+  /// In en, this message translates to:
+  /// **'Match each item with its pair.'**
+  String get academyMatchItems;
+
+  /// Ordering: move item up.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get academyMoveUp;
+
+  /// Ordering: move item down.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get academyMoveDown;
+
+  /// Ordering: answer with the order shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this order as my answer'**
+  String get academyKeepThisOrder;
+
+  /// Matching: empty choice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get academyChooseMatch;
 }
 
 class _AppLocalizationsDelegate

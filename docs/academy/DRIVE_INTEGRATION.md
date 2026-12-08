@@ -32,6 +32,7 @@ Built and tested against a fake Drive (pagination, resume, change detection, rem
 - **Drafts first saved from an MCP package are completed, not replaced:** when any revision of a record was written by an owner-confirmed package (`mcp-key:N`), an import from Drive keeps every non-empty value of that draft (blocks, titles, question wording, quiz) and only adds what is missing (evidence, description, objectives, review cards, activity…). Existing questions, cards, activities and quizzes with the same id are kept as they are, so nothing is duplicated; links and media slots are not touched. The preview reports `completion`: fields added, fields kept where Drive differs, records kept. Values that differ are logged for a person to decide; the earlier revision stays in history. Only `force` (owner) replaces them.
 - **Human edits are protected:** if the latest revision of a lesson was written by a person (not a Drive import) and it is not published, the import stops with a revision conflict. Re-run with `force` to import over it as a new revision (the earlier revision stays in history).
 - **Half-read documents:** a quiz or activity with structural problems (no pass mark, key not among the options, unplaced lines that matter) is not imported, so there are no partial question sets; the problem is logged on the job with the document id and the document stays "changed".
+- **Activities do not hold a lesson back** (owner's brief 2026-12-08, `ACADEMY_DEFERRABLE_PARTS`): the app does not show activities yet, so an activity the extractor cannot read, or a missing activity document, is reported as a warning; the lesson imports as a draft without an activity record, the activity is kept as written on the lesson (`internal.activityRaw`, never in the feed), and its document stays "changed" so a later extraction adds it. No activity item or key is made up.
 
 ## Classification by folder, name and type
 - The lesson id is read from the file name, else from the nearest folder above it (`FND-AQD-01 …`). The id pattern does not need word boundaries, so `FND-AQD-01_AR.mp3` works.
@@ -39,6 +40,9 @@ Built and tested against a fake Drive (pagination, resume, change detection, rem
 - Every row keeps a `reason`, so a file left as «other» says why. `academy_drive_reclassify` and the dashboard button re-run these rules on the stored inventory; nothing in Drive is renamed or moved.
 
 ## Completeness and the error report
+
+- Problems in the optional documents (lesson card / review record, recording scripts) are listed as **warnings** that do not block (`ACADEMY_OPTIONAL_NOTE_PARTS`); their text is kept internally as written.
+- The stored reasons are those of the last extraction of each document; after an extractor update, extract again (`academy_drive_extract` or an import preview) before reading the report.
 - A part is marked imported only when its extraction has no errors; zero review cards, an activity without a key, or evidence ids declared but not read (E06–E09) are errors, not silent successes.
 - Lesson status is per component (imported, found, alternative media, missing). An import of an existing lesson writes a new revision and keeps the old one in history.
 - The error report lists classification, extraction, import and media problems with file, path, reason and action, and can be downloaded as CSV (UTF-8 with BOM, spreadsheet formulas neutralised) or JSON from the dashboard.

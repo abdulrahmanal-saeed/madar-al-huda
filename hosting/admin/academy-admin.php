@@ -7,6 +7,7 @@ require_once __DIR__ . '/academy-grants.php';
 require_once __DIR__ . '/academy-media-drive.php';
 require_once __DIR__ . '/academy-readiness.php';
 require_once __DIR__ . '/academy-admin-drive.php';
+require_once __DIR__ . '/academy-editor.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -83,10 +84,55 @@ function academyAdminPublish(PDO $db, array $user): string
 
 function academyAdminWithdraw(PDO $db, array $user): string
 {
+    return academyAdminArchive($db, $user);
+}
+
+/** Takes a record (a lesson with its components) off the app and keeps it as an editable draft. */
+function academyAdminUnpublish(PDO $db, array $user): string
+{
     academyMigrate($db);
-    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد السحب بوضع علامة في خانة التأكيد.');
-    $out = academyWithdraw($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
-    return 'سُحب ' . $out['id'] . ' من النشر. يمكنك نشره مرة أخرى عند اختيارك.';
+    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد إلغاء النشر بوضع علامة في خانة التأكيد.');
+    $out = academyUnpublish($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
+    return 'أُلغي نشر ' . $out['id'] . ' وأصبح مسودة (' . $out['records'] . ' سجل). لم يُحذف شيء.';
+}
+
+function academyAdminArchive(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد الأرشفة بوضع علامة في خانة التأكيد.');
+    $out = academyArchive($db, $user, academyPost('kind'), academyPost('id'), academyPost('reason'));
+    return 'أُرشف ' . $out['id'] . ' (' . $out['records'] . ' سجل). لا يظهر في التطبيق، ويبقى بسجله كاملًا ويمكن إعادته مسودة.';
+}
+
+/** The owner's edit of a record (JSON) saved as a new draft revision; publishing stays a separate step. */
+function academyAdminItemSave(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    $base = filter_var(academyPost('revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($base === false) throw new InvalidArgumentException('رقم النسخة غير صالح.');
+    $json = is_string($_POST['body'] ?? null) ? $_POST['body'] : '';
+    if (strlen($json) > 512 * 1024) throw new InvalidArgumentException('المحتوى أكبر من المسموح.');
+    $out = academyOwnerSaveItem($db, $user, academyPost('kind'), academyPost('id'), $base, $json);
+    return $out['changed'] ? 'حُفظ التعديل كمسودة (نسخة ' . $out['revision'] . '). انشره من نفس الصفحة عندما تريد.' : 'لا يوجد تغيير في المحتوى.';
+}
+
+/** The owner's decisions on held or unkeyed questions of a fixed exam form, and its pass mark. */
+function academyAdminExamDecide(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('أكّد القرار بوضع علامة في خانة التأكيد.');
+    $base = filter_var(academyPost('form_revision'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($base === false) throw new InvalidArgumentException('رقم نسخة النموذج غير صالح.');
+    $decisions = [];
+    foreach ((array) ($_POST['decision'] ?? []) as $qid => $action) {
+        if (!is_string($qid) || !is_string($action) || $action === '' || strlen($qid) > 64) continue;
+        $decisions[$qid] = ['action' => $action, 'answer' => (string) (($_POST['answer'][$qid] ?? '')), 'note' => (string) ($_POST['note'][$qid] ?? '')];
+    }
+    $pass = academyPost('pass_mark') === '' ? null : filter_var(academyPost('pass_mark'), FILTER_VALIDATE_INT);
+    if ($pass === false) throw new InvalidArgumentException('درجة النجاح غير صالحة.');
+    $out = academyExamDecide($db, $user, academyPost('id'), $base, $decisions, $pass);
+    return 'حُفظ القرار في نسخة النموذج ' . $out['formRevision'] . ' (' . $out['questionCount'] . ' سؤالًا، النجاح ' . $out['passMark'] . '). الامتحان مسودة حتى تنشره'
+        . ($out['problems'] === [] ? '.' : '؛ ما زال فيه: ' . implode('؛ ', $out['problems']));
 }
 
 /** The staging folder the owner fills by FTP or the file manager: private, next to the other admin storage. */
@@ -158,7 +204,10 @@ function academyAdminChange(PDO $db, array $user, string $action): string
                 return 'أُلغي التفويض فورًا.';
             })(),
             'academy_publish' => academyAdminPublish($db, $user),
-            'academy_withdraw' => academyAdminWithdraw($db, $user),
+            'academy_withdraw', 'academy_archive' => academyAdminArchive($db, $user),
+            'academy_unpublish', 'academy_restore' => academyAdminUnpublish($db, $user),
+            'academy_item_save' => academyAdminItemSave($db, $user),
+            'academy_exam_decide' => academyAdminExamDecide($db, $user),
             default => in_array($action, ACADEMY_DRIVE_ACTIONS, true) ? academyAdminDriveAction($db, $user, $action) : throw new InvalidArgumentException('إجراء غير معروف.'),
         };
     } catch (RuntimeException $conflict) {
@@ -168,14 +217,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
 
 function academyStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'source_verified' => 'مسودة', 'scholarly_reviewed' => 'مسودة', 'language_reviewed' => 'مسودة',
-        'approved' => 'مسودة', 'published' => 'منشور', 'withdrawn' => 'مسحوب'][$status] ?? $status;
-}
-
-function academyRoleLabel(string $role): string
-{
-    return ['sources' => 'المصادر', 'rights' => 'الحقوق', 'scholarly' => 'المراجعة الشرعية', 'language' => 'المراجعة اللغوية',
-        'assessment' => 'مراجعة التقويم', 'media' => 'الوسائط'][$role] ?? $role;
+    return ['draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مؤرشف'][$status] ?? 'مسودة';
 }
 
 /** Lessons grouped for the curriculum tree: level => track => rows. */

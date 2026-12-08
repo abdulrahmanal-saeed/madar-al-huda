@@ -507,3 +507,11 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Evidence: PHP suites pass; `flutter analyze --fatal-infos` clean; full `flutter test` 803 passing (new: `madar_loader_test.dart`, `tafsir_language_test.dart`, quiz-completes-lesson and media-language assertions). Screenshots checked in a test harness (AR/EN lesson, exam, loader, Settings, Library).
 - Not done: device, dark mode and TalkBack checks; whether any production form has held items (then that exam stays «not available»).
 
+### 2026-12-08 — Academy: three states, exam engine, owner editor (branch `ccr-0a7d7e74-4q7r2u`)
+
+- Owner's brief: no review queue or approval stages in the Academy. Three states (draft, published, archived), schema v10 copies each legacy state to `academy_legacy_statuses` before mapping it; reviews and events kept read-only. Technical errors block, notes never do. Other sections' review systems untouched. `docs/academy/LIFECYCLE.md`.
+- Exams: `academy-exam-runtime.php` (typed error codes, signed attempt ids pinned to the exam and form revision, idempotent grading in `academy_exam_attempts`, single/multiple select/true-false/ordering/matching, no key before grading). App: one message per code (no more «changed» for every refusal), resumable attempts kept on the device (`academy.examDrafts.v1`, allowlisted), structured answer cards.
+- Dashboard: «الدروس والنشر» (publish, unpublish, archive, restore, JSON edit as a new draft), «الامتحانات» (held questions settled by the owner with a reason in a new form revision; pass mark stated by the owner; key self-test). Automatic imports never overwrite a person's revision; exam re-import keeps the owner's form or reports a conflict.
+- Classification: no new public route or sitemap entry; the dashboard pages are private (owner/staff); the exam endpoints are the existing public `academy-exam`/`academy-grade` with the same no-key rule.
+- Evidence: all hosting PHP tests pass (new `academy_exam_runtime_test.php`, `academy_editor_test.php`); `flutter analyze --fatal-infos` clean; full `flutter test` 810 passing.
+- Not done: generic extraction fixes and the full Drive import as drafts (`docs/academy/EXECUTION_LOG.md` resume point); no browser check of the new dashboard pages.

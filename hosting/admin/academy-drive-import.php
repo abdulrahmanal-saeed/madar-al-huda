@@ -22,6 +22,13 @@ require_once __DIR__ . '/academy-backup.php';
 const ACADEMY_IMPORT_PARTS = ['article_ar', 'article_en', 'quiz', 'flashcards', 'activity', 'evidence', 'review', 'script_ar', 'script_en'];
 /** Components every lesson needs before it is importable; the lesson card and the recording scripts are optional. */
 const ACADEMY_REQUIRED_PARTS = ['article_ar', 'article_en', 'quiz', 'flashcards', 'activity', 'evidence'];
+/**
+ * Required parts whose absence does not hold the lesson back (owner's brief 2026-12-08: import everything as drafts, record
+ * what is missing, invent nothing). The app does not show activities yet; an activity the extractor cannot read is kept as
+ * written on the lesson (internal), reported as a warning, and its document is not marked imported so a later extraction
+ * completes it.
+ */
+const ACADEMY_DEFERRABLE_PARTS = ['activity'];
 /** Lesson-card fields copied onto the lesson record (learner-facing). */
 const ACADEMY_CARD_FIELDS = ['description', 'objective', 'indicators', 'duration', 'level', 'track', 'unit', 'trackOrder', 'trackSize',
     'levelOrder', 'levelSize', 'prerequisites', 'prerequisitesText'];
@@ -280,15 +287,28 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
     }
     $importable = $citations === [];
     $problems = [];
+    $deferred = [];
     foreach ($components as $part => $c) {
-        if ($c['state'] === 'missing' && !empty($c['required'])) { $importable = false; $problems[] = "{$part}: no document in Drive"; }
+        $deferrable = in_array($part, ACADEMY_DEFERRABLE_PARTS, true);
+        if ($c['state'] === 'missing' && !empty($c['required'])) {
+            if ($deferrable) { $deferred[] = $part; $warnings[] = "{$part}: no document in Drive; the lesson imports without it"; continue; }
+            $importable = false; $problems[] = "{$part}: no document in Drive";
+        }
         if ($c['state'] === 'incomplete') {
+            if ($deferrable) {
+                $deferred[] = $part;
+                foreach ($c['problems'] as $p) $warnings[] = "{$part}: {$p}";
+                $warnings[] = "{$part}: not read as structured items; kept as written on the lesson (internal) and not shown in the app";
+                if (isset($lines[$part])) $lesson['internal'][$part . 'Raw'] = $lines[$part];
+                continue;
+            }
             if (in_array($part, ACADEMY_REQUIRED_PARTS, true)) $importable = false;
             foreach ($c['problems'] as $p) $problems[] = "{$part}: {$p}";
         }
     }
     foreach ($citations as $c) $problems[] = "citations: {$c}";
-    $skipped = array_keys(array_filter($components, static fn(array $c, string $part): bool => $c['state'] === 'incomplete' && $part !== 'review', ARRAY_FILTER_USE_BOTH));
+    $skipped = array_keys(array_filter($components, static fn(array $c, string $part): bool => $c['state'] === 'incomplete' && $part !== 'review'
+        && !in_array($part, ACADEMY_DEFERRABLE_PARTS, true), ARRAY_FILTER_USE_BOTH));
     // Kept on the inventory row so the error report and the dashboard can say why a document did not import.
     $note = $db->prepare('UPDATE academy_drive_files SET extract_error = ? WHERE file_id = ?');
     $fileProblems = [];
@@ -298,7 +318,7 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
     }
     foreach ($fileProblems as $id => $messages) $note->execute([mb_substr(implode(' | ', array_unique($messages)), 0, 2000), $id]);
     return ['lessonId' => $lessonId, 'byPart' => $byPart, 'hashes' => $hashes, 'lesson' => $lesson, 'items' => $items, 'components' => $components,
-        'citations' => $citations, 'problems' => $problems, 'warnings' => $warnings, 'skipped' => $skipped, 'importable' => $importable];
+        'citations' => $citations, 'problems' => $problems, 'warnings' => $warnings, 'skipped' => $skipped, 'deferred' => $deferred, 'importable' => $importable];
 }
 
 /** Latest actor of any record of a lesson (lesson, quiz, questions, cards, activities) that a person edited after an import. */
@@ -429,6 +449,10 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
         academyJobLog($db, $jobId, 'warn', "{$lessonId}: kept the existing draft for " . implode(', ', $completion['lessonKept']) . '; Drive differs (a person decides in the dashboard)');
     }
     array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
+    if ($force) {
+        // A forced re-import is the person's explicit decision: it names the revision it replaces.
+        $items = array_map(static fn (array $i): array => $i + ['baseRevision' => (int) (academyItem($db, (string) $i['kind'], (string) $i['body']['id'])['revision'] ?? 0)], $items);
+    }
     $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'drive ' . $jobId, 'items' => $items];
     $dry = !empty($scope['dryRun']);
     // A confirmed MCP preview must never commit a partial lesson.
@@ -442,7 +466,7 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     if (!$dry) {
         $mark = $db->prepare("UPDATE academy_drive_files SET imported_modified = modified_time, imported_sha256 = ?, state = 'unchanged' WHERE file_id = ?");
         $blockedFiles = [];
-        foreach ($byPart as $part => $file) if (in_array($part, $skipped, true)) $blockedFiles[$file['file_id']] = true;
+        foreach ($byPart as $part => $file) if (in_array($part, $skipped, true) || in_array($part, $x['deferred'] ?? [], true)) $blockedFiles[$file['file_id']] = true;
         $marked = [];
         foreach ($byPart as $part => $file) {
             $id = $file['file_id'];
@@ -452,7 +476,7 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
     }
     $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'unchanged' => $report['unchanged'], 'quarantined' => $report['quarantined']];
     $components = array_map(static fn(array $c): array => array_diff_key($c, ['fileId' => 1, 'ids' => 1]), $x['components']);
-    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'importable' => $x['importable'] && $rejected === [] && $skipped === [], 'components' => $components, 'rejectedRecords' => $rejected, 'dryRun' => $dry]
+    $detail = json_encode(['counts' => $counts, 'skippedParts' => $skipped, 'deferredParts' => $x['deferred'] ?? [], 'importable' => $x['importable'] && $rejected === [] && $skipped === [], 'components' => $components, 'rejectedRecords' => $rejected, 'dryRun' => $dry]
         + ($completion === null ? [] : ['completion' => $completion]),
         JSON_UNESCAPED_UNICODE);
     return ['done', (string) $detail, $counts];

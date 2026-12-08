@@ -575,6 +575,16 @@ function academyExamImport(PDO $db, AcademyDriveClient $drive, string $examId, s
     $prev = $last->fetch(PDO::FETCH_ASSOC) ?: null;
     $changed = $prev === null || $prev['content_sha256'] !== $sha;
     $revision = $changed ? (int) ($prev['revision'] ?? 0) + 1 : (int) $prev['revision'];
+    // The owner's decisions on the exam page (a form revision written by a person) are never replaced by an automatic
+    // re-import: an unchanged Drive copy keeps them; a changed one is a conflict the owner settles on the exam page.
+    $owner = academyExamOwnerForm($db, $examId);
+    if ($owner !== null) {
+        if ($owner['importedSha'] === $sha) {
+            return ['examId' => $examId, 'revision' => $owner['revision'], 'changed' => false,
+                'blueprint' => 'kept: the owner decided on form revision ' . $owner['revision'] . ' and the Drive copy has not changed'] + ($commit ? [] : ['dryRun' => true]);
+        }
+        throw new InvalidArgumentException('conflict: the owner decided on form revision ' . $owner['revision'] . ' in the dashboard and the Drive copy changed since; settle it on the exam page');
+    }
     $blueprint = ['id' => $examId, 'questionCount' => $form['questionCount'],
         'passMark' => (int) ceil($form['passMark'] * $form['questionCount'] / $form['passTotal']), 'fixedForm' => $revision,
         'instructions' => $form['instructions'], 'sourceDocuments' => $x['sources']];
@@ -590,6 +600,28 @@ function academyExamImport(PDO $db, AcademyDriveClient $drive, string $examId, s
         return ['examId' => $examId, 'revision' => $revision, 'changed' => $changed, 'blueprint' => $report['items'][0]['outcome'] ?? 'unknown',
             'detail' => $report['items'][0]['detail'] ?? ''];
     });
+}
+
+/**
+ * When the latest form of [examId] was written by a person (the owner's decisions), its revision and the content hash
+ * of the last form imported from Drive before it; otherwise null.
+ * @return ?array{revision: int, importedSha: ?string}
+ */
+function academyExamOwnerForm(PDO $db, string $examId): ?array
+{
+    $rows = $db->prepare('SELECT revision, content_sha256, actor FROM academy_exam_forms WHERE exam_id = ? ORDER BY revision DESC');
+    $rows->execute([$examId]);
+    $latest = null;
+    foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $byPerson = str_starts_with((string) $row['actor'], 'user:');
+        if ($latest === null) {
+            if (!$byPerson) return null;
+            $latest = ['revision' => (int) $row['revision'], 'importedSha' => null];
+            continue;
+        }
+        if (!$byPerson) return ['revision' => $latest['revision'], 'importedSha' => (string) $row['content_sha256']];
+    }
+    return $latest;
 }
 
 /** Exams found in Drive and stored, for the readiness report and the dashboard. Never returns keys. */

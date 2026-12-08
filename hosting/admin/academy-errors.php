@@ -12,6 +12,8 @@ require_once __DIR__ . '/academy-media-variants.php';
  */
 
 const ACADEMY_ERROR_CATEGORIES = ['classification', 'extraction', 'import', 'media'];
+/** Documents that are notes for the owner, not lesson content: their problems are warnings, never errors. */
+const ACADEMY_OPTIONAL_NOTE_PARTS = ['review', 'script_ar', 'script_en'];
 
 /** @return array{total: int, counts: array<string, int>, rows: list<array<string, mixed>>} */
 function academyErrorReport(PDO $db, array $filter = [], int $limit = 50, int $offset = 0): array
@@ -45,7 +47,11 @@ function academyErrorReport(PDO $db, array $filter = [], int $limit = 50, int $o
             $add('media', 'error', $lesson, (string) $f['name'], (string) $f['path'], (string) $f['part'], 'language not found',
                 'keep it in a "Voiceover AR/EN" folder or add _AR / _EN to the name', (string) $f['file_id']);
         }
-        if ($f['extract_error'] !== '') {
+        if ($f['extract_error'] !== '' && in_array($f['part'], ACADEMY_OPTIONAL_NOTE_PARTS, true)) {
+            // The lesson card / review record and the recording scripts are optional notes: kept internally, never blocking.
+            $add('extraction', 'warning', $lesson, (string) $f['name'], (string) $f['path'], (string) $f['part'], (string) $f['extract_error'],
+                'nothing to do for the import: this optional document is kept internally as written and does not block the lesson', (string) $f['file_id']);
+        } elseif ($f['extract_error'] !== '') {
             $add('extraction', 'error', $lesson, (string) $f['name'], (string) $f['path'], (string) $f['part'], (string) $f['extract_error'],
                 'correct the document in Drive (nothing is rewritten on import), then preview the import again', (string) $f['file_id']);
         }

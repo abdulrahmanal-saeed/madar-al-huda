@@ -60,6 +60,11 @@ function academyImport(PDO $db, mixed $package, string $actor, bool $commit, boo
                 if ($base !== null && (!is_int($base) || $base !== (int) ($item['revision'] ?? 0))) {
                     throw new RuntimeException('revision conflict: package is based on ' . json_encode($base) . ', record is at ' . (int) ($item['revision'] ?? 0));
                 }
+                // A person's edit in the dashboard is never replaced by an automatic import: the import must name that
+                // exact revision as its base (a deliberate re-import), otherwise it is reported as a conflict.
+                if ($item !== null && $base === null && !str_starts_with($actor, 'user:') && academyLatestActorIsPerson($db, $kind, (string) $item['id'], (int) $item['revision'])) {
+                    throw new RuntimeException('conflict: revision ' . $item['revision'] . ' was edited by a person in the dashboard; re-import with baseRevision ' . $item['revision'] . ' to replace it');
+                }
                 $saved = academyTx($db, fn() => academySave($db, $kind, $body, (int) ($item['revision'] ?? 0), $actor));
                 $outcome = !$saved['changed'] ? 'unchanged' : ($saved['created'] ? 'created' : 'updated');
             } catch (InvalidArgumentException | RuntimeException $error) {
@@ -111,6 +116,14 @@ function academyImport(PDO $db, mixed $package, string $actor, bool $commit, boo
         return $report;
     };
     return academyTx($db, $run);
+}
+
+/** Whether [revision] of a record was written by a signed-in person (an owner edit), not by an import. */
+function academyLatestActorIsPerson(PDO $db, string $kind, string $id, int $revision): bool
+{
+    $row = $db->prepare('SELECT actor FROM academy_revisions WHERE kind = ? AND id = ? AND revision = ?');
+    $row->execute([$kind, $id, $revision]);
+    return str_starts_with((string) $row->fetchColumn(), 'user:');
 }
 
 /** Import history, newest first. */

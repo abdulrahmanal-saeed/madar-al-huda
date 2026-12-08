@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 9;
+const ACADEMY_SCHEMA_VERSION = 10;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -175,6 +175,23 @@ const ACADEMY_MIGRATIONS = [
         "ALTER TABLE academy_import_grants ADD COLUMN allow_media_select INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE academy_import_grants ADD COLUMN allow_exams INTEGER NOT NULL DEFAULT 0",
     ],
+    10 => [
+        // Three content states only: draft, published, archived. Each legacy state is copied here before it is mapped,
+        // so no review history is lost (academy_reviews and academy_events are untouched).
+        "CREATE TABLE academy_legacy_statuses(kind TEXT NOT NULL, item_id TEXT NOT NULL, legacy_status TEXT NOT NULL,
+            approved_hash TEXT, revision INTEGER NOT NULL, published_revision INTEGER, migrated_at INTEGER NOT NULL, PRIMARY KEY (kind, item_id))",
+        "INSERT INTO academy_legacy_statuses(kind, item_id, legacy_status, approved_hash, revision, published_revision, migrated_at)
+            SELECT kind, id, status, approved_hash, revision, published_revision, CAST(strftime('%s','now') AS INTEGER) FROM academy_items
+            WHERE status NOT IN ('draft', 'published', 'archived')",
+        "UPDATE academy_items SET status = 'archived', approved_hash = NULL WHERE status = 'withdrawn'",
+        "UPDATE academy_items SET status = 'draft', approved_hash = NULL WHERE status IN ('source_verified', 'scholarly_reviewed', 'language_reviewed', 'approved')",
+        // Exam attempts graded online: the attempt is pinned to the exam and form revision it began with, and a second
+        // submission of the same attempt returns the stored result instead of grading it again. No learner identity is kept.
+        "CREATE TABLE academy_exam_attempts(attempt_id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, exam_revision INTEGER NOT NULL,
+            form_revision INTEGER, answers_sha256 TEXT NOT NULL, result TEXT NOT NULL, submitted_at INTEGER NOT NULL)",
+        "CREATE INDEX academy_exam_attempts_time ON academy_exam_attempts(submitted_at)",
+        "CREATE TRIGGER academy_exam_attempts_no_update BEFORE UPDATE ON academy_exam_attempts BEGIN SELECT RAISE(ABORT, 'graded attempts are immutable'); END",
+    ],
 ];
 
 function academyMigrate(PDO $db): void
@@ -326,8 +343,10 @@ function academySave(PDO $db, string $kind, array $body, int $expected, string $
                 VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([$kind, $id, $level, $track, $parent, $revision, 'draft', $hash, (int) ($body['sortOrder'] ?? $number ?? 0), time(), $actor]);
         } else {
-            $db->prepare("UPDATE academy_items SET revision = ?, status = 'draft', approved_hash = NULL, content_hash = ?, sort_order = ?, updated_at = ?, updated_by = ? WHERE kind = ? AND id = ?")
-                ->execute([$revision, $hash, (int) ($body['sortOrder'] ?? $number ?? $item['sort_order']), time(), $actor, $kind, $id]);
+            // A new revision is a draft until the owner publishes it (the published revision keeps serving meanwhile);
+            // an archived record stays archived: only the owner brings it back.
+            $db->prepare('UPDATE academy_items SET revision = ?, status = ?, approved_hash = NULL, content_hash = ?, sort_order = ?, updated_at = ?, updated_by = ? WHERE kind = ? AND id = ?')
+                ->execute([$revision, $item['status'] === 'archived' ? 'archived' : 'draft', $hash, (int) ($body['sortOrder'] ?? $number ?? $item['sort_order']), time(), $actor, $kind, $id]);
         }
         academyEvent($db, $kind, $id, $revision, $item === null ? 'created' : 'revised', $actor);
         return ['id' => $id, 'kind' => $kind, 'revision' => $revision, 'created' => $item === null, 'changed' => true];

@@ -3,8 +3,10 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'review' => 'النشر', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
-$tab = is_string($_GET['tab'] ?? null) && isset($tabs[$_GET['tab']]) ? $_GET['tab'] : 'overview';
+$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
+$requestedTab = ($_GET['tab'] ?? null) === 'review' ? 'lessons' : ($_GET['tab'] ?? null); // the old "review" links still open the lessons
+$tab = is_string($requestedTab) && isset($tabs[$requestedTab]) ? $requestedTab : 'overview';
+$driveLink = static fn (string $fileId): string => 'https://drive.google.com/file/d/' . rawurlencode($fileId) . '/view';
 $aLink = static fn (array $query): string => './?' . http_build_query(['section' => 'academy'] + $query);
 $isOwner = $user['role'] === 'owner';
 $badge = static fn (string $status): string => '<span class="badge ' . ($status === 'published' ? 'published' : 'warn') . '">' . e(academyStatusLabel($status)) . '</span>';
@@ -100,7 +102,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     <details>
       <summary><strong><?= e($code . '-' . $track) ?></strong> · <bdi><?= e(count($lessons)) ?></bdi> درس</summary>
       <?php foreach ($lessons as $lesson): $body = academyLatestBody($db, 'lesson', $lesson['id']); ?>
-        <div class="row"><span><a href="<?= e($aLink(['tab' => 'review', 'kind' => 'lesson', 'id' => $lesson['id']])) ?>"><bdi><?= e($lesson['id']) ?></bdi></a> <?= e($body['title']['ar'] ?? '') ?></span>
+        <div class="row"><span><a href="<?= e($aLink(['tab' => 'lessons', 'kind' => 'lesson', 'id' => $lesson['id']])) ?>"><bdi><?= e($lesson['id']) ?></bdi></a> <?= e($body['title']['ar'] ?? '') ?></span>
           <span><?= $badge($lesson['status']) ?> نسخة <bdi><?= e($lesson['revision']) ?></bdi></span></div>
       <?php endforeach; ?>
     </details>
@@ -108,7 +110,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 </section>
 <?php endforeach; ?>
 
-<?php elseif ($tab === 'review'): ?>
+<?php elseif ($tab === 'lessons'): ?>
 <?php
   $kind = is_string($_GET['kind'] ?? null) && in_array($_GET['kind'], ACADEMY_KINDS, true) ? $_GET['kind'] : '';
   $itemId = is_string($_GET['id'] ?? null) && strlen($_GET['id']) <= 64 ? $_GET['id'] : '';
@@ -123,12 +125,22 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php if (isset($record['title']['ar']) || isset($record['prompt']['ar'])): ?><p lang="ar" dir="rtl"><?= e($record['title']['ar'] ?? $record['prompt']['ar']) ?></p><?php endif; ?>
   <details><summary>المحتوى المحفوظ (للقراءة)</summary><pre dir="ltr"><?= e(json_encode($record, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) ?></pre></details>
 </section>
+<?php $technical = academyTechnicalProblems($db, $kind, $itemId); $warnings = academyContentWarnings($db, $kind, $itemId); ?>
+<section class="panel">
+  <h2>الحالة الفنية والملاحظات</h2>
+  <?php if ($technical === []): ?><p>لا توجد أخطاء فنية تمنع العمل.</p>
+  <?php else: ?><p><strong>أخطاء فنية تمنع النشر</strong> (يجب إصلاحها لأن السجل لا يعمل بدونها):</p><ul><?php foreach ($technical as $p): ?><li><?= e($p) ?></li><?php endforeach; ?></ul><?php endif; ?>
+  <?php if ($warnings !== []): ?><p><strong>ملاحظات للمالك</strong> (لا تمنع النشر، والقرار لك):</p><ul><?php foreach ($warnings as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul><?php endif; ?>
+  <?php foreach ((array) ($record['sourceDocuments'] ?? []) as $part => $src): if (!is_array($src) || !is_string($src['fileId'] ?? null)) continue; ?>
+    <div class="row"><span>المصدر: <?= e(academyLabel(ACADEMY_PART_LABELS, (string) $part)) ?></span><a href="<?= e($driveLink($src['fileId'])) ?>" target="_blank" rel="noopener noreferrer">فتح في Drive</a></div>
+  <?php endforeach; ?>
+</section>
 <?php if ($isOwner): ?>
 <section class="panel">
-  <h2>النشر والسحب (المالك)</h2>
+  <h2>النشر والحالة (المالك)</h2>
   <?php
   $selection = '';
-  $needsPublish = (int) ($item['published_revision'] ?? 0) !== (int) $item['revision'];
+  $needsPublish = (int) ($item['published_revision'] ?? 0) !== (int) $item['revision'] || $item['status'] !== 'published';
   if ($kind === 'lesson') {
       try {
           $bundle = academyPublicationBundle($db, $itemId);
@@ -137,7 +149,8 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
       } catch (InvalidArgumentException $problem) { $selection = ''; }
   }
   ?>
-  <?php if ($kind === 'lesson' && $selection === ''): ?><p>يتعذر النشر: تحقق من ترابط أسئلة الاختبار.</p>
+  <?php if ($technical !== []): ?><p>النشر متوقف حتى تُصلح الأخطاء الفنية أعلاه.</p>
+  <?php elseif ($kind === 'lesson' && $selection === ''): ?><p>يتعذر النشر: تحقق من ترابط أسئلة الاختبار.</p>
   <?php elseif ($needsPublish): ?>
     <form method="post">
       <?php controls('academy_publish'); ?>
@@ -149,16 +162,44 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
       <button class="primary">نشر</button>
     </form>
   <?php else: ?><p>النسخة الحالية منشورة بالفعل.</p><?php endif; ?>
-  <?php if ($item['published_revision'] !== null): ?>
+  <?php if ($item['status'] === 'published'): ?>
     <form method="post">
-      <?php controls('academy_withdraw'); ?>
+      <?php controls('academy_unpublish'); ?>
       <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
-      <label>سبب السحب <input name="reason" required minlength="3" maxlength="500"></label>
-      <label><input type="checkbox" name="academy_confirm" value="yes"> أؤكد سحبه من النشر فورًا</label>
-      <button class="danger">سحب من النشر</button>
+      <label>السبب (اختياري) <input name="reason" maxlength="500"></label>
+      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد إلغاء النشر وإرجاعه مسودة</label>
+      <button class="quiet">إلغاء النشر</button>
+    </form>
+  <?php endif; ?>
+  <?php if ($item['status'] === 'archived'): ?>
+    <form method="post">
+      <?php controls('academy_restore'); ?>
+      <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
+      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد إعادته مسودة</label>
+      <button class="quiet">إعادة من الأرشيف</button>
+    </form>
+  <?php else: ?>
+    <form method="post">
+      <?php controls('academy_archive'); ?>
+      <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
+      <label>سبب الأرشفة <input name="reason" required minlength="3" maxlength="500"></label>
+      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد الأرشفة (لا يُحذف شيء)</label>
+      <button class="danger">أرشفة</button>
     </form>
   <?php endif; ?>
 </section>
+<?php if (in_array($kind, ACADEMY_EDITABLE_KINDS, true)): ?>
+<section class="panel">
+  <h2>تعديل المحتوى (المالك)</h2>
+  <p>يُحفظ التعديل كنسخة مسودة جديدة ولا يُنشر إلا بقرارك. المعرّف ثابت لا يتغير. أي استيراد تلقائي لاحق لن يكتب فوق تعديلك دون إعلامك.<?= $kind === 'exam' ? ' أسئلة الامتحان ومفاتيحه تُحسم من صفحة الامتحان.' : '' ?></p>
+  <form method="post">
+    <?php controls('academy_item_save', (int) $item['revision']); ?>
+    <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
+    <label>المحتوى (JSON)<textarea name="body" rows="18" dir="ltr" spellcheck="false"><?= e(json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)) ?></textarea></label>
+    <button class="primary">حفظ كمسودة</button>
+  </form>
+</section>
+<?php endif; ?>
 <?php endif; ?>
 <section class="panel">
   <h2>السجل</h2>
@@ -185,7 +226,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
           } catch (InvalidArgumentException $problem) { $needsPublish = false; } ?>
           <div class="row"><span>
             <?php if ($isOwner && $needsPublish && $selection !== ''): ?><label><input type="checkbox" name="selected_lessons[]" value="<?= e($selection) ?>"> تحديد</label><?php endif; ?>
-            <a href="<?= e($aLink(['tab' => 'review', 'kind' => 'lesson', 'id' => $lesson['id']])) ?>"><bdi><?= e($lesson['id']) ?></bdi> <?= e($body['title']['ar'] ?? '') ?></a>
+            <a href="<?= e($aLink(['tab' => 'lessons', 'kind' => 'lesson', 'id' => $lesson['id']])) ?>"><bdi><?= e($lesson['id']) ?></bdi> <?= e($body['title']['ar'] ?? '') ?></a>
           </span><span><?= $badge($lesson['status']) ?><?= $selection === '' ? ' — تحقق من ترابط الاختبار' : ($needsPublish ? ' — جاهز للاختيار' : '') ?></span></div>
         <?php endforeach; ?>
         </details>
@@ -199,8 +240,105 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php endif; ?>
   <h3>الامتحانات المستقلة والسجلات الأخرى</h3>
   <?php $queue = $db->query("SELECT kind, id FROM academy_items WHERE kind IN ('exam','source') ORDER BY kind, id")->fetchAll(PDO::FETCH_ASSOC); foreach ($queue as $entry): ?>
-    <div class="row"><a href="<?= e($aLink(['tab' => 'review', 'kind' => $entry['kind'], 'id' => $entry['id']])) ?>"><bdi><?= e($entry['id']) ?></bdi></a><span><?= e($entry['kind']) ?></span></div>
+    <div class="row"><a href="<?= e($aLink(['tab' => 'lessons', 'kind' => $entry['kind'], 'id' => $entry['id']])) ?>"><bdi><?= e($entry['id']) ?></bdi></a><span><?= e($entry['kind']) ?></span></div>
   <?php endforeach; ?>
+</section>
+<?php endif; ?>
+
+<?php elseif ($tab === 'exams'): ?>
+<?php
+  $examId = is_string($_GET['exam'] ?? null) && preg_match('/^[A-Z0-9-]{3,40}$/', $_GET['exam']) === 1 ? $_GET['exam'] : '';
+  $examItem = $examId !== '' ? academyItem($db, 'exam', $examId) : null;
+  $examForm = $examId !== '' ? academyExamLatestForm($db, $examId) : null;
+?>
+<?php if ($examId !== '' && ($examItem !== null || $examForm !== null)): ?>
+<?php
+  $blueprint = academyLatestBody($db, 'exam', $examId) ?? [];
+  $technical = $examItem !== null ? academyTechnicalProblems($db, 'exam', $examId) : ['the exam has no draft record yet'];
+  $warnings = $examItem !== null ? academyContentWarnings($db, 'exam', $examId) : [];
+  $formQuestions = $examForm['questions'] ?? [];
+  $active = array_filter($formQuestions, static fn (array $q): bool => empty($q['excluded']));
+?>
+<section class="panel">
+  <h2>امتحان <bdi><?= e($examId) ?></bdi> <?= $examItem !== null ? $badge($examItem['status']) : '' ?></h2>
+  <div class="row"><span>نسخة السجل</span><strong><?= $examItem === null ? '—' : '<bdi>' . e($examItem['revision']) . '</bdi>' ?> · المنشورة: <?= ($examItem['published_revision'] ?? null) === null ? '—' : '<bdi>' . e($examItem['published_revision']) . '</bdi>' ?></strong></div>
+  <div class="row"><span>نسخة النموذج</span><strong><?= $examForm === null ? 'نموذج متغير من بنك الأسئلة' : '<bdi>' . e($examForm['revision']) . '</bdi> · ' . e(count($active)) . ' سؤالًا · النجاح ' . e($examForm['pass_mark']) . '/' . e($examForm['pass_total']) ?></strong></div>
+  <?php if ($technical === []): ?><p>لا توجد أخطاء فنية: الامتحان يمكن تقديمه وتصحيحه.</p>
+  <?php else: ?><p><strong>أسباب عدم الإتاحة</strong> (أخطاء فنية تمنع النشر والتقديم):</p><ul><?php foreach ($technical as $p): ?><li><?= e($p) ?></li><?php endforeach; ?></ul><?php endif; ?>
+  <?php if ($warnings !== []): ?><p><strong>ملاحظات</strong> (لا تمنع النشر):</p><ul><?php foreach ($warnings as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul><?php endif; ?>
+  <?php foreach ((array) ($examForm['sources'] ?? $blueprint['sourceDocuments'] ?? []) as $part => $src): if (!is_array($src) || !is_string($src['fileId'] ?? null)) continue; ?>
+    <div class="row"><span>المصدر: <?= e(academyLabel(ACADEMY_PART_LABELS, (string) $part)) ?></span><a href="<?= e($driveLink($src['fileId'])) ?>" target="_blank" rel="noopener noreferrer">فتح في Drive</a></div>
+  <?php endforeach; ?>
+  <?php if ($examItem !== null): ?><p><a class="button quiet" href="<?= e($aLink(['tab' => 'lessons', 'kind' => 'exam', 'id' => $examId])) ?>">النشر وإلغاء النشر والأرشفة والسجل</a> <a class="button quiet" href="<?= e($aLink(['tab' => 'drive'])) ?>">إعادة الاستيراد من Drive</a></p><?php endif; ?>
+</section>
+<?php if ($isOwner && $examForm !== null): ?>
+<?php $selfTest = academyExamSelfTest($db, $examId); ?>
+<section class="panel">
+  <h2>اختبار التصحيح</h2>
+  <?php if ($selfTest['ok']): ?><p>المفتاح كامل يحصل على <bdi><?= e($selfTest['keyScore']) ?></bdi> وينجح، والإجابات الفارغة تحصل على <bdi><?= e($selfTest['blankScore']) ?></bdi> ولا تنجح (درجة النجاح <?= e($selfTest['passMark']) ?>).</p>
+  <?php else: ?><p>التصحيح لا يعمل بعد: <?= e(implode('؛ ', $selfTest['problems'] ?: ['تحقق من درجة النجاح'])) ?></p><?php endif; ?>
+</section>
+<section class="panel">
+  <h2>الأسئلة والإجابات (المالك فقط)</h2>
+  <p>القرارات هنا تُحفظ في نسخة نموذج جديدة مع سببك، والامتحان يبقى مسودة حتى تنشره. المحاولات السابقة تبقى على نسختها. لا يُستبعد سؤال ولا تتغير درجة النجاح إلا بقرارك الصريح.</p>
+  <form method="post">
+    <?php controls('academy_exam_decide'); ?>
+    <input type="hidden" name="id" value="<?= e($examId) ?>"><input type="hidden" name="form_revision" value="<?= e($examForm['revision']) ?>">
+    <table>
+      <thead><tr><th>#</th><th>السؤال</th><th>الخيارات</th><th>الإجابة المخزنة</th><th>الحالة</th><th>قرارك</th></tr></thead>
+      <tbody>
+      <?php foreach ($formQuestions as $n => $q): $qid = (string) ($q['id'] ?? ''); $key = $examForm['keys'][$qid] ?? null; $problem = academyExamKeyProblem($q, $key); ?>
+        <tr>
+          <td><?= e($n + 1) ?><br><bdi><?= e($qid) ?></bdi><br><small><?= e($q['type'] ?? 'single_choice') ?></small></td>
+          <td lang="ar" dir="rtl"><?= e(is_array($q['prompt'] ?? null) ? ($q['prompt']['ar'] ?? $q['prompt']['en'] ?? '') : (string) ($q['prompt'] ?? '')) ?></td>
+          <td><?php foreach ((array) ($q['options'] ?? []) as $o): ?><div><bdi><?= e($o['id'] ?? '') ?></bdi>: <?= e(is_array($o['text'] ?? null) ? ($o['text']['ar'] ?? $o['text']['en'] ?? '') : (string) ($o['text'] ?? '')) ?></div><?php endforeach; ?>
+            <?php if (($q['matches'] ?? []) !== []): ?><hr><?php foreach ((array) $q['matches'] as $o): ?><div><bdi><?= e($o['id'] ?? '') ?></bdi>: <?= e(is_array($o['text'] ?? null) ? ($o['text']['ar'] ?? $o['text']['en'] ?? '') : '') ?></div><?php endforeach; ?><?php endif; ?></td>
+          <td dir="ltr"><bdi><?= e(is_array($key) ? (string) ($key['answer'] ?? '—') : '—') ?></bdi><?= !empty($key['ownerKeyed']) ? '<br><small>بقرار المالك</small>' : '' ?></td>
+          <td><?= !empty($q['excluded']) ? 'مستبعد بقرار المالك' : (!empty($q['held']) ? 'معلّق في المصدر حتى تحسمه' : ($problem !== null ? 'المفتاح لا يصلح: ' . e($problem) : 'سليم')) ?>
+            <?php foreach ((array) ($q['ownerDecisions'] ?? []) as $d): ?><br><small><?= e(($d['action'] ?? '') . ' · ' . ($d['note'] ?? '') . ' · ' . date('Y-m-d', (int) ($d['at'] ?? 0))) ?></small><?php endforeach; ?></td>
+          <td>
+            <select name="decision[<?= e($qid) ?>]">
+              <option value="">بدون تغيير</option>
+              <option value="key">اعتماد/تعديل الإجابة</option>
+              <?php if (empty($q['excluded'])): ?><option value="exclude">استبعاد من هذا النموذج</option><?php else: ?><option value="include">إعادة السؤال</option><?php endif; ?>
+            </select>
+            <input name="answer[<?= e($qid) ?>]" dir="ltr" maxlength="200" placeholder="<?= e(($q['type'] ?? '') === 'matching' ? '1:b,2:a' : (in_array($q['type'] ?? '', ['multiple_select', 'ordering'], true) ? 'a,c' : 'a')) ?>" aria-label="الإجابة">
+            <input name="note[<?= e($qid) ?>]" maxlength="500" placeholder="السبب" aria-label="السبب">
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+    <label>درجة النجاح (مطلوبة إذا تغير عدد الأسئلة) <input name="pass_mark" type="number" min="1" max="<?= e(count($formQuestions)) ?>"></label>
+    <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد حفظ هذه القرارات كمسودة</label>
+    <button class="primary">حفظ القرارات</button>
+  </form>
+</section>
+<?php endif; ?>
+<?php else: ?>
+<section class="panel">
+  <h2>الامتحانات</h2>
+  <p>كل امتحان يظهر مع حالته وأسباب عدم إتاحته إن وجدت. افتح الامتحان لحسم الأسئلة المعلقة وتعديل الإجابات والنشر.</p>
+  <table>
+    <thead><tr><th>الامتحان</th><th>الحالة</th><th>النموذج</th><th>أخطاء فنية</th><th>ملاحظات</th></tr></thead>
+    <tbody>
+    <?php
+      $examIds = array_unique(array_merge(array_column(academyExamStatus($db), 'examId'), $db->query("SELECT id FROM academy_items WHERE kind = 'exam'")->fetchAll(PDO::FETCH_COLUMN)));
+      sort($examIds);
+      foreach ($examIds as $eid): $ei = academyItem($db, 'exam', $eid); $ef = academyExamLatestForm($db, $eid);
+        $tp = $ei !== null ? academyTechnicalProblems($db, 'exam', $eid) : ['لا يوجد سجل مسودة بعد'];
+        $wn = $ei !== null ? academyContentWarnings($db, 'exam', $eid) : []; ?>
+      <tr>
+        <td><a href="<?= e($aLink(['tab' => 'exams', 'exam' => $eid])) ?>"><bdi><?= e($eid) ?></bdi></a></td>
+        <td><?= $ei !== null ? $badge($ei['status']) : 'غير مستورد' ?></td>
+        <td><?= $ef === null ? '—' : 'نسخة ' . e($ef['revision']) . ' · ' . e($ef['question_count']) . ' سؤالًا' ?></td>
+        <td><?= $tp === [] ? 'لا يوجد' : e(count($tp)) . ': ' . e(implode('؛ ', array_slice($tp, 0, 2))) ?></td>
+        <td><?= e(count($wn)) ?></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php if ($examIds === []): ?><p>لا توجد امتحانات بعد.</p><?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -318,7 +456,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php endforeach; ?>
   <div class="row"><span>مشكلات ترابط</span><strong><?= e($report['referentialProblems']) ?></strong></div>
   <div class="row"><span>روابط تنتظر حسم إنسان</span><strong><?= e($report['unresolvedLinks']) ?></strong></div>
-  <div class="row"><span>دروس بانتظار النشر</span><strong><?= e($report['humanReview']['lessonsAwaitingReview']) ?></strong></div>
+  <div class="row"><span>دروس بانتظار النشر</span><strong><?= e($report['unpublishedLessons']) ?></strong></div>
   <h3>الخطوات التالية</h3>
   <ul><?php foreach ($report['nextSteps'] as $step): ?><li><?= e($step) ?></li><?php endforeach; ?></ul>
   <p><?= e($report['disclaimer']) ?></p>

@@ -18,9 +18,6 @@ $owner = ['id' => 1, 'role' => 'owner'];
 function acfPublish(PDO $db, array $owner, string $kind, string $id): void
 {
     $item = academyItem($db, $kind, $id);
-    foreach (academyRequiredRoles($db, $kind, $id) as $role) {
-        academyReviewRecord($db, $owner, $kind, $id, (int) $item['revision'], (string) $item['content_hash'], $role, 'approve', 'Named Reviewer', 'Qualification');
-    }
     academyPublish($db, $owner, $kind, $id, (int) $item['revision']);
 }
 function acfQuestion(string $id, string $answer, array $eligible, string $word = 'س'): array
@@ -116,7 +113,7 @@ acf(!str_contains(json_encode($exam), '"answer"'), 'no answer anywhere in a buil
 acf(array_column($exam['questions'][0]['options'], 'id') !== [] && count($exam['questions'][0]['options']) === 2, 'option ids kept');
 acfReject(fn() => academyExamBuild($db, 'FND-FINAL'), 'pool is incomplete');
 acfReject(fn() => academyExamBuild($db, 'FND-AQD-01'), 'Unknown exam');
-acfReject(fn() => academyExamBuild($db, 'INT-FINAL'), 'not published');
+acfReject(fn() => academyExamBuild($db, 'INT-FINAL'), 'not in the Academy');
 
 // Grading: 1/0, no negative marking, no rounding, explanations after submission.
 $rev = fn (string $id) => (int) academyItem($db, 'question', $id)['published_revision'];
@@ -180,12 +177,18 @@ acf($run(['feed' => 'academy-part', 'id' => 'a', 'part' => '0', 'hash' => 'b'], 
 acf($run(['feed' => 'academy-part', 'id' => 'a'], 'GET')[0] === 400, 'missing part arguments');
 [$status, $out] = $run(['feed' => 'academy-exam', 'exam' => 'FND-AQD-EXAM'], 'GET');
 acf($status === 200 && !str_contains($out, '"answer"') && count(json_decode($out, true)['questions']) === 2, 'exam over HTTP carries no key');
-acf($run(['feed' => 'academy-exam', 'exam' => 'FND-FINAL'], 'GET')[0] === 409, 'incomplete pool is refused, not partially built');
-acf($run(['feed' => 'academy-exam', 'exam' => 'nope'], 'GET')[0] === 400, 'unknown exam');
+[$status, $out] = $run(['feed' => 'academy-exam', 'exam' => 'FND-FINAL'], 'GET');
+acf($status === 409 && json_decode($out, true)['code'] === 'INVALID_EXAM_CONFIGURATION', 'incomplete pool is refused with its code, not partially built');
+[$status, $out] = $run(['feed' => 'academy-exam', 'exam' => 'nope'], 'GET');
+acf($status === 404 && json_decode($out, true)['code'] === 'EXAM_NOT_FOUND', 'unknown exam: EXAM_NOT_FOUND');
+[$status, $out] = $run(['feed' => 'academy-exam', 'exam' => 'INT-FINAL'], 'GET');
+acf($status === 404 && json_decode($out, true)['code'] === 'EXAM_NOT_FOUND', 'exam not in the Academy');
 [$status, $out] = $run(['feed' => 'academy-grade'], 'POST', json_encode(['examId' => 'FND-AQD-EXAM', 'answers' => $answers('O01', 'O02')]));
 acf($status === 200 && json_decode($out, true)['score'] === 2, 'grading over HTTP');
-acf($run(['feed' => 'academy-grade'], 'POST', str_repeat('x', 70000))[0] === 413, 'oversized body refused');
-acf($run(['feed' => 'academy-grade'], 'POST', 'not json')[0] === 400, 'bad JSON refused');
+[$status, $out] = $run(['feed' => 'academy-grade'], 'POST', str_repeat('x', 70000));
+acf($status === 413 && json_decode($out, true)['code'] === 'PAYLOAD_TOO_LARGE', 'oversized body refused');
+[$status, $out] = $run(['feed' => 'academy-grade'], 'POST', 'not json');
+acf($status === 400 && json_decode($out, true)['code'] === 'BAD_REQUEST', 'bad JSON refused');
 $tag = '"' . hash('sha256', $run(['feed' => 'academy-manifest'], 'GET')[1]) . '"';
 acf($run(['feed' => 'academy-manifest'], 'GET', null, $tag)[0] === 304, 'ETag honoured');
 

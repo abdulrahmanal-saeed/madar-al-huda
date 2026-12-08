@@ -3,39 +3,20 @@ declare(strict_types=1);
 require_once __DIR__ . '/academy-storage.php';
 
 /*
- * Academy review and publication gates (docs/CONTENT_GOVERNANCE.md).
+ * Academy publication (docs/academy/LIFECYCLE.md). Owner decision 2026-12-08: three states only.
  *
- * Active workflow: draft -> published (or withdrawn), by the owner. Legacy review history is retained.
+ *   draft      everything imported or edited; never served
+ *   published  the owner published the exact current revision; served
+ *   archived   taken out of use by the owner; never served, kept with its history
  *
- *  - A review is a named person's verdict on one exact revision hash, for one
- *    role. Any later revision is a new hash and starts over.
- *  - Only signed-in owners and reviewers record reviews; only the owner
- *    publishes or withdraws. MCP keys and imports are never reviewers.
- *  - Passing tests or finishing code approves nothing.
+ * There are no review, approval or verification stages. Technical problems (a quiz that names a missing question, an exam
+ * question without a valid key) block publishing because the content would not work; scholarly or editorial warnings
+ * are shown to the owner and never block. Publishing is the owner's decision and is not a scholarly approval.
+ * Legacy reviews (academy_reviews) and legacy states (academy_legacy_statuses) stay readable as notes.
+ * MCP keys and imports never publish, unpublish or archive.
  */
 
-const ACADEMY_REVIEW_ROLES_ALLOWED = ['owner', 'reviewer'];
 const ACADEMY_PUBLISH_ROLES = ['owner'];
-const ACADEMY_REVIEW_ROLES = ['sources', 'rights', 'scholarly', 'language', 'assessment', 'media'];
-const ACADEMY_VERDICTS = ['approve', 'changes_requested'];
-
-/** Roles that must approve the exact revision before it can be approved. */
-function academyRequiredRoles(PDO $db, string $kind, string $id): array
-{
-    $roles = match ($kind) {
-        'lesson' => ['sources', 'rights', 'scholarly', 'language'],
-        'quiz', 'question' => ['sources', 'scholarly', 'language', 'assessment'],
-        'exam' => ['scholarly', 'language', 'assessment'],
-        'source' => ['sources', 'rights'],
-        default => ['scholarly', 'language'],
-    };
-    if ($kind === 'lesson') {
-        $media = $db->prepare("SELECT COUNT(*) FROM academy_media WHERE lesson_id = ? AND file IS NOT NULL AND file <> ''");
-        $media->execute([$id]);
-        if ((int) $media->fetchColumn() > 0) $roles[] = 'media';
-    }
-    return $roles;
-}
 
 function academyAssertHuman(array $user, array $roles): void
 {
@@ -44,91 +25,76 @@ function academyAssertHuman(array $user, array $roles): void
     if (!in_array($user['role'] ?? '', $roles, true)) throw new InvalidArgumentException('This role may not take this step');
 }
 
-/** Latest verdict per role on the item's current revision and hash. */
-function academyCurrentReviews(PDO $db, string $kind, string $id): array
+/**
+ * What would stop the current revision from working once published. Errors only: a non-empty list blocks publishing.
+ * Never includes answer keys.
+ */
+function academyTechnicalProblems(PDO $db, string $kind, string $id): array
 {
-    $item = academyItem($db, $kind, $id);
-    if ($item === null) return [];
-    $rows = $db->prepare('SELECT * FROM academy_reviews WHERE kind = ? AND item_id = ? AND revision = ? AND content_hash = ? ORDER BY id');
-    $rows->execute([$kind, $id, (int) $item['revision'], $item['content_hash']]);
-    $latest = [];
-    foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) $latest[$row['role']] = $row;
-    return $latest;
-}
-
-/** What still stands between the current revision and approval or publication. */
-function academyBlockers(PDO $db, string $kind, string $id): array
-{
-    $item = academyItem($db, $kind, $id) ?? throw new InvalidArgumentException('Record not found');
-    $blockers = [];
-    $reviews = academyCurrentReviews($db, $kind, $id);
-    foreach (academyRequiredRoles($db, $kind, $id) as $role) {
-        $verdict = $reviews[$role]['verdict'] ?? null;
-        if ($verdict === null) $blockers[] = "missing {$role} review";
-        elseif ($verdict !== 'approve') $blockers[] = "{$role} review asks for changes";
+    $body = academyLatestBody($db, $kind, $id);
+    if ($body === null) return ['record not found'];
+    $problems = academyValidate($kind, $body);
+    if ($kind === 'exam' && isset($body['fixedForm'])) {
+        $problems = array_merge($problems, academyExamFormProblems($db, $id, (int) $body['fixedForm']));
     }
-    if ($item['status'] === 'approved' || $item['status'] === 'published') {
-        if ($item['approved_hash'] !== $item['content_hash']) $blockers[] = 'approval belongs to an earlier revision';
+    if ($kind === 'quiz') {
+        foreach ((array) ($body['questionIds'] ?? []) as $qid) {
+            if (!is_string($qid) || academyItem($db, 'question', $qid) === null) $problems[] = 'the quiz names a missing question ' . (is_string($qid) ? $qid : '?');
+        }
     }
-    return $blockers;
-}
-
-/** The status the current reviews support. */
-function academyStatusFor(PDO $db, string $kind, string $id): string
-{
-    $reviews = academyCurrentReviews($db, $kind, $id);
-    $ok = static fn (string $role): bool => ($reviews[$role]['verdict'] ?? '') === 'approve';
-    $required = academyRequiredRoles($db, $kind, $id);
-    foreach ($reviews as $row) {
-        if ($row['verdict'] !== 'approve') return 'draft';
-    }
-    $sourceRoles = array_values(array_intersect(['sources', 'rights'], $required));
-    if (array_filter($sourceRoles, static fn (string $r): bool => !$ok($r)) !== []) return 'draft';
-    if (in_array('scholarly', $required, true) && !$ok('scholarly')) return $sourceRoles === [] ? 'draft' : 'source_verified';
-    if (in_array('language', $required, true) && !$ok('language')) return 'scholarly_reviewed';
-    foreach ($required as $role) {
-        if (!$ok($role)) return 'language_reviewed';
-    }
-    return 'approved';
+    return array_values(array_unique($problems));
 }
 
 /**
- * Records one named review of the item's current revision and moves its status.
- * [$revision] and [$contentHash] are what the reviewer actually read.
+ * Problems of a stored fixed exam form that make it unusable: held items, questions without a key, keys that name no
+ * option of their question, counts that disagree. Item ids only, never the keys.
  */
-function academyReviewRecord(PDO $db, array $user, string $kind, string $id, int $revision, string $contentHash,
-    string $role, string $verdict, string $reviewerName, string $qualification = '', string $note = ''): array
+function academyExamFormProblems(PDO $db, string $examId, int $revision): array
 {
-    academyAssertHuman($user, ACADEMY_REVIEW_ROLES_ALLOWED);
-    if (!in_array($role, ACADEMY_REVIEW_ROLES, true)) throw new InvalidArgumentException('Unknown review role');
-    if (!in_array($verdict, ACADEMY_VERDICTS, true)) throw new InvalidArgumentException('Unknown verdict');
-    $reviewerName = trim($reviewerName);
-    if (mb_strlen($reviewerName) < 3) throw new InvalidArgumentException('The responsible reviewer must be named');
-    if (in_array($role, ['scholarly', 'language'], true) && mb_strlen(trim($qualification)) < 3) {
-        throw new InvalidArgumentException('A scholarly or language review must state the reviewer\'s qualification');
+    $row = $db->prepare('SELECT question_count, pass_mark, pass_total, questions, keys FROM academy_exam_forms WHERE exam_id = ? AND revision = ?');
+    $row->execute([$examId, $revision]);
+    $form = $row->fetch(PDO::FETCH_ASSOC);
+    if ($form === false) return ["the fixed form revision {$revision} is not stored"];
+    $questions = json_decode((string) $form['questions'], true);
+    $keys = json_decode((string) $form['keys'], true);
+    if (!is_array($questions) || !is_array($keys)) return ['the fixed form is unreadable'];
+    $questions = array_values(array_filter($questions, static fn (mixed $q): bool => is_array($q) && empty($q['excluded'])));
+    $problems = [];
+    if (count($questions) !== (int) $form['question_count']) $problems[] = 'the form holds ' . count($questions) . ' questions but declares ' . $form['question_count'];
+    $held = $unkeyed = $badKey = [];
+    foreach ($questions as $q) {
+        $qid = (string) ($q['id'] ?? '');
+        if (!empty($q['held'])) $held[] = $qid;
+        $answer = $keys[$qid]['answer'] ?? null;
+        if (!is_string($answer) || $answer === '') { $unkeyed[] = $qid; continue; }
+        if (in_array($q['type'] ?? 'single_choice', ['single_choice', 'multiple_choice', 'true_false', 'scenario', 'multiple_select', 'ordering'], true)) {
+            $options = array_map(static fn (array $o): string => (string) ($o['id'] ?? ''), (array) ($q['options'] ?? []));
+            foreach (preg_split('/\s*[,،;]\s*/u', trim($answer)) ?: [] as $one) if (!in_array(trim($one), $options, true)) { $badKey[] = $qid; break; }
+        }
     }
-    if ($verdict === 'changes_requested' && mb_strlen(trim($note)) < 3) throw new InvalidArgumentException('Say what must change');
-    return academyTx($db, function () use ($db, $user, $kind, $id, $revision, $contentHash, $role, $verdict, $reviewerName, $qualification, $note): array {
-        $item = academyItem($db, $kind, $id) ?? throw new InvalidArgumentException('Record not found');
-        if (!in_array($role, academyRequiredRoles($db, $kind, $id), true)) throw new InvalidArgumentException("A {$kind} needs no {$role} review");
-        if ((int) $item['revision'] !== $revision || !hash_equals((string) $item['content_hash'], $contentHash)) {
-            throw new RuntimeException('The record changed since it was read; review the current revision');
-        }
-        $actor = academyActor($user);
-        $db->prepare('INSERT INTO academy_reviews(kind, item_id, revision, content_hash, role, reviewer, verdict, note, at, reviewer_name, qualification)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$kind, $id, $revision, $contentHash, $role, $actor, $verdict, mb_substr($note, 0, 1000), time(), $reviewerName, mb_substr(trim($qualification), 0, 300)]);
-        academyEvent($db, $kind, $id, $revision, "review:{$role}:{$verdict}", $actor, $reviewerName);
-        $status = academyStatusFor($db, $kind, $id);
-        if ($item['status'] !== 'published' || $status !== 'approved') {
-            $db->prepare('UPDATE academy_items SET status = ?, approved_hash = ? WHERE kind = ? AND id = ?')
-                ->execute([$item['status'] === 'published' ? 'published' : $status, $status === 'approved' ? $contentHash : null, $kind, $id]);
-        } else {
-            $db->prepare('UPDATE academy_items SET approved_hash = ? WHERE kind = ? AND id = ?')->execute([$contentHash, $kind, $id]);
-        }
-        return ['id' => $id, 'kind' => $kind, 'revision' => $revision, 'status' => $item['status'] === 'published' && $status !== 'approved' ? 'published' : $status,
-            'blockers' => academyBlockers($db, $kind, $id)];
-    });
+    if ($held !== []) $problems[] = 'held for a decision in the source documents: ' . implode(', ', $held);
+    if ($unkeyed !== []) $problems[] = 'no answer key: ' . implode(', ', $unkeyed);
+    if ($badKey !== []) $problems[] = 'the key names an option the question does not have: ' . implode(', ', $badKey);
+    return $problems;
+}
+
+/** Notes for the owner that never block: warnings carried by the record and legacy review notes. */
+function academyContentWarnings(PDO $db, string $kind, string $id): array
+{
+    $body = academyLatestBody($db, $kind, $id) ?? [];
+    $warnings = [];
+    foreach (['warnings', 'validationWarnings'] as $field) {
+        foreach ((array) ($body[$field] ?? []) as $w) if (is_string($w) && trim($w) !== '') $warnings[] = $w;
+    }
+    $legacy = $db->prepare('SELECT legacy_status FROM academy_legacy_statuses WHERE kind = ? AND item_id = ?');
+    $legacy->execute([$kind, $id]);
+    if (($state = $legacy->fetchColumn()) !== false) $warnings[] = 'legacy state before the three-state model: ' . $state;
+    $notes = $db->prepare("SELECT role, reviewer_name, note, revision FROM academy_reviews WHERE kind = ? AND item_id = ? AND verdict = 'changes_requested' ORDER BY id DESC LIMIT 10");
+    $notes->execute([$kind, $id]);
+    foreach ($notes->fetchAll(PDO::FETCH_ASSOC) as $n) {
+        $warnings[] = "earlier {$n['role']} note by {$n['reviewer_name']} on revision {$n['revision']}: {$n['note']}";
+    }
+    return $warnings;
 }
 
 function academyPublicationLog(PDO $db, string $kind, string $id, int $revision, string $hash, string $action, string $actor, string $reason): void
@@ -137,7 +103,7 @@ function academyPublicationLog(PDO $db, string $kind, string $id, int $revision,
         ->execute([$kind, $id, $revision, $hash, $action, $actor, mb_substr($reason, 0, 1000), time()]);
 }
 
-/** Publish the exact current revision on the signed-in owner's decision, without review stages. */
+/** Publish the exact current revision on the signed-in owner's decision. Only technical problems block it. */
 function academyPublish(PDO $db, array $user, string $kind, string $id, int $revision): array
 {
     academyAssertHuman($user, ACADEMY_PUBLISH_ROLES);
@@ -147,6 +113,8 @@ function academyPublish(PDO $db, array $user, string $kind, string $id, int $rev
         if ((int) ($item['published_revision'] ?? 0) === $revision && $item['status'] === 'published') {
             return ['id' => $id, 'kind' => $kind, 'publishedRevision' => $revision, 'status' => 'published'];
         }
+        $problems = academyTechnicalProblems($db, $kind, $id);
+        if ($problems !== []) throw new InvalidArgumentException("{$id} cannot work as it is: " . implode('; ', array_slice($problems, 0, 5)));
         $actor = academyActor($user);
         $db->prepare("UPDATE academy_items SET status = 'published', published_revision = ?, approved_hash = NULL WHERE kind = ? AND id = ?")->execute([$revision, $kind, $id]);
         academyEvent($db, $kind, $id, $revision, 'published', $actor);
@@ -204,29 +172,71 @@ function academyPublishLessons(PDO $db, array $user, array $selected): array
     });
 }
 
-/** Takes a published record down at once. The owner states why; approval is cleared, so republishing requires an explicit owner decision. */
-function academyWithdraw(PDO $db, array $user, string $kind, string $id, string $reason): array
+/** The records an unpublish or archive of [$id] acts on: a lesson with its own components, anything else alone. */
+function academyLifecycleTargets(PDO $db, string $kind, string $id): array
+{
+    $item = academyItem($db, $kind, $id) ?? throw new InvalidArgumentException('Record not found');
+    if ($kind !== 'lesson') return [$item];
+    $q = $db->prepare("SELECT * FROM academy_items WHERE kind IN ('quiz','question','activity','flashcard') AND id LIKE ? ORDER BY kind, id");
+    $q->execute([$item['id'] . '-%']);
+    return array_merge([$item], $q->fetchAll(PDO::FETCH_ASSOC));
+}
+
+/**
+ * Moves [$id] (a lesson together with its components) to [$to]: 'draft' takes it off the app and keeps it editable,
+ * 'archived' takes it out of use. Nothing is deleted; every revision and event stays.
+ */
+function academySetLifecycle(PDO $db, array $user, string $kind, string $id, string $to, string $reason): array
 {
     academyAssertHuman($user, ACADEMY_PUBLISH_ROLES);
-    if (mb_strlen(trim($reason)) < 3) throw new InvalidArgumentException('A withdrawal needs a reason');
-    return academyTx($db, function () use ($db, $user, $kind, $id, $reason): array {
-        $item = academyItem($db, $kind, $id) ?? throw new InvalidArgumentException('Record not found');
-        if ($item['published_revision'] === null) throw new InvalidArgumentException('Only a published record can be withdrawn');
+    if (!in_array($to, ['draft', 'archived'], true)) throw new InvalidArgumentException('Unknown state');
+    if ($to === 'archived' && mb_strlen(trim($reason)) < 3) throw new InvalidArgumentException('Archiving needs a reason');
+    return academyTx($db, function () use ($db, $user, $kind, $id, $to, $reason): array {
+        $targets = academyLifecycleTargets($db, $kind, $id);
+        if ($to === 'draft' && $targets[0]['published_revision'] === null && $targets[0]['status'] !== 'archived') {
+            throw new InvalidArgumentException('Only a published or archived record can be moved back to draft');
+        }
         $actor = academyActor($user);
-        $db->prepare("UPDATE academy_items SET status = 'withdrawn', published_revision = NULL, approved_hash = NULL WHERE kind = ? AND id = ?")->execute([$kind, $id]);
-        academyEvent($db, $kind, $id, (int) $item['published_revision'], 'withdrawn', $actor, $reason);
-        academyPublicationLog($db, $kind, $id, (int) $item['published_revision'], (string) $item['content_hash'], 'withdraw', $actor, $reason);
-        return ['id' => $id, 'kind' => $kind, 'status' => 'withdrawn'];
+        $changed = 0;
+        foreach ($targets as $t) {
+            if ($t['status'] === $to && $t['published_revision'] === null) continue;
+            $db->prepare('UPDATE academy_items SET status = ?, published_revision = NULL, approved_hash = NULL WHERE kind = ? AND id = ?')->execute([$to, $t['kind'], $t['id']]);
+            $event = $to === 'archived' ? 'archived' : ($t['published_revision'] !== null ? 'unpublished' : 'restored');
+            academyEvent($db, $t['kind'], $t['id'], (int) ($t['published_revision'] ?? $t['revision']), $event, $actor, $reason);
+            if ($t['published_revision'] !== null) {
+                academyPublicationLog($db, $t['kind'], $t['id'], (int) $t['published_revision'], (string) $t['content_hash'], $to === 'archived' ? 'archive' : 'unpublish', $actor, $reason);
+            }
+            $changed++;
+        }
+        return ['id' => $targets[0]['id'], 'kind' => $kind, 'status' => $to, 'records' => $changed];
     });
 }
 
-/** The records a human still has to look at, with what is missing for each. */
-function academyReviewQueue(PDO $db, ?string $level = null, int $limit = 50): array
+function academyUnpublish(PDO $db, array $user, string $kind, string $id, string $reason = ''): array
 {
-    $rows = $db->prepare("SELECT kind, id FROM academy_items WHERE status <> 'published'" . ($level === null ? '' : ' AND level = ?') . ' ORDER BY level, track, sort_order, id LIMIT ?');
+    return academySetLifecycle($db, $user, $kind, $id, 'draft', $reason);
+}
+
+function academyArchive(PDO $db, array $user, string $kind, string $id, string $reason): array
+{
+    return academySetLifecycle($db, $user, $kind, $id, 'archived', $reason);
+}
+
+/** Earlier name of archiving a published record, kept for callers written before the three-state model. */
+function academyWithdraw(PDO $db, array $user, string $kind, string $id, string $reason): array
+{
+    $item = academyItem($db, $kind, $id) ?? throw new InvalidArgumentException('Record not found');
+    if ($item['published_revision'] === null) throw new InvalidArgumentException('Only a published record can be withdrawn');
+    return academyArchive($db, $user, $kind, $id, $reason);
+}
+
+/** Records not published in their current revision (drafts and archived), with their technical problems. */
+function academyDraftList(PDO $db, ?string $level = null, int $limit = 50): array
+{
+    $rows = $db->prepare("SELECT kind, id, status FROM academy_items WHERE status <> 'published'" . ($level === null ? '' : ' AND level = ?') . ' ORDER BY level, track, sort_order, id LIMIT ?');
     $n = 1;
     if ($level !== null) $rows->bindValue($n++, $level);
     $rows->bindValue($n, max(1, min(200, $limit)), PDO::PARAM_INT);
     $rows->execute();
-    return array_map(static fn (array $r): array => $r + ['blockers' => []], $rows->fetchAll(PDO::FETCH_ASSOC));
+    return array_map(static fn (array $r): array => $r + ['problems' => academyTechnicalProblems($db, $r['kind'], $r['id'])], $rows->fetchAll(PDO::FETCH_ASSOC));
 }

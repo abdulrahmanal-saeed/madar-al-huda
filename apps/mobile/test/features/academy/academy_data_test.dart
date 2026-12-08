@@ -364,6 +364,38 @@ void main() {
         await failure(MockClient((_) async => http.Response('<html>', 200))),
         AcademyExamFailure.unavailable,
       );
+      // Every server refusal code has its own failure; a start refusal is
+      // never reported as "changed during the attempt".
+      for (final MapEntry(key: code, value: expected)
+          in academyExamFailureCodes.entries) {
+        expect(
+          await failure(
+            MockClient(
+              (_) async => http.Response(
+                jsonEncode({'error': 'x', 'code': code}),
+                ACADEMY_STATUS[code] ?? 409,
+                headers: {'content-type': 'application/json'},
+              ),
+            ),
+          ),
+          expected == AcademyExamFailure.rejected
+              ? AcademyExamFailure.unavailable
+              : expected,
+          reason: code,
+        );
+      }
+      expect(
+        await failure(
+          MockClient(
+            (_) async => http.Response(
+              '{"error":"x"}',
+              500,
+              headers: {'content-type': 'application/json'},
+            ),
+          ),
+        ),
+        AcademyExamFailure.serverError,
+      );
       // An attempt for a different exam is not accepted.
       expect(
         await failure(
@@ -374,6 +406,20 @@ void main() {
     });
   });
 }
+
+// HTTP status the server uses for each refusal code (academy-exam-runtime.php).
+// ignore: constant_identifier_names
+const ACADEMY_STATUS = {
+  'EXAM_NOT_FOUND': 404,
+  'EXAM_NOT_PUBLISHED': 404,
+  'ATTEMPT_NOT_FOUND': 404,
+  'INVALID_QUESTION': 400,
+  'INVALID_ANSWER': 400,
+  'BAD_REQUEST': 400,
+  'PAYLOAD_TOO_LARGE': 413,
+  'RATE_LIMITED': 429,
+  'SERVER_ERROR': 500,
+};
 
 /// Flattens nested sections into (path → value) leaves the way the server
 /// does: `catalog`, `exams`, `lessons/<L>/<T>`, `quizKeys/<L>/<T>`.
