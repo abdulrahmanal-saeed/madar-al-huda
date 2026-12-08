@@ -1641,5 +1641,52 @@ class MultiobjectiveCardsRegression(unittest.TestCase):
         self.assertEqual(cards[1]["back"]["en"], "Another answer.")
 
 
+def inline_category_bank_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-HAJ-01-A01 | تصنيف | Classification"),
+               (n, "lesson_id INT-HAJ-01 | case_study/classification | draft."),
+               (n, "تعليمات: حالات خيالية. Instructions: Fictional cases. الفئات: F01 أول / First؛ F02 ثان / Second."),
+               (n, "I01 حالة. / Case. key F01. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E01–03."),
+               (n, "I02 مثال. / Example. key F02. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E04."),
+               (n, "المفتاح F01/F01، مهمة مفتوحة بلا درجة." if wrong else "المفتاح F01/F02، مهمة مفتوحة بلا درجة."))
+
+
+class InlineCategoryBankRegression(unittest.TestCase):
+    def test_instruction_bank_and_arabic_comma(self):
+        a, un, pr = x.parse_activity(x.doc_lines(inline_category_bank_doc()), "INT-HAJ-01")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["key"], {"I01": ["F01"], "I02": ["F02"]})
+        self.assertEqual(a["categories"][0]["text"], {"ar": "أول", "en": "First"})
+        self.assertEqual(a["itemEvidence"]["I01"], ["INT-HAJ-01-E01", "INT-HAJ-01-E02", "INT-HAJ-01-E03"])
+        self.assertIn("Instructions: Fictional cases.", a["instructions"]["en"])
+        self.assertIn("مهمة مفتوحة", a["completion"])
+
+    def test_summary_conflict_refused(self):
+        self.assertIn("aggregate activity key disagrees with item keys", x.parse_activity(x.doc_lines(inline_category_bank_doc(wrong=True)), "INT-HAJ-01")[2])
+
+
+def short_category_bank_doc(label="العقد "):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-HAJ-02-A01 | تصنيف | Classification"),
+               (n, "lesson_id INT-HAJ-02 | draft."),
+               (n, "السياق: حالات خيالية. EN: Fictional cases."),
+               (n, label + "F01 أول / First؛ F02 ثان / Second."),
+               (n, "I01 حالة. / Case. key F01. صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E01؛ بعد الإقرار."),
+               (n, "I02 مثال. / Example. key F02. صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E02–03."),
+               (n, "المفتاح F01/F02؛ مهمة مفتوحة بلا درجة."))
+
+
+class ShortCategoryBankRegression(unittest.TestCase):
+    def test_short_bank_variations(self):
+        for label in ("العقد ", "فئات ", ""):
+            with self.subTest(label=label):
+                a, un, pr = x.parse_activity(x.doc_lines(short_category_bank_doc(label)), "INT-HAJ-02")
+                self.assertEqual((un, pr), ([], []))
+                self.assertEqual(a["key"], {"I01": ["F01"], "I02": ["F02"]})
+                self.assertEqual(len(a["categories"]), 2)
+                self.assertEqual(a["itemEvidence"]["I02"], ["INT-HAJ-02-E02", "INT-HAJ-02-E03"])
+                self.assertIn("بعد الإقرار", a["feedback"]["I01"]["incorrect"]["en"])
+
+
 if __name__ == "__main__":
     unittest.main()
