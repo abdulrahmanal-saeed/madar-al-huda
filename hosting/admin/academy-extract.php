@@ -2754,7 +2754,7 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
 {
     $L = axQ($lessonId);
     $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
-    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*(.+?)\\s*\\/\\s*(Fictional case analysis|Comparing fictional spending decisions)\\s*\\|.*$/u", $source[0] ?? '', $h)) return null;
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*(.+?)\\s*\\/\\s*(Fictional case analysis|Comparing fictional spending decisions|Scenario with loss or hardship and support|Dialogue simulation under provocation|Resolving conflicting family commitments|Safe family communication scenario)\\s*\\|.*$/u", $source[0] ?? '', $h)) return null;
     $items = $keys = $feedback = $ev = $pre = $footer = $problems = $unparsed = [];
     $current = $summary = null; $openSeen = false;
     $pair = static function(string $t): ?array {
@@ -2778,13 +2778,13 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
             if ($current !== null || isset($keys[$id]) || $openSeen || $summary !== null || $prompt === null) $problems[] = 'invalid case ' . $id;
             $current = ['id' => $id, 'text' => $prompt ?? ['ar' => '', 'en' => ''], 'options' => []]; continue;
         }
-        if ($current !== null && preg_match('/^([A-Z])\s+(.+)$/u', $t, $o)) {
+        if ($current !== null && preg_match('/^(O\d{2}|[A-Z])\s+(.+)$/u', $t, $o)) {
             $bi = $pair($o[2]);
             if ($bi === null || in_array($o[1], array_column($current['options'], 'id'), true)) $problems[] = 'invalid case option';
             else $current['options'][] = ['id' => $o[1], 'text' => $bi];
             continue;
         }
-        if ($current !== null && preg_match('/^key\s+([A-Z])\s*(?:\|\s*)?(E\d{2}(?:\/E\d{2})*)\.\s*صحيح:\s*(.+)$/u', $t, $k)) {
+        if ($current !== null && preg_match('/^key\s+(O\d{2}|[A-Z])\s*(?:\|\s*)?(E\d{2}(?:\/E\d{2})*)(?:\s*\(إحالة أولية؛ لا سؤال على المذاهب\)|؛ تطبيق (?:سلامة|حماية) عام)?\.\s*صحيح:\s*(.+)$/u', $t, $k)) {
             $id = $current['id'];
             if (count($current['options']) < 2 || !in_array($k[1], array_column($current['options'], 'id'), true)) $problems[] = 'invalid case key ' . $id;
             $body = $k[3];
@@ -2800,14 +2800,14 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
             $ev[$id] = array_map(static fn(string $e): string => $lessonId . '-' . $e, explode('/', $k[2]));
             $items[] = $current; $current = null; continue;
         }
-        if (preg_match('/I01[–-](?:I)?05\s+مفاتيح(?: ثابتة)?\s+([A-Z](?:\/[A-Z])+)/u', $t, $s) && (str_starts_with($t, 'completion formative') || str_starts_with($t, 'تلميح:'))) {
+        if (preg_match('/I01[–-](?:I)?(0[456])\s+(?:(?:مفاتيح(?: ثابتة)?|keys)\s+)?((?:O\d{2}|[A-Z])(?:\/(?:O\d{2}|[A-Z]))+)/u', $t, $s) && (str_starts_with($t, 'completion formative') || str_starts_with($t, 'تلميح:') || str_starts_with($t, 'مفتاح I01') || str_starts_with($t, 'I01–06 keys'))) {
             if ($summary !== null || $current !== null) $problems[] = 'duplicate or premature case summary';
-            $summary = explode('/', $s[1]); $footer[] = $t; continue;
+            $summary = explode('/', $s[2]); if ((int)$s[1] !== count($items)) $problems[] = 'case summary count disagrees with items'; $footer[] = $t; continue;
         }
         if (!$items && $current === null && !preg_match('/^I\d{2}\b/u', $t)) $pre[] = $t;
         else { $unparsed[] = $t; $problems[] = 'unplaced case line'; }
     }
-    if ($current !== null || !$pre || !$openSeen || count($items) !== 5 || $summary !== array_map(static fn(array $v): string => $v[0], array_values($keys))) $problems[] = 'incomplete or inconsistent case sequence';
+    if ($current !== null || !$pre || !$openSeen || (count($items) < 4 || count($items) > 6) || $summary !== array_map(static fn(array $v): string => $v[0], array_values($keys))) $problems[] = 'incomplete or inconsistent case sequence';
     $instructions = implode("\n", $pre);
     return [['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => $h[3]], 'instructions' => ['ar' => $instructions, 'en' => $instructions], 'items' => $items, 'key' => $keys, 'feedback' => $feedback, 'itemEvidence' => $ev, 'completion' => implode("\n", $footer), 'sourceText' => $source], $unparsed, $problems];
 }
