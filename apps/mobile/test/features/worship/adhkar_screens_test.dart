@@ -13,7 +13,18 @@ import '../../helpers/pump_app.dart';
 
 Future<void> tapVisible(WidgetTester tester, Finder target) async {
   if (target.hitTestable().evaluate().isEmpty) {
-    await tester.scrollUntilVisible(target.hitTestable(), 135);
+    // The screen can hold side-scrolling rows too: scroll the page itself.
+    await tester.scrollUntilVisible(
+      target.hitTestable(),
+      135,
+      scrollable: find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                axisDirectionToAxis(widget.axisDirection) == Axis.vertical,
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
   }
   await tester.tap(target.hitTestable().first);
