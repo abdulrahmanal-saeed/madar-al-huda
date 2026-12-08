@@ -2803,10 +2803,90 @@ def _parse_inline_key_comparison(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_shared_prose_case_options(lines, lesson_id):
+    """A declared shared case bank with explicit per-item and aggregate keys."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*([^|]+?)\s*\|\s*([^|]+)", source[0])
+    if not h or not any(re.match(r"^الحالات\s*/\s*cases:\s*C\d{2}\s", t) for t in source) or not any(re.match(r"^I\d{2}\s+.+\s+options\s+C\d{2}(?:/C\d{2})+;\s+key\s+C\d{2}\.", t) for t in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    act = {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3].strip()}}
+    bank, keys, feedback, ev = {}, {}, {}, {}
+    items, problems, unparsed, pre = [], [], [], []
+    declared = summary = None
+    for t in source[1:]:
+        m = re.fullmatch(r"الحالات\s*/\s*cases:\s*(C\d{2}\s+.+)", t)
+        if m:
+            if bank or items:
+                problems.append("duplicate or late case bank")
+            for row in re.split(r"\s+(?=C\d{2}\s)", m[1]):
+                r = re.fullmatch(r"(C\d{2})\s+(.+)", row)
+                if not r:
+                    problems.append("invalid case row")
+                    continue
+                bi = pair(r[2])
+                if bi is None or r[1] in bank:
+                    problems.append("invalid or duplicate case " + r[1])
+                    continue
+                bank[r[1]] = {"id": r[1], "text": bi}
+            continue
+        m = re.fullmatch(r"(I\d{2})\s+(.+?)(?:\s+options\s+(C\d{2}(?:/C\d{2})+);\s*|\s+)key\s+(C\d{2})\.\s*(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:/E\d{2})*)\.", t)
+        if m:
+            ident = m[1]
+            if ident in keys or summary is not None:
+                problems.append("duplicate or late case item " + ident)
+            if m[3]:
+                ids = m[3].split("/")
+                if declared is not None and ids != declared:
+                    problems.append("inconsistent shared case options")
+                declared = ids
+                if ids != list(bank):
+                    problems.append("declared case options disagree with bank")
+            bi = pair(m[2])
+            if bi is None or declared is None or m[4] not in declared or m[4] not in bank:
+                problems.append(f"{ident}: incomplete case item")
+            items.append({"id": ident, "text": bi or {"ar": "", "en": ""}, "options": list(bank.values())})
+            keys[ident] = [m[4]]
+            feedback[ident] = {"correct": {"ar": m[5].strip(), "en": m[6].strip()}, "incorrect": {"ar": m[7].strip(), "en": m[8].strip()}}
+            ev[ident] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in m[9].split("/")))
+            continue
+        m = re.match(r"^المفاتيح\s+(C\d{2}(?:/C\d{2})+)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate case key")
+            summary = m[1].split("/")
+            act["completion"] = t
+            continue
+        if re.match(r"^[IC]\d{2}\b", t):
+            problems.append("unread case row")
+            unparsed.append(t)
+            continue
+        if not items:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if len(bank) < 2 or not items or not pre or declared is None:
+        problems.append("incomplete shared case activity")
+    if summary != [v[0] for v in keys.values()]:
+        problems.append("aggregate case key disagrees with item keys")
+    instructions = "\n".join(pre)
+    act.update(instructions={"ar": instructions, "en": instructions}, items=items, key=keys, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    shared_cases = _parse_shared_prose_case_options(lines, lesson_id)
+    if shared_cases is not None:
+        return shared_cases
     inline_comparison = _parse_inline_key_comparison(lines, lesson_id)
     if inline_comparison is not None:
         return inline_comparison

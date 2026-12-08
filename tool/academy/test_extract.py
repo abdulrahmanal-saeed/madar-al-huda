@@ -1515,5 +1515,29 @@ class ExplicitCardSidesRegression(unittest.TestCase):
         self.assertEqual(cards[0]["locator"], "E01؛ S01 source.")
 
 
+def shared_prose_cases_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-10-A01 | مقارنة | Comparison"),
+               (n, "lesson_id INT-ZAK-10 | v0.1 draft."),
+               (n, "الحالات / cases: C01 حالة أولى. / First case. C02 حالة ثانية. / Second case."),
+               (n, "I01 سؤال؟ / Question? options C01/C02; key C01. صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E01."),
+               (n, "I02 مثال؟ / Example? key C02. صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E02/E03."),
+               (n, "المفاتيح C01/C01. مهمة مفتوحة بلا درجة." if wrong else "المفاتيح C01/C02. مهمة مفتوحة بلا درجة."))
+
+
+class SharedProseCasesRegression(unittest.TestCase):
+    def test_explicit_bank_and_keys(self):
+        a, un, pr = x.parse_activity(x.doc_lines(shared_prose_cases_doc()), "INT-ZAK-10")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["key"], {"I01": ["C01"], "I02": ["C02"]})
+        self.assertEqual(a["items"][0]["options"], a["items"][1]["options"])
+        self.assertEqual(a["items"][0]["options"][1], {"id": "C02", "text": {"ar": "حالة ثانية.", "en": "Second case."}})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ZAK-10-E02", "INT-ZAK-10-E03"])
+        self.assertIn("مهمة مفتوحة", a["completion"])
+
+    def test_conflicting_keys_refused(self):
+        self.assertIn("aggregate case key disagrees with item keys", x.parse_activity(x.doc_lines(shared_prose_cases_doc(wrong=True)), "INT-ZAK-10")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

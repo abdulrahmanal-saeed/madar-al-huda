@@ -2307,8 +2307,65 @@ function axInlineKeyComparison(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** A declared shared case bank with explicit per-item and aggregate keys. */
+function axSharedProseCaseOptions(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $source[0] ?? '', $h)) return null;
+    if (!array_filter($source, static fn(string $s): bool => preg_match('/^الحالات\s*\/\s*cases:\s*C\d{2}\s/u', $s) === 1)) return null;
+    if (!array_filter($source, static fn(string $s): bool => preg_match('/^I\d{2}\s+.+\s+options\s+C\d{2}(?:\/C\d{2})+;\s+key\s+C\d{2}\./u', $s) === 1)) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $bank = $items = $keys = $feedback = $ev = $problems = $unparsed = $pre = [];
+    $declared = $summary = null;
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^الحالات\s*\/\s*cases:\s*(C\d{2}\s+.+)$/u', $t, $m)) {
+            if ($bank !== [] || $items !== []) $problems[] = 'duplicate or late case bank';
+            foreach (preg_split('/\s+(?=C\d{2}\s)/u', $m[1]) as $row) {
+                if (!preg_match('/^(C\d{2})\s+(.+)$/u', $row, $r)) { $problems[] = 'invalid case row'; continue; }
+                $bi = axSlashPair($r[2]);
+                if ($bi === null || isset($bank[$r[1]])) { $problems[] = 'invalid or duplicate case ' . $r[1]; continue; }
+                $bank[$r[1]] = ['id' => $r[1], 'text' => $bi];
+            }
+            continue;
+        }
+        if (preg_match('/^(I\d{2})\s+(.+?)(?:\s+options\s+(C\d{2}(?:\/C\d{2})+);\s*|\s+)key\s+(C\d{2})\.\s*(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\/E\d{2})*)\.$/u', $t, $m)) {
+            $id = $m[1];
+            if (isset($keys[$id]) || $summary !== null) $problems[] = 'duplicate or late case item ' . $id;
+            if ($m[3] !== '') {
+                $ids = explode('/', $m[3]);
+                if ($declared !== null && $ids !== $declared) $problems[] = 'inconsistent shared case options';
+                $declared = $ids;
+                if ($ids !== array_keys($bank)) $problems[] = 'declared case options disagree with bank';
+            }
+            $bi = axSlashPair($m[2]);
+            if ($bi === null || $declared === null || !in_array($m[4], $declared, true) || !isset($bank[$m[4]])) $problems[] = "{$id}: incomplete case item";
+            $items[] = ['id' => $id, 'text' => $bi ?? ['ar' => '', 'en' => ''], 'options' => array_values($bank)];
+            $keys[$id] = [$m[4]];
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[5]), 'en' => axStrip($m[6])], 'incorrect' => ['ar' => axStrip($m[7]), 'en' => axStrip($m[8])]];
+            $ev[$id] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", explode('/', $m[9]))));
+            continue;
+        }
+        if (preg_match('/^المفاتيح\s+(C\d{2}(?:\/C\d{2})+)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate case key';
+            $summary = explode('/', $m[1]); $act['completion'] = $t; continue;
+        }
+        if (preg_match('/^[IC]\d{2}\b/u', $t)) { $problems[] = 'unread case row'; $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t;
+        else $unparsed[] = $t;
+    }
+    if (count($bank) < 2 || $items === [] || $pre === [] || $declared === null) $problems[] = 'incomplete shared case activity';
+    if ($summary !== array_map(static fn(array $k): string => $k[0], array_values($keys))) $problems[] = 'aggregate case key disagrees with item keys';
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['items'] = $items; $act['key'] = $keys; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $sharedCases = axSharedProseCaseOptions($lines, $lessonId);
+    if ($sharedCases !== null) return $sharedCases;
     $inlineComparison = axInlineKeyComparison($lines, $lessonId);
     if ($inlineComparison !== null) return $inlineComparison;
     $pipeSimulation = axPipeSimulationActivity($lines, $lessonId);
