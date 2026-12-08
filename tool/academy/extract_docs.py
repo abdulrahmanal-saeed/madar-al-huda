@@ -1342,8 +1342,89 @@ def _parse_tagged_option_quiz(lines, lesson_id):
     return quiz, questions, problems
 
 
+def _parse_quran_compact_quiz(lines, lesson_id):
+    """Explicit bilingual four-line question blocks with an aggregate answer key."""
+    if not re.fullmatch(r"INT-QUR-0[1-8]", lesson_id):
+        return None
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if len(source) < 3 or not source[0].startswith(lesson_id + "-QUIZ |"):
+        return None
+    head = re.compile(r"(Q\d{2})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*(.+)")
+    if not head.fullmatch(source[2]):
+        return None
+    refs_pattern = r"E\d{2}(?:\s*[–-]\s*E?\d{2})?(?:\s*[,/،]\s*E\d{2}(?:\s*[–-]\s*E?\d{2})?)*"
+    questions, problems, seen = [], [], set()
+    aggregate = None
+    mark = re.search(r"(?:نجاح\s*|pass\s*)(\d+)\s*/\s*(\d+)|(\d+)\s*/\s*(\d+)\s*نجاح", source[1])
+    passed, total = (int(mark[1] or mark[3]), int(mark[2] or mark[4])) if mark else (None, None)
+    def pair(s):
+        p = [v.strip() for v in s.split(" / ")]
+        return {"ar": p[0], "en": p[1]} if len(p) == 2 and all(p) else None
+    idx = 2
+    while idx < len(source):
+        t = source[idx]
+        end = re.fullmatch(r"المفتاح\s+([A-Z](?:,[A-Z])+)\.(.*)", t)
+        if end:
+            if aggregate is not None or idx != len(source) - 1:
+                problems.append("duplicate or nonfinal Quran quiz aggregate")
+            aggregate = end[1].split(",")
+            idx += 1
+            continue
+        h = head.fullmatch(t)
+        if h is None or idx + 3 >= len(source):
+            problems.append("unplaced Quran quiz line: " + t[:80])
+            idx += 1
+            continue
+        ident = lesson_id + "-" + h[1]
+        if ident in seen or aggregate is not None:
+            problems.append(ident + ": duplicate or late question")
+        seen.add(ident)
+        prompt, skill = pair(source[idx + 1]), pair(h[3])
+        opts = []
+        for part in re.split(r"؛\s*(?=[A-Z]\s)", source[idx + 2]):
+            o = re.fullmatch(r"([A-Z])\s+(.+)", part)
+            bi = pair(o[2]) if o else None
+            if not o or bi is None or any(v["id"] == o[1] for v in opts):
+                problems.append(ident + ": invalid option")
+            else:
+                opts.append({"id": o[1], "text": bi})
+        k = re.fullmatch(rf"Key\s+([A-Z])\.\s*({refs_pattern})\.\s*صحيح:\s*(.+?)\s+خطأ:\s*(.+)", source[idx + 3])
+        if not k or prompt is None or skill is None or len(opts) < 2:
+            problems.append(ident + ": incomplete question block")
+            idx += 4
+            continue
+        correct, incorrect = pair(k[3]), pair(k[4])
+        if correct is None or incorrect is None or k[1] not in [v["id"] for v in opts]:
+            problems.append(ident + ": invalid feedback or key")
+            idx += 4
+            continue
+        ev = []
+        for first, last in re.findall(r"E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?", k[2]):
+            a, b = int(first), int(last or first)
+            if a > b:
+                problems.append(ident + ": reversed evidence range")
+            ev.extend(f"{lesson_id}-E{n:02d}" for n in range(a, b + 1))
+        questions.append({"id": ident, "objective": h[2], "type": "multiple_choice", "skill": skill, "prompt": prompt,
+                          "options": opts, "answer": k[1], "feedback": {"correct": correct, "incorrect": incorrect},
+                          "evidence": list(dict.fromkeys(ev)), "locator": k[2], "eligibleFor": ["lesson_quiz"],
+                          "sourceText": source[idx:idx+4]})
+        idx += 4
+    if aggregate != [q["answer"] for q in questions]:
+        problems.append("Quran aggregate key disagrees with question keys")
+    if passed is None or total != len(questions) or not 1 <= passed <= total:
+        problems.append("Quran quiz pass mark or question count is inconsistent")
+    quiz = {"id": lesson_id + "-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions],
+            "questionCount": len(questions), "sourceText": source}
+    if passed is not None:
+        quiz["passMark"] = passed
+    return quiz, questions, problems
+
+
 def parse_quiz(lines, lesson_id):
     """(quiz item body, [question bodies], [problems]). Picks the layout by the question header form."""
+    quran_compact = _parse_quran_compact_quiz(lines, lesson_id)
+    if quran_compact is not None:
+        return quran_compact
     tagged = _parse_tagged_option_quiz(lines, lesson_id)
     if tagged is not None:
         return tagged
