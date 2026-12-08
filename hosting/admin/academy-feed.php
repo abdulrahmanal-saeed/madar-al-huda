@@ -86,7 +86,8 @@ function academyFeedSections(PDO $db): Generator
                     foreach ($ids->fetchAll(PDO::FETCH_ASSOC) as $published) {
                         $part = academyRevisionBody($db, $kind, $published['id'], (int) $published['published_revision']);
                         if ($part === null) continue;
-                        unset($part['sourceDocuments'], $part['delivery']); // delivery notes are for the app team, not learners
+                        // Delivery notes are for the app team, provenance for the dashboard: neither reaches learners.
+                        $part = $kind === 'activity' ? academyActivityPublic($part) : array_diff_key($part, ['sourceDocuments' => 1, 'delivery' => 1]);
                         $entry[$field][] = ['revision' => (int) $published['published_revision']] + $part;
                     }
                 }

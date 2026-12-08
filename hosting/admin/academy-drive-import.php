@@ -265,8 +265,22 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
     if (isset($lines['activity'])) {
         [$activity, $unparsed, $problems] = academyParseActivity($lines['activity'], $lessonId);
         foreach ($unparsed as $u) $problems[] = 'line not placed: ' . mb_substr($u, 0, 120);
+        // No structured reading (items, options, a key): keep the activity as written and show it, ungraded.
+        $open = $problems !== [] ? axGenericActivities($lines['activity'], $lessonId) : [[], []];
+        if ($open[0] !== []) {
+            foreach ($problems as $p) $warnings[] = "activity: structured reading stopped ({$p})";
+            foreach ($open[1] as $w) $warnings[] = "activity: {$w}";
+            $warnings[] = 'activity: read as ' . count($open[0]) . ' open activity(ies) as written; nothing is graded automatically';
+            $components['activity']['reader'] = 'generic-open';
+            $components['activity']['found'] = true;
+            $components['activity']['items'] = array_sum(array_map(static fn(array $a): int => count($a['prompts'] ?? []), $open[0]));
+            $components['activity']['keyed'] = 0;
+            foreach ($open[0] as $act) $items[] = ['kind' => 'activity', 'body' => $act];
+            $activity = null;
+            $problems = [];
+        }
         $fail('activity', $problems);
-        $components['activity']['found'] = $activity !== null;
+        if (!isset($components['activity']['reader'])) $components['activity']['found'] = $activity !== null;
         if ($activity !== null) {
             $components['activity']['items'] = count($activity['items'] ?? []);
             $components['activity']['keyed'] = count($activity['key'] ?? []);

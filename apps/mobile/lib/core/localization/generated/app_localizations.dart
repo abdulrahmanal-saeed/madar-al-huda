@@ -5606,6 +5606,60 @@ abstract class AppLocalizations {
   /// **'This stays on this screen only: it is not saved or sent anywhere.'**
   String get academyActivityReflectionPrivate;
 
+  /// Note above an open or research activity without a model answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open activity: there is no automatic grading. Write your answer, then mark it done.'**
+  String get academyActivityOpenNote;
+
+  /// Note above an open activity that has a model answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Open activity: there is no automatic grading. Write your answer, then compare it with the model answer.'**
+  String get academyActivityOpenNoteModel;
+
+  /// Note under an open activity's answer boxes.
+  ///
+  /// In en, this message translates to:
+  /// **'What you write is saved on this device only, so you can come back to it.'**
+  String get academyActivitySavedOnDevice;
+
+  /// Hides an activity's model answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the model answer'**
+  String get academyActivityHideKey;
+
+  /// Heading of a revealed model answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Model answer'**
+  String get academyActivityModelHeading;
+
+  /// How to answer a fill-in-the-blanks activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the missing word or phrase in each box.'**
+  String get academyActivityFillHint;
+
+  /// Screen reader label of a correct blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get academyActivityRight;
+
+  /// Screen reader label of an incorrect blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Not right yet'**
+  String get academyActivityWrong;
+
+  /// Label of an open activity's answer box.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer to question {number}'**
+  String academyActivityAnswerNumber(int number);
+
   /// Home tile title for flashcard review.
   ///
   /// In en, this message translates to:

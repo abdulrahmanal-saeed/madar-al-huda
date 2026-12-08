@@ -23,8 +23,12 @@ final class AcademyText {
   }
 
   /// The text for [languageCode], falling back to the other language.
-  String? forLanguage(String languageCode) =>
-      languageCode == 'ar' ? (ar ?? en) : (en ?? ar);
+  /// An empty side counts as missing.
+  String? forLanguage(String languageCode) {
+    final a = ar == null || ar!.trim().isEmpty ? null : ar;
+    final e = en == null || en!.trim().isEmpty ? null : en;
+    return languageCode == 'ar' ? (a ?? e) : (e ?? a);
+  }
 }
 
 final class AcademyOption {
@@ -676,10 +680,57 @@ final class AcademyActivity {
     this.strings = const {},
     this.itemOptions = const {},
     this.trackCompletion = true,
+    this.gradingMode,
+    this.completionMode,
+    this.blocks = const [],
+    this.prompts = const [],
+    this.modelBlocks = const [],
+    this.modelByPrompt = const {},
+    this.completionNote,
+    this.declaredType,
+    this.alternatives = const {},
   });
   final String id;
   final int revision;
   final String type;
+
+  /// Schema 2: `automatic`, `self_assessed` or `ungraded` (null on older
+  /// records, whose mode follows from their type and key).
+  final String? gradingMode;
+
+  /// Schema 2: `submit_answer`, `complete_interaction`, `view_model_answer`
+  /// or `mark_complete`.
+  final String? completionMode;
+
+  /// The activity's text as written: headings, paragraphs, list items,
+  /// quotations and tables.
+  final List<AcademyActivityBlock> blocks;
+
+  /// Open questions or research steps, each answered in its own box.
+  final List<AcademyActivityPrompt> prompts;
+
+  /// The model answer as a whole, and per prompt; shown only on request.
+  final List<AcademyActivityBlock> modelBlocks;
+  final Map<String, List<AcademyText>> modelByPrompt;
+
+  /// What counts as finishing the activity, as the source words it.
+  final AcademyText? completionNote;
+
+  /// A graded type the source declared but whose key it does not give: the
+  /// activity is shown open, never graded with an invented key.
+  final String? declaredType;
+
+  /// An open, research or reflective activity: written, studied or compared
+  /// with a model answer, never graded automatically.
+  bool get isOpen =>
+      (gradingMode != null && gradingMode != 'automatic') ||
+      prompts.isNotEmpty ||
+      (blocks.isNotEmpty && key.isEmpty);
+
+  /// Item id to further accepted written answers (fill in the blanks).
+  final Map<String, List<String>> alternatives;
+
+  bool get hasModelAnswer => modelBlocks.isNotEmpty || modelByPrompt.isNotEmpty;
   final AcademyText? title;
   final AcademyText? objective;
 
@@ -765,6 +816,103 @@ final class AcademyActivity {
           for (final e in strings.entries)
             if (e.key case final String name) name: ?AcademyText.parse(e.value),
       },
+      gradingMode: raw['gradingMode'] is String
+          ? raw['gradingMode'] as String
+          : null,
+      completionMode: raw['completionMode'] is String
+          ? raw['completionMode'] as String
+          : null,
+      blocks: AcademyActivityBlock.parseList(raw['blocks']),
+      prompts: [
+        for (final p in raw['prompts'] is List ? raw['prompts'] as List : [])
+          if (p is Map && p['id'] is String)
+            if (AcademyText.parse(p['text']) case final text?)
+              AcademyActivityPrompt(
+                id: p['id'] as String,
+                text: text,
+                evidence: [
+                  for (final e
+                      in p['evidence'] is List ? p['evidence'] as List : [])
+                    if (e is String) e,
+                ],
+              ),
+      ],
+      modelBlocks: raw['modelAnswer'] is Map
+          ? AcademyActivityBlock.parseList(
+              (raw['modelAnswer'] as Map)['blocks'],
+            )
+          : const [],
+      modelByPrompt: {
+        if (raw['modelAnswer'] case final Map<Object?, Object?> model)
+          if (model['byPrompt'] case final Map<Object?, Object?> byPrompt)
+            for (final e in byPrompt.entries)
+              if (e.key case final String pid)
+                if (e.value case final List<Object?> parts)
+                  pid: [for (final part in parts) ?AcademyText.parse(part)],
+      },
+      completionNote: AcademyText.parse(raw['completion']),
+      declaredType: raw['declaredType'] is String
+          ? raw['declaredType'] as String
+          : null,
+      alternatives: {
+        if (raw['acceptedAlternatives'] case final Map<Object?, Object?> alt)
+          for (final e in alt.entries)
+            if (e.key case final String id)
+              if (e.value case final List<Object?> answers)
+                id: [
+                  for (final a in answers)
+                    if (a is String) a,
+                ],
+      },
     );
   }
+}
+
+/// One block of an activity's text, kept in the order the source gives it.
+final class AcademyActivityBlock {
+  const AcademyActivityBlock({
+    required this.type,
+    this.text,
+    this.rows = const [],
+  });
+
+  /// `heading`, `paragraph`, `list_item`, `quote` or `table`.
+  final String type;
+  final AcademyText? text;
+
+  /// A table's cells, row by row.
+  final List<List<AcademyText>> rows;
+
+  static const types = {'heading', 'paragraph', 'list_item', 'quote', 'table'};
+
+  static List<AcademyActivityBlock> parseList(Object? raw) => [
+    for (final b in raw is List ? raw : const [])
+      if (b is Map && types.contains(b['type']))
+        if (b['type'] == 'table')
+          AcademyActivityBlock(
+            type: 'table',
+            rows: [
+              for (final row in b['rows'] is List ? b['rows'] as List : [])
+                if (row is List)
+                  [
+                    for (final cell in row)
+                      AcademyText.parse(cell) ?? const AcademyText(),
+                  ],
+            ],
+          )
+        else if (AcademyText.parse(b['text']) case final text?)
+          AcademyActivityBlock(type: b['type'] as String, text: text),
+  ];
+}
+
+/// An open question or research step with its own answer box.
+final class AcademyActivityPrompt {
+  const AcademyActivityPrompt({
+    required this.id,
+    required this.text,
+    this.evidence = const [],
+  });
+  final String id;
+  final AcademyText text;
+  final List<String> evidence;
 }

@@ -181,3 +181,32 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - Tests (synthetic): WAL database with rows only in the WAL and a concurrent reader, restore drill in an isolated
   folder (integrity_check, every row, byte-identical, writable, back to WAL), both methods, fallback, broken file,
   lock held by another process, stale partials, diagnostics returning no content.
+
+### Batch 14 — activity engine, open activities and backfill (2026-12-08)
+
+- **Canonical activity, schema 2** (`academy-activity.php`, [ACTIVITIES.md](ACTIVITIES.md)):
+  - Types: 12 automatically checked and 17 open, research and reflective.
+  - `gradingMode`: automatic, self-assessed or ungraded.
+  - `completionMode`: submit answer, complete interaction, view model answer, or mark complete.
+  - Content: blocks, prompts, a model answer (whole and per prompt), and accepted alternatives.
+  - Server validation: automatic grading needs a complete key to known targets, and open types are never automatic.
+  - Provenance is stripped from the feed.
+- **Generic open reader** (PHP and Python in parity, 4 new synthetic cases, 173 parity cases in all):
+  - When the structured reader stops, the activity is kept as written and ungraded. It is no longer deferred.
+  - The lesson's warnings say why it stopped and which reader then read the activity.
+  - A declared graded type with no key stays open, with `declaredType` and a warning.
+- **`academy_activity_backfill`** (MCP):
+  - Dry run with a token; commit with the token and `ownerConfirmed`.
+  - Takes a verified snapshot before writing.
+  - Missing-only by default, or selected lessons or a prefix (at most 100 lessons).
+  - Optionally re-reads the lesson's documents from Drive, read-only, before any write.
+  - Idempotent. A person's edit is reported as a conflict.
+  - Drafts only. The lesson, its publication state and learner progress are untouched.
+  - Diagnostic codes `SOURCE_NOT_FOUND` and `PARTIAL_EXTRACTION`.
+- **App:**
+  - Open activities show their text as written (headings, paragraphs, lists, quotations, tables) with one answer box per prompt.
+  - Answers are saved on the device after a short pause and restored when the learner comes back. A private activity keeps only that it was done.
+  - Model answer on request, then done.
+  - Fill in the blanks is checked against the key and the accepted alternatives, with spelling variants folded.
+  - Works right to left and left to right, with language fallback, screen-reader headings and live regions.
+- **Blocked:** the backfill must not run in production until imports are safe again (batch 13; PR #252 awaits the owner's decision).

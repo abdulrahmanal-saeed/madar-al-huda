@@ -5432,3 +5432,214 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# ---------- activities: the generic open reader (academy-extract-generic.php axGenericActivities) ----------
+
+G_ACTIVITY_TYPES = [
+    ("قراءة موجهة", "guided_reading"), ("guided reading", "guided_reading"),
+    ("مشروع بحثي", "research_project"), ("research project", "research_project"),
+    ("بحث موجه", "guided_research"), ("guided research", "guided_research"),
+    ("دراسة حالة", "case_study"), ("case study", "case_study"),
+    ("جدول مقارن", "comparative_table"), ("comparative table", "comparative_table"), ("comparison table", "comparative_table"),
+    ("مقارنة علمية", "scholarly_comparison"), ("scholarly comparison", "scholarly_comparison"),
+    ("تحليل الأدلة", "evidence_analysis"), ("تحليل الدليل", "evidence_analysis"), ("evidence analysis", "evidence_analysis"),
+    ("تحليل المصادر", "source_analysis"), ("تحليل المصدر", "source_analysis"), ("source analysis", "source_analysis"),
+    ("تحليل النص", "text_analysis"), ("text analysis", "text_analysis"),
+    ("إعادة بناء الحجة", "argument_reconstruction"), ("argument reconstruction", "argument_reconstruction"),
+    ("تقييم ذاتي", "self_assessment"), ("self-assessment", "self_assessment"), ("self assessment", "self_assessment"),
+    ("إجابة نموذجية", "model_answer"), ("model answer", "model_answer"),
+    ("سؤال مفتوح", "open_question"), ("أسئلة مفتوحة", "open_question"), ("open question", "open_question"), ("open-ended", "open_question"), ("open_task", "open_question"),
+    ("تأمل", "reflection"), ("reflection", "reflection"),
+    ("مقارنة", "scholarly_comparison"), ("comparison", "scholarly_comparison"),
+    ("بحث", "guided_research"), ("research", "guided_research"),
+    ("حالة", "case_study"), ("قراءة", "guided_reading"), ("reading", "guided_reading"),
+]
+G_DECLARED_GRADED = [
+    ("مطابقة", "matching"), ("matching", "matching"), ("تصنيف", "classification"), ("classification", "classification"),
+    ("ترتيب", "ordering"), ("ordering", "ordering"), ("فرز", "sorting"), ("sorting", "sorting"),
+    ("صواب وخطأ", "true_false"), ("true/false", "true_false"), ("اختيار من متعدد", "multiple_choice"), ("multiple choice", "multiple_choice"),
+    ("املأ الفراغ", "fill_blanks"), ("أكمل الفراغ", "fill_blanks"), ("fill in the blank", "fill_blanks"), ("سيناريو", "scenario"), ("scenario", "scenario"),
+]
+G_PRIVATE_TYPES = ("reflection", "self_assessment")
+G_MODEL_LABEL = re.compile(r"^(?:الإجابة النموذجية|الإجابات النموذجية|إجابة نموذجية|نموذج الإجابة|نماذج الإجابات|الإجابة المقترحة|إجابات مقترحة|مفتاح الإجابة|المفتاح|Model answers?|Suggested answers?|Answer key|Key)(?:\s*[|/]\s*(?:Model answers?|Suggested answers?|Answer key|Key))?\s*(?::|$)\s*(.*)$", re.I | re.S)
+G_INTERNAL_LABEL = re.compile(r"^(?:التشغيل|ملاحظات التشغيل|ملاحظة للمطور|ملاحظات للمطور|Delivery|App notes?|Developer notes?|Implementation notes?)(?:\s*[|/:].*)?$|completion_mode|^(?:زر التحقق|زر الإعادة|رسالة الإتمام)\s*:", re.I | re.S)
+G_COMPLETION_LABEL = re.compile(r"^(?:الإتمام|يكتمل|Completion)")
+G_EVIDENCE_LABEL = re.compile(r"^(?:الأدلة|المصادر|Sources|Evidence)(?:\s*[|/]\s*(?:Sources|Evidence))?\s*:\s*(.*)$", re.S)
+G_EVIDENCE_TAIL = re.compile(r"\s*\(?E[0-9]{2}(?:\s*[–—-]\s*E[0-9]{2})?(?:\s*[,،/]\s*E[0-9]{2}(?:\s*[–—-]\s*E[0-9]{2})?)*\)?\s*\.?$")
+G_PROMPT = re.compile(r"^(?:[PQ]\s?([0-9]{1,2})|([0-9]{1,2}))\s*[.)\-–:•]\s*(.+)$", re.S)
+
+
+def _g_activity_text(text):
+    if not _ARABIC.search(text):
+        return {"ar": "", "en": text.strip()}
+    return _g_bi(text)
+
+
+def _g_activity_type(text, table):
+    low = text.lower()
+    for kw, kind in table:
+        if kw in low:
+            return kind
+    return None
+
+
+def generic_activities(lines, lesson_id):
+    """(activities, warnings): the activity kept as written, never graded automatically. See the PHP twin."""
+    L = re.escape(lesson_id)
+    head_re = re.compile(rf"^({L}-A[0-9]{{2}})(?![0-9A-Za-z])\s*[•|:—–-]?\s*(.*)$", re.S)
+    groups, pre = [], []
+    for style, raw in lines:
+        text = (raw or "").strip()
+        if not text:
+            continue
+        m = head_re.match(text)
+        if m:
+            groups.append({"id": m.group(1), "head": m.group(2), "lines": []})
+            continue
+        if not groups:
+            pre.append((style or "", text))
+            continue
+        groups[-1]["lines"].append((style or "", text))
+    title = None
+    is_heading = lambda st: st == "TITLE" or st.startswith("HEADING")  # noqa: E731
+    if not groups:
+        body = []
+        for style, text in pre:
+            if title is None and not body and is_heading(style):
+                title = text
+                continue
+            body.append((style, text))
+        groups.append({"id": f"{lesson_id}-A01", "head": "", "lines": body})
+    else:
+        for style, text in pre:
+            if title is None and is_heading(style):
+                title = text
+    out, warnings, seen = [], [], set()
+    for index, g in enumerate(groups):
+        if g["id"] in seen:
+            warnings.append(f"{g['id']}: the activity id is repeated; the second one is not read")
+            continue
+        seen.add(g["id"])
+        labels = [x.strip() for x in re.split(r"\s*•\s*", g["head"]) if x.strip()]
+        act = {"id": g["id"], "lessonId": lesson_id, "schemaVersion": 2}
+        type_text = " ".join(labels) + " " + (title if index == 0 and title is not None else "")
+        first_body = g["lines"][0][1] if g["lines"] else ""
+        kind = _g_activity_type(type_text, G_ACTIVITY_TYPES) or _g_activity_type(first_body, G_ACTIVITY_TYPES)
+        declared = _g_activity_type(type_text, G_DECLARED_GRADED)
+        head_title = None
+        for label in labels:
+            ob = re.match(r"^(?:هدف التدريب|الهدف|هدف|Objective)\s*:\s*(.*)$", label, re.I | re.S)
+            if ob:
+                act["objective"] = _g_activity_text(ob.group(1))
+                continue
+            if re.match(r"^(?:O|OBJ)[0-9]+(?:\s*[/،,]\s*(?:O|OBJ)[0-9]+)*$", label):
+                act["objectives"] = re.findall(r"(?:OBJ|O)[0-9]+", label)
+                continue
+            if re.search(r"[0-9]+\s*(?:دقائق|دقيقة|minutes?)|دقيقتان", label):
+                act["duration"] = label
+                continue
+            if _g_activity_type(label, G_ACTIVITY_TYPES) is not None or _g_activity_type(label, G_DECLARED_GRADED) is not None:
+                continue
+            if head_title is None:
+                head_title = label
+        title_text = head_title if head_title is not None else (title if index == 0 else None)
+        if title_text is not None:
+            act["title"] = _g_activity_text(title_text)
+        blocks, prompts, model_blocks, by_prompt, evidence, completion = [], {}, [], {}, [], []
+        section, internal = "body", 0
+        for style, text in g["lines"]:
+            heading = is_heading(style)
+            mm = G_MODEL_LABEL.match(text)
+            if mm:
+                section = "model"
+                if mm.group(1).strip():
+                    text = mm.group(1).strip()
+                else:
+                    continue
+            elif G_INTERNAL_LABEL.search(text):
+                internal += 1
+                if heading:
+                    section = "internal"
+                continue
+            elif G_COMPLETION_LABEL.match(text):
+                if heading:
+                    section = "completion"
+                else:
+                    completion.append(text)
+                continue
+            elif G_EVIDENCE_LABEL.match(text):
+                ev = G_EVIDENCE_LABEL.match(text)
+                evidence = list(dict.fromkeys(evidence + _g_evidence(re.sub(rf"{L}-E", "E", ev.group(1)), lesson_id)))
+                continue
+            elif heading and section != "body":
+                section = "body"
+            if section == "internal":
+                internal += 1
+                continue
+            if section == "completion":
+                completion.append(text)
+                continue
+            p = G_PROMPT.match(text)
+            if section == "model":
+                if p:
+                    pid = "P%02d" % int(p.group(1) or p.group(2))
+                    by_prompt.setdefault(pid, []).append(_g_activity_text(p.group(3)))
+                else:
+                    model_blocks.append({"type": "paragraph", "text": _g_activity_text(text)})
+                continue
+            if heading:
+                blocks.append({"type": "heading", "text": _g_activity_text(text)})
+                continue
+            if p:
+                pid = "P%02d" % int(p.group(1) or p.group(2))
+                if pid in prompts:
+                    warnings.append(f"{g['id']}: prompt {pid} is repeated; kept as text")
+                    blocks.append({"type": "paragraph", "text": _g_activity_text(text)})
+                    continue
+                prompts[pid] = {"id": pid, "text": _g_activity_text(G_EVIDENCE_TAIL.sub("", p.group(3), count=1))}
+                pe = _g_evidence(p.group(3), lesson_id)
+                if pe:
+                    prompts[pid]["evidence"] = pe
+                continue
+            b = re.match(r"^[-•▪◦*]\s+(.+)$", text, re.S)
+            if b:
+                blocks.append({"type": "list_item", "text": _g_activity_text(b.group(1))})
+                continue
+            blocks.append({"type": "paragraph", "text": _g_activity_text(text)})
+        if not blocks and not prompts and not model_blocks and not by_prompt:
+            warnings.append(f"{g['id']}: no learner-facing text was found")
+            continue
+        for pid in by_prompt:
+            if pid not in prompts:
+                warnings.append(f"{g['id']}: model answer {pid} has no prompt")
+        act["type"] = kind or "guided_study"
+        if kind is None:
+            warnings.append(f"{g['id']}: UNSUPPORTED_ACTIVITY_TYPE: no activity type was recognised; shown as guided study")
+        if declared is not None:
+            act["declaredType"] = declared
+            warnings.append(f"{g['id']}: declared {declared} but its items or key were not read; shown as ungraded study, nothing graded")
+        has_model = bool(model_blocks or by_prompt)
+        act["gradingMode"] = "self_assessed" if has_model else "ungraded"
+        act["completionMode"] = "view_model_answer" if has_model else "mark_complete"
+        if act["type"] in G_PRIVATE_TYPES:
+            act["private"] = True
+        if blocks:
+            act["blocks"] = blocks
+        if prompts:
+            act["prompts"] = list(prompts.values())
+        if has_model:
+            act["modelAnswer"] = {}
+            if model_blocks:
+                act["modelAnswer"]["blocks"] = model_blocks
+            if by_prompt:
+                act["modelAnswer"]["byPrompt"] = {k: by_prompt[k] for k in sorted(by_prompt)}
+        if evidence:
+            act["evidence"] = evidence
+        if completion:
+            act["completion"] = "\n".join(completion)
+        if internal > 0:
+            act["internalLines"] = internal
+        act["reader"] = "generic-open-1"
+        out.append(act)
+    return out, warnings

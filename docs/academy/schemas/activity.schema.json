@@ -2,20 +2,54 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "academy-activity",
   "title": "activity body",
+  "description": "Schema version 2 (see docs/academy/ACTIVITIES.md). Records without schemaVersion/gradingMode/completionMode are version 1 and keep the looser shape. The server (academyValidateActivity) is the authority; this file documents it.",
   "type": "object",
-  "required": [
-    "id"
-  ],
+  "required": ["id"],
+  "$defs": {
+    "text": {"type": "object", "properties": {"ar": {"type": "string"}, "en": {"type": "string"}}, "additionalProperties": false},
+    "block": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["heading", "paragraph", "list_item", "quote", "table"]},
+        "text": {"$ref": "#/$defs/text"},
+        "rows": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/text"}}}
+      }
+    },
+    "option": {"type": "object", "required": ["id", "text"], "properties": {"id": {"type": "string"}, "text": {"$ref": "#/$defs/text"}}}
+  },
   "properties": {
-    "id": {
-      "type": "string",
-      "pattern": "^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\\d{2}-A\\d{2}$"
-    },
-    "lessonId": {
-      "type": "string"
-    },
-    "type": {
-      "type": "string"
-    }
+    "id": {"type": "string", "pattern": "^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\\d{2}-A\\d{2}$"},
+    "lessonId": {"type": "string"},
+    "schemaVersion": {"const": 2},
+    "type": {"enum": ["single_choice", "multiple_choice", "true_false", "matching", "ordering", "classification", "categorization", "sorting",
+      "fill_blanks", "structured_comparison", "multi_matching", "scenario", "guided_reading", "guided_research", "open_question", "reflection",
+      "written_reflection", "case_study", "research_project", "scholarly_comparison", "evidence_analysis", "source_analysis", "text_analysis",
+      "argument_reconstruction", "comparative_table", "self_assessment", "model_answer", "short_answer", "guided_study"]},
+    "declaredType": {"type": "string", "description": "A graded type the source declared without a usable key; the activity is kept open."},
+    "gradingMode": {"enum": ["automatic", "self_assessed", "ungraded"]},
+    "completionMode": {"enum": ["submit_answer", "complete_interaction", "view_model_answer", "mark_complete"]},
+    "title": {"$ref": "#/$defs/text"},
+    "instructions": {"$ref": "#/$defs/text"},
+    "objective": {"$ref": "#/$defs/text"},
+    "objectives": {"type": "array", "items": {"type": "string"}},
+    "duration": {"type": "string"},
+    "accessibility": {"$ref": "#/$defs/text"},
+    "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}},
+    "prompts": {"type": "array", "items": {"type": "object", "required": ["id", "text"],
+      "properties": {"id": {"type": "string", "pattern": "^P\\d{2}$"}, "text": {"$ref": "#/$defs/text"}, "evidence": {"type": "array", "items": {"type": "string"}}}}},
+    "items": {"type": "array", "items": {"$ref": "#/$defs/option"}},
+    "categories": {"type": "array", "items": {"$ref": "#/$defs/option"}},
+    "key": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "acceptedAlternatives": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+    "modelAnswer": {"type": "object", "properties": {
+      "blocks": {"type": "array", "items": {"$ref": "#/$defs/block"}},
+      "byPrompt": {"type": "object", "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/text"}}}}},
+    "feedback": {"type": "object"},
+    "evidence": {"type": "array", "items": {"type": "string"}},
+    "private": {"type": "boolean"},
+    "completion": {"type": "string"},
+    "reader": {"type": "string"},
+    "internalLines": {"type": "integer"}
   }
 }

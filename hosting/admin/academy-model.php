@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/academy-activity.php';
 
 /*
  * Academy model: the stable-ID grammar and structural validation.
@@ -154,6 +155,8 @@ function academyValidate(string $kind, array $body): array
         }
     } elseif ($kind === 'source') {
         academyLocalized($body['title'] ?? null, 'title', $errors);
+    } elseif ($kind === 'activity') {
+        array_push($errors, ...academyValidateActivity($body));
     }
     return $errors;
 }

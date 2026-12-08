@@ -3212,6 +3212,39 @@ class AppLocalizationsAr extends AppLocalizations {
       'يبقى هذا على هذه الشاشة فقط: لا يُحفظ ولا يُرسل إلى أي مكان.';
 
   @override
+  String get academyActivityOpenNote =>
+      'نشاط مفتوح: لا يُصحَّح آليًا. اكتب إجابتك ثم علِّمه مكتملًا.';
+
+  @override
+  String get academyActivityOpenNoteModel =>
+      'نشاط مفتوح: لا يُصحَّح آليًا. اكتب إجابتك ثم قارنها بالإجابة النموذجية.';
+
+  @override
+  String get academyActivitySavedOnDevice =>
+      'ما تكتبه يُحفظ على هذا الجهاز فقط لتعود إليه لاحقًا.';
+
+  @override
+  String get academyActivityHideKey => 'أخفِ الإجابة النموذجية';
+
+  @override
+  String get academyActivityModelHeading => 'الإجابة النموذجية';
+
+  @override
+  String get academyActivityFillHint =>
+      'اكتب الكلمة أو العبارة الناقصة في كل خانة.';
+
+  @override
+  String get academyActivityRight => 'صحيح';
+
+  @override
+  String get academyActivityWrong => 'ليس صحيحًا بعد';
+
+  @override
+  String academyActivityAnswerNumber(int number) {
+    return 'إجابتك عن السؤال $number';
+  }
+
+  @override
   String get academyReviewTile => 'المراجعة اليومية';
 
   @override

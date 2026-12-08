@@ -6,7 +6,17 @@
 /// learner with the model answer (never auto-graded). A reflection is written
 /// for the learner alone: it is never stored or sent. Anything else is shown
 /// with its model answer when the learner asks.
+///
+/// Schema 2 adds open activities (guided reading and research, open
+/// questions, case studies, source and text analysis, comparisons,
+/// self-assessment): their text is shown as written, each prompt has its own
+/// answer box kept on this device (never for a private one), and the model
+/// answer is revealed on request. They are never graded automatically, and
+/// nothing here judges a learner's belief or piety. A fill-in-the-blanks
+/// activity is checked only against the answers its key accepts.
 library;
+
+import 'dart:convert';
 
 import 'academy_models.dart';
 
@@ -28,11 +38,31 @@ enum AcademyActivityMode {
 
   /// Nothing is graded; the learner studies, then marks it done.
   study,
+
+  /// Open work: text as written, an answer box per prompt, a model answer
+  /// on request, then done. Never graded automatically.
+  open,
+
+  /// Each blank is written and compared with the answers the key accepts.
+  fill,
 }
 
-const _assignTypes = {'matching', 'classification', 'sorting'};
+const _assignTypes = {
+  'matching',
+  'classification',
+  'sorting',
+  'categorization',
+  'multi_matching',
+  'structured_comparison',
+};
 
 AcademyActivityMode academyActivityMode(AcademyActivity activity) {
+  if (activity.isOpen) return AcademyActivityMode.open;
+  if (activity.type == 'fill_blanks') {
+    return academyActivityHasBlanks(activity)
+        ? AcademyActivityMode.fill
+        : AcademyActivityMode.study;
+  }
   if (activity.isPrivate || activity.type == 'reflection') {
     return AcademyActivityMode.reflect;
   }
@@ -187,4 +217,114 @@ bool _sameOrder(List<String> a, List<String> b) {
     if (a[i] != b[i]) return false;
   }
   return true;
+}
+
+/// A fill-in-the-blanks activity can be checked only when every item has at
+/// least one accepted answer; a missing answer is never filled in.
+bool academyActivityHasBlanks(AcademyActivity activity) =>
+    activity.items.isNotEmpty &&
+    activity.items.every(
+      (item) => academyActivityAccepted(activity, item.id).isNotEmpty,
+    );
+
+/// The written answers accepted for [itemId]: the key, then the published
+/// alternatives.
+Set<String> academyActivityAccepted(AcademyActivity activity, String itemId) =>
+    {
+      for (final answer in [
+        ...?activity.key[itemId],
+        ...?activity.alternatives[itemId],
+      ])
+        if (academyActivityNormalize(answer) case final n when n.isNotEmpty) n,
+    };
+
+final _marks = RegExp('[\u064B-\u0652\u0670\u0640]');
+final _alef = RegExp('[\u0622\u0623\u0625\u0671]');
+final _space = RegExp(r'\s+');
+final _edgePunctuation = RegExp(
+  r'^[\s.,;:!?\u060C\u061B\u061F"()]+|[\s.,;:!?\u060C\u061B\u061F"()]+$',
+);
+
+/// Written answers are compared without case, extra spaces, surrounding
+/// punctuation, Arabic diacritics or tatweel, and with the alef forms and
+/// alef maqsura folded: only spelling variants, never a different word.
+String academyActivityNormalize(String text) => text
+    .toLowerCase()
+    .replaceAll(_marks, '')
+    .replaceAll(_alef, '\u0627')
+    .replaceAll('\u0649', '\u064A')
+    .replaceAll(_edgePunctuation, '')
+    .replaceAll(_space, ' ')
+    .trim();
+
+/// Checks written blanks (item id to what the learner wrote).
+AcademyActivityOutcome academyActivityCheckBlanks(
+  AcademyActivity activity,
+  Map<String, String> written,
+) {
+  final perItem = <String, bool>{
+    for (final item in activity.items)
+      item.id: academyActivityAccepted(
+        activity,
+        item.id,
+      ).contains(academyActivityNormalize(written[item.id] ?? '')),
+  };
+  return (
+    correct: perItem.values.where((v) => v).length,
+    total: perItem.length,
+    perItem: perItem,
+  );
+}
+
+/// What the learner did in an open activity, as stored on this device.
+typedef AcademyOpenProgress = ({
+  Map<String, String> responses,
+  bool modelShown,
+  bool done,
+});
+
+const academyOpenEmpty = (
+  responses: <String, String>{},
+  modelShown: false,
+  done: false,
+);
+
+/// Stored as JSON in the activity's result; a private activity's responses
+/// are never written, only whether it was done.
+String academyOpenEncode(
+  AcademyOpenProgress progress, {
+  required bool private,
+}) => jsonEncode({
+  'open': 1,
+  'done': progress.done,
+  'modelShown': progress.modelShown,
+  if (!private)
+    'responses': {
+      for (final e in progress.responses.entries)
+        if (e.value.trim().isNotEmpty) e.key: e.value,
+    },
+});
+
+/// Reads a stored open result; anything else (an older `done` marker or a
+/// score) reads as done with no responses, so nothing is lost or invented.
+AcademyOpenProgress academyOpenDecode(String? stored) {
+  if (stored == null || stored.isEmpty) return academyOpenEmpty;
+  try {
+    final raw = jsonDecode(stored);
+    if (raw is Map && raw['open'] == 1) {
+      return (
+        responses: {
+          if (raw['responses'] case final Map<Object?, Object?> r)
+            for (final e in r.entries)
+              if (e.key is String && e.value is String)
+                e.key as String: e.value as String,
+        },
+        modelShown: raw['modelShown'] == true,
+        done: raw['done'] == true,
+      );
+    }
+  } on FormatException {
+    // Not JSON: an older marker.
+  }
+  return (responses: const {}, modelShown: false, done: true);
 }
