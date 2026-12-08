@@ -502,6 +502,11 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
 /** Advances an import job within a lesson/time budget. Safe to call repeatedly. */
 function academyDriveImportStep(PDO $db, AcademyDriveClient $drive, string $jobId, int $maxLessons = 5, float $maxSeconds = 20.0, ?callable $sleep = null): array
 {
+    return academyJobWithLease($db, $jobId, static fn (): array => academyDriveImportStepLeased($db, $drive, $jobId, $maxLessons, $maxSeconds, $sleep));
+}
+
+function academyDriveImportStepLeased(PDO $db, AcademyDriveClient $drive, string $jobId, int $maxLessons, float $maxSeconds, ?callable $sleep): array
+{
     $job = academyJobGet($db, $jobId);
     if ($job === null || $job['kind'] !== 'import') throw new InvalidArgumentException('unknown import job');
     if ($job['status'] !== 'running') return $job;

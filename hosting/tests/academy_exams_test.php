@@ -285,7 +285,123 @@ $pp = [[$n, 'النجاح المقترح بعد الاعتماد 1/1'], [$n, '1 
 $kk = [[$n, "{$eid}-Q01 | ADV-PUR-01 | O1"], [$n, 'المفتاح المقترح / Proposed key: b — بديل / Alternative']];
 [$ff, $ee] = academyParseExamBilingual($eid, $pp, $kk);
 aex($ee === [] && $ff['keys']["{$eid}-Q01"]['answer'] === 'b' && $ff['questions'][0]['prompt']['ar'] === 'سؤال؟', 'proposed key and lesson header ' . json_encode($ee));
+aex(academyExamBi('17 / Seventeen') === ['ar' => '17', 'en' => 'Seventeen'] && academyExamBi('20 / 25') === ['ar' => '20 / 25', 'en' => '20 / 25'], 'numeral with spelled-out English');
 aex(academyExamBi('375 U / 375 U') === ['ar' => '375 U', 'en' => '375 U'], 'hypothetical unit preserved');
+
+// Generic layouts (synthetic wording): names, combined paper+key with stable option ids, header keys, short keys,
+// alternating feedback, «end of assessment».
+foreach (['ADV-PUR-EXAM - Questions AR-EN' => 'exam_paper', 'ADV-PUR-EXAM - 01 - Exam Questions' => 'exam_paper', 'ADV-PUR-EXAM - 01 - Student Assessment AR EN' => 'exam_paper',
+    'ADV-PUR-EXAM - Course Exam' => 'exam_paper', 'ADV-PUR-EXAM - ورقة الطالب' => 'exam_paper', 'امتحان المسار ADV-PUR-EXAM' => 'exam_paper',
+    'ADV-PUR-EXAM - Answer Key & Blueprint' => 'exam_key', 'ADV-PUR-EXAM - 02 - Answer Key and Blueprint' => 'exam_key', 'ADV-PUR-EXAM - 03 - Blueprint & Review' => 'exam_review',
+    '01 - ACADEMY-FINAL - Exam AR' => 'exam_ar', '02 - ACADEMY-FINAL - Exam EN' => 'exam_en', '08 - ACADEMY-FINAL - Results & Scoring' => 'exam_results',
+    '09 - ACADEMY-FINAL - Certificate Specifications' => 'exam_certificate', 'ADV-PUR-EXAM notes' => 'exam_other'] as $name => $want) {
+    aex((academyDriveExamPart($name)[1] ?? null) === $want, "{$name} → " . json_encode(academyDriveExamPart($name)));
+}
+aex(academyExamBiFeedback('أول. / First. ثان | Second.') === ['ar' => 'أول. ثان', 'en' => 'First. Second.'], 'alternating feedback split: ' . json_encode(academyExamBiFeedback('أول. / First. ثان | Second.'), JSON_UNESCAPED_UNICODE));
+aex(academyExamBiFeedback('شرح. / Because.') === ['ar' => 'شرح.', 'en' => 'Because.'], 'plain feedback unchanged');
+$C = 'ADV-PUR-EXAM';
+$combined = [['TITLE', 'امتحان / Exam'], [$n, "{$C} | 2 سؤال. النجاح 1/2. Pass 1/2."],
+    [$n, "{$C}-Q01 | فهم | origin ADV-PUR-01-Q01"], [$n, 'سؤال أول؟'], [$n, 'First question?'], [$n, "{$C}-Q01-a: أ | A"], [$n, "{$C}-Q01-b: ب | B"],
+    [$n, "{$C}-Q02 | تحليل | origin ADV-PUR-02-Q03"], [$n, 'سؤال ثان؟'], [$n, 'Second question?'], [$n, "{$C}-Q02-a: أ | A"], [$n, "{$C}-Q02-b: ب | B"],
+    [$n, 'مفتاح الإجابة والتغذية الراجعة | Answer key and feedback'],
+    [$n, "{$C}-Q01 | {$C}-Q01-b"], [$n, 'Correct: شرح. | Because.'], [$n, 'Incorrect: راجع. | Review.'], [$n, 'Evidence: ADV-PUR-01-E01'], [$n, 'Origin: ADV-PUR-01-Q01 — https://example.org/q'],
+    [$n, "{$C}-Q02 | {$C}-Q02-a"], [$n, 'Correct: شرح. | Because.'], [$n, 'Incorrect: راجع. | Review.'], [$n, 'Origin: ADV-PUR-02-Q03 — https://example.org/q']];
+aex(academyExamDetectRole($combined, $C) === 'combined', 'combined document detected from its content');
+[$cp, $ck] = academyExamSplitCombined($combined, $C);
+[$cf, $ce] = academyParseExamBilingual($C, $cp, $ck);
+aex($ce === [], 'combined exam ' . json_encode($ce, JSON_UNESCAPED_UNICODE));
+aex($cf['questions'][0]['options'][1]['id'] === "{$C}-Q01-b" && $cf['keys']["{$C}-Q01"]['answer'] === "{$C}-Q01-b" && $cf['keys']["{$C}-Q01"]['displayAnswer'] === 'b', 'stable option id kept apart from its display letter');
+aex($cf['questions'][1]['lessonId'] === 'ADV-PUR-02' && $cf['questions'][1]['originalId'] === 'ADV-PUR-02-Q03' && $cf['questions'][0]['prompt'] === ['ar' => 'سؤال أول؟', 'en' => 'First question?'], 'catalogue header is not the prompt');
+$tree['COMBFOLDER0001'] = [$file('COMBDOC000001', "{$C} - Course Exam")];
+$cx = academyExamExtract($db, $scanned = (function () use ($db, $tree, $combined): AcademyFakeDrive {
+    $d = new AcademyFakeDrive($tree, ['COMBDOC000001' => aexDoc($combined)]);
+    $job = academyDriveScanStart($db, 'COMBFOLDER0001', 'user:1');
+    do { $j = academyDriveScanStep($db, $d, $job, 50); } while ($j['status'] === 'running');
+    return $d;
+})(), $C);
+aex($cx['importable'] === true && $cx['questionCount'] === 2 && ($cx['combined'] ?? false) === true, 'combined extract ' . json_encode($cx['problems']));
+// Wrong stable id in a combined key is refused.
+$wrong = $combined; $wrong[13] = [$n, "{$C}-Q01 | {$C}-Q02-b"];
+[$wf, $we] = academyParseExamBilingual($C, ...academyExamSplitCombined($wrong, $C));
+aex($wf === null && str_contains(implode(' ', $we), 'another question'), 'stable id of another question refused');
+
+// Header keys ("correct=b", "key b"), "الإجابة / Answer", feedback with an English continuation line, short keys.
+$H = 'ADV-HAJ-EXAM';
+$hp = [[$n, 'Proposed pass after approval: 2/2'], ['HEADING_1', "{$H}-Q01"], [$n, 'سؤال؟'], [$n, 'Question?'], [$n, 'A. 9000'], [$n, 'B. 12000'],
+    [$n, "{$H}-Q02 | ADV-HAJ-02"], [$n, 'سؤال ثان؟ | Second?'], [$n, 'a) أ | A'], [$n, 'b) ب | B'], [$n, 'انتهى الاختبار / End of assessment.']];
+$hk = [[$n, "{$H}-Q01 | lesson ADV-HAJ-01 | OBJ1 | تحليل/Analysis | source ADV-HAJ-01-Q03 | correct=b | E03"], [$n, 'شرح. / Because.'], [$n, 'مراجعة / Review: الدرس.'],
+    [$n, "{$H}-Q02 | lesson_id=ADV-HAJ-02 | review_status=draft"], [$n, 'source_question_id=ADV-HAJ-02-Q01; evidence_ref=ADV-HAJ-02-E03.'],
+    [$n, 'answer_key=a; accepted_alternatives=none; points=1'], [$n, 'الإجابة / Answer: أ | A'],
+    [$n, 'صواب / Correct: صحيح لأن. | Right because.'], [$n, 'خطأ / Incorrect: راجع. / Review. شرح | Explained.'], [$n, 'Quiz source: https://example.org/q'],
+    [$n, 'المفاتيح المختصرة / Key: Q01=b, Q02=a, Q03=c.']];
+[$hf, $he] = academyParseExamBilingual($H, $hp, $hk);
+aex($he === [], 'header and short keys ' . json_encode($he, JSON_UNESCAPED_UNICODE));
+$hq = $hf['keys'];
+aex($hq["{$H}-Q01"]['answer'] === 'b' && $hq["{$H}-Q01"]['explanation'] === ['ar' => 'شرح.', 'en' => 'Because.'] && $hq["{$H}-Q01"]['evidence'] === 'E03' && $hq["{$H}-Q01"]['reviewNote'] === 'مراجعة / Review: الدرس.', 'header key ' . json_encode($hq["{$H}-Q01"], JSON_UNESCAPED_UNICODE));
+aex($hq["{$H}-Q02"]['answer'] === 'a' && $hq["{$H}-Q02"]['incorrect'] === ['ar' => 'راجع. شرح', 'en' => 'Review. Explained.'] && $hq["{$H}-Q02"]['evidence'] === 'ADV-HAJ-02-E03' && $hf['questions'][1]['originalId'] === 'ADV-HAJ-02-Q01', 'labelled key ' . json_encode($hq["{$H}-Q02"], JSON_UNESCAPED_UNICODE));
+aex($hf['questions'][0]['options'][0]['text'] === ['ar' => '9000', 'en' => '9000'] && $hf['questions'][0]['lessonId'] === 'ADV-HAJ-01' && $hf['passMark'] === 2, 'numeric option and lesson');
+$hk2 = $hk; $hk2[10] = [$n, 'المفاتيح المختصرة / Key: Q01=a, Q02=a, Q03=c.'];
+aex(academyParseExamBilingual($H, $hp, $hk2)[0] === null, 'short key that disagrees is refused');
+$hk3 = $hk; $hk3[10] = [$n, 'المفتاح المختصر: b, a'];
+aex(academyParseExamBilingual($H, $hp, $hk3)[1] === [], 'positional short key checked');
+$hk3[10] = [$n, 'المفتاح المختصر: b, b'];
+aex(academyParseExamBilingual($H, $hp, $hk3)[0] === null, 'positional short key that disagrees is refused');
+
+// Separate forms with typed questions (synthetic): heading ids, "type | points" lines, ordering, matching and
+// classification with P items, keys "C (EXAM-Q001-O03) — text" in both languages; all-or-nothing keys.
+$F = 'FND-FINAL';
+$tf = static function (string $lang) use ($F, $n): array {
+    $ar = $lang === 'ar';
+    return [['TITLE', 'Final'], [$n, $ar ? '4 أسئلة موضوعية. النجاح: 3/4.' : '4 objective questions. Pass: 3/4 (75%).'],
+        ['HEADING_2', 'AQD (2)'],
+        ['HEADING_3', "{$F}-Q001"], [$n, $ar ? 'اختيار واحد | نقطة واحدة' : 'Single choice | 1 point'], [$n, $ar ? 'سؤال؟' : 'Question?'],
+        [$n, $ar ? 'A. أول' : 'A. First'], [$n, $ar ? 'B. ثان' : 'B. Second'],
+        ['HEADING_3', "{$F}-Q002"], [$n, $ar ? 'ترتيب | نقطة واحدة' : 'Ordering | 1 point'], [$n, $ar ? 'رتب.' : 'Order them.'],
+        [$n, $ar ? 'A. ثالث' : 'A. Third'], [$n, $ar ? 'B. أول' : 'B. First'], [$n, $ar ? 'C. ثان' : 'C. Second'],
+        ['HEADING_2', 'HAD (2)'],
+        ['HEADING_3', "{$F}-Q003"], [$n, $ar ? 'تصنيف | نقطة واحدة' : 'Classification | 1 point'], [$n, $ar ? 'صنف.' : 'Classify.'],
+        [$n, $ar ? 'P01. نص 1' : 'P01. Text 1'], [$n, $ar ? 'P02. نص 2' : 'P02. Text 2'], [$n, $ar ? 'A. صنف أ' : 'A. Kind A'], [$n, $ar ? 'B. صنف ب' : 'B. Kind B'],
+        ['HEADING_3', "{$F}-Q004"], [$n, $ar ? 'مطابقة | نقطة واحدة' : 'Matching | 1 point'], [$n, $ar ? 'طابق.' : 'Match.'],
+        [$n, $ar ? 'P01. كتاب 1' : 'P01. Book 1'], [$n, $ar ? 'P02. كتاب 2' : 'P02. Book 2'], [$n, $ar ? 'A. مؤلف أ' : 'A. Author A'], [$n, $ar ? 'B. مؤلف ب' : 'B. Author B']];
+};
+$tk = static fn(string $q4ar = 'P01 → B (FND-FINAL-Q004-O01) — مؤلف ب ؛ P02 → A (FND-FINAL-Q004-O02) — مؤلف أ'): array => [['TITLE', 'Key'],
+    [$n, "{$F}-Q001"], [$n, 'FND-AQD-01 | FND-AQD-01-Q02 | اختيار واحد'], [$n, "الإجابة: B ({$F}-Q001-O01) — ثان"], [$n, "Answer: B ({$F}-Q001-O01) — Second"],
+    [$n, 'التفسير: شرح.'], [$n, 'Explanation: Because.'], [$n, 'الدليل: FND-AQD-01-E01 | E01'], [$n, 'سجل الدليل: https://example.org/e'],
+    [$n, "{$F}-Q002"], [$n, 'FND-AQD-02 | FND-AQD-02-Q03 | ترتيب'], [$n, "الإجابة: B ({$F}-Q002-O02) — أول ؛ C ({$F}-Q002-O03) — ثان ؛ A ({$F}-Q002-O01) — ثالث"],
+    [$n, "Answer: B ({$F}-Q002-O02) — First ؛ C ({$F}-Q002-O03) — Second ؛ A ({$F}-Q002-O01) — Third"],
+    [$n, "{$F}-Q003"], [$n, 'FND-HAD-03 | FND-HAD-03-Q03 | تصنيف'], [$n, "الإجابة: P01 → A ({$F}-Q003-O01) — صنف أ ؛ P02 → A ({$F}-Q003-O01) — صنف أ"],
+    [$n, "Answer: P01 → A ({$F}-Q003-O01) — Kind A ؛ P02 → A ({$F}-Q003-O01) — Kind A"],
+    [$n, "{$F}-Q004"], [$n, 'FND-HAD-06 | FND-HAD-06-Q03 | مطابقة'], [$n, "الإجابة: {$q4ar}"],
+    [$n, "Answer: P01 → B ({$F}-Q004-O01) — Author B ؛ P02 → A ({$F}-Q004-O02) — Author A"]];
+[$tff, $tfe] = academyParseExamForm($F, $tf('ar'), $tf('en'), $tk());
+aex($tfe === [], 'typed form ' . json_encode($tfe, JSON_UNESCAPED_UNICODE));
+$tq = array_column($tff['questions'], null, 'id');
+aex(!isset($tq["{$F}-Q001"]['type']) && $tq["{$F}-Q002"]['type'] === 'ordering' && $tq["{$F}-Q003"]['type'] === 'matching' && $tq["{$F}-Q003"]['format'] === 'classification', 'types read');
+aex($tff['keys']["{$F}-Q001"]['answer'] === 'b' && $tff['keys']["{$F}-Q001"]['answerIds'] === ['b' => "{$F}-Q001-O01"], 'display letter and stable id both kept, never assumed equal');
+aex($tff['keys']["{$F}-Q002"]['answer'] === 'b,c,a' && $tff['keys']["{$F}-Q003"]['answer'] === 'P01:a,P02:a' && $tff['keys']["{$F}-Q004"]['answer'] === 'P01:b,P02:a', 'ordering and matching keys');
+aex($tq["{$F}-Q004"]['options'][0] === ['id' => 'P01', 'text' => ['ar' => 'كتاب 1', 'en' => 'Book 1']] && $tq["{$F}-Q004"]['matches'][1]['id'] === 'b', 'items and choices');
+aex($tq["{$F}-Q001"]['lessonId'] === 'FND-AQD-01' && $tq["{$F}-Q002"]['originalId'] === 'FND-AQD-02-Q03', 'lesson link');
+foreach ($tff['questions'] as $tqq) aex(academyExamKeyProblem($tqq, $tff['keys'][$tqq['id']]) === null, 'runtime accepts the key of ' . $tqq['id']);
+[$bad1, $be1] = academyParseExamForm($F, $tf('ar'), $tf('en'), $tk('P01 → B (FND-FINAL-Q004-O01) — مؤلف ب ؛ P02 → B (FND-FINAL-Q004-O01) — مؤلف ب'));
+aex($bad1 === null && str_contains(implode(' ', $be1), 'Arabic and English answers differ'), 'AR/EN answer disagreement refused');
+$tk2 = $tk(); $tk2[3] = [$n, "الإجابة: B ({$F}-Q001-O01) — أول"];
+aex(academyParseExamForm($F, $tf('ar'), $tf('en'), $tk2)[0] === null, 'answer text that is not the option refused');
+
+// Dash options, "Name | TRACK" section lines, Arabic option letters, key header with stable id and display letter.
+$I = 'INT-FINAL';
+$if = static fn(bool $ar): array => [[$n, $ar ? 'سؤالان. النجاح: 1/2' : '2 questions. Pass: 1/2.'], [$n, $ar ? 'العقيدة | AQD' : 'Creed | AQD'],
+    [$n, "{$I}-Q001"], [$n, $ar ? 'سؤال؟' : 'Question?'], [$n, $ar ? 'أ — أول' : 'A — First'], [$n, $ar ? 'ب — ثان' : 'B — Second'],
+    [$n, $ar ? 'الفقه | PUR' : 'Purification | PUR'],
+    [$n, "{$I}-Q002"], [$n, $ar ? 'سؤال ثان؟' : 'Second?'], [$n, 'A — 10'], [$n, 'B — 20'], [$n, 'C — 30']];
+$ik = static fn(string $q2en = '30'): array => [[$n, "{$I} | Answer Key"],
+    [$n, "{$I}-Q001 | INT-AQD-01-Q02 | O02 | حرف العرض / Display: B"], [$n, 'الإجابة العربية: ثان'], [$n, 'Answer EN: Second'], [$n, 'التفسير: شرح.'],
+    [$n, 'Explanation: Because.'], [$n, 'التغذية عند الخطأ: راجع.'], [$n, 'Incorrect feedback: Review.'], [$n, 'السياق: كما في المصدر / as attributed'], [$n, 'الدليل: E01 — https://example.org/e'],
+    [$n, "{$I}-Q002 | INT-PUR-02-Q01 | O01 | حرف العرض / Display: C"], [$n, 'الإجابة العربية: 30'], [$n, "Answer EN: {$q2en}"]];
+[$iff, $ife] = academyParseExamForm($I, $if(true), $if(false), $ik());
+aex($ife === [], 'dash-option form ' . json_encode($ife, JSON_UNESCAPED_UNICODE));
+aex($iff['keys']["{$I}-Q001"]['answer'] === 'b' && $iff['keys']["{$I}-Q001"]['answerIds'] === ['b' => 'O02'] && $iff['keys']["{$I}-Q001"]['incorrect'] === ['ar' => 'راجع.', 'en' => 'Review.'], 'display letter, stable id and feedback');
+aex($iff['questions'][0]['options'][0]['text'] === ['ar' => 'أول', 'en' => 'First'] && $iff['questions'][1]['lessonId'] === 'INT-PUR-02', 'Arabic letters read as display positions');
+aex(academyParseExamForm($I, $if(true), $if(false), $ik('20'))[0] === null, 'English answer text that names another option refused');
 // A form with an item held for review is neither served nor scored.
 $heldQ = [['id' => "{$E}-Q001", 'held' => true, 'prompt' => ['ar' => 'س', 'en' => 'Q'], 'options' => [['id' => 'a', 'text' => ['ar' => 'أ', 'en' => 'A']]]]];
 $db->prepare('INSERT INTO academy_exam_forms(exam_id, revision, content_sha256, question_count, pass_mark, pass_total, questions, keys, sources, actor, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
