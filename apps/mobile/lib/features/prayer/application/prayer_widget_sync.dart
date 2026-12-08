@@ -49,9 +49,8 @@ class WidgetStyleSetting extends Notifier<WidgetStyle> {
   static const key = 'widgets.style';
 
   @override
-  WidgetStyle build() => WidgetStyle.fromStorage(
-    ref.watch(keyValueStoreProvider).getString(key),
-  );
+  WidgetStyle build() =>
+      WidgetStyle.fromStorage(ref.watch(keyValueStoreProvider).getString(key));
 
   Future<void> select(WidgetStyle style) async {
     await ref.read(keyValueStoreProvider).setString(key, style.storageValue);
@@ -166,10 +165,7 @@ Map<String, Object?> homeWidgetData({
     final verse = verses.isEmpty ? null : verses[dayNumber % verses.length];
     dayData.add({
       'at': day.millisecondsSinceEpoch,
-      'date': [
-        weekday.format(day),
-        ?civilHijriDate(day, language),
-      ].join(' · '),
+      'date': [weekday.format(day), ?civilHijriDate(day, language)].join(' · '),
       'prayers': [
         for (final event in prayers)
           {
