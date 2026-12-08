@@ -9,6 +9,12 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -29,6 +35,10 @@ import java.io.File
 internal object WorshipAlarms {
     private const val STORE = "madar_worship_alarms"
     private const val RECEIVE = "madar.worship.alarm"
+    const val LATER = "madar.worship.later"
+    const val REFRESH = "madar.worship.status.refresh"
+    private const val LATER_MS = 2 * 60 * 60_000L
+    private const val REFRESH_MS = 15 * 60_000L
     private const val SHORT = "madar.worship.alarm.sound.v1"
     private const val PLAYING = "madar.worship.alarm.recording.v1"
     private const val UPCOMING = "madar.worship.prayer.status.v1"
@@ -54,7 +64,11 @@ internal object WorshipAlarms {
     }
 
     fun replace(context: Context, items: List<Map<String, Any?>>) {
-        store(context).edit().putString("events", JSONArray(items.map(::JSONObject)).toString()).apply()
+        // Reminders the user put off with «later» stay until they are shown.
+        val now = System.currentTimeMillis()
+        val deferred = events(context).filter { it.optBoolean("deferred") && it.optLong("at") > now }
+        store(context).edit()
+            .putString("events", JSONArray(items.map(::JSONObject) + deferred).toString()).apply()
         schedule(context)
     }
 
@@ -94,12 +108,34 @@ internal object WorshipAlarms {
     private fun shortSound(context: Context) =
         Uri.parse("android.resource://${context.packageName}/${R.raw.worship_tone}")
 
+    /** One channel per reminder family, so each can be muted on its own. */
+    private val families = listOf(
+        "prayer" to "Prayer · الصلاة",
+        "adhkar" to "Remembrance · الأذكار",
+        "quran" to "Quran · القرآن",
+        "learning" to "Learning · التعلّم",
+        "dua" to "Supplication and hadith · الدعاء والحديث",
+        "fasting" to "Fasting and seasons · الصيام والمواسم",
+    )
+
+    private fun familyChannel(family: String) =
+        "madar.reminders.${families.firstOrNull { it.first == family }?.first ?: "prayer"}.v1"
+
     private fun channels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
-        manager(context).createNotificationChannels(listOf(
-            NotificationChannel(SHORT, "Worship reminders · تذكيرات العبادة", NotificationManager.IMPORTANCE_HIGH).apply {
-                setSound(shortSound(context), attributes)
-            },
+        val manager = manager(context)
+        // The single reminder channel of earlier versions: its sound and
+        // importance, which the user may have changed, carry over to the new
+        // channels once, then it goes.
+        val previous = manager.getNotificationChannel(SHORT)
+        manager.createNotificationChannels(families.map { (family, name) ->
+            NotificationChannel(familyChannel(family), name,
+                previous?.importance ?: NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(previous?.sound ?: shortSound(context), attributes)
+            }
+        })
+        if (previous != null) manager.deleteNotificationChannel(SHORT)
+        manager.createNotificationChannels(listOf(
             NotificationChannel(PLAYING, "Worship audio · صوت التذكيرات", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 setSound(null, null)
             },
@@ -127,17 +163,101 @@ internal object WorshipAlarms {
     fun showShort(context: Context, reminder: JSONObject, audible: Boolean = true) {
         val id = reminder.optInt("id") + 110_000
         val text = reminder.optString("body")
-        val b = builder(context, if (audible) SHORT else PLAYING)
+        val b = builder(context, if (audible) familyChannel(reminder.optString("family")) else PLAYING)
             .setContentTitle(reminder.optString("title"))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
-            .setCategory(Notification.CATEGORY_ALARM)
+            .setCategory(Notification.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(open(context, reminder.optString("route"), id))
+        style(context, b, reminder)
+        actions(context, reminder, id).forEach(b::addAction)
+        val later = reminder.optString("later")
+        if (later.isNotBlank()) {
+            val defer = PendingIntent.getBroadcast(context, id,
+                Intent(context, WorshipAlarmReceiver::class.java).setAction(LATER)
+                    .putExtra("event", reminder.toString()),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            b.addAction(Notification.Action.Builder(null, later, defer).build())
+        }
         if (audible && Build.VERSION.SDK_INT < 26) {
             b.setSound(shortSound(context), attributes)
         }
         manager(context).notify(id, b.build())
+    }
+
+    /** The reminder's accent and its icon in a circle of that colour. */
+    private fun style(context: Context, b: Notification.Builder, reminder: JSONObject) {
+        if (!reminder.has("accent")) return
+        val accent = reminder.optInt("accent")
+        b.setColor(accent)
+        iconFor(reminder.optString("icon"))?.let { res ->
+            runCatching { b.setLargeIcon(circleIcon(context, res, accent)) }
+        }
+    }
+
+    private fun iconFor(name: String): Int? = when (name) {
+        "reminder_bell" -> R.drawable.reminder_bell
+        "reminder_clock" -> R.drawable.reminder_clock
+        "reminder_mosque" -> R.drawable.reminder_mosque
+        "reminder_sun" -> R.drawable.reminder_sun
+        "reminder_moon" -> R.drawable.reminder_moon
+        "reminder_calendar" -> R.drawable.reminder_calendar
+        "reminder_heart" -> R.drawable.reminder_heart
+        "reminder_book" -> R.drawable.reminder_book
+        "reminder_cards" -> R.drawable.reminder_cards
+        "reminder_flame" -> R.drawable.reminder_flame
+        "reminder_pin" -> R.drawable.reminder_pin
+        "reminder_star" -> R.drawable.reminder_star
+        else -> null
+    }
+
+    private fun circleIcon(context: Context, res: Int, accent: Int): Bitmap {
+        val size = (48 * context.resources.displayMetrics.density).toInt().coerceAtLeast(48)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val light = Color.argb(255,
+            Color.red(accent) + (255 - Color.red(accent)) * 3 / 10,
+            Color.green(accent) + (255 - Color.green(accent)) * 3 / 10,
+            Color.blue(accent) + (255 - Color.blue(accent)) * 3 / 10)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), light, accent, Shader.TileMode.CLAMP)
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        context.getDrawable(res)?.let { icon ->
+            val inset = size * 27 / 100
+            icon.setBounds(inset, inset, size - inset, size - inset)
+            icon.draw(canvas)
+        }
+        return bitmap
+    }
+
+    /** Buttons that open a screen, as the app planned them. */
+    private fun actions(context: Context, reminder: JSONObject, id: Int): List<Notification.Action> {
+        val list = reminder.optJSONArray("actions") ?: return emptyList()
+        return (0 until list.length()).mapNotNull { index ->
+            val action = list.optJSONObject(index) ?: return@mapNotNull null
+            val label = action.optString("label")
+            val route = action.optString("route")
+            if (label.isBlank() || !route.startsWith("/")) return@mapNotNull null
+            Notification.Action.Builder(null, label, open(context, route, id * 4 + index + 1)).build()
+        }
+    }
+
+    /**
+     * «Later»: the reminder comes back once in two hours, without the button.
+     * It is kept when the app plans its reminders again.
+     */
+    fun later(context: Context, raw: String?) {
+        val event = raw?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return
+        manager(context).cancel(event.optInt("id") + 110_000)
+        event.remove("later")
+        event.remove("sound")
+        event.put("at", System.currentTimeMillis() + LATER_MS)
+        event.put("deferred", true)
+        val list = events(context).filterNot { it.optInt("id") == event.optInt("id") && it.optBoolean("deferred") }
+        store(context).edit().putString("events", JSONArray(list + event).toString()).apply()
+        schedule(context)
     }
 
     private fun rawId(sound: String): Int = when (sound) {
@@ -204,20 +324,23 @@ internal object WorshipAlarms {
             else "Press a volume key twice quickly, or hold it, to stop the adhan."
         } else ""
         val text = listOf(event.optString("body"), hint).filter { it.isNotBlank() }.joinToString("\n")
-        return builder(context, PLAYING)
+        val b = builder(context, PLAYING)
             .setContentTitle(event.optString("title"))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open(context, event.optString("route"), 1))
             .addAction(Notification.Action.Builder(null, event.optString("stop", "Stop"), stop).build())
             .setOngoing(true)
-            .build()
+        style(context, b, event)
+        actions(context, event, 1).forEach(b::addAction)
+        return b.build()
     }
 
     private fun updateStatus(context: Context) {
         val prefs = status(context)
         if (!prefs.optBoolean("enabled") || !manager(context).areNotificationsEnabled()) {
             manager(context).cancel(STATUS_ID)
+            scheduleRefresh(context, false)
             return
         }
         val now = System.currentTimeMillis()
@@ -263,20 +386,44 @@ internal object WorshipAlarms {
                     setContentDescription(R.id.prayer_status_next, prefs.optString("next") + " · " + label)
                     setTextViewText(R.id.prayer_status_last, lastLabel)
                     setContentDescription(R.id.prayer_status_last, prefs.optString("last") + " · " + lastLabel)
+                    // The progress from the last prayer to the next one,
+                    // refreshed every quarter hour while the screen is on.
+                    val span = (next.optLong("at") - last.optLong("at")).coerceAtLeast(1)
+                    setProgressBar(R.id.prayer_status_progress, 1000,
+                        ((now - last.optLong("at")) * 1000 / span).toInt().coerceIn(0, 1000), false)
+                    // The clock stays left to right inside Arabic text.
                     setChronometer(
                         R.id.prayer_status_countdown, clock + next.optLong("at") - now,
-                        if (arabic) "بعد %s" else "in %s", true,
+                        if (arabic) "بعد \u2066%s\u2069" else "in %s", true,
                     )
                     setChronometerCountDown(R.id.prayer_status_countdown, true)
                     setChronometer(
                         R.id.prayer_status_elapsed, clock + last.optLong("at") - now,
-                        if (arabic) "منذ %s" else "%s ago", true,
+                        if (arabic) "منذ \u2066%s\u2069" else "%s ago", true,
                     )
                 }
                 b.setStyle(Notification.DecoratedCustomViewStyle()).setCustomBigContentView(expanded)
             }
         }
         manager(context).notify(STATUS_ID, b.build())
+        scheduleRefresh(context, next != null && last != null)
+    }
+
+    /** Called by the quarter-hour refresh: redraws the progress bar. */
+    fun refreshStatus(context: Context) = updateStatus(context)
+
+    /**
+     * A refresh that does not wake the phone: it runs the next time the
+     * phone is awake after a quarter hour, so the bar moves while someone
+     * looks at it and costs nothing while it sleeps.
+     */
+    private fun scheduleRefresh(context: Context, active: Boolean) {
+        val refresh = PendingIntent.getBroadcast(context, 2,
+            Intent(context, WorshipAlarmReceiver::class.java).setAction(REFRESH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val alarm = alarms(context)
+        alarm.cancel(refresh)
+        if (active) alarm.set(AlarmManager.RTC, System.currentTimeMillis() + REFRESH_MS, refresh)
     }
 
     private fun prayerLine(prayer: JSONObject) =
@@ -288,6 +435,14 @@ class WorshipAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == "madar.worship.stop") {
             context.stopService(Intent(context, WorshipAudioService::class.java))
+            return
+        }
+        if (intent.action == WorshipAlarms.LATER) {
+            WorshipAlarms.later(context, intent.getStringExtra("event"))
+            return
+        }
+        if (intent.action == WorshipAlarms.REFRESH) {
+            WorshipAlarms.refreshStatus(context)
             return
         }
         WorshipAlarms.due(context, intent.action == "madar.worship.alarm")

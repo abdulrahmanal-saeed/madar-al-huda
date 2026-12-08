@@ -160,6 +160,92 @@ class ReminderSettingsSections extends StatelessWidget {
             apply: (on) => settings.copyWith(kahf: on),
           ),
         ]),
+        section(l10n.remindersQuranSection, [
+          toggle(
+            key: const ValueKey('reminder-wird'),
+            title: l10n.remindersWird,
+            subtitle: l10n.remindersWirdSubtitle(
+              _clock(context, settings.wirdMinutes),
+            ),
+            value: settings.wird,
+            apply: (on) => settings.copyWith(wird: on),
+          ),
+          ListTile(
+            leading: const Icon(Icons.schedule_outlined),
+            title: Text(l10n.remindersWirdChange),
+            trailing: Text(_clock(context, settings.wirdMinutes)),
+            onTap: () async {
+              final picked = await showTimePicker(
+                context: context,
+                initialTime: TimeOfDay(
+                  hour: settings.wirdMinutes ~/ 60,
+                  minute: settings.wirdMinutes % 60,
+                ),
+              );
+              if (picked == null) return;
+              await onChanged(
+                settings.copyWith(
+                  wirdMinutes: picked.hour * 60 + picked.minute,
+                ),
+              );
+            },
+          ),
+          toggle(
+            key: const ValueKey('reminder-ayah'),
+            title: l10n.remindersAyahOfDay,
+            subtitle: l10n.remindersAyahOfDaySubtitle(_clock(context, 7 * 60)),
+            value: settings.ayahOfDay,
+            apply: (on) => settings.copyWith(ayahOfDay: on),
+          ),
+        ]),
+        section(l10n.remindersLearningSection, [
+          toggle(
+            key: const ValueKey('reminder-review'),
+            title: l10n.remindersReview,
+            subtitle: l10n.remindersReviewSubtitle(_clock(context, 16 * 60)),
+            value: settings.review,
+            apply: (on) => settings.copyWith(review: on),
+          ),
+          toggle(
+            key: const ValueKey('reminder-streak'),
+            title: l10n.remindersStreak,
+            subtitle: l10n.remindersStreakSubtitle(
+              _clock(context, 20 * 60 + 30),
+            ),
+            value: settings.streak,
+            apply: (on) => settings.copyWith(streak: on),
+          ),
+        ]),
+        section(l10n.remindersWorshipSection, [
+          toggle(
+            key: const ValueKey('reminder-friday'),
+            title: l10n.remindersFriday,
+            subtitle: l10n.remindersFridaySubtitle,
+            value: settings.friday,
+            apply: (on) => settings.copyWith(friday: on),
+          ),
+          toggle(
+            key: const ValueKey('reminder-qiyam'),
+            title: l10n.remindersQiyam,
+            subtitle: l10n.remindersQiyamSubtitle,
+            value: settings.qiyam,
+            apply: (on) => settings.copyWith(qiyam: on),
+          ),
+          toggle(
+            key: const ValueKey('reminder-duha'),
+            title: l10n.remindersDuha,
+            subtitle: l10n.remindersDuhaSubtitle,
+            value: settings.duha,
+            apply: (on) => settings.copyWith(duha: on),
+          ),
+          toggle(
+            key: const ValueKey('reminder-seasons'),
+            title: l10n.remindersSeasons,
+            subtitle: l10n.remindersSeasonsSubtitle,
+            value: settings.seasons,
+            apply: (on) => settings.copyWith(seasons: on),
+          ),
+        ]),
         section(l10n.remindersRamadanSection, [
           toggle(
             key: const ValueKey('reminder-suhoor'),

@@ -6121,6 +6121,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose'**
   String get academyChooseMatch;
+
+  /// Notification button that opens the prayer times.
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer times'**
+  String get reminderActionPrayerTimes;
+
+  /// Notification button that opens the Mushaf.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the Mushaf'**
+  String get reminderActionOpenMushaf;
+
+  /// Notification button that shows the reminder again in two hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get reminderActionLater;
+
+  /// Notification button that opens the daily Quran reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue reading'**
+  String get reminderActionContinueReading;
+
+  /// Notification button that opens the due review cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Start reviewing'**
+  String get reminderActionStartReview;
+
+  /// Notification title for the daily Quran reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your daily reading'**
+  String get reminderWirdTitle;
+
+  /// Notification body: pages of the Quran left for today.
+  ///
+  /// In en, this message translates to:
+  /// **'{pages} pages left for today'**
+  String reminderWirdBody(String pages);
+
+  /// Notification title when review cards are due.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to review'**
+  String get reminderReviewTitle;
+
+  /// Notification body: number of hadith and Academy cards due today.
+  ///
+  /// In en, this message translates to:
+  /// **'{cards} cards are due today'**
+  String reminderReviewBody(String cards);
+
+  /// Notification title with the reading streak in days.
+  ///
+  /// In en, this message translates to:
+  /// **'Your streak: {days} days'**
+  String reminderStreakTitle(String days);
+
+  /// Notification body asking to read today to keep the streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Read a page today so it doesn\'t break.'**
+  String get reminderStreakBody;
+
+  /// Notification title for the morning verse.
+  ///
+  /// In en, this message translates to:
+  /// **'Verse of the day'**
+  String get reminderAyahTitle;
+
+  /// Reminder settings section for Quran reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Quran'**
+  String get remindersQuranSection;
+
+  /// Reminder setting for the daily Quran reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reading'**
+  String get remindersWird;
+
+  /// Subtitle of the daily reading reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'At {time}, if today\'s pages are not read yet'**
+  String remindersWirdSubtitle(String time);
+
+  /// Button that changes the daily reading reminder time.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the reading time'**
+  String get remindersWirdChange;
+
+  /// Reminder setting for a verse each morning.
+  ///
+  /// In en, this message translates to:
+  /// **'Verse of the day'**
+  String get remindersAyahOfDay;
+
+  /// Subtitle of the verse of the day reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Every morning at {time}'**
+  String remindersAyahOfDaySubtitle(String time);
+
+  /// Reminder settings section for reviews and streaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get remindersLearningSection;
+
+  /// Reminder setting for due hadith and Academy cards.
+  ///
+  /// In en, this message translates to:
+  /// **'Review cards'**
+  String get remindersReview;
+
+  /// Subtitle of the review reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'At {time} when cards are due'**
+  String remindersReviewSubtitle(String time);
+
+  /// Reminder setting for the reading streak.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the streak'**
+  String get remindersStreak;
+
+  /// Subtitle of the streak reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'At {time} if nothing is read yet'**
+  String remindersStreakSubtitle(String time);
+
+  /// Notification title an hour before the Friday prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'The Friday prayer in an hour'**
+  String get reminderJumuahTitle;
+
+  /// Notification body before the Friday prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready for the Friday prayer.'**
+  String get reminderJumuahBody;
+
+  /// Notification title before Maghrib on Friday.
+  ///
+  /// In en, this message translates to:
+  /// **'Before Maghrib on Friday'**
+  String get reminderFridayHourTitle;
+
+  /// Notification body for the last hour of Friday.
+  ///
+  /// In en, this message translates to:
+  /// **'A few minutes for supplication.'**
+  String get reminderFridayHourBody;
+
+  /// Notification title for the last third of the night.
+  ///
+  /// In en, this message translates to:
+  /// **'The last third of the night'**
+  String get reminderQiyamTitle;
+
+  /// Notification body for the last third of the night.
+  ///
+  /// In en, this message translates to:
+  /// **'A time for night prayer and supplication.'**
+  String get reminderQiyamBody;
+
+  /// Notification title for the Duha prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'The Duha prayer'**
+  String get reminderDuhaTitle;
+
+  /// Notification body for the Duha prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Its time lasts until shortly before Dhuhr.'**
+  String get reminderDuhaBody;
+
+  /// Notification title on 1 Dhul-Hijjah.
+  ///
+  /// In en, this message translates to:
+  /// **'The ten days of Dhul-Hijjah'**
+  String get reminderSeasonDhulHijjahTitle;
+
+  /// Notification body on 1 Dhul-Hijjah.
+  ///
+  /// In en, this message translates to:
+  /// **'The first ten days of Dhul-Hijjah begin today.'**
+  String get reminderSeasonDhulHijjahBody;
+
+  /// Notification title on the day of Arafah.
+  ///
+  /// In en, this message translates to:
+  /// **'The day of Arafah'**
+  String get reminderSeasonArafahTitle;
+
+  /// Notification body on the day of Arafah.
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder to make supplication today.'**
+  String get reminderSeasonArafahBody;
+
+  /// Notification title on Eid al-Fitr.
+  ///
+  /// In en, this message translates to:
+  /// **'Eid al-Fitr Mubarak'**
+  String get reminderSeasonEidFitrTitle;
+
+  /// Notification title on Eid al-Adha.
+  ///
+  /// In en, this message translates to:
+  /// **'Eid al-Adha Mubarak'**
+  String get reminderSeasonEidAdhaTitle;
+
+  /// Notification body on the two Eids.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the Eid prayer time at your mosque.'**
+  String get reminderSeasonEidBody;
+
+  /// Notification title on the odd nights of the last ten of Ramadan.
+  ///
+  /// In en, this message translates to:
+  /// **'An odd night of the last ten'**
+  String get reminderSeasonLastTenTitle;
+
+  /// Notification body on the odd nights of the last ten of Ramadan.
+  ///
+  /// In en, this message translates to:
+  /// **'A night for prayer and supplication.'**
+  String get reminderSeasonLastTenBody;
+
+  /// Notification title two days before Ramadan.
+  ///
+  /// In en, this message translates to:
+  /// **'Ramadan is near'**
+  String get reminderSeasonRamadanTitle;
+
+  /// Notification body two days before Ramadan.
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready for the month of fasting and the Quran.'**
+  String get reminderSeasonRamadanBody;
+
+  /// Reminder settings section for Friday, night prayer and Duha.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday and night'**
+  String get remindersWorshipSection;
+
+  /// Reminder setting for Friday.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get remindersFriday;
+
+  /// Subtitle of the Friday reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'An hour before the prayer, and before Maghrib'**
+  String get remindersFridaySubtitle;
+
+  /// Reminder setting for night prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'The last third of the night'**
+  String get remindersQiyam;
+
+  /// Subtitle of the night prayer reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Worked out from Maghrib and Fajr each night'**
+  String get remindersQiyamSubtitle;
+
+  /// Reminder setting for the Duha prayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Duha prayer'**
+  String get remindersDuha;
+
+  /// Subtitle of the Duha reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway between sunrise and Dhuhr'**
+  String get remindersDuhaSubtitle;
+
+  /// Reminder setting for Dhul-Hijjah, Eid and the last ten of Ramadan.
+  ///
+  /// In en, this message translates to:
+  /// **'Islamic seasons'**
+  String get remindersSeasons;
+
+  /// Subtitle of the seasons reminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar'**
+  String get remindersSeasonsSubtitle;
 }
 
 class _AppLocalizationsDelegate

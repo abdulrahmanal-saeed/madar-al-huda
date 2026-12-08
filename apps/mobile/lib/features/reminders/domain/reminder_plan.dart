@@ -24,7 +24,145 @@ enum ReminderKind {
   suhoor,
   iftar,
   fasting,
+  wird,
+  review,
+  streak,
+  ayah,
+  jumuah,
+  fridayHour,
+  qiyam,
+  duha,
+  season,
 }
+
+/// A day of the Hijri year with its own reminder.
+enum SeasonDay {
+  dhulHijjah,
+  arafah,
+  eidFitr,
+  eidAdha,
+  lastTenNight,
+  ramadanSoon,
+}
+
+/// The season reminder [day] gives, and when on that day (minutes after
+/// midnight, or a prayer), from the civil Hijri calendar. Null on other
+/// days. The evening of the 20th, 22nd… of Ramadan begins an odd night.
+({SeasonDay season, PrayerSlot? slot, int minutes})? seasonOn(DateTime day) {
+  final hijri = civilHijri(DateTime.utc(day.year, day.month, day.day));
+  if (hijri == null) return null;
+  final (:month, day: date, year: _) = hijri;
+  return switch ((month, date)) {
+    (12, 1) => (season: SeasonDay.dhulHijjah, slot: null, minutes: 9 * 60),
+    (12, 9) => (season: SeasonDay.arafah, slot: PrayerSlot.dhuhr, minutes: 0),
+    (10, 1) => (season: SeasonDay.eidFitr, slot: PrayerSlot.fajr, minutes: 20),
+    (12, 10) => (season: SeasonDay.eidAdha, slot: PrayerSlot.fajr, minutes: 20),
+    (9, 20 || 22 || 24 || 26 || 28) => (
+      season: SeasonDay.lastTenNight,
+      slot: PrayerSlot.isha,
+      minutes: 60,
+    ),
+    (8, 28) => (season: SeasonDay.ramadanSoon, slot: null, minutes: 21 * 60),
+    _ => null,
+  };
+}
+
+/// The Android channel a reminder is posted on, so each family can be muted
+/// on its own from the system settings.
+enum ReminderFamily { prayer, adhkar, quran, learning, dua, fasting }
+
+/// The look of a reminder: the circle colour and its icon (a drawable name
+/// in the Android app).
+extension ReminderKindStyle on ReminderKind {
+  ReminderFamily get family => switch (this) {
+    ReminderKind.adhan ||
+    ReminderKind.beforePrayer ||
+    ReminderKind.beforeIqama => ReminderFamily.prayer,
+    ReminderKind.afterPrayer ||
+    ReminderKind.morning ||
+    ReminderKind.evening ||
+    ReminderKind.bedtime => ReminderFamily.adhkar,
+    ReminderKind.kahf ||
+    ReminderKind.wird ||
+    ReminderKind.ayah => ReminderFamily.quran,
+    ReminderKind.review || ReminderKind.streak => ReminderFamily.learning,
+    ReminderKind.jumuah ||
+    ReminderKind.qiyam ||
+    ReminderKind.duha => ReminderFamily.prayer,
+    ReminderKind.fridayHour => ReminderFamily.dua,
+    ReminderKind.season => ReminderFamily.fasting,
+    ReminderKind.dailyDua ||
+    ReminderKind.hadith ||
+    ReminderKind.dua => ReminderFamily.dua,
+    ReminderKind.suhoor ||
+    ReminderKind.iftar ||
+    ReminderKind.fasting => ReminderFamily.fasting,
+  };
+
+  /// Accent of the icon circle: orange for what happens now, deep violet for
+  /// what comes soon, light violet for the rest.
+  int get accent => switch (this) {
+    ReminderKind.adhan ||
+    ReminderKind.kahf ||
+    ReminderKind.iftar ||
+    ReminderKind.streak ||
+    ReminderKind.jumuah ||
+    ReminderKind.season => reminderOrange,
+    ReminderKind.beforePrayer ||
+    ReminderKind.beforeIqama ||
+    ReminderKind.suhoor ||
+    ReminderKind.review ||
+    ReminderKind.qiyam => reminderDeepViolet,
+    _ => reminderViolet,
+  };
+
+  String get icon => switch (this) {
+    ReminderKind.adhan => 'reminder_bell',
+    ReminderKind.beforePrayer => 'reminder_clock',
+    ReminderKind.beforeIqama => 'reminder_mosque',
+    ReminderKind.afterPrayer || ReminderKind.morning => 'reminder_sun',
+    ReminderKind.evening || ReminderKind.bedtime => 'reminder_moon',
+    ReminderKind.kahf => 'reminder_calendar',
+    ReminderKind.dailyDua || ReminderKind.dua => 'reminder_heart',
+    ReminderKind.hadith => 'reminder_book',
+    ReminderKind.suhoor ||
+    ReminderKind.iftar ||
+    ReminderKind.fasting => 'reminder_moon',
+    ReminderKind.wird => 'reminder_book',
+    ReminderKind.review => 'reminder_cards',
+    ReminderKind.streak => 'reminder_flame',
+    ReminderKind.ayah => 'reminder_heart',
+    ReminderKind.jumuah => 'reminder_mosque',
+    ReminderKind.fridayHour => 'reminder_heart',
+    ReminderKind.qiyam => 'reminder_moon',
+    ReminderKind.duha => 'reminder_sun',
+    ReminderKind.season => 'reminder_star',
+  };
+}
+
+const reminderOrange = 0xFFC43F23;
+const reminderViolet = 0xFF6242CD;
+const reminderDeepViolet = 0xFF2C2273;
+
+/// Where the user stands in reading and review, read when the plan is made.
+///
+/// [wirdToday] is what is left of today's pages and [wirdDaily] the pages of
+/// a later day (0 when nothing is planned). [reviewsDue] holds the cards due
+/// on each day from today. [streak] counts today once something was read.
+typedef ReminderProgress = ({
+  int wirdToday,
+  int wirdDaily,
+  int readToday,
+  int streak,
+  List<int> reviewsDue,
+  String reviewRoute,
+});
+
+/// A verse with its place in the Mushaf.
+typedef ReminderVerse = ({String text, String source, int surah, int ayah});
+
+/// A button on a reminder that opens [route].
+typedef ReminderAction = ({String label, String route});
 
 /// One notification to schedule.
 class PlannedReminder {
@@ -36,7 +174,16 @@ class PlannedReminder {
     required this.body,
     required this.route,
     this.sound,
+    this.actions = const [],
+    this.later,
   });
+
+  /// Buttons that open a screen, besides tapping the notification.
+  final List<ReminderAction> actions;
+
+  /// Label of a «later» button that shows the reminder again in two hours,
+  /// once; null for none.
+  final String? later;
 
   /// Stable per day and slot, so rescheduling replaces rather than duplicates.
   final int id;
@@ -74,6 +221,32 @@ abstract interface class ReminderTexts {
   String get iftarBody;
   String fastingTitle(FastingDay day);
   String get fastingBody;
+
+  /// Button labels.
+  String get prayerTimesAction;
+  String get openMushafAction;
+  String get laterAction;
+  String get continueReadingAction;
+  String get startReviewAction;
+
+  String get wirdTitle;
+  String wirdBody(int pages);
+  String get reviewTitle;
+  String reviewBody(int cards);
+  String streakTitle(int days);
+  String get streakBody;
+  String get ayahTitle;
+
+  String get jumuahTitle;
+  String get jumuahBody;
+  String get fridayHourTitle;
+  String get fridayHourBody;
+  String get qiyamTitle;
+  String get qiyamBody;
+  String get duhaTitle;
+  String get duhaBody;
+  String seasonTitle(SeasonDay day);
+  String seasonBody(SeasonDay day);
 }
 
 /// Why a day is a recommended day to fast.
@@ -132,6 +305,8 @@ List<PlannedReminder> planReminders({
   Map<String, String> hadithTitles = const {},
   Map<String, String> duaSounds = const {},
   List<ReminderDua> prayerVerses = const [],
+  ReminderProgress? progress,
+  List<ReminderVerse> dailyVerses = const [],
   IqamaOffsets? iqama,
   int days = 7,
 }) {
@@ -175,6 +350,8 @@ List<PlannedReminder> planReminders({
       String body,
       String route, {
       String? sound,
+      List<ReminderAction> actions = const [],
+      String? later,
     }) {
       if (time.isAfter(now)) {
         planned.add(
@@ -186,10 +363,16 @@ List<PlannedReminder> planReminders({
             body: body,
             route: route,
             sound: sound,
+            actions: actions,
+            later: later,
           ),
         );
       }
     }
+
+    final prayerTimes = [
+      (label: texts.prayerTimesAction, route: AppRoutes.prayerTimes),
+    ];
 
     // A verse about prayer under the title, different for each reminder;
     // without the Mushaf, a line that opens the prayer times.
@@ -215,6 +398,7 @@ List<PlannedReminder> planReminders({
             sound: slot == PrayerSlot.fajr
                 ? 'adhan_fajr'
                 : settings.adhanVoice.sound,
+            actions: prayerTimes,
           );
         }
         if (settings.beforePrayer) {
@@ -293,6 +477,10 @@ List<PlannedReminder> planReminders({
         texts.kahfTitle,
         texts.kahfBody,
         AppRoutes.verse(18, 1),
+        actions: [
+          (label: texts.openMushafAction, route: AppRoutes.verse(18, 1)),
+        ],
+        later: texts.laterAction,
       );
     }
     if (schedule != null &&
@@ -411,6 +599,139 @@ List<PlannedReminder> planReminders({
         );
         index++;
       }
+    }
+
+    if (progress != null) {
+      final pages = day == 0 ? progress.wirdToday : progress.wirdDaily;
+      if (settings.wird && pages > 0) {
+        add(
+          60,
+          clock(settings.wirdMinutes),
+          ReminderKind.wird,
+          texts.wirdTitle,
+          texts.wirdBody(pages),
+          AppRoutes.dailyReading,
+          actions: [
+            (label: texts.continueReadingAction, route: AppRoutes.dailyReading),
+          ],
+          later: texts.laterAction,
+        );
+      }
+      final due = day < progress.reviewsDue.length
+          ? progress.reviewsDue[day]
+          : 0;
+      if (settings.review && due > 0 && !_quiet(16 * 60, settings)) {
+        add(
+          61,
+          clock(16 * 60),
+          ReminderKind.review,
+          texts.reviewTitle,
+          texts.reviewBody(due),
+          progress.reviewRoute,
+          actions: [
+            (label: texts.startReviewAction, route: progress.reviewRoute),
+          ],
+        );
+      }
+      // Today while nothing is read yet; tomorrow once today counts.
+      final streakDay = progress.readToday == 0 ? 0 : 1;
+      if (settings.streak &&
+          progress.streak >= 2 &&
+          day == streakDay &&
+          !_quiet(20 * 60 + 30, settings)) {
+        add(
+          62,
+          clock(20 * 60 + 30),
+          ReminderKind.streak,
+          texts.streakTitle(progress.streak),
+          texts.streakBody,
+          AppRoutes.dailyReading,
+        );
+      }
+    }
+    if (schedule != null) {
+      if (settings.friday && date.weekday == DateTime.friday) {
+        add(
+          64,
+          at(PrayerSlot.dhuhr).subtract(const Duration(hours: 1)),
+          ReminderKind.jumuah,
+          texts.jumuahTitle,
+          texts.jumuahBody,
+          AppRoutes.prayerTimes,
+          actions: prayerTimes,
+        );
+        add(
+          65,
+          at(PrayerSlot.maghrib).subtract(const Duration(minutes: 45)),
+          ReminderKind.fridayHour,
+          texts.fridayHourTitle,
+          texts.fridayHourBody,
+          AppRoutes.quranDuas,
+        );
+      }
+      if (settings.duha) {
+        final sunrise = at(PrayerSlot.sunrise);
+        add(
+          67,
+          sunrise.add(at(PrayerSlot.dhuhr).difference(sunrise) ~/ 2),
+          ReminderKind.duha,
+          texts.duhaTitle,
+          texts.duhaBody,
+          AppRoutes.prayerTimes,
+        );
+      }
+      final nextDay = settings.qiyam
+          ? scheduleOn?.call(date.add(const Duration(days: 1)))
+          : null;
+      if (nextDay != null) {
+        final maghrib = at(PrayerSlot.maghrib);
+        final fajr = nextDay.today
+            .firstWhere((event) => event.slot == PrayerSlot.fajr)
+            .time;
+        // The night runs from Maghrib to Fajr; its last third begins two
+        // thirds of the way through.
+        add(
+          66,
+          maghrib.add(fajr.difference(maghrib) * 2 ~/ 3),
+          ReminderKind.qiyam,
+          texts.qiyamTitle,
+          texts.qiyamBody,
+          AppRoutes.quranDuas,
+        );
+      }
+      if (settings.seasons) {
+        if (seasonOn(date) case (:final season, :final slot, :final minutes)) {
+          add(
+            68,
+            slot == null
+                ? clock(minutes)
+                : at(slot).add(Duration(minutes: minutes)),
+            ReminderKind.season,
+            texts.seasonTitle(season),
+            texts.seasonBody(season),
+            switch (season) {
+              SeasonDay.lastTenNight || SeasonDay.arafah => AppRoutes.quranDuas,
+              SeasonDay.eidFitr || SeasonDay.eidAdha => AppRoutes.prayerTimes,
+              SeasonDay.dhulHijjah || SeasonDay.ramadanSoon => AppRoutes.home,
+            },
+          );
+        }
+      }
+    }
+    if (settings.ayahOfDay &&
+        dailyVerses.isNotEmpty &&
+        !_quiet(7 * 60, settings)) {
+      final verse = dailyVerses[dayNumber % dailyVerses.length];
+      final route = AppRoutes.verse(verse.surah, verse.ayah);
+      add(
+        63,
+        clock(7 * 60),
+        ReminderKind.ayah,
+        texts.ayahTitle,
+        '﴿${verse.text}﴾ ${verse.source}',
+        route,
+        actions: [(label: texts.openMushafAction, route: route)],
+      );
     }
   }
   planned.sort((a, b) => a.time.compareTo(b.time));

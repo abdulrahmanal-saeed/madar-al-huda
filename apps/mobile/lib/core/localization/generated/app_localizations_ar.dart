@@ -3533,4 +3533,173 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyChooseMatch => 'اختر';
+
+  @override
+  String get reminderActionPrayerTimes => 'مواقيت الصلاة';
+
+  @override
+  String get reminderActionOpenMushaf => 'افتح المصحف';
+
+  @override
+  String get reminderActionLater => 'لاحقًا';
+
+  @override
+  String get reminderActionContinueReading => 'أكمل القراءة';
+
+  @override
+  String get reminderActionStartReview => 'ابدأ المراجعة';
+
+  @override
+  String get reminderWirdTitle => 'وردك اليومي';
+
+  @override
+  String reminderWirdBody(String pages) {
+    return 'باقي $pages صفحة لورد اليوم';
+  }
+
+  @override
+  String get reminderReviewTitle => 'حان موعد المراجعة';
+
+  @override
+  String reminderReviewBody(String cards) {
+    return '$cards بطاقة تنتظر مراجعتك اليوم';
+  }
+
+  @override
+  String reminderStreakTitle(String days) {
+    return 'سلسلتك $days يومًا';
+  }
+
+  @override
+  String get reminderStreakBody => 'اقرأ صفحة واحدة اليوم كي لا تنقطع السلسلة';
+
+  @override
+  String get reminderAyahTitle => 'آية اليوم';
+
+  @override
+  String get remindersQuranSection => 'القرآن';
+
+  @override
+  String get remindersWird => 'الورد اليومي';
+
+  @override
+  String remindersWirdSubtitle(String time) {
+    return 'الساعة $time إن لم تُكمل صفحات اليوم';
+  }
+
+  @override
+  String get remindersWirdChange => 'غيّر موعد الورد';
+
+  @override
+  String get remindersAyahOfDay => 'آية اليوم';
+
+  @override
+  String remindersAyahOfDaySubtitle(String time) {
+    return 'كل صباح الساعة $time';
+  }
+
+  @override
+  String get remindersLearningSection => 'التعلّم';
+
+  @override
+  String get remindersReview => 'موعد المراجعة';
+
+  @override
+  String remindersReviewSubtitle(String time) {
+    return 'الساعة $time عند وجود بطاقات مستحقة';
+  }
+
+  @override
+  String get remindersStreak => 'حافظ على السلسلة';
+
+  @override
+  String remindersStreakSubtitle(String time) {
+    return 'الساعة $time إن لم تقرأ شيئًا بعد';
+  }
+
+  @override
+  String get reminderJumuahTitle => 'صلاة الجمعة بعد ساعة';
+
+  @override
+  String get reminderJumuahBody => 'استعد لصلاة الجمعة';
+
+  @override
+  String get reminderFridayHourTitle => 'قبل مغرب الجمعة';
+
+  @override
+  String get reminderFridayHourBody => 'دقائق للدعاء';
+
+  @override
+  String get reminderQiyamTitle => 'الثلث الأخير من الليل';
+
+  @override
+  String get reminderQiyamBody => 'وقت قيام الليل والدعاء';
+
+  @override
+  String get reminderDuhaTitle => 'صلاة الضحى';
+
+  @override
+  String get reminderDuhaBody => 'وقتها ممتد حتى قُبيل الظهر';
+
+  @override
+  String get reminderSeasonDhulHijjahTitle => 'العشر من ذي الحجة';
+
+  @override
+  String get reminderSeasonDhulHijjahBody =>
+      'تبدأ اليوم العشر الأوائل من ذي الحجة';
+
+  @override
+  String get reminderSeasonArafahTitle => 'يوم عرفة';
+
+  @override
+  String get reminderSeasonArafahBody => 'تذكير بالدعاء في هذا اليوم';
+
+  @override
+  String get reminderSeasonEidFitrTitle => 'عيد فطر مبارك';
+
+  @override
+  String get reminderSeasonEidAdhaTitle => 'عيد أضحى مبارك';
+
+  @override
+  String get reminderSeasonEidBody => 'تأكد من موعد صلاة العيد في مسجدك';
+
+  @override
+  String get reminderSeasonLastTenTitle => 'ليلة وترية من العشر الأواخر';
+
+  @override
+  String get reminderSeasonLastTenBody => 'ليلة للقيام والدعاء';
+
+  @override
+  String get reminderSeasonRamadanTitle => 'رمضان على الأبواب';
+
+  @override
+  String get reminderSeasonRamadanBody => 'استعد لشهر الصيام والقرآن';
+
+  @override
+  String get remindersWorshipSection => 'الجمعة والليل';
+
+  @override
+  String get remindersFriday => 'يوم الجمعة';
+
+  @override
+  String get remindersFridaySubtitle => 'قبل الصلاة بساعة، وقبل المغرب';
+
+  @override
+  String get remindersQiyam => 'الثلث الأخير من الليل';
+
+  @override
+  String get remindersQiyamSubtitle => 'يُحسب من المغرب والفجر كل ليلة';
+
+  @override
+  String get remindersDuha => 'صلاة الضحى';
+
+  @override
+  String get remindersDuhaSubtitle => 'في منتصف ما بين الشروق والظهر';
+
+  @override
+  String get remindersSeasons => 'المواسم';
+
+  @override
+  String get remindersSeasonsSubtitle =>
+      'العشر من ذي الحجة، وعرفة، والعيدان، والعشر الأواخر من رمضان، بحسب التقويم الهجري المحسوب';
 }
