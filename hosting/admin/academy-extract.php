@@ -1037,7 +1037,7 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
             continue;
         }
         $q = &$questions[$i]; $id = $q['id'];
-        if ($headerMode && isset($q['answer']) && preg_match('/^(?:لا (?:اختبار|درجات)|المصادر والمواضع|مرجع الأدلة)/u', $t)) {
+        if ($headerMode && isset($q['answer']) && preg_match('/^(?:لا (?:اختبار|درجات|سؤال|أسئلة|فتوى فردية)|المصادر والمواضع|مرجع الأدلة)/u', $t)) {
             unset($q); continue;
         }
         if ($headerMode && preg_match('/^key\s+(O\d{2})\.\s*(?:الصحيح|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Incorrect:\s*(.+)$/u', $t, $m)) {

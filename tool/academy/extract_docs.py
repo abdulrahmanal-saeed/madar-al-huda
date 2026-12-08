@@ -1215,7 +1215,7 @@ def _parse_tagged_option_quiz(lines, lesson_id):
             summary = [[f"{lesson_id}-Q{n+1:02d}", key] for n, key in enumerate(m[1].split("/"))]
             continue
         ident = cur["id"]
-        if header_mode and "answer" in cur and re.match(r"^(?:لا (?:اختبار|درجات)|المصادر والمواضع|مرجع الأدلة)", t):
+        if header_mode and "answer" in cur and re.match(r"^(?:لا (?:اختبار|درجات|سؤال|أسئلة|فتوى فردية)|المصادر والمواضع|مرجع الأدلة)", t):
             continue
         hk = re.fullmatch(r"key\s+(O\d{2})\.\s*(?:الصحيح|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Incorrect:\s*(.+)", t) if header_mode else None
         if hk:
