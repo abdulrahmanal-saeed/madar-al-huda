@@ -184,6 +184,18 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
             }
         } else $warnings[] = 'combined assessment document has no unambiguous section boundaries';
     }
+    // One document holding both articles: split at the second lesson id line when the other article is missing.
+    foreach ([['article_ar', 'article_en'], ['article_en', 'article_ar']] as [$have, $other]) {
+        if (!isset($lines[$have]) || isset($byPart[$other])) continue;
+        $split = academySplitBilingualArticle($lines[$have], $lessonId);
+        if ($split === null) continue;
+        $byPart[$other] = $byPart[$have];
+        $lines['article_ar'] = $split['ar'];
+        $lines['article_en'] = $split['en'];
+        $hashes[$other] = $hashes[$have];
+        $warnings[] = 'one document holds both articles; read as Arabic and English parts';
+        break;
+    }
     $components = [];
     foreach (array_merge(ACADEMY_REQUIRED_PARTS, ['review', 'script_ar', 'script_en']) as $part) {
         $components[$part] = isset($byPart[$part])

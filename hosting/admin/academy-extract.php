@@ -120,6 +120,37 @@ function axSlashPair(string $text): ?array
 // ---------- article ----------
 
 /** @return array{0:string,1:list<array>} */
+/**
+ * One document holding both articles (`Lesson AR EN`): ['ar' => lines, 'en' => lines] or null. The lesson id line
+ * (`<lesson> | …`) opens each language; the second part starts at the title written just before its id line. Each
+ * part must be written in one script (Arabic, or Latin), else nothing is split.
+ */
+function academySplitBilingualArticle(array $lines, string $lessonId): ?array
+{
+    $ids = [];
+    foreach ($lines as $i => [, $t]) if (preg_match('/^' . axQ($lessonId) . '\s*\|/u', axStrip($t)) === 1) $ids[] = $i;
+    if (count($ids) !== 2) return null;
+    $start = $ids[1];
+    for ($i = $ids[1] - 1; $i > $ids[0]; $i--) if (axStrip($lines[$i][1]) !== '') { $start = $i; break; }
+    $parts = [array_slice($lines, 0, $start), array_slice($lines, $start)];
+    $script = static function (array $part): ?string {
+        $text = implode(' ', array_column($part, 1));
+        $ar = preg_match_all('/[\x{0600}-\x{06FF}]/u', $text);
+        $la = preg_match_all('/[A-Za-z]/u', $text);
+        return $ar > 3 * $la ? 'ar' : ($la > 3 * $ar ? 'en' : null);
+    };
+    $langs = [$script($parts[0]), $script($parts[1])];
+    if (!in_array('ar', $langs, true) || !in_array('en', $langs, true)) return null;
+    // A part with no Title-style line: the line just before its id line is its title.
+    foreach ($parts as $k => $part) {
+        $filled = array_keys(array_filter($part, static fn(array $l): bool => axStrip($l[1]) !== ''));
+        if (!in_array('TITLE', array_column($part, 0), true) && count($filled) >= 2 && preg_match('/^' . axQ($lessonId) . '\s*\|/u', axStrip($part[$filled[1]][1])) === 1) {
+            $parts[$k][$filled[0]][0] = 'TITLE';
+        }
+    }
+    return [$langs[0] => $parts[0], $langs[1] => $parts[1]];
+}
+
 function academyParseArticle(array $lines, string $language, ?string $lessonId = null): array
 {
     $title = '';
@@ -502,9 +533,10 @@ function axQuranInlineCards(array $lines, string $lessonId): ?array
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
     $layout = axParseFlashcardsLayouts($lines, $lessonId);
-    if ($layout[1] === [] || $layout[0] !== []) return $layout;
+    if ($layout[1] === []) return $layout;
+    // A complete generic reading is used when the layout readers wrote no card, or fewer cards than it reads.
     $generic = axGenericFlashcards($lines, $lessonId);
-    return $generic !== null && $generic[0] !== [] && $generic[1] === [] ? $generic : $layout;
+    return $generic !== null && $generic[0] !== [] && $generic[1] === [] && count($generic[0]) > count($layout[0]) ? $generic : $layout;
 }
 
 function axParseFlashcardsLayouts(array $lines, string $lessonId): array
@@ -3261,35 +3293,48 @@ function axAssignedEvidence(array $lines, string $lessonId): ?array
  * Preserve original source text and supplementary notes; never infer a missing ID. */
 function axSourcePrefixedEvidence(array $lines, string $lessonId): ?array
 {
-    $pattern = '/^(E\d{2})(?:\s*\/\s*(SRC\d{2})(?:\s*\([^)]{1,40}\))?\s*:|\s+(SRC-[A-Za-z0-9–-]+(?:\/(?:SRC-)?[A-Za-z0-9–-]+)*)\s+—)\s*(.*)$/u';
+    // `E01/SRC01: …`, `E01 SRC-x — …`, `<lesson>-E01 / SRC-x — …`; a full id may follow a short lead-in
+    // (`استكمال المقابلة • 4 ديسمبر • <lesson>-E05 / SRC-x. …`).
+    $L = axQ($lessonId);
+    $pattern = "/^(?:(?:[^•\\n]{1,40}•\\s*){1,2}{$L}-|(?:{$L}-)?)(E\\d{2})(?:\\s*\\/\\s*(SRC\\d{2})(?:\\s*\\([^)]{1,40}\\))?\\s*:|\\s+(SRC-[A-Za-z0-9–-]+(?:\\/(?:SRC-)?[A-Za-z0-9–-]+)*)\\s+—|\\s*\\/\\s*(SRC-[A-Za-z0-9–-]*[A-Za-z0-9])\\s*[—.:])\\s*(.*)$/u";
     $detected = false;
     foreach ($lines as [, $raw]) if (preg_match($pattern, axStrip($raw))) { $detected = true; break; }
     if (!$detected) return null;
     $entries = $notes = $problems = $seen = [];
+    $last = null;
     foreach ($lines as [, $raw]) {
         $t = axStrip($raw);
         if ($t === '') continue;
         if (!preg_match($pattern, $t, $m)) {
-            if (preg_match('/^E\d{2}(?:\s+SRC|\s*\/\s*SRC|\s*[:•|—])/u', $t)) $problems[] = 'unsupported evidence entry in source-prefixed register: ' . mb_substr($t, 0, 60);
+            if ($last !== null && preg_match('~^https?://[^\s<>«»"]+$~u', trim($t, '<>')) === 1) {
+                // A link on its own line right after an entry belongs to it.
+                $entries[$last]['parts'][0]['text'][] = $t;
+                $entries[$last]['urls'] = array_merge($entries[$last]['urls'], axUrls($t));
+                continue;
+            }
+            $last = null;
+            if (preg_match("/^(?:{$L}-)?E\\d{2}(?:\\s+SRC|\\s*\\/\\s*SRC|\\s*[:•|—])/u", $t)) $problems[] = 'unsupported evidence entry in source-prefixed register: ' . mb_substr($t, 0, 60);
             $notes[] = $t;
             continue;
         }
-        $id = "{$lessonId}-{$m[1]}"; $code = $m[2] !== '' ? $m[2] : $m[3];
-        $body = axStrip($m[4]);
+        $id = "{$lessonId}-{$m[1]}"; $code = ($m[2] ?? '') !== '' ? $m[2] : (($m[3] ?? '') !== '' ? $m[3] : $m[4]);
+        $body = axStrip($m[5]);
         if (isset($seen[$id]) || $body === '') {
             $problems[] = "{$id}: duplicate id or missing evidence text";
             $notes[] = $t;
+            $last = null;
             continue;
         }
         $seen[$id] = true;
         // The entire original prefix is retained rather than synthesising a title from the quotation.
-        $label = axStrip(substr($t, 0, strlen($t) - strlen($m[4])));
+        $label = axStrip(substr($t, 0, strlen($t) - strlen($m[5])));
         preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9–-]+|SRC\d{2})(?![A-Za-z0-9-])/u', $t, $codes);
         $sourceCodes = array_values(array_unique(array_merge(explode('/', $code), $codes[0]))); sort($sourceCodes);
         preg_match_all('/﴿[^﴾]*﴾|«[^»]*»/u', $body, $quotes);
         $entries[] = ['id' => $id, 'title' => ['ar' => $code, 'en' => ''],
             'parts' => [['label' => $label, 'text' => [$body]]],
             'sourceCodes' => $sourceCodes, 'quotes' => $quotes[0], 'urls' => axUrls($body)];
+        $last = count($entries) - 1;
     }
     return [['entries' => $entries, 'register' => [], 'studies' => [], 'crossReferences' => [], 'notes' => $notes], [], $problems];
 }
