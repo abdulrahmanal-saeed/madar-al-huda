@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
+$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
 $requestedTab = ($_GET['tab'] ?? null) === 'review' ? 'lessons' : ($_GET['tab'] ?? null); // the old "review" links still open the lessons
 $tab = is_string($requestedTab) && isset($tabs[$requestedTab]) ? $requestedTab : 'overview';
 $driveLink = static fn (string $fileId): string => 'https://drive.google.com/file/d/' . rawurlencode($fileId) . '/view';
@@ -92,6 +92,8 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   </form>
 </section>
 <?php endif; ?>
+<?php elseif ($tab === 'editor'): ?>
+<?php require __DIR__ . '/academy-admin-editor-view.php'; ?>
 <?php elseif ($tab === 'curriculum'): ?>
 <?php $tree = academyCurriculum($db); ?>
 <?php foreach (ACADEMY_LEVELS as $code => $planned): ?>
@@ -200,6 +202,79 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   </form>
 </section>
 <?php endif; ?>
+<?php endif; ?>
+<?php if ($kind === 'lesson' && in_array($user['role'] ?? '', ['owner', 'reviewer', 'editor'], true)): ?>
+<?php
+  $aiPart = is_string($_GET['ai_part'] ?? null) && isset(ACADEMY_AI_PARTS[$_GET['ai_part']]) ? $_GET['ai_part'] : null;
+  $aiPreview = isset($academyPreview['ai']) && $academyPreview['lessonId'] === $itemId ? $academyPreview : null;
+  if ($aiPreview !== null) $aiPart = $aiPreview['part'];
+  $aiDrive = $aiPreview !== null ? $aiPreview['fromDrive'] : (($_GET['ai_drive'] ?? '') === '1');
+  $aiSource = null; $aiError = null;
+  if ($aiPart !== null) {
+      try { $aiSource = academyAdminAiSource($db, $itemId, $aiPart, $aiDrive); } catch (Throwable $failure) { $aiError = $failure->getMessage(); }
+  }
+  $aiConfig = academyAiConfigView(academyAiConfig());
+  $codes = static fn (array $list): string => implode('، ', array_map(static fn (string $c): string => (ACADEMY_AI_CODE_LABELS[$c] ?? $c) . ' (' . $c . ')', $list));
+?>
+<section class="panel" id="academy-ai">
+  <h2>قراءة بمساعدة الذكاء الاصطناعي (عند تعذّر القراءة الآلية)</h2>
+  <p>القارئ الآلي يعمل أولًا دائمًا. استخدم هذا فقط لجزء لم يقرأه. كل نص في الناتج يجب أن يكون منقولًا من المصدر حرفيًا، وأي مفتاح إجابة يحتاج إلى مقتطف من المصدر يذكره. يُحفظ الناتج مسودة ولا يُنشر. <?= $aiConfig['configured'] ? 'المزوّد المضبوط: ' . e($aiConfig['provider'] . ' / ' . $aiConfig['model']) . '.' : 'لا يوجد مزوّد مضبوط على الخادم؛ الوضع اليدوي متاح دائمًا.' ?></p>
+  <nav class="row">
+    <?php foreach (ACADEMY_AI_PARTS as $p => $_): ?>
+      <a class="button <?= $aiPart === $p && !$aiDrive ? 'primary' : 'quiet' ?>" href="<?= e($aLink(['tab' => 'lessons', 'kind' => 'lesson', 'id' => $itemId, 'ai_part' => $p]) . '#academy-ai') ?>"><?= e(academyLabel(ACADEMY_PART_LABELS, $p)) ?></a>
+      <a class="button <?= $aiPart === $p && $aiDrive ? 'primary' : 'quiet' ?>" href="<?= e($aLink(['tab' => 'lessons', 'kind' => 'lesson', 'id' => $itemId, 'ai_part' => $p, 'ai_drive' => '1']) . '#academy-ai') ?>"><?= e(academyLabel(ACADEMY_PART_LABELS, $p)) ?> من Drive</a>
+    <?php endforeach; ?>
+  </nav>
+  <?php if ($aiError !== null): ?><p class="error"><?= e($aiError) ?></p><?php endif; ?>
+  <?php if ($aiSource !== null && !$aiSource['found']): ?><p>لا يوجد نص مصدر: <?= e($codes($aiSource['diagnostics'])) ?>.</p><?php endif; ?>
+  <?php if ($aiSource !== null && $aiSource['found']): $det = $aiSource['deterministic']; $prompt = academyAiPrompt($aiSource); ?>
+    <div class="row"><span>القارئ الآلي</span><strong><?= $det['ok'] ? 'يقرأ هذا الجزء (' . e($det['reader'] ?? '') . ') — لا حاجة للذكاء الاصطناعي' : 'تعذّرت القراءة: ' . e($codes($det['diagnostics'])) ?></strong></div>
+    <?php if ($det['problems'] !== []): ?><details><summary>أسباب توقف القارئ الآلي</summary><ul><?php foreach (array_slice($det['problems'], 0, 30) as $pr): ?><li><?= e($pr) ?></li><?php endforeach; ?></ul></details><?php endif; ?>
+    <div class="row"><span>المصدر</span><strong><?= e($aiSource['origin'] === 'drive' ? 'Drive' : 'محفوظ مع الدرس') ?> · <bdi><?= e((string) $aiSource['sourceRevision']) ?></bdi> · <bdi><?= e(substr($aiSource['sourceHash'], 0, 12)) ?></bdi> · المحلل <bdi><?= e(ACADEMY_PARSER_VERSION) ?></bdi> · المخطط <bdi><?= e(ACADEMY_AI_SCHEMA_VERSION) ?></bdi></strong></div>
+    <label>نص المصدر (للقراءة)<textarea rows="8" readonly dir="auto"><?= e($aiSource['text']) ?></textarea></label>
+    <label>التعليمات الجاهزة للمساعد (انسخها كما هي)<textarea rows="8" readonly dir="ltr" spellcheck="false"><?= e($prompt['combined']) ?></textarea></label>
+    <form method="post">
+      <?php controls('academy_ai_preview'); ?>
+      <input type="hidden" name="lesson_id" value="<?= e($itemId) ?>"><input type="hidden" name="part" value="<?= e($aiPart) ?>">
+      <input type="hidden" name="from_drive" value="<?= $aiDrive ? '1' : '0' ?>"><input type="hidden" name="source_hash" value="<?= e($aiSource['sourceHash']) ?>">
+      <label>اسم المساعد (اختياري، يُسجَّل مصدرًا) <input name="assistant" maxlength="60"></label>
+      <label>ناتج المساعد (JSON)<textarea name="output" rows="10" dir="ltr" spellcheck="false" required><?= e($aiPreview['output'] ?? '') ?></textarea></label>
+      <button class="primary">تحقّق ومعاينة</button>
+    </form>
+    <?php if ($aiConfig['configured'] && ($user['role'] ?? '') === 'owner' && !$det['ok']): ?>
+      <form method="post">
+        <?php controls('academy_ai_run'); ?>
+        <input type="hidden" name="lesson_id" value="<?= e($itemId) ?>"><input type="hidden" name="part" value="<?= e($aiPart) ?>"><input type="hidden" name="from_drive" value="<?= $aiDrive ? '1' : '0' ?>">
+        <button class="quiet">تشغيل المزوّد المضبوط (يُحتسب من الحد اليومي)</button>
+      </form>
+    <?php endif; ?>
+  <?php endif; ?>
+  <?php if ($aiPreview !== null): $r = $aiPreview['result']; ?>
+    <h3>نتيجة التحقق</h3>
+    <?php if ($r['diagnostics'] !== []): ?><p><strong>الرموز:</strong> <?= e($codes($r['diagnostics'])) ?></p><?php endif; ?>
+    <?php if ($r['errors'] !== []): ?><p><strong>مرفوض</strong> (لا يُحفظ شيء حتى يُصحح الناتج أو المصدر):</p><ul><?php foreach (array_slice($r['errors'], 0, 50) as $er): ?><li><?= e($er) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    <?php if ($r['warnings'] !== []): ?><p><strong>ملاحظات</strong> (تُعرض مع الدرس ولا تمنع الحفظ):</p><ul><?php foreach ($r['warnings'] as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul><?php endif; ?>
+    <?php if (isset($r['diff'])): ?>
+      <table><thead><tr><th>السجل</th><th>التغيير</th><th>الحقول</th></tr></thead><tbody>
+      <?php foreach ($r['diff'] as $d): ?><tr><td><bdi><?= e($d['id']) ?></bdi></td><td><?= e(['new' => 'جديد', 'changed' => 'معدّل', 'unchanged' => 'بلا تغيير'][$d['change']]) ?></td>
+        <td><?php foreach ($d['fields'] ?? [] as $f): ?><details><summary><?= e($f['field']) ?></summary><p dir="ltr">قبل: <?= e($f['before']) ?></p><p dir="ltr">بعد: <?= e($f['after']) ?></p></details><?php endforeach; ?></td></tr><?php endforeach; ?>
+      </tbody></table>
+      <p>جديد <?= e($r['created']) ?> · محدَّث <?= e($r['updated']) ?> · بلا تغيير <?= e($r['unchanged']) ?> · تعارض مع تعديل بشري <?= e($r['conflicts']) ?> (لا يُكتب فوقه).</p>
+      <?php if (isset($r['token'])): ?>
+        <form method="post">
+          <?php controls('academy_ai_commit'); ?>
+          <input type="hidden" name="lesson_id" value="<?= e($itemId) ?>"><input type="hidden" name="part" value="<?= e($aiPreview['part']) ?>">
+          <input type="hidden" name="from_drive" value="<?= $aiPreview['fromDrive'] ? '1' : '0' ?>"><input type="hidden" name="source_hash" value="<?= e($aiPreview['sourceHash']) ?>">
+          <input type="hidden" name="token" value="<?= e($r['token']) ?>">
+          <input type="hidden" name="provenance" value="<?= e(json_encode($aiPreview['provenance'], JSON_UNESCAPED_UNICODE)) ?>">
+          <textarea name="output" hidden><?= e($aiPreview['output']) ?></textarea>
+          <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد حفظ هذه القراءة كمسودات (لا نشر)</label>
+          <button class="primary">حفظ كمسودات</button>
+        </form>
+      <?php endif; ?>
+    <?php endif; ?>
+  <?php endif; ?>
+</section>
 <?php endif; ?>
 <section class="panel">
   <h2>السجل</h2>
@@ -365,7 +440,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     <button class="primary">معاينة</button>
   </form>
 </section>
-<?php if ($academyPreview !== null): $report = $academyPreview['report']; ?>
+<?php if (isset($academyPreview['report'])): $report = $academyPreview['report']; ?>
 <section class="panel">
   <h2>نتيجة المعاينة</h2>
   <div class="row"><span>جديد</span><strong><?= e($report['created']) ?></strong></div>
@@ -446,9 +521,20 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 </section>
 <section class="panel">
   <h2>الجاهزية</h2>
+  <?php $readyCols = ['planned' => 'مخطط', 'imported' => 'مستورد', 'notImported' => 'لم يُستورد', 'complete' => 'مكتمل المكونات', 'incomplete' => 'ناقص مكونات',
+      'draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مؤرشف', 'completeDrafts' => 'مكتمل وما زال مسودة', 'publishedWithChanges' => 'منشور وله تعديلات غير منشورة',
+      'withBlockers' => 'أخطاء فنية', 'missingActivities' => 'بلا نشاط', 'missingMedia' => 'وسائط ناقصة', 'unresolvedReferences' => 'مراجع غير محسومة']; ?>
+  <div class="table-scroll"><table><thead><tr><th>المستوى</th><?php foreach ($readyCols as $label): ?><th><?= e($label) ?></th><?php endforeach; ?></tr></thead><tbody>
   <?php foreach ($report['levels'] as $code => $row): ?>
-    <div class="row"><span><strong><?= e($code) ?></strong></span>
-      <span>مخطط <bdi><?= e($row['planned']) ?></bdi> · مستورد <bdi><?= e($row['imported']) ?></bdi> · مكتمل المكونات <bdi><?= e($row['complete']) ?></bdi> · منشور <bdi><?= e($row['published']) ?></bdi></span></div>
+    <tr><th><?= e($code) ?></th><?php foreach (array_keys($readyCols) as $col): ?><td><bdi><?= e((int) ($row[$col] ?? 0)) ?></bdi></td><?php endforeach; ?></tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+  <?php $readyLists = ['incomplete' => 'دروس ناقصة المكونات', 'completeDrafts' => 'دروس مكتملة ما زالت مسودات (قرار النشر لك)', 'publishedWithChanges' => 'دروس منشورة لها تعديلات لم تُنشر',
+      'withBlockers' => 'دروس فيها أخطاء فنية تمنع النشر', 'missingActivities' => 'دروس بلا نشاط', 'activitiesWaitingKey' => 'دروس فيها نشاط ينتظر مفتاحه من المصدر',
+      'missingMedia' => 'دروس وسائطها ناقصة', 'unresolvedReferences' => 'دروس فيها مراجع غير محسومة']; ?>
+  <?php foreach ($readyLists as $key => $label): if (($report['lessons'][$key] ?? []) === []) continue; ?>
+    <details><summary><?= e($label) ?> (<bdi><?= e(count($report['lessons'][$key])) ?></bdi>)</summary>
+      <p><?php foreach ($report['lessons'][$key] as $lid): ?><a href="<?= e($aLink(['tab' => 'editor', 'id' => $lid])) ?>"><bdi><?= e($lid) ?></bdi></a> <?php endforeach; ?></p></details>
   <?php endforeach; ?>
   <h3>مكونات ناقصة (عدد الدروس)</h3>
   <?php foreach ($report['missingComponents'] as $component => $n): ?>

@@ -112,6 +112,29 @@ aca(str_contains($html, 'value="academy_item_save"') && str_contains($html, 'val
     && str_contains($html, 'الحالة الفنية والملاحظات'), 'lesson page: edit, archive, technical state; no withdraw');
 $html = $render($editor, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
 aca(!str_contains($html, 'academy_item_save') && !str_contains($html, 'academy_archive'), 'editor cannot edit or archive');
+// AI extraction fallback panel: manual mode on the lesson page.
+$html = $render($editor, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-01', 'ai_part' => 'activity']);
+aca(str_contains($html, 'قراءة بمساعدة الذكاء الاصطناعي') && str_contains($html, 'SOURCE_NOT_INDEXED') && !str_contains($html, 'academy_ai_run'), 'AI panel: no source is diagnosed; no provider run for an editor');
+$aiLines = [['NORMAL_TEXT', 'FND-AQD-09-A01 • نشاط تجريبي / Sample activity'], ['NORMAL_TEXT', 'اكتب ملاحظة تجريبية. Write a sample note.']];
+academySave($db, 'lesson', ['id' => 'FND-AQD-09', 'title' => ['ar' => 'درس', 'en' => 'Lesson'], 'blocks' => [['type' => 'paragraph', 'text' => ['ar' => 'ف', 'en' => 'P']]],
+    'internal' => ['activityRaw' => $aiLines]], 0, 'user:9');
+$html = $render($editor, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-09', 'ai_part' => 'activity']);
+aca(str_contains($html, 'value="academy_ai_preview"') && str_contains($html, '&lt;&lt;&lt;SOURCE') && str_contains($html, 'لا حاجة للذكاء الاصطناعي'), 'AI panel: source, prompt and the deterministic result');
+$aiSrc = academyAiSource($db, 'FND-AQD-09', 'activity');
+$_POST = ['lesson_id' => 'FND-AQD-09', 'part' => 'activity', 'from_drive' => '0', 'source_hash' => $aiSrc['sourceHash'],
+    'output' => json_encode(['records' => [['kind' => 'activity', 'body' => ['id' => 'FND-AQD-09-A01', 'type' => 'written_reflection', 'gradingMode' => 'ungraded',
+        'completionMode' => 'mark_complete', 'instructions' => ['ar' => 'اكتب ملاحظة تجريبية.', 'en' => 'Write a sample note.']]]]], JSON_UNESCAPED_UNICODE)];
+$aiPreview = academyAdminAiPreview($db, $editor, false);
+aca($aiPreview['result']['ok'] && isset($aiPreview['result']['token']) && academyItem($db, 'activity', 'FND-AQD-09-A01') === null, 'AI preview saves nothing');
+$html = $render($editor, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-09'], $aiPreview);
+aca(str_contains($html, 'value="academy_ai_commit"') && str_contains($html, 'جديد'), 'AI preview shows the diff and the save form');
+$_POST += ['token' => $aiPreview['result']['token'], 'provenance' => json_encode($aiPreview['provenance'])];
+acaRejects(fn () => academyAdminAiCommit($db, $editor), 'التأكيد');
+$_POST['academy_confirm'] = 'yes';
+aca(str_contains(academyAdminAiCommit($db, $editor), 'لم يُنشر شيء') && academyItem($db, 'activity', 'FND-AQD-09-A01')['status'] === 'draft', 'AI reading saved as a draft');
+$_POST['source_hash'] = str_repeat('0', 64);
+acaRejects(fn () => academyAdminAiCommit($db, $editor), 'SOURCE_MISMATCH');
+$_POST = [];
 $html = $render($owner, ['tab' => 'overview']);
 aca(!str_contains($html, '>النشر<') && !str_contains($html, 'مراجعة') && str_contains($html, 'tab=exams'), 'no review tab; an exams tab');
 $html = $render($owner, ['tab' => 'review']);

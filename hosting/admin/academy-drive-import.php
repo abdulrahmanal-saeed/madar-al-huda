@@ -151,7 +151,12 @@ function academyDriveSplitAssessment(array $lines, string $lessonId): ?array
     return $parts;
 }
 
-function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $lessonId, ?string $jobId = null, ?callable $sleep = null): array
+/**
+ * The lesson's source documents read from Drive (read-only, no transaction held): lines per part, after splitting a
+ * combined assessment or bilingual article document, with each part's document row and content hash.
+ * @return array{byPart: array<string, array>, lines: array<string, list<array>>, hashes: array<string, string>, warnings: list<string>}
+ */
+function academyDriveLessonSources(PDO $db, AcademyDriveClient $drive, string $lessonId, ?callable $sleep = null): array
 {
     $files = $db->prepare('SELECT * FROM academy_drive_files WHERE lesson_id = ? AND removed = 0 AND part IN (' . implode(',', array_fill(0, count(ACADEMY_IMPORT_PARTS), '?')) . ') ORDER BY modified_time DESC, file_id');
     $files->execute([$lessonId, ...ACADEMY_IMPORT_PARTS]);
@@ -196,6 +201,12 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
         $warnings[] = 'one document holds both articles; read as Arabic and English parts';
         break;
     }
+    return ['byPart' => $byPart, 'lines' => $lines, 'hashes' => $hashes, 'warnings' => $warnings];
+}
+
+function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $lessonId, ?string $jobId = null, ?callable $sleep = null): array
+{
+    ['byPart' => $byPart, 'lines' => $lines, 'hashes' => $hashes, 'warnings' => $warnings] = academyDriveLessonSources($db, $drive, $lessonId, $sleep);
     $components = [];
     foreach (array_merge(ACADEMY_REQUIRED_PARTS, ['review', 'script_ar', 'script_en']) as $part) {
         $components[$part] = isset($byPart[$part])
@@ -265,8 +276,22 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
     if (isset($lines['activity'])) {
         [$activity, $unparsed, $problems] = academyParseActivity($lines['activity'], $lessonId);
         foreach ($unparsed as $u) $problems[] = 'line not placed: ' . mb_substr($u, 0, 120);
+        // No structured reading (items, options, a key): keep the activity as written and show it, ungraded.
+        $open = $problems !== [] ? axGenericActivities($lines['activity'], $lessonId) : [[], []];
+        if ($open[0] !== []) {
+            foreach ($problems as $p) $warnings[] = "activity: structured reading stopped ({$p})";
+            foreach ($open[1] as $w) $warnings[] = "activity: {$w}";
+            $warnings[] = 'activity: read as ' . count($open[0]) . ' open activity(ies) as written; nothing is graded automatically';
+            $components['activity']['reader'] = 'generic-open';
+            $components['activity']['found'] = true;
+            $components['activity']['items'] = array_sum(array_map(static fn(array $a): int => count($a['prompts'] ?? []), $open[0]));
+            $components['activity']['keyed'] = 0;
+            foreach ($open[0] as $act) $items[] = ['kind' => 'activity', 'body' => $act];
+            $activity = null;
+            $problems = [];
+        }
         $fail('activity', $problems);
-        $components['activity']['found'] = $activity !== null;
+        if (!isset($components['activity']['reader'])) $components['activity']['found'] = $activity !== null;
         if ($activity !== null) {
             $components['activity']['items'] = count($activity['items'] ?? []);
             $components['activity']['keyed'] = count($activity['key'] ?? []);

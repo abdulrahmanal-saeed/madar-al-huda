@@ -86,7 +86,7 @@ adi($names === ['academy_drive_status', 'academy_drive_scan', 'academy_drive_job
     'academy_list_missing_content', 'academy_validate_relationships', 'academy_drive_reclassify', 'academy_grant_status', 'academy_media_variants',
     'academy_media_select_active', 'academy_subtitles_status', 'academy_images_status', 'academy_error_report', 'academy_bulk_import_preview',
     'academy_bulk_import_commit', 'academy_complete_missing', 'academy_exams_status', 'academy_exam_extract', 'academy_exam_import',
-    'academy_storage_health', 'academy_readiness_report'], 'tool names ' . implode(',', $names));
+    'academy_activity_backfill', 'academy_ai_source', 'academy_ai_submit', 'academy_ai_run', 'academy_storage_health', 'academy_readiness_report'], 'tool names ' . implode(',', $names));
 adi(!preg_grep('/publish|approve|withdraw|delete/', $names), 'no publish/approve/delete tool');
 foreach (academyDriveAgentTools() as $t) adi($t['inputSchema']['additionalProperties'] === false && isset($t['annotations']['readOnlyHint']), $t['name'] . ' closed schema + annotation');
 adi(in_array('academy_drive_scan', array_column(agentTools(), 'name'), true), 'registered with the MCP server');

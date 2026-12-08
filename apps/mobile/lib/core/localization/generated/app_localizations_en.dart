@@ -3233,6 +3233,39 @@ class AppLocalizationsEn extends AppLocalizations {
       'This stays on this screen only: it is not saved or sent anywhere.';
 
   @override
+  String get academyActivityOpenNote =>
+      'Open activity: there is no automatic grading. Write your answer, then mark it done.';
+
+  @override
+  String get academyActivityOpenNoteModel =>
+      'Open activity: there is no automatic grading. Write your answer, then compare it with the model answer.';
+
+  @override
+  String get academyActivitySavedOnDevice =>
+      'What you write is saved on this device only, so you can come back to it.';
+
+  @override
+  String get academyActivityHideKey => 'Hide the model answer';
+
+  @override
+  String get academyActivityModelHeading => 'Model answer';
+
+  @override
+  String get academyActivityFillHint =>
+      'Write the missing word or phrase in each box.';
+
+  @override
+  String get academyActivityRight => 'Right';
+
+  @override
+  String get academyActivityWrong => 'Not right yet';
+
+  @override
+  String academyActivityAnswerNumber(int number) {
+    return 'Your answer to question $number';
+  }
+
+  @override
   String get academyReviewTile => 'Daily review';
 
   @override

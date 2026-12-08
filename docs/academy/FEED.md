@@ -43,3 +43,5 @@ Rate limiting of the public exam endpoints beyond the body cap; the placement te
 ## Cards and activities (added)
 
 A published lesson entry may also carry `cards` (published review cards: `id`, `revision`, `front`, `back`) and `activities` (published practice activities with their `key`, for self-checking; they never count toward a certificate). Both fields are left out when empty. Unpublished cards and activities never appear. Exam keys are still never shipped.
+
+Activities in schema version 2 ([ACTIVITIES.md](ACTIVITIES.md)) also carry `gradingMode`, `completionMode`, `blocks`, `prompts`, `modelAnswer`, `acceptedAlternatives`, `declaredType` and `completion`. Provenance (`reader`, `internalLines`, `internal`, `sourceDocuments`, `delivery`) is never served. Older app versions show a schema-2 open activity as a study activity.

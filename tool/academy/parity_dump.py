@@ -32,6 +32,9 @@ def cases():
         elif kind == "evidence":
             e, un, pr = x.parse_evidence(lines, lid)
             exp = {"evidence": e, "unparsed": un, "problems": pr}
+        elif kind == "activity_generic":
+            acts, warns = x.generic_activities(lines, lid)
+            exp = {"activities": acts, "warnings": warns}
         elif kind == "split":
             exp = {"split": x.split_bilingual_article(lines, lid)}
         elif kind == "review":
@@ -507,6 +510,47 @@ def cases():
     add("one document holding both articles", "split", "INT-ETH-09", doc(
         (N, "عنوان الدرس"), (N, "INT-ETH-09 | البناء العلمي | مسودة"), ("HEADING_2", "مقدمة"), (N, "نص عربي أول."), (N, "نص عربي ثان."),
         (N, "Lesson title"), (N, "INT-ETH-09 | Intermediate | Draft"), ("HEADING_2", "Introduction"), (N, "First English text."), (N, "Second English text.")))
+    # Generic open activities: kept as written, never graded; synthetic wording only.
+    add("generic research project with prompts and model answers", "activity_generic", "ADV-AQD-02", doc(
+        ("TITLE", "النشاط | Activity"),
+        (N, "ADV-AQD-02-A01 • مشروع بحثي / Research project • O1/O2 • 20 دقيقة • هدف: مقارنة مصدرين / Compare two sources"),
+        (N, "اقرأ النصين ثم أجب. Read both texts, then answer."),
+        (N, "1. ما الفكرة المشتركة؟ / What idea do they share? E01"),
+        (N, "2) ما الفرق في المنهج؟ / How does the method differ? E02–E03"),
+        ("HEADING_2", "الإجابة النموذجية | Model answer"),
+        (N, "1. كلاهما يذكر المبدأ نفسه. / Both state the same principle."),
+        (N, "2. أحدهما يبدأ بالنص والآخر بالقاعدة. / One starts from the text, the other from the rule."),
+        (N, "الأدلة | Sources: E01، E02"),
+        ("HEADING_2", "التشغيل | Delivery"),
+        (N, "زر التحقق: تحقق"),
+        (N, "completion_mode: mark_complete"),
+        ("HEADING_2", "الإتمام | Completion"),
+        (N, "يكتمل التدريب بعد عرض الإجابة النموذجية."),
+    ))
+    add("generic declared matching without a readable key", "activity_generic", "INT-HAD-05", doc(
+        (N, "INT-HAD-05-A01 • مطابقة / Matching • هدف: ربط المصطلح بتعريفه"),
+        (N, "صل كل مصطلح بتعريفه."),
+        (N, "- مصطلح أول"),
+        (N, "- مصطلح ثان"),
+        (N, "Match each term to its definition."),
+    ))
+    add("generic activity without an id line", "activity_generic", "ADV-USL-03", doc(
+        ("HEADING_1", "تأمل ذاتي / Self reflection"),
+        (N, "اكتب ما تعلمته في سطرين."),
+        (N, "Write what you learned in two lines."),
+    ))
+    add("generic two activities, a repeated id and an empty one", "activity_generic", "ADV-HAD-07", doc(
+        (N, "ADV-HAD-07-A01 • دراسة حالة / Case study"),
+        (N, "Q1: ما الحكم الذي تستنتجه؟ What would you conclude?"),
+        (N, "Q1: سؤال مكرر"),
+        (N, "المفتاح: الإجابة تعتمد على الدليل المذكور."),
+        (N, "ADV-HAD-07-A02 • unknown label"),
+        (N, "نص للدراسة فقط."),
+        (N, "ADV-HAD-07-A02 • مكرر"),
+        (N, "ADV-HAD-07-A03"),
+        (N, "التشغيل: لا شيء"),
+    ))
+
     add("two id lines in one language are not split", "split", "INT-ETH-09", doc(
         (N, "عنوان"), (N, "INT-ETH-09 | أول"), (N, "نص عربي."), (N, "INT-ETH-09 | ثان"), (N, "نص عربي آخر.")))
     add("full-id evidence with hyphenated source codes and a lead-in", "evidence", "INT-AQD-09", doc(

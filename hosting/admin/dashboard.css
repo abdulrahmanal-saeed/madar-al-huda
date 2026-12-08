@@ -266,3 +266,13 @@ progress.job { inline-size: min(16rem, 100%); block-size: .8rem; accent-color: v
 .state-bad { color: var(--red); }
 .filters { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: end; }
 .filters label { display: grid; gap: .2rem; font-size: .85rem; }
+/* Visual lesson editor */
+.editor-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .6rem; }
+.editor-pair textarea[dir="ltr"] { text-align: left; }
+.editor-row { border: 1px solid var(--line); border-radius: .7rem; margin: .7rem 0; padding: .7rem; }
+.editor-part, .editor-option { border-inline-start: 3px solid var(--line); padding-inline-start: .6rem; margin: .5rem 0; }
+.editor-row-controls { gap: .5rem; align-items: center; }
+.editor-actions { position: sticky; bottom: 0; background: var(--paper); padding: .6rem 0; }
+.editor-preview { border: 1px solid var(--line); border-radius: .7rem; padding: 1rem; }
+.editor-body { border: 0; padding: 0; margin: 0; min-width: 0; }
+.table-scroll { overflow-x: auto; }

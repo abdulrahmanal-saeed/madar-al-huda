@@ -427,6 +427,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = hadithAdminCommit($db, $user);
         } elseif ($action === 'academy_import_preview') {
             $academyPreview = academyAdminImportPreview($db, $user);
+        } elseif ($action === 'academy_editor_save') {
+            $editorResult = academyAdminEditorSave($db, $user);
+            if ($editorResult['saved']) {
+                $_SESSION['notice'] = $editorResult['changed'] === [] ? 'لا تغيير؛ لم تُنشأ نسخة جديدة.' : 'حُفظ كمسودة: ' . implode('، ', $editorResult['changed']) . '. لم يُنشر شيء.';
+            } else {
+                $academyPreview = $editorResult;
+            }
+        } elseif ($action === 'academy_ai_preview' || $action === 'academy_ai_run') {
+            $academyPreview = academyAdminAiPreview($db, $user, $action === 'academy_ai_run');
         } elseif (in_array($action, ['academy_media_start', 'academy_media_chunk', 'academy_media_finish'], true)) {
             if (!wantsJson()) throw new InvalidArgumentException('JSON response required');
             header('Content-Type: application/json; charset=utf-8');
@@ -587,7 +596,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if ($section === 'academy') {
-                foreach (['tab', 'kind', 'id', 'level', 'track', 'lesson', 'part', 'state', 'category', 'job'] as $keepKey) {
+                foreach (['tab', 'kind', 'id', 'level', 'track', 'lesson', 'part', 'state', 'category', 'job', 'ed'] as $keepKey) {
                     if (is_string($_GET[$keepKey] ?? null) && preg_match('/^[A-Za-z0-9:_.-]{1,90}$/D', $_GET[$keepKey]) === 1) {
                         $target .= '&' . $keepKey . '=' . rawurlencode($_GET[$keepKey]);
                     }
@@ -1112,6 +1121,7 @@ if ($active) {
 </div>
 <?php endif; ?>
 <script src="admin.js?v=<?= e((string) @filemtime(__DIR__ . '/admin.js')) ?>" defer></script>
+<script src="academy-editor.js?v=<?= e((string) @filemtime(__DIR__ . '/academy-editor.js')) ?>" defer></script>
 <script src="bulk-select.js?v=<?= e((string) @filemtime(__DIR__ . '/bulk-select.js')) ?>" defer></script>
 </body>
 </html>

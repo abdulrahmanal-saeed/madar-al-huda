@@ -7,6 +7,8 @@ require_once __DIR__ . '/academy-readiness.php';
 require_once __DIR__ . '/academy-exams.php';
 require_once __DIR__ . '/academy-errors.php';
 require_once __DIR__ . '/academy-storage-health.php';
+require_once __DIR__ . '/academy-activity-backfill.php';
+require_once __DIR__ . '/academy-ai-extract.php';
 require_once __DIR__ . '/agent-limits.php';
 
 /*
@@ -115,6 +117,22 @@ function academyDriveAgentTools(): array
         ['name' => 'academy_exam_import', 'description' => 'Store a checked exam form (questions and server-side answer key, append-only) and its exam blueprint as a DRAFT. dryRun=true says what would change. A real run needs ownerConfirmed=true or a grantId that allows exams. Questions and keys are taken exactly as written; nothing is published.',
             'inputSchema' => $schema(['examId' => ['type' => 'string', 'pattern' => '^(' . ACADEMY_EXAM_ID_RE . ')$'], 'dryRun' => ['type' => 'boolean'],
                 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['examId', 'dryRun']), 'annotations' => $write],
+        ['name' => 'academy_activity_backfill', 'description' => 'Give imported lessons the activities that were kept only as internal text: read from the original lines stored on the lesson (or, with fromDrive=true, from the lesson documents in Drive, read-only), structured readers first, otherwise kept as written as an ungraded open activity. dryRun=true shows per lesson what would be created, unchanged or in conflict and returns a token; the real run needs that token and ownerConfirmed=true. missingOnly (default true) skips lessons that already have an activity. A record a person edited in the dashboard is never overwritten. Saves drafts only; publishes nothing; does not touch the lesson or learner progress.',
+            'inputSchema' => $schema(['lessons' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => $lesson], 'prefix' => ['type' => 'string', 'maxLength' => 20],
+                'missingOnly' => ['type' => 'boolean'], 'fromDrive' => ['type' => 'boolean'], 'dryRun' => ['type' => 'boolean'],
+                'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['dryRun']), 'annotations' => $write],
+        ['name' => 'academy_ai_source', 'description' => 'AI extraction fallback, manual mode: the source text of one lesson part (activity, flashcards or quiz), what the deterministic parser makes of it (an AI reading is needed only when deterministic.ok is false), the source hash, revision and parser/schema versions, and a ready prompt. Read the source with fromDrive=true (read-only) when it is not stored on the lesson. Also says whether an automated provider is configured (never the key). Writes nothing.',
+            'inputSchema' => $schema(['lessonId' => $lesson, 'part' => ['type' => 'string', 'enum' => ['activity', 'flashcards', 'quiz']], 'fromDrive' => ['type' => 'boolean']], ['lessonId', 'part']), 'annotations' => $read],
+        ['name' => 'academy_ai_submit', 'description' => 'AI extraction fallback, manual mode: validate the JSON an assistant produced from academy_ai_source\'s prompt. Every learner-facing text must appear in the source, keys need the source excerpt that states them (keySource), ids must belong to the lesson, state and internal fields are refused. dryRun=true returns diagnostics, the diff against what is stored, the import preview and a token; the real run needs the same output, the token and ownerConfirmed=true, re-reads the source (refused with SOURCE_MISMATCH if it changed), takes a verified snapshot and saves drafts only. A person\'s edit is a conflict, never overwritten.',
+            'inputSchema' => $schema(['lessonId' => $lesson, 'part' => ['type' => 'string', 'enum' => ['activity', 'flashcards', 'quiz']], 'fromDrive' => ['type' => 'boolean'],
+                'sourceHash' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'output' => ['type' => 'string', 'maxLength' => 524288],
+                'assistant' => ['type' => 'string', 'maxLength' => 60, 'description' => 'Which assistant produced the output (recorded as provenance).'],
+                'dryRun' => ['type' => 'boolean'], 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]],
+                ['lessonId', 'part', 'sourceHash', 'output', 'dryRun']), 'annotations' => $write],
+        ['name' => 'academy_ai_run', 'description' => 'AI extraction fallback, automated mode (only when a provider is configured on the server): sends academy_ai_source\'s prompt to the provider within the daily limits, then applies exactly the academy_ai_submit checks. Refused when the deterministic parser already reads the part. dryRun=true previews and returns a token; the real run needs the token and ownerConfirmed=true (the cached answer is reused, so the commit saves what was previewed). Drafts only.',
+            'inputSchema' => $schema(['lessonId' => $lesson, 'part' => ['type' => 'string', 'enum' => ['activity', 'flashcards', 'quiz']], 'fromDrive' => ['type' => 'boolean'],
+                'dryRun' => ['type' => 'boolean'], 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]],
+                ['lessonId', 'part', 'dryRun']), 'annotations' => $write],
         ['name' => 'academy_storage_health', 'description' => 'Read-only diagnostics of the private storage behind imports: database, WAL and SHM files (size, mode, owner), free space and account quota where the host shows it, process file-size limits, the temp folder, the backup snapshots and media folders. check=true adds an integrity quick_check of the live file and of the newest snapshot. probe=true writes a trial snapshot with each backup method into the backup folder, checks it and deletes it (the database and existing snapshots are untouched). Never returns content or secrets.',
             'inputSchema' => $schema(['check' => ['type' => 'boolean'], 'probe' => ['type' => 'boolean']], []), 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true]],
         ['name' => 'academy_readiness_report', 'description' => 'Where the Academy stands: lessons planned vs imported vs complete per level, missing components, media, links, items by status, and the next steps. Complete never means reviewed, approved or publishable.',
@@ -212,6 +230,41 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 $drive = academyDriveAgentClient();
                 if ($grantId !== null) academyGrantAuthoriseMedia($db, $grantId, $keyId, academyMediaDriveImport($db, $drive, $actor, $opts + ['dryRun' => true]));
                 return academyMediaDriveImport($db, $drive, $actor, $opts + ['dryRun' => false]);
+            case 'academy_activity_backfill':
+                $scope = array_intersect_key($args, array_flip(['lessons', 'prefix', 'missingOnly', 'fromDrive']));
+                if (!isset($scope['lessons']) && !isset($scope['prefix'])) throw new InvalidArgumentException('Give lessons or a prefix');
+                $driveExtract = !empty($scope['fromDrive']) ? static function (string $lessonId) use ($db): array {
+                    $x = academyDriveLessonExtract($db, academyDriveAgentClient(), $lessonId);
+                    $acts = array_values(array_map(static fn (array $i): array => $i['body'], array_filter($x['items'], static fn (array $i): bool => $i['kind'] === 'activity')));
+                    return [$acts, array_values(array_filter($x['warnings'], static fn (string $w): bool => str_starts_with($w, 'activity')))];
+                } : null;
+                if (($args['dryRun'] ?? null) === true) return academyActivityBackfill($db, $scope, $actor, false, null, $driveExtract);
+                if (($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+                return academyActivityBackfill($db, $scope, $actor, true, isset($args['confirmation']) ? (string) $args['confirmation'] : null, $driveExtract);
+            case 'academy_ai_source':
+            case 'academy_ai_submit':
+            case 'academy_ai_run':
+                $drive = !empty($args['fromDrive']) ? static fn (string $id): array => academyDriveLessonSources($db, academyDriveAgentClient(), $id) : null;
+                $source = academyAiSource($db, (string) $args['lessonId'], (string) $args['part'], $drive);
+                $config = academyAiConfig();
+                if ($tool === 'academy_ai_source') {
+                    return $source['found'] ? array_diff_key($source, ['lines' => 1]) + ['prompt' => academyAiPrompt($source), 'automated' => academyAiConfigView($config)]
+                        : $source + ['automated' => academyAiConfigView($config)];
+                }
+                if (!$source['found']) throw new AcademyAiException($source['code'], 'There is no source text for this part');
+                $commit = ($args['dryRun'] ?? null) !== true;
+                if ($commit && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+                $token = isset($args['confirmation']) ? (string) $args['confirmation'] : null;
+                if ($tool === 'academy_ai_submit') {
+                    academyAiAssertSource($source, (string) $args['sourceHash']);
+                    return academyAiApply($db, $source, (string) $args['output'], $actor, $commit, $token,
+                        ['method' => 'ai-manual', 'provider' => isset($args['assistant']) ? mb_substr(trim((string) $args['assistant']), 0, 60) : null]);
+                }
+                if ($config === null) throw new InvalidArgumentException('No AI provider is configured; use academy_ai_source and academy_ai_submit (manual mode)');
+                if ($source['deterministic']['ok']) throw new InvalidArgumentException('The deterministic parser already reads this part; no AI reading is needed');
+                $answer = academyAiCall($db, $config, academyAiPrompt($source), storage());
+                return academyAiApply($db, $source, $answer['text'], $actor, $commit, $token,
+                    ['method' => 'ai-auto', 'provider' => $config['provider'], 'model' => $config['model']]) + ['cached' => $answer['cached'], 'output' => $answer['text']];
             case 'academy_storage_health':
                 return academyStorageHealth($db, ['check' => ($args['check'] ?? false) === true, 'probe' => ($args['probe'] ?? false) === true]);
             case 'academy_drive_status':

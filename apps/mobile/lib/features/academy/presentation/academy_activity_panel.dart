@@ -9,6 +9,7 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../data/academy_data.dart';
 import '../domain/academy_activity_engine.dart';
 import '../domain/academy_models.dart';
+import 'academy_activity_open.dart';
 
 /// A lesson's practice activities. Items can be dragged onto their group, and
 /// every drag has a menu or arrow-button equivalent, so each activity works by
@@ -215,6 +216,18 @@ class _AcademyActivityCardState extends ConsumerState<AcademyActivityCard> {
               AcademyActivityMode.write => _writeView(context, private: false),
               AcademyActivityMode.reflect => _writeView(context, private: true),
               AcademyActivityMode.study => _studyView(context),
+              AcademyActivityMode.open => [
+                AcademyOpenActivity(
+                  lessonId: widget.lessonId,
+                  activity: activity,
+                ),
+              ],
+              AcademyActivityMode.fill => [
+                AcademyFillActivity(
+                  lessonId: widget.lessonId,
+                  activity: activity,
+                ),
+              ],
             },
           ],
         ),

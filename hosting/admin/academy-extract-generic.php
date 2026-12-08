@@ -494,3 +494,192 @@ function axgArticleTitle(array $lines, string $lessonId): ?string
     }
     return null;
 }
+
+// ---------- activities: the generic open reader ----------
+
+/*
+ * Used only when no structured activity reader could read the document (items, options and a key). The activity is
+ * kept as the learner should see it instead of being hidden: its id, title, instructions, numbered prompts, any
+ * model answer (shown on request), evidence ids and the completion note, all taken as written. It is never graded
+ * automatically: an open or research task stays open, and a document that declares a graded type (matching,
+ * ordering ...) but whose items or key cannot be read is shown as ungraded study with a warning, never as a quiz
+ * with an invented key. Delivery notes for the app team stay internal.
+ */
+
+/** Keyword -> activity type, most specific first. */
+const AXG_ACTIVITY_TYPES = [
+    ['قراءة موجهة', 'guided_reading'], ['guided reading', 'guided_reading'],
+    ['مشروع بحثي', 'research_project'], ['research project', 'research_project'],
+    ['بحث موجه', 'guided_research'], ['guided research', 'guided_research'],
+    ['دراسة حالة', 'case_study'], ['case study', 'case_study'],
+    ['جدول مقارن', 'comparative_table'], ['comparative table', 'comparative_table'], ['comparison table', 'comparative_table'],
+    ['مقارنة علمية', 'scholarly_comparison'], ['scholarly comparison', 'scholarly_comparison'],
+    ['تحليل الأدلة', 'evidence_analysis'], ['تحليل الدليل', 'evidence_analysis'], ['evidence analysis', 'evidence_analysis'],
+    ['تحليل المصادر', 'source_analysis'], ['تحليل المصدر', 'source_analysis'], ['source analysis', 'source_analysis'],
+    ['تحليل النص', 'text_analysis'], ['text analysis', 'text_analysis'],
+    ['إعادة بناء الحجة', 'argument_reconstruction'], ['argument reconstruction', 'argument_reconstruction'],
+    ['تقييم ذاتي', 'self_assessment'], ['self-assessment', 'self_assessment'], ['self assessment', 'self_assessment'],
+    ['إجابة نموذجية', 'model_answer'], ['model answer', 'model_answer'],
+    ['سؤال مفتوح', 'open_question'], ['أسئلة مفتوحة', 'open_question'], ['open question', 'open_question'], ['open-ended', 'open_question'], ['open_task', 'open_question'],
+    ['تأمل', 'reflection'], ['reflection', 'reflection'],
+    ['مقارنة', 'scholarly_comparison'], ['comparison', 'scholarly_comparison'],
+    ['بحث', 'guided_research'], ['research', 'guided_research'],
+    ['حالة', 'case_study'], ['قراءة', 'guided_reading'], ['reading', 'guided_reading'],
+];
+
+/** Graded types a document may declare; read generically they are shown as ungraded study. */
+const AXG_DECLARED_GRADED = [
+    ['مطابقة', 'matching'], ['matching', 'matching'], ['تصنيف', 'classification'], ['classification', 'classification'],
+    ['ترتيب', 'ordering'], ['ordering', 'ordering'], ['فرز', 'sorting'], ['sorting', 'sorting'],
+    ['صواب وخطأ', 'true_false'], ['true/false', 'true_false'], ['اختيار من متعدد', 'multiple_choice'], ['multiple choice', 'multiple_choice'],
+    ['املأ الفراغ', 'fill_blanks'], ['أكمل الفراغ', 'fill_blanks'], ['fill in the blank', 'fill_blanks'], ['سيناريو', 'scenario'], ['scenario', 'scenario'],
+];
+
+/** Types whose written answers stay on the learner's device. */
+const AXG_PRIVATE_TYPES = ['reflection', 'self_assessment'];
+
+const AXG_MODEL_LABEL = '/^(?:الإجابة النموذجية|الإجابات النموذجية|إجابة نموذجية|نموذج الإجابة|نماذج الإجابات|الإجابة المقترحة|إجابات مقترحة|مفتاح الإجابة|المفتاح|Model answers?|Suggested answers?|Answer key|Key)(?:\s*[|\/]\s*(?:Model answers?|Suggested answers?|Answer key|Key))?\s*(?::|$)\s*(.*)$/ius';
+const AXG_INTERNAL_LABEL = '/^(?:التشغيل|ملاحظات التشغيل|ملاحظة للمطور|ملاحظات للمطور|Delivery|App notes?|Developer notes?|Implementation notes?)(?:\s*[|\/:].*)?$|completion_mode|^(?:زر التحقق|زر الإعادة|رسالة الإتمام)\s*:/ius';
+const AXG_COMPLETION_LABEL = '/^(?:الإتمام|يكتمل|Completion)/u';
+const AXG_EVIDENCE_LABEL = '/^(?:الأدلة|المصادر|Sources|Evidence)(?:\s*[|\/]\s*(?:Sources|Evidence))?\s*:\s*(.*)$/su';
+const AXG_EVIDENCE_TAIL = '/\s*\(?E[0-9]{2}(?:\s*[–—-]\s*E[0-9]{2})?(?:\s*[,،\/]\s*E[0-9]{2}(?:\s*[–—-]\s*E[0-9]{2})?)*\)?\s*\.?$/u';
+const AXG_PROMPT = '/^(?:[PQ]\s?([0-9]{1,2})|([0-9]{1,2}))\s*[.)\-–:•]\s*(.+)$/su';
+
+/** {ar, en} of one line of activity text, sides named by their script. */
+function axgActivityText(string $text): array
+{
+    if (preg_match('/[\x{0600}-\x{06FF}]/u', $text) !== 1) return ['ar' => '', 'en' => axStrip($text)];
+    return axgBi($text);
+}
+
+function axgActivityType(string $text, array $table): ?string
+{
+    $low = mb_strtolower($text);
+    foreach ($table as [$kw, $type]) if (str_contains($low, $kw)) return $type;
+    return null;
+}
+
+/**
+ * @return array{0: list<array>, 1: list<string>} activities and warnings. No activity when the document holds no
+ *   learner-facing text.
+ */
+function axGenericActivities(array $lines, string $lessonId): array
+{
+    $L = axQ($lessonId);
+    $groups = [];
+    $pre = [];
+    foreach ($lines as [$style, $raw]) {
+        $text = axStrip((string) $raw);
+        if ($text === '') continue;
+        $m = axM("/^({$L}-A[0-9]{2})(?![0-9A-Za-z])\\s*[•|:—–-]?\\s*(.*)$/s", $text);
+        if ($m !== null) { $groups[] = ['id' => $m[1], 'head' => $m[2], 'lines' => []]; continue; }
+        if ($groups === []) { $pre[] = [(string) $style, $text]; continue; }
+        $groups[count($groups) - 1]['lines'][] = [(string) $style, $text];
+    }
+    $title = null;
+    if ($groups === []) {
+        // No id line: one activity, its title the first TITLE or HEADING line.
+        $body = [];
+        foreach ($pre as [$style, $text]) {
+            if ($title === null && $body === [] && ($style === 'TITLE' || str_starts_with($style, 'HEADING'))) { $title = $text; continue; }
+            $body[] = [$style, $text];
+        }
+        $groups[] = ['id' => "{$lessonId}-A01", 'head' => '', 'lines' => $body];
+    } else {
+        foreach ($pre as [$style, $text]) if ($title === null && ($style === 'TITLE' || str_starts_with($style, 'HEADING'))) $title = $text;
+    }
+    $out = $warnings = $seen = [];
+    foreach ($groups as $index => $g) {
+        if (isset($seen[$g['id']])) { $warnings[] = "{$g['id']}: the activity id is repeated; the second one is not read"; continue; }
+        $seen[$g['id']] = true;
+        $labels = array_values(array_filter(array_map('axStrip', preg_split('/\s*•\s*/u', $g['head']) ?: []), static fn(string $x): bool => $x !== ''));
+        $act = ['id' => $g['id'], 'lessonId' => $lessonId, 'schemaVersion' => 2];
+        $typeText = implode(' ', $labels) . ' ' . ($index === 0 && $title !== null ? $title : '');
+        $firstBody = $g['lines'][0][1] ?? '';
+        $type = axgActivityType($typeText, AXG_ACTIVITY_TYPES) ?? axgActivityType($firstBody, AXG_ACTIVITY_TYPES);
+        $declared = axgActivityType($typeText, AXG_DECLARED_GRADED);
+        $headTitle = null;
+        foreach ($labels as $label) {
+            if (($ob = axM('/^(?:هدف التدريب|الهدف|هدف|Objective)\s*:\s*(.*)$/is', $label)) !== null) { $act['objective'] = axgActivityText($ob[1]); continue; }
+            if (preg_match('/^(?:O|OBJ)[0-9]+(?:\s*[\/،,]\s*(?:O|OBJ)[0-9]+)*$/u', $label) === 1) { preg_match_all('/(?:OBJ|O)[0-9]+/u', $label, $o); $act['objectives'] = $o[0]; continue; }
+            if (preg_match('/[0-9]+\s*(?:دقائق|دقيقة|minutes?)|دقيقتان/u', $label) === 1) { $act['duration'] = $label; continue; }
+            if (axgActivityType($label, AXG_ACTIVITY_TYPES) !== null || axgActivityType($label, AXG_DECLARED_GRADED) !== null) continue;
+            if ($headTitle === null) $headTitle = $label;
+        }
+        $titleText = $headTitle ?? ($index === 0 ? $title : null);
+        if ($titleText !== null) $act['title'] = axgActivityText($titleText);
+        $blocks = $prompts = $modelBlocks = $byPrompt = $evidence = $completion = [];
+        $section = 'body';
+        $internal = 0;
+        foreach ($g['lines'] as [$style, $text]) {
+            $heading = $style === 'TITLE' || str_starts_with($style, 'HEADING');
+            if (($mm = axM(AXG_MODEL_LABEL, $text)) !== null) {
+                $section = 'model';
+                if (axStrip($mm[1]) !== '') $text = axStrip($mm[1]); else continue;
+            } elseif (preg_match(AXG_INTERNAL_LABEL, $text) === 1) {
+                $internal++;
+                if ($heading) $section = 'internal';
+                continue;
+            } elseif (preg_match(AXG_COMPLETION_LABEL, $text) === 1) {
+                if ($heading) $section = 'completion'; else $completion[] = $text;
+                continue;
+            } elseif (($ev = axM(AXG_EVIDENCE_LABEL, $text)) !== null) {
+                $evidence = array_values(array_unique(array_merge($evidence, axgEvidence(preg_replace("/{$L}-E/u", 'E', $ev[1]) ?? $ev[1], $lessonId))));
+                continue;
+            } elseif ($heading && $section !== 'body') {
+                $section = 'body';
+            }
+            if ($section === 'internal') { $internal++; continue; }
+            if ($section === 'completion') { $completion[] = $text; continue; }
+            $p = axM(AXG_PROMPT, $text);
+            if ($section === 'model') {
+                if ($p !== null) {
+                    $pid = sprintf('P%02d', (int) ($p[1] !== '' ? $p[1] : $p[2]));
+                    $byPrompt[$pid][] = axgActivityText($p[3]);
+                } else {
+                    $modelBlocks[] = ['type' => 'paragraph', 'text' => axgActivityText($text)];
+                }
+                continue;
+            }
+            if ($heading) { $blocks[] = ['type' => 'heading', 'text' => axgActivityText($text)]; continue; }
+            if ($p !== null) {
+                $pid = sprintf('P%02d', (int) ($p[1] !== '' ? $p[1] : $p[2]));
+                if (isset($prompts[$pid])) { $warnings[] = "{$g['id']}: prompt {$pid} is repeated; kept as text"; $blocks[] = ['type' => 'paragraph', 'text' => axgActivityText($text)]; continue; }
+                $prompts[$pid] = ['id' => $pid, 'text' => axgActivityText(preg_replace(AXG_EVIDENCE_TAIL, '', $p[3]) ?? $p[3])];
+                $pe = axgEvidence($p[3], $lessonId);
+                if ($pe !== []) $prompts[$pid]['evidence'] = $pe;
+                continue;
+            }
+            if (($b = axM('/^[-•▪◦*]\s+(.+)$/s', $text)) !== null) { $blocks[] = ['type' => 'list_item', 'text' => axgActivityText($b[1])]; continue; }
+            $blocks[] = ['type' => 'paragraph', 'text' => axgActivityText($text)];
+        }
+        if ($blocks === [] && $prompts === [] && $modelBlocks === [] && $byPrompt === []) {
+            $warnings[] = "{$g['id']}: no learner-facing text was found";
+            continue;
+        }
+        foreach (array_keys($byPrompt) as $pid) if (!isset($prompts[$pid])) $warnings[] = "{$g['id']}: model answer {$pid} has no prompt";
+        $act['type'] = $type ?? 'guided_study';
+        if ($type === null) $warnings[] = "{$g['id']}: UNSUPPORTED_ACTIVITY_TYPE: no activity type was recognised; shown as guided study";
+        if ($declared !== null) {
+            $act['declaredType'] = $declared;
+            $warnings[] = "{$g['id']}: declared {$declared} but its items or key were not read; shown as ungraded study, nothing graded";
+        }
+        $hasModel = $modelBlocks !== [] || $byPrompt !== [];
+        $act['gradingMode'] = $hasModel ? 'self_assessed' : 'ungraded';
+        $act['completionMode'] = $hasModel ? 'view_model_answer' : 'mark_complete';
+        if (in_array($act['type'], AXG_PRIVATE_TYPES, true)) $act['private'] = true;
+        if ($blocks !== []) $act['blocks'] = $blocks;
+        if ($prompts !== []) $act['prompts'] = array_values($prompts);
+        if ($hasModel) {
+            $act['modelAnswer'] = [];
+            if ($modelBlocks !== []) $act['modelAnswer']['blocks'] = $modelBlocks;
+            if ($byPrompt !== []) { ksort($byPrompt); $act['modelAnswer']['byPrompt'] = $byPrompt; }
+        }
+        if ($evidence !== []) $act['evidence'] = $evidence;
+        if ($completion !== []) $act['completion'] = implode("\n", $completion);
+        if ($internal > 0) $act['internalLines'] = $internal;
+        $act['reader'] = 'generic-open-1';
+        $out[] = $act;
+    }
+    return [$out, $warnings];
+}

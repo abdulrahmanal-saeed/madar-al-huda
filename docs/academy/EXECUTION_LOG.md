@@ -187,3 +187,90 @@ Read against the ten INT quiz documents named in the brief (local check only, no
   `backups/admin-ci.*` on every run and never removed one. Follow-up: the deploy prints a storage report (df, inodes,
   quota, file-size limit, database/WAL/SHM sizes, folder sizes, snapshot count), keeps the newest three deploy
   snapshots and prints the SQLite error if the copy still fails.
+- Retention follow-up (#254): the remote shell has no `/dev/fd`, so the pruning loop now reads from a plain pipe.
+- **Deploy run 48143601876 (2026-12-08):**
+  - **Before:**
+    - 43 deploy snapshots (about 330–366 MB each), with `backups` at about 14.4 GB.
+    - The other large folders: `library-media` 6.9 GB, `academy-media` 5.6 GB, `stories-archive` 3.0 GB, `academy-backups` 1.8 GB.
+    - The database was 380 MB.
+    - The shared filesystem showed 50% used and 54% of inodes. `quota` is not installed, and `ulimit -f` is unlimited.
+  - **Pruning:** 40 snapshots removed and 3 kept. `backups` is now 840 MB, and 13.5 GB was freed.
+  - **After pruning:** the same `VACUUM INTO` snapshot that had failed now succeeded ("Private backup created"), and every health check passed.
+  - **What this shows:** the copy fails while about 32 GB of the account's private storage is used and succeeds once it is under 19 GB. That fits an account storage limit that `df` does not show, because `df` reports the shared disk. The host does not print the limit itself, so this is the strongest evidence available from the deploy shell.
+  - **Remaining check:** `academy_storage_health` with `check=true, probe=true` exercises the import's own backup path (the PHP process behind the web server). Run it before the next import commit.
+
+### Batch 14 — activity engine, open activities and backfill (2026-12-08)
+
+- **Canonical activity, schema 2** (`academy-activity.php`, [ACTIVITIES.md](ACTIVITIES.md)):
+  - Types: 12 automatically checked and 17 open, research and reflective.
+  - `gradingMode`: automatic, self-assessed or ungraded.
+  - `completionMode`: submit answer, complete interaction, view model answer, or mark complete.
+  - Content: blocks, prompts, a model answer (whole and per prompt), and accepted alternatives.
+  - Server validation: automatic grading needs a complete key to known targets, and open types are never automatic.
+  - Provenance is stripped from the feed.
+- **Generic open reader** (PHP and Python in parity, 4 new synthetic cases, 173 parity cases in all):
+  - When the structured reader stops, the activity is kept as written and ungraded. It is no longer deferred.
+  - The lesson's warnings say why it stopped and which reader then read the activity.
+  - A declared graded type with no key stays open, with `declaredType` and a warning.
+- **`academy_activity_backfill`** (MCP):
+  - Dry run with a token; commit with the token and `ownerConfirmed`.
+  - Takes a verified snapshot before writing.
+  - Missing-only by default, or selected lessons or a prefix (at most 100 lessons).
+  - Optionally re-reads the lesson's documents from Drive, read-only, before any write.
+  - Idempotent. A person's edit is reported as a conflict.
+  - Drafts only. The lesson, its publication state and learner progress are untouched.
+  - Diagnostic codes `SOURCE_NOT_FOUND` and `PARTIAL_EXTRACTION`.
+- **App:**
+  - Open activities show their text as written (headings, paragraphs, lists, quotations, tables) with one answer box per prompt.
+  - Answers are saved on the device after a short pause and restored when the learner comes back. A private activity keeps only that it was done.
+  - Model answer on request, then done.
+  - Fill in the blanks is checked against the key and the accepted alternatives, with spelling variants folded.
+  - Works right to left and left to right, with language fallback, screen-reader headings and live regions.
+- **Blocked:** the backfill must not run in production until imports are safe again (batch 13; PR #252 awaits the owner's decision).
+
+### Batch 15 — AI extraction fallback (2026-12-08)
+
+- **Hybrid pipeline:** the deterministic parsers run first, and an AI reading is offered only for a part they cannot read (activity, flashcards, quiz). The Academy works with no AI provider at all. See [AI_EXTRACTION.md](AI_EXTRACTION.md).
+- **Manual mode** (dashboard lesson page and MCP `academy_ai_source` / `academy_ai_submit`):
+  - The source is read from stored lines or from Drive, read-only.
+  - A prompt is generated with the source between markers.
+  - The pasted JSON is validated and diffed against what is stored, then previewed.
+  - Saving needs the token and a confirmation. It takes a snapshot first and saves drafts only.
+- **Source preservation:**
+  - Every learner-facing text must appear in the source.
+  - A key needs a source excerpt that names it.
+  - State and internal fields are refused.
+  - Provenance is kept on the record: source hash and revision, parser and schema versions, method, provider and model. It is never served.
+- **Automated mode (optional):**
+  - Providers: OpenAI-compatible (OpenAI, DeepSeek, local servers), Anthropic and Gemini.
+  - Settings live in private storage or the environment; the key is never shown or logged.
+  - Daily call and input limits, a timeout, retries with backoff, and a response cache.
+  - Never called inside a transaction.
+- **Diagnostic codes:** all 12 from the brief.
+- **Refactor:** the lesson's Drive sources are now read by `academyDriveLessonSources`, which the importer and the fallback share.
+
+### Batch 16 — visual lesson editor (2026-12-08)
+
+- **New "محرر الدروس" tab.** One page per lesson, with these sections: general, article, evidence, research, quiz, cards, activities, media, student preview and revisions. See [EDITOR.md](EDITOR.md).
+- **Every save is a draft revision.** It runs in one transaction, keeps fields the editor does not show, and never renames an id. New records take the next free id.
+- **Concurrency:** base revisions are sent with the form. A record saved by anyone since then refuses the whole save, and what was typed is shown again.
+- **Bilingual fields:** each field has an Arabic (right to left) and an English (left to right) box.
+- **Errors and warnings** are shown inside the lesson.
+- **Restore:** an earlier revision is restored as a new draft.
+- **Student preview** shows no answer keys.
+- **Only three states:** draft, published and archived. There is no review step. Publishing stays a separate owner action on the publish panel.
+- **Permissions:** saving and restoring are owner-only and audited. Other roles see the editor read-only.
+
+### Batch 17 — readiness distinctions (2026-12-08)
+
+- **New per-level counts in `academyReadinessReport`** (the MCP `academy_readiness_report` and the dashboard «مركز المتابعة» table):
+  - not imported and incomplete;
+  - complete but still a draft;
+  - published with draft changes not yet published;
+  - lessons with technical errors (previously always 0);
+  - lessons without an activity;
+  - lessons with missing media;
+  - lessons with unresolved references.
+- **Lesson ids for each case** are listed in `lessons`. This includes activities that the source calls graded but gives no key for.
+- **Dashboard:** each list links to the lesson in the visual editor.
+- **Tests:** `academy_lesson_editor_test.php` covers every distinction with synthetic lessons.
