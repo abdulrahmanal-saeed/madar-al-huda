@@ -2177,8 +2177,65 @@ function axProseCategoryActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Pipe-separated per-item options in explicitly keyed teaching simulations. */
+function axPipeSimulationActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $source[0] ?? '', $h)) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^I\d{2}:?\s+.+\s+O\d{2}\s+.+\s+\|\s+O\d{2}\s+.+\.\s+key\s+O\d{2}\./u', $t) === 1)) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $items = $key = $feedback = $ev = $problems = $unparsed = $pre = $footer = [];
+    $summary = null;
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^(I\d{2}):?\s+(.+?)\s+(O\d{2}\s+.*?)\.\s+key\s+(O\d{2})\.\s*(?:الصواب|صواب|صحيح)\s*:?\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*(?:\/|,|،|–|-)\s*E?\d{2})*)\.$/u', $t, $m)) {
+            $id = $m[1]; $prompt = axSlashPair($m[2]);
+            if (isset($key[$id]) || $summary !== null) $problems[] = 'duplicate or late simulation item ' . $id;
+            $opts = []; $seen = [];
+            foreach (preg_split('/\s*\|\s*(?=O\d{2}\s)/u', $m[3]) as $part) {
+                if (!preg_match('/^(O\d{2})\s+(.+)$/u', $part, $o)) { $problems[] = "{$id}: invalid option row"; continue; }
+                $value = axStrip($o[2]);
+                $bi = preg_match('/^\d+(?:[,.]\d+)*%?$/u', $value) ? ['ar' => $value, 'en' => $value] : axSlashPair($value);
+                if ($bi === null || isset($seen[$o[1]])) { $problems[] = "{$id}: invalid or duplicate option"; continue; }
+                $seen[$o[1]] = true; $opts[] = ['id' => $o[1], 'text' => $bi];
+            }
+            if ($prompt === null || count($opts) < 2 || !isset($seen[$m[4]])) $problems[] = "{$id}: incomplete simulation item";
+            $items[] = ['id' => $id, 'text' => $prompt ?? ['ar' => '', 'en' => ''], 'options' => $opts];
+            $key[$id] = [$m[4]];
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[5]), 'en' => axStrip($m[6])],
+                'incorrect' => ['ar' => axStrip($m[7]), 'en' => axStrip($m[8])]];
+            preg_match_all('/E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?/u', $m[9], $refs, PREG_SET_ORDER);
+            $found = [];
+            foreach ($refs as $r) {
+                $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                if ($a > $b) $problems[] = "{$id}: reversed evidence range";
+                for ($n = $a; $n <= $b; $n++) $found[] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $ev[$id] = array_values(array_unique($found));
+            continue;
+        }
+        if (preg_match('/^(?:المفتاح|مفتاح)\s*:?\s*(O\d{2}(?:\/O\d{2})*)(?:[.;؛]|\s|$)/u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate simulation key';
+            $summary = explode('/', $m[1]); $footer[] = $t; continue;
+        }
+        if (str_starts_with($t, 'مهمة مفتوحة:') && $items !== []) { $footer[] = $t; continue; }
+        if (preg_match('/^I\d{2}\b/u', $t)) { $problems[] = 'unread simulation item: ' . mb_substr($t, 0, 60); $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t;
+        else $unparsed[] = $t;
+    }
+    if ($items === [] || $pre === []) $problems[] = 'incomplete simulation activity';
+    if ($summary !== array_map(static fn(array $k): string => $k[0], array_values($key))) $problems[] = 'aggregate simulation key disagrees with item keys';
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['items'] = $items; $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev;
+    $act['completion'] = implode("\n", $footer); $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $pipeSimulation = axPipeSimulationActivity($lines, $lessonId);
+    if ($pipeSimulation !== null) return $pipeSimulation;
     $proseCategory = axProseCategoryActivity($lines, $lessonId);
     if ($proseCategory !== null) return $proseCategory;
     $plainCategory = axPlainCategoryActivity($lines, $lessonId);
