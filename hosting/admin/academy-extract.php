@@ -1140,8 +1140,71 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
     return [$quiz, $questions, $problems];
 }
 
+/** Explicit four-line Quran science MCQ blocks, with an aggregate answer key. */
+function axQuranCompactQuiz(array $lines, string $lessonId): ?array
+{
+    if (!preg_match('/^INT-QUR-0[1-8]$/u', $lessonId)) return null;
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (count($source) < 3 || !str_starts_with($source[0], $lessonId . '-QUIZ |')) return null;
+    $head = '/^(Q\d{2})\s*\|\s*(O\d+(?:\/O\d+)*)\s*\|\s*(.+)$/u';
+    if (!preg_match($head, $source[2])) return null;
+    $refs = 'E\d{2}(?:\s*[–-]\s*E?\d{2})?(?:\s*[,\/،]\s*E\d{2}(?:\s*[–-]\s*E?\d{2})?)*';
+    $questions = $problems = $seen = []; $aggregate = null; $passed = $total = null;
+    if (preg_match('/(?:نجاح\s*|pass\s*)(\d+)\s*\/\s*(\d+)|(\d+)\s*\/\s*(\d+)\s*نجاح/u', $source[1], $mark)) {
+        $passed = (int)($mark[1] !== '' ? $mark[1] : $mark[3]);
+        $total = (int)($mark[2] !== '' ? $mark[2] : $mark[4]);
+    }
+    $idx = 2;
+    while ($idx < count($source)) {
+        $t = $source[$idx];
+        if (preg_match('/^المفتاح\s+([A-Z](?:,[A-Z])+)\.(.*)$/u', $t, $end)) {
+            if ($aggregate !== null || $idx !== count($source) - 1) $problems[] = 'duplicate or nonfinal Quran quiz aggregate';
+            $aggregate = explode(',', $end[1]); $idx++; continue;
+        }
+        if (!preg_match($head, $t, $h) || $idx + 3 >= count($source)) {
+            $problems[] = 'unplaced Quran quiz line: ' . mb_substr($t, 0, 80); $idx++; continue;
+        }
+        $id = $lessonId . '-' . $h[1];
+        if (isset($seen[$id]) || $aggregate !== null) $problems[] = $id . ': duplicate or late question';
+        $seen[$id] = true;
+        $prompt = axSlashPair($source[$idx + 1]); $skill = axSlashPair($h[3]); $opts = [];
+        foreach (preg_split('/؛\s*(?=[A-Z]\s)/u', $source[$idx + 2]) as $part) {
+            $o = []; $bi = preg_match('/^([A-Z])\s+(.+)$/u', $part, $o) ? axSlashPair($o[2]) : null;
+            if ($bi === null || in_array('', $bi, true) || in_array($o[1] ?? '', array_column($opts, 'id'), true)) $problems[] = $id . ': invalid option';
+            else $opts[] = ['id' => $o[1], 'text' => $bi];
+        }
+        if (!preg_match('/^Key\s+([A-Z])\.\s*(' . $refs . ')\.\s*صحيح:\s*(.+?)\s+خطأ:\s*(.+)$/u', $source[$idx + 3], $k)
+            || $prompt === null || $skill === null || in_array('', $prompt, true) || in_array('', $skill, true) || count($opts) < 2) {
+            $problems[] = $id . ': incomplete question block'; $idx += 4; continue;
+        }
+        $correct = axSlashPair($k[3]); $incorrect = axSlashPair($k[4]);
+        if ($correct === null || $incorrect === null || in_array('', $correct, true) || in_array('', $incorrect, true) || !in_array($k[1], array_column($opts, 'id'), true)) {
+            $problems[] = $id . ': invalid feedback or key'; $idx += 4; continue;
+        }
+        $ev = [];
+        preg_match_all('/E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?/u', $k[2], $found, PREG_SET_ORDER);
+        foreach ($found as $e) {
+            $a = (int)$e[1]; $b = isset($e[2]) ? (int)$e[2] : $a;
+            if ($a > $b) $problems[] = $id . ': reversed evidence range';
+            for ($n = $a; $n <= $b; $n++) $ev[] = sprintf('%s-E%02d', $lessonId, $n);
+        }
+        $questions[] = ['id' => $id, 'objective' => $h[2], 'type' => 'multiple_choice', 'skill' => $skill, 'prompt' => $prompt,
+            'options' => $opts, 'answer' => $k[1], 'feedback' => ['correct' => $correct, 'incorrect' => $incorrect],
+            'evidence' => array_values(array_unique($ev)), 'locator' => $k[2], 'eligibleFor' => ['lesson_quiz'], 'sourceText' => array_slice($source, $idx, 4)];
+        $idx += 4;
+    }
+    if ($aggregate !== array_column($questions, 'answer')) $problems[] = 'Quran aggregate key disagrees with question keys';
+    if ($passed === null || $total !== count($questions) || $passed < 1 || $passed > $total) $problems[] = 'Quran quiz pass mark or question count is inconsistent';
+    $quiz = ['id' => $lessonId . '-QUIZ', 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'),
+        'questionCount' => count($questions), 'sourceText' => $source];
+    if ($passed !== null) $quiz['passMark'] = $passed;
+    return [$quiz, $questions, $problems];
+}
+
 function academyParseQuiz(array $lines, string $lessonId): array
 {
+    $quranCompact = axQuranCompactQuiz($lines, $lessonId);
+    if ($quranCompact !== null) return $quranCompact;
     $tagged = axTaggedOptionQuiz($lines, $lessonId);
     if ($tagged !== null) return $tagged;
     $numbered = axNumberedQuiz($lines, $lessonId);
