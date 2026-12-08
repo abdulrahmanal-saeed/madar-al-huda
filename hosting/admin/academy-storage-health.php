@@ -5,9 +5,11 @@ require_once __DIR__ . '/academy-backup.php';
 /*
  * Read-only storage diagnostics for the private Academy storage: what the database, its WAL/SHM files, the backup
  * folder and the media folders occupy, who owns them, how much room the file system and the PHP process allow, and
- * (on request) a trial snapshot taken the same way an import takes one and then deleted. Nothing here changes the
- * database or removes an existing file. No secret, credential or student data is returned: only paths relative to
- * the private storage, sizes, counts, modes and SQLite status codes.
+ * (on request) a trial snapshot taken the same way an import takes one and then deleted. The trial runs as a job
+ * (academyBackupProbeBegin): this call returns its id at once and a later call reads the result, because a large
+ * database takes longer to copy than an MCP client waits. Nothing here changes the database or removes an existing
+ * file. No secret, credential or student data is returned: only paths relative to the private storage, sizes, counts,
+ * modes and SQLite status codes.
  */
 
 const ACADEMY_HEALTH_WALK_LIMIT = 200000;
@@ -70,8 +72,9 @@ function academyHealthLimits(): array
 }
 
 /**
- * @param array{check?: bool, probe?: bool} $options check: PRAGMA quick_check on the live file and the newest snapshot.
- *   probe: take a trial snapshot into the backup folder exactly as an import would, verify it, then delete it.
+ * @param array{check?: bool, probe?: bool, method?: ?string} $options check: PRAGMA quick_check on the live file and the
+ *   newest snapshot. probe: start a probe job that takes a trial snapshot into the backup folder exactly as an import
+ *   would, verifies it and deletes it; method limits it to one backup method ("vacuum" or "online").
  */
 function academyStorageHealth(PDO $db, array $options = []): array
 {
@@ -103,12 +106,12 @@ function academyStorageHealth(PDO $db, array $options = []): array
     foreach (glob($root . '/*', GLOB_ONLYDIR) ?: [] as $dir) $out['folders'][$relative($dir)] = academyHealthTree($dir);
     $backupDir = academyBackupDirectory();
     $out['backups'] = ['folder' => $relative($backupDir), 'files' => array_map(static fn (string $p): array => ['file' => basename($p)] + academyHealthFile($p),
-        glob($backupDir . '/*') ?: []), 'keep' => ACADEMY_BACKUP_KEEP];
+        array_values(array_filter(glob($backupDir . '/*') ?: [], 'is_file'))), 'keep' => ACADEMY_BACKUP_KEEP];
     if (!empty($options['check'])) {
         $out['database']['quickCheck'] = $pragma('quick_check(5)');
         $newest = academyBackupList()[0]['file'] ?? null;
         $out['backups']['newestCheck'] = $newest === null ? null : academyBackupVerify($backupDir . '/' . $newest);
     }
-    if (!empty($options['probe'])) $out['probe'] = academyBackupProbe($db);
+    if (!empty($options['probe'])) $out['probe'] = academyBackupProbeBegin($db, $options['method'] ?? null);
     return $out;
 }

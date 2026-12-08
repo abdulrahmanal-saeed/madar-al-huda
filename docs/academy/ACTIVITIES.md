@@ -86,7 +86,8 @@ An activity with no learner text is still deferred into `lesson.internal.activit
 Steps:
 
 1. Check that importing is safe again:
-   - `academy_storage_health` with `check=true, probe=true` reports `probe.ok`;
+   - `academy_storage_health` with `check=true, probe=true` starts a probe job, and reading it with `probeJob` reports
+     `status: "done"` and `ok: true` (see [MCP.md](MCP.md#backup-probe-job));
    - the owner has said so.
 
    A commit takes a verified database snapshot first. If none can be taken, nothing is written.

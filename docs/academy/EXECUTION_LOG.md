@@ -274,3 +274,48 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - **Lesson ids for each case** are listed in `lessons`. This includes activities that the source calls graded but gives no key for.
 - **Dashboard:** each list links to the lesson in the visual editor.
 - **Tests:** `academy_lesson_editor_test.php` covers every distinction with synthetic lessons.
+
+### Batch 18 — backup probe as a job (2026-12-08)
+
+- **Symptom:** `academy_storage_health` with `probe=true` timed out after 60 s in the MCP client. The trial file had
+  reached 353 MB (database about 380 MB) and was still being written. The probe then finished and cleaned up on the
+  server, but its result was never returned because the probe stored nothing.
+- **Change:**
+  - `probe=true` now starts a probe job and answers at once with `probe.jobId`.
+  - `method` (`vacuum` or `online`) limits the job to one method.
+  - `probeJob` alone reads the job: queued or running (with `bytesWritten` against `databaseBytes`), then done with
+    each method's result.
+  - The job's state is a JSON file in `academy-backups/probe-jobs/`, not a database row.
+  - The work starts after the answer is sent on PHP-FPM or LiteSpeed (`fastcgi_finish_request` or
+    `litespeed_finish_request`), otherwise at the end of the request (`runsAfterAnswer: false`).
+  - A worker the host stopped is recorded as `interrupted` and not retried, its trial file is removed, and the job
+    resumes with the methods left. A busy backup lock leaves the job queued with the reason.
+  - `academyBackupProbe($db, $method)` (synchronous) stays for scripts and tests.
+  - Details: [MCP.md](MCP.md#backup-probe-job).
+- **Unchanged:** the database and the existing snapshots are never touched, every trial file is removed, and no
+  content, rows, paths or secrets are returned.
+- **Tests (synthetic):**
+  - `hosting/tests/academy_backup_probe_test.php`:
+    - one method or both;
+    - the start copies nothing;
+    - a later read gets the result;
+    - no second run and no takeover of a live worker;
+    - progress while running;
+    - a dead worker settled and resumed;
+    - a stray probe file swept;
+    - a busy lock queued, then resumed;
+    - a separate PHP process whose probe ran at shutdown and was read afterwards;
+    - refused ids and methods;
+    - old jobs pruned;
+    - `PRAGMA data_version`, content hash and snapshot hash unchanged;
+    - job files 0600.
+  - `academy_backup_test.php` and `academy_drive_agent_test.php` were updated, including the MCP argument rules.
+  - Mutations that remove the settle, the sweep, the job claim or the trial-file removal each make the new test fail.
+- **Not verified:**
+  - The early answer on the live host (PHP-FPM or LiteSpeed). The container had no PHP-FPM, so only the CLI
+    fallback (`runsAfterAnswer: false`) ran.
+  - Whether the host stops a long worker after the answer. If it does, the job reports `interrupted` for that
+    method.
+- **Classification:** private admin MCP tool only. No public route, feed, sitemap or content change.
+- **MCP clients:** the tool's schema changed (`method` and `probeJob`), so `serverInfo.version` changes. Refresh
+  cached connectors after the deploy.
