@@ -19,9 +19,31 @@ require_once __DIR__ . '/academy-drive-import.php';
  * draft holds only id, question count and pass mark. Nothing here approves or publishes.
  */
 
+/** Arabic option letters in their fixed abjad order, read as the same display positions as A, B, C… */
+const ACADEMY_ARABIC_OPTION_LETTERS = ['أ' => 'a', 'ب' => 'b', 'ج' => 'c', 'د' => 'd', 'هـ' => 'e', 'و' => 'f'];
+
 function academyExamQuestionRe(string $examId): string
 {
-    return '/^(' . preg_quote($examId, '/') . '-Q\d{3})\s*$/u';
+    return '/^(?:#+\s*)?(' . preg_quote($examId, '/') . '-Q\d{2,3})\s*$/u';
+}
+
+/**
+ * The question type a form states on its "type | points" line ("Ordering | 1 point", "مطابقة | نقطة واحدة").
+ * Classification is matching in which several items may share one category.
+ * @return ?array{0: string, 1: ?string} [type, format]
+ */
+function academyExamTypeLine(string $text): ?array
+{
+    if (preg_match('/\|\s*(?:[\d٠-٩]+|واحدة|one)?\s*(?:points?|نقطة|نقاط|درجة|درجات)(?:\s*واحدة)?\s*$/iu', $text) !== 1) return null;
+    $t = mb_strtolower($text);
+    return match (true) {
+        (bool) preg_match('/ordering|order|ترتيب/u', $t) => ['ordering', null],
+        (bool) preg_match('/classification|classify|تصنيف/u', $t) => ['matching', 'classification'],
+        (bool) preg_match('/matching|match|مطابقة|توصيل/u', $t) => ['matching', null],
+        (bool) preg_match('/true\s*\/\s*false|true or false|صح أو خطأ|صواب أو خطأ|صح\s*\/\s*خطأ/u', $t) => ['true_false', null],
+        (bool) preg_match('/multiple select|اختيار متعدد/u', $t) => ['multiple_select', null],
+        default => ['single_choice', null],
+    };
 }
 
 /** @return array{0: array<string, array>, 1: array, 2: list<string>} [questions by id, header facts, problems] */
@@ -37,24 +59,57 @@ function academyParseExamFormLines(array $lines, string $examId, string $lang): 
         if (($m = axM(academyExamQuestionRe($examId), $text)) !== null) {
             $cur = $m[1];
             if (isset($questions[$cur])) $problems[] = "{$cur}: appears more than once in the {$lang} form";
-            $questions[$cur] = ['prompt' => '', 'options' => []];
+            $questions[$cur] = ['prompt' => '', 'options' => [], 'items' => [], 'type' => 'single_choice', 'format' => null, 'typeStated' => false];
             continue;
         }
+        // A section heading ("## AQD — …", "Islamic Creed | AQD") ends the question before it.
+        if ($cur !== null && (str_starts_with((string) $style, 'HEADING') || $style === 'TITLE'
+            || preg_match('/^[^|]{2,80}\|\s*(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)\s*$/u', $text) === 1)) { $cur = null; continue; }
         if ($cur === null) {
-            if (preg_match('/(?:النجاح|Pass(?:ing)?(?:\s*mark)?)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/u', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
-            if (preg_match('/([\d٠-٩]+)\s*(?:سؤال|questions?)/u', $text, $c) === 1) $facts['count'] = axDigits($c[1]);
+            if (!isset($facts['pass']) && preg_match('/(?:النجاح|Pass(?:ing)?(?:\s*mark)?)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/u', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
+            if (!isset($facts['count']) && preg_match('/([\d٠-٩]+)\s*(?:[\p{L}]+\s+)?(?:سؤالًا|سؤالا|سؤال|questions?)/u', $text, $c) === 1) $facts['count'] = axDigits($c[1]);
             if (preg_match('/^(?:التعليمات|Instructions)\s*:\s*(.*)$/u', $text, $i) === 1) $facts['instructions'] = $i[1];
             continue;
         }
-        if (($o = axM('/^([a-z])[.)]\s+(.*)$/', $text)) !== null) {
-            $questions[$cur]['options'][$o[1]] = $o[2];
+        $q = &$questions[$cur];
+        if ($q['prompt'] === '' && $q['options'] === [] && !$q['typeStated'] && ($t = academyExamTypeLine($text)) !== null) {
+            [$q['type'], $q['format']] = $t;
+            $q['typeStated'] = true;
+            unset($q);
             continue;
         }
-        if ($questions[$cur]['options'] === [] && $questions[$cur]['prompt'] === '') { $questions[$cur]['prompt'] = $text; continue; }
-        if ($questions[$cur]['options'] === []) { $questions[$cur]['prompt'] .= "\n" . $text; continue; }
+        if (($o = axM('/^P(\d{2})[.)]\s+(.*)$/u', $text)) !== null) {
+            if ($q['options'] !== []) $problems[] = "{$cur}: item P{$o[1]} after the choices in the {$lang} form";
+            $q['items']['P' . $o[1]] = $o[2];
+            unset($q);
+            continue;
+        }
+        if (($o = axM('/^([A-Ha-h]|' . implode('|', array_keys(ACADEMY_ARABIC_OPTION_LETTERS)) . ')\s*(?:[.)]|[—–:])\s+(.*)$/u', $text)) !== null) {
+            $oid = ACADEMY_ARABIC_OPTION_LETTERS[$o[1]] ?? strtolower($o[1]);
+            if (isset($q['options'][$oid])) $problems[] = "{$cur}: option {$oid} appears twice in the {$lang} form";
+            $q['options'][$oid] = $o[2];
+            unset($q);
+            continue;
+        }
+        if ($q['options'] === [] && $q['items'] === []) { $q['prompt'] = $q['prompt'] === '' ? $text : $q['prompt'] . "\n" . $text; unset($q); continue; }
         $problems[] = "{$cur}: line not placed in the {$lang} form: " . mb_substr($text, 0, 80);
+        unset($q);
     }
     return [$questions, $facts, $problems];
+}
+
+/**
+ * The answer components of one key line: "C (EXAM-Q001-O03) — text" (one choice), "D (…) — a ؛ C (…) — b" (an order),
+ * "P01 → C (…) — text ؛ P02 → …" (matching / classification). @return ?list<array{item: ?string, letter: string, id: ?string, text: string}>
+ */
+function academyExamKeyComponents(string $value): ?array
+{
+    $out = [];
+    foreach (preg_split('/\s+[؛;]\s+/u', axStrip($value)) ?: [] as $piece) {
+        if (preg_match('/^(?:(P\d{2})\s*(?:→|->|=|:)\s*)?([A-Ha-h])\b\s*(?:\(([^)]+)\))?\s*(?:[—–-]\s*(.*))?$/u', axStrip($piece), $m) !== 1) return null;
+        $out[] = ['item' => $m[1] !== '' ? $m[1] : null, 'letter' => strtolower($m[2]), 'id' => ($m[3] ?? '') !== '' ? $m[3] : null, 'text' => axStrip($m[4] ?? '')];
+    }
+    return $out === [] ? null : $out;
 }
 
 /** @return array{0: array<string, array>, 1: array, 2: list<string>} [keys by question id, header facts, problems] */
@@ -62,36 +117,70 @@ function academyParseExamKeyLines(array $lines, string $examId): array
 {
     $fields = ['Correct Answer' => 'answer', 'Answer AR' => 'answerAr', 'Answer EN' => 'answerEn', 'Explanation AR' => 'explanationAr',
         'Explanation EN' => 'explanationEn', 'Incorrect Answer Feedback AR' => 'incorrectAr', 'Incorrect Answer Feedback EN' => 'incorrectEn',
-        'Lesson ID' => 'lessonId', 'Original Question ID' => 'originalId', 'Evidence Reference' => 'evidence', 'Source Reference' => 'source'];
+        'Lesson ID' => 'lessonId', 'Original Question ID' => 'originalId', 'Evidence Reference' => 'evidence', 'Source Reference' => 'source',
+        'التفسير' => 'explanationAr', 'Explanation' => 'explanationEn', 'عند الخطأ' => 'incorrectAr', 'Incorrect' => 'incorrectEn',
+        'الدليل' => 'evidence', 'سجل الدليل' => 'source', 'Evidence' => 'evidence', 'Evidence record' => 'source',
+        'الإجابة العربية' => 'answerAr', 'التغذية عند الخطأ' => 'incorrectAr', 'Incorrect feedback' => 'incorrectEn', 'السياق' => 'context'];
+    // Longer labels first, so "Incorrect feedback" is not read as "Incorrect".
+    uksort($fields, static fn(string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
     $keys = [];
     $facts = [];
     $problems = [];
     $cur = null;
     foreach ($lines as [$style, $text]) {
-        $text = axStrip($text);
+        $text = str_replace('\\_', '_', axStrip($text));
         if ($text === '') continue;
-        if (($m = axM(academyExamQuestionRe($examId), $text)) !== null) {
+        if (($m = axM('/^(?:#+\s*)?(' . preg_quote($examId, '/') . '-Q\d{2,3})(?:\s*\|\s*(.+))?\s*$/u', $text)) !== null) {
             $cur = $m[1];
             if (isset($keys[$cur])) $problems[] = "{$cur}: appears more than once in the answer key";
             $keys[$cur] = [];
+            // "EXAM-Q001 | INT-AQD-01-Q02 | O02 | حرف العرض / Display: B": source question, stable id and display letter.
+            $head = $m[2] ?? '';
+            if ($head !== '') {
+                $keys[$cur]['header'] = $head;
+                if (preg_match('/(?<![A-Z-])((?:FND|INT|ADV)-[A-Z]{3}-\d{2})(-Q\d{2,3})\b/u', $head, $om) === 1) { $keys[$cur]['lessonId'] = $om[1]; $keys[$cur]['originalId'] = $om[1] . $om[2]; }
+                if (preg_match('/(?:Display|العرض)\s*:\s*([A-Ha-h])\b/u', $head, $dm) === 1) $keys[$cur]['answer'] = strtolower($dm[1]);
+                if (preg_match('/(?:^|\|)\s*(O\d{2})\s*(?:\||$)/u', $head, $sm) === 1) $keys[$cur]['answerId'] = $sm[1];
+            }
             continue;
         }
         if ($cur === null) {
             if (preg_match('/Pass\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/u', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
             continue;
         }
-        if (($f = axM('/^(' . implode('|', array_map('axQ', array_keys($fields))) . ')\s*:\s*(.*)$/', $text)) !== null) {
-            $keys[$cur][$fields[$f[1]]] = str_replace('\\_', '_', $f[2]);
+        if (str_starts_with((string) $style, 'HEADING') || $style === 'TITLE') { $cur = null; continue; }
+        $k = &$keys[$cur];
+        // "FND-AQD-01 | FND-AQD-01-Q02 | اختيار واحد": the linked lesson, the source question and the type.
+        if (!isset($k['lessonId']) && preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*\|\s*(\1-Q\d{2,3})\s*(?:\|\s*(.+))?$/u', $text, $lm) === 1) {
+            $k['lessonId'] = $lm[1];
+            $k['originalId'] = $lm[2];
+            if (isset($lm[3])) $k['typeLabel'] = $lm[3];
+            unset($k);
+            continue;
+        }
+        if (preg_match('/^(الإجابة|Answer)\s*:\s*(.+)$/u', $text, $am) === 1 && ($c = academyExamKeyComponents($am[2])) !== null) {
+            $k[$am[1] === 'Answer' ? 'componentsEn' : 'componentsAr'] = $c;
+            unset($k);
+            continue;
+        }
+        if (($f = axM('/^(' . implode('|', array_map('axQ', array_keys($fields))) . ')\s*:\s*(.*)$/u', $text)) !== null) {
+            $name = $fields[$f[1]];
+            $k[$name] = isset($k[$name]) && in_array($name, ['evidence', 'source'], true) ? $k[$name] . '; ' . $f[2] : $f[2];
+            if ($name === 'answer' && preg_match('/^[A-Ha-h]$/', axStrip($f[2])) === 1) $k['answer'] = strtolower(axStrip($f[2]));
+            unset($k);
             continue;
         }
         $problems[] = "{$cur}: line not placed in the answer key: " . mb_substr($text, 0, 80);
+        unset($k);
     }
     return [$keys, $facts, $problems];
 }
 
 /**
  * Joins the two forms and the key. @return array{0: ?array, 1: list<string>} [form, problems]; form is null when
- * any problem was found (nothing partial is stored).
+ * any problem was found (nothing partial is stored). Single choice and true/false keys name one option; an ordering key
+ * lists every option once; a matching or classification key gives every item exactly one choice. Every component is
+ * checked against the option text in both languages when the key repeats it. Scoring is all-or-nothing per question.
  */
 function academyParseExamForm(string $examId, array $arLines, array $enLines, array $keyLines): array
 {
@@ -106,19 +195,81 @@ function academyParseExamForm(string $examId, array $arLines, array $enLines, ar
     $questions = [];
     $keyed = [];
     foreach ($ar as $id => $q) {
-        $e = $en[$id] ?? ['prompt' => '', 'options' => []];
+        $e = $en[$id] ?? ['prompt' => '', 'options' => [], 'items' => [], 'type' => $q['type'], 'format' => $q['format']];
+        $type = $q['type'];
         if ($q['prompt'] === '' || $e['prompt'] === '') $problems[] = "{$id}: prompt missing in Arabic or English";
+        if ([$q['type'], $q['format']] !== [$e['type'], $e['format']]) $problems[] = "{$id}: the Arabic and English forms state different question types";
         if (count($q['options']) < 2) $problems[] = "{$id}: fewer than two options";
         if (array_keys($q['options']) !== array_keys($e['options'])) $problems[] = "{$id}: the Arabic and English options differ";
+        if (array_keys($q['items']) !== array_keys($e['items'])) $problems[] = "{$id}: the Arabic and English items differ";
+        if ($type === 'matching' && count($q['items']) < 2) $problems[] = "{$id}: a matching question needs at least two items";
+        if ($type !== 'matching' && $q['items'] !== []) $problems[] = "{$id}: P items in a question that is not matching";
         $k = $keys[$id] ?? null;
         if ($k === null) { $problems[] = "{$id}: no answer key"; continue; }
-        if (!isset($k['answer']) || !isset($q['options'][$k['answer']])) $problems[] = "{$id}: the key names an option the question does not have";
         if (isset($k['lessonId']) && !academyIdValid('lesson', $k['lessonId'])) $problems[] = "{$id}: lesson id {$k['lessonId']} is not a lesson id";
+        $answer = null;
+        $answerIds = [];
+        if (isset($k['componentsAr']) || isset($k['componentsEn'])) {
+            $cAr = $k['componentsAr'] ?? null;
+            $cEn = $k['componentsEn'] ?? null;
+            if ($cAr === null || $cEn === null) { $problems[] = "{$id}: the key gives the answer in only one language"; continue; }
+            $strip = static fn(array $c): array => array_map(static fn(array $x): array => [$x['item'], $x['letter'], $x['id']], $c);
+            if ($strip($cAr) !== $strip($cEn)) { $problems[] = "{$id}: the Arabic and English answers differ"; continue; }
+            foreach ([['ar', $cAr, $q], ['en', $cEn, $e]] as [$lang, $comps, $side]) {
+                foreach ($comps as $c) {
+                    if (!isset($side['options'][$c['letter']])) { $problems[] = "{$id}: the key names an option the question does not have"; continue 2; }
+                    if ($c['text'] !== '' && axStrip($c['text']) !== axStrip($side['options'][$c['letter']])) $problems[] = "{$id}: the {$lang} answer text differs from option {$c['letter']}";
+                }
+            }
+            foreach ($cAr as $c) if ($c['id'] !== null) $answerIds[$c['item'] ?? $c['letter']] = $c['id'];
+            $letters = array_column($cAr, 'letter');
+            if ($type === 'ordering') {
+                if (count($letters) !== count($q['options']) || count(array_unique($letters)) !== count($letters)) $problems[] = "{$id}: the order does not list every option once";
+                $answer = implode(',', $letters);
+            } elseif ($type === 'matching') {
+                $pairs = [];
+                foreach ($cAr as $c) {
+                    if ($c['item'] === null || !isset($q['items'][$c['item']])) { $problems[] = "{$id}: the key names an item the question does not have"; continue; }
+                    if (isset($pairs[$c['item']])) $problems[] = "{$id}: item {$c['item']} is given two answers";
+                    $pairs[$c['item']] = $c['letter'];
+                }
+                if (array_diff(array_keys($q['items']), array_keys($pairs)) !== []) $problems[] = "{$id}: the key does not answer every item";
+                if ($q['format'] !== 'classification' && count(array_unique($pairs)) !== count($pairs)) $problems[] = "{$id}: a matching key uses one choice twice";
+                ksort($pairs, SORT_STRING);
+                $answer = implode(',', array_map(static fn(string $l, string $r): string => "{$l}:{$r}", array_keys($pairs), $pairs));
+            } else {
+                if (count($letters) !== 1 || $cAr[0]['item'] !== null) { $problems[] = "{$id}: a single-choice key must name exactly one option"; continue; }
+                $answer = $letters[0];
+            }
+            $k['answerAr'] ??= implode(' ؛ ', array_filter(array_column($cAr, 'text')));
+            $k['answerEn'] ??= implode(' ؛ ', array_filter(array_column($cEn, 'text')));
+        } else {
+            if ($type !== 'single_choice' && $type !== 'true_false') { $problems[] = "{$id}: a {$type} question needs a full answer in the key"; continue; }
+            if (!isset($k['answer']) || !isset($q['options'][$k['answer']])) { $problems[] = "{$id}: the key names an option the question does not have"; continue; }
+            $answer = $k['answer'];
+            // A key that repeats the answer's words must repeat the option the letter names, in both languages.
+            foreach (['answerAr' => [$q, 'ar'], 'answerEn' => [$e, 'en']] as $field => [$side, $lang]) {
+                if (isset($k[$field]) && axStrip($k[$field]) !== '' && axStrip($k[$field]) !== axStrip($side['options'][$answer] ?? '')) $problems[] = "{$id}: the {$lang} answer text differs from option {$answer}";
+            }
+            if (isset($k['answerId'])) $answerIds[$answer] = $k['answerId'];
+        }
         $options = [];
-        foreach ($q['options'] as $oid => $text) $options[] = ['id' => (string) $oid, 'text' => ['ar' => $text, 'en' => $e['options'][$oid] ?? '']];
-        $questions[] = array_filter(['id' => $id, 'lessonId' => $k['lessonId'] ?? null, 'originalId' => $k['originalId'] ?? null,
-            'prompt' => ['ar' => $q['prompt'], 'en' => $e['prompt']], 'options' => $options], static fn(mixed $v): bool => $v !== null);
-        $keyed[$id] = array_filter(['answer' => $k['answer'] ?? null,
+        $matches = null;
+        $bothSides = static function (array $arList, array $enList): array {
+            $list = [];
+            foreach ($arList as $oid => $text) $list[] = ['id' => (string) $oid, 'text' => ['ar' => $text, 'en' => $enList[$oid] ?? '']];
+            return $list;
+        };
+        if ($type === 'matching') {
+            $options = $bothSides($q['items'], $e['items']);
+            $matches = $bothSides($q['options'], $e['options']);
+        } else {
+            $options = $bothSides($q['options'], $e['options']);
+        }
+        $questions[] = array_filter(['id' => $id, 'type' => $type !== 'single_choice' ? $type : null, 'format' => $q['format'],
+            'lessonId' => $k['lessonId'] ?? null, 'originalId' => $k['originalId'] ?? null,
+            'prompt' => ['ar' => $q['prompt'], 'en' => $e['prompt']], 'options' => $options, 'matches' => $matches], static fn(mixed $v): bool => $v !== null);
+        $keyed[$id] = array_filter(['answer' => $answer, 'answerIds' => $answerIds !== [] ? $answerIds : null,
             'answerText' => ['ar' => $k['answerAr'] ?? '', 'en' => $k['answerEn'] ?? ''],
             'explanation' => ['ar' => $k['explanationAr'] ?? '', 'en' => $k['explanationEn'] ?? ''],
             'incorrect' => ['ar' => $k['incorrectAr'] ?? '', 'en' => $k['incorrectEn'] ?? ''],
@@ -165,7 +316,9 @@ function academyExamBi(string $text): array
         [$ar, $en] = explode($separator, $text, 2);
         // The English side may quote an Arabic word (`the mim in كيدهم`) as long as it starts in Latin letters.
         $english = !axHasArabic($en) || preg_match('/^[^\p{L}]*[A-Za-z]/u', axStrip($en)) === 1;
-        if ((axHasArabic($ar) && $english) || ($numeric($ar) && $numeric($en) && axStrip($ar) === axStrip($en))) {
+        // A numeral is the Arabic side when the English side spells it out ("17 / Seventeen").
+        $spelled = $numeric($ar) && !axHasArabic($en) && preg_match('/[A-Za-z]/', $en) === 1;
+        if ((axHasArabic($ar) && $english) || $spelled || ($numeric($ar) && $numeric($en) && axStrip($ar) === axStrip($en))) {
             return ['ar' => axStrip($ar), 'en' => axStrip($en)];
         }
     }

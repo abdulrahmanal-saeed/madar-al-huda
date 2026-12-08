@@ -85,3 +85,21 @@ quiz layouts, flashcards declared but not written (ADV-ZAK-09..15), ADV-AQD-02 t
   `صواب|صحيح / Correct`, `خطأ / Incorrect`, distractor feedback, alternating AR/EN feedback; short keys
   (`Q01=b, …`, `Q01:B، …`, `b, c, a …`) checked against every item; «انتهى الاختبار / End of assessment».
 
+
+### Batch 10 — finals layouts and owner items (2026-12-08)
+
+- Separate AR/EN forms now read heading ids, "type | points" lines, `A.` / `A —` / Arabic-letter options, `P01.` items,
+  section lines (`Name | AQD`), and keys given as `الإجابة: C (EXAM-Q001-O03) — text` / `Answer: …` (single, ordering
+  `D (…) ؛ C (…)`, matching and classification `P01 → C (…)`) or as a header `| O02 | Display: B` with
+  `الإجابة العربية:` / `Answer EN:`. The display letter is the form's option id; the stable id from the key is kept
+  beside it (`answerIds`), never assumed to equal it. Every repeated answer text is checked against the option in both
+  languages; ordering lists every option once; matching answers every item; classification may reuse a category.
+  Scoring stays all-or-nothing per question. Classification is served as matching with `format: classification`.
+- `17 / Seventeen`: a numeral is the Arabic side when the English side spells it out (ADV-QUR-EXAM-Q21).
+- **Owner action — INT-HAD-EXAM-Q17.** The learner paper (`1kJTOBLs9S4ONMKHTQWLt-EbDXCOLz2ayjSoJuDFjAfs`) has
+  the prompt «A→B→C→S وY→D→C→S؛ بالنسبة إلى A؟» and then the line «A. and Y converge at C, same Companion S? A متابعة
+  قاصرة / partial»: the start of the English prompt became option A. The original quiz item INT-HAD-08-Q04
+  (`1E2tEZRkcl9Tegqp166ZhaoX_X9Z-hKxHcRbOKJVH07c`) reads: prompt AR as above, prompt EN «A and Y converge at C, same
+  Companion S?», options A «متابعة قاصرة / partial», B «تامة / complete», C «موضوع / fabricated», key A. The connector
+  cannot edit the file and the importer does not rewrite exam text, so the exam stays unimported until the paper
+  line is corrected in Drive (English prompt on its own line, then `A. متابعة قاصرة / partial`).

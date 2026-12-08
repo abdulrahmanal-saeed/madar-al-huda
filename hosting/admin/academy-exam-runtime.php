@@ -261,7 +261,7 @@ function academyExamPublicFixedQuestion(array $q, int $formRevision): array
 {
     $items = static fn (array $list): array => array_map(static fn (array $o): array => ['id' => (string) $o['id'], 'text' => $o['text']], $list);
     return array_filter(['id' => $q['id'], 'revision' => $formRevision, 'type' => $q['type'] ?? 'single_choice',
-        'skill' => $q['skill'] ?? null, 'prompt' => $q['prompt'], 'options' => $items((array) ($q['options'] ?? [])),
+        'format' => $q['format'] ?? null, 'skill' => $q['skill'] ?? null, 'prompt' => $q['prompt'], 'options' => $items((array) ($q['options'] ?? [])),
         'matches' => isset($q['matches']) ? $items((array) $q['matches']) : null],
         static fn (mixed $v): bool => $v !== null);
 }
