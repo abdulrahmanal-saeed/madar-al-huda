@@ -6,6 +6,7 @@ require_once __DIR__ . '/academy-media-drive.php';
 require_once __DIR__ . '/academy-readiness.php';
 require_once __DIR__ . '/academy-exams.php';
 require_once __DIR__ . '/academy-errors.php';
+require_once __DIR__ . '/academy-storage-health.php';
 require_once __DIR__ . '/agent-limits.php';
 
 /*
@@ -114,6 +115,8 @@ function academyDriveAgentTools(): array
         ['name' => 'academy_exam_import', 'description' => 'Store a checked exam form (questions and server-side answer key, append-only) and its exam blueprint as a DRAFT. dryRun=true says what would change. A real run needs ownerConfirmed=true or a grantId that allows exams. Questions and keys are taken exactly as written; nothing is published.',
             'inputSchema' => $schema(['examId' => ['type' => 'string', 'pattern' => '^(' . ACADEMY_EXAM_ID_RE . ')$'], 'dryRun' => ['type' => 'boolean'],
                 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['examId', 'dryRun']), 'annotations' => $write],
+        ['name' => 'academy_storage_health', 'description' => 'Read-only diagnostics of the private storage behind imports: database, WAL and SHM files (size, mode, owner), free space and account quota where the host shows it, process file-size limits, the temp folder, the backup snapshots and media folders. check=true adds an integrity quick_check of the live file and of the newest snapshot. probe=true writes a trial snapshot with each backup method into the backup folder, checks it and deletes it (the database and existing snapshots are untouched). Never returns content or secrets.',
+            'inputSchema' => $schema(['check' => ['type' => 'boolean'], 'probe' => ['type' => 'boolean']], []), 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true]],
         ['name' => 'academy_readiness_report', 'description' => 'Where the Academy stands: lessons planned vs imported vs complete per level, missing components, media, links, items by status, and the next steps. Complete never means reviewed, approved or publishable.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
     ];
@@ -209,6 +212,8 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 $drive = academyDriveAgentClient();
                 if ($grantId !== null) academyGrantAuthoriseMedia($db, $grantId, $keyId, academyMediaDriveImport($db, $drive, $actor, $opts + ['dryRun' => true]));
                 return academyMediaDriveImport($db, $drive, $actor, $opts + ['dryRun' => false]);
+            case 'academy_storage_health':
+                return academyStorageHealth($db, ['check' => ($args['check'] ?? false) === true, 'probe' => ($args['probe'] ?? false) === true]);
             case 'academy_drive_status':
                 $setup = academyDriveSetupStatus();
                 return ['drive' => $setup, 'inventory' => academyDriveSummary($db), 'readOnly' => true, 'scope' => ACADEMY_DRIVE_SCOPE];

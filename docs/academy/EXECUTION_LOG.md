@@ -5,11 +5,12 @@ Updated after each batch. A phase is marked done only with its evidence.
 
 ## Resume point
 
-Read this section first. Batches 1–11 are merged and deployed (batch 11: PR #248). All exams but INT-HAD-EXAM are
-stored as drafts (32 of 33; Q17 needs the owner's correction in Drive). Batch 12 (cards, evidence, combined articles).
-After batch 12 deploys, one MCP call at a time: import preview and commit for INT-ETH-11, INT-ETH-13, INT-ETH-14 and
-INT-QUR-11 (INT-AQD-04 and INT-HAD-02 once the owner adds the missing English prompts). Then the deferred activities.
-Nothing is published.
+Read this section first. Batches 1–12 are merged and deployed (batch 12: PR #249). After batch 12, INT-ETH-11,
+INT-ETH-13, INT-ETH-14 and INT-QUR-11 were imported as drafts (57 records, job `job-20261208-134527-f4579a41`).
+From the owner's brief of 2026-12-08 (afternoon) the content work (Drive corrections, lesson, media and exam imports)
+belongs to another assistant; this branch only does code: (0) the production backup failure, (1) the activity engine
+and backfill tool, (2) the AI extraction fallback, (3) the visual lesson editor. No bulk import runs from here.
+Batch 13 is the backup fix. Nothing is published.
 
 ## Baseline from the live server (2026-12-08, before any change, read through MCP)
 
@@ -160,3 +161,23 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - One document holding both articles (`Lesson AR EN`, INT-ETH-11): with no separate English article, it is split at
   the title before the second `<lesson> | …` id line, each part checked to be in one script; otherwise nothing is
   split. Parity cases and a drive-import test added.
+
+### Batch 13 — production backup failure (2026-12-08)
+
+- Symptom (owner, through the other assistant): ADV-AQD-02 previews cleanly (`job-20261208-151232-f5d8e9d9`:
+  importable, 10 records), but the commit fails twice with «The backup could not be written (SQLSTATE[HY000]: General
+  error: 10 disk I/O error); the import was not started». Last good import: `job-20261208-151127-80f96460`.
+- The PDO error carries only the primary code (10, SQLITE_IOERR); the cause cannot be read from it. No server access
+  from this session other than MCP, so a read-only diagnostic tool comes first: `academy_storage_health` (database,
+  WAL, SHM, journal: size, mode, owner; free space; `quota` and `df` where the host allows them; process file-size
+  limit; temp folder; snapshot and media folders; optional `quick_check` of the live file and the newest snapshot;
+  optional trial snapshot with each method, checked and deleted).
+- The snapshot is made robust against each candidate cause without disabling it: one at a time (lock file), written
+  to `.partial` through a separate SQLite3 connection with a busy timeout, VACUUM INTO with `temp_store = MEMORY`
+  (no system temp folder), the online backup API as the second method, the copy switched to a single self-contained
+  file, opened and checked (`quick_check`, tables, rows) before it is renamed into place, old snapshots pruned only
+  after that (or before, oldest first, when the free space is short, always keeping the newest). Failures now name
+  the extended SQLite code of each method (e.g. SQLITE_IOERR_WRITE (778)).
+- Tests (synthetic): WAL database with rows only in the WAL and a concurrent reader, restore drill in an isolated
+  folder (integrity_check, every row, byte-identical, writable, back to WAL), both methods, fallback, broken file,
+  lock held by another process, stale partials, diagnostics returning no content.
