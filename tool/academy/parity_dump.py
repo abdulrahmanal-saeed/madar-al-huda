@@ -383,6 +383,8 @@ def cases():
     add("ethics numbered cases 9", "activity", "INT-ETH-09", t.numbered_ethics_cases_doc(9))
     add("ethics numbered cases 10", "activity", "INT-ETH-10", t.numbered_ethics_cases_doc(10))
     add("ethics numbered cases inconsistent key", "activity", "INT-ETH-10", t.numbered_ethics_cases_doc(10, True))
+    add("Quran explicit review metadata", "review", "INT-QUR-01", t.quran_review_metadata_doc())
+    add("Quran mismatched review placement", "review", "INT-QUR-01", t.quran_review_metadata_doc(True))
     return out
 
 
