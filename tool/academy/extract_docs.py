@@ -3253,7 +3253,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
         p = [v.strip() for v in t.split(" / ", 1)]
         return {"ar": p[0], "en": p[1]} if len(p) == 2 and all(p) else None
     for t in source[1:]:
-        m = re.fullmatch(r"I(\d{2})\s+(.+)", t)
+        m = re.fullmatch(r"I(\d{2})\s+(?!\|)(.+)", t)
         if m and ("غير محسوب" in t):
             if current is not None or open_seen or not items or summary is not None:
                 problems.append("unexpected open case")
