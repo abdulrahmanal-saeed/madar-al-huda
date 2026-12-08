@@ -187,6 +187,11 @@ aca($p['percent'] === 100 && $p['done'] === $p['total'] && $p['unit'] === 'مج�
 $_POST = ['job_id' => 'job-1'];
 acaRejects(fn() => academyAdminChange($db, $editor, 'academy_job_step'), 'غير موجودة');
 $_POST = [];
+$db->exec("INSERT INTO academy_drive_files(file_id, root_id, first_seen, last_seen, name, path, mime, modified_time, lesson_id, part, state, extract_error)
+    VALUES ('REVIEWDOC001', 'DRIVEROOT0001', 1, 1, 'FND-AQD-02 - 10 - Review', 'x/FND-AQD-02 - 10 - Review', 'application/vnd.google-apps.document', '2026-12-08T00:00:00Z', 'FND-AQD-02', 'review', 'new', 'line not placed: x')");
+$noteRows = array_values(array_filter(academyErrorReport($db, ['category' => 'extraction'])['rows'], static fn (array $r): bool => $r['file'] === 'FND-AQD-02 - 10 - Review'));
+aca(count($noteRows) === 1 && $noteRows[0]['severity'] === 'warning' && str_contains($noteRows[0]['action'], 'does not block'), 'a lesson-card note is a warning, not an error');
+$db->exec("DELETE FROM academy_drive_files WHERE file_id = 'REVIEWDOC001'");
 $err = academyErrorReport($db);
 aca($err['counts']['classification'] >= 1 && in_array('notes.txt', array_column($err['rows'], 'file'), true), 'stray file in the error report');
 $cards = academyDriveStatCards($db);
