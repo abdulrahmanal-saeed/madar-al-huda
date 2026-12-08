@@ -1794,5 +1794,32 @@ class LocaleProseReviewRegression(unittest.TestCase):
         self.assertIn("INT-HAJ-07: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(locale_prose_review_doc(wrong=True)), "INT-HAJ-07")[1])
 
 
+def tagged_header_evidence_doc(wrong=False):
+    n, lid = "NORMAL_TEXT", "INT-ETH-03"
+    return doc((n, lid + "-QUIZ | v0.1 | مسودة"),
+               (n, "اختيار واحد، النجاح 2/2."),
+               (n, lid + "-Q01 | O1 | معرفة / recall | E01/E02 | tag: love"),
+               (n, "سؤال؟ / Question?"), (n, "O01 أول / First"), (n, "O02 ثان / Second"),
+               (n, "key O03. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review." if wrong else "key O01. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, lid + "-Q02 | O2/O3 | فهم الدليل / understanding evidence | E03–E05 | tag: hope-repentance"),
+               (n, "مثال؟ / Example?"), (n, "O01 أول / First"), (n, "O02 ثان / Second"),
+               (n, "key O02. الصحيح: جواب. Correct: Answer. الخطأ: راجع. Incorrect: Review."),
+               (n, "لا اختبار على حكم شخص معين."))
+
+
+class TaggedHeaderEvidenceRegression(unittest.TestCase):
+    def test_tagged_header_preserves_evidence_and_keys(self):
+        q, questions, problems = x.parse_quiz(x.doc_lines(tagged_header_evidence_doc()), "INT-ETH-03")
+        self.assertEqual(problems, [])
+        self.assertEqual(q["passMark"], 2)
+        self.assertEqual([v["answer"] for v in questions], ["O01", "O02"])
+        self.assertEqual(questions[0]["evidence"], ["INT-ETH-03-E01", "INT-ETH-03-E02"])
+        self.assertEqual(questions[1]["evidence"], ["INT-ETH-03-E03", "INT-ETH-03-E04", "INT-ETH-03-E05"])
+        self.assertEqual(questions[1]["tag"], "hope-repentance")
+        self.assertEqual(questions[1]["objective"], "O2/O3")
+        self.assertIn("لا اختبار على حكم شخص معين.", q["sourceText"])
+        self.assertIn("INT-ETH-03-Q01: missing or invalid answer", x.parse_quiz(x.doc_lines(tagged_header_evidence_doc(wrong=True)), "INT-ETH-03")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
