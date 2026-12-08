@@ -213,4 +213,17 @@ $combined = [['NORMAL_TEXT', 'ADV-AQD-07 — Activity, Quiz & Flashcards'],
 $split = academyDriveSplitAssessment($combined, 'ADV-AQD-07');
 adi($split !== null && count($split['activity']) === 2 && count($split['quiz']) === 2 && count($split['flashcards']) === 2, 'combined assessment boundaries');
 adi(academyDriveSplitAssessment(array_slice($combined, 0, 4), 'ADV-AQD-07') === null, 'missing card section cannot be inferred');
+// Other combined layouts: a quiz header written with a dash or as `Quiz …`, cards that start at R01, and a later
+// revision appended after the cards whose items go back to their own sections.
+$combined2 = [['HEADING_1', 'النشاط والاختبار | Activity, Quiz & Flashcards'], ['NORMAL_TEXT', 'A01-1 سؤال نشاط'],
+    ['NORMAL_TEXT', 'Quiz 2 objective questions; pass 2/2'], ['NORMAL_TEXT', 'Q01 O1: سؤال؟ / Q? a أ؛ b ب. a.'],
+    ['NORMAL_TEXT', 'R01 E01: بطاقة؟ / Card? — ظهر / back.'], ['NORMAL_TEXT', 'تحديث v0.2'], ['NORMAL_TEXT', 'A01-2 نشاط آخر'],
+    ['NORMAL_TEXT', 'Q02 O1: سؤال آخر؟ / Another? a أ؛ b ب. b.'], ['NORMAL_TEXT', 'R02 E01: بطاقة؟ / Card? — ظهر / back.']];
+$split = academyDriveSplitAssessment($combined2, 'ADV-FST-01');
+adi($split !== null && array_column($split['quiz'], 1) === ['Quiz 2 objective questions; pass 2/2', 'Q01 O1: سؤال؟ / Q? a أ؛ b ب. a.', 'Q02 O1: سؤال آخر؟ / Another? a أ؛ b ب. b.']
+    && count($split['activity']) === 3 && count($split['flashcards']) === 3, 'appended revision returns to its sections ' . json_encode($split, JSON_UNESCAPED_UNICODE));
+$split = academyDriveSplitAssessment([['NORMAL_TEXT', 'A1: نشاط'], ['NORMAL_TEXT', 'A2: نشاط'], ['NORMAL_TEXT', 'ADV-ZAK-08-QUIZ — 1 أسئلة، نجاح 1/1'],
+    ['NORMAL_TEXT', 'Q01 OBJ1 — س؟ / Q? A أ؛ B ب. Key A.'], ['NORMAL_TEXT', 'R01 OBJ1: ب؟ / C? ظهر / back.'], ['NORMAL_TEXT', 'المراجعة بعد 1 يوم.']], 'ADV-ZAK-08');
+adi($split !== null && count($split['quiz']) === 2 && count($split['flashcards']) === 2, 'dash quiz header and cards from R01');
+adi(academyDriveSplitAssessment([['NORMAL_TEXT', 'A01'], ['NORMAL_TEXT', 'x'], ['NORMAL_TEXT', 'FLASHCARDS | c'], ['NORMAL_TEXT', 'R01 c'], ['NORMAL_TEXT', 'QUIZ | ADV-AQD-07-QUIZ'], ['NORMAL_TEXT', 'Q01 q']], 'ADV-AQD-07') === null, 'sections out of order are not split');
 echo "Academy drive import tests passed\n";

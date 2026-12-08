@@ -111,4 +111,75 @@ axg($title === '' && count($blocks) === 2, 'no title invented');
 [$title] = academyParseArticle([['TITLE', 'العنوان'], ['NORMAL_TEXT', 'INT-AQD-06']], 'ar', 'INT-AQD-06');
 axg($title === 'العنوان', 'the Title style wins');
 
+// 8. One line, `OBJ1 E01:` metadata, options separated by `؛` or `;`, bare-number options, a case reference.
+$L = 'ADV-ZAK-08';
+[$quiz, $qs, $p] = academyParseQuiz($doc([
+    "{$L}-QUIZ — 3 أسئلة، نجاح 2/3؛ خيارات A/B/C.",
+    'Q01 OBJ1 E03 — هل الأول هو الثاني؟ / Is the first the second? A لا no؛ B نعم yes؛ C أحيانًا sometimes. Key A. صواب: مختلفان / distinct. خطأ: راجع / revisit.',
+    'Q02 OBJ3 C06 — 60−10؟ / Model base? A 60 B 50 C 70. Key B. صواب: حسم / deduction.',
+    'Q03 OBJ2 understanding E01: ما العلامة؟ / Which sign? a الأولى / first; b الثانية / second; c الثالثة / third. Key a. صحيح: هي. Correct: it is. خطأ: راجع. Incorrect: review.',
+    'R01 OBJ1: بطاقة؟ / Card? ظهر البطاقة / card back.',
+]), $L);
+axg($p === [], 'semicolon and bare-number options: ' . json_encode($p, JSON_UNESCAPED_UNICODE));
+axg($qs[0]['objective'] === 'OBJ1' && $qs[0]['options'][1]['text'] === ['ar' => 'نعم', 'en' => 'yes'] && $qs[0]['prompt']['en'] === 'Is the first the second?', 'OBJ metadata and `؛` options');
+axg($qs[1]['options'][1]['text'] === ['ar' => '50', 'en' => '50'] && $qs[1]['prompt'] === ['ar' => '60−10؟', 'en' => 'Model base?'], 'a number reads the same in both languages; the case reference is not the prompt');
+axg($qs[2]['answer'] === 'a' && $qs[2]['skill']['en'] === 'understanding' && $qs[2]['evidence'] === ["{$L}-E01"] && $qs[2]['feedback']['incorrect'] === ['ar' => 'راجع.', 'en' => 'review.'], 'skill word before the evidence ' . json_encode($qs[2], JSON_UNESCAPED_UNICODE));
+$valid($qs);
+
+// 9. A key written as a bare letter after the last option; a later update adds questions after the cards.
+$L = 'ADV-FST-01';
+[$quiz, $qs, $p] = academyParseQuiz($doc([
+    'Quiz 2 objective questions Q01–Q02; 1 point each; pass proposed 2/2 after approval.',
+    'Q01 O1 E01: ما الحالة؟ / What is the case? a إكمال / completion؛ b 31؛ c زيادة / addition. a؛ في النص.',
+    'Q02 O2 E02: هل يكفي؟ / Is it enough? a نعم؛ b لا؛ c لا أعلم. b.',
+]), $L);
+axg($p === [] && $qs[0]['answer'] === 'a' && $qs[0]['options'][2]['text'] === ['ar' => 'زيادة', 'en' => 'addition'] && $qs[1]['answer'] === 'b', 'bare key letter: ' . json_encode([$p, $qs], JSON_UNESCAPED_UNICODE));
+axg($qs[0]['feedback']['correct']['ar'] === 'في النص.' && $quiz['passMark'] === 2, 'text after a bare key is its explanation');
+[, , $p] = axGenericQuiz($doc(['pass 1/1', 'Q01 O1: س؟ / Q? a أ / a؛ b ب / b. d؛ شرح.']), $L);
+axg(in_array("{$L}-Q01: no answer found", $p, true), 'a bare letter that is not an option is not a key');
+
+// 10. Option lines `a نص / text` with no separator; options written with the question id and `Answer:`; `Answer key:`
+// with `Evidence:` and prompts on two lines.
+$L = 'ADV-HAD-02';
+[$quiz, $qs, $p] = academyParseQuiz($doc([
+    "{$L}-QUIZ | v0.1 | 1 questions", 'النجاح 1/1 بعد الاعتماد.',
+    'Q01 OBJ1 understanding E01: من المتكلم؟ / Who speaks?', 'a الشيخ / teacher', 'b الطالب / student', 'Key a. صواب: هو. خطأ: راجع. Correct: it is.',
+    'المفتاح a.',
+]), $L);
+axg($p === [] && array_column($qs[0]['options'], 'id') === ['a', 'b'] && $qs[0]['options'][0]['text'] === ['ar' => 'الشيخ', 'en' => 'teacher'], 'plain lettered lines: ' . json_encode($p, JSON_UNESCAPED_UNICODE));
+$L = 'ADV-ETH-02';
+[$quiz, $qs, $p] = academyParseQuiz($doc([
+    "{$L}-QUIZ | v0.1 | 10 أسئلة", 'اختيار واحد؛ النجاح 1/1.',
+    "{$L}-Q01 | OBJ1 | فهم Understanding | E01,E02 | skill: comparison | tags X,Y | single\\_choice", 'ما المعنى؟ / What is meant?',
+    "{$L}-Q01-A: الأول / the first", "{$L}-Q01-B: الثاني / the second",
+    "Answer: {$L}-Q01-B | alternatives: none", 'Correct feedback: نعم. / Yes.', 'Incorrect feedback: لا. / No.', 'review\\_status: draft',
+    'Blueprint: 1 فهم. المفتاح: 01=B',
+]), $L);
+axg($p === [] && $qs[0]['answer'] === 'B' && $qs[0]['prompt']['en'] === 'What is meant?' && $qs[0]['feedback'] === ['correct' => ['ar' => 'نعم.', 'en' => 'Yes.'], 'incorrect' => ['ar' => 'لا.', 'en' => 'No.']], 'question-id options and Answer: ' . json_encode([$p, $qs[0]], JSON_UNESCAPED_UNICODE));
+axg($qs[0]['evidence'] === ["{$L}-E01", "{$L}-E02"] && $qs[0]['skill'] === ['ar' => 'فهم', 'en' => 'Understanding'], 'pipe metadata with descriptive fields');
+$L = 'ADV-QUR-02';
+[$quiz, $qs, $p] = academyParseQuiz($doc([
+    "{$L}-QUIZ | draft v0.1 | 1 questions, 1 point each, pass 1/1 proposed.",
+    "{$L}-Q01 | OBJ1 | فهم | Understanding", 'ما الموضوع؟', 'What is the subject?',
+    'a: الأول | the first', 'b: الثاني | the second', 'Answer key: a',
+    'Correct: لأنه كذا. | Because so.', 'Incorrect: راجع. | Review.', 'Evidence: E01/E02',
+]), $L);
+axg($p === [] && $qs[0]['prompt'] === ['ar' => 'ما الموضوع؟', 'en' => 'What is the subject?'] && $qs[0]['skill'] === ['ar' => 'فهم', 'en' => 'Understanding'], 'two-line prompt: ' . json_encode([$p, $qs[0]], JSON_UNESCAPED_UNICODE));
+axg($qs[0]['evidence'] === ["{$L}-E01", "{$L}-E02"] && $qs[0]['feedback']['incorrect'] === ['ar' => 'راجع.', 'en' => 'Review.'], 'Evidence: line is evidence, not feedback');
+$valid($qs);
+[, , $p] = axGenericQuiz($doc(['USL quiz | 1 questions single choice | 1/1 proposed mastery.', 'Q01 O1: س؟ / Q? a أ / a; b ب / b. Key b.']), 'ADV-USL-02');
+axg($p === [], 'mastery pass mark ' . json_encode($p));
+
+// 11. Cards: back label only; `front؟ / front? back / back` with or without a dash; a note after the last card.
+$L = 'ADV-HAD-02';
+[$cards, $p] = academyParseFlashcards($doc(['R01 OBJ1 E01: ما السماع؟ / Hearing? خلف: الشيخ يحدث. / Teacher speaks.', 'جدولة 1 و3 أيام.']), $L);
+axg($p === [] && $cards[0]['front'] === ['ar' => 'ما السماع؟', 'en' => 'Hearing?'] && $cards[0]['back'] === ['ar' => 'الشيخ يحدث.', 'en' => 'Teacher speaks'], 'back label only ' . json_encode([$p, $cards], JSON_UNESCAPED_UNICODE));
+$L = 'ADV-ETH-02';
+[$cards, $p] = academyParseFlashcards($doc([
+    'R01 | OBJ1 | E01,E02 | مفهوم | ما الإخلاص؟ / What is it? — توجيه القصد. / Directing intent.',
+    'R02 E01: ما القسمة؟ / Model share? 50÷10=5 U.', 'R03 OBJ1: الحكم؟ / Ruling? ليس كذلك / not so.', 'معرف كامل ADV-ETH-02-Rxx؛ draft.',
+]), $L);
+axg($p === [] && count($cards) === 3 && $cards[0]['back'] === ['ar' => 'توجيه القصد.', 'en' => 'Directing intent'] && $cards[0]['kind'] === ['ar' => 'مفهوم', 'en' => ''], 'question-answer cards ' . json_encode([$p, $cards], JSON_UNESCAPED_UNICODE));
+axg($cards[1]['back'] === ['ar' => '50÷10=5 U', 'en' => '50÷10=5 U'] && $cards[2]['back'] === ['ar' => 'ليس كذلك', 'en' => 'not so'], 'a formula back reads the same in both languages; a closing note is not a card');
+
 echo "Academy generic extract tests passed\n";

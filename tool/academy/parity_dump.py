@@ -415,6 +415,40 @@ def cases():
     add("Quran compact quiz", "quiz", "INT-QUR-01", t.quran_compact_quiz_doc())
     add("Quran compact quiz inconsistent key", "quiz", "INT-QUR-01", t.quran_compact_quiz_doc(True))
     add("Quran compact quiz reversed evidence range", "quiz", "INT-QUR-01", t.quran_compact_quiz_doc(False, True))
+    add("generic semicolon and bare-number options", "quiz", "ADV-ZAK-08", doc(
+        (N, "ADV-ZAK-08-QUIZ — 3 أسئلة، نجاح 2/3؛ خيارات A/B/C."),
+        (N, "Q01 OBJ1 E03 — هل الأول هو الثاني؟ / Is the first the second? A لا no؛ B نعم yes؛ C أحيانًا sometimes. Key A. صواب: مختلفان / distinct. خطأ: راجع / revisit."),
+        (N, "Q02 OBJ3 C06 — 60−10؟ / Model base? A 60 B 50 C 70. Key B. صواب: حسم / deduction."),
+        (N, "Q03 OBJ2 understanding E01: ما العلامة؟ / Which sign? a الأولى / first; b الثانية / second; c الثالثة / third. Key a. صحيح: هي. Correct: it is. خطأ: راجع. Incorrect: review.")))
+    add("generic bare key letter", "quiz", "ADV-FST-01", doc(
+        (N, "Quiz 2 objective questions Q01–Q02; 1 point each; pass proposed 2/2 after approval."),
+        (N, "Q01 O1 E01: ما الحالة؟ / What is the case? a إكمال / completion؛ b 31؛ c زيادة / addition. a؛ في النص."),
+        (N, "Q02 O2 E02: هل يكفي؟ / Is it enough? a نعم؛ b لا؛ c لا أعلم. b.")))
+    add("generic bare letter that is not an option", "quiz", "ADV-FST-01", doc((N, "pass 1/1"), (N, "Q01 O1: س؟ / Q? a أ / a؛ b ب / b. d؛ شرح.")))
+    add("generic plain lettered lines", "quiz", "ADV-HAD-02", doc(
+        (N, "ADV-HAD-02-QUIZ | v0.1 | 1 questions"), (N, "النجاح 1/1 بعد الاعتماد."),
+        (N, "Q01 OBJ1 understanding E01: من المتكلم؟ / Who speaks?"), (N, "a الشيخ / teacher"), (N, "b الطالب / student"),
+        (N, "Key a. صواب: هو. خطأ: راجع. Correct: it is."), (N, "المفتاح a.")))
+    add("generic question-id options and Answer", "quiz", "ADV-ETH-02", doc(
+        (N, "ADV-ETH-02-QUIZ | v0.1 | 10 أسئلة"), (N, "اختيار واحد؛ النجاح 1/1."),
+        (N, "ADV-ETH-02-Q01 | OBJ1 | فهم Understanding | E01,E02 | skill: comparison | tags X,Y | single\\_choice"), (N, "ما المعنى؟ / What is meant?"),
+        (N, "ADV-ETH-02-Q01-A: الأول / the first"), (N, "ADV-ETH-02-Q01-B: الثاني / the second"),
+        (N, "Answer: ADV-ETH-02-Q01-B | alternatives: none"), (N, "Correct feedback: نعم. / Yes."), (N, "Incorrect feedback: لا. / No."),
+        (N, "review\\_status: draft"), (N, "Blueprint: 1 فهم. المفتاح: 01=B")))
+    add("generic Answer key with Evidence line", "quiz", "ADV-QUR-02", doc(
+        (N, "ADV-QUR-02-QUIZ | draft v0.1 | 1 questions, 1 point each, pass 1/1 proposed."),
+        (N, "ADV-QUR-02-Q01 | OBJ1 | فهم | Understanding"), (N, "ما الموضوع؟"), (N, "What is the subject?"),
+        (N, "a: الأول | the first"), (N, "b: الثاني | the second"), (N, "Answer key: a"),
+        (N, "Correct: لأنه كذا. | Because so."), (N, "Incorrect: راجع. | Review."), (N, "Evidence: E01/E02")))
+    add("generic mastery pass mark", "quiz", "ADV-USL-02", doc((N, "USL quiz | 1 questions single choice | 1/1 proposed mastery."), (N, "Q01 O1: س؟ / Q? a أ / a; b ب / b. Key b.")))
+    add("generic back label only", "cards", "ADV-HAD-02", doc((N, "R01 OBJ1 E01: ما السماع؟ / Hearing? خلف: الشيخ يحدث. / Teacher speaks."), (N, "جدولة 1 و3 أيام.")))
+    add("generic question-answer cards", "cards", "ADV-ETH-02", doc(
+        (N, "R01 | OBJ1 | E01,E02 | مفهوم | ما الإخلاص؟ / What is it? — توجيه القصد. / Directing intent."),
+        (N, "R02 E01: ما القسمة؟ / Model share? 50÷10=5 U."), (N, "R03 OBJ1: الحكم؟ / Ruling? ليس كذلك / not so."), (N, "معرف كامل ADV-ETH-02-Rxx؛ draft.")))
+    add("evidence with source codes after the id", "evidence", "ADV-HAD-02", doc(
+        (N, "ملف الأدلة | Evidence & Sources"), (N, "ADV-HAD-02 | v0.1"), (N, "I01: سؤال؟"), (N, "S01: مصدر أول https://example.org/a"),
+        (N, "E01/S01 — نص الدليل الأول. EN: first."), (N, "E02/S01/S02 — نص الثاني."), (N, "O01: ملاحظة E01."), (N, "حالات C01: حالة.")))
+    add("source-prefixed evidence with a status note", "evidence", "ADV-PUR-02", doc((N, "E11/SRC07 (معلق): نص."), (N, "E05 SRC-Q831–3/T831–3 — نص آخر.")))
     return out
 
 

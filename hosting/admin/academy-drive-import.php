@@ -112,21 +112,38 @@ function academyLatestRevisionActor(PDO $db, string $kind, string $id): ?string
  * academy_drive_extract so both report the same thing. Each component is ok, incomplete (with its problems) or
  * missing; the lesson is importable only when every required component is ok and every cited evidence id exists.
  */
-/** Split the explicitly combined assessment document without inventing sections or IDs. */
+/**
+ * Split the combined assessment document ("Activity, Quiz & Flashcards") without inventing sections or ids. The quiz
+ * starts at its header (`QUIZ | <lesson>-QUIZ`, `<lesson>-QUIZ —`, `Quiz …`) or, with no header, at its first
+ * question; the cards start at their header (`FLASHCARDS |`, `Flashcards |`, `بطاقات المراجعة`) or at the first card.
+ * Sections only move forward. A later revision appended at the end (`Q09` after the cards, `A01-9` after them) goes
+ * back to the section its id belongs to; a line without an id stays with the line before it. Null when the
+ * document has no quiz or no cards.
+ */
 function academyDriveSplitAssessment(array $lines, string $lessonId): ?array
 {
     $L = preg_quote($lessonId, '/');
     $parts = ['activity' => [], 'quiz' => [], 'flashcards' => []];
+    $order = ['activity' => 0, 'quiz' => 1, 'flashcards' => 2];
     $part = 'activity';
-    $seen = [];
+    $seen = ['activity' => true];
     foreach ($lines as [$style, $text]) {
-        $t = trim($text);
-        if (preg_match("/^(?:QUIZ\\s*\\|\\s*{$L}-QUIZ\\b|{$L}-QUIZ\\s*\\|)/iu", $t) === 1) {
-            if ($part !== 'activity') return null;
-            $part = 'quiz'; $seen[$part] = true;
-        } elseif (preg_match('/^FLASHCARDS\s*\|/iu', $t) === 1) {
-            if ($part !== 'quiz') return null;
-            $part = 'flashcards'; $seen[$part] = true;
+        $t = trim(str_replace('\\_', '_', $text));
+        $to = null;
+        if (preg_match("/^(?:QUIZ\\s*\\|\\s*{$L}-QUIZ\\b|{$L}-QUIZ\\b|Quiz\\b)/iu", $t) === 1) $to = 'quiz';
+        elseif (preg_match('/^(?:FLASHCARDS|Flashcards|بطاقات المراجعة)\b/u', $t) === 1) $to = 'flashcards';
+        elseif (!isset($seen['quiz']) && preg_match("/^(?:{$L}-)?Q01(?![0-9])/u", $t) === 1) $to = 'quiz';
+        elseif (isset($seen['quiz']) && !isset($seen['flashcards']) && preg_match("/^(?:{$L}-)?R01(?![0-9])/u", $t) === 1) $to = 'flashcards';
+        if ($to !== null && !isset($seen[$to])) {
+            if ($order[$to] < $order[$part]) return null;
+            $part = $to;
+            $seen[$to] = true;
+        } elseif ($to !== null && $to !== $part) {
+            return null; // a second header for a section already passed is not an appended revision
+        } elseif (isset($seen['flashcards'])) {
+            if (preg_match("/^(?:{$L}-)?Q\\d{2}(?![0-9])/u", $t) === 1) $part = 'quiz';
+            elseif (preg_match("/^(?:{$L}-)?R\\d{2}(?![0-9])/u", $t) === 1) $part = 'flashcards';
+            elseif (preg_match("/^(?:{$L}-)?A\\d{2}(?:-\\d+)?(?![0-9])/u", $t) === 1) $part = 'activity';
         }
         $parts[$part][] = [$style, $text];
     }

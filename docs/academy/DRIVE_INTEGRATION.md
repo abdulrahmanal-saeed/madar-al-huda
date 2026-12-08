@@ -60,3 +60,15 @@ generic block readers in `academy-extract-generic.php` (and `extract_docs.py`) r
 at its id and holds metadata, a bilingual prompt, lettered options, one key and labelled feedback, in any order of lines.
 Their result is used only when it has no problem at all; otherwise the layout reader's problems are reported. A summary key
 (`Full key a,b,c`, `المفتاح A,B,C`) must agree with the questions. Nothing missing is filled in.
+
+Batch 7 layouts (ADV and the INT remainder), read the same way, nothing filled in:
+- options on one line split by `؛` or `;` (the run after the prompt's `?`/`؟`/`:` first), bare values (`A 60 B 50 C 70`),
+  plain `a text` lines, and `ADV-…-Q01-A:` lines;
+- keys as `Answer: …-Q01-B`, `Answer key: a`, or a bare letter after the options (`… c زيادة. a؛ …`), accepted only when
+  that letter is one of the question's options;
+- metadata `OBJ1 | understanding E01:`, `skill:`/`tags:` fields, case references (`C06`) skipped, `Evidence: E01/E02`
+  lines, and a two-line prompt (Arabic line, then English line); pass marks written as `proposed mastery`;
+- cards with only a back label (`خلف: …`) or as a question with its answer after it (`ما …؟ / What …? — …`);
+- the combined «Activity, Quiz & Flashcards» file with no quiz header (the quiz starts at `Q01`, the cards at `R01`) and
+  with a revision appended after the cards (lines go back to their section by id);
+- evidence written `E01/S01 — …` (the source codes are the label) and `E11/SRC07 (معلق): …`.
