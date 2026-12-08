@@ -356,9 +356,54 @@ function axFlashcardsCombinedBack(array $lines, string $lessonId): ?array
     return [$out, $problems];
 }
 
+/** Single-paragraph bilingual retrieval cards; require explicit delimiters and evidence. */
+function axFlashcardsOneParagraph(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $pipe = "/^(?:(R\\d{2})\\s+)?({$L}-R\\d{2})\\s*\\|\\s*(O\\d+(?:\\/O\\d+)*)\\s*\\|\\s*(?:(?!E\\d{2})([^|]+?)\\s*\\|\\s*)?(E\\d{2}(?:[\\/،,]E\\d{2})*)\\s*\\|\\s*(.+)$/u";
+    $label = '/^(R\d{2})\s+(O\d+(?:\/O\d+)*)\s+([^:]+):\s*(.+?)\s+ظهر\s*\/\s*Back:\s*(.+?)\s+(E\d{2}(?:[\/،,]E\d{2})*)(.*)$/u';
+    $out = $problems = $seen = [];
+    $detected = false;
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        $card = null; $front = $back = null; $refs = '';
+        if (preg_match($pipe, $t, $m)) {
+            if (substr_count($m[6], ' / ') < 2) continue;
+            $detected = true;
+            $id = $m[2];
+            if ($m[1] !== '' && !str_ends_with($id, '-' . $m[1])) $problems[] = "{$id}: mismatched short id";
+            $card = ['id' => $id, 'objective' => $m[3], 'sourceText' => [$t]];
+            if ($m[4] !== '') $card['kind'] = ['ar' => axStrip($m[4]), 'en' => ''];
+            $refs = $m[5];
+            if (preg_match('/^(.+?) \/ (.+?\?)\s+([\x{0600}-\x{06FF}].+?) \/ (.+)$/u', $m[6], $s)
+                && substr_count($m[6], ' / ') === 2) {
+                $front = ['ar' => axStrip($s[1]), 'en' => axStrip($s[2])];
+                $back = ['ar' => axStrip($s[3]), 'en' => axStrip($s[4])];
+            }
+        } elseif (preg_match($label, $t, $m)) {
+            $detected = true;
+            $id = "{$lessonId}-{$m[1]}";
+            $card = ['id' => $id, 'objective' => $m[2], 'kind' => axLocal($m[3]), 'sourceText' => [$t], 'locator' => axStrip($m[6] . $m[7])];
+            $front = axSlashPair($m[4]); $back = axSlashPair($m[5]); $refs = $m[6];
+        }
+        if ($card === null) continue;
+        if (isset($seen[$id])) $problems[] = "{$id}: duplicate card id";
+        $seen[$id] = true;
+        if ($front === null || $back === null || in_array('', $front, true) || in_array('', $back, true)) {
+            $problems[] = "{$id}: ambiguous inline card boundaries";
+            continue;
+        }
+        preg_match_all('/\bE\d{2}\b/u', $refs, $e);
+        $card['front'] = $front; $card['back'] = $back;
+        $card['evidence'] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $e[0])));
+        $out[] = $card;
+    }
+    return $detected ? [$out, $problems] : null;
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
-    $labelled = axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
+    $labelled = axFlashcardsOneParagraph($lines, $lessonId) ?? axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
@@ -2326,8 +2371,47 @@ function axAssignedEvidence(array $lines, string $lessonId): ?array
     return [['entries' => $entries, 'register' => [], 'studies' => [], 'crossReferences' => [], 'notes' => $notes], [], $problems];
 }
 
+/** One-paragraph evidence: explicit E## and source code before colon/dash.
+ * Preserve original source text and supplementary notes; never infer a missing ID. */
+function axSourcePrefixedEvidence(array $lines, string $lessonId): ?array
+{
+    $pattern = '/^(E\d{2})(?:\s*\/\s*(SRC\d{2})\s*:|\s+(SRC-[A-Za-z0-9-]+(?:\/(?:SRC-)?[A-Za-z0-9-]+)*)\s+—)\s*(.*)$/u';
+    $detected = false;
+    foreach ($lines as [, $raw]) if (preg_match($pattern, axStrip($raw))) { $detected = true; break; }
+    if (!$detected) return null;
+    $entries = $notes = $problems = $seen = [];
+    foreach ($lines as [, $raw]) {
+        $t = axStrip($raw);
+        if ($t === '') continue;
+        if (!preg_match($pattern, $t, $m)) {
+            if (preg_match('/^E\d{2}(?:\s+SRC|\s*\/\s*SRC|\s*[:•|—])/u', $t)) $problems[] = 'unsupported evidence entry in source-prefixed register: ' . mb_substr($t, 0, 60);
+            $notes[] = $t;
+            continue;
+        }
+        $id = "{$lessonId}-{$m[1]}"; $code = $m[2] !== '' ? $m[2] : $m[3];
+        $body = axStrip($m[4]);
+        if (isset($seen[$id]) || $body === '') {
+            $problems[] = "{$id}: duplicate id or missing evidence text";
+            $notes[] = $t;
+            continue;
+        }
+        $seen[$id] = true;
+        // The entire original prefix is retained rather than synthesising a title from the quotation.
+        $label = axStrip(substr($t, 0, strlen($t) - strlen($m[4])));
+        preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9-]+|SRC\d{2})(?![A-Za-z0-9-])/u', $t, $codes);
+        $sourceCodes = array_values(array_unique(array_merge(explode('/', $code), $codes[0]))); sort($sourceCodes);
+        preg_match_all('/﴿[^﴾]*﴾|«[^»]*»/u', $body, $quotes);
+        $entries[] = ['id' => $id, 'title' => ['ar' => $code, 'en' => ''],
+            'parts' => [['label' => $label, 'text' => [$body]]],
+            'sourceCodes' => $sourceCodes, 'quotes' => $quotes[0], 'urls' => axUrls($body)];
+    }
+    return [['entries' => $entries, 'register' => [], 'studies' => [], 'crossReferences' => [], 'notes' => $notes], [], $problems];
+}
+
 function academyParseEvidence(array $lines, string $lessonId): array
 {
+    $prefixed = axSourcePrefixedEvidence($lines, $lessonId);
+    if ($prefixed !== null) return $prefixed;
     $assigned = axAssignedEvidence($lines, $lessonId);
     if ($assigned !== null) return $assigned;
     $L = axQ($lessonId);
