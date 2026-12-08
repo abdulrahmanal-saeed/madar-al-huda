@@ -40,6 +40,10 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("plain category activity", "activity", "INT-ETH-03", t.plain_category_activity_doc())
+    add("plain category activity conflicting keys", "activity", "INT-ETH-03", t.plain_category_activity_doc(wrong=True))
+    add("source prefixed evidence", "evidence", "INT-QUR-02", t.source_prefixed_evidence_doc())
+    add("source prefixed duplicate and empty", "evidence", "INT-QUR-02", t.source_prefixed_evidence_doc(invalid=True))
     add("assigned evidence ids", "evidence", "INT-SAL-08", doc(
         (N, "E01 = INT-SAL-08-E01 | دليل | SRC-X. نص المصدر."),
         (N, "https://example.org/source"), (N, "المقارنة الفقهية | Comparative framework"), (N, "ملاحظة.")))
@@ -54,6 +58,9 @@ def cases():
     add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
     add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
     add("quiz empty", "quiz", "FND-AQD-01", doc(("TITLE", "x"), (N, "nothing")))
+    add("cards paragraph pipe", "cards", "INT-ETH-01", t.one_paragraph_cards_doc())
+    add("cards paragraph labelled", "cards", "INT-ETH-01", t.one_paragraph_cards_doc(labelled=True))
+    add("cards paragraph ambiguous", "cards", "INT-ETH-01", t.one_paragraph_cards_doc(ambiguous=True))
     add("cards foundation", "cards", "FND-AQD-01", t.cards_doc(True))
     add("cards foundation plain", "cards", "FND-AQD-01", t.cards_doc(False))
     add("cards intermediate", "cards", "INT-AQD-01", doc(

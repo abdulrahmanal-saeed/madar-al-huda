@@ -1285,5 +1285,98 @@ class TaggedOptionQuizRegression(unittest.TestCase):
         self.assertIn("INT-ZAK-04-Q02: missing or invalid answer", x.parse_quiz(rows, "INT-ZAK-04")[2])
 
 
+def one_paragraph_cards_doc(labelled=False, ambiguous=False):
+    n, lid = "NORMAL_TEXT", "INT-ETH-01"
+    if labelled:
+        row = "R01 O1 فرق / distinction: سؤال؟ / Question? ظهر / Back: جواب. / Answer. E01/E02؛ S01."
+    elif ambiguous:
+        row = f"R01 {lid}-R01 | O1 | E01/E02 | سؤال؟ / Question without marker جواب. / Answer."
+    else:
+        row = f"R01 {lid}-R01 | O1 | E01/E02 | سؤال؟ / Question? جواب. / Answer."
+    return doc((n, lid + " | Cards"), (n, row), (n, "مراجعة 1 و3 و7 يومًا."))
+
+
+class OneParagraphCardsRegression(unittest.TestCase):
+    def test_explicit_and_unambiguous_card_boundaries(self):
+        for labelled in (False, True):
+            cards, problems = x.parse_flashcards(x.doc_lines(one_paragraph_cards_doc(labelled)), "INT-ETH-01")
+            self.assertEqual(problems, [])
+            self.assertEqual(cards[0]["id"], "INT-ETH-01-R01")
+            self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+            self.assertEqual(cards[0]["back"], {"ar": "جواب.", "en": "Answer."})
+            self.assertEqual(cards[0]["evidence"], ["INT-ETH-01-E01", "INT-ETH-01-E02"])
+        rows = [("NORMAL_TEXT", "INT-HAJ-07-R01 | O1 | مصطلح | E05 | سؤال؟ / Question? جواب. / Answer.")]
+        cards, problems = x.parse_flashcards(rows, "INT-HAJ-07")
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["id"], "INT-HAJ-07-R01")
+        self.assertEqual(cards[0]["kind"], {"ar": "مصطلح", "en": ""})
+
+    def test_ambiguous_boundary_is_refused(self):
+        cards, problems = x.parse_flashcards(x.doc_lines(one_paragraph_cards_doc(ambiguous=True)), "INT-ETH-01")
+        self.assertEqual(cards, [])
+        self.assertIn("INT-ETH-01-R01: ambiguous inline card boundaries", problems)
+
+
+def source_prefixed_evidence_doc(invalid=False):
+    n = "NORMAL_TEXT"
+    rows = [(n, "INT-QUR-02 | Evidence"), (n, "ملاحظة أولى."),
+            (n, "E01 SRC-TEST-A/SRC-TEST-B — مصدر. «نص تجريبي». / Test explanation. https://example.org/a"),
+            (n, "E02/SRC02: نص تجريبي. / Test evidence."),
+            (n, "S01: دراسة. / Study."), (n, "Mapping: E01/E02."),
+            (n, "تحديث التحقق: ملاحظة أصلية.")]
+    if invalid:
+        rows.extend([(n, "E02/SRC03: duplicate."), (n, "E03/SRC04:")])
+    return doc(*rows)
+
+
+class SourcePrefixedEvidenceRegression(unittest.TestCase):
+    def test_explicit_ids_and_source_text(self):
+        rows = x.doc_lines(source_prefixed_evidence_doc())
+        evidence, unparsed, problems = x.parse_evidence(rows, "INT-QUR-02")
+        self.assertEqual((unparsed, problems), ([], []))
+        a, b = evidence["entries"]
+        self.assertEqual([a["id"], b["id"]], ["INT-QUR-02-E01", "INT-QUR-02-E02"])
+        self.assertEqual(a["sourceCodes"], ["SRC-TEST-A", "SRC-TEST-B"])
+        self.assertEqual(a["quotes"], ["«نص تجريبي»"])
+        self.assertEqual(a["urls"], ["https://example.org/a"])
+        self.assertEqual(a["parts"][0]["label"], "E01 SRC-TEST-A/SRC-TEST-B —")
+        self.assertEqual(b["parts"][0]["text"], ["نص تجريبي. / Test evidence."])
+        self.assertIn("Mapping: E01/E02.", evidence["notes"])
+        self.assertIn("تحديث التحقق: ملاحظة أصلية.", evidence["notes"])
+
+    def test_duplicate_and_empty_entry_are_refused(self):
+        rows = x.doc_lines(source_prefixed_evidence_doc(invalid=True))
+        evidence, _, problems = x.parse_evidence(rows, "INT-QUR-02")
+        self.assertEqual(len(evidence["entries"]), 2)
+        self.assertIn("INT-QUR-02-E02: duplicate id or missing evidence text", problems)
+        self.assertIn("INT-QUR-02-E03: duplicate id or missing evidence text", problems)
+
+
+def plain_category_activity_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ETH-03-A01 | تصنيف أمثلة / Example classification | v0.1 | O1–O3"),
+               (n, "اختر الفئة. / Select the category."),
+               (n, "F01 فئة أولى / First category"), (n, "F02 فئة ثانية / Second category"),
+               (n, "I01 مثال أول. / First example. key F01 E01/E02. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "I02 مثال ثان. / Second example. key F02 E03–E05. صحيح: جواب. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "completion formative؛ keys F02/F02." if wrong else "completion formative؛ keys F01/F02. لا درجة."))
+
+
+class PlainCategoryActivityRegression(unittest.TestCase):
+    def test_explicit_category_and_key(self):
+        rows = x.doc_lines(plain_category_activity_doc())
+        a, un, pr = x.parse_activity(rows, "INT-ETH-03")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["type"], "classification")
+        self.assertEqual(a["key"], {"I01": ["F01"], "I02": ["F02"]})
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ETH-03-E03", "INT-ETH-03-E04", "INT-ETH-03-E05"])
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+        self.assertIn("لا درجة", a["completion"])
+
+    def test_aggregate_mismatch_refused(self):
+        rows = x.doc_lines(plain_category_activity_doc(wrong=True))
+        self.assertIn("aggregate activity key disagrees with item keys", x.parse_activity(rows, "INT-ETH-03")[2])
+
+
 if __name__ == "__main__":
     unittest.main()

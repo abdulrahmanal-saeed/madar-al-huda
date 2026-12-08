@@ -454,11 +454,64 @@ def _parse_flashcards_combined_back(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_one_paragraph(lines, lesson_id):
+    """Single-paragraph bilingual cards: only split explicit or unambiguous boundaries."""
+    L = re.escape(lesson_id)
+    pipe = re.compile(rf"^(?:(R\d{{2}})\s+)?({L}-R\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*(?:(?!E\d{{2}})([^|]+?)\s*\|\s*)?(E\d{{2}}(?:[/،,]E\d{{2}})*)\s*\|\s*(.+)$")
+    label = re.compile(r"^(R\d{2})\s+(O\d+(?:/O\d+)*)\s+([^:]+):\s*(.+?)\s+ظهر\s*/\s*Back:\s*(.+?)\s+(E\d{2}(?:[/،,]E\d{2})*)(.*)$")
+
+    def pair(s):
+        parts = [p.strip() for p in s.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    out, problems, seen = [], [], set()
+    detected = False
+    for _, raw in lines:
+        t = raw.strip().strip("\ufeff").strip()
+        m, lab = pipe.match(t), label.match(t)
+        front = back = None
+        if m:
+            if m[6].count(" / ") < 2:
+                continue
+            detected = True
+            ident = m[2]
+            if m[1] and not ident.endswith("-" + m[1]):
+                problems.append(f"{ident}: mismatched short id")
+            card = {"id": ident, "objective": m[3], "sourceText": [t]}
+            if m[4]:
+                card["kind"] = {"ar": m[4].strip(), "en": ""}
+            refs = m[5]
+            s = re.match(r"^(.+?) / (.+?\?)\s+([\u0600-\u06ff].+?) / (.+)$", m[6])
+            if s and m[6].count(" / ") == 2:
+                front = {"ar": s[1].strip(), "en": s[2].strip()}
+                back = {"ar": s[3].strip(), "en": s[4].strip()}
+        elif lab:
+            detected = True
+            ident = f"{lesson_id}-{lab[1]}"
+            card = {"id": ident, "objective": lab[2], "kind": _local_text(lab[3]), "sourceText": [t],
+                    "locator": (lab[6] + lab[7]).strip()}
+            front, back, refs = pair(lab[4]), pair(lab[5]), lab[6]
+        else:
+            continue
+        if ident in seen:
+            problems.append(f"{ident}: duplicate card id")
+        seen.add(ident)
+        if not front or not back or not all(front.values()) or not all(back.values()):
+            problems.append(f"{ident}: ambiguous inline card boundaries")
+            continue
+        card["front"], card["back"] = front, back
+        card["evidence"] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", refs)))
+        out.append(card)
+    return (out, problems) if detected else None
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    labelled = _parse_flashcards_combined_back(lines, lesson_id)
+    labelled = _parse_flashcards_one_paragraph(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_combined_back(lines, lesson_id)
     if labelled is None:
         labelled = _parse_flashcards_language_labels(lines, lesson_id)
     if labelled is None:
@@ -2377,10 +2430,99 @@ def _parse_compact_fasting_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_plain_category_activity(lines, lesson_id):
+    """Plain paragraph classification, with explicit per-item and aggregate keys."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.*?)\s*\|\s*v[\d.]+\s*\|.*$", source[0])
+    if not h or "تصنيف" not in h[2] or "classification" not in h[2]:
+        return None
+    if not any(re.match(r"^F\d{2}\s+.+ / .+$", t) for t in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    title = pair(h[2])
+    if title is None:
+        return None
+    act = {"id": h[1], "lessonId": lesson_id, "type": "classification", "title": title}
+    cats, items, key, feedback, ev = {}, {}, {}, {}, {}
+    problems, unparsed, pre, footer = [], [], [], []
+    summary = None
+    for t in source[1:]:
+        m = re.match(r"^(F\d{2})\s+(.+)$", t)
+        if m:
+            if items:
+                problems.append("category after item")
+            bi = pair(m[2])
+            if bi is None or m[1] in cats:
+                problems.append("invalid or duplicate category " + m[1])
+            else:
+                cats[m[1]] = bi
+            continue
+        m = re.match(r"^(I\d{2})\s+(.+?)\s+key\s+(F\d{2})\s+(E\d{2}(?:\s*[/,،–-]\s*E\d{2})*)\.\s*(?:صحيح|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)$", t)
+        if m:
+            ident = m[1]
+            if ident in items or summary is not None:
+                problems.append("duplicate or late item " + ident)
+            bi = pair(m[2])
+            if bi is None:
+                problems.append("invalid bilingual item " + ident)
+                unparsed.append(t)
+                continue
+            items[ident], key[ident] = bi, [m[3]]
+            if m[3] not in cats:
+                problems.append(f"unknown category {m[3]} for {ident}")
+            refs = []
+            for a, b in re.findall(r"E(\d{2})(?:\s*[–-]\s*E(\d{2}))?", m[4]):
+                start, end = int(a), int(b or a)
+                if start > end:
+                    problems.append("invalid evidence range for " + ident)
+                refs.extend(f"{lesson_id}-E{n:02d}" for n in range(start, end + 1))
+            ev[ident] = list(dict.fromkeys(refs))
+            feedback[ident] = {"correct": {"ar": m[5].strip(), "en": m[6].strip()},
+                               "incorrect": {"ar": m[7].strip(), "en": m[8].strip()}}
+            continue
+        m = re.match(r"^completion formative[؛;]\s*keys\s+(F\d{2}(?:/F\d{2})*)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate activity key")
+            summary = m[1].split("/")
+            footer.append(t)
+            continue
+        if re.match(r"^[IF]\d{2}\b", t):
+            problems.append("unread classification row: " + t[:60])
+            unparsed.append(t)
+            continue
+        if not items:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if len(cats) < 2 or not items or not pre:
+        problems.append("incomplete classification activity")
+    if summary != [v[0] for v in key.values()]:
+        problems.append("aggregate activity key disagrees with item keys")
+    act["items"] = [{"id": k, "text": v} for k, v in items.items()]
+    act["categories"] = [{"id": k, "text": v} for k, v in cats.items()]
+    instructions = "\n".join(pre)
+    act["instructions"] = {"ar": instructions, "en": instructions}
+    act["key"], act["feedback"], act["itemEvidence"] = key, feedback, ev
+    act["sourceText"] = source
+    if footer:
+        act["completion"] = "\n".join(footer)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    plain_category = _parse_plain_category_activity(lines, lesson_id)
+    if plain_category is not None:
+        return plain_category
     audio = _parse_audio_text_matching(lines, lesson_id)
     if audio is not None:
         return audio
@@ -2713,10 +2855,43 @@ def _parse_assigned_evidence(lines, lesson_id):
     return {"entries": entries, "register": [], "studies": [], "crossReferences": [], "notes": notes}, [], problems
 
 
+def _parse_source_prefixed_evidence(lines, lesson_id):
+    """Explicit short evidence ID and source code; preserve text and notes verbatim."""
+    pattern = re.compile(r"^(E\d{2})(?:\s*/\s*(SRC\d{2})\s*:|\s+(SRC-[A-Za-z0-9-]+(?:/(?:SRC-)?[A-Za-z0-9-]+)*)\s+—)\s*(.*)$")
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines]
+    if not any(pattern.match(t) for t in source):
+        return None
+    entries, notes, problems, seen = [], [], [], set()
+    for t in source:
+        if not t:
+            continue
+        m = pattern.match(t)
+        if not m:
+            if re.match(r"^E\d{2}(?:\s+SRC|\s*/\s*SRC|\s*[:•|—])", t):
+                problems.append("unsupported evidence entry in source-prefixed register: " + t[:60])
+            notes.append(t)
+            continue
+        ident, code, body = f"{lesson_id}-{m[1]}", m[2] or m[3], m[4].strip()
+        if ident in seen or not body:
+            problems.append(f"{ident}: duplicate id or missing evidence text")
+            notes.append(t)
+            continue
+        seen.add(ident)
+        label = t[:m.start(4)].strip()
+        codes = sorted(set(code.split("/") + re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9-]+|SRC\d{2})(?![A-Za-z0-9-])", t)))
+        entries.append({"id": ident, "title": {"ar": code, "en": ""},
+                        "parts": [{"label": label, "text": [body]}], "sourceCodes": codes,
+                        "quotes": re.findall(r"﴿[^﴾]*﴾|«[^»]*»", body), "urls": _urls(body)})
+    return {"entries": entries, "register": [], "studies": [], "crossReferences": [], "notes": notes}, [], problems
+
+
 def parse_evidence(lines, lesson_id):
     """(evidence, unparsed, problems). `evidence` holds entries (E##), the source register, guided readings /
     cases / attributions, cross-reference lines and notes, all verbatim. Three real layouts are handled
     (heading entries, `E01 • …` paragraphs, `SRC-x — …` register). Quoted source text is never altered."""
+    prefixed = _parse_source_prefixed_evidence(lines, lesson_id)
+    if prefixed is not None:
+        return prefixed
     assigned = _parse_assigned_evidence(lines, lesson_id)
     if assigned is not None:
         return assigned
