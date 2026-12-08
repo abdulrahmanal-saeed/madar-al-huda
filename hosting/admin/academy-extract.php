@@ -965,7 +965,7 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
 {
     $L = axQ($lessonId);
     $head = "/^({$L}-Q\\d{2})\\s*\\|\\s*(O(?:BJ)?\\d+(?:\\/O(?:BJ)?\\d+)*)\\s*\\|\\s*(.+)$/u";
-    $headerEvidence = "/^(?:(Q\\d{2})\\s*(?:\\|\\s*|\\s+))?({$L}-Q\\d{2})\\s*\\|\\s*(O\\d+(?:\\/O\\d+)*)\\s*\\|\\s*([^|]+?)\\s*\\|\\s*(E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?(?:\\s*\\/\\s*E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?)*)$/u";
+    $headerEvidence = "/^(?:(Q\\d{2})\\s*(?:\\|\\s*|\\s+))?({$L}-Q\\d{2})\\s*\\|\\s*(O\\d+(?:\\/O\\d+)*)\\s*\\|\\s*([^|]+?)\\s*\\|\\s*(E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?(?:\\s*\\/\\s*E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?)*)(?:\\s*\\|\\s*tag:\\s*([A-Za-z0-9_-]+))?$/u";
     $tagged = $numbered = $headerMode = false;
     $source = [];
     foreach ($lines as [, $raw]) {
@@ -975,7 +975,7 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
         if ($t !== '') $source[] = $t;
         if (preg_match('/^O\d{2}\s+.+ \/ .+$/u', $t)) $numbered = true;
     }
-    $headerMode = !$tagged && $headerMode && (bool)array_filter($source, static fn(string $t): bool => preg_match('/^key\s+O\d{2}\.\s*(?:الصحيح|صحيح):.+\s+Incorrect:/u', $t) === 1);
+    $headerMode = $headerMode && (bool)array_filter($source, static fn(string $t): bool => preg_match('/^key\s+O\d{2}\.\s*(?:الصحيح|صحيح):.+\s+Incorrect:/u', $t) === 1);
     if ((!$tagged && !$headerMode) || !$numbered) return null;
     $questions = $problems = [];
     $pass = $total = $summary = null;
@@ -1004,6 +1004,7 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
             }
             $questions[] = ['id' => $m[2], 'objective' => $m[3], 'options' => [], 'feedback' => [],
                 'evidence' => array_values(array_unique($ev)), 'sourceCodes' => [], 'layout' => 'words', 'type' => 'multiple_choice', 'skill' => axLocal($m[4])];
+            if (($m[6] ?? '') !== '') $questions[count($questions) - 1]['tag'] = $m[6];
             $i++; continue;
         }
         if (!$headerMode && preg_match($head, $t, $m)) {
