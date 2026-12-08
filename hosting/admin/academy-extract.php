@@ -513,6 +513,22 @@ function axFlashcardsLabeled(array $lines, string $lessonId): array
             $ci = -1;
             continue;
         }
+        // Explicit locale labels take precedence over script heuristics (e.g. 1/40 = 2.5%).
+        if (preg_match('/^(وجه|أمام|ظهر|خلف)\s*:\s*(.*?)\s+\/\s+(Front|Back)\s*:\s*(.+)$/u', $text, $m)) {
+            $side = in_array($m[1], ['وجه', 'أمام'], true) ? 'front' : 'back';
+            if (($side === 'front') !== ($m[3] === 'Front')) { $problems[] = "{$cards[$ci]['id']}: conflicting side labels"; continue; }
+            if (isset($cards[$ci]['side'][$side])) $problems[] = "{$cards[$ci]['id']}: duplicate {$side}";
+            $en = axStrip($m[4]);
+            if ($side === 'back' && preg_match('/\s+(E\d{2}(?:\s*[\/،,]\s*E\d{2})*)(?=\s|[؛;,.]|$)(.*)$/u', $en, $loc, PREG_OFFSET_CAPTURE)) {
+                preg_match_all('/E\d{2}/u', $loc[1][0], $refs);
+                $cards[$ci]['evidence'] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", $refs[0])));
+                $cards[$ci]['locator'] = axStrip(substr($en, $loc[0][1]));
+                $en = axStrip(substr($en, 0, $loc[0][1]));
+            }
+            $cards[$ci]['side'][$side] = ['ar' => axStrip($m[2]), 'en' => $en];
+            $cards[$ci]['last'] = $side;
+            continue;
+        }
         $m = axM('/^(وجه|أمام|Front|ظهر|خلف|Back)\s*:\s*(.*)$/', $text);
         if ($m !== null) {
             $side = in_array($m[1], ['وجه', 'أمام', 'Front'], true) ? 'front' : 'back';
@@ -554,6 +570,7 @@ function axFlashcardsLabeled(array $lines, string $lessonId): array
         if ($bad) continue;
         $body = ['id' => $c['id'], 'objective' => $c['objective'], 'front' => $c['side']['front'], 'back' => $c['side']['back'], 'kind' => $c['kind']];
         if ($c['evidence'] !== []) $body['evidence'] = $c['evidence'];
+        if (isset($c['locator'])) $body['locator'] = $c['locator'];
         $out[] = $body;
     }
     return [$out, array_merge($problems, axDuplicates(array_column($cards, 'id'), 'card id appears more than once'))];
