@@ -402,6 +402,12 @@ aex($ife === [], 'dash-option form ' . json_encode($ife, JSON_UNESCAPED_UNICODE)
 aex($iff['keys']["{$I}-Q001"]['answer'] === 'b' && $iff['keys']["{$I}-Q001"]['answerIds'] === ['b' => 'O02'] && $iff['keys']["{$I}-Q001"]['incorrect'] === ['ar' => 'راجع.', 'en' => 'Review.'], 'display letter, stable id and feedback');
 aex($iff['questions'][0]['options'][0]['text'] === ['ar' => 'أول', 'en' => 'First'] && $iff['questions'][1]['lessonId'] === 'INT-PUR-02', 'Arabic letters read as display positions');
 aex(academyParseExamForm($I, $if(true), $if(false), $ik('20'))[0] === null, 'English answer text that names another option refused');
+// An unlabelled paragraph after a text field (a quoted wording under the evidence label) continues that field;
+// after the answer or an identity line it is still reported as not placed.
+[$ck, , $cp] = academyParseExamKeyLines([[$n, "{$I}-Q001"], [$n, 'Correct Answer: A'], [$n, 'الدليل: E01 — مثال.'], [$n, '«نص مقتبس تجريبي.»'],
+    [$n, "{$I}-Q002"], [$n, 'Correct Answer: B'], [$n, 'سطر بلا تسمية']], $I);
+aex($ck["{$I}-Q001"]['evidence'] === "E01 — مثال.\n«نص مقتبس تجريبي.»" && $ck["{$I}-Q001"]['answer'] === 'a', 'evidence continues onto its next paragraph');
+aex(count($cp) === 1 && str_contains($cp[0], "{$I}-Q002: line not placed"), 'a line after the answer is still reported ' . json_encode($cp, JSON_UNESCAPED_UNICODE));
 // A form with an item held for review is neither served nor scored.
 $heldQ = [['id' => "{$E}-Q001", 'held' => true, 'prompt' => ['ar' => 'س', 'en' => 'Q'], 'options' => [['id' => 'a', 'text' => ['ar' => 'أ', 'en' => 'A']]]]];
 $db->prepare('INSERT INTO academy_exam_forms(exam_id, revision, content_sha256, question_count, pass_mark, pass_total, questions, keys, sources, actor, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')

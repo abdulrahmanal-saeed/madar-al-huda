@@ -127,11 +127,16 @@ function academyParseExamKeyLines(array $lines, string $examId): array
     $facts = [];
     $problems = [];
     $cur = null;
+    // The text field the previous line opened: an unlabelled line after it continues it (a quoted wording under
+    // `الدليل:` on its own paragraph). Answer and identity fields never continue.
+    $last = null;
+    $continues = ['evidence', 'explanationAr', 'explanationEn', 'incorrectAr', 'incorrectEn', 'context'];
     foreach ($lines as [$style, $text]) {
         $text = str_replace('\\_', '_', axStrip($text));
         if ($text === '') continue;
         if (($m = axM('/^(?:#+\s*)?(' . preg_quote($examId, '/') . '-Q\d{2,3})(?:\s*\|\s*(.+))?\s*$/u', $text)) !== null) {
             $cur = $m[1];
+            $last = null;
             if (isset($keys[$cur])) $problems[] = "{$cur}: appears more than once in the answer key";
             $keys[$cur] = [];
             // "EXAM-Q001 | INT-AQD-01-Q02 | O02 | حرف العرض / Display: B": source question, stable id and display letter.
@@ -155,11 +160,13 @@ function academyParseExamKeyLines(array $lines, string $examId): array
             $k['lessonId'] = $lm[1];
             $k['originalId'] = $lm[2];
             if (isset($lm[3])) $k['typeLabel'] = $lm[3];
+            $last = null;
             unset($k);
             continue;
         }
         if (preg_match('/^(الإجابة|Answer)\s*:\s*(.+)$/u', $text, $am) === 1 && ($c = academyExamKeyComponents($am[2])) !== null) {
             $k[$am[1] === 'Answer' ? 'componentsEn' : 'componentsAr'] = $c;
+            $last = null;
             unset($k);
             continue;
         }
@@ -167,6 +174,12 @@ function academyParseExamKeyLines(array $lines, string $examId): array
             $name = $fields[$f[1]];
             $k[$name] = isset($k[$name]) && in_array($name, ['evidence', 'source'], true) ? $k[$name] . '; ' . $f[2] : $f[2];
             if ($name === 'answer' && preg_match('/^[A-Ha-h]$/', axStrip($f[2])) === 1) $k['answer'] = strtolower(axStrip($f[2]));
+            $last = in_array($name, $continues, true) ? $name : null;
+            unset($k);
+            continue;
+        }
+        if ($last !== null && isset($k[$last])) {
+            $k[$last] .= "\n" . $text;
             unset($k);
             continue;
         }

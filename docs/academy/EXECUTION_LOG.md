@@ -8,7 +8,7 @@ Updated after each batch. A phase is marked done only with its evidence.
 Read this section first. Batches 1–10 are merged and deployed (batches 9–10: PR #247). Batch 11 extends the generic
 lesson quiz reader. Next, one MCP call at a time: scan the ACADEMY-FINAL folder `12X3-eQiX4SlUnaawVG-jxSFVXH3bYnrU`
 as its own root, `academy_drive_reclassify`, then `academy_exam_extract` and `academy_exam_import` (dry run, then
-`ownerConfirmed=true`) for ADV-FST/HAD/HAJ/SAL/USL/ETH, ACADEMY-FINAL, FND-FINAL, INT-FINAL and ADV-QUR-EXAM; after
+`ownerConfirmed=true`) for FND-FINAL, INT-FINAL and ACADEMY-FINAL (the seven ADV exams are stored); after
 batch 11 deploys, `academy_drive_extract` and import previews for the ten INT lessons (AQD-04, ETH-11…15, QUR-09…11,
 HAD-02). Nothing is published.
 
@@ -127,4 +127,9 @@ Read against the ten INT quiz documents named in the brief (local check only, no
   INT-HAD-02-Q06 have no English prompt in the source document.
 - Local readings after the change: INT-ETH-11, INT-ETH-12 (13–15 share its layout), INT-QUR-09, INT-QUR-10 and
   INT-QUR-11 read with no problem; INT-AQD-04 and INT-HAD-02 stop only on the missing English prompts above.
+- Exam answer keys: an unlabelled paragraph after a text field (evidence, explanation, feedback, context) continues
+  that field, e.g. a quoted wording on its own line under `الدليل:`. After an answer or identity line it is still a
+  problem. This was the only thing stopping FND-FINAL's key (Q061–Q067); locally its key now reads 80 keys, no problem.
+- Exams imported as drafts through MCP in this batch (dry run, then `ownerConfirmed=true`): ADV-FST, ADV-HAD, ADV-HAJ,
+  ADV-SAL, ADV-USL, ADV-ETH (combined document, `COMBINED_DOCUMENT` noted) and ADV-QUR (25 questions, pass 20/25).
 
