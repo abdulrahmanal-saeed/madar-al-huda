@@ -1775,10 +1775,135 @@ function axSharedCaseBank(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Compact bilingual choices and explicitly private self-review plans. */
+function axCompactFastingActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    $mode = null;
+    foreach ($source as $t) if (($m = axM('/(?:^|[؛;]\s*)type=(comparison|timeline|case_study|self_plan)[؛;]/', $t)) !== null) $mode = $m[1];
+    if ($mode === null || ($mode === 'case_study' && !array_filter($source, static fn(string $t): bool => preg_match('/\skey=[A-Z]\./u', $t) === 1))) return null;
+    $act = null; $cur = null; $aggregate = null; $model = [];
+    $items = $bank = $key = $feedback = $ev = $problems = $unparsed = $instructions = [];
+    $pair = static function (string $t): ?array {
+        $p = explode(' / ', $t, 2);
+        return count($p) === 2 && axStrip($p[0]) !== '' && axStrip($p[1]) !== '' ? ['ar' => axStrip($p[0]), 'en' => axStrip($p[1])] : null;
+    };
+    $refs = static function (string $t) use ($lessonId): array {
+        preg_match_all('/E(\d{2})(?:[–-]E(\d{2}))?/u', $t, $matches, PREG_SET_ORDER);
+        $out = [];
+        foreach ($matches as $m) {
+            $a = (int) $m[1]; $b = isset($m[2]) ? (int) $m[2] : $a;
+            if ($a > $b) continue;
+            for ($i = $a; $i <= $b; $i++) $out[] = sprintf('%s-E%02d', $lessonId, $i);
+        }
+        return array_values(array_unique($out));
+    };
+    $finish = static function () use (&$cur, &$items, &$key, &$feedback, &$ev, &$problems, $mode): void {
+        if ($cur === null) return;
+        $id = $cur['id'];
+        if (empty($cur['text']['ar']) || empty($cur['text']['en'])) $problems[] = "{$id}: missing bilingual prompt";
+        if ($mode !== 'self_plan') {
+            $ids = array_column($cur['options'] ?? [], 'id');
+            if (count($ids) < 2 || count($ids) !== count(array_unique($ids)) || !in_array($key[$id][0] ?? '', $ids, true) || empty($ev[$id]) || empty($feedback[$id]['correct']['ar']) || (empty($feedback[$id]['correct']['en']) && empty($feedback[$id]['incorrect']['en']))) $problems[] = "{$id}: incomplete compact choice";
+        }
+        $items[] = $cur; $cur = null;
+    };
+    foreach ($source as $t) {
+        if ($act === null && ($h = axM("/^({$L}-A\\d{2})\\s*(?:\\||—)\\s*(.*?)\\s*\\|\\s*(.+)$/", $t)) !== null) {
+            $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => $mode === 'self_plan' ? 'reflection' : 'scenario', 'title' => ['ar' => $h[2], 'en' => $h[3]]];
+            if ($mode === 'self_plan') { $act['private'] = true; $act['trackCompletion'] = false; }
+            continue;
+        }
+        if ($act === null) { $unparsed[] = $t; continue; }
+        if ($mode === 'self_plan') {
+            if (($m = axM('/^(I\d{2})\s*\|\s*(O\d+)\s*\|\s*(.*?)\s+نموذج:\s*(.+)$/', $t)) !== null) {
+                $bi = $pair($m[3]);
+                if ($bi === null || in_array($m[1], array_column($items, 'id'), true)) $problems[] = 'invalid or duplicate plan item';
+                else { $items[] = ['id' => $m[1], 'objective' => $m[2], 'text' => $bi]; $feedback[$m[1]] = ['correct' => ['ar' => $m[4], 'en' => '']]; }
+                continue;
+            }
+            if (($m = axM('/^(نموذج كامل AR|Model EN):\s*(.+)$/', $t)) !== null) {
+                $lang = $m[1] === 'Model EN' ? 'en' : 'ar';
+                if (isset($model[$lang])) $problems[] = 'duplicate full plan model'; $model[$lang] = $m[2]; continue;
+            }
+            if (str_starts_with($t, 'معايير المراجعة الذاتية / self-check:')) { $act['completion'] = $t; $act['evidence'] = $refs($t); continue; }
+            if ($items === []) { $instructions[] = $t; continue; }
+            $unparsed[] = $t; continue;
+        }
+        if (($m = axM('/^(?:مهمة مفتوحة غير محسوبة:.*?\s+)?المفاتيح\s+([A-Z](?:\/[A-Z])+)\b(.*)$/', $t)) !== null) {
+            $finish(); $aggregate = explode('/', $m[1]); $act['completion'] = $t; continue;
+        }
+        $h = axM('/^(?:' . axQ($act['id']) . '-)?(I\d{2})\s*\|\s*(?:(C\d{2}(?:\/C\d{2})*)\s*\|\s*)?(O\d+)\s*[:|]\s*(.+)$/', $t);
+        if ($h !== null) {
+            $finish();
+            if (in_array($h[1], array_column($items, 'id'), true)) $problems[] = 'duplicate compact item ' . $h[1];
+            $body = $h[4]; $parts = preg_split('/\s+key=/u', $body, 2);
+            $bi = $pair($parts[0]);
+            $cur = ['id' => $h[1], 'objective' => $h[3], 'text' => $bi ?? [], 'options' => []];
+            if (!empty($h[2])) $cur['sourceCase'] = $h[2];
+            if ($mode === 'case_study' && count($parts) === 2) { $cur['options'] = array_values($bank); $t = 'key=' . $parts[1]; }
+            else continue;
+        }
+        if ($cur === null && $items === [] && $mode === 'case_study' && ($m = axM('/^(.*?)\s+(A=.+)$/', $t)) !== null) {
+            $instructions[] = $m[1];
+            foreach (preg_split('/\s*؛\s*(?=[A-Z]=)/u', $m[2]) as $p) {
+                $o = axM('/^([A-Z])=(.+)$/', $p); $bi = $o !== null ? $pair($o[2]) : null;
+                if ($bi === null || isset($bank[$o[1]])) $problems[] = 'invalid compact category'; else $bank[$o[1]] = ['id' => $o[1], 'text' => $bi];
+            }
+            continue;
+        }
+        if ($cur === null && $items === []) { $instructions[] = $t; continue; }
+        if ($cur === null) { $unparsed[] = $t; continue; }
+        $id = $cur['id'];
+        if (($m = axM('/^(.*?)\bkey=([A-Z])\.\s*(.*?)\s+(E\d{2}(?:(?:,|[–-])E\d{2})*)\.?$/', $t)) !== null) {
+            if (isset($key[$id])) $problems[] = "{$id}: duplicate key";
+            if (axStrip($m[1]) !== '') {
+                foreach (preg_split('/\s*؛\s*(?=[A-Z](?:[: ]))/u', axStrip($m[1])) as $p) {
+                    $o = axM('/^([A-Z]):?\s+(.+)$/', $p); $bi = $o !== null ? $pair($o[2]) : null;
+                    if ($bi === null && $o !== null && preg_match('/^T\d{2}\/T\d{2}\.?$/u', $o[2])) $bi = ['ar' => $o[2], 'en' => $o[2]];
+                    if ($bi === null) $problems[] = "{$id}: invalid compact option"; else $cur['options'][] = ['id' => $o[1], 'text' => $bi];
+                }
+            }
+            $key[$id] = [$m[2]]; $ev[$id] = $refs($m[4]);
+            $body = preg_replace('/^(?:صحيح|صواب):\s*/u', '', $m[3]);
+            $parts = preg_split('/\s+(?=(?:خطأ|Correct|Retry):)/u', $body);
+            $fb = ['correct' => ['ar' => axStrip(array_shift($parts)), 'en' => '']];
+            foreach ($parts as $p) {
+                $f = axM('/^(خطأ|Correct|Retry):\s*(.+)$/', $p);
+                if ($f === null) { $problems[] = "{$id}: feedback not placed"; continue; }
+                $field = $f[1] === 'Correct' ? 'correct' : 'incorrect'; $lang = $f[1] === 'خطأ' ? 'ar' : 'en';
+                if (isset($fb[$field][$lang]) && $fb[$field][$lang] !== '') $problems[] = "{$id}: duplicate feedback";
+                $fb[$field][$lang] = $f[2];
+            }
+            if (isset($fb['incorrect'])) $fb['incorrect'] += ['ar' => '', 'en' => ''];
+            $feedback[$id] = $fb; continue;
+        }
+        $unparsed[] = $t;
+    }
+    $finish();
+    if ($act === null) return [null, $unparsed, ['missing compact activity title']];
+    if ($items === [] || $instructions === [] || !isset($act['completion'])) $problems[] = 'incomplete compact activity';
+    if ($mode === 'self_plan') {
+        if (empty($model['ar']) || empty($model['en']) || empty($act['evidence'])) $problems[] = 'incomplete private plan model or evidence';
+        else $feedback['fullModel'] = ['correct' => $model];
+        $act['key'] = [];
+    } else {
+        $ordered = []; foreach ($items as $item) $ordered[] = $key[$item['id']][0] ?? '';
+        if ($aggregate !== $ordered) $problems[] = 'ordered summary disagrees with compact keys';
+        $act['key'] = $key; $act['itemEvidence'] = $ev;
+    }
+    $instruction = implode("\n", $instructions); $act['instructions'] = ['ar' => $instruction, 'en' => $instruction];
+    $act['items'] = $items; $act['feedback'] = $feedback; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
     $audio = axAudioTextMatching($lines, $lessonId);
     if ($audio !== null) return $audio;
+    $compactFasting = axCompactFastingActivity($lines, $lessonId);
+    if ($compactFasting !== null) return $compactFasting;
     $sharedCase = axSharedCaseBank($lines, $lessonId);
     if ($sharedCase !== null) return $sharedCase;
     $matched = axKeyedMatching($lines, $lessonId);

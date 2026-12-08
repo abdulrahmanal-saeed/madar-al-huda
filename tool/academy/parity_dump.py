@@ -310,6 +310,8 @@ def cases():
     add("fasting metadata punctuation", "review", "INT-FST-06", fr)
     add("shared case bank split feedback", "activity", "INT-FST-08", t.shared_case_doc(separate=True))
     add("shared case bank combined feedback", "activity", "INT-FST-08", t.shared_case_doc())
+    add("compact fasting timeline", "activity", "INT-FST-03", t.compact_fasting_doc())
+    add("private fasting self review", "activity", "INT-FST-09", t.fasting_private_plan_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
