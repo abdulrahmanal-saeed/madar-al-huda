@@ -142,6 +142,38 @@ def parse_article(lines, language, lesson_id=None):
     return title, blocks
 
 
+def split_bilingual_article(lines, lesson_id):
+    """One document holding both articles (`Lesson AR EN`): {'ar': lines, 'en': lines} or None. The lesson id
+    line (`<lesson> | …`) opens each language; the second part starts at the title written just before its id line.
+    Each part must be written in one script (Arabic, or Latin), else nothing is split."""
+    head = re.compile(re.escape(lesson_id) + r"\s*\|")
+    ids = [i for i, (_, t) in enumerate(lines) if head.match(t.strip())]
+    if len(ids) != 2:
+        return None
+    start = ids[1]
+    for i in range(ids[1] - 1, ids[0], -1):
+        if lines[i][1].strip():
+            start = i
+            break
+    parts = [lines[:start], lines[start:]]
+
+    def script(part):
+        text = " ".join(t for _, t in part)
+        ar, la = len(_ARABIC.findall(text)), len(re.findall(r"[A-Za-z]", text))
+        return "ar" if ar > 3 * la else ("en" if la > 3 * ar else None)
+    langs = [script(p) for p in parts]
+    if sorted(langs, key=str) != ["ar", "en"]:
+        return None
+    # A part with no Title-style line: the line just before its id line is its title.
+    for k, part in enumerate(parts):
+        filled = [i for i, (_, t) in enumerate(part) if t.strip()]
+        if not any(st == "TITLE" for st, _ in part) and len(filled) >= 2 and head.match(part[filled[1]][1].strip()):
+            part = list(part)
+            part[filled[0]] = ("TITLE", part[filled[0]][1])
+            parts[k] = part
+    return {langs[0]: parts[0], langs[1]: parts[1]}
+
+
 # ---------- Generic block readers (fallback; hosting/admin/academy-extract-generic.php) ----------
 # A record starts at its id (Q01 / <lesson>-Q01, R01 / <lesson>-R01) and runs to the next record or a closing
 # note. Inside it the reader looks for the parts every layout has: metadata (O#, E##, a skill word), a bilingual
@@ -554,6 +586,21 @@ _G_FRONT = r"(?:وجه\s*/\s*Front|الوجه|وجه|الأمام|أمام|Front
 _G_BACK = r"(?:ظهر\s*/\s*Back|الظهر|ظهر|الخلف|خلف|Back|ج)\s*:"
 
 
+def _g_side_labels(side):
+    """`ما …؟ Front: …?`: an English side label inside one side marks where the English starts."""
+    if " / " in side:
+        return side
+    return re.sub(r"\s+(?:Front|Back)\s*:\s*", " / ", side, count=1)
+
+
+def _g_card_evidence(back, lesson_id, evidence):
+    """Evidence ids closing the back (`… clause. E01,E05.`) when the card has none: (back, evidence)."""
+    m = re.match(r"^(.*?)[\s.]*\s(E\d{2}(?:\s*[,،]\s*E\d{2})*)\s*\.?\s*$", back, re.S)
+    if evidence or not m:
+        return back, evidence
+    return m.group(1), [f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", m.group(2))]
+
+
 def generic_flashcards(lines, lesson_id):
     """([cards], [problems]) or None when the document has no R##/F## record."""
     L = re.escape(lesson_id)
@@ -605,16 +652,25 @@ def generic_flashcards(lines, lesson_id):
             if m:
                 meta["rest"] = m.group(1)
                 qa = (meta, m.group(2))
+        elif sides is None and re.search(r"؟\s+[A-Za-z“\"‘'][^?؟]*\?\s+\S", first):
+            # `front؟ front? back`: no label and no slash; the question marks close the two fronts.
+            meta = _g_meta(first, lesson_id, False)
+            m = re.match(r"^(.+?؟)\s+([A-Za-z“\"‘'][^?؟]*\?)\s+(\S.*)$", meta["rest"], re.S)
+            if m:
+                meta["rest"] = m.group(1) + " / " + m.group(2)
+                qa = (meta, m.group(3))
         if qa is not None:
             meta = qa[0]
-            card = {"id": cid, "front": _g_bi(meta["rest"]), "back": _g_side(re.sub(r"[\s.]+$", "", qa[1])), "evidence": meta["evidence"]}
+            back, evidence = _g_card_evidence(qa[1], lesson_id, meta["evidence"])
+            card = {"id": cid, "front": _g_bi(_g_side_labels(meta["rest"])), "back": _g_side(re.sub(r"[\s.]+$", "", _g_side_labels(back))), "evidence": evidence}
             meta["rest"] = ""
         elif sides is None:
             problems.append(f"{cid}: front and back not found")
             continue
         else:
             meta = _g_meta(sides[0], lesson_id, False)
-            card = {"id": cid, "front": _g_bi(sides[1]), "back": _g_bi(re.sub(r"[\s.]+$", "", sides[2])), "evidence": meta["evidence"]}
+            back, evidence = _g_card_evidence(sides[2], lesson_id, meta["evidence"])
+            card = {"id": cid, "front": _g_bi(_g_side_labels(sides[1])), "back": _g_bi(re.sub(r"[\s.]+$", "", _g_side_labels(back))), "evidence": evidence}
         if meta["objective"] is not None:
             card["objective"] = meta["objective"]
         kind = meta["skill"] if meta["skill"] is not None else (_g_bi(meta["rest"].rstrip(".")) if meta["rest"] else None)
@@ -1146,13 +1202,16 @@ def _parse_quran_inline_cards(lines, lesson_id):
 
 
 def parse_flashcards(lines, lesson_id):
-    """The layout readers first; when they write no card at all, the generic block reader is used if it reads
-    every card."""
+    """The layout readers first; when they report a problem, the generic block reader is used if it reads every
+    card with no problem and more cards than they did."""
     out, problems = _parse_flashcards_layouts(lines, lesson_id)
-    if not problems or out:
+    if not problems:
         return out, problems
     generic = generic_flashcards(lines, lesson_id)
-    return generic if generic is not None and generic[0] and not generic[1] else (out, problems)
+    # A complete generic reading is used when the layout readers wrote no card, or fewer cards than it reads.
+    if generic is not None and generic[0] and not generic[1] and len(generic[0]) > len(out):
+        return generic
+    return out, problems
 
 
 def _parse_flashcards_layouts(lines, lesson_id):
@@ -4436,31 +4495,43 @@ def _parse_assigned_evidence(lines, lesson_id):
 
 def _parse_source_prefixed_evidence(lines, lesson_id):
     """Explicit short evidence ID and source code; preserve text and notes verbatim."""
-    pattern = re.compile(r"^(E\d{2})(?:\s*/\s*(SRC\d{2})(?:\s*\([^)]{1,40}\))?\s*:|\s+(SRC-[A-Za-z0-9–-]+(?:/(?:SRC-)?[A-Za-z0-9–-]+)*)\s+—)\s*(.*)$")
+    # `E01/SRC01: …`, `E01 SRC-x — …`, `<lesson>-E01 / SRC-x — …`; a full id may follow a short lead-in
+    # (`استكمال المقابلة • 4 ديسمبر • <lesson>-E05 / SRC-x. …`).
+    L = re.escape(lesson_id)
+    pattern = re.compile(rf"^(?:(?:[^•\n]{{1,40}}•\s*){{1,2}}{L}-|(?:{L}-)?)(E\d{{2}})(?:\s*/\s*(SRC\d{{2}})(?:\s*\([^)]{{1,40}}\))?\s*:|\s+(SRC-[A-Za-z0-9–-]+(?:/(?:SRC-)?[A-Za-z0-9–-]+)*)\s+—|\s*/\s*(SRC-[A-Za-z0-9–-]*[A-Za-z0-9])\s*[—.:])\s*(.*)$")
     source = [t.strip().strip("\ufeff").strip() for _, t in lines]
     if not any(pattern.match(t) for t in source):
         return None
     entries, notes, problems, seen = [], [], [], set()
+    last = None
     for t in source:
         if not t:
             continue
         m = pattern.match(t)
         if not m:
-            if re.match(r"^E\d{2}(?:\s+SRC|\s*/\s*SRC|\s*[:•|—])", t):
+            if last is not None and URL_RE.fullmatch(t.strip("<>")):
+                # A link on its own line right after an entry belongs to it.
+                last["parts"][0]["text"].append(t)
+                last["urls"] += _urls(t)
+                continue
+            last = None
+            if re.match(rf"^(?:{L}-)?E\d{{2}}(?:\s+SRC|\s*/\s*SRC|\s*[:•|—])", t):
                 problems.append("unsupported evidence entry in source-prefixed register: " + t[:60])
             notes.append(t)
             continue
-        ident, code, body = f"{lesson_id}-{m[1]}", m[2] or m[3], m[4].strip()
+        ident, code, body = f"{lesson_id}-{m[1]}", m[2] or m[3] or m[4], m[5].strip()
         if ident in seen or not body:
             problems.append(f"{ident}: duplicate id or missing evidence text")
             notes.append(t)
+            last = None
             continue
         seen.add(ident)
-        label = t[:m.start(4)].strip()
+        label = t[:m.start(5)].strip()
         codes = sorted(set(code.split("/") + re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9–-]+|SRC\d{2})(?![A-Za-z0-9-])", t)))
         entries.append({"id": ident, "title": {"ar": code, "en": ""},
                         "parts": [{"label": label, "text": [body]}], "sourceCodes": codes,
                         "quotes": re.findall(r"﴿[^﴾]*﴾|«[^»]*»", body), "urls": _urls(body)})
+        last = entries[-1]
     return {"entries": entries, "register": [], "studies": [], "crossReferences": [], "notes": notes}, [], problems
 
 

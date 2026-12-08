@@ -386,6 +386,21 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
 }
 
 /** @return array{0:list<array>,1:list<string>}|null */
+/** `ما …؟ Front: …?`: an English side label inside one side marks where the English starts. */
+function axgSideLabels(string $side): string
+{
+    if (str_contains($side, ' / ')) return $side;
+    return preg_replace('/\s+(?:Front|Back)\s*:\s*/u', ' / ', $side, 1) ?? $side;
+}
+
+/** Evidence ids closing the back (`… clause. E01,E05.`) when the card has none. @return array{0: string, 1: list<string>} */
+function axgCardEvidence(string $back, string $lessonId, array $evidence): array
+{
+    if ($evidence !== [] || preg_match('/^(.*?)[\s.]*\s(E\d{2}(?:\s*[,،]\s*E\d{2})*)\s*\.?\s*$/su', $back, $m) !== 1) return [$back, $evidence];
+    preg_match_all('/E\d{2}/u', $m[2], $all);
+    return [$m[1], array_map(static fn(string $e): string => "{$lessonId}-{$e}", $all[0])];
+}
+
 function axGenericFlashcards(array $lines, string $lessonId): ?array
 {
     $L = axQ($lessonId);
@@ -436,15 +451,24 @@ function axGenericFlashcards(array $lines, string $lessonId): ?array
                 $meta['rest'] = $m[1];
                 $qa = [$meta, $m[2]];
             }
+        } elseif ($sides === null && preg_match('/؟\s+[A-Za-z“"‘\'][^?؟]*\?\s+\S/u', $first) === 1) {
+            // `front؟ front? back`: no label and no slash; the question marks close the two fronts.
+            $meta = axgMeta($first, $lessonId, false);
+            if (preg_match('/^(.+?؟)\s+([A-Za-z“"‘\'][^?؟]*\?)\s+(\S.*)$/su', $meta['rest'], $m) === 1) {
+                $meta['rest'] = $m[1] . ' / ' . $m[2];
+                $qa = [$meta, $m[3]];
+            }
         }
         if ($qa !== null) {
             $meta = $qa[0];
-            $card = ['id' => $id, 'front' => axgBi($meta['rest']), 'back' => axgSide(preg_replace('/[\s.]+$/u', '', $qa[1]) ?? $qa[1]), 'evidence' => $meta['evidence']];
+            [$backText, $evidence] = axgCardEvidence($qa[1], $lessonId, $meta['evidence']);
+            $card = ['id' => $id, 'front' => axgBi(axgSideLabels($meta['rest'])), 'back' => axgSide(preg_replace('/[\s.]+$/u', '', axgSideLabels($backText)) ?? $backText), 'evidence' => $evidence];
             $meta['rest'] = '';
         } elseif ($sides === null) { $problems[] = "{$id}: front and back not found"; continue; }
         else {
             $meta = axgMeta($sides[0], $lessonId, false);
-            $card = ['id' => $id, 'front' => axgBi($sides[1]), 'back' => axgBi(preg_replace('/[\s.]+$/u', '', $sides[2]) ?? $sides[2]), 'evidence' => $meta['evidence']];
+            [$backText, $evidence] = axgCardEvidence($sides[2], $lessonId, $meta['evidence']);
+            $card = ['id' => $id, 'front' => axgBi(axgSideLabels($sides[1])), 'back' => axgBi(preg_replace('/[\s.]+$/u', '', axgSideLabels($backText)) ?? $backText), 'evidence' => $evidence];
         }
         if ($meta['objective'] !== null) $card['objective'] = $meta['objective'];
         $kind = $meta['skill'] ?? ($meta['rest'] !== '' ? axgBi(rtrim($meta['rest'], '.')) : null);
