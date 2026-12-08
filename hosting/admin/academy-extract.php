@@ -922,25 +922,48 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
 {
     $L = axQ($lessonId);
     $head = "/^({$L}-Q\\d{2})\\s*\\|\\s*(O(?:BJ)?\\d+(?:\\/O(?:BJ)?\\d+)*)\\s*\\|\\s*(.+)$/u";
-    $tagged = $numbered = false;
+    $headerEvidence = "/^(?:(Q\\d{2})\\s*(?:\\|\\s*|\\s+))?({$L}-Q\\d{2})\\s*\\|\\s*(O\\d+(?:\\/O\\d+)*)\\s*\\|\\s*([^|]+?)\\s*\\|\\s*(E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?(?:\\s*\\/\\s*E\\d{2}(?:\\s*[–-]\\s*E?\\d{2})?)*)$/u";
+    $tagged = $numbered = $headerMode = false;
+    $source = [];
     foreach ($lines as [, $raw]) {
         $t = axStrip($raw);
         if (preg_match($head, $t) && str_contains($t, 'tag:')) $tagged = true;
+        if (preg_match($headerEvidence, $t)) $headerMode = true;
+        if ($t !== '') $source[] = $t;
         if (preg_match('/^O\d{2}\s+.+ \/ .+$/u', $t)) $numbered = true;
     }
-    if (!$tagged || !$numbered) return null;
+    $headerMode = !$tagged && $headerMode && (bool)array_filter($source, static fn(string $t): bool => preg_match('/^key\s+O\d{2}\.\s*(?:الصحيح|صحيح):.+\s+Incorrect:/u', $t) === 1);
+    if ((!$tagged && !$headerMode) || !$numbered) return null;
     $questions = $problems = [];
     $pass = $total = $summary = null;
     $i = -1;
     foreach ($lines as [, $raw]) {
         $t = axStrip($raw);
         if ($t === '') continue;
+        if ($headerMode && $i < 0 && preg_match('/(\d+)\s*\/\s*(\d+)\s+للنجاح/u', $t, $m)) {
+            $p = axDigits($m[1]); $n = axDigits($m[2]);
+            if ($pass !== null && ($p !== $pass || $n !== $total)) $problems[] = 'conflicting pass marks';
+            $pass = $p; $total = $n;
+        }
         if ($i < 0 && preg_match('/النجاح\s+(\d+)\s*\/\s*(\d+)/u', $t, $m)) {
             $p = axDigits($m[1]); $n = axDigits($m[2]);
             if ($pass !== null && ($p !== $pass || $n !== $total)) $problems[] = 'conflicting pass marks';
             $pass = $p; $total = $n;
         }
-        if (preg_match($head, $t, $m)) {
+        if ($headerMode && preg_match($headerEvidence, $t, $m)) {
+            if ($m[1] !== '' && !str_ends_with($m[2], '-' . $m[1])) $problems[] = 'question header codes disagree: ' . $m[2];
+            $ev = [];
+            preg_match_all('/E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?/u', $m[5], $refs, PREG_SET_ORDER);
+            foreach ($refs as $r) {
+                $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                if ($a > $b) $problems[] = "{$m[2]}: invalid evidence range";
+                for ($n = $a; $n <= $b; $n++) $ev[] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $questions[] = ['id' => $m[2], 'objective' => $m[3], 'options' => [], 'feedback' => [],
+                'evidence' => array_values(array_unique($ev)), 'sourceCodes' => [], 'layout' => 'words', 'type' => 'multiple_choice', 'skill' => axLocal($m[4])];
+            $i++; continue;
+        }
+        if (!$headerMode && preg_match($head, $t, $m)) {
             if ($summary !== null) $problems[] = 'question after aggregate key';
             $questions[] = ['id' => $m[1], 'objective' => $m[2], 'options' => [], 'feedback' => [], 'evidence' => [],
                 'sourceCodes' => [], 'layout' => 'words', 'type' => 'multiple_choice',
@@ -970,6 +993,16 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
             continue;
         }
         $q = &$questions[$i]; $id = $q['id'];
+        if ($headerMode && isset($q['answer']) && preg_match('/^(?:لا (?:اختبار|درجات)|المصادر والمواضع|مرجع الأدلة)/u', $t)) {
+            unset($q); continue;
+        }
+        if ($headerMode && preg_match('/^key\s+(O\d{2})\.\s*(?:الصحيح|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Incorrect:\s*(.+)$/u', $t, $m)) {
+            if (isset($q['answer'])) $problems[] = "{$id}: duplicate key";
+            $q['answer'] = $m[1];
+            $q['feedback'] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])],
+                'incorrect' => ['ar' => axStrip($m[4]), 'en' => axStrip($m[5])]];
+            unset($q); continue;
+        }
         if ($summary !== null) $problems[] = 'unplaced text after aggregate key';
         elseif (preg_match('/^(O\d{2})\s+(.+)$/u', $t, $m)) {
             if (isset($q['answer'])) $problems[] = "{$id}: option after key";
@@ -1009,10 +1042,11 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
         if (empty($q['evidence'])) $problems[] = "{$id}: missing evidence";
         $actual[] = [$id, $q['answer'] ?? ''];
     }
-    if ($summary !== $actual) $problems[] = 'aggregate key does not match individual keys';
+    if ((!$headerMode || $summary !== null) && $summary !== $actual) $problems[] = 'aggregate key does not match individual keys';
     if ($pass === null || $total !== count($questions) || $pass < 1 || $pass > $total) $problems[] = 'tagged quiz count or pass mark mismatch';
     $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'), 'questionCount' => count($questions)];
     if ($pass !== null) $quiz['passMark'] = $pass;
+    if ($headerMode) $quiz['sourceText'] = $source;
     return [$quiz, $questions, $problems];
 }
 
