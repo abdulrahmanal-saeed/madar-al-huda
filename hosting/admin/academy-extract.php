@@ -2703,8 +2703,62 @@ function axEthicsLetterCases(array $lines, string $lessonId): ?array
     return [['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => $h[3]], 'instructions' => ['ar' => $instructions, 'en' => $instructions], 'items' => $items, 'key' => $keys, 'feedback' => $feedback, 'itemEvidence' => $ev, 'completion' => implode("\n", $footer), 'sourceText' => $source], $unparsed, $problems];
 }
 
+/** Shared category bank, separate keys and the explicit ungraded model. */
+function axSeparatedClassification(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*(.+?)\\s*\\/\\s*(Social competition classification)\\s*\\|.*$/u", $source[0] ?? '', $h)) return null;
+    $cats = $items = $keys = $feedback = $ev = $pre = $footer = $unparsed = $problems = [];
+    $current = $summary = null; $openSeen = false;
+    $pair = static function(string $t): ?array {
+        $p = array_map('axStrip', explode(' / ', $t, 2));
+        return count($p) === 2 && $p[0] !== '' && $p[1] !== '' ? ['ar' => $p[0], 'en' => $p[1]] : null;
+    };
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^(F\d{2})\s+(.+)$/u', $t, $c)) {
+            $bi = $pair($c[2]);
+            if ($items || $current !== null || isset($cats[$c[1]]) || $bi === null) $problems[] = 'invalid or late category ' . $c[1];
+            else $cats[$c[1]] = $bi;
+            continue;
+        }
+        $i = preg_match('/^(I\d{2})\s+(.+)$/u', $t, $m);
+        if ($i && str_contains($t, 'غير محسوب')) {
+            if ($current !== null || $openSeen || !$items || $summary !== null) $problems[] = 'unexpected open classification model';
+            $openSeen = true; $footer[] = $t; continue;
+        }
+        if ($i) {
+            $bi = $pair($m[2]);
+            if ($current !== null || isset($items[$m[1]]) || $openSeen || $summary !== null || $bi === null) $problems[] = 'invalid classification item ' . $m[1];
+            $current = [$m[1], $bi]; continue;
+        }
+        if ($current !== null && preg_match('/^key\s+(F\d{2})\s*\|\s*(E\d{2}(?:\/E\d{2})*)\.\s*صحيح:\s*(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)$/u', $t, $k)) {
+            [$id, $bi] = $current;
+            if (!isset($cats[$k[1]])) $problems[] = 'unknown classification category ' . $k[1];
+            $items[$id] = $bi ?? ['ar' => '', 'en' => '']; $keys[$id] = [$k[1]];
+            $ev[$id] = array_map(static fn(string $e): string => $lessonId . '-' . $e, explode('/', $k[2]));
+            $feedback[$id] = ['correct' => ['ar' => axStrip($k[3]), 'en' => axStrip($k[4])], 'incorrect' => ['ar' => axStrip($k[5]), 'en' => axStrip($k[6])]];
+            $current = null; continue;
+        }
+        if (str_starts_with($t, 'التغذية الراجعة والتلميح:') && preg_match('/completion formative؛\s*keys\s+(F\d{2}(?:\/F\d{2})+)/u', $t, $s)) {
+            if ($summary !== null || $current !== null || !$openSeen) $problems[] = 'unexpected classification summary';
+            $summary = explode('/', $s[1]); $footer[] = $t; continue;
+        }
+        if (!$cats && !$items && $current === null && !preg_match('/^[IF]\d{2}\b/u', $t)) $pre[] = $t;
+        else { $unparsed[] = $t; $problems[] = 'unplaced classification line'; }
+    }
+    if (count($cats) < 2 || !$items || !$pre || !$openSeen || $current !== null || $summary !== array_map(static fn(array $v): string => $v[0], array_values($keys))) $problems[] = 'incomplete or inconsistent classification sequence';
+    $instructions = implode("\n", $pre);
+    $rows = static function(array $map): array {
+        $out = []; foreach ($map as $id => $text) $out[] = ['id' => $id, 'text' => $text]; return $out;
+    };
+    return [['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => ['ar' => axStrip($h[2]), 'en' => $h[3]], 'instructions' => ['ar' => $instructions, 'en' => $instructions], 'categories' => $rows($cats), 'items' => $rows($items), 'key' => $keys, 'feedback' => $feedback, 'itemEvidence' => $ev, 'completion' => implode("\n", $footer), 'sourceText' => $source], $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $separated = axSeparatedClassification($lines, $lessonId);
+    if ($separated !== null) return $separated;
     $ethicsCases = axEthicsLetterCases($lines, $lessonId);
     if ($ethicsCases !== null) return $ethicsCases;
     $timelineBanks = axTimelineChoiceBanks($lines, $lessonId);

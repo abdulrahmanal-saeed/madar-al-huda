@@ -3325,10 +3325,82 @@ def _parse_ethics_letter_cases(lines, lesson_id):
     return {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3]}, "instructions": {"ar": instructions, "en": instructions}, "items": items, "key": keys, "feedback": feedback, "itemEvidence": ev, "completion": "\n".join(footer), "sourceText": source}, unparsed, problems
 
 
+def _parse_separated_classification(lines, lesson_id):
+    """Read an explicit shared category bank, separate keys and an ungraded model."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.+?)\s*/\s*(Social competition classification)\s*\|.*", source[0])
+    if not h:
+        return None
+    cats, items, keys, feedback, ev = {}, {}, {}, {}, {}
+    pre, footer, unparsed, problems = [], [], [], []
+    current = None
+    open_seen = False
+    summary = None
+
+    def pair(t):
+        p = [v.strip() for v in t.split(" / ", 1)]
+        return {"ar": p[0], "en": p[1]} if len(p) == 2 and all(p) else None
+
+    for t in source[1:]:
+        c = re.fullmatch(r"(F\d{2})\s+(.+)", t)
+        if c:
+            bi = pair(c[2])
+            if items or current is not None or c[1] in cats or bi is None:
+                problems.append("invalid or late category " + c[1])
+            else:
+                cats[c[1]] = bi
+            continue
+        i = re.fullmatch(r"(I\d{2})\s+(.+)", t)
+        if i and "غير محسوب" in t:
+            if current is not None or open_seen or not items or summary is not None:
+                problems.append("unexpected open classification model")
+            open_seen = True
+            footer.append(t)
+            continue
+        if i:
+            bi = pair(i[2])
+            if current is not None or i[1] in items or open_seen or summary is not None or bi is None:
+                problems.append("invalid classification item " + i[1])
+            current = (i[1], bi)
+            continue
+        k = re.fullmatch(r"key\s+(F\d{2})\s*\|\s*(E\d{2}(?:/E\d{2})*)\.\s*صحيح:\s*(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)", t)
+        if k and current is not None:
+            ident, bi = current
+            if k[1] not in cats:
+                problems.append("unknown classification category " + k[1])
+            items[ident] = bi or {"ar": "", "en": ""}
+            keys[ident] = [k[1]]
+            ev[ident] = [lesson_id + "-" + e for e in k[2].split("/")]
+            feedback[ident] = {"correct": {"ar": k[3].strip(), "en": k[4].strip()}, "incorrect": {"ar": k[5].strip(), "en": k[6].strip()}}
+            current = None
+            continue
+        s = re.search(r"completion formative؛\s*keys\s+(F\d{2}(?:/F\d{2})+)", t)
+        if s and t.startswith("التغذية الراجعة والتلميح:"):
+            if summary is not None or current is not None or not open_seen:
+                problems.append("unexpected classification summary")
+            summary = s[1].split("/")
+            footer.append(t)
+            continue
+        if not cats and not items and current is None and not re.match(r"^[IF]\d{2}\b", t):
+            pre.append(t)
+        else:
+            unparsed.append(t)
+            problems.append("unplaced classification line")
+    if len(cats) < 2 or not items or not pre or not open_seen or current is not None or summary != [v[0] for v in keys.values()]:
+        problems.append("incomplete or inconsistent classification sequence")
+    instructions = "\n".join(pre)
+    return {"id": h[1], "lessonId": lesson_id, "type": "classification", "title": {"ar": h[2].strip(), "en": h[3]}, "instructions": {"ar": instructions, "en": instructions}, "categories": [{"id": k, "text": v} for k, v in cats.items()], "items": [{"id": k, "text": v} for k, v in items.items()], "key": keys, "feedback": feedback, "itemEvidence": ev, "completion": "\n".join(footer), "sourceText": source}, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    separated = _parse_separated_classification(lines, lesson_id)
+    if separated is not None:
+        return separated
     ethics_cases = _parse_ethics_letter_cases(lines, lesson_id)
     if ethics_cases is not None:
         return ethics_cases
