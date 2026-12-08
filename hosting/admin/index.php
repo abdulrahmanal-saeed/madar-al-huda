@@ -32,6 +32,7 @@ require __DIR__ . '/articles-public.php';
 require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
 require __DIR__ . '/academy-admin.php';
+require __DIR__ . '/cloud-admin.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/episode-texts.php';
@@ -41,6 +42,13 @@ try {
     if (isset($_GET['fiqh_page'])) serveFiqhWeb($db,$_GET['fiqh_page'],$_GET['fiqh_slug'] ?? '');
     if (isset($_GET['library_media'])) {
         serveLibraryMedia($db, $_GET['library_media']);
+    }
+
+    $cloudOauthNotice = cloudHandleOauthCallback($db);
+    if ($cloudOauthNotice !== null) {
+        $_SESSION['notice'] = $cloudOauthNotice;
+        header('Location: /admin/?section=cloud');
+        exit;
     }
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
@@ -169,7 +177,7 @@ $sections = [
     'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'library_promo' => 'بطاقات المكتبة',
     'story_titles' => 'عناوين القصص', 'episode_texts' => 'نصوص الحلقات', 'adhkar_groups' => 'مجموعات الأذكار',
     'reports' => 'البلاغات والاقتراحات', 'chatgpt' => 'ChatGPT و Claude',
-    'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي',
+    'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي', 'cloud' => 'التخزين السحابي',
 ];
 $section = $_GET['section'] ?? 'daily';
 if (!is_string($section) || !isset($sections[$section])) {
@@ -442,6 +450,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Cache-Control: no-store');
             echo json_encode(academyAdminMediaUpload($db, $user, $action), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             exit;
+        } elseif (str_starts_with($action, 'cloud_')) {
+            $cloudResult = cloudHandleAction($db, $action, $user ?? []);
+            if (!empty($cloudResult['redirect'])) {
+                header('Location: ' . $cloudResult['redirect']);
+                exit;
+            }
+            $_SESSION['notice'] = (string)($cloudResult['message'] ?? '??.');
         } elseif (str_starts_with($action, 'academy_')) {
             $_SESSION['notice'] = academyAdminChange($db, $user, $action);
         } elseif (str_starts_with($action, 'hadith_')) {
@@ -640,7 +655,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor', 'academy'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -715,7 +730,7 @@ if ($active) {
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
           'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'lessons', 'names', 'reciters'],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'library_promo', 'releases', 'history'],
-          'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account'],
+          'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account', 'cloud'],
       ];
     ?>
     <?php foreach ($navigation as $label => $keys): ?>
@@ -736,14 +751,14 @@ if ($active) {
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
+        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -839,7 +854,15 @@ if ($active) {
     <?php if ($section === 'reports'): ?>
       <?php require __DIR__ . '/reports-view.php'; ?>
     <?php endif; ?>
-    <?php if ($section === 'chatgpt'): ?>
+    <?php if ($section === 'cloud'): ?>
+      <?php
+        $cloudOverview = cloudAdminOverview($db);
+        $cloudJobs = cloudJobsList($db, 25);
+        $cloudManifests = cloudManifestsList($db, 25);
+        $cloudConfig = cloudConfig();
+      ?>
+      <?php require __DIR__ . '/cloud-admin-view.php'; ?>
+    <?php elseif ($section === 'chatgpt'): ?>
       <?php require __DIR__ . '/agent-view.php'; ?>
     <?php endif; ?>
     <?php if ($section === 'stories'): ?>
