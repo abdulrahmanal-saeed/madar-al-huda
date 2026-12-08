@@ -185,6 +185,12 @@ aex($honorificProblems === [] && $honorificPaper['ADV-AQD-EXAM-Q01']['options'][
     [$n, 'A جواب / Answer'], [$n, 'B بديل / Alternative'],
 ], 'FND-PUR-EXAM');
 aex($inlineProblems === [] && $inlineFacts['pass'] === [1, 1], 'compact bilingual paper facts');
+// A closing «end of paper» line ends the last question instead of being reported as unplaced.
+[, , $endProblems] = academyParseExamPaperLines([
+    [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'], [$n, 'A جواب / Answer'], [$n, 'B بديل / Alternative'],
+    [$n, 'نهاية ورقة الأسئلة | End of paper'],
+], 'FND-PUR-EXAM');
+aex($endProblems === [], 'end-of-paper line closes the paper: ' . json_encode($endProblems, JSON_UNESCAPED_UNICODE));
 aex($inline['FND-PUR-EXAM-Q01']['prompt'] === ['ar' => 'سؤال؟', 'en' => 'Question?'], 'inline question prompt retained');
 aex($inline['FND-PUR-EXAM-Q01']['options']['b'] === ['ar' => 'بديل', 'en' => 'Alternative'], 'space-separated bilingual options retained');
 $compactPaper = [[$n, 'النجاح 1/1'], [$n, '1 سؤال'], [$n, 'FND-PUR-EXAM-Q01 | سؤال؟ / Question?'],

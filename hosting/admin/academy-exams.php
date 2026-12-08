@@ -209,7 +209,7 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             $cur = null;
             continue;
         }
-        if (preg_match('/^(?:نهاية الامتحان|انتهت الأسئلة|End of (?:the )?exam)/iu', $text) === 1) { $cur = null; continue; }
+        if (preg_match('/^(?:نهاية الامتحان|نهاية (?:ورقة )?الأسئلة|انتهت الأسئلة|End of (?:the )?(?:exam|paper))/iu', $text) === 1) { $cur = null; continue; }
         if ($cur === null) {
             if (!isset($facts['pass']) && preg_match('/(?:النجاح(?: المقترح(?: بعد الاعتماد)?)?|Pass(?:ing)?(?:\s*mark)?|Pass at|Proposed pass after approval)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/iu', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
             if (!isset($facts['count']) && preg_match('/([\d٠-٩]+)\s*(?:سؤال|questions?)/u', $text, $c) === 1) $facts['count'] = axDigits($c[1]);
