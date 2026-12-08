@@ -444,9 +444,55 @@ function axFlashcardsHeaderEvidence(array $lines, string $lessonId): ?array
     return [$cards, array_merge($problems, axDuplicates(array_column($cards, 'id'), 'card id appears more than once'))];
 }
 
+/** Compact Quran science flashcards with explicit bilingual sides and evidence. */
+function axQuranInlineCards(array $lines, string $lessonId): ?array
+{
+    if (!preg_match('/^INT-QUR-\d{2}$/u', $lessonId)) return null;
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!$source || !str_starts_with($source[0], $lessonId . ' |')) return null;
+    $refs = 'E\d{2}(?:\s*[–-]\s*E?\d{2})?(?:\s*[,\/،]\s*E\d{2}(?:\s*[–-]\s*E?\d{2})?)*';
+    $labelled = '/^(R\d{2})\s+(O\d+(?:\/O\d+)*):\s*(.+?)\s+ظهر:\s*(.+?)\s+(' . $refs . ')\.(.*)$/u';
+    $piped = '/^(R\d{2})\s+(O\d+(?:\/O\d+)*)\s+(' . $refs . ')\s*\|\s*([^|]+)\|\s*([^|]+)$/u';
+    if (!array_filter(array_slice($source, 1), static fn(string $t): bool => preg_match($labelled, $t) === 1 || preg_match($piped, $t) === 1)) return null;
+    $out = $problems = $seen = []; $schedule = null;
+    foreach (array_slice($source, 1) as $t) {
+        $a = preg_match($labelled, $t, $m);
+        $b = !$a && preg_match($piped, $t, $p);
+        if (!$a && !$b) {
+            if ($schedule === null && preg_match('/^(?:المراجعة بعد|مراجعة أيام|مراجعة\s+\d|Review days)/u', $t)) $schedule = $t;
+            else $problems[] = 'unplaced Quran card line: ' . mb_substr($t, 0, 80);
+            continue;
+        }
+        $r = $a ? $m : $p;
+        $id = $lessonId . '-' . $r[1];
+        if (isset($seen[$id]) || $schedule !== null) $problems[] = $id . ': duplicate or late card';
+        $seen[$id] = true;
+        $front = axSlashPair($a ? $m[3] : $p[4]);
+        $back = axSlashPair($a ? $m[4] : $p[5]);
+        $locator = axStrip($a ? $m[5] . '.' . $m[6] : $p[3]);
+        if ($front === null || $back === null || in_array('', $front, true) || in_array('', $back, true)) {
+            $problems[] = $id . ': ambiguous bilingual card sides'; continue;
+        }
+        $evidence = [];
+        preg_match_all('/E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?/u', $a ? $m[5] : $p[3], $found, PREG_SET_ORDER);
+        foreach ($found as $e) {
+            $lo = (int)$e[1]; $hi = isset($e[2]) ? (int)$e[2] : $lo;
+            if ($lo > $hi) $problems[] = $id . ': reversed evidence range';
+            for ($n = $lo; $n <= $hi; $n++) $evidence[] = sprintf('%s-E%02d', $lessonId, $n);
+        }
+        if (!$evidence) $problems[] = $id . ': missing evidence';
+        $out[] = ['id' => $id, 'objective' => $r[2], 'front' => $front, 'back' => $back,
+            'locator' => $locator, 'evidence' => array_values(array_unique($evidence)), 'sourceText' => [$t]];
+    }
+    if ($schedule === null) $problems[] = 'missing Quran card review schedule';
+    else foreach ($out as &$card) $card['sourceText'][] = $schedule;
+    unset($card);
+    return [$out, $problems];
+}
+
 function academyParseFlashcards(array $lines, string $lessonId): array
 {
-    $labelled = axFlashcardsHeaderEvidence($lines, $lessonId) ?? axFlashcardsOneParagraph($lines, $lessonId) ?? axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
+    $labelled = axQuranInlineCards($lines, $lessonId) ?? axFlashcardsHeaderEvidence($lines, $lessonId) ?? axFlashcardsOneParagraph($lines, $lessonId) ?? axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
     $L = axQ($lessonId);
     $headed = false;
     foreach ($lines as [, $t]) if (axM("/^{$L}-[RF]\\d{2}\\s*•\\s*(?![OE]\\d)\\S/", axStrip($t)) !== null) { $headed = true; break; }
