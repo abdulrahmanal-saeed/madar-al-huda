@@ -454,11 +454,64 @@ def _parse_flashcards_combined_back(lines, lesson_id):
     return out, problems
 
 
+def _parse_flashcards_one_paragraph(lines, lesson_id):
+    """Single-paragraph bilingual cards: only split explicit or unambiguous boundaries."""
+    L = re.escape(lesson_id)
+    pipe = re.compile(rf"^(?:(R\d{{2}})\s+)?({L}-R\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*(?:(?!E\d{{2}})([^|]+?)\s*\|\s*)?(E\d{{2}}(?:[/،,]E\d{{2}})*)\s*\|\s*(.+)$")
+    label = re.compile(r"^(R\d{2})\s+(O\d+(?:/O\d+)*)\s+([^:]+):\s*(.+?)\s+ظهر\s*/\s*Back:\s*(.+?)\s+(E\d{2}(?:[/،,]E\d{2})*)(.*)$")
+
+    def pair(s):
+        parts = [p.strip() for p in s.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    out, problems, seen = [], [], set()
+    detected = False
+    for _, raw in lines:
+        t = raw.strip().strip("\ufeff").strip()
+        m, lab = pipe.match(t), label.match(t)
+        front = back = None
+        if m:
+            if m[6].count(" / ") < 2:
+                continue
+            detected = True
+            ident = m[2]
+            if m[1] and not ident.endswith("-" + m[1]):
+                problems.append(f"{ident}: mismatched short id")
+            card = {"id": ident, "objective": m[3], "sourceText": [t]}
+            if m[4]:
+                card["kind"] = {"ar": m[4].strip(), "en": ""}
+            refs = m[5]
+            s = re.match(r"^(.+?) / (.+?\?)\s+([\u0600-\u06ff].+?) / (.+)$", m[6])
+            if s and m[6].count(" / ") == 2:
+                front = {"ar": s[1].strip(), "en": s[2].strip()}
+                back = {"ar": s[3].strip(), "en": s[4].strip()}
+        elif lab:
+            detected = True
+            ident = f"{lesson_id}-{lab[1]}"
+            card = {"id": ident, "objective": lab[2], "kind": _local_text(lab[3]), "sourceText": [t],
+                    "locator": (lab[6] + lab[7]).strip()}
+            front, back, refs = pair(lab[4]), pair(lab[5]), lab[6]
+        else:
+            continue
+        if ident in seen:
+            problems.append(f"{ident}: duplicate card id")
+        seen.add(ident)
+        if not front or not back or not all(front.values()) or not all(back.values()):
+            problems.append(f"{ident}: ambiguous inline card boundaries")
+            continue
+        card["front"], card["back"] = front, back
+        card["evidence"] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", refs)))
+        out.append(card)
+    return (out, problems) if detected else None
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    labelled = _parse_flashcards_combined_back(lines, lesson_id)
+    labelled = _parse_flashcards_one_paragraph(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_combined_back(lines, lesson_id)
     if labelled is None:
         labelled = _parse_flashcards_language_labels(lines, lesson_id)
     if labelled is None:

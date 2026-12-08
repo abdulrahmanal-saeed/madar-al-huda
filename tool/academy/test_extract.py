@@ -1250,5 +1250,37 @@ class CompactFastingRegression(unittest.TestCase):
         self.assertEqual(a["feedback"]["fullModel"]["correct"]["en"], "Model.")
 
 
+def one_paragraph_cards_doc(labelled=False, ambiguous=False):
+    n, lid = "NORMAL_TEXT", "INT-ETH-01"
+    if labelled:
+        row = "R01 O1 فرق / distinction: سؤال؟ / Question? ظهر / Back: جواب. / Answer. E01/E02؛ S01."
+    elif ambiguous:
+        row = f"R01 {lid}-R01 | O1 | E01/E02 | سؤال؟ / Question without marker جواب. / Answer."
+    else:
+        row = f"R01 {lid}-R01 | O1 | E01/E02 | سؤال؟ / Question? جواب. / Answer."
+    return doc((n, lid + " | Cards"), (n, row), (n, "مراجعة 1 و3 و7 يومًا."))
+
+
+class OneParagraphCardsRegression(unittest.TestCase):
+    def test_explicit_and_unambiguous_card_boundaries(self):
+        for labelled in (False, True):
+            cards, problems = x.parse_flashcards(x.doc_lines(one_paragraph_cards_doc(labelled)), "INT-ETH-01")
+            self.assertEqual(problems, [])
+            self.assertEqual(cards[0]["id"], "INT-ETH-01-R01")
+            self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+            self.assertEqual(cards[0]["back"], {"ar": "جواب.", "en": "Answer."})
+            self.assertEqual(cards[0]["evidence"], ["INT-ETH-01-E01", "INT-ETH-01-E02"])
+        rows = [("NORMAL_TEXT", "INT-HAJ-07-R01 | O1 | مصطلح | E05 | سؤال؟ / Question? جواب. / Answer.")]
+        cards, problems = x.parse_flashcards(rows, "INT-HAJ-07")
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["id"], "INT-HAJ-07-R01")
+        self.assertEqual(cards[0]["kind"], {"ar": "مصطلح", "en": ""})
+
+    def test_ambiguous_boundary_is_refused(self):
+        cards, problems = x.parse_flashcards(x.doc_lines(one_paragraph_cards_doc(ambiguous=True)), "INT-ETH-01")
+        self.assertEqual(cards, [])
+        self.assertIn("INT-ETH-01-R01: ambiguous inline card boundaries", problems)
+
+
 if __name__ == "__main__":
     unittest.main()
