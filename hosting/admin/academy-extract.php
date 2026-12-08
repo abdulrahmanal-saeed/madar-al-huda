@@ -2362,8 +2362,73 @@ function axSharedProseCaseOptions(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Matching with distinct item/target sections, explicit mapping, and keyed feedback. */
+function axProseMatchingActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $source[0] ?? '', $h)) return null;
+    if (!in_array('البطاقات / items:', $source, true) || !in_array('الفئات / targets:', $source, true)) return null;
+    if (!array_filter($source, static fn(string $s): bool => preg_match('/^المفتاح\s+I\d{2}:T\d{2}/u', $s) === 1)) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'matching', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $items = $bank = $key = $feedback = $ev = $problems = $unparsed = $pre = $footer = [];
+    $phase = 0;
+    foreach (array_slice($source, 1) as $t) {
+        if ($t === 'البطاقات / items:') {
+            if ($phase !== 0) $problems[] = 'unexpected items section';
+            $phase = 1; continue;
+        }
+        if ($t === 'الفئات / targets:') {
+            if ($phase !== 1) $problems[] = 'unexpected targets section';
+            $phase = 2; continue;
+        }
+        if (preg_match('/^المفتاح\s+((?:I\d{2}:T\d{2})(?:\s+I\d{2}:T\d{2})*)\.(.*)$/u', $t, $m)) {
+            if ($phase !== 2 || $key !== []) $problems[] = 'unexpected or duplicate matching key';
+            foreach (preg_split('/\s+/u', $m[1]) as $p) {
+                [$id, $target] = explode(':', $p, 2);
+                if (isset($key[$id])) $problems[] = 'duplicate matching key ' . $id;
+                $key[$id] = [$target];
+            }
+            $footer[] = $t; $phase = 3; continue;
+        }
+        if ($t === 'التغذية الراجعة:') {
+            if ($phase !== 3) $problems[] = 'unexpected feedback section';
+            $phase = 4; continue;
+        }
+        if ($phase === 1 || $phase === 2) {
+            $pattern = $phase === 1 ? '/^(I\d{2})\s+(.+)$/u' : '/^(T\d{2})\s+(.+)$/u';
+            if (!preg_match($pattern, $t, $m)) { $unparsed[] = $t; continue; }
+            $bi = axSlashPair($m[2]);
+            if ($bi === null || isset($items[$m[1]]) || isset($bank[$m[1]])) { $problems[] = 'invalid or duplicate matching row ' . $m[1]; continue; }
+            if ($phase === 1) $items[$m[1]] = $bi; else $bank[$m[1]] = $bi;
+            continue;
+        }
+        if ($phase === 4 && preg_match('/^(I\d{2})\s+(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\/E\d{2})*)\.$/u', $t, $m)) {
+            $id = $m[1];
+            if (isset($feedback[$id])) $problems[] = 'duplicate feedback ' . $id;
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])], 'incorrect' => ['ar' => axStrip($m[4]), 'en' => axStrip($m[5])]];
+            $ev[$id] = array_values(array_unique(array_map(static fn(string $e): string => "{$lessonId}-{$e}", explode('/', $m[6]))));
+            continue;
+        }
+        if ($phase === 4 && str_starts_with($t, 'مهمة مفتوحة:')) { $footer[] = $t; $phase = 5; continue; }
+        if ($phase === 0) $pre[] = $t; else $unparsed[] = $t;
+    }
+    if (count($bank) < 2 || $items === [] || $pre === [] || $phase < 4) $problems[] = 'incomplete prose matching activity';
+    foreach ($items as $id => $text) if (!isset($key[$id], $feedback[$id], $ev[$id]) || !isset($bank[$key[$id][0]])) $problems[] = 'incomplete matching item ' . $id;
+    foreach (array_unique(array_merge(array_keys($key), array_keys($feedback))) as $id) if (!isset($items[$id])) $problems[] = 'unknown matching item ' . $id;
+    $act['items'] = []; $act['categories'] = [];
+    foreach ($items as $id => $text) $act['items'][] = ['id' => $id, 'text' => $text];
+    foreach ($bank as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['completion'] = implode("\n", $footer); $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $proseMatching = axProseMatchingActivity($lines, $lessonId);
+    if ($proseMatching !== null) return $proseMatching;
     $sharedCases = axSharedProseCaseOptions($lines, $lessonId);
     if ($sharedCases !== null) return $sharedCases;
     $inlineComparison = axInlineKeyComparison($lines, $lessonId);
