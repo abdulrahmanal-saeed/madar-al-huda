@@ -40,6 +40,9 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("prose category activity", "activity", "INT-ZAK-07", t.prose_category_activity_doc())
+    add("prose category inline bank", "activity", "INT-ZAK-07", t.prose_category_activity_doc(inline=True))
+    add("prose category conflicting keys", "activity", "INT-ZAK-07", t.prose_category_activity_doc(wrong=True))
     add("plain category activity", "activity", "INT-ETH-03", t.plain_category_activity_doc())
     add("plain category activity conflicting keys", "activity", "INT-ETH-03", t.plain_category_activity_doc(wrong=True))
     add("source prefixed evidence", "evidence", "INT-QUR-02", t.source_prefixed_evidence_doc())
