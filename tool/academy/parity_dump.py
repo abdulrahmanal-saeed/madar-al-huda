@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("separate timeline banks", "activity", "INT-ZAK-02", t.timeline_choice_banks_doc())
+    add("timeline key conflict", "activity", "INT-ZAK-02", t.timeline_choice_banks_doc(wrong=True))
     add("space simulation options", "activity", "INT-ZAK-05", t.space_simulation_doc())
     add("space simulation conflict", "activity", "INT-ZAK-05", t.space_simulation_doc(wrong=True))
     add("prose matching sections", "activity", "INT-ZAK-06", t.prose_matching_doc())

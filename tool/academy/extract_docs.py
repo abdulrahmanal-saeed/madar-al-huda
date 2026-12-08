@@ -3048,10 +3048,91 @@ def _parse_space_simulation_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_timeline_choice_banks(lines, lesson_id):
+    """Keep the explicitly labeled timeline date and classification banks separate."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*([^|]+?)\s*\|\s*([^|]+)", source[0])
+    if not h or not any("| timeline/classification |" in s for s in source) or not any(s.startswith("خيارات التواريخ T01 ") for s in source):
+        return None
+    act = {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3].strip()}}
+    banks = {"T": {}, "F": {}}
+    items, problems, unparsed, pre, footer = [], [], [], [], []
+    keys, feedback, ev, cases = {}, {}, {}, set()
+    summary = None
+    for t in source[1:]:
+        m = re.fullmatch(r"خيارات التواريخ\s+(T\d{2}\s+.+?)\.\s+فئات\s+(F\d{2}\s+.+)\.", t)
+        if m:
+            if items or banks["T"] or banks["F"]:
+                problems.append("duplicate or late timeline banks")
+            for prefix, bank in (("T", m[1]), ("F", m[2])):
+                for row in re.split(r"\s*،\s*(?=[TF]\d{2}\s)", bank):
+                    r = re.fullmatch(r"([TF]\d{2})\s+([^/]+)/([^/]+)", row)
+                    if not r or r[1][0] != prefix or r[1] in banks[prefix]:
+                        problems.append("invalid timeline option")
+                        continue
+                    banks[prefix][r[1]] = {"id": r[1], "text": {"ar": r[2].strip(), "en": r[3].strip()}}
+            continue
+        m = re.fullmatch(r"(C\d{2}):\s+.+", t)
+        if not items and m:
+            if m[1] in cases:
+                problems.append("duplicate timeline case " + m[1])
+            cases.add(m[1])
+            pre.append(t)
+            continue
+        m = re.fullmatch(r"(I\d{2})\s+(C\d{2}):\s*(.+?؟)\s+(.+?\?)\s+([TF]\d{2})\.\s*(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:/E\d{2})*)\.", t)
+        if m:
+            ident, target = m[1], m[5]
+            bank = banks[target[0]]
+            if ident in keys or summary is not None:
+                problems.append("duplicate or late timeline item " + ident)
+            if m[2] not in cases or target not in bank or len(bank) < 2:
+                problems.append("incomplete timeline item " + ident)
+            items.append({"id": ident, "text": {"ar": m[2] + ": " + m[3].strip(), "en": m[2] + ": " + m[4].strip()}, "options": list(bank.values())})
+            keys[ident] = [target]
+            feedback[ident] = {"correct": {"ar": m[6].strip(), "en": m[7].strip()}, "incorrect": {"ar": m[8].strip(), "en": m[9].strip()}}
+            ev[ident] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in m[10].split("/")))
+            continue
+        m = re.fullmatch(r"مفتاح ثابت\s+((?:I\d{2}:[TF]\d{2})(?:\s+I\d{2}:[TF]\d{2})*)[؛.](.*)", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate timeline key")
+            summary = {}
+            for p in m[1].split():
+                ident, target = p.split(":", 1)
+                if ident in summary:
+                    problems.append("duplicate aggregate timeline item " + ident)
+                summary[ident] = [target]
+            footer.append(t)
+            continue
+        if summary is not None and t.startswith("مهمة مفتوحة:"):
+            footer.append(t)
+            continue
+        if re.match(r"^[ICTF]\d{2}\b", t):
+            problems.append("unread timeline row")
+            unparsed.append(t)
+            continue
+        if not items:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if not items or not pre or not cases or len(banks["T"]) < 2 or len(banks["F"]) < 2:
+        problems.append("incomplete timeline activity")
+    if summary is None or list(summary.items()) != list(keys.items()):
+        problems.append("aggregate timeline key disagrees with item keys")
+    instructions = "\n".join(pre)
+    act.update(instructions={"ar": instructions, "en": instructions}, items=items, key=keys, feedback=feedback, itemEvidence=ev, completion="\n".join(footer), sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    timeline_banks = _parse_timeline_choice_banks(lines, lesson_id)
+    if timeline_banks is not None:
+        return timeline_banks
     space_simulation = _parse_space_simulation_activity(lines, lesson_id)
     if space_simulation is not None:
         return space_simulation
