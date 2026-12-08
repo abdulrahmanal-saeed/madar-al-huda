@@ -43,7 +43,18 @@ final class AcademyQuestion {
     required this.options,
     this.skill,
     this.objective,
+    this.matches = const [],
   });
+
+  /// Question types that take one option (a radio list). As in lesson
+  /// quizzes, "multiple_choice" is one answer among several options;
+  /// "multiple_select" takes several.
+  static const singleChoiceTypes = {
+    'single_choice',
+    'multiple_choice',
+    'true_false',
+    'scenario',
+  };
 
   final String id;
 
@@ -55,19 +66,31 @@ final class AcademyQuestion {
   final String? skill;
   final String? objective;
 
-  static AcademyQuestion? parse(Object? raw) {
-    if (raw is! Map) return null;
-    final id = raw['id'], revision = raw['revision'];
-    final prompt = AcademyText.parse(raw['prompt']);
-    if (id is! String || revision is! int || prompt == null) return null;
+  /// The right-hand items of a matching question; empty otherwise.
+  final List<AcademyOption> matches;
+
+  bool get takesOneOption => singleChoiceTypes.contains(type);
+
+  static List<AcademyOption>? _options(Object? raw) {
     final options = <AcademyOption>[];
-    for (final option in (raw['options'] as List?) ?? const []) {
+    for (final option in (raw as List?) ?? const []) {
       if (option is! Map) return null;
       final optionId = option['id'];
       final text = AcademyText.parse(option['text']);
       if (optionId is! String || text == null) return null;
       options.add(AcademyOption(id: optionId, text: text));
     }
+    return options;
+  }
+
+  static AcademyQuestion? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'], revision = raw['revision'];
+    final prompt = AcademyText.parse(raw['prompt']);
+    if (id is! String || revision is! int || prompt == null) return null;
+    final options = _options(raw['options']);
+    final matches = _options(raw['matches']);
+    if (options == null || matches == null) return null;
     return AcademyQuestion(
       id: id,
       revision: revision,
@@ -76,6 +99,7 @@ final class AcademyQuestion {
       options: options,
       skill: raw['skill'] is String ? raw['skill'] as String : null,
       objective: raw['objective'] is String ? raw['objective'] as String : null,
+      matches: matches,
     );
   }
 }
@@ -437,6 +461,8 @@ final class AcademyExamAttempt {
     required this.questionCount,
     required this.passMark,
     required this.questions,
+    this.attemptId,
+    this.raw = const {},
   });
 
   final String examId;
@@ -444,6 +470,15 @@ final class AcademyExamAttempt {
   final int questionCount;
   final int passMark;
   final List<AcademyQuestion> questions;
+
+  /// The server's signed id pinning this attempt to the exam version it began
+  /// with; null from servers that predate pinning. Grading with it is
+  /// idempotent: the same answers return the same stored result.
+  final String? attemptId;
+
+  /// The attempt as the server sent it, kept so an unfinished attempt can be
+  /// resumed after the app closes. Holds no keys (the server never sends any).
+  final Map<String, Object?> raw;
 
   static AcademyExamAttempt? parse(Object? raw) {
     if (raw is! Map) return null;
@@ -458,12 +493,17 @@ final class AcademyExamAttempt {
     ];
     // A partial exam is never offered: the count must match exactly.
     if (questions.length != count) return null;
+    final attemptId = raw['attemptId'];
     return AcademyExamAttempt(
       examId: id,
       examRevision: revision,
       questionCount: count,
       passMark: pass,
       questions: questions,
+      attemptId: attemptId is String && attemptId.length <= 160
+          ? attemptId
+          : null,
+      raw: {for (final e in raw.entries) '${e.key}': e.value},
     );
   }
 }

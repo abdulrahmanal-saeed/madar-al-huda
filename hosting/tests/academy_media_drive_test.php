@@ -168,7 +168,7 @@ $rep = $call('academy_readiness_report');
 amd($rep['levels']['FND']['imported'] === 2 && $rep['levels']['INT']['imported'] === 1 && $rep['levels']['ADV']['imported'] === 0, 'levels ' . json_encode($rep['levels']));
 amd($rep['levels']['FND']['planned'] === 80 && $rep['levels']['FND']['complete'] === 2 && $rep['levels']['FND']['published'] === 0, 'complete lessons counted, none published');
 amd($rep['referentialProblems'] === 0 && str_contains($rep['disclaimer'], 'not mean correct'), 'clean references and honest disclaimer');
-amd($rep['humanReview']['lessonsAwaitingReview'] === 3 && $rep['nextSteps'] !== [], 'review and next steps');
+amd($rep['unpublishedLessons'] === 3 && $rep['levels']['FND']['draft'] === 2 && $rep['nextSteps'] !== [] && !isset($rep['humanReview']), 'unpublished lessons and next steps, no review stage');
 amd(array_sum($rep['missingComponents']) === 0, 'no missing components in the synthetic lessons');
 
 // Remove a component from a lesson: it shows up as missing.

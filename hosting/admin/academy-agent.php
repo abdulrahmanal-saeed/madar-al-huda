@@ -61,7 +61,7 @@ function academyAgentTools(): array
             'inputSchema' => $schema(['level' => $level] + $paging, []), 'annotations' => $read],
         ['name' => 'academy_list_relationships', 'description' => 'References from lessons to Quran verses, hadith, fiqh issues, remembrance groups, articles and story episodes, by status. Read-only: a person marks a reference resolved in the dashboard.',
             'inputSchema' => $schema(['status' => ['type' => 'string', 'enum' => ACADEMY_RELATION_STATUSES]], []), 'annotations' => $read],
-        ['name' => 'academy_review_queue', 'description' => 'Records waiting for owner publication, by level. Read-only; publishing is done in the dashboard.',
+        ['name' => 'academy_drafts', 'description' => 'Records whose current revision is not published (draft or archived), by level, with any technical problem that would block publishing. Read-only; the owner publishes in the dashboard.',
             'inputSchema' => $schema(['level' => $level] + $paging, []), 'annotations' => $read],
     ];
 }
@@ -215,8 +215,8 @@ function academyAgentCall(PDO $db, array $key, string $tool, array $args): array
                 return ['missing' => $rows->fetchAll(PDO::FETCH_ASSOC)];
             case 'academy_list_relationships':
                 return ['relationships' => academyRelationList($db, isset($args['status']) ? (string) $args['status'] : null, 100)];
-            case 'academy_review_queue':
-                return $page($db, "WHERE status <> 'published'" . ($level === null ? '' : ' AND level = ?'), $level === null ? [] : [$level], $limit, $offset);
+            case 'academy_drafts':
+                return ['records' => array_slice(academyDraftList($db, $level, $offset + $limit), $offset, $limit)];
         }
     } catch (InvalidArgumentException | RuntimeException $error) {
         throw new AgentError($error->getMessage());

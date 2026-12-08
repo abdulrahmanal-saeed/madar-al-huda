@@ -92,4 +92,14 @@ aci(academyImport($db, $guarded, 'user:1', true)['unchanged'] === aciCount($db),
 academyImport($db, aciPackage([aciLesson('FND-AQD-01', 'تعديل لاحق')]), 'user:1', true);
 aci(academyImport($db, $guarded, 'user:1', true)['quarantined'] >= 1, 'stale revisions are caught');
 
+// An owner's dashboard edit is never replaced by an automatic import without naming that revision.
+$edited = aciDb();
+academyImport($edited, aciPackage([aciLesson('FND-AQD-05', 'من الملف')]), 'mcp-key:3', true);
+academySave($edited, 'lesson', aciLesson('FND-AQD-05', 'تعديل المالك'), 1, 'user:1');
+$again = academyImport($edited, aciPackage([aciLesson('FND-AQD-05', 'من الملف بعد تغييره')]), 'mcp-key:3', true);
+aci($again['quarantined'] === 1 && str_contains($again['items'][0]['detail'], 'edited by a person'), 'owner edit reported as a conflict');
+aci(academyLatestBody($edited, 'lesson', 'FND-AQD-05')['blocks'][0]['text']['ar'] === 'تعديل المالك', 'owner edit kept');
+$deliberate = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'test', 'items' => [['kind' => 'lesson', 'baseRevision' => 2, 'body' => aciLesson('FND-AQD-05', 'من الملف بعد تغييره')]]];
+aci(academyImport($edited, $deliberate, 'mcp-key:3', true)['updated'] === 1, 'a re-import naming the edited revision replaces it on purpose');
+
 echo "Academy import tests passed\n";

@@ -117,14 +117,14 @@ function academyReadinessReport(PDO $db): array
 {
     $lessons = academyLessonCompleteness($db);
     $levels = [];
-    foreach (ACADEMY_LEVELS as $code => $planned) $levels[$code] = ['planned' => $planned, 'imported' => 0, 'complete' => 0, 'approved' => 0, 'published' => 0];
+    foreach (ACADEMY_LEVELS as $code => $planned) $levels[$code] = ['planned' => $planned, 'imported' => 0, 'complete' => 0, 'draft' => 0, 'published' => 0, 'archived' => 0];
     $missing = array_fill_keys(ACADEMY_COMPONENTS, 0);
     foreach ($lessons as $l) {
         $lv = &$levels[$l['level']];
         $lv['imported']++;
         if ($l['missing'] === []) $lv['complete']++;
-        if ($l['status'] === 'approved') $lv['approved']++;
-        if ($l['status'] === 'published') $lv['published']++;
+        $state = in_array($l['status'], ['published', 'archived'], true) ? $l['status'] : 'draft';
+        $lv[$state]++;
         unset($lv);
         foreach ($l['missing'] as $c) $missing[$c]++;
     }
@@ -140,7 +140,7 @@ function academyReadinessReport(PDO $db): array
     $next[] = 'The owner can publish selected lesson bundles directly from the dashboard.';
     return ['levels' => $levels, 'missingComponents' => $missing, 'media' => $media + ['ready' => 0, 'missing' => 0],
         'itemsByKind' => academyCounts($db), 'referentialProblems' => $validation['problemCount'], 'unresolvedLinks' => $validation['unresolvedLinks'],
-        'humanReview' => ['lessonsAwaitingReview' => count(array_filter($lessons, static fn (array $l): bool => $l['status'] !== 'published'))],
+        'unpublishedLessons' => count(array_filter($lessons, static fn (array $l): bool => $l['status'] !== 'published')),
         'nextSteps' => $next,
-        'disclaimer' => 'Complete means every expected component exists as a draft. It does not mean correct or reviewed. The owner decides whether to publish; no separate approval stages are required.'];
+        'disclaimer' => 'Complete means every expected component exists. It does not mean correct. States are draft, published and archived only; the owner decides what to publish, and publishing is not a scholarly approval.'];
 }

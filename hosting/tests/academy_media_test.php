@@ -131,11 +131,6 @@ acm(count(academyMediaStorageReport($db)['orphans']) === 1, 'replaced file is ke
 
 // Publication: a draft lesson's media is neither in the feed nor servable.
 acm(academyMediaServable($db, 'FND-AQD-01-AR.mp3') === null, 'draft lesson: not servable');
-foreach (academyRequiredRoles($db, 'lesson', 'FND-AQD-01') as $role) {
-    $item = academyItem($db, 'lesson', 'FND-AQD-01');
-    academyReviewRecord($db, $owner, 'lesson', 'FND-AQD-01', (int) $item['revision'], (string) $item['content_hash'], $role, 'approve', 'Named Reviewer', 'Qualification');
-}
-acm(in_array('media', academyRequiredRoles($db, 'lesson', 'FND-AQD-01'), true), 'a lesson with a file needs a media review');
 academyPublish($db, $owner, 'lesson', 'FND-AQD-01', (int) academyItem($db, 'lesson', 'FND-AQD-01')['revision']);
 $served = academyMediaServable($db, 'FND-AQD-01-AR.mp3');
 acm($served !== null && $served['type'] === 'audio' && $served['bytes'] === strlen($data), 'published lesson: servable');

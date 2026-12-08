@@ -59,10 +59,6 @@ $feedLinks = function () use ($db): array {
     return ['none'];
 };
 acl($feedLinks() === ['none'], 'draft lesson: nothing in the feed');
-foreach (academyRequiredRoles($db, 'lesson', 'FND-AQD-01') as $role) {
-    $item = academyItem($db, 'lesson', 'FND-AQD-01');
-    academyReviewRecord($db, $owner, 'lesson', 'FND-AQD-01', (int) $item['revision'], (string) $item['content_hash'], $role, 'approve', 'Named Reviewer', 'Qualification');
-}
 academyPublish($db, $owner, 'lesson', 'FND-AQD-01', (int) academyItem($db, 'lesson', 'FND-AQD-01')['revision']);
 acl($feedLinks() === [['targetType' => 'quran_verse', 'targetRef' => '2:255']], 'only the resolved verse is published');
 $_POST = [];

@@ -8,6 +8,7 @@ require_once __DIR__ . '/../admin/agent.php';
 require_once __DIR__ . '/../admin/storage.php';
 require_once __DIR__ . '/../admin/academy-exams.php';
 require_once __DIR__ . '/../admin/academy-feed.php';
+require_once __DIR__ . '/../admin/academy-editor.php';
 
 /* Fixed exam forms from Drive (synthetic wording): classification, joining AR/EN/key, checks, keys kept server-side. */
 function aex(bool $ok, string $m): void { if (!$ok) throw new RuntimeException('FAILED: ' . $m); }
@@ -84,9 +85,9 @@ aex($g['score'] === 2 && $g['total'] === 3 && $g['passed'] === true && $g['break
 aex($g['review'][2]['correct'] === false && $g['review'][2]['answer'] === 'b' && $g['review'][2]['feedback'] === ['ar' => 'راجع.', 'en' => 'Review.'], 'wrong choice gets the written note');
 aex($g['review'][0]['feedback'] === ['ar' => 'شرح.', 'en' => 'Because.'], 'right choice gets the explanation');
 aex(academyExamGrade($db, $E, $answers(["{$E}-Q001" => null, "{$E}-Q002" => 'a', "{$E}-Q003" => 'a']))['passed'] === false, 'a failing attempt fails');
-try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b'])); aex(false, 'partial attempt graded'); } catch (InvalidArgumentException $e) { aex(true, ''); }
-try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', 'ADV-AQD-01-Q01' => 'b'])); aex(false, 'foreign question graded'); } catch (InvalidArgumentException $e) { aex(true, ''); }
-try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', "{$E}-Q003" => 'b'], 2)); aex(false, 'other revision graded'); } catch (RuntimeException $e) { aex(str_contains($e->getMessage(), 'changed'), 'a stale revision is refused'); }
+try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b'])); aex(false, 'partial attempt graded'); } catch (AcademyExamError $e) { aex($e->errorCode === 'INVALID_ANSWER', 'partial attempt: INVALID_ANSWER'); }
+try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', 'ADV-AQD-01-Q01' => 'b'])); aex(false, 'foreign question graded'); } catch (AcademyExamError $e) { aex($e->errorCode === 'INVALID_QUESTION', 'foreign question: INVALID_QUESTION'); }
+try { academyExamGrade($db, $E, $answers(["{$E}-Q001" => 'b', "{$E}-Q002" => 'b', "{$E}-Q003" => 'b'], 2)); aex(false, 'other revision graded'); } catch (AcademyExamError $e) { aex($e->errorCode === 'EXAM_VERSION_NOT_FOUND', 'an unknown form revision is refused with its own code'); }
 $db->exec("UPDATE academy_items SET published_revision = NULL WHERE id = '{$E}'");
 
 // Append-only.
@@ -127,6 +128,16 @@ $ok = academyGrantCreate($db, $owner, $gin + ['allowExams' => true]);
 $r = $mcp('academy_exam_import', ['examId' => $E, 'dryRun' => false, 'grantId' => $ok]);
 aex($r['revision'] === 2 && $r['published'] === false && academyItem($db, 'exam', $E)['published_revision'] === null, 'grant-bound exam import: new revision, still a draft');
 aex(!str_contains(json_encode($r), 'Correct'), 'import result holds no key');
+// The owner's decisions on the exam page are never replaced by a re-import: unchanged Drive keeps them, changed Drive is a conflict.
+$dec = academyExamDecide($db, $owner, $E, 2, [], 3);
+aex($dec['formRevision'] === 3 && $dec['passMark'] === 3, 'owner pass-mark decision ' . json_encode($dec));
+$kept = academyExamImport($db, $drive, $E, 'user:1', true);
+aex($kept['changed'] === false && $kept['revision'] === 3 && str_starts_with($kept['blueprint'], 'kept'), 'unchanged Drive keeps the owner form ' . json_encode($kept));
+aex(academyLatestBody($db, 'exam', $E)['fixedForm'] === 3, 'the exam still points at the owner form');
+$drive->docs['EXAMDOCAR00001'] = json_decode(str_replace('سؤال 1؟', 'سؤال 1 بعد التعديل؟', json_encode($form('ar', 4), JSON_UNESCAPED_UNICODE)), true);
+try { academyExamImport($db, $drive, $E, 'user:1', true); aex(false, 'owner form replaced'); } catch (InvalidArgumentException $e) { aex(str_contains($e->getMessage(), 'conflict'), 'a changed Drive copy is a conflict'); }
+aex((int) $db->query("SELECT MAX(revision) FROM academy_exam_forms WHERE exam_id = '{$E}'")->fetchColumn() === 3, 'nothing stored on conflict');
+$drive->docs['EXAMDOCAR00001'] = $form('ar', 4);
 try { $mcp('academy_exam_extract', ['examId' => 'FND-AQD-01']); aex(false, 'bad id'); } catch (AgentError $e) { aex(true, ''); }
 
 // Bilingual papers (one paper in both languages, its own key): the three real layouts, synthetic wording.

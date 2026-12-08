@@ -12,7 +12,7 @@ Tools live in `hosting/admin/academy-agent.php` and are served by the existing M
 | `academy_commit_import` | write | Saves exactly the previewed package as drafts. Needs the token and `ownerConfirmed=true` |
 | `academy_export` | read | Re-importable page of drafts with `baseRevision` |
 | `academy_import_status` | read | Batch history and per-record outcomes |
-| `academy_list_missing_media`, `academy_list_relationships`, `academy_review_queue` | read | Work lists (links are resolved by a person in the dashboard) |
+| `academy_list_missing_media`, `academy_list_relationships`, `academy_drafts` | read | Work lists (links are resolved by a person in the dashboard) |
 
 ## Rules the tools enforce
 

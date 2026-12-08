@@ -108,7 +108,7 @@ function academyDriveStatCards(PDO $db): array
         'imported' => ['مستورد', $sum('imported')],
         'complete' => ['مكتمل المكونات', $sum('complete')],
         'incomplete' => ['ناقص', $sum('imported') - $sum('complete')],
-        'awaiting' => ['ينتظر النشر', (int) $report['humanReview']['lessonsAwaitingReview']],
+        'awaiting' => ['ينتظر النشر', (int) $report['unpublishedLessons']],
         'published' => ['منشور', $sum('published')],
         'audio' => ['صوت جاهز', $media['audio'] ?? 0],
         'video' => ['فيديو جاهز', $media['video'] ?? 0],

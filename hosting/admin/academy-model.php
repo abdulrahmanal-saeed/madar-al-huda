@@ -12,7 +12,10 @@ const ACADEMY_LEVELS = ['FND' => 80, 'INT' => 121, 'ADV' => 159];
 const ACADEMY_SUBJECTS = ['AQD', 'PUR', 'SAL', 'FST', 'ZAK', 'HAJ', 'ETH', 'QUR', 'HAD', 'USL'];
 /** Item kinds kept as immutable revisions. */
 const ACADEMY_KINDS = ['lesson', 'quiz', 'question', 'activity', 'flashcard', 'source', 'exam'];
-const ACADEMY_STATUSES = ['draft', 'source_verified', 'scholarly_reviewed', 'language_reviewed', 'approved', 'published', 'withdrawn'];
+/** The only content states (owner decision 2026-12-08): no review or approval stages. */
+const ACADEMY_STATUSES = ['draft', 'published', 'archived'];
+/** States written before schema v10; migrated to draft (review stages) or archived (withdrawn), and kept in academy_legacy_statuses. */
+const ACADEMY_LEGACY_STATUSES = ['source_verified' => 'draft', 'scholarly_reviewed' => 'draft', 'language_reviewed' => 'draft', 'approved' => 'draft', 'withdrawn' => 'archived'];
 const ACADEMY_QUESTION_TYPES = ['multiple_choice', 'true_false', 'scenario', 'matching', 'ordering', 'short_answer'];
 const ACADEMY_ELIGIBLE = ['lesson_quiz', 'course_exam', 'final_exam', 'placement', 'review'];
 const ACADEMY_LANGUAGES = ['ar', 'en'];

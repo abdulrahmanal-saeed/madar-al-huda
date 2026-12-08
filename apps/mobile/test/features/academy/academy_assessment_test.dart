@@ -5,7 +5,9 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/academy/data/academy_data.dart';
+import 'package:madar_al_huda/features/academy/data/academy_exam_drafts.dart';
 import 'package:madar_al_huda/features/academy/data/academy_exam_service.dart';
 import 'package:madar_al_huda/features/academy/data/academy_user_store.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_assessment.dart';
@@ -301,6 +303,155 @@ void main() {
       expect(find.textContaining('needs an internet connection'), findsWidgets);
       expect(find.byKey(AcademyExamScreen.submitKey), findsNothing);
     });
+
+    MockClient pinnedServer(
+      List<Map<String, Object?>> posted, {
+      bool gradeOffline = false,
+      String? refuse,
+    }) => MockClient((r) async {
+      http.Response json(Object b, [int status = 200]) => http.Response(
+        jsonEncode(b),
+        status,
+        headers: {'content-type': 'application/json'},
+      );
+      if (refuse != null) {
+        return json({'error': 'diagnostic text', 'code': refuse}, 409);
+      }
+      if (r.method == 'POST') {
+        if (gradeOffline) throw http.ClientException('offline');
+        posted.add(jsonDecode(r.body) as Map<String, Object?>);
+        return json({
+          'examId': 'FND-AQD-EXAM',
+          'score': 2,
+          'total': 2,
+          'passMark': 2,
+          'breakdown': {'level': {}, 'track': {}},
+          'review': [
+            {
+              'id': 'FND-AQD-EXAM-Q001',
+              'revision': 3,
+              'given': 'O01,O02',
+              'correct': true,
+              'answer': 'O01,O02',
+            },
+            {
+              'id': 'FND-AQD-EXAM-Q002',
+              'revision': 3,
+              'given': 'O02,O01',
+              'correct': true,
+              'answer': 'O02,O01',
+            },
+          ],
+        });
+      }
+      return json({
+        'examId': 'FND-AQD-EXAM',
+        'examRevision': 2,
+        'formRevision': 3,
+        'attemptId': 'a1.FND-AQD-EXAM.2.1900000000.0011223344556677.abc',
+        'questionCount': 2,
+        'passMark': 2,
+        'questions': [
+          {...q('FND-AQD-EXAM-Q001', type: 'multiple_select'), 'revision': 3},
+          {...q('FND-AQD-EXAM-Q002', type: 'ordering'), 'revision': 3},
+        ],
+      });
+    });
+
+    testWidgets('a refused start says why, never "changed"', (tester) async {
+      await open(
+        tester,
+        '/academy/exam/FND-AQD-EXAM',
+        exams: pinnedServer([], refuse: 'INVALID_EXAM_CONFIGURATION'),
+      );
+      await tester.tap(find.byKey(AcademyExamScreen.startKey));
+      await settleNetwork(tester);
+      expect(find.textContaining('still being prepared'), findsOneWidget);
+      expect(find.textContaining('changed'), findsNothing);
+      expect(find.textContaining('diagnostic'), findsNothing);
+    });
+
+    testWidgets(
+      'several answers and ordering; an attempt survives closing the app '
+      'and a lost connection, and is sent with its attempt id',
+      (tester) async {
+        final kv = InMemoryKeyValueStore();
+        final posted = <Map<String, Object?>>[];
+        await pumpMadarApp(
+          tester,
+          store: kv,
+          initialLocation: '/academy/exam/FND-AQD-EXAM',
+          managedLibrary: {
+            'app': {
+              'features': {'academy': true},
+            },
+          },
+          academyCatalog: catalog,
+          academyStore: store,
+          additionalOverrides: [
+            academyExamServiceProvider.overrideWithValue(
+              AcademyExamService(
+                pinnedServer(posted, gradeOffline: true),
+                Uri.https('example.test', '/admin/'),
+              ),
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(AcademyExamScreen.startKey));
+        await settleNetwork(tester);
+        expect(find.text('Choose every correct answer.'), findsOneWidget);
+        await tester.tap(find.text('Beta FND-AQD-EXAM-Q001'));
+        await tester.pump();
+        await tester.tap(find.text('Alpha FND-AQD-EXAM-Q001'));
+        await tester.pump();
+        // Ordering: move the second item up; the order is the answer.
+        await tester.ensureVisible(find.byTooltip('Move up').at(1));
+        await tester.tap(find.byTooltip('Move up').at(1));
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(AcademyExamScreen.submitKey));
+        await tester.tap(find.byKey(AcademyExamScreen.submitKey));
+        await settleNetwork(tester);
+        expect(find.textContaining('Your answers are kept'), findsOneWidget);
+        expect(kv.getString(AcademyExamDrafts.key), contains('O01,O02'));
+
+        // The app closes and opens again, online: the attempt is resumed.
+        await pumpMadarApp(
+          tester,
+          store: kv,
+          initialLocation: '/academy/exam/FND-AQD-EXAM',
+          managedLibrary: {
+            'app': {
+              'features': {'academy': true},
+            },
+          },
+          academyCatalog: catalog,
+          academyStore: store,
+          additionalOverrides: [
+            academyExamServiceProvider.overrideWithValue(
+              AcademyExamService(
+                pinnedServer(posted),
+                Uri.https('example.test', '/admin/'),
+              ),
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(AcademyExamScreen.resumedKey), findsOneWidget);
+        await tester.ensureVisible(find.byKey(AcademyExamScreen.submitKey));
+        await tester.tap(find.byKey(AcademyExamScreen.submitKey));
+        await settleNetwork(tester);
+        expect(find.text('Score: 2 of 2'), findsOneWidget);
+        final sent = posted.single;
+        expect(sent['attemptId'], startsWith('a1.FND-AQD-EXAM.2.'));
+        final answers = sent['answers']! as List;
+        expect((answers[0] as Map)['answer'], 'O01,O02');
+        expect((answers[1] as Map)['answer'], 'O02,O01');
+        expect((answers[1] as Map)['revision'], 3);
+        // Graded: the draft is gone.
+        expect(kv.getString(AcademyExamDrafts.key), isNot(contains('O01,O02')));
+      },
+    );
 
     testWidgets('level page lists its exams', (tester) async {
       await open(tester, '/academy/level/FND');

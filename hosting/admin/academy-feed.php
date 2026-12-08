@@ -4,10 +4,11 @@ require_once __DIR__ . '/academy-storage.php';
 require_once __DIR__ . '/library-sync.php';
 require_once __DIR__ . '/academy-media.php';
 require_once __DIR__ . '/academy-relations.php';
+require_once __DIR__ . '/academy-exam-runtime.php';
 
 /*
  * Published Academy feed. Only records with a published revision appear, at
- * that revision; drafts, withdrawn records, internal document ids and reviewer
+ * that revision; drafts, archived records, internal document ids and reviewer
  * data never do.
  *
  * Answer keys: a lesson quiz works offline, so the key of a question that sits
@@ -15,7 +16,7 @@ require_once __DIR__ . '/academy-relations.php';
  * explanations are shown after submission anyway). A question that is NOT in a
  * lesson quiz is an exam question: its prompt reaches a learner only inside a
  * built exam (academyExamBuild) and its key never leaves the server; exams are
- * graded online, statelessly, by academyExamGrade. Nothing is stored.
+ * graded online by academyExamGrade, once per attempt (academy-exam-runtime.php).
  */
 
 const ACADEMY_FEED_SCHEMA = 1;
@@ -142,188 +143,7 @@ function academyFeedPart(PDO $db, string $id, int $part, string $hash): ?string
     return null;
 }
 
-// ---------- Exams: built and graded online, nothing stored ----------
-
-/** Published questions that an exam may draw on, with their published revision and body. */
-function academyExamPool(PDO $db, string $examId): array
-{
-    $use = academyIdValid('track_exam', $examId) ? 'course_exam' : 'final_exam';
-    $rows = $db->query("SELECT i.id, i.level, i.track, i.published_revision FROM academy_items i WHERE i.kind = 'question' AND i.published_revision IS NOT NULL ORDER BY i.level, i.track, i.id")->fetchAll(PDO::FETCH_ASSOC);
-    [$examLevel, $examTrack] = academyParts($examId);
-    $pool = [];
-    foreach ($rows as $row) {
-        $lesson = (string) preg_replace('/-Q\d{2}$/', '', $row['id']);
-        if ((academyItem($db, 'lesson', $lesson)['published_revision'] ?? null) === null) continue;
-        $body = academyRevisionBody($db, 'question', $row['id'], (int) $row['published_revision']);
-        if ($body === null || !in_array($use, (array) ($body['eligibleFor'] ?? []), true)) continue;
-        if (academyIdValid('track_exam', $examId) && ($row['level'] !== $examLevel || $row['track'] !== $examTrack)) continue;
-        if (academyIdValid('level_final', $examId) && $row['level'] !== $examLevel) continue;
-        $pool[] = ['id' => $row['id'], 'level' => $row['level'], 'track' => $row['track'], 'revision' => (int) $row['published_revision'], 'body' => $body];
-    }
-    return $pool;
-}
-
-function academyExamBlueprint(PDO $db, string $examId): array
-{
-    if (!in_array(academyKindOf($examId), ['exam'], true)) throw new InvalidArgumentException('Unknown exam');
-    $blueprint = academyPublishedBody($db, 'exam', $examId) ?? throw new InvalidArgumentException('This exam is not published');
-    return $blueprint;
-}
-
-/**
- * One exam attempt: questions without keys, options in a fresh order (ids kept).
- * Never partial: a pool that cannot fill the blueprint is refused.
- */
-function academyExamBuild(PDO $db, string $examId): array
-{
-    $blueprint = academyExamBlueprint($db, $examId);
-    // A fixed form read from Drive is answered as written: its own questions, in its own order, never drawn from the pool.
-    if (isset($blueprint['fixedForm'])) {
-        $form = academyExamFixedForm($db, $examId, (int) $blueprint['fixedForm']);
-        return ['examId' => $examId, 'examRevision' => (int) academyItem($db, 'exam', $examId)['published_revision'],
-            'questionCount' => (int) $blueprint['questionCount'], 'passMark' => (int) $blueprint['passMark'],
-            'questions' => array_map(static fn (array $q): array => array_filter(['id' => $q['id'], 'revision' => $form['revision'],
-                'skill' => $q['skill'] ?? null, 'prompt' => $q['prompt'],
-                'options' => array_map(static fn (array $o): array => ['id' => (string) $o['id'], 'text' => $o['text']], $q['options'])],
-                static fn (mixed $v): bool => $v !== null), $form['questions'])];
-    }
-    $pool = academyExamPool($db, $examId);
-    $rules = $blueprint['distribution'] ?? [['count' => $blueprint['questionCount']]];
-    $chosen = [];
-    foreach ($rules as $rule) {
-        $match = array_values(array_filter($pool, static fn (array $q): bool => !isset($chosen[$q['id']])
-            && (!isset($rule['level']) || $q['level'] === $rule['level']) && (!isset($rule['track']) || $q['track'] === $rule['track'])));
-        if (count($match) < $rule['count']) {
-            throw new RuntimeException('The exam pool is incomplete: need ' . $rule['count'] . ' ' . json_encode(array_diff_key($rule, ['count' => 1])) . ', have ' . count($match));
-        }
-        shuffle($match);
-        foreach (array_slice($match, 0, $rule['count']) as $q) $chosen[$q['id']] = $q;
-    }
-    $questions = array_values($chosen);
-    shuffle($questions);
-    return ['examId' => $examId, 'examRevision' => (int) academyItem($db, 'exam', $examId)['published_revision'],
-        'questionCount' => (int) $blueprint['questionCount'], 'passMark' => (int) $blueprint['passMark'],
-        'questions' => array_map(static function (array $q): array {
-            $public = academyPublicQuestion($q['body'], $q['revision']);
-            $options = $public['options'];
-            shuffle($options);
-            $public['options'] = $options;
-            return $public;
-        }, $questions)];
-}
-
-/**
- * The stored fixed form of an exam at [revision], with its keys (server-side only). A form with items held for review is
- * not administered or scored until they are approved, so it is refused as a whole.
- * @return array{revision: int, questions: list<array>, keys: array<string, array>}
- */
-function academyExamFixedForm(PDO $db, string $examId, int $revision): array
-{
-    $row = $db->prepare('SELECT revision, question_count, questions, keys FROM academy_exam_forms WHERE exam_id = ? AND revision = ?');
-    $row->execute([$examId, $revision]);
-    $form = $row->fetch(PDO::FETCH_ASSOC) ?: throw new RuntimeException('The fixed form of this exam is not stored');
-    $questions = json_decode((string) $form['questions'], true);
-    $keys = json_decode((string) $form['keys'], true);
-    if (!is_array($questions) || !is_array($keys) || count($questions) !== (int) $form['question_count']) {
-        throw new RuntimeException('The fixed form of this exam is unreadable');
-    }
-    foreach ($questions as $q) {
-        if (!empty($q['held'])) throw new RuntimeException('The fixed form has items held for review');
-        if (!isset($keys[$q['id']]['answer'])) throw new RuntimeException('The fixed form has an unkeyed question');
-    }
-    return ['revision' => (int) $form['revision'], 'questions' => array_values($questions), 'keys' => $keys];
-}
-
-/** Grades an attempt at a fixed form: exactly its questions, at the form revision shown, against the stored key. */
-function academyExamGradeFixedForm(PDO $db, string $examId, array $blueprint, array $answers): array
-{
-    if (count($answers) > ACADEMY_EXAM_MAX_ANSWERS) throw new InvalidArgumentException('Too many answers');
-    $form = academyExamFixedForm($db, $examId, (int) $blueprint['fixedForm']);
-    $byId = [];
-    foreach ($form['questions'] as $q) $byId[$q['id']] = $q;
-    if (count($answers) !== count($byId)) throw new InvalidArgumentException('An attempt must contain exactly ' . count($byId) . ' questions');
-    [$examLevel, $examTrack] = academyParts($examId);
-    $seen = [];
-    $score = 0;
-    $breakdown = ['level' => [], 'track' => []];
-    $review = [];
-    foreach ($answers as $entry) {
-        $id = is_array($entry) ? (string) ($entry['id'] ?? '') : '';
-        $revision = is_array($entry) ? ($entry['revision'] ?? null) : null;
-        if (!isset($byId[$id]) || isset($seen[$id])) throw new InvalidArgumentException('Invalid or repeated question in the attempt');
-        // The form changed since the attempt began: it is graded against what was shown, or not at all.
-        if ($revision !== $form['revision']) throw new RuntimeException('The exam form changed during the attempt');
-        $seen[$id] = true;
-        $key = $form['keys'][$id];
-        $given = $entry['answer'] ?? null;
-        $given = is_string($given) ? $given : null;
-        $correct = $given !== null && $given === (string) $key['answer'];
-        $score += $correct ? 1 : 0;
-        [$level, $track] = academyParts((string) ($byId[$id]['lessonId'] ?? ''));
-        foreach (['level' => $level ?? $examLevel, 'track' => $track ?? $examTrack] as $dimension => $value) {
-            if ($value === null) continue;
-            $breakdown[$dimension][$value]['correct'] = ($breakdown[$dimension][$value]['correct'] ?? 0) + ($correct ? 1 : 0);
-            $breakdown[$dimension][$value]['total'] = ($breakdown[$dimension][$value]['total'] ?? 0) + 1;
-        }
-        // Feedback as written in the key: the note for a wrong choice when there is one, else the explanation.
-        $wrongNote = array_filter((array) ($key['incorrect'] ?? []), static fn (mixed $t): bool => is_string($t) && trim($t) !== '');
-        $explanation = array_filter((array) ($key['explanation'] ?? []), static fn (mixed $t): bool => is_string($t) && trim($t) !== '');
-        $review[] = ['id' => $id, 'revision' => $form['revision'], 'given' => $given, 'correct' => $correct, 'answer' => (string) $key['answer'],
-            'feedback' => (!$correct && $wrongNote !== []) ? $wrongNote : ($explanation !== [] ? $explanation : null)];
-    }
-    return ['examId' => $examId, 'score' => $score, 'total' => count($answers), 'passMark' => (int) $blueprint['passMark'],
-        'passed' => $score >= (int) $blueprint['passMark'], 'breakdown' => $breakdown, 'review' => $review];
-}
-
-/** Whether this exact revision of a question was ever published (attempts stay pinned to what the learner saw). */
-function academyRevisionWasPublished(PDO $db, string $kind, string $id, int $revision): bool
-{
-    $row = $db->prepare("SELECT 1 FROM academy_publications WHERE kind = ? AND item_id = ? AND revision = ? AND action = 'publish' LIMIT 1");
-    $row->execute([$kind, $id, $revision]);
-    return (bool) $row->fetchColumn();
-}
-
-/**
- * Grades one attempt: one point per correct answer, zero otherwise, no
- * negative marking, no rounding. Explanations come back with the result.
- *
- * @param list<array{id: string, revision: int, answer: ?string}> $answers
- */
-function academyExamGrade(PDO $db, string $examId, array $answers): array
-{
-    $blueprint = academyExamBlueprint($db, $examId);
-    if (isset($blueprint['fixedForm'])) return academyExamGradeFixedForm($db, $examId, $blueprint, $answers);
-    if (count($answers) > ACADEMY_EXAM_MAX_ANSWERS) throw new InvalidArgumentException('Too many answers');
-    if (count($answers) !== (int) $blueprint['questionCount']) throw new InvalidArgumentException('An attempt must contain exactly ' . $blueprint['questionCount'] . ' questions');
-    $poolIds = array_column(academyExamPool($db, $examId), 'id');
-    $seen = [];
-    $score = 0;
-    $breakdown = ['level' => [], 'track' => []];
-    $review = [];
-    foreach ($answers as $entry) {
-        $id = is_array($entry) ? (string) ($entry['id'] ?? '') : '';
-        $revision = is_array($entry) ? ($entry['revision'] ?? null) : null;
-        if (!academyIdValid('question', $id) || !is_int($revision) || isset($seen[$id])) throw new InvalidArgumentException('Invalid or repeated question in the attempt');
-        $seen[$id] = true;
-        if (!in_array($id, $poolIds, true) || !academyRevisionWasPublished($db, 'question', $id, $revision)) {
-            throw new InvalidArgumentException('Question ' . $id . ' is not part of this exam');
-        }
-        $body = academyRevisionBody($db, 'question', $id, $revision) ?? throw new InvalidArgumentException('Unknown question revision');
-        $given = $entry['answer'] ?? null;
-        $given = is_string($given) ? $given : null;
-        $correct = $given !== null && $given === ($body['answer'] ?? null);
-        $score += $correct ? 1 : 0;
-        [$level, $track] = academyParts($id);
-        foreach (['level' => $level, 'track' => $track] as $dimension => $value) {
-            $breakdown[$dimension][$value]['correct'] = ($breakdown[$dimension][$value]['correct'] ?? 0) + ($correct ? 1 : 0);
-            $breakdown[$dimension][$value]['total'] = ($breakdown[$dimension][$value]['total'] ?? 0) + 1;
-        }
-        $review[] = ['id' => $id, 'revision' => $revision, 'given' => $given, 'correct' => $correct, 'answer' => $body['answer'] ?? null,
-            'feedback' => $body['feedback'] ?? null, 'evidence' => $body['evidence'] ?? []];
-    }
-    return ['examId' => $examId, 'score' => $score, 'total' => count($answers), 'passMark' => (int) $blueprint['passMark'],
-        'passed' => $score >= (int) $blueprint['passMark'], 'breakdown' => $breakdown, 'review' => $review];
-}
+// Exams are built and graded by academy-exam-runtime.php.
 
 // ---------- HTTP ----------
 
@@ -355,6 +175,14 @@ function academyRateHit(PDO $db, string $feed, string $visitor, ?int $now = null
     });
 }
 
+/** Writes a refusal with its stable code; [message] is diagnostic text (never a key). */
+function academyFeedRefuse(string $code, string $message, ?int $status = null): never
+{
+    http_response_code($status ?? (ACADEMY_EXAM_ERRORS[$code] ?? 500));
+    echo libraryV2Json(['error' => $message, 'code' => $code]);
+    exit;
+}
+
 function serveAcademyFeed(PDO $db, string $feed, array $query, string $method, ?string $ifNoneMatch, ?string $postBody = null): never
 {
     academyMigrate($db);
@@ -373,9 +201,7 @@ function serveAcademyFeed(PDO $db, string $feed, array $query, string $method, ?
         if ($wait > 0) {
             header('Retry-After: ' . $wait);
             header('Cache-Control: no-store');
-            http_response_code(429);
-            echo libraryV2Json(['error' => 'Too many exam requests; try again later']);
-            exit;
+            academyFeedRefuse('RATE_LIMITED', 'Too many exam requests; try again later');
         }
     }
     try {
@@ -396,19 +222,23 @@ function serveAcademyFeed(PDO $db, string $feed, array $query, string $method, ?
         } else {
             header('Cache-Control: no-store');
             $etag = false;
-            if ($postBody === null || strlen($postBody) > 65536) { http_response_code(413); exit; }
+            if ($postBody === null || strlen($postBody) > 65536) academyFeedRefuse('PAYLOAD_TOO_LARGE', 'The attempt is too large');
             $input = json_decode($postBody, true, 8);
-            if (!is_array($input) || !is_array($input['answers'] ?? null)) { http_response_code(400); exit; }
-            $body = libraryV2Json(academyExamGrade($db, (string) ($input['examId'] ?? ''), $input['answers']));
+            if (!is_array($input) || !is_array($input['answers'] ?? null)) academyFeedRefuse('BAD_REQUEST', 'The attempt is not readable');
+            $attemptId = $input['attemptId'] ?? null;
+            if ($attemptId !== null && !is_string($attemptId)) academyFeedRefuse('BAD_REQUEST', 'The attempt id is not readable');
+            $body = libraryV2Json(academyExamGrade($db, (string) ($input['examId'] ?? ''), $input['answers'], $attemptId));
         }
+    } catch (AcademyExamError $error) {
+        header('Cache-Control: no-store');
+        academyFeedRefuse($error->errorCode, $error->getMessage());
     } catch (InvalidArgumentException $error) {
-        http_response_code(400);
-        echo libraryV2Json(['error' => $error->getMessage()]);
-        exit;
+        academyFeedRefuse('BAD_REQUEST', $error->getMessage());
     } catch (RuntimeException | LengthException $error) {
-        http_response_code(409);
-        echo libraryV2Json(['error' => $error->getMessage()]);
-        exit;
+        academyFeedRefuse('SERVER_ERROR', 'The request could not be completed', 409);
+    } catch (Throwable $error) {
+        error_log('academy feed: ' . $error->getMessage());
+        academyFeedRefuse('SERVER_ERROR', 'The request could not be completed');
     }
     if ($etag) {
         $tag = '"' . hash('sha256', $body) . '"';

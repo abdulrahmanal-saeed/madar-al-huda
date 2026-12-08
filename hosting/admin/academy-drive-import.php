@@ -429,6 +429,10 @@ function academyDriveImportLesson(PDO $db, AcademyDriveClient $drive, string $jo
         academyJobLog($db, $jobId, 'warn', "{$lessonId}: kept the existing draft for " . implode(', ', $completion['lessonKept']) . '; Drive differs (a person decides in the dashboard)');
     }
     array_unshift($items, ['kind' => 'lesson', 'body' => $lesson]);
+    if ($force) {
+        // A forced re-import is the person's explicit decision: it names the revision it replaces.
+        $items = array_map(static fn (array $i): array => $i + ['baseRevision' => (int) (academyItem($db, (string) $i['kind'], (string) $i['body']['id'])['revision'] ?? 0)], $items);
+    }
     $package = ['format' => ACADEMY_PACKAGE_FORMAT, 'source' => 'drive ' . $jobId, 'items' => $items];
     $dry = !empty($scope['dryRun']);
     // A confirmed MCP preview must never commit a partial lesson.
