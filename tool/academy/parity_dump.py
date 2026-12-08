@@ -308,6 +308,8 @@ def cases():
     add("fasting quiz footer without colon", "quiz", "INT-FST-06", fq)
     add("fasting card review footer", "cards", "INT-FST-06", fc)
     add("fasting metadata punctuation", "review", "INT-FST-06", fr)
+    add("shared case bank split feedback", "activity", "INT-FST-08", t.shared_case_doc(separate=True))
+    add("shared case bank combined feedback", "activity", "INT-FST-08", t.shared_case_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     return out
 
