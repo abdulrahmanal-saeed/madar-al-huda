@@ -370,6 +370,8 @@ def cases():
     add("fictional ethics letter cases", "activity", "INT-ETH-01", t.ethics_letter_cases_doc())
     add("labelled ethics spending choices", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True))
     add("inconsistent ethics summary", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True, True))
+    add("separated ethics category keys", "activity", "INT-ETH-07", t.separated_classification_doc())
+    add("inconsistent separated category keys", "activity", "INT-ETH-07", t.separated_classification_doc(True))
     return out
 
 
