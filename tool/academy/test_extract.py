@@ -1591,5 +1591,32 @@ class SpaceSimulationRegression(unittest.TestCase):
         self.assertIn("aggregate simulation key disagrees with item keys", x.parse_activity(x.doc_lines(space_simulation_doc(wrong=True)), "INT-ZAK-05")[2])
 
 
+def timeline_choice_banks_doc(wrong=False):
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-02-A01 | خط زمني | Timeline"),
+               (n, "lesson_id INT-ZAK-02 | timeline/classification | v0.1"),
+               (n, "C01: مثال. / Example."),
+               (n, "خيارات التواريخ T01 محرم/Muharram، T02 رجب/Rajab. فئات F01 أصل/Original، F02 جديد/New."),
+               (n, "I01 C01: متى؟ When? T02. صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E01."),
+               (n, "I02 C01: أي فئة؟ Which category? F01. صواب: جواب. Correct: Answer. خطأ: راجع. Retry: Review. E02/E03."),
+               (n, "مفتاح ثابت I01:T01 I02:F01؛ نموذج." if wrong else "مفتاح ثابت I01:T02 I02:F01؛ نموذج."),
+               (n, "مهمة مفتوحة: تدريب بلا درجة."))
+
+
+class TimelineChoiceBanksRegression(unittest.TestCase):
+    def test_explicit_separate_banks(self):
+        a, un, pr = x.parse_activity(x.doc_lines(timeline_choice_banks_doc()), "INT-ZAK-02")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["key"], {"I01": ["T02"], "I02": ["F01"]})
+        self.assertEqual([o["id"] for o in a["items"][0]["options"]], ["T01", "T02"])
+        self.assertEqual([o["id"] for o in a["items"][1]["options"]], ["F01", "F02"])
+        self.assertEqual(a["items"][0]["text"]["en"], "C01: When?")
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-ZAK-02-E02", "INT-ZAK-02-E03"])
+        self.assertIn("مهمة مفتوحة", a["completion"])
+
+    def test_conflicting_keys_refused(self):
+        self.assertIn("aggregate timeline key disagrees with item keys", x.parse_activity(x.doc_lines(timeline_choice_banks_doc(wrong=True)), "INT-ZAK-02")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
