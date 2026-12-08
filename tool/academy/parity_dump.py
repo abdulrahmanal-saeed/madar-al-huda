@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("prose matching sections", "activity", "INT-ZAK-06", t.prose_matching_doc())
+    add("prose matching unknown target", "activity", "INT-ZAK-06", t.prose_matching_doc(wrong=True))
     add("shared prose cases", "activity", "INT-ZAK-10", t.shared_prose_cases_doc())
     add("shared prose cases conflict", "activity", "INT-ZAK-10", t.shared_prose_cases_doc(wrong=True))
     add("inline key comparison", "activity", "INT-ZAK-01", t.inline_key_comparison_doc())
