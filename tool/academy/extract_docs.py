@@ -2562,7 +2562,8 @@ def _parse_prose_category_activity(lines, lesson_id):
         return None
     bank_re = re.compile(r"^(?:الفئات\s*/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):\s*(.*)$")
     inline_bank_re = re.compile(r"^(تعليمات:.*?)\s+الفئات:\s*(F\d{2}\s+.+)$")
-    if not any(bank_re.match(t) or inline_bank_re.match(t) for t in source) or not any(re.match(r"^I\d{2}\s+.+\s+key\s+F\d{2}\.", t) for t in source):
+    short_bank_re = re.compile(r"^(?:(?:العقد|فئات)\s+)?(F\d{2}\s+.+[؛;]\s*F\d{2}\s+.+)$")
+    if not any(bank_re.match(t) or inline_bank_re.match(t) or short_bank_re.match(t) for t in source) or not any(re.match(r"^I\d{2}\s+.+\s+key\s+F\d{2}\.", t) for t in source):
         return None
 
     def pair(t):
@@ -2586,6 +2587,13 @@ def _parse_prose_category_activity(lines, lesson_id):
             cats[m[1]] = bi
 
     for t in source[1:]:
+        short = short_bank_re.match(t)
+        if short:
+            if items or cats:
+                problems.append("duplicate or late category bank")
+            for row in re.split(r"\s*[؛;]\s*(?=F\d{2}\s)", short[1]):
+                add(row)
+            continue
         inline = inline_bank_re.match(t)
         if inline:
             if items or cats:
