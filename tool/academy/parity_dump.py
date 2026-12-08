@@ -372,6 +372,11 @@ def cases():
     add("inconsistent ethics summary", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True, True))
     add("separated ethics category keys", "activity", "INT-ETH-07", t.separated_classification_doc())
     add("inconsistent separated category keys", "activity", "INT-ETH-07", t.separated_classification_doc(True))
+    add("ethics numbered cases 4", "activity", "INT-ETH-04", t.numbered_ethics_cases_doc(4))
+    add("ethics numbered cases 8", "activity", "INT-ETH-08", t.numbered_ethics_cases_doc(8))
+    add("ethics numbered cases 9", "activity", "INT-ETH-09", t.numbered_ethics_cases_doc(9))
+    add("ethics numbered cases 10", "activity", "INT-ETH-10", t.numbered_ethics_cases_doc(10))
+    add("ethics numbered cases inconsistent key", "activity", "INT-ETH-10", t.numbered_ethics_cases_doc(10, True))
     return out
 
 
