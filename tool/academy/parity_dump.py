@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("short category bank nodes", "activity", "INT-HAJ-02", t.short_category_bank_doc())
+    add("short category bank bare", "activity", "INT-HAJ-02", t.short_category_bank_doc(""))
     add("inline category bank in instructions", "activity", "INT-HAJ-01", t.inline_category_bank_doc())
     add("inline category bank key conflict", "activity", "INT-HAJ-01", t.inline_category_bank_doc(wrong=True))
     add("separate timeline banks", "activity", "INT-ZAK-02", t.timeline_choice_banks_doc())
