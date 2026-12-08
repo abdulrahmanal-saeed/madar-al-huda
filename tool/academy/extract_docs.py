@@ -163,14 +163,14 @@ def _split_bilingual(text):
 def parse_flashcards_labeled(lines, lesson_id):
     """Layouts B/C: `<L>-R01 | O1 | kind` or `R01 • OBJ1 • kind`, then labelled sides
     (`وجه:`/`Front:`/`ظهر:`/`Back:` or `أمام:`/`خلف:` with both languages on one line) and evidence codes."""
-    head_re = re.compile(rf"^(?:{re.escape(lesson_id)}-)?(R\d{{2}})\s*[|•]\s*(O(?:BJ)?\d+)\s*[|•]\s*(.*)$")
+    head_re = re.compile(rf"^(?:{re.escape(lesson_id)}-)?(R\d{{2}})\s*[|•]\s*(O(?:BJ)?\d+(?:\s*/\s*O(?:BJ)?\d+)*)\s*[|•]\s*(.*)$")
     cards, problems, cur = [], [], None
     for style, text in lines:
         text = text.strip()
         head = head_re.match(text)
         if head:
-            cur = {"id": f"{lesson_id}-{head.group(1)}", "objective": head.group(2), "kind": split_bilingual(head.group(3).replace(" / ", " | ", 1)) and
-                   dict(zip(("ar", "en"), split_bilingual(head.group(3).replace(" / ", " | ", 1)))), "side": {}, "evidence": []}
+            cur = {"id": f"{lesson_id}-{head.group(1)}", "objective": head.group(2), "kind": split_bilingual(re.sub(r"\s*/\s*", " | ", head.group(3), count=1)) and
+                   dict(zip(("ar", "en"), split_bilingual(re.sub(r"\s*/\s*", " | ", head.group(3), count=1)))), "side": {}, "evidence": []}
             cards.append(cur)
             continue
         if cur is None:
@@ -188,9 +188,15 @@ def parse_flashcards_labeled(lines, lesson_id):
                 problems.append(f"{cur['id']}: duplicate {side}")
             en = explicit[4].strip()
             if side == "back":
-                loc = re.search(r"\s+(E\d{2}(?:\s*[/،,]\s*E\d{2})*)(?=\s|[؛;,.]|$)(.*)$", en)
+                loc = re.search(r"\s+(E\d{2}(?:\s*[–-]\s*E?\d{2})?(?:\s*[/،,]\s*E\d{2}(?:\s*[–-]\s*E?\d{2})?)*)(?=\s|[؛;,.]|$)(.*)$", en)
                 if loc:
-                    cur["evidence"] = list(dict.fromkeys(f"{lesson_id}-{e}" for e in re.findall(r"E\d{2}", loc[1])))
+                    found = []
+                    for first, last in re.findall(r"E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?", loc[1]):
+                        a, b = int(first), int(last or first)
+                        if a > b:
+                            problems.append(f"{cur['id']}: reversed evidence range")
+                        found.extend(f"{lesson_id}-E{n:02d}" for n in range(a, b + 1))
+                    cur["evidence"] = list(dict.fromkeys(found))
                     cur["locator"] = en[loc.start():].strip()
                     en = en[:loc.start()].strip()
             cur["side"][side] = {"ar": explicit[2].strip(), "en": en}
