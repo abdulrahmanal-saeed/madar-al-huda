@@ -80,7 +80,11 @@ function database(): PDO
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
-    $db->exec('PRAGMA busy_timeout = 4000');
+    // Writers wait up to 10 s for another writer; with WAL, readers (the app feed, the dashboard) never block a writer
+    // and a writer never blocks them. WAL is kept by the file once set; a file system without shared memory keeps the
+    // rollback journal, which still works (only with more waiting). Backups use VACUUM INTO, which reads WAL correctly.
+    $db->exec('PRAGMA busy_timeout = 10000');
+    sqliteUseWal($db);
     $db->exec('CREATE TABLE IF NOT EXISTS admin (id INTEGER PRIMARY KEY, password TEXT NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS auth_attempts (bucket TEXT PRIMARY KEY, started INTEGER NOT NULL, count INTEGER NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS library (id INTEGER PRIMARY KEY, draft TEXT NOT NULL, revision INTEGER NOT NULL, published TEXT)');
@@ -92,6 +96,19 @@ function database(): PDO
     // Hisn al-Muslim topics keep a stable id; the stored library is completed once (idempotent).
     hisnIdsMigrate($db);
     return $db;
+}
+
+/** Switches the file to WAL once (a no-op when it already is, or when the file system cannot). */
+function sqliteUseWal(PDO $db): string
+{
+    try {
+        $mode = strtolower((string) $db->query('PRAGMA journal_mode')->fetchColumn());
+        if ($mode !== 'wal' && $mode !== 'memory') $mode = strtolower((string) $db->query('PRAGMA journal_mode = WAL')->fetchColumn());
+        if ($mode === 'wal') $db->exec('PRAGMA synchronous = NORMAL');
+        return $mode;
+    } catch (Throwable) {
+        return 'unknown';
+    }
 }
 
 function locked(PDO $db, callable $work): mixed

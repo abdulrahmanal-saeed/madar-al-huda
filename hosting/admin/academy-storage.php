@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 10;
+const ACADEMY_SCHEMA_VERSION = 11;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -191,6 +191,12 @@ const ACADEMY_MIGRATIONS = [
             form_revision INTEGER, answers_sha256 TEXT NOT NULL, result TEXT NOT NULL, submitted_at INTEGER NOT NULL)",
         "CREATE INDEX academy_exam_attempts_time ON academy_exam_attempts(submitted_at)",
         "CREATE TRIGGER academy_exam_attempts_no_update BEFORE UPDATE ON academy_exam_attempts BEGIN SELECT RAISE(ABORT, 'graded attempts are immutable'); END",
+    ],
+    11 => [
+        // One step of a job runs at a time: a step takes a short lease on its job; a second caller is told the job is
+        // busy instead of reading the same lesson twice. A lease left by a crashed request expires by itself.
+        "ALTER TABLE academy_import_jobs ADD COLUMN lease_until INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE academy_import_jobs ADD COLUMN lease_owner TEXT NOT NULL DEFAULT ''",
     ],
 ];
 

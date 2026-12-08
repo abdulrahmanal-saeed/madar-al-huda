@@ -175,6 +175,61 @@ function academyExamBi(string $text): array
     return axHasArabic($text) ? ['ar' => $text, 'en' => ''] : ['ar' => '', 'en' => $text];
 }
 
+/**
+ * {'ar','en'} for a feedback line that alternates languages in several pieces ("عربي. / English. عربي | English", or
+ * "AR1 / EN1. AR2 / EN2."): every piece is kept, in order, on the side whose letters it is mostly written in. A line
+ * that the plain two-sided split reads cleanly is returned exactly as academyExamBi reads it. Nothing is re-worded.
+ */
+function academyExamBiFeedback(string $text): array
+{
+    $simple = academyExamBi($text);
+    $mixed = preg_match_all('/\s[|\/]\s/u', $text) >= 2 || preg_match('/[A-Za-z]{2,}(?:\s+[A-Za-z]{2,}){2,}/u', $simple['ar']) === 1 || preg_match('/\p{Arabic}{2,}(?:\s+\p{Arabic}{2,}){2,}/u', $simple['en']) === 1;
+    if (!$mixed) return $simple;
+    $out = ['ar' => [], 'en' => []];
+    foreach (preg_split('/\s+[|\/]\s+|(?<=[.!?؟])\s+(?=[^\p{L}]*\p{Arabic})|(?<=[.!?؟])\s+(?=[^\p{L}]*[A-Za-z])/u', axStrip($text)) ?: [] as $piece) {
+        $piece = axStrip($piece);
+        if ($piece === '') continue;
+        $arabic = preg_match_all('/\p{Arabic}/u', str_replace('ﷺ', '', $piece));
+        $latin = preg_match_all('/[A-Za-z]/u', $piece);
+        $out[$arabic >= $latin ? 'ar' : 'en'][] = $piece;
+    }
+    return ['ar' => implode(' ', $out['ar']), 'en' => implode(' ', $out['en'])];
+}
+
+/**
+ * A document that holds the paper and its key ("ADV-ETH-EXAM - Course Exam"): [paper lines, key lines], split at the
+ * first answer-key heading that follows a question; null when the document has no such section.
+ * @return ?array{0: array, 1: array}
+ */
+function academyExamSplitCombined(array $lines, string $examId): ?array
+{
+    $seenQuestion = false;
+    foreach ($lines as $i => [$style, $text]) {
+        $text = axStrip($text);
+        if (str_starts_with($text, $examId . '-Q')) { $seenQuestion = true; continue; }
+        if ($seenQuestion && preg_match('/^(?:مفتاح الإجاب(?:ة|ات)|مفاتيح الإجابة|Answer key)(?=\s|$|[|:—–-])/iu', $text) === 1) {
+            return [array_slice($lines, 0, $i), array_slice($lines, $i + 1)];
+        }
+    }
+    return null;
+}
+
+/** 'paper', 'key', 'combined' or null: what a document of [examId] holds, read from its lines, not its name. */
+function academyExamDetectRole(array $lines, string $examId): ?string
+{
+    if (academyExamSplitCombined($lines, $examId) !== null) return 'combined';
+    $ids = $options = $keys = 0;
+    foreach ($lines as [$style, $text]) {
+        $text = str_replace('\\_', '_', axStrip($text));
+        if (preg_match('/^(?:#\s*)?' . preg_quote($examId, '/') . '-Q\d{2,3}\b/u', $text) === 1) $ids++;
+        if (preg_match('/^(?:[A-Da-d]|O\d{2})\s*[—–.):]\s+\S/u', $text) === 1) $options++;
+        if (preg_match('/(?:answer_key|display_key|correct)\s*=|^(?:Key|Correct answer|المفتاح|الإجابة)\b[^:]*:\s*[A-Da-d]\b/iu', $text) === 1) $keys++;
+    }
+    if ($ids === 0) return null;
+    if ($keys >= max(1, intdiv($ids, 2))) return 'key';
+    return $options >= $ids * 2 ? 'paper' : null;
+}
+
 /** @return array{0: array<string, array>, 1: array, 2: list<string>} [questions by id, header facts, problems] */
 function academyParseExamPaperLines(array $lines, string $examId): array
 {
@@ -192,8 +247,15 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             if (isset($questions[$cur])) $problems[] = "{$cur}: appears more than once in the paper";
             $tail = $m[2] ?? '';
             $lesson = academyIdValid('lesson', $tail) ? $tail : null;
-            $questions[$cur] = ['prompt' => $tail !== '' && $lesson === null ? academyExamBi($tail) : ['ar' => '', 'en' => ''], 'options' => [], 'held' => $held];
+            // "EXAM-Q01 | فهم | origin ADV-ETH-01-Q01": catalogue facts beside the id, not the prompt.
+            $meta = $lesson === null && preg_match('/(?<![A-Z-])((?:FND|INT|ADV)-[A-Z]{3}-\d{2})(-Q\d{2,3})?(?![\d])|\b(?:origin|lesson|source|OBJ\d)\b/u', $tail, $mm) === 1;
+            if ($meta && isset($mm[1]) && $mm[1] !== '') $lesson = $mm[1];
+            $questions[$cur] = ['prompt' => $tail !== '' && $lesson === null && !$meta ? academyExamBi($tail) : ['ar' => '', 'en' => ''], 'options' => [], 'held' => $held];
             if ($lesson !== null) $questions[$cur]['lessonId'] = $lesson;
+            if ($meta) {
+                $questions[$cur]['paperMeta'] = $tail;
+                if (isset($mm[2]) && $mm[2] !== '') $questions[$cur]['originalId'] = $mm[1] . $mm[2];
+            }
             continue;
         }
         // Papers that identify items only by their explicitly printed sequence.
@@ -211,7 +273,7 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             $cur = null;
             continue;
         }
-        if (preg_match('/^(?:نهاية الامتحان|نهاية (?:ورقة )?الأسئلة|انتهت الأسئلة|End of (?:the )?(?:exam|paper))/iu', $text) === 1) { $cur = null; continue; }
+        if (preg_match('/^(?:نهاية الامتحان|نهاية الاختبار|نهاية (?:ورقة )?الأسئلة|انتهت الأسئلة|انتهى الاختبار|انتهى الامتحان|End of (?:the )?(?:exam|paper|assessment|questions|test))/iu', $text) === 1) { $cur = null; continue; }
         if ($cur === null) {
             if (!isset($facts['pass']) && preg_match('/(?:النجاح(?: المقترح(?: بعد الاعتماد)?)?|Pass(?:ing)?(?:\s*mark)?|Pass at|Proposed pass after approval)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/iu', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
             if (!isset($facts['count']) && preg_match('/([\d٠-٩]+)\s*(?:سؤال|questions?)/u', $text, $c) === 1) $facts['count'] = axDigits($c[1]);
@@ -220,6 +282,16 @@ function academyParseExamPaperLines(array $lines, string $examId): array
             continue;
         }
         $q = &$questions[$cur];
+        // "EXAM-Q01-a: عربي | English": the printed option id is the stable id; its letter is only the display position.
+        if (($so = axM('/^(' . preg_quote($examId, '/') . '-Q\d{2,3})-([A-Da-d])\s*[:.)—–]\s*(.+)$/u', $text)) !== null) {
+            $letter = strtolower($so[2]);
+            if ($so[1] !== $cur) $problems[] = "{$cur}: option id {$so[1]}-{$so[2]} belongs to another question";
+            if (isset($q['options'][$letter])) $problems[] = "{$cur}: option {$letter} appears twice";
+            $q['options'][$letter] = academyExamBi($so[3]);
+            $q['stableIds'][$letter] = $so[1] . '-' . $so[2];
+            unset($q);
+            continue;
+        }
         if (($o = axM('/^(O\d{2}|[A-Da-d])\s*(?:—|–|\.|\))\s+(.+)$/u', $text) ?? axM('/^(O\d{2}|[A-D])\s+(.+\s+\/\s+.+)$/u', $text)
             ?? axM('/^(O\d{2})\s+(.+)$/u', $text)) !== null) {
             $oid = str_starts_with($o[1], 'O') ? $o[1] : strtolower($o[1]);
@@ -284,8 +356,39 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
                 $keys[$cur]['skill'] = academyExamBi($compact[4]);
                 $field = 'explanation';
             }
+            // "EXAM-Q01 | EXAM-Q01-b": the key names the stable option id; its letter is the display position.
+            if (preg_match('/^(' . preg_quote($examId, '/') . '-Q\d{2,3})-([A-Da-d])$/u', axStrip($head), $sid) === 1) {
+                if ($sid[1] !== $cur) $problems[] = "{$cur}: the key names an option of another question";
+                $keys[$cur]['answer'] = strtolower($sid[2]);
+                $keys[$cur]['answerId'] = axStrip($head);
+                $keys[$cur]['useMappedIds'] = true;
+            }
+            // "… | correct=b | …", "… | key b": the answer stated in the item header.
+            if (!isset($keys[$cur]['answer']) && preg_match('/(?:^|\|)\s*(?:correct|key|answer)\s*[=:]?\s*([A-Da-d])\s*(?:\||$)/iu', $head, $ha) === 1) {
+                $keys[$cur]['answer'] = strtolower($ha[1]);
+                $field = 'explanation';
+            }
+            if (!isset($keys[$cur]['evidence'])) {
+                if (preg_match('/evidence_ref\s*[= ]\s*([^|]+?)\s*(?:\||$)/u', $head, $he) === 1) $keys[$cur]['evidence'] = $he[1];
+                elseif ($head !== '') {
+                    $last = axStrip((string) array_reverse(explode('|', $head))[0]);
+                    if (preg_match('/(?:^|\s)E\d{2}(?:\s*[\/,،]\s*E\d{2})*$/u', $last) === 1) $keys[$cur]['evidence'] = $last;
+                }
+            }
             $section = 'items';
             continue;
+        }
+        // A short key, anywhere: "Key: Q01=b, Q02=a …", "Q01:B، Q02:A …" or "المفتاح المختصر: b, c, a …". Checked, never used as the key.
+        if (preg_match_all('/\bQ(\d{2,3})\s*[=:]\s*([A-Da-d])\b/u', $text, $sm, PREG_SET_ORDER) >= 3) {
+            foreach ($sm as $d) $facts['display']["{$examId}-Q{$d[1]}"] = strtolower($d[2]);
+            continue;
+        }
+        if (preg_match('/^(?:المفتاح المختصر|المفاتيح المختصرة|Short key|Key summary|Answer summary)[^:]*:\s*([A-Da-d](?:\s*[,،]\s*[A-Da-d])+)\s*\.?$/u', $text, $pl) === 1) {
+            $facts['displayOrder'] = array_map(static fn(string $v): string => strtolower(axStrip($v)), preg_split('/[,،]/u', $pl[1]) ?: []);
+            continue;
+        }
+        if ($cur === null && !isset($facts['pass']) && preg_match('/(?:النجاح(?: المقترح(?: بعد الاعتماد)?)?|Pass(?:ing)?(?:\s*mark)?|Proposed pass(?: after approval)?)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/iu', $text, $pp) === 1) {
+            $facts['pass'] = [axDigits($pp[1]), axDigits($pp[2])];
         }
         if ($cur === null && str_contains($text, 'A/B/C') && str_contains($text, 'question_id-O01/O02/O03')) {
             $facts['stableOptions'] = true;
@@ -313,6 +416,13 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
             if (isset($k['lessonId']) && $k['lessonId'] !== $lm[1]) $problems[] = "{$cur}: lesson references disagree";
             $k['lessonId'] = $lm[1];
             if (preg_match('/(?:origin|source_question_id)\s*=\s*((?:FND|INT|ADV)-[A-Z]{3}-\d{2}-Q\d{2,3})\b/u', $text, $om) === 1) $k['originalId'] = $om[1];
+            $k['sourceMetadata'] = $text; unset($k); continue;
+        }
+        if (preg_match('/^source_question_id\s*=\s*((?:FND|INT|ADV)-[A-Z]{3}-\d{2})(-Q\d{2,3})\b/u', $text, $sq) === 1) {
+            if (isset($k['lessonId']) && $k['lessonId'] !== $sq[1]) $problems[] = "{$cur}: lesson references disagree";
+            $k['lessonId'] ??= $sq[1];
+            $k['originalId'] = $sq[1] . $sq[2];
+            if (preg_match('/evidence_ref\s*=\s*([^;]+?)\s*[.;]?\s*$/u', $text, $se) === 1) $k['evidence'] = $se[1];
             $k['sourceMetadata'] = $text; unset($k); continue;
         }
         if (preg_match('/^(?:Source item|مفتاح المصدر\s*\/\s*source question):\s*((?:FND|INT|ADV)-[A-Z]{3}-\d{2}-Q\d{2,3})\b/u', $text, $om) === 1) {
@@ -382,10 +492,25 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
         if (preg_match('/^صحيح:\s*(.*?)\s+خطأ:\s*(.+)$/u', $text, $a) === 1) {
             $k['explanation'] = academyExamBi($a[1]); $k['incorrect'] = academyExamBi($a[2]); $field = null; unset($k); continue;
         }
+        if (preg_match('/^(?:(?:ال)?(?:صواب|صحيح)\s*\/\s*Correct|Correct|(?:ال)?(?:صواب|صحيح))(?:\s+feedback)?\s*:\s*(.*)$/iu', $text, $a) === 1) {
+            if (axStrip($a[1]) !== '') $k['explanation'] = academyExamBiFeedback($a[1]);
+            $field = 'explanation'; unset($k); continue;
+        }
+        if (preg_match('/^(?:(?:عند\s+)?(?:ال)?خطأ\s*\/\s*(?:Incorrect|Retry)|Incorrect|Retry|(?:عند\s+)?(?:ال)?خطأ|تغذية راجعة للبدائل|تغذية راجعة للبديلين(?:\s*\/\s*Distractor feedback)?|Distractor feedback)(?:\s+feedback)?\s*:\s*(.*)$/iu', $text, $a) === 1) {
+            if (axStrip($a[1]) !== '') $k['incorrect'] = academyExamBiFeedback($a[1]);
+            $field = 'incorrect'; unset($k); continue;
+        }
+        if (preg_match('/^(?:Origin|الأصل)\s*:\s*((?:FND|INT|ADV)-[A-Z]{3}-\d{2})(-Q\d{2,3})\b(?:.*?(https?:\/\/\S+))?/u', $text, $og) === 1) {
+            if (isset($k['lessonId']) && $k['lessonId'] !== $og[1]) $problems[] = "{$cur}: lesson references disagree";
+            $k['lessonId'] ??= $og[1];
+            $k['originalId'] = $og[1] . $og[2];
+            if (isset($og[3])) $k['links'][] = $og[3];
+            $field = null; unset($k); continue;
+        }
         if (preg_match('/^Evidence:\s*(.+)$/u', $text, $a) === 1) {
             $k['evidence'] = $a[1]; $field = null; unset($k); continue;
         }
-        if (str_starts_with($text, 'عند الخطأ راجع') || str_starts_with($text, 'Review:')) {
+        if (str_starts_with($text, 'عند الخطأ راجع') || str_starts_with($text, 'Review:') || preg_match('/^مراجعة\s*(?:\/\s*Review)?\s*:/u', $text) === 1) {
             $k['reviewNote'] = $text; unset($k); continue;
         }
         if (preg_match('/^Correct answer\s*:\s*([A-Da-d])\b/iu', $text, $a) === 1) { $k['answer'] = strtolower($a[1]); $field = 'explanation'; unset($k); continue; }
@@ -396,7 +521,7 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
             unset($k);
             continue;
         }
-        if (preg_match('/^(?:المفتاح\s*\/\s*)?Key\s*:\s*([A-Da-d])\b\s*(?:—|–|-)?\s*(.*)$/u', $text, $a) === 1) {
+        if (preg_match('/^(?:(?:المفتاح|الإجابة)\s*\/\s*)?Key\s*:\s*([A-Da-d])\b\s*(?:—|–|-)?\s*(.*)$/u', $text, $a) === 1) {
             $k['answer'] = strtolower($a[1]);
             if (axStrip($a[2]) !== '') $k['answerText'] = academyExamBi($a[2]);
             $field = null;
@@ -413,7 +538,7 @@ function academyParseExamKeyBilingual(array $lines, string $examId): array
         if (preg_match('/^(?:source_id\/evidence_id\/locator|الأصل\s*\/\s*Origin|الأدلة\s*\/\s*Evidence)\s*:\s*(.*)$/u', $text, $e) === 1) {
             $k['evidence'] = isset($k['evidence']) ? $k['evidence'] . '; ' . $text : $text; $field = null; unset($k); continue;
         }
-        if (preg_match('/^(?:Evidence register|Original quiz|سجل الأدلة|بنك الدرس)[^:]*:\s*(https?:\/\/\S+)/u', $text, $e) === 1) {
+        if (preg_match('/^(?:Evidence register|Original quiz|Quiz source|Evidence & Sources|Evidence and Sources|المصدر المباشر|سجل الأدلة|بنك الدرس)[^:]*:\s*(https?:\/\/\S+)/u', $text, $e) === 1) {
             $k['links'][] = $e[1]; $field = null; unset($k); continue;
         }
         // An unlabelled line: the explanation under "Correct answer", or the English side of the field just read.
@@ -454,6 +579,16 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
         if ($k === null) { $problems[] = "{$id}: no answer key"; continue; }
         $answer = $k['answer'] ?? null;
         if ($answer === null || !isset($q['options'][$answer])) { $problems[] = "{$id}: the key names an option the question does not have"; continue; }
+        if (!empty($q['stableIds'])) {
+            // The paper prints the stable option ids; the key's letter is checked against them, never re-keyed.
+            if (!empty($k['optionIds']) && $k['optionIds'] !== $q['stableIds']) $problems[] = "{$id}: option mapping differs";
+            $k['optionIds'] = $q['stableIds'];
+            $k['answerId'] ??= $q['stableIds'][$answer];
+            $k['useMappedIds'] = true;
+        }
+        if (isset($q['originalId'], $k['originalId']) && $q['originalId'] !== $k['originalId']) $problems[] = "{$id}: paper and key name different source questions";
+        $k['originalId'] ??= $q['originalId'] ?? null;
+        $k['lessonId'] ??= $q['lessonId'] ?? null;
         $declaredStable = !empty($keyFacts['stableOptions']);
         $stable = isset($k['answerId']) && ($declaredStable || !empty($k['optionIds']));
         // Existing letter-based forms retain their public option IDs; newly explicit stable-id forms use their declared IDs.
@@ -500,12 +635,19 @@ function academyParseExamBilingual(string $examId, array $paperLines, array $key
             'reviewNote' => $k['reviewNote'] ?? null, 'sourceMetadata' => $k['sourceMetadata'] ?? null,
             'sourceKeyMetadata' => $k['sourceKeyMetadata'] ?? null], static fn(mixed $v): bool => $v !== null);
     }
+    if (isset($keyFacts['displayOrder'])) {
+        if (count($keyFacts['displayOrder']) !== count($paper)) $problems[] = 'the short key lists ' . count($keyFacts['displayOrder']) . ' answers but the paper has ' . count($paper) . ' questions';
+        else foreach (array_keys($paper) as $i => $id) {
+            if (isset($keys[$id]['answer']) && $keys[$id]['answer'] !== $keyFacts['displayOrder'][$i]) $problems[] = "{$id}: the short key names another option";
+        }
+    }
     foreach ($keyFacts['coverage'] as $lesson => $n) {
         if (($perLesson[$lesson] ?? 0) !== $n) $problems[] = "coverage lists {$n} questions for {$lesson} but the key has " . ($perLesson[$lesson] ?? 0);
     }
     $declared = $facts['count'] ?? null;
     if ($declared !== null && $declared !== count($paper)) $problems[] = "the paper declares {$declared} questions but has " . count($paper);
-    $pass = $facts['pass'] ?? null;
+    if (isset($facts['pass'], $keyFacts['pass']) && $facts['pass'] !== $keyFacts['pass']) $problems[] = 'the paper and the key state different pass marks';
+    $pass = $facts['pass'] ?? $keyFacts['pass'] ?? null;
     if ($pass === null) $problems[] = 'no pass mark found (e.g. "Pass: 20/25")';
     elseif ($pass[1] !== count($paper)) $problems[] = "the pass mark is out of {$pass[1]} but the paper has " . count($paper) . ' questions';
     if ($problems !== []) return [null, $problems];
@@ -533,20 +675,53 @@ function academyExamExtract(PDO $db, AcademyDriveClient $drive, string $examId, 
 {
     $docs = academyExamDocuments($db)[$examId] ?? throw new InvalidArgumentException('No documents for this exam in the inventory; scan its folder first');
     $report = ['examId' => $examId, 'documents' => array_map(static fn(array $d): string => $d['name'], $docs), 'importable' => false, 'problems' => []];
-    // One bilingual paper, or separate Arabic and English forms; either way with an answer key.
-    $bilingual = isset($docs['exam_paper']) && !(isset($docs['exam_ar']) && isset($docs['exam_en']));
-    $needed = $bilingual ? ['exam_paper', 'exam_key'] : ['exam_ar', 'exam_en', 'exam_key'];
-    foreach ($needed as $need) if (!isset($docs[$need])) $report['problems'][] = "missing document: {$need}";
-    if ($report['problems'] !== []) return $report + ['form' => null];
+    $read = static fn(array $doc): array => academyDocLines(academyDriveRetry(fn(): array => $drive->exportDocument($doc['file_id']), $sleep));
+    $source = static fn(array $doc): array => ['fileId' => $doc['file_id'], 'modified' => $doc['modified_time']];
     $lines = [];
     $sources = [];
+    // A document whose name carries the exam id but no known word is read and placed by what it holds.
+    if (isset($docs['exam_other']) && (!isset($docs['exam_paper']) || !isset($docs['exam_key']))) {
+        $otherLines = $read($docs['exam_other']);
+        $role = academyExamDetectRole($otherLines, $examId);
+        if ($role === 'combined' || $role === 'paper') {
+            $docs['exam_paper'] ??= $docs['exam_other'];
+            if ($docs['exam_paper'] === $docs['exam_other']) $lines['exam_paper'] = $otherLines;
+        } elseif ($role === 'key') {
+            $docs['exam_key'] ??= $docs['exam_other'];
+            if ($docs['exam_key'] === $docs['exam_other']) $lines['exam_key'] = $otherLines;
+        } else {
+            $report['diagnostics'][] = ['code' => 'SOURCE_UNCLASSIFIED', 'document' => $docs['exam_other']['name']];
+        }
+    }
+    // One bilingual paper, or separate Arabic and English forms; either way with an answer key, which may be a section
+    // of the paper itself.
+    $bilingual = isset($docs['exam_paper']) && !(isset($docs['exam_ar']) && isset($docs['exam_en']));
+    $combined = false;
+    if ($bilingual && !isset($docs['exam_key'])) {
+        $lines['exam_paper'] ??= $read($docs['exam_paper']);
+        $split = academyExamSplitCombined($lines['exam_paper'], $examId);
+        if ($split !== null) {
+            [$lines['exam_paper'], $lines['exam_key']] = $split;
+            $sources['exam_paper'] = $sources['exam_key'] = $source($docs['exam_paper']);
+            $report['diagnostics'][] = ['code' => 'COMBINED_DOCUMENT', 'document' => $docs['exam_paper']['name']];
+            $combined = true;
+        }
+    }
+    $needed = $bilingual ? ['exam_paper', 'exam_key'] : ['exam_ar', 'exam_en', 'exam_key'];
+    foreach ($needed as $need) if (!isset($docs[$need]) && !isset($lines[$need])) {
+        $report['problems'][] = "missing document: {$need}";
+        $report['diagnostics'][] = ['code' => 'SOURCE_NOT_INDEXED', 'part' => $need];
+    }
+    if ($report['problems'] !== []) return $report + ['form' => null];
     foreach ($needed as $part) {
-        $lines[$part] = academyDocLines(academyDriveRetry(fn(): array => $drive->exportDocument($docs[$part]['file_id']), $sleep));
-        $sources[$part] = ['fileId' => $docs[$part]['file_id'], 'modified' => $docs[$part]['modified_time']];
+        $lines[$part] ??= $read($docs[$part]);
+        $sources[$part] ??= $source($docs[$part]);
     }
     [$form, $problems] = $bilingual
         ? academyParseExamBilingual($examId, $lines['exam_paper'], $lines['exam_key'])
         : academyParseExamForm($examId, $lines['exam_ar'], $lines['exam_en'], $lines['exam_key']);
+    if ($problems !== []) $report['diagnostics'][] = ['code' => preg_grep('/key names|display key|short key|display-order/', $problems) !== [] ? 'INVALID_ANSWER_KEY' : 'PARTIAL_EXTRACTION', 'count' => count($problems)];
+    if ($combined) $report['combined'] = true;
     $report['problems'] = $problems;
     $report['importable'] = $form !== null;
     if ($form !== null) {

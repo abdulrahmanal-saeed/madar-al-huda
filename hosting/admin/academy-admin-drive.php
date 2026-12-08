@@ -13,7 +13,7 @@ const ACADEMY_PART_LABELS = [
     'activity' => 'النشاط', 'quiz' => 'الاختبار', 'flashcards' => 'بطاقات المراجعة', 'evidence' => 'الأدلة والمصادر', 'review' => 'بطاقة الدرس',
     'visual' => 'المرئيات والنص البديل', 'media' => 'صوت/فيديو', 'subtitle' => 'ترجمة نصية', 'image' => 'صورة', 'pdf' => 'PDF', 'group_source' => 'مصدر مجموعة',
     'exam_ar' => 'امتحان بالعربية', 'exam_en' => 'امتحان بالإنجليزية', 'exam_paper' => 'ورقة الامتحان باللغتين', 'exam_key' => 'مفتاح الإجابات', 'exam_bank' => 'بنك الأسئلة', 'exam_coverage' => 'مصفوفة التغطية',
-    'exam_evidence' => 'أدلة الامتحان', 'exam_review' => 'مراجعة الامتحان', 'exam_tracker' => 'متابعة الامتحان', 'other' => 'غير مصنف',
+    'exam_evidence' => 'أدلة الامتحان', 'exam_review' => 'مراجعة الامتحان', 'exam_tracker' => 'متابعة الامتحان', 'exam_results' => 'مواصفات النتائج', 'exam_certificate' => 'مواصفات الشهادة', 'exam_other' => 'مستند امتحان غير مصنف', 'other' => 'غير مصنف',
 ];
 
 /** The ten states the dashboard shows, by key. */

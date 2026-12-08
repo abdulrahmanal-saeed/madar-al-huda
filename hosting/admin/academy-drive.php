@@ -379,26 +379,38 @@ function academyMediaParseName(string $name, string $folderPath = ''): ?array
  * @return array{0: ?string, 1: string, 2: string, 3: ?array}
  */
 const ACADEMY_EXAM_ID_RE = '(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-EXAM|(?:FND|INT|ADV)-FINAL|ACADEMY-FINAL';
-const ACADEMY_EXAM_PARTS = ['exam_ar', 'exam_en', 'exam_paper', 'exam_key', 'exam_bank', 'exam_coverage', 'exam_evidence', 'exam_review', 'exam_tracker'];
+const ACADEMY_EXAM_PARTS = ['exam_ar', 'exam_en', 'exam_paper', 'exam_key', 'exam_bank', 'exam_coverage', 'exam_evidence', 'exam_review', 'exam_tracker',
+    'exam_results', 'exam_certificate', 'exam_other'];
 
-/** [examId, part] for an exam document ("03 - ADV-FINAL - Answer Key"), else null. */
+/**
+ * [examId, part] for an exam document ("03 - ADV-FINAL - Answer Key"), else null. The exam id may stand anywhere in the
+ * name. A learner paper is recognised by any of its usual names ("Questions AR-EN", "Exam Questions", "Student Assessment
+ * AR EN", "Course Exam", "Learner Paper", "ورقة الطالب", "امتحان المسار" …); a name carrying both "AR" and "EN" is one
+ * bilingual paper, never the Arabic form. A document with the exam id and no recognised word is kept as exam_other, so
+ * it is listed and its content can be inspected, instead of disappearing into "other".
+ */
 function academyDriveExamPart(string $name): ?array
 {
     if (preg_match('/(?<![A-Za-z0-9])(' . ACADEMY_EXAM_ID_RE . ')(?![A-Za-z0-9])/i', $name, $m) !== 1) return null;
-    $rest = mb_strtolower($name);
+    $rest = mb_strtolower(str_replace($m[1], ' ', $name));
+    $isKey = preg_match('/answer\s*key|مفتاح/u', $rest) === 1;
+    $bilingual = preg_match('/(?<![a-z])ar(?:\s*[-–\/&+]\s*|\s+|\s*and\s*)en(?![a-z])/u', $rest) === 1;
     $part = match (true) {
+        $isKey => 'exam_key',
+        $bilingual => 'exam_paper',
         (bool) preg_match('/exam\s*ar\b|الامتحان العربي/u', $rest) => 'exam_ar',
         (bool) preg_match('/exam\s*en\b/u', $rest) => 'exam_en',
-        (bool) preg_match('/question paper|exam paper|learner paper|student exam|ورقة الأسئلة/u', $rest) => 'exam_paper',
-        (bool) preg_match('/answer key|مفتاح/u', $rest) => 'exam_key',
+        (bool) preg_match('/question\s*paper|exam\s*paper|learner\s*paper|student\s*(?:exam|paper|assessment)|exam\s*questions|questions?\s*paper|course\s*exam|track\s*exam|ورقة الأسئلة|ورقة الطالب|اختبار المسار|امتحان المسار/u', $rest) => 'exam_paper',
         (bool) preg_match('/question bank|بنك الأسئلة/u', $rest) => 'exam_bank',
         (bool) preg_match('/coverage|مصفوفة/u', $rest) => 'exam_coverage',
         (bool) preg_match('/evidence|الأدلة/u', $rest) => 'exam_evidence',
         (bool) preg_match('/review|validation|المراجعة/u', $rest) => 'exam_review',
         (bool) preg_match('/tracker|متابعة/u', $rest) => 'exam_tracker',
-        default => null,
+        (bool) preg_match('/results|scoring|النتائج/u', $rest) => 'exam_results',
+        (bool) preg_match('/certificate|الشهادة/u', $rest) => 'exam_certificate',
+        default => 'exam_other',
     };
-    return $part === null ? null : [strtoupper($m[1]), $part];
+    return [strtoupper($m[1]), $part];
 }
 
 function academyDriveClassify(string $name, string $mime, string $path = ''): array
@@ -515,7 +527,44 @@ function academyJobGet(PDO $db, string $id): ?array
     $job = $row->fetch(PDO::FETCH_ASSOC);
     if (!is_array($job)) return null;
     foreach (['scope', 'cursor', 'counts'] as $field) $job[$field] = json_decode((string) $job[$field], true) ?: [];
+    unset($job['lease_owner'], $job['lease_until']);
     return $job;
+}
+
+const ACADEMY_JOB_LEASE_SECONDS = 120;
+
+/**
+ * Takes the job's lease for one step, or returns null when another request is stepping it now. Two callers can then
+ * never read the same lesson or overwrite each other's counts. A lease left by a crashed request expires by itself.
+ */
+function academyJobLease(PDO $db, string $id): ?string
+{
+    $owner = bin2hex(random_bytes(6));
+    $now = time();
+    $take = $db->prepare('UPDATE academy_import_jobs SET lease_until = ?, lease_owner = ? WHERE id = ? AND lease_until < ?');
+    $take->execute([$now + ACADEMY_JOB_LEASE_SECONDS, $owner, $id, $now]);
+    return $take->rowCount() === 1 ? $owner : null;
+}
+
+function academyJobRelease(PDO $db, string $id, string $owner): void
+{
+    $db->prepare("UPDATE academy_import_jobs SET lease_until = 0, lease_owner = '' WHERE id = ? AND lease_owner = ?")->execute([$id, $owner]);
+}
+
+/** Runs one step under the job's lease; a busy job is returned unchanged with busy=true (not an error). */
+function academyJobWithLease(PDO $db, string $id, callable $step): array
+{
+    $owner = academyJobLease($db, $id);
+    if ($owner === null) {
+        $job = academyJobGet($db, $id);
+        if ($job === null) throw new InvalidArgumentException('unknown job');
+        return $job + ['busy' => true];
+    }
+    try {
+        return $step();
+    } finally {
+        academyJobRelease($db, $id, $owner);
+    }
 }
 
 function academyJobSave(PDO $db, string $id, string $status, array $cursor, array $counts, string $error = ''): void
@@ -561,6 +610,11 @@ function academyDriveScanStart(PDO $db, string $rootId, string $actor): string
  * the cursor is saved after every page. Returns the job.
  */
 function academyDriveScanStep(PDO $db, AcademyDriveClient $drive, string $jobId, int $maxCalls = 40, float $maxSeconds = 20.0): array
+{
+    return academyJobWithLease($db, $jobId, static fn (): array => academyDriveScanStepLeased($db, $drive, $jobId, $maxCalls, $maxSeconds));
+}
+
+function academyDriveScanStepLeased(PDO $db, AcademyDriveClient $drive, string $jobId, int $maxCalls, float $maxSeconds): array
 {
     $job = academyJobGet($db, $jobId);
     if ($job === null || $job['kind'] !== 'scan') throw new InvalidArgumentException('unknown scan job');

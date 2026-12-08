@@ -151,6 +151,7 @@ function academyDriveAgentJobView(PDO $db, string $actor, array $job): array
 {
     $view = ['id' => $job['id'], 'kind' => $job['kind'], 'status' => $job['status'], 'counts' => $job['counts'], 'error' => $job['error'] ?? '',
         'createdAt' => (int) $job['created_at'], 'updatedAt' => (int) $job['updated_at']];
+    if (!empty($job['busy'])) $view['busy'] = 'Another request is stepping this job now (DATABASE_BUSY avoided); call the step again in a few seconds.';
     if ($job['kind'] === 'import') {
         $view['dryRun'] = !empty($job['scope']['dryRun']);
         $view['complete'] = $job['status'] === 'done';
