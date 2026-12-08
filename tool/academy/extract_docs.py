@@ -531,11 +531,66 @@ def _parse_flashcards_one_paragraph(lines, lesson_id):
     return (out, problems) if detected else None
 
 
+def _parse_flashcards_header_evidence(lines, lesson_id):
+    """Explicit short/full card IDs and evidence in the header, with labelled sides."""
+    head = re.compile(rf"^(R\d{{2}})\s*\|\s*({re.escape(lesson_id)}-R\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)\s*\|\s*([^|]+?)\s*\|\s*(E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?(?:\s*/\s*E\d{{2}}(?:\s*[–-]\s*E?\d{{2}})?)*)$")
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not any(head.match(t) for t in source):
+        return None
+    cards, problems, cur = [], [], None
+    closed = False
+    for t in source:
+        h = head.match(t)
+        if h:
+            if closed:
+                problems.append("card after review schedule")
+            if not h[2].endswith("-" + h[1]):
+                problems.append(h[2] + ": card header codes disagree")
+            ev = []
+            for first, last in re.findall(r"E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?", h[5]):
+                a, b = int(first), int(last or first)
+                if a > b:
+                    problems.append(h[2] + ": reversed evidence range")
+                ev.extend(f"{lesson_id}-E{n:02d}" for n in range(a, b + 1))
+            cur = {"id": h[2], "objective": h[3], "kind": {"ar": h[4].strip(), "en": ""},
+                   "evidence": list(dict.fromkeys(ev)), "locator": h[5]}
+            cards.append(cur)
+            continue
+        if cur is None:
+            continue
+        ident = cur["id"]
+        if re.match(r"^(?:سياق مشترك، المراجعة|المراجعة بعد|Review after)", t):
+            closed = True
+            continue
+        m = re.fullmatch(r"(وجه|ظهر):\s*(.*?)\s+/\s+(?:(Front|Back):\s*)?(.+)", t)
+        if not closed and m:
+            side = "front" if m[1] == "وجه" else "back"
+            if m[3] and m[3].lower() != side:
+                problems.append(f"{ident}: conflicting side labels")
+            if side in cur:
+                problems.append(f"{ident}: duplicate {side}")
+            cur[side] = {"ar": m[2].strip(), "en": m[4].strip()}
+            continue
+        problems.append(f"{ident}: unplaced card line")
+    for c in cards:
+        for side in ("front", "back"):
+            if not c.get(side, {}).get("ar") or not c.get(side, {}).get("en"):
+                problems.append(c["id"] + f": missing bilingual {side}")
+        if not c["evidence"]:
+            problems.append(c["id"] + ": missing evidence")
+    ids = [c["id"] for c in cards]
+    for dup in sorted({i for i in ids if ids.count(i) > 1}):
+        problems.append(f"{dup}: card id appears more than once")
+    return cards, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    labelled = _parse_flashcards_one_paragraph(lines, lesson_id)
+    labelled = _parse_flashcards_header_evidence(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_one_paragraph(lines, lesson_id)
     if labelled is None:
         labelled = _parse_flashcards_combined_back(lines, lesson_id)
     if labelled is None:
