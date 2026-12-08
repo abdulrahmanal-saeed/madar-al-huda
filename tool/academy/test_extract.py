@@ -1424,5 +1424,31 @@ class ZakahProseRegression(unittest.TestCase):
         self.assertIn("INT-ZAK-02: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(separate_prose_review_doc(wrong=True)), "INT-ZAK-02")[1])
 
 
+def prose_category_activity_doc(inline=False, wrong=False):
+    n = "NORMAL_TEXT"
+    header = [(n, "INT-ZAK-07-A01 | تصنيف حالات | Classification of cases"), (n, "التعليمات: اختر الفئة. / Select the category.")]
+    bank = [(n, "الفئات / targets: F01 فئة أولى / First category; F02 فئة ثانية / Second category.")] if inline else [
+        (n, "الفئات / Categories:"), (n, "F01 فئة أولى / First category"), (n, "F02 فئة ثانية / Second category.")]
+    return doc(*(header + bank + [
+        (n, "I01 مثال أول. / First example. key F01. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E01–03."),
+        (n, "I02 مثال ثان. / Second example. key F02. صواب: راجع E04. Correct: Answer. خطأ: راجع. Retry: Review."),
+        (n, "مفتاح F02/F02. مهمة مفتوحة بلا درجة." if wrong else "مفتاح F01/F02. مهمة مفتوحة بلا درجة.")]))
+
+
+class ProseCategoryRegression(unittest.TestCase):
+    def test_explicit_category_and_evidence_ranges(self):
+        for inline in (True, False):
+            a, un, pr = x.parse_activity(x.doc_lines(prose_category_activity_doc(inline)), "INT-ZAK-07")
+            self.assertEqual((un, pr), ([], []))
+            self.assertEqual(a["type"], "classification")
+            self.assertEqual(a["key"], {"I01": ["F01"], "I02": ["F02"]})
+            self.assertEqual(a["itemEvidence"]["I01"], ["INT-ZAK-07-E01", "INT-ZAK-07-E02", "INT-ZAK-07-E03"])
+            self.assertEqual(a["itemEvidence"]["I02"], ["INT-ZAK-07-E04"])
+            self.assertIn("مهمة مفتوحة", a["completion"])
+
+    def test_summary_conflict_refused(self):
+        self.assertIn("aggregate activity key disagrees with item keys", x.parse_activity(x.doc_lines(prose_category_activity_doc(wrong=True)), "INT-ZAK-07")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
