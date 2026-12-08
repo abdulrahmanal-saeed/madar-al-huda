@@ -925,7 +925,7 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
             $i++; continue;
         }
         if ($i < 0) continue;
-        if (preg_match('/^(?:المفتاح|مفتاح)\s+Q(\d{2})[–-](?:Q)?(\d{2})\s+(O\d{2}(?:\/O\d{2})*)\./u', $t, $m)) {
+        if (preg_match('/^(?:المفتاح|مفتاح|المفاتيح)\s+Q(\d{2})[–-](?:Q)?(\d{2})\s+(O\d{2}(?:\/O\d{2})*)\./u', $t, $m)) {
             if ($summary !== null) $problems[] = 'duplicate aggregate key';
             $summary = []; $keys = explode('/', $m[3]);
             if (count($keys) !== (int)$m[2] - (int)$m[1] + 1) $problems[] = 'aggregate key range mismatch';
@@ -940,13 +940,24 @@ function axTaggedOptionQuiz(array $lines, string $lessonId): ?array
             }
             continue;
         }
+        if (preg_match('/^مفتاح الأسئلة:\s*(O\d{2}(?:\/O\d{2})*)\./u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate key';
+            $summary = [];
+            foreach (explode('/', $m[1]) as $n => $key) $summary[] = [sprintf('%s-Q%02d', $lessonId, $n + 1), $key];
+            continue;
+        }
         $q = &$questions[$i]; $id = $q['id'];
         if ($summary !== null) $problems[] = 'unplaced text after aggregate key';
         elseif (preg_match('/^(O\d{2})\s+(.+)$/u', $t, $m)) {
             if (isset($q['answer'])) $problems[] = "{$id}: option after key";
-            $bi = axSlashPair($m[2]);
-            if ($bi === null) $problems[] = "{$id}: invalid bilingual option";
-            else $q['options'][] = ['id' => $m[1], 'text' => $bi];
+            if (preg_match('/^(?:O\d{2}\s+[\d,.%]+(?:\s*\|\s*|\s+))*O\d{2}\s+[\d,.%]+$/u', $t)) {
+                preg_match_all('/(O\d{2})\s+([\d,.%]+)/u', $t, $numeric, PREG_SET_ORDER);
+                foreach ($numeric as $o) $q['options'][] = ['id' => $o[1], 'text' => ['ar' => $o[2], 'en' => $o[2]]];
+            } else {
+                $bi = axSlashPair($m[2]);
+                if ($bi === null) $problems[] = "{$id}: invalid bilingual option";
+                else $q['options'][] = ['id' => $m[1], 'text' => $bi];
+            }
         } elseif (preg_match('/^(?:key|المفتاح)\s+(O\d{2})\.\s*(?:الصواب|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*[\/,،–-]\s*E\d{2})*)(.*)$/u', $t, $m)) {
             if (isset($q['answer'])) $problems[] = "{$id}: duplicate key";
             $q['answer'] = $m[1];
@@ -2096,8 +2107,80 @@ function axPlainCategoryActivity(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Explicit F## category bank and keyed prose items, with an unscored source footer. */
+function axProseCategoryActivity(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    $header = $source[0] ?? '';
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+)$/u", $header, $h)) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):/u', $t) === 1)) return null;
+    if (!array_filter($source, static fn(string $t): bool => preg_match('/^I\d{2}\s+.+\s+key\s+F\d{2}\./u', $t) === 1)) return null;
+    $act = ['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'classification', 'title' => ['ar' => axStrip($h[2]), 'en' => axStrip($h[3])]];
+    $cats = $items = $key = $feedback = $ev = $problems = $unparsed = $pre = [];
+    $summary = null;
+    $add = static function (string $row) use (&$cats, &$problems): void {
+        if (!preg_match('/^(F\d{2})\s+(.+)$/u', axStrip($row), $m)) { $problems[] = 'unread category row'; return; }
+        $bi = axSlashPair($m[2]);
+        if ($bi === null || isset($cats[$m[1]])) $problems[] = 'invalid or duplicate category ' . $m[1];
+        else $cats[$m[1]] = $bi;
+    };
+    foreach (array_slice($source, 1) as $t) {
+        if (preg_match('/^(?:الفئات\s*\/\s*(?:Categories|targets)|خيارات التصنيف لكل بند):\s*(.*)$/u', $t, $m)) {
+            if ($items !== [] || $cats !== []) $problems[] = 'duplicate or late category bank';
+            $bank = $m[1];
+            if (preg_match('/^(.*?)(\s+اختر الإجابة بحسب العبارة.*)$/u', $bank, $n)) { $bank = $n[1]; $pre[] = axStrip($n[2]); }
+            if ($bank !== '') foreach (preg_split('/\s*[؛;]\s*(?=F\d{2}\s)/u', $bank) as $row) $add($row);
+            continue;
+        }
+        if (preg_match('/^F\d{2}\s/u', $t)) {
+            if ($items !== []) $problems[] = 'category after item';
+            $add($t); continue;
+        }
+        if (preg_match('/^(I\d{2})\s+(.+?)\s+key\s+(F\d{2})\.\s*(?:الصواب|صواب|صحيح):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+)$/u', $t, $m)) {
+            $id = $m[1];
+            if (isset($items[$id]) || $summary !== null) $problems[] = 'duplicate or late item ' . $id;
+            $bi = axSlashPair($m[2]);
+            if ($bi === null) { $problems[] = 'invalid bilingual item ' . $id; $unparsed[] = $t; continue; }
+            $items[$id] = $bi; $key[$id] = [$m[3]];
+            if (!isset($cats[$m[3]])) $problems[] = 'unknown category ' . $m[3] . ' for ' . $id;
+            // Keep each explicitly cited E##, including an abbreviated inclusive range E01–03.
+            preg_match_all('/(?<![A-Za-z0-9-])E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?(?![0-9])/u', implode(' ', array_slice($m, 4)), $refs, PREG_SET_ORDER);
+            $found = [];
+            foreach ($refs as $r) {
+                $a = (int)$r[1]; $b = isset($r[2]) ? (int)$r[2] : $a;
+                if ($a > $b) $problems[] = 'invalid evidence range for ' . $id;
+                for ($n = $a; $n <= $b; $n++) $found[] = sprintf('%s-E%02d', $lessonId, $n);
+            }
+            $ev[$id] = array_values(array_unique($found));
+            if ($ev[$id] === []) $problems[] = 'missing evidence for ' . $id;
+            $feedback[$id] = ['correct' => ['ar' => axStrip($m[4]), 'en' => axStrip($m[5])],
+                'incorrect' => ['ar' => axStrip($m[6]), 'en' => axStrip($m[7])]];
+            continue;
+        }
+        if (preg_match('/^(?:المفتاح|مفتاح)\s+(F\d{2}(?:\/F\d{2})*)(?:[.;؛]|\s|$)/u', $t, $m)) {
+            if ($summary !== null) $problems[] = 'duplicate aggregate activity key';
+            $summary = explode('/', $m[1]); $act['completion'] = $t; continue;
+        }
+        if (preg_match('/^[IF]\d{2}\b/u', $t)) { $problems[] = 'unread classification row: ' . mb_substr($t, 0, 60); $unparsed[] = $t; continue; }
+        if ($items === []) $pre[] = $t;
+        else $unparsed[] = $t;
+    }
+    if (count($cats) < 2 || $items === [] || $pre === []) $problems[] = 'incomplete classification activity';
+    if ($summary !== array_map(static fn(array $k): string => $k[0], array_values($key))) $problems[] = 'aggregate activity key disagrees with item keys';
+    $act['items'] = []; $act['categories'] = [];
+    foreach ($items as $id => $text) $act['items'][] = ['id' => $id, 'text' => $text];
+    foreach ($cats as $id => $text) $act['categories'][] = ['id' => $id, 'text' => $text];
+    $instructions = implode("\n", $pre);
+    $act['instructions'] = ['ar' => $instructions, 'en' => $instructions];
+    $act['key'] = $key; $act['feedback'] = $feedback; $act['itemEvidence'] = $ev; $act['sourceText'] = $source;
+    return [$act, $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $proseCategory = axProseCategoryActivity($lines, $lessonId);
+    if ($proseCategory !== null) return $proseCategory;
     $plainCategory = axPlainCategoryActivity($lines, $lessonId);
     if ($plainCategory !== null) return $plainCategory;
     $audio = axAudioTextMatching($lines, $lessonId);
@@ -2895,8 +2978,43 @@ function axDraftMetadataCard(array $lines, string $lessonId): ?array
     return [$card, $problems];
 }
 
+/** Explicit title, placement and labelled prose metadata; all review text remains internal. */
+function axSeparateProseReview(array $lines, string $lessonId): ?array
+{
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    $L = axQ($lessonId);
+    if (count($source) < 4 || !preg_match("/^{$L}\\s*\\|\\s*(?:بيانات الدرس وسجل المراجعة|سجل مراجعة الدرس)\\s*\\|\\s*Review$/u", $source[0])) return null;
+    $title = preg_split('/\s+(?:\||—)\s+/u', $source[1]);
+    if (count($title) !== 2 || axStrip($title[0]) === '' || axStrip($title[1]) === '') return null;
+    $placement = '/^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*(.*?)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*(v\d+(?:\.\d+)*)\b/u';
+    $pipe = '/^([A-Z]+)\s*\|\s*([A-Z]+)\s*\|\s*(.*?)\s*\|\s*الدرس\s+(\d+)\s+من\s+(\d+)\s*\|\s*(v\d+(?:\.\d+)*)\b/u';
+    if (!preg_match($placement, $source[2], $p) && !preg_match($pipe, $source[2], $p)) return null;
+    if (!preg_match('/^(?:الهدف المنهجي|الهدف المعتمد):\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.*?)(?=\s+المتطلب(?:ات)?\s+|\s+المحاور(?: الخمسة حسب المنهج)?:|$)(.*)$/u', $source[3], $m)) return null;
+    $card = ['lessonId' => $lessonId, 'title' => ['ar' => axStrip($title[0]), 'en' => axStrip($title[1])],
+        'level' => ['ar' => $p[1]], 'track' => ['ar' => $p[2]], 'unit' => ['ar' => axStrip($p[3])],
+        'trackOrder' => (int)$p[4], 'trackSize' => (int)$p[5], 'version' => $p[6],
+        'description' => ['ar' => axStrip($m[2]), 'en' => axStrip($m[3])],
+        'objective' => ['ar' => axStrip($m[1]), 'en' => ''],
+        'internal' => ['recording' => [], 'review' => $source]];
+    $problems = [];
+    [$level, $track, $order] = explode('-', $lessonId);
+    if ($level !== $p[1] || $track !== $p[2] || (int)$order !== $card['trackOrder'] || $card['trackOrder'] < 1 || $card['trackOrder'] > $card['trackSize']) $problems[] = "{$lessonId}: placement disagrees with lesson id";
+    foreach (['ar', 'en'] as $lang) if ($card['description'][$lang] === '') $problems[] = "{$lessonId}: missing {$lang} description";
+    if ($card['objective']['ar'] === '') $problems[] = "{$lessonId}: missing Arabic objective";
+    else $card['internal']['review'][] = 'Source objective is Arabic-only; English objective requires human review.';
+    if (preg_match('/^\s*(المتطلب(?:ات)?\s+.*?)(?=\s+المحاور(?: الخمسة حسب المنهج)?:|$)/u', $m[4], $pre)) $card['prerequisitesText'] = axStrip($pre[1]);
+    if (preg_match('/(?:^|\s)المحاور(?: الخمسة حسب المنهج)?:\s*(.*)$/u', $m[4], $outline)) $card['outline'] = $outline[1];
+    foreach (array_slice($source, 4) as $t) {
+        if (preg_match('/^(?:تقدير زمن القراءة|المقالان|المدة:|الوسيط:|الوسائط:)/u', $t)) $card['internal']['recording'][] = $t;
+        if (preg_match('/^(.+?)\s+—\s+https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/u', $t, $a)) $card['assets'][] = ['label' => $a[1], 'fileId' => $a[2]];
+    }
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $separate = axSeparateProseReview($lines, $lessonId);
+    if ($separate !== null) return $separate;
     $draft = axDraftMetadataCard($lines, $lessonId);
     if ($draft !== null) return $draft;
     $inline = axInlineMetadataCard($lines, $lessonId);

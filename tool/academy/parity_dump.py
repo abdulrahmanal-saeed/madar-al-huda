@@ -40,6 +40,9 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("prose category activity", "activity", "INT-ZAK-07", t.prose_category_activity_doc())
+    add("prose category inline bank", "activity", "INT-ZAK-07", t.prose_category_activity_doc(inline=True))
+    add("prose category conflicting keys", "activity", "INT-ZAK-07", t.prose_category_activity_doc(wrong=True))
     add("plain category activity", "activity", "INT-ETH-03", t.plain_category_activity_doc())
     add("plain category activity conflicting keys", "activity", "INT-ETH-03", t.plain_category_activity_doc(wrong=True))
     add("source prefixed evidence", "evidence", "INT-QUR-02", t.source_prefixed_evidence_doc())
@@ -54,6 +57,12 @@ def cases():
     add("quiz tagged keyed summary", "quiz", "INT-ZAK-04", t.tagged_option_quiz_doc())
     add("quiz tagged ordered summary", "quiz", "INT-ZAK-04", t.tagged_option_quiz_doc(ordered=True))
     add("quiz tagged conflicting summary", "quiz", "INT-ZAK-04", t.tagged_option_quiz_doc(wrong=True))
+    add("numeric tagged quiz pipe", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc())
+    add("numeric tagged quiz spaces", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc(spaced=True))
+    add("numeric tagged quiz conflicting keys", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc(wrong=True))
+    add("separate prose review", "review", "INT-ZAK-02", t.separate_prose_review_doc())
+    add("separate prose review pipe", "review", "INT-ZAK-02", t.separate_prose_review_doc(pipe=True))
+    add("separate prose review mismatch", "review", "INT-ZAK-02", t.separate_prose_review_doc(wrong=True))
     add("quiz foundation", "quiz", "FND-AQD-01", t.quiz_doc())
     add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
     add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
