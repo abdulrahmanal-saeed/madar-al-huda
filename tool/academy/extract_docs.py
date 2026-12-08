@@ -3295,7 +3295,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
             if fb:
                 good_ar, good_en, bad_ar, bad_en = fb.groups()
             else:
-                fb = re.fullmatch(r"(.+?)؛\s*خطأ:\s*(.+?)\s+Correct:\s*(.+?)؛\s*incorrect:\s*(.+)", body)
+                fb = re.fullmatch(r"(.+?)؛\s*خطأ:\s*(.+?)\s+Correct:\s*(.+?)[;؛]\s*incorrect:\s*(.+)", body)
                 if fb:
                     good_ar, bad_ar, good_en, bad_en = fb.groups()
             if fb:
