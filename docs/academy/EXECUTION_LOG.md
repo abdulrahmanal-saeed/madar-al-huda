@@ -8,7 +8,7 @@ Updated after each batch. A phase is marked done only with its evidence.
 Read this section first. Batches 1–10 are merged and deployed (batches 9–10: PR #247). Batch 11 extends the generic
 lesson quiz reader. Next, one MCP call at a time: scan the ACADEMY-FINAL folder `12X3-eQiX4SlUnaawVG-jxSFVXH3bYnrU`
 as its own root, `academy_drive_reclassify`, then `academy_exam_extract` and `academy_exam_import` (dry run, then
-`ownerConfirmed=true`) for FND-FINAL, INT-FINAL and ACADEMY-FINAL (the seven ADV exams are stored); after
+`ownerConfirmed=true`) for FND-FINAL and ACADEMY-FINAL (the seven ADV exams and INT-FINAL are stored); after
 batch 11 deploys, `academy_drive_extract` and import previews for the ten INT lessons (AQD-04, ETH-11…15, QUR-09…11,
 HAD-02). Nothing is published.
 
@@ -132,4 +132,11 @@ Read against the ten INT quiz documents named in the brief (local check only, no
   problem. This was the only thing stopping FND-FINAL's key (Q061–Q067); locally its key now reads 80 keys, no problem.
 - Exams imported as drafts through MCP in this batch (dry run, then `ownerConfirmed=true`): ADV-FST, ADV-HAD, ADV-HAJ,
   ADV-SAL, ADV-USL, ADV-ETH (combined document, `COMBINED_DOCUMENT` noted) and ADV-QUR (25 questions, pass 20/25).
+- INT-FINAL imported as a draft (100 questions, 100 keys, pass 80/100, no problem in the extraction report).
+- ACADEMY-FINAL (its folder now holds 01–10, including both papers and the key): the key header `ID | B | ID-O01`
+  gives the display letter and the option's full stable id (kept as written); under a key with no labelled field the
+  unlabelled paragraphs are the explanation (language by script) and `راجع / Review <lesson>:` lines the feedback,
+  naming the lesson. The pass mark may be written as a total and a proposed pass in one sentence (`الدرجة 100 والنجاح
+  المقترح 80` / `Total 100; proposed pass 80`). Locally the key reads 100 keys, no problem. The documents are marked
+  «COMPLETE TEXT DRAFT — NOT FOR ADMINISTRATION» and the pass mark as proposed: stored as a draft only, the owner decides.
 
