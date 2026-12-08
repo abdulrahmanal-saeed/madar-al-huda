@@ -5,12 +5,11 @@ Updated after each batch. A phase is marked done only with its evidence.
 
 ## Resume point
 
-Read this section first. Batches 1–10 are merged and deployed (batches 9–10: PR #247). Batch 11 extends the generic
-lesson quiz reader. Next, one MCP call at a time: scan the ACADEMY-FINAL folder `12X3-eQiX4SlUnaawVG-jxSFVXH3bYnrU`
-as its own root, `academy_drive_reclassify`, then `academy_exam_extract` and `academy_exam_import` (dry run, then
-`ownerConfirmed=true`) for FND-FINAL and ACADEMY-FINAL (the seven ADV exams and INT-FINAL are stored); after
-batch 11 deploys, `academy_drive_extract` and import previews for the ten INT lessons (AQD-04, ETH-11…15, QUR-09…11,
-HAD-02). Nothing is published.
+Read this section first. Batches 1–11 are merged and deployed (batch 11: PR #248). All exams but INT-HAD-EXAM are
+stored as drafts (32 of 33; Q17 needs the owner's correction in Drive). Batch 12 (cards, evidence, combined articles).
+After batch 12 deploys, one MCP call at a time: import preview and commit for INT-ETH-11, INT-ETH-13, INT-ETH-14 and
+INT-QUR-11 (INT-AQD-04 and INT-HAD-02 once the owner adds the missing English prompts). Then the deferred activities.
+Nothing is published.
 
 ## Baseline from the live server (2026-12-08, before any change, read through MCP)
 
@@ -140,3 +139,24 @@ Read against the ten INT quiz documents named in the brief (local check only, no
   المقترح 80` / `Total 100; proposed pass 80`). Locally the key reads 100 keys, no problem. The documents are marked
   «COMPLETE TEXT DRAFT — NOT FOR ADMINISTRATION» and the pass mark as proposed: stored as a draft only, the owner decides.
 
+
+### Batch 12 — remaining finals, INT lesson imports, cards, evidence and combined articles (2026-12-08)
+
+- Batch 11 merged and deployed (PR #248). Exams stored as drafts through MCP (extract, dry run, `ownerConfirmed=true`):
+  FND-FINAL (80 questions, 64/80), INT-FINAL (100, 80/100), ACADEMY-FINAL (100, 80/100; documents marked «COMPLETE
+  TEXT DRAFT — NOT FOR ADMINISTRATION», pass mark written as proposed). Exams stored: 32 of 33. INT-HAD-EXAM still
+  stops on Q17 (prompt missing in one language; the paper's numbered prompt does not match the bank): owner's Drive
+  correction needed. Nothing published.
+- Ten INT lessons previewed. Imported as drafts: INT-ETH-12, INT-ETH-15, INT-QUR-09, INT-QUR-10 (63 records; the
+  activity of each is deferred and kept internally, as for every lesson). Stopped by source gaps (owner action):
+  INT-AQD-04 Q04/Q05 and INT-HAD-02 Q06 have no English prompt.
+- Cards: when a layout reader reports a problem, a complete generic reading with more cards is used (INT-ETH-13/14
+  wrote `ظهر / Back:` on the first card only and `ظهر:` after it). Evidence ids closing the back (`… E01,E05.`) are
+  the card's evidence. New generic form `front؟ front? back` with no labels, and `Front:` / `Back:` inside one side
+  (INT-QUR-11). PHP and Python in parity.
+- Evidence: full-id entries with hyphenated source codes (`<lesson>-E01 / SRC-Q42-11 — …`), an entry after a short
+  lead-in (`استكمال المقابلة • date • <lesson>-E05 / SRC-x. …`), and a link on its own line after an entry belongs to
+  it (INT-AQD-04: six entries read locally).
+- One document holding both articles (`Lesson AR EN`, INT-ETH-11): with no separate English article, it is split at
+  the title before the second `<lesson> | …` id line, each part checked to be in one script; otherwise nothing is
+  split. Parity cases and a drive-import test added.

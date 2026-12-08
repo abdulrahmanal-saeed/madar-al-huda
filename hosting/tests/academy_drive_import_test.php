@@ -205,6 +205,18 @@ $x = academyDriveLessonExtract($db, $drive, 'FND-AQD-02');
 adi(!$x['importable'] && $x['components']['quiz']['state'] === 'incomplete'
     && str_contains(implode(' ', $x['components']['quiz']['problems']), 'FND-AQD-02-Q01: unknown eligible_for homework'), 'record checks run at extraction ' . json_encode($x['components']['quiz'], JSON_UNESCAPED_UNICODE));
 adi(array_filter($x['items'], static fn(array $i): bool => in_array($i['kind'], ['quiz', 'question'], true)) === [], 'no part of a refused quiz is carried');
+// One document holding both articles, with no separate English article: read as an Arabic and an English part.
+$savedAr = $docs['FNDAQD02ARXXXX'];
+$docs['FNDAQD02ARXXXX'] = adiDoc([['TITLE', 'عنوان الدرس'], ['NORMAL_TEXT', 'FND-AQD-02 | التأسيس | مسودة'], ['NORMAL_TEXT', 'فقرة عربية أولى.'],
+    ['NORMAL_TEXT', 'Lesson title'], ['NORMAL_TEXT', 'FND-AQD-02 | Foundation | Draft'], ['NORMAL_TEXT', 'An English paragraph.']]);
+$drive->docs = $docs;
+$db->exec("UPDATE academy_drive_files SET removed = 1 WHERE lesson_id = 'FND-AQD-02' AND part = 'article_en'");
+$x = academyDriveLessonExtract($db, $drive, 'FND-AQD-02');
+adi($x['components']['article_en']['state'] === 'ok' && $x['components']['article_ar']['blocks'] === 2 && $x['components']['article_en']['blocks'] === 2
+    && in_array('one document holds both articles; read as Arabic and English parts', $x['warnings'], true), 'combined article split ' . json_encode([$x['components']['article_ar'], $x['components']['article_en']], JSON_UNESCAPED_UNICODE));
+$db->exec("UPDATE academy_drive_files SET removed = 0 WHERE lesson_id = 'FND-AQD-02' AND part = 'article_en'");
+$docs['FNDAQD02ARXXXX'] = $savedAr;
+$drive->docs = $docs;
 // The combined file is split only at distinct ordered boundaries.
 $combined = [['NORMAL_TEXT', 'ADV-AQD-07 — Activity, Quiz & Flashcards'],
     ['NORMAL_TEXT', 'A01 | Activity'], ['NORMAL_TEXT', 'QUIZ | ADV-AQD-07-QUIZ | 1/1'],

@@ -43,6 +43,9 @@ foreach ($cases as $c) {
             [$ev, $un, $problems] = academyParseEvidence($lines, $lid);
             $got = ['evidence' => $ev, 'unparsed' => $un, 'problems' => $problems];
             break;
+        case 'split':
+            $got = ['split' => academySplitBilingualArticle($lines, $lid)];
+            break;
         case 'review':
             [$card, $problems] = academyParseReviewLog($lines, $lid);
             $got = ['card' => $card, 'problems' => $problems];

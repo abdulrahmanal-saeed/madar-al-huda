@@ -32,6 +32,8 @@ def cases():
         elif kind == "evidence":
             e, un, pr = x.parse_evidence(lines, lid)
             exp = {"evidence": e, "unparsed": un, "problems": pr}
+        elif kind == "split":
+            exp = {"split": x.split_bilingual_article(lines, lid)}
         elif kind == "review":
             card, pr = x.parse_review_log(lines, lid)
             exp = {"card": card, "problems": pr}
@@ -488,9 +490,31 @@ def cases():
     add("generic question-answer cards", "cards", "ADV-ETH-02", doc(
         (N, "R01 | OBJ1 | E01,E02 | مفهوم | ما الإخلاص؟ / What is it? — توجيه القصد. / Directing intent."),
         (N, "R02 E01: ما القسمة؟ / Model share? 50÷10=5 U."), (N, "R03 OBJ1: الحكم؟ / Ruling? ليس كذلك / not so."), (N, "معرف كامل ADV-ETH-02-Rxx؛ draft.")))
+    add("generic cards after a layout read one card", "cards", "INT-ETH-09", doc(
+        (N, "INT-ETH-09 | v0.1 | مراجعة"),
+        (N, "R01 O1 قاعدة: ما الأول؟ / What is first? ظهر / Back: الأول هنا. / The first here. E01."),
+        (N, "R02 O1 فرق: ما الثاني؟ / What is second? ظهر: الثاني هنا. / The second here. E01,E02."),
+        (N, "المراجعة بعد 1،3 أيام. / Review at 1,3 days.")))
+    add("generic unlabelled cards closed by question marks", "cards", "INT-QUR-08", doc(
+        (N, "INT-QUR-08 | Flashcards | v0.1"),
+        (N, "R01 O1 E01: وجه: ما الحرف؟ Front: which letter? ظهر: ب. Back: ba."),
+        (N, "R02 O1 E02: ما الصفة؟ Which feature? صفة أولى. First feature."),
+        (N, "R03 O2 E03: متى؟ When? عند الوقف / when stopping."),
+        (N, "المراجعة بعد 1،3 أيام؛ Review 1,3 days.")))
     add("evidence with source codes after the id", "evidence", "ADV-HAD-02", doc(
         (N, "ملف الأدلة | Evidence & Sources"), (N, "ADV-HAD-02 | v0.1"), (N, "I01: سؤال؟"), (N, "S01: مصدر أول https://example.org/a"),
         (N, "E01/S01 — نص الدليل الأول. EN: first."), (N, "E02/S01/S02 — نص الثاني."), (N, "O01: ملاحظة E01."), (N, "حالات C01: حالة.")))
+    add("one document holding both articles", "split", "INT-ETH-09", doc(
+        (N, "عنوان الدرس"), (N, "INT-ETH-09 | البناء العلمي | مسودة"), ("HEADING_2", "مقدمة"), (N, "نص عربي أول."), (N, "نص عربي ثان."),
+        (N, "Lesson title"), (N, "INT-ETH-09 | Intermediate | Draft"), ("HEADING_2", "Introduction"), (N, "First English text."), (N, "Second English text.")))
+    add("two id lines in one language are not split", "split", "INT-ETH-09", doc(
+        (N, "عنوان"), (N, "INT-ETH-09 | أول"), (N, "نص عربي."), (N, "INT-ETH-09 | ثان"), (N, "نص عربي آخر.")))
+    add("full-id evidence with hyphenated source codes and a lead-in", "evidence", "INT-AQD-09", doc(
+        (N, "INT-AQD-09 • عنوان | Title • v0.1"),
+        (N, "INT-AQD-09-E01 / SRC-Q1-2 — نص أول. https://example.org/a"),
+        (N, "INT-AQD-09-S01 • قراءة موجّهة | Guided reading • E01"), (N, "اقرأ النص."),
+        (N, "استكمال • 4 ديسمبر • INT-AQD-09-E02 / SRC-X-9. نص ثان. https://example.org/b"),
+        (N, "https://example.org/c"), (N, "ملاحظة ختامية.")))
     add("source-prefixed evidence with a status note", "evidence", "ADV-PUR-02", doc((N, "E11/SRC07 (معلق): نص."), (N, "E05 SRC-Q831–3/T831–3 — نص آخر.")))
     return out
 
