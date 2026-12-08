@@ -1497,5 +1497,23 @@ class InlineKeyComparisonRegression(unittest.TestCase):
         self.assertIn("aggregate comparison key disagrees with item keys", x.parse_activity(x.doc_lines(inline_key_comparison_doc(wrong=True)), "INT-ZAK-01")[2])
 
 
+def explicit_card_sides_doc():
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-ZAK-03-R01 | O3 | مصطلح / term"),
+               (n, "وجه: سؤال؟ / Front: Question?"),
+               (n, "ظهر: 1/40 = 2.5%. / Back: One fortieth, or 2.5%. E01؛ S01 source."),
+               (n, "المراجعة بعد 1 و3 أيام."))
+
+
+class ExplicitCardSidesRegression(unittest.TestCase):
+    def test_numeric_arabic_side_and_locator(self):
+        cards, problems = x.parse_flashcards(x.doc_lines(explicit_card_sides_doc()), "INT-ZAK-03")
+        self.assertEqual(problems, [])
+        self.assertEqual(cards[0]["front"], {"ar": "سؤال؟", "en": "Question?"})
+        self.assertEqual(cards[0]["back"], {"ar": "1/40 = 2.5%.", "en": "One fortieth, or 2.5%."})
+        self.assertEqual(cards[0]["evidence"], ["INT-ZAK-03-E01"])
+        self.assertEqual(cards[0]["locator"], "E01؛ S01 source.")
+
+
 if __name__ == "__main__":
     unittest.main()
