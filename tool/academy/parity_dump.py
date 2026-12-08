@@ -51,6 +51,9 @@ def cases():
     add("quiz words", "quiz", "INT-AQD-01", t.words_quiz_doc())
     add("quiz short", "quiz", "ADV-AQD-01", t.short_quiz_doc())
     add("quiz empty", "quiz", "FND-AQD-01", doc(("TITLE", "x"), (N, "nothing")))
+    add("cards paragraph pipe", "cards", "INT-ETH-01", t.one_paragraph_cards_doc())
+    add("cards paragraph labelled", "cards", "INT-ETH-01", t.one_paragraph_cards_doc(labelled=True))
+    add("cards paragraph ambiguous", "cards", "INT-ETH-01", t.one_paragraph_cards_doc(ambiguous=True))
     add("cards foundation", "cards", "FND-AQD-01", t.cards_doc(True))
     add("cards foundation plain", "cards", "FND-AQD-01", t.cards_doc(False))
     add("cards intermediate", "cards", "INT-AQD-01", doc(
