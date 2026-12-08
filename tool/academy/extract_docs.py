@@ -1973,6 +1973,301 @@ def _parse_case_decision_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_shared_case_bank(lines, lesson_id):
+    """Separate case prompts with a common bilingual category bank and ordered key summary."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    mode = None
+    for t in source:
+        m = re.match(r"^lesson_id=.*[؛;]\s*(?:activity_)?type=(classification|matching|case_study)[؛;]", t)
+        if m:
+            mode = m[1]
+    if mode is None or not any(re.match(r"^key=[A-Z][A-Z0-9_]*$", t) for t in source):
+        return None
+    if not any(re.match(r"^(?:المفاتيح|مفتاح)\s+[A-Z](?:/[A-Z])+\b", t) for t in source):
+        return None
+    act = cur = aggregate = None
+    items, bank, key, feedback, ev, problems, unparsed, instructions = [], {}, {}, {}, {}, [], [], []
+
+    def pair(t):
+        p = t.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 and all(x.strip() for x in p) else None
+
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return
+        iid = cur["id"]
+        if not cur["text"].get("ar") or not cur["text"].get("en") or iid not in key or not ev.get(iid) or key[iid][0] not in bank:
+            problems.append(f"{iid}: incomplete shared case")
+        for f in ("correct", "incorrect"):
+            for lang in ("ar", "en"):
+                if not feedback.get(iid, {}).get(f, {}).get(lang):
+                    problems.append(f"{iid}: missing {f} {lang}")
+        items.append(cur)
+        cur = None
+
+    for t in source:
+        h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*(?:\||—)\s*(.*?)\s*\|\s*(.+)$", t)
+        if act is None and h:
+            act = {"id": h[1], "lessonId": lesson_id, "type": "matching" if mode == "matching" else "classification", "title": {"ar": h[2], "en": h[3]}}
+            continue
+        if act is None:
+            unparsed.append(t)
+            continue
+        h = re.match(rf"^{re.escape(act['id'])}-(I\d{{2}})\s*\|\s*(C\d{{2}})\s*\|\s*(O\d+(?:/O\d+)*)$", t)
+        if h:
+            finish()
+            if h[1] in [i["id"] for i in items]:
+                problems.append("duplicate shared case " + h[1])
+            cur = {"id": h[1], "sourceCase": h[2], "objective": h[3], "text": {}}
+            continue
+        m = re.match(r"^(?:المفاتيح|مفتاح)\s+([A-Z](?:/[A-Z])+)\b(.*)$", t)
+        if m:
+            finish()
+            if aggregate is not None:
+                problems.append("duplicate ordered summary")
+            aggregate = m[1].split("/")
+            act["completion"] = t
+            continue
+        if cur is None and not items and re.match(r"^[A-Z]\s*[:=]\s*", t):
+            for p in re.split(r"\s*؛\s*(?=[A-Z]\s*[:=])", t):
+                m = re.match(r"^([A-Z])\s*[:=]\s*(.+)$", p)
+                bi = pair(m[2]) if m else None
+                if bi is None or m[1] in bank:
+                    problems.append("invalid or duplicate shared category")
+                else:
+                    bank[m[1]] = bi
+            continue
+        if cur is None and not items and aggregate is None:
+            instructions.append(t)
+            continue
+        if cur is None:
+            unparsed.append(t)
+            continue
+        iid = cur["id"]
+        m = re.match(r"^key=([A-Z])$", t)
+        if m:
+            if iid in key:
+                problems.append(f"{iid}: duplicate key")
+            key[iid] = [m[1]]
+            continue
+        m = re.match(r"^(?:صحيح\s*/\s*Correct|عند الخطأ\s*/\s*Retry):\s*(.+)$", t)
+        if m:
+            f = "correct" if t.startswith("صحيح") else "incorrect"
+            bi = pair(m[1])
+            if bi is None or f in feedback.get(iid, {}):
+                problems.append(f"{iid}: invalid or duplicate {f} feedback")
+            else:
+                feedback.setdefault(iid, {})[f] = bi
+            continue
+        m = re.match(r"^(صحيح|Correct):\s*(.+)$", t)
+        if m:
+            lang = "ar" if m[1] == "صحيح" else "en"
+            f = feedback.setdefault(iid, {}).setdefault("correct", {})
+            if lang in f:
+                problems.append(f"{iid}: duplicate correct {lang}")
+            f[lang] = m[2]
+            continue
+        m = re.match(r"^عند الخطأ:\s*(.*?)\s*/\s*Retry:\s*(.+)$", t)
+        if m:
+            f = feedback.setdefault(iid, {})
+            if "incorrect" in f:
+                problems.append(f"{iid}: duplicate incorrect feedback")
+            f["incorrect"] = {"ar": m[1], "en": m[2]}
+            continue
+        m = re.match(r"^(?:(?:الدليل\s*/\s*)?Evidence:\s*)?(E\d{2}(?:\s*,\s*E\d{2})*)\.?$", t)
+        if m:
+            if iid in ev:
+                problems.append(f"{iid}: duplicate evidence")
+            ev[iid] = [f"{lesson_id}-{e}" for e in re.findall(r"\bE\d{2}\b", m[1])]
+            continue
+        if iid not in key:
+            if "ar" not in cur["text"]:
+                cur["text"]["ar"] = t
+                continue
+            if "en" not in cur["text"]:
+                cur["text"]["en"] = t
+                continue
+        unparsed.append(t)
+    finish()
+    if act is None:
+        return None, unparsed, ["missing shared case header"]
+    ordered = [key.get(i["id"], [""])[0] for i in items]
+    if aggregate != ordered:
+        problems.append("ordered summary disagrees with case keys")
+    if len(bank) < 2 or not items or len(key) != len(items) or not instructions:
+        problems.append("incomplete shared case activity")
+    instruction = "\n".join(instructions)
+    act.update(instructions={"ar": instruction, "en": instruction}, items=items, categories=[{"id": iid, "text": label} for iid, label in bank.items()], key=key, feedback=feedback, itemEvidence=ev, sourceText=source)
+    return act, unparsed, problems
+
+
+def _parse_compact_fasting_activity(lines, lesson_id):
+    """Compact bilingual choices and explicitly private self-review plans."""
+    source = [t.strip() for _, t in lines if t.strip()]
+    mode = None
+    for t in source:
+        m = re.search(r"(?:^|[؛;]\s*)type=(comparison|timeline|case_study|self_plan)[؛;]", t)
+        if m:
+            mode = m[1]
+    if mode is None or (mode == "case_study" and not any(re.search(r"\skey=[A-Z]\.", t) for t in source)):
+        return None
+    act = cur = aggregate = None
+    model, items, bank, key, feedback, ev, problems, unparsed, instructions = {}, [], {}, {}, {}, {}, [], [], []
+
+    def pair(t):
+        p = t.split(" / ", 1)
+        return {"ar": p[0].strip(), "en": p[1].strip()} if len(p) == 2 and all(x.strip() for x in p) else None
+
+    def refs(t):
+        out = []
+        for a, b in re.findall(r"E(\d{2})(?:[–-]E(\d{2}))?", t):
+            out.extend(f"{lesson_id}-E{i:02d}" for i in range(int(a), int(b or a) + 1))
+        return list(dict.fromkeys(out))
+
+    def finish():
+        nonlocal cur
+        if cur is None:
+            return
+        iid = cur["id"]
+        if not cur["text"].get("ar") or not cur["text"].get("en"):
+            problems.append(f"{iid}: missing bilingual prompt")
+        if mode != "self_plan":
+            ids = [o["id"] for o in cur["options"]]
+            fb = feedback.get(iid, {})
+            if len(ids) < 2 or len(ids) != len(set(ids)) or key.get(iid, [""])[0] not in ids or not ev.get(iid) or not fb.get("correct", {}).get("ar") or not (fb.get("correct", {}).get("en") or fb.get("incorrect", {}).get("en")):
+                problems.append(f"{iid}: incomplete compact choice")
+        items.append(cur)
+        cur = None
+
+    for t in source:
+        h = re.match(rf"^({re.escape(lesson_id)}-A\d{{2}})\s*(?:\||—)\s*(.*?)\s*\|\s*(.+)$", t)
+        if act is None and h:
+            act = {"id": h[1], "lessonId": lesson_id, "type": "reflection" if mode == "self_plan" else "scenario", "title": {"ar": h[2], "en": h[3]}}
+            if mode == "self_plan":
+                act.update(private=True, trackCompletion=False)
+            continue
+        if act is None:
+            unparsed.append(t)
+            continue
+        if mode == "self_plan":
+            m = re.match(r"^(I\d{2})\s*\|\s*(O\d+)\s*\|\s*(.*?)\s+نموذج:\s*(.+)$", t)
+            if m:
+                bi = pair(m[3])
+                if bi is None or m[1] in [i["id"] for i in items]:
+                    problems.append("invalid or duplicate plan item")
+                else:
+                    items.append({"id": m[1], "objective": m[2], "text": bi})
+                    feedback[m[1]] = {"correct": {"ar": m[4], "en": ""}}
+                continue
+            m = re.match(r"^(نموذج كامل AR|Model EN):\s*(.+)$", t)
+            if m:
+                lang = "en" if m[1] == "Model EN" else "ar"
+                if lang in model:
+                    problems.append("duplicate full plan model")
+                model[lang] = m[2]
+                continue
+            if t.startswith("معايير المراجعة الذاتية / self-check:"):
+                act.update(completion=t, evidence=refs(t))
+                continue
+            if not items:
+                instructions.append(t)
+                continue
+            unparsed.append(t)
+            continue
+        m = re.match(r"^(?:مهمة مفتوحة غير محسوبة:.*?\s+)?المفاتيح\s+([A-Z](?:/[A-Z])+)\b(.*)$", t)
+        if m:
+            finish()
+            aggregate = m[1].split("/")
+            act["completion"] = t
+            continue
+        h = re.match(rf"^(?:{re.escape(act['id'])}-)?(I\d{{2}})\s*\|\s*(?:(C\d{{2}}(?:/C\d{{2}})*)\s*\|\s*)?(O\d+)\s*[:|]\s*(.+)$", t)
+        if h:
+            finish()
+            if h[1] in [i["id"] for i in items]:
+                problems.append("duplicate compact item " + h[1])
+            parts = re.split(r"\s+key=", h[4], maxsplit=1)
+            cur = {"id": h[1], "objective": h[3], "text": pair(parts[0]) or {}, "options": []}
+            if h[2]:
+                cur["sourceCase"] = h[2]
+            if mode == "case_study" and len(parts) == 2:
+                cur["options"] = list(bank.values())
+                t = "key=" + parts[1]
+            else:
+                continue
+        m = re.match(r"^(.*?)\s+(A=.+)$", t)
+        if cur is None and not items and mode == "case_study" and m:
+            instructions.append(m[1])
+            for p in re.split(r"\s*؛\s*(?=[A-Z]=)", m[2]):
+                o = re.match(r"^([A-Z])=(.+)$", p)
+                bi = pair(o[2]) if o else None
+                if bi is None or o[1] in bank:
+                    problems.append("invalid compact category")
+                else:
+                    bank[o[1]] = {"id": o[1], "text": bi}
+            continue
+        if cur is None and not items:
+            instructions.append(t)
+            continue
+        if cur is None:
+            unparsed.append(t)
+            continue
+        iid = cur["id"]
+        m = re.match(r"^(.*?)\bkey=([A-Z])\.\s*(.*?)\s+(E\d{2}(?:(?:,|[–-])E\d{2})*)\.?$", t)
+        if m:
+            if iid in key:
+                problems.append(f"{iid}: duplicate key")
+            if m[1].strip():
+                for p in re.split(r"\s*؛\s*(?=[A-Z](?:[: ]))", m[1].strip()):
+                    o = re.match(r"^([A-Z]):?\s+(.+)$", p)
+                    bi = pair(o[2]) if o else None
+                    if bi is None and o and re.fullmatch(r"T\d{2}/T\d{2}\.?", o[2]):
+                        bi = {"ar": o[2], "en": o[2]}
+                    if bi is None:
+                        problems.append(f"{iid}: invalid compact option")
+                    else:
+                        cur["options"].append({"id": o[1], "text": bi})
+            key[iid], ev[iid] = [m[2]], refs(m[4])
+            body = re.sub(r"^(?:صحيح|صواب):\s*", "", m[3])
+            parts = re.split(r"\s+(?=(?:خطأ|Correct|Retry):)", body)
+            fb = {"correct": {"ar": parts.pop(0).strip(), "en": ""}}
+            for p in parts:
+                f = re.match(r"^(خطأ|Correct|Retry):\s*(.+)$", p)
+                if not f:
+                    problems.append(f"{iid}: feedback not placed")
+                    continue
+                field = "correct" if f[1] == "Correct" else "incorrect"
+                lang = "ar" if f[1] == "خطأ" else "en"
+                dst = fb.setdefault(field, {})
+                if dst.get(lang):
+                    problems.append(f"{iid}: duplicate feedback")
+                dst[lang] = f[2]
+            if "incorrect" in fb:
+                for lang in ("ar", "en"):
+                    fb["incorrect"].setdefault(lang, "")
+            feedback[iid] = fb
+            continue
+        unparsed.append(t)
+    finish()
+    if act is None:
+        return None, unparsed, ["missing compact activity title"]
+    if not items or not instructions or "completion" not in act:
+        problems.append("incomplete compact activity")
+    if mode == "self_plan":
+        if not model.get("ar") or not model.get("en") or not act.get("evidence"):
+            problems.append("incomplete private plan model or evidence")
+        else:
+            feedback["fullModel"] = {"correct": model}
+        act["key"] = []
+    else:
+        if aggregate != [key.get(i["id"], [""])[0] for i in items]:
+            problems.append("ordered summary disagrees with compact keys")
+        act.update(key=key, itemEvidence=ev)
+    instruction = "\n".join(instructions)
+    act.update(instructions={"ar": instruction, "en": instruction}, items=items, feedback=feedback, sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
@@ -1980,6 +2275,12 @@ def parse_activity(lines, lesson_id):
     audio = _parse_audio_text_matching(lines, lesson_id)
     if audio is not None:
         return audio
+    compact_fasting = _parse_compact_fasting_activity(lines, lesson_id)
+    if compact_fasting is not None:
+        return compact_fasting
+    shared_case = _parse_shared_case_bank(lines, lesson_id)
+    if shared_case is not None:
+        return shared_case
     matched = _parse_keyed_matching(lines, lesson_id)
     if matched is not None:
         return matched

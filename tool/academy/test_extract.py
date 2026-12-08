@@ -1179,5 +1179,76 @@ class FastingLayoutRegression(unittest.TestCase):
             self.assertEqual(card["objective"]["en"], "")
 
 
+def shared_case_doc(lid="INT-FST-08", separate=False):
+    n = "NORMAL_TEXT"
+    header = [(n, lid + "-A01 — حالات | Cases"),
+              (n, "lesson_id=" + lid + "؛ type=classification؛ order=1؛ مسودة."),
+              (n, "اقرأ الحالات. Read the cases."),
+              (n, "A: نعم / Yes؛ B: لا / No.")]
+    body = []
+    for i, opt in enumerate(("A", "B"), 1):
+        body += [(n, f"{lid}-A01-I{i:02d} | C{i:02d} | O1"),
+                 (n, "حالة."), (n, "Case."), (n, "key=" + opt)]
+        body += ([(n, "صحيح: جواب."), (n, "Correct: Answer."),
+                  (n, "عند الخطأ: راجع. / Retry: Review.")] if separate else
+                 [(n, "صحيح / Correct: جواب. / Answer."),
+                  (n, "عند الخطأ / Retry: راجع. / Review.")])
+        body += [(n, "Evidence: E01,E02")]
+    return doc(*(header + body + [(n, "المفاتيح A/B؛ لا تفعيل قبل المراجعة. completion_mode=practice only after review.")]))
+
+class SharedCaseBankRegression(unittest.TestCase):
+    def test_shared_bank_and_ordered_summary(self):
+        for separate in (True, False):
+            rows = x.doc_lines(shared_case_doc(separate=separate))
+            a, un, pr = x.parse_activity(rows, "INT-FST-08")
+            self.assertEqual((un, pr), ([], []))
+            self.assertEqual(a["key"], {"I01": ["A"], "I02": ["B"]})
+            self.assertEqual(a["feedback"]["I01"]["correct"]["en"], "Answer.")
+            self.assertEqual(a["itemEvidence"]["I02"], ["INT-FST-08-E01", "INT-FST-08-E02"])
+            self.assertIn("لا تفعيل", a["completion"])
+            self.assertTrue(x.parse_activity([(s, t.replace("المفاتيح A/B", "المفاتيح B/A")) for s, t in rows], "INT-FST-08")[2])
+
+
+def compact_fasting_doc():
+    n = "NORMAL_TEXT"
+    l = "INT-FST-03"
+    return doc((n, l + "-A01 | مخطط | Timeline"),
+               (n, "type=timeline؛ 6–8 دقائق؛ use text fallback."),
+               (n, "I01 | C01 | O1: سؤال؟ / Question?"),
+               (n, "A نعم / Yes؛ B لا / No. key=A. صحيح: جواب. Retry: Review. E01,E02."),
+               (n, "I02 | O2: نقطتان؟ / Two points?"),
+               (n, "A T02/T03؛ B T04/T09. key=B. جواب. Correct: Answer. E03–E05."),
+               (n, "المفاتيح A/B؛ لا تفعيل قبل المراجعة."))
+
+
+def fasting_private_plan_doc():
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-FST-09-A01 — خطة | Plan"),
+               (n, "lesson_id=INT-FST-09؛ type=self_plan؛ completion_mode=self_review_only."),
+               (n, "سياق افتراضي. / Fictional context."),
+               (n, "I01 | O1 | سؤال / Question. نموذج: مثال."),
+               (n, "نموذج كامل AR: نموذج."), (n, "Model EN: Model."),
+               (n, "معايير المراجعة الذاتية / self-check: E01–E03؛ لا تخزين."))
+
+
+class CompactFastingRegression(unittest.TestCase):
+    def test_compact_choices_and_partial_feedback(self):
+        rows = x.doc_lines(compact_fasting_doc())
+        a, un, pr = x.parse_activity(rows, "INT-FST-03")
+        self.assertEqual((un, pr), ([], []))
+        self.assertEqual(a["key"], {"I01": ["A"], "I02": ["B"]})
+        self.assertEqual(a["feedback"]["I01"]["correct"]["en"], "")
+        self.assertEqual(a["feedback"]["I01"]["incorrect"]["en"], "Review.")
+        self.assertEqual(a["itemEvidence"]["I02"], ["INT-FST-03-E03", "INT-FST-03-E04", "INT-FST-03-E05"])
+
+    def test_private_plan_never_tracks_completion(self):
+        a, un, pr = x.parse_activity(x.doc_lines(fasting_private_plan_doc()), "INT-FST-09")
+        self.assertEqual((un, pr), ([], []))
+        self.assertTrue(a["private"])
+        self.assertFalse(a["trackCompletion"])
+        self.assertEqual(a["key"], [])
+        self.assertEqual(a["feedback"]["fullModel"]["correct"]["en"], "Model.")
+
+
 if __name__ == "__main__":
     unittest.main()
