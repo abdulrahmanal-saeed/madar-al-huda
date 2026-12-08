@@ -80,6 +80,8 @@ def cases():
     add("numeric tagged quiz pipe", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc())
     add("numeric tagged quiz spaces", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc(spaced=True))
     add("numeric tagged quiz conflicting keys", "quiz", "INT-ZAK-03", t.numeric_tagged_quiz_doc(wrong=True))
+    add("English-only review metadata", "review", "INT-HAJ-02", t.english_only_review_doc())
+    add("English-only unitless review metadata", "review", "INT-HAJ-02", t.english_only_review_doc(False))
     add("separate prose review", "review", "INT-ZAK-02", t.separate_prose_review_doc())
     add("separate prose review pipe", "review", "INT-ZAK-02", t.separate_prose_review_doc(pipe=True))
     add("separate prose review mismatch", "review", "INT-ZAK-02", t.separate_prose_review_doc(wrong=True))
