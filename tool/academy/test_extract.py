@@ -1981,5 +1981,38 @@ class QuranCompactQuizRegression(unittest.TestCase):
         self.assertIn("INT-QUR-01-Q01: reversed evidence range", x.parse_quiz(x.doc_lines(quran_compact_quiz_doc(False, True)), "INT-QUR-01")[2])
 
 
+def numbered_ethics_cases_doc(variant=4, wrong=False):
+    n = "NORMAL_TEXT"
+    title = {4: "Scenario with loss or hardship and support", 8: "Dialogue simulation under provocation", 9: "Resolving conflicting family commitments", 10: "Safe family communication scenario"}[variant]
+    lid = f"INT-ETH-{variant:02d}"
+    count = 4 if variant == 4 else 6 if variant == 10 else 5
+    a, b = ("A", "B") if variant == 4 else ("O01", "O02")
+    rows = [(n, f"{lid}-A01 | حالات / {title} | v0.1 | O1"), (n, "اختر المثال. Choose the example.")]
+    keys = [a if i % 2 else b for i in range(1, count+1)]
+    for i, key in enumerate(keys, 1):
+        note = {8: "؛ تطبيق سلامة عام", 9: " (إحالة أولية؛ لا سؤال على المذاهب)", 10: "؛ تطبيق حماية عام"}.get(variant, "") if i == 2 else ""
+        rows.extend([(n, f"I{i:02d} سؤال / Question"), (n, f"{a} أول / First"), (n, f"{b} ثان / Second"),
+                     (n, f"key {key} E01/E02{note}. صحيح: شرح. Correct: Answer. خطأ: راجع. Incorrect: Review.")])
+    rows.append((n, f"I{count+1:02d} مفتوح غير محسوب: مثال / Example. نموذج: جواب / Answer. E01."))
+    summary = "/".join(([b] + keys[1:]) if wrong else keys)
+    prefix = "مفتاح " if variant == 9 else "" if variant == 10 else "completion formative؛ "
+    label = "" if variant == 9 else "keys " if variant == 10 else "مفاتيح "
+    rows.append((n, f"{prefix}I01–{count:02d} {label}{summary}. تلميح: يمكن تجاوز المثال؛ لا بيانات شخصية."))
+    return doc(*rows)
+
+
+class NumberedEthicsCasesRegression(unittest.TestCase):
+    def test_explicit_option_ids_and_variable_counts(self):
+        for variant in (4, 8, 9, 10):
+            lid = f"INT-ETH-{variant:02d}"
+            act, unparsed, problems = x.parse_activity(x.doc_lines(numbered_ethics_cases_doc(variant)), lid)
+            self.assertEqual(problems, [])
+            self.assertEqual(unparsed, [])
+            self.assertEqual(len(act["items"]), 4 if variant == 4 else 6 if variant == 10 else 5)
+            self.assertEqual(act["key"]["I02"], ["B" if variant == 4 else "O02"])
+            self.assertIn("لا بيانات شخصية", act["completion"])
+            self.assertIn("incomplete or inconsistent case sequence", x.parse_activity(x.doc_lines(numbered_ethics_cases_doc(variant, True)), lid)[2])
+
+
 if __name__ == "__main__":
     unittest.main()
