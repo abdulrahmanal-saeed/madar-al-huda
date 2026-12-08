@@ -1794,7 +1794,7 @@ class LocaleProseReviewRegression(unittest.TestCase):
         self.assertIn("INT-HAJ-07: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(locale_prose_review_doc(wrong=True)), "INT-HAJ-07")[1])
 
 
-def tagged_header_evidence_doc(wrong=False):
+def tagged_header_evidence_doc(wrong=False, footer="لا اختبار على حكم شخص معين."):
     n, lid = "NORMAL_TEXT", "INT-ETH-03"
     return doc((n, lid + "-QUIZ | v0.1 | مسودة"),
                (n, "اختيار واحد، النجاح 2/2."),
@@ -1804,7 +1804,7 @@ def tagged_header_evidence_doc(wrong=False):
                (n, lid + "-Q02 | O2/O3 | فهم الدليل / understanding evidence | E03–E05 | tag: hope-repentance"),
                (n, "مثال؟ / Example?"), (n, "O01 أول / First"), (n, "O02 ثان / Second"),
                (n, "key O02. الصحيح: جواب. Correct: Answer. الخطأ: راجع. Incorrect: Review."),
-               (n, "لا اختبار على حكم شخص معين."))
+               (n, footer))
 
 
 class TaggedHeaderEvidenceRegression(unittest.TestCase):
@@ -1847,6 +1847,21 @@ class SeparateLocaleReviewTitleRegression(unittest.TestCase):
         self.assertIn("الحالة: مسودة غير معتمدة.", card["internal"]["review"])
         self.assertIn("Source does not establish a unit; curriculum placement requires human review.", card["internal"]["review"])
         self.assertIn("INT-HAJ-06: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(separate_locale_review_title_doc(True)), "INT-HAJ-06")[1])
+
+
+class EthicsQuizFooterRegression(unittest.TestCase):
+    def test_explicit_scope_footers_preserved(self):
+        for footer in (
+            "لا سؤال عن نية حقيقية أو مرض أو صحة عبادة. المراجعتان معلقتان.",
+            "لا أسئلة على نص غير مقابل مباشرة. المراجعات معلقة.",
+            "لا فتوى فردية في النفقة أو الزيارة. المراجعات معلقة.",
+        ):
+            with self.subTest(footer=footer):
+                q, questions, problems = x.parse_quiz(x.doc_lines(tagged_header_evidence_doc(footer=footer)), "INT-ETH-03")
+                self.assertEqual(problems, [])
+                self.assertEqual([v["answer"] for v in questions], ["O01", "O02"])
+                self.assertIn(footer, q["sourceText"])
+        self.assertTrue(x.parse_quiz(x.doc_lines(tagged_header_evidence_doc(footer="نص غير مصنف.")), "INT-ETH-03")[2])
 
 
 if __name__ == "__main__":
