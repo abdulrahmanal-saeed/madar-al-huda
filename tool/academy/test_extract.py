@@ -1864,5 +1864,39 @@ class EthicsQuizFooterRegression(unittest.TestCase):
         self.assertTrue(x.parse_quiz(x.doc_lines(tagged_header_evidence_doc(footer="نص غير مصنف.")), "INT-ETH-03")[2])
 
 
+def ethics_letter_cases_doc(labelled=False, wrong=False):
+    n = "NORMAL_TEXT"
+    lid = "INT-ETH-05" if labelled else "INT-ETH-01"
+    title = "Comparing fictional spending decisions" if labelled else "Fictional case analysis"
+    rows = [(n, f"{lid}-A01 | حالات / {title} | v0.1 | O1"), (n, "اقرأ المثال. Read the example.")]
+    keys = ["A", "B", "A", "B", "A"]
+    for i, key in enumerate(keys, 1):
+        prefix = f"I{i:02d} | مبدأ / Principle | " if labelled else f"I{i:02d} "
+        rows.extend([(n, prefix + "سؤال / Question"), (n, "A أول / First"), (n, "B ثان / Second")])
+        if labelled:
+            rows.append((n, f"key {key} E01/E02. صحيح: شرح؛ خطأ: راجع. Correct: Answer; incorrect: Review."))
+        else:
+            rows.append((n, f"key {key} | E01/E02. صحيح: شرح. Correct: Answer. خطأ: راجع. Incorrect: Review."))
+    rows.append((n, "I06 مفتوح غير محسوب: مثال / Example. نموذج: جواب. Model: Answer. E01."))
+    rows.append((n, "completion formative؛ I01–05 مفاتيح " + ("B/B/A/B/A" if wrong else "A/B/A/B/A") + "؛ I06 نموذج مفتوح."))
+    return doc(*rows)
+
+
+class EthicsLetterCasesRegression(unittest.TestCase):
+    def test_explicit_cases_and_open_task(self):
+        for labelled in (False, True):
+            lid = "INT-ETH-05" if labelled else "INT-ETH-01"
+            act, unparsed, problems = x.parse_activity(x.doc_lines(ethics_letter_cases_doc(labelled)), lid)
+            self.assertEqual(problems, [])
+            self.assertEqual(unparsed, [])
+            self.assertEqual(len(act["items"]), 5)
+            self.assertEqual(act["key"]["I02"], ["B"])
+            self.assertEqual(act["items"][0]["text"]["en"], "Principle | Question" if labelled else "Question")
+            self.assertEqual(act["itemEvidence"]["I01"], [lid + "-E01", lid + "-E02"])
+            self.assertIn("I06 مفتوح غير محسوب", act["completion"])
+            self.assertNotIn("I06", act["key"])
+            self.assertIn("incomplete or inconsistent case sequence", x.parse_activity(x.doc_lines(ethics_letter_cases_doc(labelled, True)), lid)[2])
+
+
 if __name__ == "__main__":
     unittest.main()
