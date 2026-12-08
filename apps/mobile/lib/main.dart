@@ -119,6 +119,7 @@ final Set<String> storageAllowList = {
   WorshipLocationController.lastDevicePointKey,
   ReminderSettingsController.key,
   HanafiAsr.key,
+  WidgetStyleSetting.key,
   IqamaOverrides.key,
   HadithFavorites.key,
   AcademyTextScale.key,
