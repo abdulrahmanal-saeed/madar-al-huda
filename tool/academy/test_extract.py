@@ -1618,5 +1618,28 @@ class TimelineChoiceBanksRegression(unittest.TestCase):
         self.assertIn("aggregate timeline key disagrees with item keys", x.parse_activity(x.doc_lines(timeline_choice_banks_doc(wrong=True)), "INT-ZAK-02")[2])
 
 
+def multiobjective_cards_doc():
+    n = "NORMAL_TEXT"
+    return doc((n, "INT-HAJ-01-R01 | O1 | دليل/evidence"),
+               (n, "وجه: سؤال؟ / Front: Question?"),
+               (n, "ظهر: جواب. / Back: Answer. E01–03."),
+               (n, "INT-HAJ-01-R02 | O2/O3 | فرق/distinction"),
+               (n, "وجه: مثال؟ / Front: Example?"),
+               (n, "ظهر: جواب آخر. / Back: Another answer. E04/E06–08."),
+               (n, "المراجعة بعد 1 و3 أيام."))
+
+
+class MultiobjectiveCardsRegression(unittest.TestCase):
+    def test_distinct_cards_and_inclusive_evidence(self):
+        cards, problems = x.parse_flashcards(x.doc_lines(multiobjective_cards_doc()), "INT-HAJ-01")
+        self.assertEqual(problems, [])
+        self.assertEqual([c["id"] for c in cards], ["INT-HAJ-01-R01", "INT-HAJ-01-R02"])
+        self.assertEqual(cards[1]["objective"], "O2/O3")
+        self.assertEqual(cards[1]["kind"], {"ar": "فرق", "en": "distinction"})
+        self.assertEqual(cards[0]["evidence"], ["INT-HAJ-01-E01", "INT-HAJ-01-E02", "INT-HAJ-01-E03"])
+        self.assertEqual(cards[1]["evidence"], ["INT-HAJ-01-E04", "INT-HAJ-01-E06", "INT-HAJ-01-E07", "INT-HAJ-01-E08"])
+        self.assertEqual(cards[1]["back"]["en"], "Another answer.")
+
+
 if __name__ == "__main__":
     unittest.main()
