@@ -3257,7 +3257,7 @@ function axAssignedEvidence(array $lines, string $lessonId): ?array
  * Preserve original source text and supplementary notes; never infer a missing ID. */
 function axSourcePrefixedEvidence(array $lines, string $lessonId): ?array
 {
-    $pattern = '/^(E\d{2})(?:\s*\/\s*(SRC\d{2})\s*:|\s+(SRC-[A-Za-z0-9-]+(?:\/(?:SRC-)?[A-Za-z0-9-]+)*)\s+—)\s*(.*)$/u';
+    $pattern = '/^(E\d{2})(?:\s*\/\s*(SRC\d{2})(?:\s*\([^)]{1,40}\))?\s*:|\s+(SRC-[A-Za-z0-9–-]+(?:\/(?:SRC-)?[A-Za-z0-9–-]+)*)\s+—)\s*(.*)$/u';
     $detected = false;
     foreach ($lines as [, $raw]) if (preg_match($pattern, axStrip($raw))) { $detected = true; break; }
     if (!$detected) return null;
@@ -3280,7 +3280,7 @@ function axSourcePrefixedEvidence(array $lines, string $lessonId): ?array
         $seen[$id] = true;
         // The entire original prefix is retained rather than synthesising a title from the quotation.
         $label = axStrip(substr($t, 0, strlen($t) - strlen($m[4])));
-        preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9-]+|SRC\d{2})(?![A-Za-z0-9-])/u', $t, $codes);
+        preg_match_all('/(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9–-]+|SRC\d{2})(?![A-Za-z0-9-])/u', $t, $codes);
         $sourceCodes = array_values(array_unique(array_merge(explode('/', $code), $codes[0]))); sort($sourceCodes);
         preg_match_all('/﴿[^﴾]*﴾|«[^»]*»/u', $body, $quotes);
         $entries[] = ['id' => $id, 'title' => ['ar' => $code, 'en' => ''],
@@ -3302,6 +3302,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
     $curEntry = null;
     $curStudy = null;
     $inline = []; // "id#part" of entries written on one line ("E01 • source. text …"), not under a heading
+    $sourceSlash = false; // entries written `E01/S01 — …`: each is one paragraph, and what follows the last is notes
     $section = 'entries';
     foreach ($lines as [$style, $text]) {
         $text = axStrip($text);
@@ -3344,10 +3345,18 @@ function academyParseEvidence(array $lines, string $lessonId): array
         foreach (preg_split("/\\s+(?={$L}-[ESCIO]\\d{2}\\s*•)/u", $text) as $seg) {
             $seg = axStrip($seg);
             if ($seg === '') continue;
-            $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*(SRC\\d{2}))?\\s*[•|—]\\s*(.*)$/", $seg);
+            $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*((?:SRC|S)\\d{2}(?:\\s*\\/\\s*(?:SRC|S)\\d{2})*))?\\s*[•|—]\\s*(.*)$/", $seg);
             if ($m !== null && in_array($section, ['entries', 'other', 'study'], true)) {
                 $eid = "{$lessonId}-E{$m[1]}";
                 $entries[$eid] ??= ['id' => $eid, 'parts' => []];
+                if (preg_match('/^S\d{2}/', $m[2] ?? '') === 1) {
+                    // `E01/S01 — text`: the source codes are the label and the whole paragraph is the entry's text.
+                    $sourceSlash = true;
+                    $entries[$eid]['parts'][] = ['label' => preg_replace('/\s+/u', '', $m[2]), 'text' => $m[3] !== '' ? [$m[3]] : []];
+                    $curEntry = $eid;
+                    $curStudy = null;
+                    continue;
+                }
                 $entries[$eid]['parts'][] = ['label' => (($m[2] ?? '') !== '' ? $m[2] . ' | ' : '') . $m[3], 'text' => []];
                 $inline[$eid . '#' . (count($entries[$eid]['parts']) - 1)] = true;
                 $curEntry = $eid;
@@ -3362,6 +3371,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
                 continue;
             }
             if (preg_match('/^(?:Mapping:|E\d{2}\s*(?:→|←))/u', $seg) === 1) { $xrefs[] = $seg; continue; }
+            if ($sourceSlash && $curEntry !== null) { $notes[] = $seg; $curEntry = null; continue; }
             if ($section === 'register') {
                 $reg = axM('/^(SRC-[A-Z0-9]+)\s+—\s+(.*)$/', $seg) ?? axM('/^(S\d{2})\s*•\s*(.*)$/', $seg);
                 if ($reg !== null) {
@@ -3394,7 +3404,7 @@ function academyParseEvidence(array $lines, string $lessonId): array
     if ($entries === []) $problems[] = 'no evidence entries (E##) were recognised';
     $declared = [];
     foreach ($lines as [, $text]) {
-        $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*SRC\\d{2})?\\s*[•|—]/", axStrip($text));
+        $m = axM("/^(?:{$L}-)?E(\\d{2})(?:\\s*\\/\\s*(?:SRC|S)\\d{2}(?:\\s*\\/\\s*(?:SRC|S)\\d{2})*)?\\s*[•|—]/", axStrip($text));
         if ($m !== null && !in_array("{$lessonId}-E{$m[1]}", $declared, true)) $declared[] = "{$lessonId}-E{$m[1]}";
     }
     foreach ($declared as $d) if (!isset($entries[$d])) $problems[] = "{$d}: declared in the document but not extracted";

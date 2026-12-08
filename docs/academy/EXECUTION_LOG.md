@@ -5,10 +5,11 @@ Updated after each batch. A phase is marked done only with its evidence.
 
 ## Resume point
 
-Read this section first. PR #244 is merged and deployed (three states, exam engine, editor). Batch 3 imported 34 INT lessons
-as drafts. Next: merge and deploy the generic quiz/card readers (batch 4), then rerun the INT and ADV previews
-(`academy_drive_import_preview` with `prefix`, step one call at a time: parallel calls lock the database), commit what is
-importable with `ownerConfirmed=true`, then FND changes, exams and media. Nothing is published.
+Read this section first. PR #244 (lifecycle, exam engine, editor) and the batch 4 readers are merged and deployed.
+Imported as drafts in this run: INT 34 + 59, ADV 1 + 19. Batch 7 adds the ADV layouts; after its merge and deploy, rerun
+`academy_drive_import_preview` with `prefix: "ADV-"` (mode changed) and the INT remainder, one MCP call at a time (parallel
+calls lock the database), commit what is importable with `ownerConfirmed=true`, then exams (owner decisions listed in
+batch 6), media and Phase 7. Nothing is published.
 
 ## Baseline from the live server (2026-12-08, before any change, read through MCP)
 
@@ -34,7 +35,7 @@ importable with `ownerConfirmed=true`, then FND changes, exams and media. Nothin
 | 3 Content engine | in progress | Found: the stored error report is **stale**. A fresh `academy_drive_extract` of INT-PUR-04 reads its quiz (5 questions) and cards (3) that the report still lists as failing; only the activity blocks. Done: review-record and script problems are warnings, not errors (`ACADEMY_OPTIONAL_NOTE_PARTS`); an unreadable or missing activity no longer blocks a lesson: kept as written internally, reported, document left unmarked (`ACADEMY_DEFERRABLE_PARTS`). Tests: `academy_lesson_complete_test.php`, `academy_admin_test.php`. Left: structured parsers for the remaining activity layouts (e.g. "I01: … Key HB. E03. Correct: … Retry: …" matrix items), evidence layouts reported as "no E## entries" (re-check after a fresh extraction), exam papers with ordering/matching. ACADEMY-FINAL: its Drive folder holds only 04 Question Bank, 05 Coverage Matrix, 06 Evidence, 07 Review, 10 Tracker; there is **no exam paper (01/02) and no answer key (03)**, and the folder is not in the scanned inventory. It cannot be imported as a fixed form until the owner adds those documents (nothing is invented). |
 | 4 Exam engine | done (code) | `academy-exam-runtime.php`: typed error codes (AR/EN messages in the app), attempts pinned by a signed attempt id, idempotent grading (`academy_exam_attempts`), all types (single, multiple select, true/false, ordering, matching), keys never sent before grading, held/unkeyed questions refused with ids. App: resume an attempt (`academy_exam_drafts.dart`), structured answers, one message per error code. Tests: `academy_exam_runtime_test.php`, `academy_exams_test.php`, `academy_feed_test.php`, app `academy_data_test.dart`, `academy_assessment_test.dart`, `academy_exam_drafts_test.dart`. Live exams still held until the owner decides (Phase 5 tools) or the Drive documents change. |
 | 5 Dashboard | done (first pass) | Tabs: الدروس والنشر (no review tab), الامتحانات (new). Lesson page: technical errors, notes, Drive links, publish/unpublish/archive/restore, JSON editor (new draft). Exam page: questions, keys (owner only), held/excluded status, the owner's decision per question with reason, pass mark, key self-test. `academy-editor.php`; `academy_editor_test.php`, `academy_admin_test.php`. Not done: a structured (non-JSON) lesson editor; students/certificates sections (progress stays on the device by design, D-11). |
-| 6 Drive import | in progress | Batch 3: 34 INT lessons saved as drafts (job `job-20261208-051627-c0a565c7`: 290 records created, 88 updated, 0 quarantined, nothing published). The other 50 changed INT lessons and most ADV lessons wait for the generic readers (batch 4). ADV-AQD-02/03/04 have no quiz or card document in Drive. |
+| 6 Drive import | in progress | Batches 3, 5 and 7: INT 93 and ADV 20 lessons saved as drafts in this run (see batches). Batch 3: 34 INT lessons saved as drafts (job `job-20261208-051627-c0a565c7`: 290 records created, 88 updated, 0 quarantined, nothing published). The other 50 changed INT lessons and most ADV lessons wait for the generic readers (batch 4). ADV-AQD-02/03/04 have no quiz or card document in Drive. |
 | 7 AI verification | not started | Warnings stored on each item (`warnings`), shown as notes. |
 | 8 Data protection | done (code) | Deploy snapshot; nothing deleted (archive only); an automatic import never overwrites a person's revision (quarantined conflict); exam re-import keeps the owner's form or reports a conflict; nothing auto-published (MCP has no publish tool). |
 | 9 Tests | done for the code above | All `hosting/tests/*_test.php` pass; `flutter analyze --fatal-infos` clean; full `flutter test` 810 passing. |
@@ -55,3 +56,13 @@ importable with `ownerConfirmed=true`, then FND changes, exams and media. Nothin
    first article line is read when no line has the Title style (11 INT lessons were quarantined for a missing title).
    Option id grammar accepts a single lowercase letter (`a`), as the ADV quizzes write it (ids are never renamed).
    Tests: `academy_extract_generic_test.php`, parity cases.
+5. 2026-12-08 — import: INT preview rerun after batch 4; 59 more INT lessons committed as drafts. Still blocked:
+   INT-AQD-02..06, ETH-11..15, HAD-02, PUR-09..12, QUR-09..11, SAL-01, SAL-06 (quiz layouts, missing titles, INT-ETH-11
+   has no English article, evidence variants), listed in the error report.
+6. 2026-12-08 — exams: dry runs. INT-HAD-EXAM Q17 needs the owner's decision. Still not importable as fixed forms:
+   ADV-QUR (Q21), FND-FINAL (key layout), INT-FINAL (separate-form `A —` options and key), ADV-FST/HAD/HAJ/SAL/USL (a key
+   only, no paper), ACADEMY-FINAL (no paper), ADV-AQD-EXAM (held questions, owner's decision).
+7. 2026-12-08 — ADV: 19 lessons committed as drafts. Extraction for the ADV layouts (see `DRIVE_INTEGRATION.md`, batch 7
+   layouts): one-line `؛` options, bare keys, `Answer key`/`Evidence:` lines, back-only and question-answer cards, the
+   combined assessment file without headers or with an appended revision, `E01/S01` evidence. Tests: generic cases 8–11,
+   splitter cases, parity 158 cases.

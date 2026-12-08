@@ -179,7 +179,7 @@ def _g_bi(text):
     return {"ar": ar, "en": en}
 
 
-_G_LABELS = r"(?:التفسير\s*/\s*Correct|عند الخطأ\s*/\s*Incorrect|عند الخطأ|الصواب|صواب|صحيح|خطأ|Correct|Incorrect|Try again|Retry)\s*:"
+_G_LABELS = r"(?:التفسير\s*/\s*Correct|عند الخطأ\s*/\s*Incorrect|عند الخطأ|الصواب|صواب|صحيح|خطأ|Correct feedback|Incorrect feedback|Correct|Incorrect|Try again|Retry)\s*:"
 
 
 def _g_feedback(text):
@@ -190,10 +190,11 @@ def _g_feedback(text):
     fb = {}
 
     def put(kind, english_only, body):
-        body = body.strip()
+        body = re.sub(r"\s*/\s*$", "", body).strip()
         if not body:
             return
-        pair = {"ar": "", "en": body} if english_only else _g_bi(body)
+        # An English label over a bilingual body (`Correct feedback: نص. / Text.`) still splits.
+        pair = {"ar": "", "en": body} if english_only and not _ARABIC.search(body) else _g_bi(body)
         for lang in ("ar", "en"):
             if pair[lang] and not fb.get(kind, {}).get(lang):
                 fb.setdefault(kind, {})[lang] = pair[lang]
@@ -206,64 +207,107 @@ def _g_feedback(text):
 
 def _g_meta(s, lesson_id, prompt_follows):
     meta = {"objective": None, "evidence": [], "skill": None, "rest": ""}
-    s = s.lstrip(" \t|•:-")
+    sep = r"(?:\s*[|•.:—–]\s*|\s+|$)"
+    s = re.sub(r"^[\s|•:—–-]+", "", s)
     while s:
-        m = re.match(r"^(O\d+(?:\s*[/,،–—-]\s*O\d+)*)(?:\s*[|•.]\s*|\s+|$)", s)
+        m = re.match(r"^((?:OBJ|O)\d+(?:\s*[/,،–—-]\s*(?:OBJ|O)?\d+)*)" + sep, s)
         if m:
             if meta["objective"] is None:
                 meta["objective"] = re.sub(r"\s+", "", m.group(1))
+        elif (m := re.match(r"^(E\d{2}(?:\s*[/,،–—-]\s*E\d{2})*)" + sep, s)):
+            meta["evidence"] = list(dict.fromkeys(meta["evidence"] + _g_evidence(m.group(1), lesson_id)))
+        elif (m := re.match(r"^(?:[CA]\d{2}(?:-\d+)?)" + sep, s)):
+            pass  # a reference to a case or an activity item: kept out of the prompt, not a record field
+        elif (m := re.match(r"^(skill|tags?)\s*:\s*([^|]*?)\s*(?:\||$)", s, re.I)):
+            if m.group(1).lower() == "skill" and meta["skill"] is None and m.group(2):
+                meta["skill"] = _g_bi(m.group(2))
+        elif (m := re.match(r"^(?:single|multiple)_choice\b" + sep, s)):
+            pass  # the question type word
+        elif meta["skill"] is None and (m := re.match(r"^([a-z][a-z_ -]{1,30}?)\s+(?=E\d{2}\b)", s)):
+            meta["skill"] = {"ar": "", "en": m.group(1).strip()}
+        elif meta["skill"] is None and (m := re.match(r"^([^|•؟?]{1,48}?)\s*[|•]\s*", s)):
+            meta["skill"] = _g_bi(m.group(1))
+        elif meta["skill"] is None and (m := re.match(r"^([a-z][a-z_ ]{1,30})\.\s+", s)):
+            meta["skill"] = {"ar": "", "en": m.group(1).strip()}
         else:
-            m = re.match(r"^(E\d{2}(?:\s*[/,،–—-]\s*E\d{2})*)(?:\s*[|•.]\s*|\s+|$)", s)
-            if m:
-                meta["evidence"] = list(dict.fromkeys(meta["evidence"] + _g_evidence(m.group(1), lesson_id)))
-            else:
-                m = re.match(r"^([^|•؟?]{1,48}?)\s*[|•]\s*", s) if meta["skill"] is None else None
-                if m:
-                    meta["skill"] = _g_bi(m.group(1))
-                else:
-                    m = re.match(r"^([a-z][a-z_ ]{1,30})\.\s+", s) if meta["skill"] is None else None
-                    if m:
-                        meta["skill"] = {"ar": "", "en": m.group(1).strip()}
-                    else:
-                        break
-        s = s[len(m.group(0)):].lstrip(" \t|•")
-    if prompt_follows and meta["skill"] is None and s and not re.search(r"[؟?]", s) and len(s) <= 48:
-        meta["skill"] = _g_bi(s)
-        s = ""
-    meta["rest"] = s
+            break
+        s = re.sub(r"^[\s|•]+", "", s[len(m.group(0)):])
+    if prompt_follows and s and not re.search(r"[؟?]", s) and len(s) <= 48:
+        if meta["skill"] is None:
+            meta["skill"], s = _g_bi(s), ""
+        elif meta["skill"]["en"] == "" and re.match(r"^[A-Za-z][A-Za-z \-]*$", s):
+            meta["skill"]["en"], s = s, ""
+    meta["rest"] = re.sub(r"^[\s|•:—–-]+", "", s)
     return meta
 
 
+def _g_side(s):
+    """One side of an option or card: a value with no words (a number, a formula) reads the same in both languages."""
+    s = re.sub(r"[\s.;؛,،]+$", "", s.strip())
+    if not _ARABIC.search(s) and not re.search(r"[A-Za-z]{2}", s):
+        return {"ar": s, "en": s}
+    return _g_bi(s)
+
+
 def _g_options(text):
-    def clean(s):
-        return _g_bi(re.sub(r"[\s.;؛,،]+$", "", s.strip()))
+    lines = text.split("\n")
     opts, keep = [], []
-    for line in text.split("\n"):
+    for line in lines:
         m = re.match(r"^([A-Da-d])\s*(?:—|–|-|:|\)|\.)\s+(.+)$", line.strip())
         if m:
-            opts.append({"id": m.group(1), "text": clean(m.group(2))})
+            opts.append({"id": m.group(1), "text": _g_side(m.group(2))})
         else:
             keep.append(line)
     if len(opts) >= 2:
         return opts, "\n".join(keep).strip()
+    run, best = [], []
+    for i, line in enumerate(lines):
+        m = re.match(r"^([A-Da-d])\s+(\S.*)$", line.strip())
+        prev = run[-1] if run else None
+        if m and prev is not None and prev[0] == i - 1 and ord(m.group(1)) == ord(prev[1]) + 1:
+            run.append((i, m.group(1), m.group(2)))
+        elif m and m.group(1) in ("A", "a"):
+            run = [(i, m.group(1), m.group(2))]
+        else:
+            run = []
+        if len(run) >= 2:
+            best = list(run)
+    if best:
+        taken = {r[0] for r in best}
+        keep = [line for i, line in enumerate(lines) if i not in taken]
+        return [{"id": r[1], "text": _g_side(r[2])} for r in best], "\n".join(keep).strip()
     flat = re.sub(r"\s+", " ", text)
     m = re.search(r"(?:^|\s)([aA]):\s", flat)
     if m:
         start = m.start()
         parts = [p for p in re.split(r"(?:^|\s)([a-dA-D]):\s+", flat[start:]) if p]
-        opts = [{"id": parts[i], "text": clean(parts[i + 1])} for i in range(0, len(parts) - 1, 2)]
+        opts = [{"id": parts[i], "text": _g_side(parts[i + 1])} for i in range(0, len(parts) - 1, 2)]
         if len(opts) >= 2:
             return opts, flat[:start].strip()
-    for m in reversed(list(re.finditer(r"(?:^|\s)A\s+", flat))):
-        tail = flat[m.start():]
-        if not re.match(r"^\s*A\s+.+?\s*[;؛]\s*B\s+", tail, re.S):
+    for first, rng in (("A", "B-D"), ("a", "b-d")):
+        second = rng[0]
+        found = list(re.finditer(rf"(?:^|\s){first}\s+", flat))
+        if not found:
             continue
+        after_q = [f.start() for f in found if re.search(r"[?؟:]\s*$", flat[:f.start() + 1])]
+        others = [f.start() for f in found if not re.search(r"[?؟:]\s*$", flat[:f.start() + 1])]
+        for pos in list(reversed(after_q)) + list(reversed(others)):
+            tail = flat[pos:]
+            if not re.match(rf"^\s*{first}\s+.+?\s*[;؛]\s*{second}\s+", tail, re.S):
+                continue
+            opts = []
+            for part in re.split(rf"\s*[;؛]\s*(?=[{rng}]\s)", tail.strip()):
+                o = re.match(rf"^([{first}{rng}])\s+(.+)$", part, re.S)
+                if not o:
+                    return None
+                opts.append({"id": o.group(1), "text": _g_side(o.group(2))})
+            return opts, flat[:pos].strip()
+    m = re.search(r"(?:^|\s)([Aa])\s+((?:[^\s\w]|[\d_])+)\s+([Bb])\s+((?:[^\s\w]|[\d_])+)(?:\s+([Cc])\s+((?:[^\s\w]|[\d_])+))?(?:\s+([Dd])\s+((?:[^\s\w]|[\d_])+))?\s*\.?\s*$", flat)
+    if m:
         opts = []
-        for part in re.split(r"\s*[;؛]\s*(?=[B-D]\s)", tail.strip()):
-            o = re.match(r"^([A-D])\s+(.+)$", part, re.S)
-            if not o:
-                return None
-            opts.append({"id": o.group(1), "text": clean(o.group(2))})
+        for i in range(1, 9, 2):
+            if m.group(i):
+                opts.append({"id": m.group(i), "text": _g_side(m.group(i + 1))})
         return opts, flat[:m.start()].strip()
     return None
 
@@ -276,12 +320,14 @@ def generic_quiz(lines, lesson_id):
     """(quiz, [questions], [problems]) or None when the document has no Q## record."""
     L = re.escape(lesson_id)
     head = re.compile(rf"^(?:{L}-)?Q(\d{{2}})(?![0-9])(.*)$")
-    end = re.compile(rf"^(?:(?:{L}-)?(?:[RIAF]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|Case model\b|completion_mode\b|(?:Full key|المفتاح|Key)\s*:?\s*[A-Da-d]\s*[,،])")
+    end = re.compile(rf"^(?:(?:{L}-)?(?:[RIAF]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|Flashcards\b|Case model\b|completion_mode\b|review_status\b|Blueprint\b|(?:Full key|المفتاح|Key)\s*:?\s*[A-Da-d]\s*[,،])")
     header, blocks, aggregate, cur = [], [], None, -1
     for style, raw in lines:
         t = raw.replace("\\_", "_").strip()
         if not t or style == "TITLE":
             continue
+        # An option written with its question id (`<lesson>-Q01-A: …`) is the lettered option `A: …`.
+        t = re.sub(rf"^(?:{L}-)?Q\d{{2}}-([A-Da-d])\s*:", r"\1:", t)
         k = re.match(r"^(?:Full key|المفتاح)\s*:?\s*([A-Da-d](?:\s*[,،]\s*[A-Da-d])+)", t)
         if k:
             aggregate = re.split(r"\s*[,،]\s*", k.group(1))
@@ -310,21 +356,41 @@ def generic_quiz(lines, lesson_id):
         qid = f"{lesson_id}-Q{b['num']}"
         text = b["head"] + ("\n" + "\n".join(b["lines"]) if b["lines"] else "")
         q = {"id": qid, "type": "multiple_choice", "options": [], "feedback": {}, "evidence": []}
-        key = None
-        k = re.search(r"(?:^|[\s.])(?:answer_key\s*=\s*|Key\s*[:=]?\s*|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![^\W_])\.?", text)
+        key = after = None
+        k = re.search(rf"(?:^|[\s.])(?:answer_key\s*=\s*|Answer\s+key\s*[:=]\s*|Answer\s*:\s*(?:{L}-)?(?:Q\d{{2}}-)?|Key\s*[:=]?\s*|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![^\W_])\.?", text)
         if k:
             key = k.group(1)
             after = text[k.end():]
             text = text[:k.start()]
+
+        def read(text):
+            parts = text.split("\n", 1)
+            meta = _g_meta(parts[0], lesson_id, len(parts) > 1)
+            body = (meta["rest"] + ("\n" + parts[1] if len(parts) > 1 else "")).strip()
+            return meta, body, _g_options(body)
+        meta, body, opt = read(text)
+        # A key written as a bare letter after the last option counts only when the text before it reads as
+        # options that include that letter.
+        if key is None:
+            for b2 in re.finditer(r"\.\s+([A-Da-d])\s*(?:[؛;.](?=\s|$)|$)", text):
+                before = text[:b2.start() + 1]
+                m2, body2, opt2 = read(before)
+                if opt2 is None or b2.group(1) not in [o["id"] for o in opt2[0]]:
+                    continue
+                key, meta, body, opt = b2.group(1), m2, body2, opt2
+                after = text[b2.end():]
+                break
+        if after is not None:
+            after = re.sub(r"^\s*\|?\s*alternatives\s*:\s*none\b\.?", "", after, flags=re.I)
             ev = re.match(r"^\s*((?:E\d{2}(?:\s*[,،/–—-]\s*)?)+)\.?", after)
             if ev:
                 q["evidence"] = _g_evidence(ev.group(1), lesson_id)
                 after = after[ev.end():]
+            ev = re.search(r"(?:^|\s)Evidence\s*:\s*((?:E\d{2}(?:\s*[,،/–—-]\s*|\s+)?)+)\.?", after)
+            if ev:
+                q["evidence"] = list(dict.fromkeys(q["evidence"] + _g_evidence(ev.group(1), lesson_id)))
+                after = after.replace(ev.group(0), " ")
             q["feedback"] = _g_feedback(re.sub(r"\s+", " ", after))
-        parts = text.split("\n", 1)
-        meta = _g_meta(parts[0], lesson_id, len(parts) > 1)
-        body = (meta["rest"] + ("\n" + parts[1] if len(parts) > 1 else "")).strip()
-        opt = _g_options(body)
         if opt is None:
             problems.append(f"{qid}: fewer than two options read")
             prompt = body
@@ -335,7 +401,9 @@ def generic_quiz(lines, lesson_id):
         if meta["skill"] is not None:
             q["skill"] = meta["skill"]
         q["evidence"] = list(dict.fromkeys(meta["evidence"] + q["evidence"]))
-        q["prompt"] = _g_bi(re.sub(r"\s*\n\s*", " ", prompt))
+        pl = prompt.split("\n")
+        q["prompt"] = ({"ar": pl[0].strip(), "en": pl[1].strip()} if len(pl) == 2 and _ARABIC.search(pl[0]) and not _ARABIC.search(pl[1])
+                       else _g_bi(re.sub(r"\s*\n\s*", " ", prompt)))
         if key is not None:
             q["answer"] = key
         ids = [o["id"] for o in q["options"]]
@@ -354,7 +422,7 @@ def generic_quiz(lines, lesson_id):
         questions.append(q)
     pass_mark = total = declared = None
     for t in header:
-        m = re.search(r"(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*/\s*([\d٠-٩]+)|([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\s*(?:passes|للنجاح)", t, re.I)
+        m = re.search(r"(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*/\s*([\d٠-٩]+)|([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\s*(?:passes|للنجاح|meets|(?:proposed\s+)?mastery)", t, re.I)
         if pass_mark is None and m:
             pass_mark = int((m.group(1) or m.group(3)).translate(DIGITS))
             total = int((m.group(2) or m.group(4)).translate(DIGITS))
@@ -385,7 +453,7 @@ def generic_flashcards(lines, lesson_id):
     """([cards], [problems]) or None when the document has no R##/F## record."""
     L = re.escape(lesson_id)
     head = re.compile(rf"^(?:{L}-)?([RF])(\d{{2}})(?![0-9])(.*)$")
-    end = re.compile(rf"^(?:(?:{L}-)?(?:[QIA]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|All short IDs\b|(?:جدول المراجعة|المراجعة|مراجعة|مواعيد المراجعة|Review schedule|Review after|Review according)\b)")
+    end = re.compile(rf"^(?:(?:{L}-)?(?:[QIA]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|All short IDs\b|review_status\b|(?:جدول المراجعة|المراجعة|مراجعة|مواعيد المراجعة|جدولة|الإجمالي|معرف كامل|Review schedule|Review after|Review according|Total)\b)")
     blocks, cur = [], -1
     for style, raw in lines:
         t = raw.strip()
@@ -408,22 +476,40 @@ def generic_flashcards(lines, lesson_id):
     for b in blocks:
         cid = f"{lesson_id}-{b['letter']}{b['num']}"
         flat = re.sub(r"\s*\n\s*", " ", b["text"]).strip()
-        sides = None
+        # Forms written on the record's own line read that line only; a note on the lines after it is not the card.
+        first = b["text"].split("\n")[0].strip()
+        sides = qa = None
         m = re.match(rf"^(.*?){_G_FRONT}\s*(.*?)\s*{_G_BACK}\s*(.*)$", flat, re.S)
         if m:
             sides = [m.group(1), m.group(2), m.group(3)]
-        else:
+        if sides is None and "|" in flat:
             segments = [s.strip() for s in flat.split("|")]
             bi = [i for i, s in enumerate(segments) if " / " in s]
             if len(bi) >= 2:
                 f, k = bi[-2], bi[-1]
                 if k == f + 1 and k == len(segments) - 1:
                     sides = [" | ".join(segments[:f]), segments[f], segments[k]]
-        if sides is None:
+        m = re.match(r"^(.*?)(?:^|\s)(?:ظهر\s*/\s*Back|الظهر|ظهر|الخلف|خلف|Back)\s*:\s*(.*)$", first, re.S) if sides is None else None
+        if m:
+            # Only the back is labelled: the front is what follows the metadata.
+            qa = (_g_meta(m.group(1), lesson_id, False), m.group(2))
+        elif sides is None and re.search(r"[؟?]\s*[/|]\s*[^?]*\?\s*(?:[—–-]\s*)?\S", first):
+            # `front؟ / front? back / back`, with or without a dash before the back.
+            meta = _g_meta(first, lesson_id, False)
+            m = re.match(r"^(.+?[؟?]\s*[/|]\s*[^?؟]*?\?)\s*(?:[—–-]\s*)?(\S.*)$", meta["rest"], re.S)
+            if m:
+                meta["rest"] = m.group(1)
+                qa = (meta, m.group(2))
+        if qa is not None:
+            meta = qa[0]
+            card = {"id": cid, "front": _g_bi(meta["rest"]), "back": _g_side(re.sub(r"[\s.]+$", "", qa[1])), "evidence": meta["evidence"]}
+            meta["rest"] = ""
+        elif sides is None:
             problems.append(f"{cid}: front and back not found")
             continue
-        meta = _g_meta(sides[0], lesson_id, False)
-        card = {"id": cid, "front": _g_bi(sides[1]), "back": _g_bi(re.sub(r"[\s.]+$", "", sides[2])), "evidence": meta["evidence"]}
+        else:
+            meta = _g_meta(sides[0], lesson_id, False)
+            card = {"id": cid, "front": _g_bi(sides[1]), "back": _g_bi(re.sub(r"[\s.]+$", "", sides[2])), "evidence": meta["evidence"]}
         if meta["objective"] is not None:
             card["objective"] = meta["objective"]
         kind = meta["skill"] if meta["skill"] is not None else (_g_bi(meta["rest"].rstrip(".")) if meta["rest"] else None)
@@ -4238,7 +4324,7 @@ def _parse_assigned_evidence(lines, lesson_id):
 
 def _parse_source_prefixed_evidence(lines, lesson_id):
     """Explicit short evidence ID and source code; preserve text and notes verbatim."""
-    pattern = re.compile(r"^(E\d{2})(?:\s*/\s*(SRC\d{2})\s*:|\s+(SRC-[A-Za-z0-9-]+(?:/(?:SRC-)?[A-Za-z0-9-]+)*)\s+—)\s*(.*)$")
+    pattern = re.compile(r"^(E\d{2})(?:\s*/\s*(SRC\d{2})(?:\s*\([^)]{1,40}\))?\s*:|\s+(SRC-[A-Za-z0-9–-]+(?:/(?:SRC-)?[A-Za-z0-9–-]+)*)\s+—)\s*(.*)$")
     source = [t.strip().strip("\ufeff").strip() for _, t in lines]
     if not any(pattern.match(t) for t in source):
         return None
@@ -4259,7 +4345,7 @@ def _parse_source_prefixed_evidence(lines, lesson_id):
             continue
         seen.add(ident)
         label = t[:m.start(4)].strip()
-        codes = sorted(set(code.split("/") + re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9-]+|SRC\d{2})(?![A-Za-z0-9-])", t)))
+        codes = sorted(set(code.split("/") + re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9–-]+|SRC\d{2})(?![A-Za-z0-9-])", t)))
         entries.append({"id": ident, "title": {"ar": code, "en": ""},
                         "parts": [{"label": label, "text": [body]}], "sourceCodes": codes,
                         "quotes": re.findall(r"﴿[^﴾]*﴾|«[^»]*»", body), "urls": _urls(body)})
@@ -4281,8 +4367,9 @@ def parse_evidence(lines, lesson_id):
     rights, links = [], []
     cur_entry = cur_study = None
     inline = set()  # (id, part) of entries written on one line ("E01 • source. text …"), not under a heading
+    source_slash = False  # entries written `E01/S01 — …`: each is one paragraph, and what follows the last is notes
     section = "entries"
-    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*(SRC\d{{2}}))?\s*[•|—]\s*(.*)$")
+    e_head = re.compile(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*((?:SRC|S)\d{{2}}(?:\s*/\s*(?:SRC|S)\d{{2}})*))?\s*[•|—]\s*(.*)$")
     s_head = re.compile(rf"^{L}-([SCIO]\d{{2}})\s*[•|]?\s*(.*)$")
     for style, text in lines:
         text = text.strip()
@@ -4330,6 +4417,12 @@ def parse_evidence(lines, lesson_id):
             if m and section in ("entries", "other", "study"):
                 eid = f"{lesson_id}-E{m.group(1)}"
                 cur_entry = entries.setdefault(eid, {"id": eid, "parts": []})
+                if re.match(r"^S\d{2}", m.group(2) or ""):
+                    # `E01/S01 — text`: the source codes are the label and the whole paragraph is the entry's text.
+                    source_slash = True
+                    cur_entry["parts"].append({"label": re.sub(r"\s+", "", m.group(2)), "text": [m.group(3)] if m.group(3) else []})
+                    cur_study = None
+                    continue
                 cur_entry["parts"].append({"label": ((m.group(2) + " | ") if m.group(2) else "") + m.group(3), "text": []})
                 inline.add((eid, len(cur_entry["parts"]) - 1))
                 cur_study = None
@@ -4342,6 +4435,10 @@ def parse_evidence(lines, lesson_id):
                 continue
             if re.match(r"^(?:Mapping:|E\d{2}\s*(?:→|←))", seg):
                 xrefs.append(seg)
+                continue
+            if source_slash and cur_entry is not None:
+                notes.append(seg)
+                cur_entry = None
                 continue
             if section == "register":
                 reg = re.match(r"^(SRC-[A-Z0-9]+)\s+—\s+(.*)$", seg) or re.match(r"^(S\d{2})\s*•\s*(.*)$", seg)
@@ -4372,7 +4469,7 @@ def parse_evidence(lines, lesson_id):
         problems.append("no evidence entries (E##) were recognised")
     declared = []
     for style, text in lines:
-        m = re.match(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*SRC\d{{2}})?\s*[•|—]", text.strip())
+        m = re.match(rf"^(?:{L}-)?E(\d{{2}})(?:\s*/\s*(?:SRC|S)\d{{2}}(?:\s*/\s*(?:SRC|S)\d{{2}})*)?\s*[•|—]", text.strip())
         if m and f"{lesson_id}-E{m.group(1)}" not in declared:
             declared.append(f"{lesson_id}-E{m.group(1)}")
     for d in declared:
