@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("source prefixed evidence", "evidence", "INT-QUR-02", t.source_prefixed_evidence_doc())
+    add("source prefixed duplicate and empty", "evidence", "INT-QUR-02", t.source_prefixed_evidence_doc(invalid=True))
     add("assigned evidence ids", "evidence", "INT-SAL-08", doc(
         (N, "E01 = INT-SAL-08-E01 | دليل | SRC-X. نص المصدر."),
         (N, "https://example.org/source"), (N, "المقارنة الفقهية | Comparative framework"), (N, "ملاحظة.")))

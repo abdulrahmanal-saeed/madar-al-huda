@@ -2604,10 +2604,43 @@ def _parse_assigned_evidence(lines, lesson_id):
     return {"entries": entries, "register": [], "studies": [], "crossReferences": [], "notes": notes}, [], problems
 
 
+def _parse_source_prefixed_evidence(lines, lesson_id):
+    """Explicit short evidence ID and source code; preserve text and notes verbatim."""
+    pattern = re.compile(r"^(E\d{2})(?:\s*/\s*(SRC\d{2})\s*:|\s+(SRC-[A-Za-z0-9-]+(?:/(?:SRC-)?[A-Za-z0-9-]+)*)\s+—)\s*(.*)$")
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines]
+    if not any(pattern.match(t) for t in source):
+        return None
+    entries, notes, problems, seen = [], [], [], set()
+    for t in source:
+        if not t:
+            continue
+        m = pattern.match(t)
+        if not m:
+            if re.match(r"^E\d{2}(?:\s+SRC|\s*/\s*SRC|\s*[:•|—])", t):
+                problems.append("unsupported evidence entry in source-prefixed register: " + t[:60])
+            notes.append(t)
+            continue
+        ident, code, body = f"{lesson_id}-{m[1]}", m[2] or m[3], m[4].strip()
+        if ident in seen or not body:
+            problems.append(f"{ident}: duplicate id or missing evidence text")
+            notes.append(t)
+            continue
+        seen.add(ident)
+        label = t[:m.start(4)].strip()
+        codes = sorted(set(code.split("/") + re.findall(r"(?<![A-Za-z0-9-])(?:SRC-[A-Za-z0-9-]+|SRC\d{2})(?![A-Za-z0-9-])", t)))
+        entries.append({"id": ident, "title": {"ar": code, "en": ""},
+                        "parts": [{"label": label, "text": [body]}], "sourceCodes": codes,
+                        "quotes": re.findall(r"﴿[^﴾]*﴾|«[^»]*»", body), "urls": _urls(body)})
+    return {"entries": entries, "register": [], "studies": [], "crossReferences": [], "notes": notes}, [], problems
+
+
 def parse_evidence(lines, lesson_id):
     """(evidence, unparsed, problems). `evidence` holds entries (E##), the source register, guided readings /
     cases / attributions, cross-reference lines and notes, all verbatim. Three real layouts are handled
     (heading entries, `E01 • …` paragraphs, `SRC-x — …` register). Quoted source text is never altered."""
+    prefixed = _parse_source_prefixed_evidence(lines, lesson_id)
+    if prefixed is not None:
+        return prefixed
     assigned = _parse_assigned_evidence(lines, lesson_id)
     if assigned is not None:
         return assigned
