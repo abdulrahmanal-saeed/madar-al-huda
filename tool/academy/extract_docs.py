@@ -3242,7 +3242,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
     source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
     if not source:
         return None
-    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.+?)\s*/\s*(Fictional case analysis|Comparing fictional spending decisions)\s*\|.*", source[0])
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.+?)\s*/\s*(Fictional case analysis|Comparing fictional spending decisions|Scenario with loss or hardship and support|Dialogue simulation under provocation|Resolving conflicting family commitments|Safe family communication scenario)\s*\|.*", source[0])
     if not h:
         return None
     items, keys, feedback, ev, pre, footer, problems, unparsed = [], {}, {}, {}, [], [], [], []
@@ -3277,7 +3277,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
                 problems.append("invalid case " + ident)
             current = {"id": ident, "text": prompt or {"ar": "", "en": ""}, "options": []}
             continue
-        o = re.fullmatch(r"([A-Z])\s+(.+)", t)
+        o = re.fullmatch(r"([A-Z]|O\d{2})\s+(.+)", t)
         if o and current is not None:
             bi = pair(o[2])
             if bi is None or any(v["id"] == o[1] for v in current["options"]):
@@ -3285,7 +3285,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
             else:
                 current["options"].append({"id": o[1], "text": bi})
             continue
-        k = re.fullmatch(r"key\s+([A-Z])\s*(?:\|\s*)?(E\d{2}(?:/E\d{2})*)\.\s*صحيح:\s*(.+)", t)
+        k = re.fullmatch(r"key\s+([A-Z]|O\d{2})\s*(?:\|\s*)?(E\d{2}(?:/E\d{2})*)(?:\s*\(إحالة أولية؛ لا سؤال على المذاهب\)|؛ تطبيق (?:سلامة|حماية) عام)?\.\s*صحيح:\s*(.+)", t)
         if k and current is not None:
             ident = current["id"]
             if len(current["options"]) < 2 or k[1] not in [v["id"] for v in current["options"]]:
@@ -3307,11 +3307,13 @@ def _parse_ethics_letter_cases(lines, lesson_id):
             items.append(current)
             current = None
             continue
-        s = re.search(r"I01[–-](?:I)?05\s+مفاتيح(?: ثابتة)?\s+([A-Z](?:/[A-Z])+)", t)
-        if s and (t.startswith("completion formative") or t.startswith("تلميح:")):
+        s = re.search(r"I01[–-](?:I)?(0[456])\s+(?:(?:مفاتيح(?: ثابتة)?|keys)\s+)?((?:[A-Z]|O\d{2})(?:/(?:[A-Z]|O\d{2}))+)", t)
+        if s and (t.startswith("completion formative") or t.startswith("تلميح:") or t.startswith("مفتاح I01") or t.startswith("I01–06 keys")):
             if summary is not None or current is not None:
                 problems.append("duplicate or premature case summary")
-            summary = s[1].split("/")
+            summary = s[2].split("/")
+            if int(s[1]) != len(items):
+                problems.append("case summary count disagrees with items")
             footer.append(t)
             continue
         if not items and current is None and not re.match(r"^I\d{2}\b", t):
@@ -3319,7 +3321,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
         else:
             unparsed.append(t)
             problems.append("unplaced case line")
-    if current is not None or not pre or not open_seen or len(items) != 5 or summary != [v[0] for v in keys.values()]:
+    if current is not None or not pre or not open_seen or not 4 <= len(items) <= 6 or summary != [v[0] for v in keys.values()]:
         problems.append("incomplete or inconsistent case sequence")
     instructions = "\n".join(pre)
     return {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3]}, "instructions": {"ar": instructions, "en": instructions}, "items": items, "key": keys, "feedback": feedback, "itemEvidence": ev, "completion": "\n".join(footer), "sourceText": source}, unparsed, problems
