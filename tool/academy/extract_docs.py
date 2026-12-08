@@ -170,13 +170,28 @@ def _g_bi(text):
     for sep in (" / ", " | "):
         if sep in text:
             ar, en = text.split(sep, 1)
-            if ar.strip() and en.strip():
-                return {"ar": ar.strip(), "en": en.strip()}
+            if not ar.strip() or not en.strip():
+                continue
+            # Written English first (`importance of rights / عظم الحق`): the sides are named by their script.
+            if not _ARABIC.search(ar) and _ARABIC.search(en) and not re.search(r"[A-Za-z]", en):
+                ar, en = en, ar
+            return {"ar": ar.strip(), "en": en.strip()}
     m = re.match(r"^(.*?[؟?])\s+([A-Za-z“\"‘'].*)$", text, re.S)
     if m and _ARABIC.search(m.group(1)):
         return {"ar": m.group(1).strip(), "en": m.group(2).strip()}
     ar, en = split_mixed(text)
+    # Text with no Arabic letter at all is English (`recall`), never the Arabic side.
+    if not en and not _ARABIC.search(ar) and re.search(r"[A-Za-z]{2}", ar):
+        return {"ar": "", "en": ar}
     return {"ar": ar, "en": en}
+
+
+_G_AGGREGATE = re.compile(r"^(?:Full key|(?:ال)?مفتاح(?:\s+(?:نهائي|النهائي|الثابت|التجميع))?|مراجعة المفاتيح)\s*:?\s*([A-Da-d](?:\s*[,،/]\s*[A-Da-d])+)(?![^\W_])")
+
+
+def _g_keyed_line(t):
+    """A line holding a question's key followed by more text (its feedback): what follows it closes the question."""
+    return re.search(r"(?:^|[\s.])(?:Key\s*[:=]?\s*(?:Q\d{2}(?:-T)?-)?|المفتاح\s*[:=]?\s*|answer_key\s*=\s*)[A-Da-d](?![^\W_])\.?\s*\S", t) is not None
 
 
 _G_LABELS = r"(?:التفسير\s*/\s*Correct|عند الخطأ\s*/\s*Incorrect|عند الخطأ|الصواب|صواب|صحيح|خطأ|Correct feedback|Incorrect feedback|Correct|Incorrect|Try again|Retry)\s*:"
@@ -206,7 +221,7 @@ def _g_feedback(text):
 
 
 def _g_meta(s, lesson_id, prompt_follows):
-    meta = {"objective": None, "evidence": [], "skill": None, "rest": ""}
+    meta = {"objective": None, "evidence": [], "skill": None, "topic": None, "rest": ""}
     sep = r"(?:\s*[|•.:—–]\s*|\s+|$)"
     s = re.sub(r"^[\s|•:—–-]+", "", s)
     while s:
@@ -223,6 +238,8 @@ def _g_meta(s, lesson_id, prompt_follows):
                 meta["skill"] = _g_bi(m.group(2))
         elif (m := re.match(r"^(?:single|multiple)_choice\b" + sep, s)):
             pass  # the question type word
+        elif meta["skill"] is None and (m := re.match(r"^([^|•؟?]{1,48}?\s\|\s[^|•؟?]{1,48}?)\s*•\s*", s)):
+            meta["skill"] = _g_bi(m.group(1))
         elif meta["skill"] is None and (m := re.match(r"^([a-z][a-z_ -]{1,30}?)\s+(?=E\d{2}\b)", s)):
             meta["skill"] = {"ar": "", "en": m.group(1).strip()}
         elif meta["skill"] is None and (m := re.match(r"^([^|•؟?]{1,48}?)\s*[|•]\s*", s)):
@@ -232,11 +249,16 @@ def _g_meta(s, lesson_id, prompt_follows):
         else:
             break
         s = re.sub(r"^[\s|•]+", "", s[len(m.group(0)):])
-    if prompt_follows and s and not re.search(r"[؟?]", s) and len(s) <= 48:
+    # A bilingual skill (`تطبيق / auditory recognition (…)`) may be longer than a one-word skill.
+    if prompt_follows and s and not re.search(r"[؟?]", s) and (
+            len(s) <= 48 or (meta["skill"] is None and len(s) <= 96 and re.match(r"^[^/|]*[؀-ۿ][^/|]* / [A-Za-z][^؀-ۿ]*$", s))):
         if meta["skill"] is None:
             meta["skill"], s = _g_bi(s), ""
         elif meta["skill"]["en"] == "" and re.match(r"^[A-Za-z][A-Za-z \-]*$", s):
             meta["skill"]["en"], s = s, ""
+        # A tag after a complete skill (`معرفة / recall | neighborhood`) names the topic; it is not the prompt.
+        elif meta["skill"]["ar"] and meta["skill"]["en"] and re.match(r"^[A-Za-z][A-Za-z \-]*$", s):
+            meta["topic"], s = s, ""
     meta["rest"] = re.sub(r"^[\s|•:—–-]+", "", s)
     return meta
 
@@ -302,6 +324,26 @@ def _g_options(text):
                     return None
                 opts.append({"id": o.group(1), "text": _g_side(o.group(2))})
             return opts, flat[:pos].strip()
+    # `… ? A نص / text. B نص / text. C نص / text.`: after the prompt's question mark, letters in order, each
+    # option closed by a full stop. A letter inside an option's text never starts one unless it is the next letter.
+    for order in ("ABCD", "abcd"):
+        at = re.search(rf"[?؟]\s+(?={order[0]}\s)", flat)
+        if not at:
+            continue
+        pos = at.end()
+        tail = flat[pos:].strip()
+        opts = []
+        for i in range(4):
+            if not tail:
+                break
+            nxt = order[i + 1] if i < 3 else "Z"
+            o = re.match(rf"^{order[i]}\s+(.+?)(?:\.\s+(?={nxt}\s)|\.?\s*$)", tail, re.S)
+            if not o:
+                break
+            opts.append({"id": order[i], "text": _g_side(o.group(1))})
+            tail = tail[o.end():].strip()
+        if len(opts) >= 2 and tail == "":
+            return opts, flat[:pos].strip()
     m = re.search(r"(?:^|\s)([Aa])\s+((?:[^\s\w]|[\d_])+)\s+([Bb])\s+((?:[^\s\w]|[\d_])+)(?:\s+([Cc])\s+((?:[^\s\w]|[\d_])+))?(?:\s+([Dd])\s+((?:[^\s\w]|[\d_])+))?\s*\.?\s*$", flat)
     if m:
         opts = []
@@ -319,48 +361,66 @@ _G_KEY_ANY = re.compile(r"(?:answer_key\s*=|\bKey\s*[:=]?\s*[A-Da-d]\b|المف�
 def generic_quiz(lines, lesson_id):
     """(quiz, [questions], [problems]) or None when the document has no Q## record."""
     L = re.escape(lesson_id)
-    head = re.compile(rf"^(?:{L}-)?Q(\d{{2}})(?![0-9])(.*)$")
+    # `Q05-T` is the written alternative of Q05 (an item that needs approved media); it is never counted with it.
+    head = re.compile(rf"^(?:{L}-)?Q(\d{{2}})(-T)?(?![0-9A-Za-z])(.*)$")
     end = re.compile(rf"^(?:(?:{L}-)?(?:[RIAF]\d{{2}}(?![0-9])|QUIZ\b)|FLASHCARDS\b|Flashcards\b|Case model\b|completion_mode\b|review_status\b|Blueprint\b|(?:Full key|المفتاح|Key)\s*:?\s*[A-Da-d]\s*[,،])")
-    header, blocks, aggregate, cur = [], [], None, -1
+    header, footer, blocks, aggregate, cur = [], [], [], None, -1
     for style, raw in lines:
         t = raw.replace("\\_", "_").strip()
         if not t or style == "TITLE":
             continue
         # An option written with its question id (`<lesson>-Q01-A: …`) is the lettered option `A: …`.
         t = re.sub(rf"^(?:{L}-)?Q\d{{2}}-([A-Da-d])\s*:", r"\1:", t)
-        k = re.match(r"^(?:Full key|المفتاح)\s*:?\s*([A-Da-d](?:\s*[,،]\s*[A-Da-d])+)", t)
+        k = _G_AGGREGATE.match(t)
         if k:
-            aggregate = re.split(r"\s*[,،]\s*", k.group(1))
+            aggregate = re.split(r"\s*[,،/]\s*", k.group(1))
+            if blocks:
+                footer.append(t)
             cur = -1
             continue
         m = head.match(t)
         if m:
-            blocks.append({"num": m.group(1), "head": m.group(2), "lines": []})
+            blocks.append({"num": m.group(1), "alt": bool(m.group(2)), "head": m.group(3), "lines": [], "keyed": _g_keyed_line(m.group(3))})
             cur = len(blocks) - 1
             continue
         if cur < 0:
-            if not blocks:
-                header.append(t)
+            (footer if blocks else header).append(t)
             continue
         if end.match(t):
+            cur = -1
+            continue
+        # After a key line that carries its feedback, an unlabelled line is a closing note (scoring, policy).
+        if blocks[cur]["keyed"] and not re.match(r"^(?:" + _G_LABELS + r"|E\d{2}\b|Evidence\s*:)", t):
+            footer.append(t)
             cur = -1
             continue
         if _G_KEY_LINE.match(t) and _G_KEY_ANY.search("\n".join([blocks[cur]["head"]] + blocks[cur]["lines"])):
             cur = -1
             continue
         blocks[cur]["lines"].append(t)
+        if _g_keyed_line(t):
+            blocks[cur]["keyed"] = True
     if not blocks:
         return None
     questions, problems = [], []
     for b in blocks:
-        qid = f"{lesson_id}-Q{b['num']}"
+        qid = f"{lesson_id}-Q{b['num']}" + ("-T" if b["alt"] else "")
+        # The full id repeated in brackets after the short one (`Q01 (<lesson>-Q01) • …`) must be the same id.
+        full = re.match(r"^\s*\(\s*([A-Z]{3}-[A-Z]{3}-\d{2}-Q\d{2}(?:-T)?)\s*\)", b["head"])
+        if full:
+            if full.group(1) != qid:
+                problems.append(f"{qid}: the full id {full.group(1)} written beside it is a different question")
+            b["head"] = b["head"][full.end():]
         text = b["head"] + ("\n" + "\n".join(b["lines"]) if b["lines"] else "")
         q = {"id": qid, "type": "multiple_choice", "options": [], "feedback": {}, "evidence": []}
         key = after = None
-        k = re.search(rf"(?:^|[\s.])(?:answer_key\s*=\s*|Answer\s+key\s*[:=]\s*|Answer\s*:\s*(?:{L}-)?(?:Q\d{{2}}-)?|Key\s*[:=]?\s*|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![^\W_])\.?", text)
+        k = re.search(rf"(?:^|[\s.])(?:answer_key\s*=\s*|Answer\s+key\s*[:=]\s*|Answer\s*:\s*(?:{L}-)?(?:Q\d{{2}}-)?|Key\s*[:=]?\s*(?:Q\d{{2}}(?:-T)?-)?|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![^\W_])\.?", text)
         if k:
             key = k.group(1)
             after = text[k.end():]
+            # `المفتاح B يجمع …`: with no full stop the letter is the subject of the sentence that follows; kept.
+            if not k.group(0).endswith(".") and re.match(r"^ +[^\W\d_]", after):
+                after = key + after
             text = text[:k.start()]
 
         def read(text):
@@ -390,6 +450,31 @@ def generic_quiz(lines, lesson_id):
             if ev:
                 q["evidence"] = list(dict.fromkeys(q["evidence"] + _g_evidence(ev.group(1), lesson_id)))
                 after = after.replace(ev.group(0), " ")
+            # `E05,E06; media asset X; do not activate …. صحيح: …`: a production note between the evidence and the
+            # feedback. Kept internal, never shown as feedback.
+            nt = re.match(r"^\s*[;؛]\s*(.+?)\s*(?=" + _G_LABELS + r"|$)", after, re.S)
+            if nt:
+                q["note"] = nt.group(1).strip()
+                asset = re.search(r"\bmedia asset\s+([A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9])", nt.group(1))
+                if asset:
+                    q["media"] = asset.group(1)
+                after = after[nt.end():]
+            # The key repeated for the English feedback (`المفتاح A. نص. Key A. Text.`): both must name the same option.
+            k2 = re.search(r"(?:^|\s)Key\s*[:=]?\s*(?:Q\d{2}(?:-T)?-)?([A-Da-d])(?![^\W_])\.?\s*", after)
+            if k2:
+                if k2.group(1) != key:
+                    problems.append(f"{qid}: the Arabic key {key} and the English key {k2.group(1)} disagree")
+                en = after[k2.end():]
+                if "." not in k2.group(0) and re.match(r"^[^\W\d_]", en) and not re.match(_G_LABELS, en):
+                    en = k2.group(1) + " " + en
+                after = after[:k2.start()] + " " + (en if re.match(r"^\s*" + _G_LABELS, en) else "Correct: " + en)
+            # Evidence closing the feedback, with the source it points to (`… rule. E02, Bukhari 6014.`).
+            ev = re.search(r"(?:^|(?<=[.!?؟])\s+)(E\d{2}(?:\s*[,،/–—-]\s*E\d{2})*)(?:\s*[,،;]\s*([^.]*?))?\s*\.?\s*$", after)
+            if ev:
+                q["evidence"] = list(dict.fromkeys(q["evidence"] + _g_evidence(ev.group(1), lesson_id)))
+                if ev.group(2):
+                    q["locator"] = ev.group(2).strip()
+                after = after[:ev.start()]
             q["feedback"] = _g_feedback(re.sub(r"\s+", " ", after))
         if opt is None:
             problems.append(f"{qid}: fewer than two options read")
@@ -400,6 +485,10 @@ def generic_quiz(lines, lesson_id):
             q["objective"] = meta["objective"]
         if meta["skill"] is not None:
             q["skill"] = meta["skill"]
+        if meta["topic"] is not None:
+            q["topic"] = meta["topic"]
+        if b["alt"]:
+            q["alternativeFor"] = f"{lesson_id}-Q{b['num']}"
         q["evidence"] = list(dict.fromkeys(meta["evidence"] + q["evidence"]))
         pl = prompt.split("\n")
         q["prompt"] = ({"ar": pl[0].strip(), "en": pl[1].strip()} if len(pl) == 2 and _ARABIC.search(pl[0]) and not _ARABIC.search(pl[1])
@@ -415,20 +504,34 @@ def generic_quiz(lines, lesson_id):
             problems.append(f"{qid}: option id repeated")
         if not q["prompt"]["ar"] or not q["prompt"]["en"]:
             problems.append(f"{qid}: the prompt is missing its Arabic or English text")
+        # A run of Arabic words in the English prompt means a metadata or Arabic segment was read into it.
+        elif re.search(r"(?:[؀-ۿ]+\s+){2}[؀-ۿ]+", q["prompt"]["en"]):
+            problems.append(f"{qid}: the English prompt holds Arabic text")
         for o in q["options"]:
             if not o["text"]["ar"]:
                 problems.append(f"{qid}: option {o['id']} has no Arabic text")
                 break
         questions.append(q)
     pass_mark = total = declared = None
-    for t in header:
-        m = re.search(r"(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*/\s*([\d٠-٩]+)|([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\s*(?:passes|للنجاح|meets|(?:proposed\s+)?mastery)", t, re.I)
+    # The pass mark may be stated before the questions or in the closing note after them (`النجاح 4 من 5`).
+    for t in header + footer:
+        m = re.search(r"(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*(?:/|من|of|out of)\s*([\d٠-٩]+)|([\d٠-٩]+)\s*/\s*([\d٠-٩]+)\s*(?:passes|للنجاح|نجاح|meets|(?:proposed\s+)?mastery)", t, re.I)
         if pass_mark is None and m:
             pass_mark = int((m.group(1) or m.group(3)).translate(DIGITS))
             total = int((m.group(2) or m.group(4)).translate(DIGITS))
         m = re.search(r"\b(\d+)\s*×\s*1\b|\b(\d+)\s+(?:single[- ]choice\s+)?questions\b", t)
         if declared is None and m:
             declared = int(m.group(1) or m.group(2))
+    # A written alternative replaces its item in an attempt: the quiz counts the main items only.
+    every = questions
+    alternatives = {}
+    for q in every:
+        if "alternativeFor" not in q:
+            continue
+        if q["alternativeFor"] not in [x["id"] for x in every]:
+            problems.append(f"{q['id']}: an alternative of {q['alternativeFor']}, which the quiz does not have")
+        alternatives[q["alternativeFor"]] = q["id"]
+    questions = [q for q in every if "alternativeFor" not in q]
     n = len(questions)
     if pass_mark is None:
         problems.append("pass mark not found in the quiz header")
@@ -438,11 +541,13 @@ def generic_quiz(lines, lesson_id):
         problems.append(f"the quiz header declares {declared} questions but {n} were read")
     if aggregate is not None and aggregate != [str(q.get("answer", "")) for q in questions]:
         problems.append("the summary key does not agree with the keys of the questions")
-    problems += _g_sorted_dups([q["id"] for q in questions], "question id appears more than once")
+    problems += _g_sorted_dups([q["id"] for q in every], "question id appears more than once")
     quiz = {"id": f"{lesson_id}-QUIZ", "lessonId": lesson_id, "questionIds": [q["id"] for q in questions], "questionCount": n}
+    if alternatives:
+        quiz["alternatives"] = dict(sorted(alternatives.items()))
     if pass_mark is not None:
         quiz["passMark"] = pass_mark
-    return quiz, questions, problems
+    return quiz, every, problems
 
 
 _G_FRONT = r"(?:وجه\s*/\s*Front|الوجه|وجه|الأمام|أمام|Front|س)\s*:"
@@ -1835,15 +1940,22 @@ def _parse_quran_compact_quiz(lines, lesson_id):
 
 def parse_quiz(lines, lesson_id):
     """The layout readers first; when they leave questions without options or a key, the generic block reader is
-    tried and used only if it reads the whole document without a problem."""
+    tried. It is used when it reads the whole document without a problem, or when it reads every question's options
+    and key and more questions than the layout reader: its problems then name the real gaps in the document."""
     layout = _parse_quiz_layouts(lines, lesson_id)
     if not layout[2]:
         return layout
-    unread = not layout[1] or any("answer" not in q or len(q.get("options") or []) < 2 for q in layout[1])
-    if not unread:
+
+    def unread(qs):
+        return any("answer" not in q or len(q.get("options") or []) < 2 for q in qs)
+    if layout[1] and not unread(layout[1]):
         return layout
     generic = generic_quiz(lines, lesson_id)
-    return generic if generic is not None and generic[1] and not generic[2] else layout
+    if generic is None or not generic[1]:
+        return layout
+    if not generic[2] or (not unread(generic[1]) and len(generic[1]) > len(layout[1])):
+        return generic
+    return layout
 
 
 def _parse_quiz_layouts(lines, lesson_id):

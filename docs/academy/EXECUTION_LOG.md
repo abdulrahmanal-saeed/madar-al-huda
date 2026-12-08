@@ -5,11 +5,12 @@ Updated after each batch. A phase is marked done only with its evidence.
 
 ## Resume point
 
-Read this section first. Batches 1–7 are merged and deployed; batch 8 committed 54 ADV lessons as drafts
-(job `job-20261208-100532-b3ce20cb`). Batch 9 (this branch) adds database concurrency (WAL, 10 s busy timeout, job leases)
-and generic exam layouts. After its merge and deploy: scan the ACADEMY-FINAL folder `12X3-eQiX4SlUnaawVG-jxSFVXH3bYnrU`
-as its own root, run `academy_drive_reclassify`, then `academy_exam_extract` and `academy_exam_import` (dry run, then
-`ownerConfirmed=true`) for ADV-FST/HAD/HAJ/SAL/USL/ETH and ACADEMY-FINAL, one MCP call at a time. Nothing is published.
+Read this section first. Batches 1–10 are merged and deployed (batches 9–10: PR #247). Batch 11 extends the generic
+lesson quiz reader. Next, one MCP call at a time: scan the ACADEMY-FINAL folder `12X3-eQiX4SlUnaawVG-jxSFVXH3bYnrU`
+as its own root, `academy_drive_reclassify`, then `academy_exam_extract` and `academy_exam_import` (dry run, then
+`ownerConfirmed=true`) for FND-FINAL and ACADEMY-FINAL (the seven ADV exams and INT-FINAL are stored); after
+batch 11 deploys, `academy_drive_extract` and import previews for the ten INT lessons (AQD-04, ETH-11…15, QUR-09…11,
+HAD-02). Nothing is published.
 
 ## Baseline from the live server (2026-12-08, before any change, read through MCP)
 
@@ -103,3 +104,39 @@ quiz layouts, flashcards declared but not written (ADV-ZAK-09..15), ADV-AQD-02 t
   Companion S?», options A «متابعة قاصرة / partial», B «تامة / complete», C «موضوع / fabricated», key A. The connector
   cannot edit the file and the importer does not rewrite exam text, so the exam stays unimported until the paper
   line is corrected in Drive (English prompt on its own line, then `A. متابعة قاصرة / partial`).
+
+### Batch 11 — one-paragraph lesson quizzes and written alternatives (2026-12-08)
+
+Read against the ten INT quiz documents named in the brief (local check only, nothing copied into the repository):
+
+- Generic quiz reader (PHP `academy-extract-generic.php`, Python `extract_docs.py`, parity cases added): the full id in
+  brackets after the short one (checked to be the same id), an `ar | en` skill closed by `•`, a topic tag after the
+  skill, options closed by full stops after the prompt's question mark (`A … . B … . C …`, letters in order only),
+  `Key Q01-B`, the key repeated for the English feedback (`المفتاح A … Key A …`, both must agree), a key with no full
+  stop kept as the subject of its sentence, evidence closing the feedback with its source (`E02, Bukhari 6014` →
+  evidence + `locator`), a production note after the evidence (`; media asset X; …` → internal `note`, `media`),
+  closing notes after the last question, the pass mark in the closing note (`النجاح 4 من 5`), and summary keys
+  `مفتاح نهائي` / `المفتاح الثابت` / `مراجعة المفاتيح`.
+- Script, not position, names the language: an option written English first (`importance … / عظم …`) and an English
+  skill word (`recall`) go to the English side. A run of Arabic words read into the English prompt is a problem.
+- `Q05-T`: a written alternative of an item that needs approved media. Stable id `<lesson>-Q05-T`; the quiz keeps five
+  items (`questionIds`) with `alternatives: {Q05: Q05-T}`. The feed serves Q05-T in Q05's slot until Q05 is marked
+  `mediaReady`; never both. An item whose media is not ready never enters an exam pool.
+- When the layout readers cannot read a quiz, the generic reading is used if it reads every question's options and key,
+  so the problems name the real gaps. Real gaps found (owner action, nothing invented): INT-AQD-04-Q04 and Q05 and
+  INT-HAD-02-Q06 have no English prompt in the source document.
+- Local readings after the change: INT-ETH-11, INT-ETH-12 (13–15 share its layout), INT-QUR-09, INT-QUR-10 and
+  INT-QUR-11 read with no problem; INT-AQD-04 and INT-HAD-02 stop only on the missing English prompts above.
+- Exam answer keys: an unlabelled paragraph after a text field (evidence, explanation, feedback, context) continues
+  that field, e.g. a quoted wording on its own line under `الدليل:`. After an answer or identity line it is still a
+  problem. This was the only thing stopping FND-FINAL's key (Q061–Q067); locally its key now reads 80 keys, no problem.
+- Exams imported as drafts through MCP in this batch (dry run, then `ownerConfirmed=true`): ADV-FST, ADV-HAD, ADV-HAJ,
+  ADV-SAL, ADV-USL, ADV-ETH (combined document, `COMBINED_DOCUMENT` noted) and ADV-QUR (25 questions, pass 20/25).
+- INT-FINAL imported as a draft (100 questions, 100 keys, pass 80/100, no problem in the extraction report).
+- ACADEMY-FINAL (its folder now holds 01–10, including both papers and the key): the key header `ID | B | ID-O01`
+  gives the display letter and the option's full stable id (kept as written); under a key with no labelled field the
+  unlabelled paragraphs are the explanation (language by script) and `راجع / Review <lesson>:` lines the feedback,
+  naming the lesson. The pass mark may be written as a total and a proposed pass in one sentence (`الدرجة 100 والنجاح
+  المقترح 80` / `Total 100; proposed pass 80`). Locally the key reads 100 keys, no problem. The documents are marked
+  «COMPLETE TEXT DRAFT — NOT FOR ADMINISTRATION» and the pass mark as proposed: stored as a draft only, the owner decides.
+

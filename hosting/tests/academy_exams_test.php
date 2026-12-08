@@ -402,6 +402,30 @@ aex($ife === [], 'dash-option form ' . json_encode($ife, JSON_UNESCAPED_UNICODE)
 aex($iff['keys']["{$I}-Q001"]['answer'] === 'b' && $iff['keys']["{$I}-Q001"]['answerIds'] === ['b' => 'O02'] && $iff['keys']["{$I}-Q001"]['incorrect'] === ['ar' => 'راجع.', 'en' => 'Review.'], 'display letter, stable id and feedback');
 aex($iff['questions'][0]['options'][0]['text'] === ['ar' => 'أول', 'en' => 'First'] && $iff['questions'][1]['lessonId'] === 'INT-PUR-02', 'Arabic letters read as display positions');
 aex(academyParseExamForm($I, $if(true), $if(false), $ik('20'))[0] === null, 'English answer text that names another option refused');
+// An unlabelled paragraph after a text field (a quoted wording under the evidence label) continues that field;
+// after the answer or an identity line it is still reported as not placed.
+[$ck, , $cp] = academyParseExamKeyLines([[$n, "{$I}-Q001"], [$n, 'Correct Answer: A'], [$n, 'الدليل: E01 — مثال.'], [$n, '«نص مقتبس تجريبي.»'],
+    [$n, "{$I}-Q002"], [$n, 'Correct Answer: B'], [$n, 'سطر بلا تسمية']], $I);
+aex($ck["{$I}-Q001"]['evidence'] === "E01 — مثال.\n«نص مقتبس تجريبي.»" && $ck["{$I}-Q001"]['answer'] === 'a', 'evidence continues onto its next paragraph');
+aex(count($cp) === 1 && str_contains($cp[0], "{$I}-Q002: line not placed"), 'a line after the answer is still reported ' . json_encode($cp, JSON_UNESCAPED_UNICODE));
+// Compact key header "ID | B | ID-O01" with unlabelled explanation paragraphs and "راجع/Review LESSON:" feedback;
+// the pass mark given as a total and a proposed pass in one sentence.
+$G = 'ACADEMY-FINAL';
+$gf = static fn(bool $ar): array => [[$n, $ar ? 'اختر إجابة. الدرجة 2 والنجاح المقترح 1. لا خصم.' : 'Choose one. Total 2; proposed pass 1. No penalty.'],
+    [$n, "{$G}-Q001"], [$n, $ar ? 'سؤال؟' : 'Question?'], [$n, $ar ? 'A. أول' : 'A. First'], [$n, $ar ? 'B. ثان' : 'B. Second'],
+    [$n, "{$G}-Q002"], [$n, $ar ? 'سؤال ثان؟' : 'Second?'], [$n, $ar ? 'A. ثالث' : 'A. Third'], [$n, $ar ? 'B. رابع' : 'B. Fourth']];
+$gk = static fn(string $extra = ''): array => array_values(array_filter([[$n, "{$G} | v0.1 | 2/2"],
+    [$n, "{$G}-Q001 | B | {$G}-Q001-O01"], [$n, 'شرح تجريبي.'], [$n, 'A sample explanation.'], [$n, 'راجع FND-AQD-01: شرح تجريبي.'], [$n, 'Review FND-AQD-01: A sample explanation.'],
+    $extra !== '' ? [$n, $extra] : null,
+    [$n, "{$G}-Q002 | A | {$G}-Q002-O01"], [$n, 'شرح ثان.'], [$n, 'A second explanation.'], [$n, 'راجع INT-PUR-02: شرح ثان.'], [$n, 'Review INT-PUR-02: A second explanation.']]));
+[$gff, $gfe] = academyParseExamForm($G, $gf(true), $gf(false), $gk());
+aex($gfe === [], 'compact key form ' . json_encode($gfe, JSON_UNESCAPED_UNICODE));
+aex([$gff['passMark'], $gff['passTotal']] === [1, 2], 'total and proposed pass read');
+$gk1 = $gff['keys']["{$G}-Q001"];
+aex($gk1['answer'] === 'b' && $gk1['answerIds'] === ['b' => "{$G}-Q001-O01"], 'display letter and full stable option id');
+aex($gk1['explanation'] === ['ar' => 'شرح تجريبي.', 'en' => 'A sample explanation.'] && $gk1['incorrect']['en'] === 'Review FND-AQD-01: A sample explanation.', 'unlabelled explanation by script, review line as feedback');
+aex($gff['questions'][1]['lessonId'] === 'INT-PUR-02', 'review line names the lesson');
+aex(academyParseExamForm($G, $gf(true), $gf(false), $gk('سطر زائد بعد المراجعة'))[0] === null, 'a paragraph after the review lines is still reported');
 // A form with an item held for review is neither served nor scored.
 $heldQ = [['id' => "{$E}-Q001", 'held' => true, 'prompt' => ['ar' => 'س', 'en' => 'Q'], 'options' => [['id' => 'a', 'text' => ['ar' => 'أ', 'en' => 'A']]]]];
 $db->prepare('INSERT INTO academy_exam_forms(exam_id, revision, content_sha256, question_count, pass_mark, pass_total, questions, keys, sources, actor, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')

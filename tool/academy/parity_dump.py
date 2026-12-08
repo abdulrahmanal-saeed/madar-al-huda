@@ -420,6 +420,49 @@ def cases():
         (N, "Q01 OBJ1 E03 — هل الأول هو الثاني؟ / Is the first the second? A لا no؛ B نعم yes؛ C أحيانًا sometimes. Key A. صواب: مختلفان / distinct. خطأ: راجع / revisit."),
         (N, "Q02 OBJ3 C06 — 60−10؟ / Model base? A 60 B 50 C 70. Key B. صواب: حسم / deduction."),
         (N, "Q03 OBJ2 understanding E01: ما العلامة؟ / Which sign? a الأولى / first; b الثانية / second; c الثالثة / third. Key a. صحيح: هي. Correct: it is. خطأ: راجع. Incorrect: review.")))
+    # One paragraph per question: full id in brackets, `ar | en` skill, options closed by full stops, the key repeated
+    # for the English feedback, the pass mark in the closing note (`النجاح 2 من 2`).
+    add("generic paragraph quiz with closing pass mark", "quiz", "INT-AQD-04", doc(
+        (N, "INT-AQD-04-QUIZ • v0.1 • سؤالان | Two questions • Option IDs remain stable."),
+        (N, "Q01 (INT-AQD-04-Q01) • O1 • معرفة | Recall • E01. ما اللون الأول؟ Which colour is first? A الأحمر / red. B الأزرق / blue. C الأخضر / green. المفتاح A. الأحمر أولًا. Key A. Red comes first."),
+        (N, "Q02 (INT-AQD-04-Q02) • O2 • فهم | Interpret • E01/E02. أي ترتيب صحيح؟ Which order is right? A من الصغير / from small. B من الكبير / from large. المفتاح B يبدأ بالأكبر. Key B starts with the largest."),
+        (N, "نقطة للصحيح، النجاح 2 من 2. One point each. Pass at two of two.")))
+    add("generic paragraph quiz keys disagree and bracket id", "quiz", "INT-AQD-04", doc(
+        (N, "pass 1/1"),
+        (N, "Q01 (INT-AQD-04-Q02) • O1 • معرفة | Recall • E01. ما الأول؟ Which first? A أ / a. B ب / b. المفتاح A. نص. Key B. Text.")))
+    # English written before Arabic in options, a topic tag after the skill, evidence and its source closing the feedback.
+    add("generic English-first options and closing evidence", "quiz", "INT-ETH-11", doc(
+        (N, "INT-ETH-11-QUIZ | 1 items | pass 1/1"),
+        (N, "Q01 | O1 | معرفة / recall | shapes"), (N, "ما الشكل المستدير؟ / Which shape is round?"),
+        (N, "A circle / دائرة"), (N, "B square / مربع"),
+        (N, "Key A. Correct: الدائرة مستديرة. / A circle is round. Incorrect: راجع الأشكال. / Review the shapes. E02, Book 12."),
+        (N, "مراجعة المفاتيح: A. / No other answers.")))
+    add("generic Key Q01-B and final key", "quiz", "INT-ETH-12", doc(
+        (N, "INT-ETH-12-QUIZ | v0.1"), (N, "نقطة واحدة، 2/2 للنجاح. / pass 2/2."),
+        (N, "Q01 O1 | معرفة / recall | terms"), (N, "ما العدد الزوجي؟ / Which number is even?"),
+        (N, "A ثلاثة / three؛ B أربعة / four؛ C خمسة / five."),
+        (N, "Key Q01-B. E03. صحيح: الأربعة زوجية. / Four is even. خطأ: راجع القسمة. / Review division."),
+        (N, "Q02 O2 | فهم / comparison | order"), (N, "أيهما أكبر؟ / Which is larger?"),
+        (N, "A عشرة / ten; B واحد / one."),
+        (N, "Key Q02-A. E01,E02. صحيح: العشرة أكبر. / Ten is larger. خطأ: قارن. / Compare."),
+        (N, "مفتاح نهائي B,A. لا أسئلة أخرى. / No other questions.")))
+    # A written alternative (`Q02-T`) of an item that needs approved media: never counted with it.
+    add("generic written alternative of a media item", "quiz", "INT-QUR-10", doc(
+        (N, "INT-QUR-10-QUIZ | v0.1"), (N, "سؤالان؛ 2/2 نجاح. Q02-T بديل نصي. / Two items, pass 2/2."),
+        (N, "Q01 | O1 | معرفة / recall"), (N, "كم ضلعًا للمثلث؟ / How many sides has a triangle?"), (N, "A 3؛ B 4؛ C 5."),
+        (N, "Key A. E01. صحيح: ثلاثة. / Three. خطأ: عدّ الأضلاع. / Count the sides."),
+        (N, "Q02 | O2 | تطبيق / listening recognition (disabled pending approval)"),
+        (N, "يستمع المتعلم إلى المقطع ثم يختار الصوت. / Listen to the clip and choose the sound."), (N, "A أ؛ B ب."),
+        (N, "Key B. E02; media asset CLIP-01; do not activate without approval. صحيح: هذه العينة. / This sample. خطأ: أعد الاستماع. / Replay."),
+        (N, "Q02-T | O2 | تطبيق بديل / written fallback"),
+        (N, "لا يتوفر تسجيل. ما الخطوة المناسبة؟ / No recording is available. What is the right step?"),
+        (N, "A التخمين / guessing؛ B سؤال المعلم / asking the teacher."),
+        (N, "Key B. E03. صحيح: اسأل. / Ask. خطأ: لا تخمن. / Do not guess."),
+        (N, "المفتاح A,B في أي نسخة. / Same keys in either version.")))
+    add("generic prompt without English", "quiz", "INT-HAD-02", doc(
+        (N, "INT-HAD-02-QUIZ | 1 × 1 | النجاح 1/1 بلا تقريب"),
+        (N, "Q01 O1 | recall | E01 | ما الأول؟ A أ / a; B ب / b. Key A. لأنه أول. First. Retry: count."),
+        (N, "التفسير بعد الإجابة. No other notes.")))
     add("generic bare key letter", "quiz", "ADV-FST-01", doc(
         (N, "Quiz 2 objective questions Q01–Q02; 1 point each; pass proposed 2/2 after approval."),
         (N, "Q01 O1 E01: ما الحالة؟ / What is the case? a إكمال / completion؛ b 31؛ c زيادة / addition. a؛ في النص."),

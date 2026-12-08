@@ -67,6 +67,9 @@ function academyParseExamFormLines(array $lines, string $examId, string $lang): 
             || preg_match('/^[^|]{2,80}\|\s*(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)\s*$/u', $text) === 1)) { $cur = null; continue; }
         if ($cur === null) {
             if (!isset($facts['pass']) && preg_match('/(?:النجاح|Pass(?:ing)?(?:\s*mark)?)\s*:?\s*([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)/u', $text, $p) === 1) $facts['pass'] = [axDigits($p[1]), axDigits($p[2])];
+            // "الدرجة 100 والنجاح المقترح 80" / "Total 100; proposed pass 80": the total and the pass mark in one line.
+            if (!isset($facts['pass']) && preg_match('/(?:الدرجة(?:\s+الكلية)?|Total(?:\s+score)?)\s*:?\s*([\d٠-٩]+)(?![\d٠-٩\/])/u', $text, $tm) === 1
+                && preg_match('/(?:النجاح(?:\s+(?:المقترح|المعتمد))?|(?:(?:proposed|suggested)\s+)?pass(?:ing)?(?:\s*mark)?)\s*:?\s*([\d٠-٩]+)(?![\d٠-٩]|\s*\/)/iu', $text, $pm) === 1) $facts['pass'] = [axDigits($pm[1]), axDigits($tm[1])];
             if (!isset($facts['count']) && preg_match('/([\d٠-٩]+)\s*(?:[\p{L}]+\s+)?(?:سؤالًا|سؤالا|سؤال|questions?)/u', $text, $c) === 1) $facts['count'] = axDigits($c[1]);
             if (preg_match('/^(?:التعليمات|Instructions)\s*:\s*(.*)$/u', $text, $i) === 1) $facts['instructions'] = $i[1];
             continue;
@@ -127,11 +130,17 @@ function academyParseExamKeyLines(array $lines, string $examId): array
     $facts = [];
     $problems = [];
     $cur = null;
+    // The text field the previous line opened: an unlabelled line after it continues it (a quoted wording under
+    // `الدليل:` on its own paragraph). Answer and identity fields never continue.
+    $last = null;
+    $continues = ['evidence', 'explanationAr', 'explanationEn', 'incorrectAr', 'incorrectEn', 'context'];
+    $labelled = [];
     foreach ($lines as [$style, $text]) {
         $text = str_replace('\\_', '_', axStrip($text));
         if ($text === '') continue;
         if (($m = axM('/^(?:#+\s*)?(' . preg_quote($examId, '/') . '-Q\d{2,3})(?:\s*\|\s*(.+))?\s*$/u', $text)) !== null) {
             $cur = $m[1];
+            $last = null;
             if (isset($keys[$cur])) $problems[] = "{$cur}: appears more than once in the answer key";
             $keys[$cur] = [];
             // "EXAM-Q001 | INT-AQD-01-Q02 | O02 | حرف العرض / Display: B": source question, stable id and display letter.
@@ -141,6 +150,10 @@ function academyParseExamKeyLines(array $lines, string $examId): array
                 if (preg_match('/(?<![A-Z-])((?:FND|INT|ADV)-[A-Z]{3}-\d{2})(-Q\d{2,3})\b/u', $head, $om) === 1) { $keys[$cur]['lessonId'] = $om[1]; $keys[$cur]['originalId'] = $om[1] . $om[2]; }
                 if (preg_match('/(?:Display|العرض)\s*:\s*([A-Ha-h])\b/u', $head, $dm) === 1) $keys[$cur]['answer'] = strtolower($dm[1]);
                 if (preg_match('/(?:^|\|)\s*(O\d{2})\s*(?:\||$)/u', $head, $sm) === 1) $keys[$cur]['answerId'] = $sm[1];
+                // "EXAM-Q001 | B | EXAM-Q001-O01": a field that is one letter is the display answer, the option's full
+                // stable id is kept as written.
+                if (!isset($keys[$cur]['answer']) && preg_match('/(?:^|\|)\s*([A-Ha-h])\s*(?:\||$)/u', $head, $bm) === 1) $keys[$cur]['answer'] = strtolower($bm[1]);
+                if (!isset($keys[$cur]['answerId']) && preg_match('/(?:^|\|)\s*(' . preg_quote($cur, '/') . '-O\d{2})\s*(?:\||$)/u', $head, $sm) === 1) $keys[$cur]['answerId'] = $sm[1];
             }
             continue;
         }
@@ -155,11 +168,14 @@ function academyParseExamKeyLines(array $lines, string $examId): array
             $k['lessonId'] = $lm[1];
             $k['originalId'] = $lm[2];
             if (isset($lm[3])) $k['typeLabel'] = $lm[3];
+            $last = null;
             unset($k);
             continue;
         }
         if (preg_match('/^(الإجابة|Answer)\s*:\s*(.+)$/u', $text, $am) === 1 && ($c = academyExamKeyComponents($am[2])) !== null) {
             $k[$am[1] === 'Answer' ? 'componentsEn' : 'componentsAr'] = $c;
+            $last = null;
+            $labelled[$cur] = true;
             unset($k);
             continue;
         }
@@ -167,6 +183,32 @@ function academyParseExamKeyLines(array $lines, string $examId): array
             $name = $fields[$f[1]];
             $k[$name] = isset($k[$name]) && in_array($name, ['evidence', 'source'], true) ? $k[$name] . '; ' . $f[2] : $f[2];
             if ($name === 'answer' && preg_match('/^[A-Ha-h]$/', axStrip($f[2])) === 1) $k['answer'] = strtolower(axStrip($f[2]));
+            $last = in_array($name, $continues, true) ? $name : null;
+            $labelled[$cur] = true;
+            unset($k);
+            continue;
+        }
+        // "راجع FND-AQD-01: …" / "Review FND-AQD-01: …": the feedback for a wrong answer, naming the lesson to review.
+        if (preg_match('/^(راجع|Review)\s+((?:FND|INT|ADV)-[A-Z]{3}-\d{2})\s*:\s*(.+)$/u', $text, $rm) === 1) {
+            $name = $rm[1] === 'Review' ? 'incorrectEn' : 'incorrectAr';
+            if (isset($k[$name])) $problems[] = "{$cur}: more than one review line in " . ($rm[1] === 'Review' ? 'English' : 'Arabic');
+            $k[$name] = $text;
+            if (isset($k['lessonId']) && $k['lessonId'] !== $rm[2]) $problems[] = "{$cur}: the review line names {$rm[2]} but the key names {$k['lessonId']}";
+            $k['lessonId'] ??= $rm[2];
+            $last = null;
+            unset($k);
+            continue;
+        }
+        if ($last !== null && isset($k[$last])) {
+            $k[$last] .= "\n" . $text;
+            unset($k);
+            continue;
+        }
+        // In a key with no labelled field, an unlabelled paragraph before the review lines is the explanation; its
+        // script names the language. A second one in the same language is still reported as not placed.
+        $script = preg_match('/\p{Arabic}/u', $text) === 1 ? 'explanationAr' : (preg_match('/\p{Latin}.*\p{Latin}/u', $text) === 1 ? 'explanationEn' : null);
+        if ($script !== null && !isset($k[$script]) && !isset($labelled[$cur]) && !isset($k['incorrectAr']) && !isset($k['incorrectEn'])) {
+            $k[$script] = $text;
             unset($k);
             continue;
         }

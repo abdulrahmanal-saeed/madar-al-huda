@@ -200,7 +200,7 @@ function academyExamPool(PDO $db, string $examId): array
     $rows = $db->query("SELECT i.id, i.level, i.track, i.published_revision FROM academy_items i WHERE i.kind = 'question' AND i.published_revision IS NOT NULL ORDER BY i.level, i.track, i.id")->fetchAll(PDO::FETCH_ASSOC);
     $pool = [];
     foreach ($rows as $row) {
-        $lesson = (string) preg_replace('/-Q\d{2}$/', '', $row['id']);
+        $lesson = (string) preg_replace('/-Q\d{2}(?:-T)?$/', '', $row['id']);
         if ((academyItem($db, 'lesson', $lesson)['published_revision'] ?? null) === null) continue;
         $body = academyRevisionBody($db, 'question', $row['id'], (int) $row['published_revision']);
         if ($body === null || !academyQuestionFitsExam($examId, $row['id'], $body, $use)) continue;
@@ -214,6 +214,8 @@ function academyQuestionFitsExam(string $examId, string $questionId, array $body
 {
     $use ??= academyIdValid('track_exam', $examId) ? 'course_exam' : 'final_exam';
     if (!in_array($use, (array) ($body['eligibleFor'] ?? []), true)) return false;
+    // An item that needs a media asset is drawn only once that media is marked ready (its written alternative may be).
+    if (isset($body['media']) && ($body['mediaReady'] ?? false) !== true) return false;
     [$examLevel, $examTrack] = academyParts($examId);
     [$level, $track] = academyParts($questionId);
     if (academyIdValid('track_exam', $examId)) return $level === $examLevel && $track === $examTrack;

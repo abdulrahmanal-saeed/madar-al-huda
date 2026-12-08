@@ -23,7 +23,7 @@ const ACADEMY_LANGUAGES = ['ar', 'en'];
 const ACADEMY_ID_PATTERNS = [
     'lesson' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}$/',
     'quiz' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-QUIZ$/',
-    'question' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-Q\d{2}$/',
+    'question' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-Q\d{2}(?:-T)?$/',
     'evidence' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-E\d{2}$/',
     'activity' => '/^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-A\d{2}$/',
     // Production review cards are -R<nn>; -F<nn> is a legacy alias accepted on input and stored as -R<nn>.

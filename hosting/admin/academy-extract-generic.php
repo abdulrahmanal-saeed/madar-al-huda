@@ -32,13 +32,29 @@ function axgBi(string $text): array
     foreach ([' / ', ' | '] as $sep) {
         if (!str_contains($text, $sep)) continue;
         [$ar, $en] = explode($sep, $text, 2);
-        if (axStrip($ar) !== '' && axStrip($en) !== '') return ['ar' => axStrip($ar), 'en' => axStrip($en)];
+        if (axStrip($ar) === '' || axStrip($en) === '') continue;
+        // Written English first (`importance of rights / عظم الحق`): the sides are named by their script.
+        if (preg_match('/[\x{0600}-\x{06FF}]/u', $ar) !== 1 && preg_match('/[\x{0600}-\x{06FF}]/u', $en) === 1 && preg_match('/[A-Za-z]/u', $en) !== 1) [$ar, $en] = [$en, $ar];
+        return ['ar' => axStrip($ar), 'en' => axStrip($en)];
     }
     if (preg_match('/^(.*?[؟?])\s+([A-Za-z“"‘\'].*)$/su', $text, $m) === 1 && preg_match('/[\x{0600}-\x{06FF}]/u', $m[1]) === 1) {
         return ['ar' => axStrip($m[1]), 'en' => axStrip($m[2])];
     }
     [$ar, $en] = axSplitMixed($text);
+    // Text with no Arabic letter at all is English (`recall`), never the Arabic side.
+    if ($en === '' && preg_match('/[\x{0600}-\x{06FF}]/u', $ar) !== 1 && preg_match('/[A-Za-z]{2}/u', $ar) === 1) return ['ar' => '', 'en' => $ar];
     return ['ar' => $ar, 'en' => $en];
+}
+
+const AXG_LABELS = '(?:التفسير\s*\/\s*Correct|عند الخطأ\s*\/\s*Incorrect|عند الخطأ|الصواب|صواب|صحيح|خطأ|Correct feedback|Incorrect feedback|Correct|Incorrect|Try again|Retry)\s*:';
+
+/** A summary key after the questions: `المفتاح A,B,C`, `مفتاح نهائي B,A,C`, `المفتاح الثابت …`, `مراجعة المفاتيح: …`. */
+const AXG_AGGREGATE = '/^(?:Full key|(?:ال)?مفتاح(?:\s+(?:نهائي|النهائي|الثابت|التجميع))?|مراجعة المفاتيح)\s*:?\s*([A-Da-d](?:\s*[,،\/]\s*[A-Da-d])+)(?![\p{L}\d])/u';
+
+/** A line holding a question's key followed by more text (its feedback): what follows it closes the question. */
+function axgKeyedLine(string $t): bool
+{
+    return preg_match('/(?:^|[\s.])(?:Key\s*[:=]?\s*(?:Q\d{2}(?:-T)?-)?|المفتاح\s*[:=]?\s*|answer_key\s*=\s*)[A-Da-d](?![\p{L}\d])\.?\s*\S/u', $t) === 1;
 }
 
 /** Labelled feedback: text before any label explains the correct answer. */
@@ -46,7 +62,7 @@ function axgFeedback(string $text): array
 {
     $text = axStrip($text);
     if ($text === '') return [];
-    $labels = '(?:التفسير\s*\/\s*Correct|عند الخطأ\s*\/\s*Incorrect|عند الخطأ|الصواب|صواب|صحيح|خطأ|Correct feedback|Incorrect feedback|Correct|Incorrect|Try again|Retry)\s*:';
+    $labels = AXG_LABELS;
     $parts = preg_split('/(' . $labels . ')/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
     $fb = [];
     $put = static function (string $kind, bool $englishOnly, string $body) use (&$fb): void {
@@ -61,7 +77,7 @@ function axgFeedback(string $text): array
         $kind = preg_match('/خطأ|Incorrect|Try again|Retry/u', $parts[$i]) === 1 ? 'incorrect' : 'correct';
         $put($kind, preg_match('/^(?:Correct|Incorrect|Try again|Retry)/u', $parts[$i]) === 1, $parts[$i + 1]);
     }
-    foreach ($fb as $k => $v) $fb[$k] = $v + ['ar' => '', 'en' => ''];
+    foreach ($fb as $k => $v) $fb[$k] = ['ar' => $v['ar'] ?? '', 'en' => $v['en'] ?? ''];
     ksort($fb);
     return $fb;
 }
@@ -70,7 +86,7 @@ function axgFeedback(string $text): array
  * fields and a skill word, separated by | • : — or a full stop. */
 function axgMeta(string $s, string $lessonId, bool $promptFollows): array
 {
-    $meta = ['objective' => null, 'evidence' => [], 'skill' => null, 'rest' => ''];
+    $meta = ['objective' => null, 'evidence' => [], 'skill' => null, 'topic' => null, 'rest' => ''];
     $sep = '(?:\s*[|•.:—–]\s*|\s+|$)';
     $s = preg_replace('/^[\s|•:—–-]+/u', '', $s) ?? $s;
     while ($s !== '') {
@@ -84,6 +100,8 @@ function axgMeta(string $s, string $lessonId, bool $promptFollows): array
             if (strtolower($m[1]) === 'skill' && $meta['skill'] === null && $m[2] !== '') $meta['skill'] = axgBi($m[2]);
         } elseif (preg_match('/^(?:single|multiple)_choice\b' . $sep . '/u', $s, $m) === 1) {
             // The question type word; every generic question is single choice.
+        } elseif ($meta['skill'] === null && preg_match('/^([^|•؟?]{1,48}?\s\|\s[^|•؟?]{1,48}?)\s*•\s*/u', $s, $m) === 1) {
+            $meta['skill'] = axgBi($m[1]);
         } elseif ($meta['skill'] === null && preg_match('/^([a-z][a-z_ -]{1,30}?)\s+(?=E\d{2}\b)/u', $s, $m) === 1) {
             $meta['skill'] = ['ar' => '', 'en' => axStrip($m[1])];
         } elseif ($meta['skill'] === null && preg_match('/^([^|•؟?]{1,48}?)\s*[|•]\s*/u', $s, $m) === 1) {
@@ -95,9 +113,13 @@ function axgMeta(string $s, string $lessonId, bool $promptFollows): array
     }
     // A short last segment with no question in it, followed by the prompt on its own line, is the skill (or the
     // English half of an Arabic skill written before it: `فهم | Understanding`).
-    if ($promptFollows && $s !== '' && preg_match('/[؟?]/u', $s) !== 1 && mb_strlen($s) <= 48) {
+    // A bilingual skill (`تطبيق / auditory recognition (…)`) may be longer than a one-word skill.
+    if ($promptFollows && $s !== '' && preg_match('/[؟?]/u', $s) !== 1
+        && (mb_strlen($s) <= 48 || ($meta['skill'] === null && mb_strlen($s) <= 96 && preg_match('/^[^\/|]*[\x{0600}-\x{06FF}][^\/|]* \/ [A-Za-z][^\x{0600}-\x{06FF}]*$/u', $s) === 1))) {
         if ($meta['skill'] === null) { $meta['skill'] = axgBi($s); $s = ''; }
         elseif ($meta['skill']['en'] === '' && preg_match('/^[A-Za-z][A-Za-z \-]*$/u', $s) === 1) { $meta['skill']['en'] = $s; $s = ''; }
+        // A tag after a complete skill (`معرفة / recall | neighborhood`) names the topic; it is not the prompt.
+        elseif ($meta['skill']['ar'] !== '' && $meta['skill']['en'] !== '' && preg_match('/^[A-Za-z][A-Za-z \-]*$/u', $s) === 1) { $meta['topic'] = $s; $s = ''; }
     }
     $meta['rest'] = preg_replace('/^[\s|•:—–-]+/u', '', $s) ?? $s;
     return $meta;
@@ -166,6 +188,21 @@ function axgOptions(string $text): ?array
             return [$opts, axStrip(substr($flat, 0, $pos))];
         }
     }
+    // `… ? A نص / text. B نص / text. C نص / text.`: after the prompt's question mark, letters in order, each
+    // option closed by a full stop. A letter inside an option's text never starts one unless it is the next letter.
+    foreach (['ABCD', 'abcd'] as $order) {
+        if (preg_match('/[?؟]\s+(?=' . $order[0] . '\s)/u', $flat, $at, PREG_OFFSET_CAPTURE) !== 1) continue;
+        $pos = $at[0][1] + strlen($at[0][0]);
+        $tail = axStrip(substr($flat, $pos));
+        $opts = [];
+        for ($i = 0; $i < 4 && $tail !== ''; $i++) {
+            $next = $i < 3 ? $order[$i + 1] : 'Z';
+            if (preg_match('/^' . $order[$i] . '\s+(.+?)(?:\.\s+(?=' . $next . '\s)|\.?\s*$)/su', $tail, $o) !== 1) break;
+            $opts[] = ['id' => $order[$i], 'text' => axgSide($o[1])];
+            $tail = axStrip(substr($tail, strlen($o[0])));
+        }
+        if (count($opts) >= 2 && $tail === '') return [$opts, axStrip(substr($flat, 0, $pos))];
+    }
     if (preg_match('/(?:^|\s)([Aa])\s+([^\s\p{L}]+)\s+([Bb])\s+([^\s\p{L}]+)(?:\s+([Cc])\s+([^\s\p{L}]+))?(?:\s+([Dd])\s+([^\s\p{L}]+))?\s*\.?\s*$/u', $flat, $m, PREG_OFFSET_CAPTURE) === 1) {
         $opts = [];
         for ($i = 1; $i + 1 < count($m); $i += 2) if (($m[$i][0] ?? '') !== '') $opts[] = ['id' => $m[$i][0], 'text' => axgSide($m[$i + 1][0])];
@@ -178,9 +215,10 @@ function axgOptions(string $text): ?array
 function axGenericQuiz(array $lines, string $lessonId): ?array
 {
     $L = axQ($lessonId);
-    $head = "/^(?:{$L}-)?Q(\\d{2})(?![0-9])(.*)$/u";
+    // `Q05-T` is the written alternative of Q05 (an item that needs approved media); it is never counted with it.
+    $head = "/^(?:{$L}-)?Q(\\d{2})(-T)?(?![0-9A-Za-z])(.*)$/u";
     $end = "/^(?:(?:{$L}-)?(?:[RIAF]\\d{2}(?![0-9])|QUIZ\\b)|FLASHCARDS\\b|Flashcards\\b|Case model\\b|completion_mode\\b|review_status\\b|Blueprint\\b|(?:Full key|المفتاح|Key)\\s*:?\\s*[A-Da-d]\\s*[,،])/u";
-    $header = [];
+    $header = $footer = [];
     $blocks = [];
     $aggregate = null;
     $cur = -1;
@@ -189,34 +227,50 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
         if ($t === '' || $style === 'TITLE') continue;
         // An option written with its question id (`<lesson>-Q01-A: …`) is the lettered option `A: …`.
         $t = preg_replace("/^(?:{$L}-)?Q\\d{2}-([A-Da-d])\\s*:/u", '$1:', $t) ?? $t;
-        if (preg_match('/^(?:Full key|المفتاح)\s*:?\s*([A-Da-d](?:\s*[,،]\s*[A-Da-d])+)/u', $t, $k) === 1) {
-            $aggregate = preg_split('/\s*[,،]\s*/u', $k[1]);
+        if (preg_match(AXG_AGGREGATE, $t, $k) === 1) {
+            $aggregate = preg_split('/\s*[,،\/]\s*/u', $k[1]);
+            if ($blocks !== []) $footer[] = $t;
             $cur = -1;
             continue;
         }
         if (preg_match($head, $t, $m) === 1) {
-            $blocks[] = ['num' => $m[1], 'head' => $m[2], 'lines' => []];
+            $blocks[] = ['num' => $m[1], 'alt' => $m[2] !== '', 'head' => $m[3], 'lines' => [], 'keyed' => false];
             $cur = count($blocks) - 1;
+            $blocks[$cur]['keyed'] = axgKeyedLine($m[3]);
             continue;
         }
-        if ($cur < 0) { if ($blocks === []) $header[] = $t; continue; }
+        if ($cur < 0) { if ($blocks === []) $header[] = $t; else $footer[] = $t; continue; }
         if (preg_match($end, $t) === 1) { $cur = -1; continue; }
+        // After a key line that carries its feedback, an unlabelled line is a closing note (scoring, policy).
+        if ($blocks[$cur]['keyed'] && preg_match('/^(?:' . AXG_LABELS . '|E\d{2}\b|Evidence\s*:)/u', $t) !== 1) {
+            $footer[] = $t;
+            $cur = -1;
+            continue;
+        }
         // A second key line after the question's own key is a closing note, not part of the question.
         $isKey = preg_match('/^(?:answer_key\s*=|Key\s*[:=]?\s*[A-Da-d]\b|المفتاح\s*[:=]?\s*[A-Da-d]\b)/u', $t) === 1;
         if ($isKey && preg_match('/(?:answer_key\s*=|\bKey\s*[:=]?\s*[A-Da-d]\b|المفتاح\s*[:=]?\s*[A-Da-d]\b)/u', implode("\n", [$blocks[$cur]['head'], ...$blocks[$cur]['lines']])) === 1) { $cur = -1; continue; }
         $blocks[$cur]['lines'][] = $t;
+        if (axgKeyedLine($t)) $blocks[$cur]['keyed'] = true;
     }
     if ($blocks === []) return null;
     $questions = $problems = [];
     foreach ($blocks as $b) {
-        $id = "{$lessonId}-Q{$b['num']}";
+        $id = "{$lessonId}-Q{$b['num']}" . ($b['alt'] ? '-T' : '');
+        // The full id repeated in brackets after the short one (`Q01 (<lesson>-Q01) • …`) must be the same id.
+        if (preg_match('/^\s*\(\s*([A-Z]{3}-[A-Z]{3}-\d{2}-Q\d{2}(?:-T)?)\s*\)/u', $b['head'], $full) === 1) {
+            if ($full[1] !== $id) $problems[] = "{$id}: the full id {$full[1]} written beside it is a different question";
+            $b['head'] = substr($b['head'], strlen($full[0]));
+        }
         $text = $b['head'] . ($b['lines'] !== [] ? "\n" . implode("\n", $b['lines']) : '');
         $q = ['id' => $id, 'type' => 'multiple_choice', 'options' => [], 'feedback' => [], 'evidence' => []];
         $key = $after = null;
-        $keyRe = '/(?:^|[\s.])(?:answer_key\s*=\s*|Answer\s+key\s*[:=]\s*|Answer\s*:\s*(?:' . $L . '-)?(?:Q\d{2}-)?|Key\s*[:=]?\s*|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![\p{L}\d])\.?/u';
+        $keyRe = '/(?:^|[\s.])(?:answer_key\s*=\s*|Answer\s+key\s*[:=]\s*|Answer\s*:\s*(?:' . $L . '-)?(?:Q\d{2}-)?|Key\s*[:=]?\s*(?:Q\d{2}(?:-T)?-)?|المفتاح\s*[:=]?\s*|الإجابة(?: الصحيحة)?\s*[:=]\s*)([A-Da-d])(?![\p{L}\d])\.?/u';
         if (preg_match($keyRe, $text, $k, PREG_OFFSET_CAPTURE) === 1) {
             $key = $k[1][0];
             $after = substr($text, $k[0][1] + strlen($k[0][0]));
+            // `المفتاح B يجمع …`: with no full stop the letter is the subject of the sentence that follows; kept.
+            if (!str_ends_with($k[0][0], '.') && preg_match('/^ +\p{L}/u', $after) === 1) $after = $key . $after;
             $text = substr($text, 0, $k[0][1]);
         }
         $read = static function (string $text) use ($lessonId): array {
@@ -248,6 +302,26 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
                 $q['evidence'] = array_values(array_unique(array_merge($q['evidence'], axgEvidence($ev[1], $lessonId))));
                 $after = str_replace($ev[0], ' ', $after);
             }
+            // `E05,E06; media asset X; do not activate …. صحيح: …`: a production note between the evidence and the
+            // feedback. Kept internal, never shown as feedback.
+            if (preg_match('/^\s*[;؛]\s*(.+?)\s*(?=' . AXG_LABELS . '|$)/su', $after, $nt) === 1) {
+                $q['note'] = axStrip($nt[1]);
+                if (preg_match('/\bmedia asset\s+([A-Za-z0-9][A-Za-z0-9_.-]*[A-Za-z0-9])/u', $nt[1], $asset) === 1) $q['media'] = $asset[1];
+                $after = substr($after, strlen($nt[0]));
+            }
+            // The key repeated for the English feedback (`المفتاح A. نص. Key A. Text.`): both must name the same option.
+            if (preg_match('/(?:^|\s)Key\s*[:=]?\s*(?:Q\d{2}(?:-T)?-)?([A-Da-d])(?![\p{L}\d])\.?\s*/u', $after, $k2, PREG_OFFSET_CAPTURE) === 1) {
+                if ($k2[1][0] !== $key) $problems[] = "{$id}: the Arabic key {$key} and the English key {$k2[1][0]} disagree";
+                $en = substr($after, $k2[0][1] + strlen($k2[0][0]));
+                if (!str_contains($k2[0][0], '.') && preg_match('/^\p{L}/u', $en) === 1 && preg_match('/^' . AXG_LABELS . '/u', $en) !== 1) $en = $k2[1][0] . ' ' . $en;
+                $after = substr($after, 0, $k2[0][1]) . ' ' . (preg_match('/^\s*' . AXG_LABELS . '/u', $en) === 1 ? $en : 'Correct: ' . $en);
+            }
+            // Evidence closing the feedback, with the source it points to (`… rule. E02, Bukhari 6014.`).
+            if (preg_match('/(?:^|(?<=[.!?؟])\s+)(E\d{2}(?:\s*[,،\/–—-]\s*E\d{2})*)(?:\s*[,،;]\s*([^.]*?))?\s*\.?\s*$/u', $after, $ev, PREG_OFFSET_CAPTURE) === 1) {
+                $q['evidence'] = array_values(array_unique(array_merge($q['evidence'], axgEvidence($ev[1][0], $lessonId))));
+                if (($ev[2][0] ?? '') !== '') $q['locator'] = axStrip($ev[2][0]);
+                $after = substr($after, 0, $ev[0][1]);
+            }
             $q['feedback'] = axgFeedback(preg_replace('/\s+/u', ' ', $after) ?? $after);
         }
         if ($opt === null) {
@@ -258,6 +332,8 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
         }
         if ($meta['objective'] !== null) $q['objective'] = $meta['objective'];
         if ($meta['skill'] !== null) $q['skill'] = $meta['skill'];
+        if ($meta['topic'] !== null) $q['topic'] = $meta['topic'];
+        if ($b['alt']) $q['alternativeFor'] = "{$lessonId}-Q{$b['num']}";
         $q['evidence'] = array_values(array_unique(array_merge($meta['evidence'], $q['evidence'])));
         $pl = explode("\n", $prompt);
         $q['prompt'] = count($pl) === 2 && preg_match('/[\x{0600}-\x{06FF}]/u', $pl[0]) === 1 && preg_match('/[\x{0600}-\x{06FF}]/u', $pl[1]) !== 1
@@ -269,12 +345,15 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
         if (count(array_unique($ids)) !== count($ids)) $problems[] = "{$id}: option id repeated";
         // An option may be Arabic only (a Quranic or hadith wording); the prompt is written in both languages.
         if ($q['prompt']['ar'] === '' || $q['prompt']['en'] === '') $problems[] = "{$id}: the prompt is missing its Arabic or English text";
+        // A run of Arabic words in the English prompt means a metadata or Arabic segment was read into it.
+        elseif (preg_match('/(?:[\x{0600}-\x{06FF}]+\s+){2}[\x{0600}-\x{06FF}]+/u', $q['prompt']['en']) === 1) $problems[] = "{$id}: the English prompt holds Arabic text";
         foreach ($q['options'] as $o) if ($o['text']['ar'] === '') { $problems[] = "{$id}: option {$o['id']} has no Arabic text"; break; }
         $questions[] = $q;
     }
     $pass = $total = $declared = null;
-    foreach ($header as $t) {
-        if ($pass === null && preg_match('/(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)|([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\s*(?:passes|للنجاح|meets|(?:proposed\s+)?mastery)/iu', $t, $m) === 1) {
+    // The pass mark may be stated before the questions or in the closing note after them (`النجاح 4 من 5`).
+    foreach ([...$header, ...$footer] as $t) {
+        if ($pass === null && preg_match('/(?:النجاح|نجاح|pass(?:es)?|threshold)\D{0,12}?([\d٠-٩]+)\s*(?:\/|من|of|out of)\s*([\d٠-٩]+)|([\d٠-٩]+)\s*\/\s*([\d٠-٩]+)\s*(?:passes|للنجاح|نجاح|meets|(?:proposed\s+)?mastery)/iu', $t, $m) === 1) {
             $pass = axDigits(($m[1] ?? '') !== '' ? $m[1] : $m[3]);
             $total = axDigits(($m[2] ?? '') !== '' ? $m[2] : $m[4]);
         }
@@ -282,6 +361,15 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
             $declared = (int) (($m[1] ?? '') !== '' ? $m[1] : $m[2]);
         }
     }
+    // A written alternative replaces its item in an attempt: the quiz counts the main items only.
+    $all = $questions;
+    $alternatives = [];
+    foreach ($all as $q) {
+        if (!isset($q['alternativeFor'])) continue;
+        if (!in_array($q['alternativeFor'], array_column($all, 'id'), true)) $problems[] = "{$q['id']}: an alternative of {$q['alternativeFor']}, which the quiz does not have";
+        $alternatives[$q['alternativeFor']] = $q['id'];
+    }
+    $questions = array_values(array_filter($all, static fn(array $q): bool => !isset($q['alternativeFor'])));
     $n = count($questions);
     if ($pass === null) $problems[] = 'pass mark not found in the quiz header';
     elseif ($total !== $n || $pass < 1 || $pass > $n) $problems[] = "the pass mark {$pass}/{$total} does not agree with the {$n} questions read";
@@ -290,10 +378,11 @@ function axGenericQuiz(array $lines, string $lessonId): ?array
         $keys = array_map(static fn(array $q): string => (string) ($q['answer'] ?? ''), $questions);
         if ($aggregate !== $keys) $problems[] = 'the summary key does not agree with the keys of the questions';
     }
-    $problems = array_merge($problems, axDuplicates(array_column($questions, 'id'), 'question id appears more than once'));
+    $problems = array_merge($problems, axDuplicates(array_column($all, 'id'), 'question id appears more than once'));
     $quiz = ['id' => "{$lessonId}-QUIZ", 'lessonId' => $lessonId, 'questionIds' => array_column($questions, 'id'), 'questionCount' => $n];
+    if ($alternatives !== []) { ksort($alternatives); $quiz['alternatives'] = $alternatives; }
     if ($pass !== null) $quiz['passMark'] = $pass;
-    return [$quiz, $questions, $problems];
+    return [$quiz, $all, $problems];
 }
 
 /** @return array{0:list<array>,1:list<string>}|null */

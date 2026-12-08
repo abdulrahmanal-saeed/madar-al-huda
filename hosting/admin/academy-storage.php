@@ -327,7 +327,7 @@ function academySave(PDO $db, string $kind, array $body, int $expected, string $
     }
     [$level, $track, $number] = academyParts($id);
     $parent = match ($kind) {
-        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QARF]\d{2})$/', '', $id),
+        'quiz', 'question', 'activity', 'flashcard' => preg_replace('/-(QUIZ|[QARF]\d{2}(?:-T)?)$/', '', $id),
         default => null,
     };
     $hash = academyHash($body);
