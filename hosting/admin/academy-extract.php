@@ -2640,8 +2640,73 @@ function axTimelineChoiceBanks(array $lines, string $lessonId): ?array
     return [$act, $unparsed, $problems];
 }
 
+/** Explicitly keyed fictional ethics cases, with the open model kept ungraded. */
+function axEthicsLetterCases(array $lines, string $lessonId): ?array
+{
+    $L = axQ($lessonId);
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (!preg_match("/^({$L}-A\\d{2})\\s*\\|\\s*(.+?)\\s*\\/\\s*(Fictional case analysis|Comparing fictional spending decisions)\\s*\\|.*$/u", $source[0] ?? '', $h)) return null;
+    $items = $keys = $feedback = $ev = $pre = $footer = $problems = $unparsed = [];
+    $current = $summary = null; $openSeen = false;
+    $pair = static function(string $t): ?array {
+        $p = array_map('axStrip', explode(' / ', $t, 2));
+        return count($p) === 2 && $p[0] !== '' && $p[1] !== '' ? ['ar' => $p[0], 'en' => $p[1]] : null;
+    };
+    foreach (array_slice($source, 1) as $t) {
+        $plain = preg_match('/^I(\d{2})\s+(?!\|)(.+)$/u', $t, $m);
+        if ($plain && str_contains($t, 'غير محسوب')) {
+            if ($current !== null || $openSeen || !$items || $summary !== null) $problems[] = 'unexpected open case';
+            $openSeen = true; $footer[] = $t; continue;
+        }
+        $labelled = !$plain && preg_match('/^(I\d{2})\s*\|\s*(.+?)\s*\|\s*(.+)$/u', $t, $m2);
+        if ($plain || $labelled) {
+            $id = $plain ? 'I' . $m[1] : $m2[1];
+            $prompt = $pair($plain ? $m[2] : $m2[3]);
+            if ($labelled) {
+                $label = $pair($m2[2]);
+                $prompt = $label && $prompt ? ['ar' => $label['ar'] . ' | ' . $prompt['ar'], 'en' => $label['en'] . ' | ' . $prompt['en']] : null;
+            }
+            if ($current !== null || isset($keys[$id]) || $openSeen || $summary !== null || $prompt === null) $problems[] = 'invalid case ' . $id;
+            $current = ['id' => $id, 'text' => $prompt ?? ['ar' => '', 'en' => ''], 'options' => []]; continue;
+        }
+        if ($current !== null && preg_match('/^([A-Z])\s+(.+)$/u', $t, $o)) {
+            $bi = $pair($o[2]);
+            if ($bi === null || in_array($o[1], array_column($current['options'], 'id'), true)) $problems[] = 'invalid case option';
+            else $current['options'][] = ['id' => $o[1], 'text' => $bi];
+            continue;
+        }
+        if ($current !== null && preg_match('/^key\s+([A-Z])\s*(?:\|\s*)?(E\d{2}(?:\/E\d{2})*)\.\s*صحيح:\s*(.+)$/u', $t, $k)) {
+            $id = $current['id'];
+            if (count($current['options']) < 2 || !in_array($k[1], array_column($current['options'], 'id'), true)) $problems[] = 'invalid case key ' . $id;
+            $body = $k[3];
+            if (preg_match('/^(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)$/u', $body, $fb)) {
+                [, $ga, $ge, $ba, $be] = $fb;
+            } elseif (preg_match('/^(.+?)؛\s*خطأ:\s*(.+?)\s+Correct:\s*(.+?)[;؛]\s*incorrect:\s*(.+)$/u', $body, $fb)) {
+                [, $ga, $ba, $ge, $be] = $fb;
+            } else {
+                $problems[] = 'invalid case feedback ' . $id; $fb = null;
+            }
+            if ($fb !== null) $feedback[$id] = ['correct' => ['ar' => axStrip($ga), 'en' => axStrip($ge)], 'incorrect' => ['ar' => axStrip($ba), 'en' => axStrip($be)]];
+            $keys[$id] = [$k[1]];
+            $ev[$id] = array_map(static fn(string $e): string => $lessonId . '-' . $e, explode('/', $k[2]));
+            $items[] = $current; $current = null; continue;
+        }
+        if (preg_match('/I01[–-](?:I)?05\s+مفاتيح(?: ثابتة)?\s+([A-Z](?:\/[A-Z])+)/u', $t, $s) && (str_starts_with($t, 'completion formative') || str_starts_with($t, 'تلميح:'))) {
+            if ($summary !== null || $current !== null) $problems[] = 'duplicate or premature case summary';
+            $summary = explode('/', $s[1]); $footer[] = $t; continue;
+        }
+        if (!$items && $current === null && !preg_match('/^I\d{2}\b/u', $t)) $pre[] = $t;
+        else { $unparsed[] = $t; $problems[] = 'unplaced case line'; }
+    }
+    if ($current !== null || !$pre || !$openSeen || count($items) !== 5 || $summary !== array_map(static fn(array $v): string => $v[0], array_values($keys))) $problems[] = 'incomplete or inconsistent case sequence';
+    $instructions = implode("\n", $pre);
+    return [['id' => $h[1], 'lessonId' => $lessonId, 'type' => 'scenario', 'title' => ['ar' => axStrip($h[2]), 'en' => $h[3]], 'instructions' => ['ar' => $instructions, 'en' => $instructions], 'items' => $items, 'key' => $keys, 'feedback' => $feedback, 'itemEvidence' => $ev, 'completion' => implode("\n", $footer), 'sourceText' => $source], $unparsed, $problems];
+}
+
 function academyParseActivity(array $lines, string $lessonId): array
 {
+    $ethicsCases = axEthicsLetterCases($lines, $lessonId);
+    if ($ethicsCases !== null) return $ethicsCases;
     $timelineBanks = axTimelineChoiceBanks($lines, $lessonId);
     if ($timelineBanks !== null) return $timelineBanks;
     $spaceSimulation = axSpaceSimulationActivity($lines, $lessonId);

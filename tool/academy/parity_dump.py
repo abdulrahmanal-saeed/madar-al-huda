@@ -367,6 +367,9 @@ def cases():
     add("compact fasting timeline", "activity", "INT-FST-03", t.compact_fasting_doc())
     add("private fasting self review", "activity", "INT-FST-09", t.fasting_private_plan_doc())
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
+    add("fictional ethics letter cases", "activity", "INT-ETH-01", t.ethics_letter_cases_doc())
+    add("labelled ethics spending choices", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True))
+    add("inconsistent ethics summary", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True, True))
     return out
 
 

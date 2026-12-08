@@ -3237,10 +3237,101 @@ def _parse_timeline_choice_banks(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_ethics_letter_cases(lines, lesson_id):
+    """Preserve the explicitly keyed fictional cases and ungraded open model."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*(.+?)\s*/\s*(Fictional case analysis|Comparing fictional spending decisions)\s*\|.*", source[0])
+    if not h:
+        return None
+    items, keys, feedback, ev, pre, footer, problems, unparsed = [], {}, {}, {}, [], [], [], []
+    current = None
+    summary = None
+    open_seen = False
+    def pair(t):
+        p = [v.strip() for v in t.split(" / ", 1)]
+        return {"ar": p[0], "en": p[1]} if len(p) == 2 and all(p) else None
+    for t in source[1:]:
+        m = re.fullmatch(r"I(\d{2})\s+(?!\|)(.+)", t)
+        if m and ("غير محسوب" in t):
+            if current is not None or open_seen or not items or summary is not None:
+                problems.append("unexpected open case")
+            open_seen = True
+            footer.append(t)
+            continue
+        if not m:
+            m2 = re.fullmatch(r"(I\d{2})\s*\|\s*(.+?)\s*\|\s*(.+)", t)
+        else:
+            m2 = None
+        if m or m2:
+            ident = "I" + m[1] if m else m2[1]
+            prompt = pair(m[2] if m else m2[3])
+            if m2:
+                label = pair(m2[2])
+                if label and prompt:
+                    prompt = {k: label[k] + " | " + prompt[k] for k in ("ar", "en")}
+                else:
+                    prompt = None
+            if current is not None or ident in keys or open_seen or summary is not None or prompt is None:
+                problems.append("invalid case " + ident)
+            current = {"id": ident, "text": prompt or {"ar": "", "en": ""}, "options": []}
+            continue
+        o = re.fullmatch(r"([A-Z])\s+(.+)", t)
+        if o and current is not None:
+            bi = pair(o[2])
+            if bi is None or any(v["id"] == o[1] for v in current["options"]):
+                problems.append("invalid case option")
+            else:
+                current["options"].append({"id": o[1], "text": bi})
+            continue
+        k = re.fullmatch(r"key\s+([A-Z])\s*(?:\|\s*)?(E\d{2}(?:/E\d{2})*)\.\s*صحيح:\s*(.+)", t)
+        if k and current is not None:
+            ident = current["id"]
+            if len(current["options"]) < 2 or k[1] not in [v["id"] for v in current["options"]]:
+                problems.append("invalid case key " + ident)
+            body = k[3]
+            fb = re.fullmatch(r"(.+?)\s+Correct:\s*(.+?)\s+خطأ:\s*(.+?)\s+Incorrect:\s*(.+)", body)
+            if fb:
+                good_ar, good_en, bad_ar, bad_en = fb.groups()
+            else:
+                fb = re.fullmatch(r"(.+?)؛\s*خطأ:\s*(.+?)\s+Correct:\s*(.+?)[;؛]\s*incorrect:\s*(.+)", body)
+                if fb:
+                    good_ar, bad_ar, good_en, bad_en = fb.groups()
+            if fb:
+                feedback[ident] = {"correct": {"ar": good_ar.strip(), "en": good_en.strip()}, "incorrect": {"ar": bad_ar.strip(), "en": bad_en.strip()}}
+            else:
+                problems.append("invalid case feedback " + ident)
+            keys[ident] = [k[1]]
+            ev[ident] = [lesson_id + "-" + e for e in k[2].split("/")]
+            items.append(current)
+            current = None
+            continue
+        s = re.search(r"I01[–-](?:I)?05\s+مفاتيح(?: ثابتة)?\s+([A-Z](?:/[A-Z])+)", t)
+        if s and (t.startswith("completion formative") or t.startswith("تلميح:")):
+            if summary is not None or current is not None:
+                problems.append("duplicate or premature case summary")
+            summary = s[1].split("/")
+            footer.append(t)
+            continue
+        if not items and current is None and not re.match(r"^I\d{2}\b", t):
+            pre.append(t)
+        else:
+            unparsed.append(t)
+            problems.append("unplaced case line")
+    if current is not None or not pre or not open_seen or len(items) != 5 or summary != [v[0] for v in keys.values()]:
+        problems.append("incomplete or inconsistent case sequence")
+    instructions = "\n".join(pre)
+    return {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3]}, "instructions": {"ar": instructions, "en": instructions}, "items": items, "key": keys, "feedback": feedback, "itemEvidence": ev, "completion": "\n".join(footer), "sourceText": source}, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    ethics_cases = _parse_ethics_letter_cases(lines, lesson_id)
+    if ethics_cases is not None:
+        return ethics_cases
     timeline_banks = _parse_timeline_choice_banks(lines, lesson_id)
     if timeline_banks is not None:
         return timeline_banks
