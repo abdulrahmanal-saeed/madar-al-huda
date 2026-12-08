@@ -6427,6 +6427,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar'**
   String get remindersSeasonsSubtitle;
+
+  /// Settings label for the home-screen widget colours.
+  ///
+  /// In en, this message translates to:
+  /// **'Home-screen widget style'**
+  String get widgetStyleTitle;
+
+  /// Widget style: the brand violet card.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get widgetStyleViolet;
+
+  /// Widget style: light or dark with the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the system'**
+  String get widgetStyleAdaptive;
+
+  /// Under the percentage of the time between two prayers that has passed.
+  ///
+  /// In en, this message translates to:
+  /// **'of the time'**
+  String get widgetOfTime;
+
+  /// Heading of the verse on the home-screen widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Verse of the day'**
+  String get widgetVerseOfDay;
+
+  /// Hint under the verse on the verse widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to open the verse in the Mushaf'**
+  String get widgetTapVerse;
+
+  /// Short label of the Mushaf shortcut on the large widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Mushaf'**
+  String get widgetShortcutMushaf;
+
+  /// Short label of the Qibla shortcut on the large widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Qibla'**
+  String get widgetShortcutQibla;
+
+  /// Short label of the adhkar shortcut on the large widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Adhkar'**
+  String get widgetShortcutAdhkar;
+
+  /// Short label of the academy shortcut on the large widget.
+  ///
+  /// In en, this message translates to:
+  /// **'Academy'**
+  String get widgetShortcutAcademy;
 }
 
 class _AppLocalizationsDelegate

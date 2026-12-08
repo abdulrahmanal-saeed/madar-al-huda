@@ -24,3 +24,24 @@ Registration per [the feature template](../seo-geo/FEATURE_TEMPLATE.md).
 - **Evidence.**
   - `apps/mobile/test/features/reminders/reminder_plan_test.dart` covers each kind's time, the skip and quiet-hour rules, the Hijri season dates, the actions, and that every verse reference resolves in the Mushaf.
   - `apps/mobile/test/app/` covers the first-run reminders step.
+
+## Home-screen widgets
+
+Registration per [the feature template](../seo-geo/FEATURE_TEMPLATE.md). This section covers the Android widgets in `MadarWidgets.kt`, which are written by `prayer_widget_sync.dart`.
+
+- **Identity and access.**
+  - The widgets are **private**: they are drawn on the device from data the app writes locally.
+  - Available in Arabic and English. Their layout direction follows the app language.
+- **Routes and languages.**
+  - The widgets have no public route.
+  - Taps open in-app routes through the deep link: prayer times, Mushaf, Qibla, adhkar, academy, and the verse of the day.
+- **Provider and rights.**
+  - Prayer times come from the on-device schedule.
+  - The verse text is read from the bundled Mushaf, using the same reference list as the verse-of-the-day reminder, which still needs editorial approval.
+  - The dates come from the civil Hijri calendar.
+- **Discovery.** None.
+- **Lifecycle.**
+  - The app writes nine days of data, from yesterday to a week ahead, so the widgets keep moving while the app stays closed.
+  - A non-waking alarm redraws the widgets and the countdown notice each minute, but only while the screen is on.
+  - Users choose the style in Settings: violet, or light and dark with the system.
+- **Evidence.** `apps/mobile/test/features/prayer/prayer_widget_test.dart` covers the day, timeline and verse data.

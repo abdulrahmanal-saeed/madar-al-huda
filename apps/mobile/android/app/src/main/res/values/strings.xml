@@ -6,6 +6,12 @@
     <string name="update_notification_title">Madar Al-Huda update</string>
     <string name="update_notification_body">Version %1$s is ready to download.</string>
     <string name="widget_next_prayer">Next prayer</string>
-    <string name="widget_description">The next prayer with a countdown</string>
+    <string name="widget_description">The next prayer with a countdown and progress</string>
     <string name="widget_open_app">Open the app to set your location</string>
+    <string name="widget_label_times">Prayer times</string>
+    <string name="widget_times_description">The five prayers with a countdown</string>
+    <string name="widget_label_large">Madar Al-Huda</string>
+    <string name="widget_large_description">The next prayer, the verse of the day and shortcuts</string>
+    <string name="widget_label_ayah">Verse of the day</string>
+    <string name="widget_ayah_description">A verse from the Quran each day</string>
 </resources>

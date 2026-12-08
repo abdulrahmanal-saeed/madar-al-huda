@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widgets that follow the system: dark colours. -->
+<resources>
+    <color name="widget_card">#1E1A2E</color>
+    <color name="widget_ink">#F3F0FA</color>
+    <color name="widget_muted">#A9A3C6</color>
+    <color name="widget_accent">#FF8F70</color>
+    <color name="widget_chip">#2A2540</color>
+    <color name="widget_cell">#262139</color>
+    <color name="widget_active">#FF7F5C</color>
+    <color name="widget_active_ink">#2A0E05</color>
+    <color name="widget_track">#2E2944</color>
+    <color name="widget_fill_start">#9F8BFF</color>
+    <color name="widget_fill_end">#FF7F5C</color>
+    <color name="widget_tag">#33FF7F5C</color>
+    <color name="widget_tag_ink">#FFC3B1</color>
+</resources>

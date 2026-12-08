@@ -14,6 +14,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../prayer/application/prayer_widget_sync.dart';
 import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
 import 'settings_account.dart';
@@ -102,6 +103,36 @@ class SettingsScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
+                          if (ref.watch(prayerWidgetProvider)
+                              is HomePrayerWidget) ...[
+                            const _Divider(),
+                            Padding(
+                              padding: const EdgeInsets.all(AppSpacing.lg),
+                              child: _SettingChoices(
+                                label: l10n.widgetStyleTitle,
+                                choices: [
+                                  for (final style in WidgetStyle.values)
+                                    ChoiceChip(
+                                      showCheckmark: false,
+                                      label: Text(switch (style) {
+                                        WidgetStyle.violet =>
+                                          l10n.widgetStyleViolet,
+                                        WidgetStyle.adaptive =>
+                                          l10n.widgetStyleAdaptive,
+                                      }),
+                                      selected:
+                                          ref.watch(widgetStyleProvider) ==
+                                          style,
+                                      onSelected: (_) => run(
+                                        () => ref
+                                            .read(widgetStyleProvider.notifier)
+                                            .select(style),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const _Divider(),
                           SwitchListTile(
                             key: reduceMotionKey,

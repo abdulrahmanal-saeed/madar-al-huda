@@ -3730,4 +3730,34 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get remindersSeasonsSubtitle =>
       'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar';
+
+  @override
+  String get widgetStyleTitle => 'Home-screen widget style';
+
+  @override
+  String get widgetStyleViolet => 'Violet';
+
+  @override
+  String get widgetStyleAdaptive => 'Follow the system';
+
+  @override
+  String get widgetOfTime => 'of the time';
+
+  @override
+  String get widgetVerseOfDay => 'Verse of the day';
+
+  @override
+  String get widgetTapVerse => 'Tap to open the verse in the Mushaf';
+
+  @override
+  String get widgetShortcutMushaf => 'Mushaf';
+
+  @override
+  String get widgetShortcutQibla => 'Qibla';
+
+  @override
+  String get widgetShortcutAdhkar => 'Adhkar';
+
+  @override
+  String get widgetShortcutAcademy => 'Academy';
 }

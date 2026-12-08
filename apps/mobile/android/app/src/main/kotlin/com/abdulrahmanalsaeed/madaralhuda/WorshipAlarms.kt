@@ -38,7 +38,6 @@ internal object WorshipAlarms {
     const val LATER = "madar.worship.later"
     const val REFRESH = "madar.worship.status.refresh"
     private const val LATER_MS = 2 * 60 * 60_000L
-    private const val REFRESH_MS = 15 * 60_000L
     private const val SHORT = "madar.worship.alarm.sound.v1"
     private const val PLAYING = "madar.worship.alarm.recording.v1"
     private const val UPCOMING = "madar.worship.prayer.status.v1"
@@ -340,7 +339,7 @@ internal object WorshipAlarms {
         val prefs = status(context)
         if (!prefs.optBoolean("enabled") || !manager(context).areNotificationsEnabled()) {
             manager(context).cancel(STATUS_ID)
-            scheduleRefresh(context, false)
+            MadarTick.schedule(context)
             return
         }
         val now = System.currentTimeMillis()
@@ -387,7 +386,7 @@ internal object WorshipAlarms {
                     setTextViewText(R.id.prayer_status_last, lastLabel)
                     setContentDescription(R.id.prayer_status_last, prefs.optString("last") + " · " + lastLabel)
                     // The progress from the last prayer to the next one,
-                    // refreshed every quarter hour while the screen is on.
+                    // redrawn each minute while the screen is on.
                     val span = (next.optLong("at") - last.optLong("at")).coerceAtLeast(1)
                     setProgressBar(R.id.prayer_status_progress, 1000,
                         ((now - last.optLong("at")) * 1000 / span).toInt().coerceIn(0, 1000), false)
@@ -406,24 +405,22 @@ internal object WorshipAlarms {
             }
         }
         manager(context).notify(STATUS_ID, b.build())
-        scheduleRefresh(context, next != null && last != null)
+        MadarTick.schedule(context)
     }
 
-    /** Called by the quarter-hour refresh: redraws the progress bar. */
+    /** Called by the minute tick: moves the progress bar on. */
     fun refreshStatus(context: Context) = updateStatus(context)
 
     /**
-     * A refresh that does not wake the phone: it runs the next time the
-     * phone is awake after a quarter hour, so the bar moves while someone
-     * looks at it and costs nothing while it sleeps.
+     * The next time the countdown notice changes, or null when it is not
+     * shown with a countdown (so the minute tick need not run for it).
      */
-    private fun scheduleRefresh(context: Context, active: Boolean) {
-        val refresh = PendingIntent.getBroadcast(context, 2,
-            Intent(context, WorshipAlarmReceiver::class.java).setAction(REFRESH),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val alarm = alarms(context)
-        alarm.cancel(refresh)
-        if (active) alarm.set(AlarmManager.RTC, System.currentTimeMillis() + REFRESH_MS, refresh)
+    fun statusChangeAt(context: Context, now: Long): Long? {
+        val prefs = status(context)
+        if (!prefs.optBoolean("enabled") || !manager(context).areNotificationsEnabled()) return null
+        val prayers = array(prefs.optJSONArray("prayers")?.toString())
+        if (prayers.none { it.optLong("at") <= now }) return null
+        return prayers.firstOrNull { it.optLong("at") > now }?.optLong("at")
     }
 
     private fun prayerLine(prayer: JSONObject) =
@@ -442,7 +439,7 @@ class WorshipAlarmReceiver : BroadcastReceiver() {
             return
         }
         if (intent.action == WorshipAlarms.REFRESH) {
-            WorshipAlarms.refreshStatus(context)
+            MadarTick.tick(context)
             return
         }
         WorshipAlarms.due(context, intent.action == "madar.worship.alarm")

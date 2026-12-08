@@ -1066,5 +1066,15 @@
   "remindersDuha": "صلاة الضحى",
   "remindersDuhaSubtitle": "في منتصف ما بين الشروق والظهر",
   "remindersSeasons": "المواسم",
-  "remindersSeasonsSubtitle": "العشر من ذي الحجة، وعرفة، والعيدان، والعشر الأواخر من رمضان، بحسب التقويم الهجري المحسوب"
+  "remindersSeasonsSubtitle": "العشر من ذي الحجة، وعرفة، والعيدان، والعشر الأواخر من رمضان، بحسب التقويم الهجري المحسوب",
+  "widgetStyleTitle": "شكل الودجت",
+  "widgetStyleViolet": "بنفسجي",
+  "widgetStyleAdaptive": "حسب النظام",
+  "widgetOfTime": "من الوقت",
+  "widgetVerseOfDay": "آية اليوم",
+  "widgetTapVerse": "اضغط لفتح الآية في المصحف",
+  "widgetShortcutMushaf": "المصحف",
+  "widgetShortcutQibla": "القبلة",
+  "widgetShortcutAdhkar": "الأذكار",
+  "widgetShortcutAcademy": "الأكاديمية"
 }

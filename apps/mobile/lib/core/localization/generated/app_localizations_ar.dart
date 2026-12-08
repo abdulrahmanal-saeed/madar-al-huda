@@ -3702,4 +3702,34 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get remindersSeasonsSubtitle =>
       'العشر من ذي الحجة، وعرفة، والعيدان، والعشر الأواخر من رمضان، بحسب التقويم الهجري المحسوب';
+
+  @override
+  String get widgetStyleTitle => 'شكل الودجت';
+
+  @override
+  String get widgetStyleViolet => 'بنفسجي';
+
+  @override
+  String get widgetStyleAdaptive => 'حسب النظام';
+
+  @override
+  String get widgetOfTime => 'من الوقت';
+
+  @override
+  String get widgetVerseOfDay => 'آية اليوم';
+
+  @override
+  String get widgetTapVerse => 'اضغط لفتح الآية في المصحف';
+
+  @override
+  String get widgetShortcutMushaf => 'المصحف';
+
+  @override
+  String get widgetShortcutQibla => 'القبلة';
+
+  @override
+  String get widgetShortcutAdhkar => 'الأذكار';
+
+  @override
+  String get widgetShortcutAcademy => 'الأكاديمية';
 }

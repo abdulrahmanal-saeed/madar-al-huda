@@ -104,9 +104,44 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
         </provider>
-        <!-- Home-screen widget: next prayer, refreshed at each prayer time. -->
+        <!-- Home-screen widgets (MadarWidgets.kt): they read what the app
+             writes and refresh themselves each minute while the screen is on. -->
+        <receiver
+            android:name=".PrayerTimesWidget"
+            android:label="@string/widget_label_times"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/prayer_times_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MadarLargeWidget"
+            android:label="@string/widget_label_large"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/madar_large_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".AyahWidget"
+            android:label="@string/widget_label_ayah"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ayah_widget_info" />
+        </receiver>
         <receiver
             android:name=".NextPrayerWidget"
+            android:label="@string/widget_next_prayer"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

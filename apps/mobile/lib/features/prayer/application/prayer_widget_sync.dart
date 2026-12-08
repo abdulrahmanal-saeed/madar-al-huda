@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
@@ -10,8 +11,12 @@ import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/storage/storage_providers.dart';
+import '../../quran/data/mushaf_edition.dart';
 import '../../reminders/application/reminder_settings_controller.dart';
+import '../../reminders/application/reminder_sync.dart';
 import '../../reminders/data/reminder_scheduler.dart';
+import '../../reminders/domain/reminder_plan.dart' show ReminderVerse;
 import '../../worship/application/worship_location.dart';
 import '../domain/iqama.dart';
 import '../domain/prayer_schedule.dart';
@@ -21,7 +26,54 @@ import 'prayer_preferences.dart';
 /// One upcoming prayer as the widget shows it.
 typedef WidgetPrayer = ({String name, String time, DateTime at});
 
-/// Writes the coming prayers for the home-screen widget. The default does
+/// The colours of the home-screen widgets: the brand violet card, or light
+/// and dark with the phone.
+enum WidgetStyle {
+  violet('violet'),
+  adaptive('adaptive');
+
+  const WidgetStyle(this.storageValue);
+
+  /// Stable value written to storage and read by the widgets.
+  final String storageValue;
+
+  static WidgetStyle fromStorage(String? value) => WidgetStyle.values
+      .firstWhere((s) => s.storageValue == value, orElse: () => violet);
+}
+
+final widgetStyleProvider = NotifierProvider<WidgetStyleSetting, WidgetStyle>(
+  WidgetStyleSetting.new,
+);
+
+class WidgetStyleSetting extends Notifier<WidgetStyle> {
+  static const key = 'widgets.style';
+
+  @override
+  WidgetStyle build() => WidgetStyle.fromStorage(
+    ref.watch(keyValueStoreProvider).getString(key),
+  );
+
+  Future<void> select(WidgetStyle style) async {
+    await ref.read(keyValueStoreProvider).setString(key, style.storageValue);
+    state = style;
+  }
+}
+
+/// What the home-screen widgets show: the coming prayers for the countdown,
+/// and [data], everything the Android widgets read (see `MadarWidgets.kt`).
+final class WidgetSnapshot {
+  const WidgetSnapshot({
+    required this.place,
+    required this.prayers,
+    this.data = const {},
+  });
+
+  final String place;
+  final List<WidgetPrayer> prayers;
+  final Map<String, Object?> data;
+}
+
+/// Writes the coming prayers for the home-screen widgets. The default does
 /// nothing, so tests and other platforms never touch the plugin; `main`
 /// installs [HomePrayerWidget] on Android.
 final prayerWidgetProvider = Provider<PrayerWidget>(
@@ -29,62 +81,137 @@ final prayerWidgetProvider = Provider<PrayerWidget>(
 );
 
 abstract interface class PrayerWidget {
-  Future<void> publish(List<WidgetPrayer> prayers, String place);
+  Future<void> publish(WidgetSnapshot snapshot);
 }
 
 final class NoPrayerWidget implements PrayerWidget {
   const NoPrayerWidget();
 
   @override
-  Future<void> publish(List<WidgetPrayer> prayers, String place) async {}
+  Future<void> publish(WidgetSnapshot snapshot) async {}
 }
 
 final class HomePrayerWidget implements PrayerWidget {
-  static const _provider =
-      'com.abdulrahmanalsaeed.madaralhuda.NextPrayerWidget';
+  static const _package = 'com.abdulrahmanalsaeed.madaralhuda';
 
-  Future<void> publishPalette(List<int> palette) async {
-    const keys = [
-      'prayer_widget_bg',
-      'prayer_widget_accent',
-      'prayer_widget_ink',
-      'prayer_widget_muted',
-    ];
-    for (final (index, key) in keys.indexed) {
-      await HomeWidget.saveWidgetData<String>(
-        key,
-        palette[index].toSigned(32).toString(),
-      );
-    }
-  }
+  /// Every widget the app offers; each reads the same data.
+  static const providers = [
+    '$_package.NextPrayerWidget',
+    '$_package.PrayerTimesWidget',
+    '$_package.MadarLargeWidget',
+    '$_package.AyahWidget',
+  ];
 
   @override
-  Future<void> publish(List<WidgetPrayer> prayers, String place) async {
+  Future<void> publish(WidgetSnapshot snapshot) async {
     await HomeWidget.saveWidgetData<String>(
-      'prayer_count',
-      '${prayers.length}',
+      'madar_widgets',
+      jsonEncode(snapshot.data),
     );
-    for (final (index, prayer) in prayers.indexed) {
-      await HomeWidget.saveWidgetData<String>(
-        'prayer_name_$index',
-        prayer.name,
-      );
-      await HomeWidget.saveWidgetData<String>(
-        'prayer_time_$index',
-        prayer.time,
-      );
-      await HomeWidget.saveWidgetData<String>(
-        'prayer_at_$index',
-        '${prayer.at.millisecondsSinceEpoch}',
-      );
+    for (final provider in providers) {
+      await HomeWidget.updateWidget(qualifiedAndroidName: provider);
     }
-    await HomeWidget.saveWidgetData<String>('prayer_place', place);
-    await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
-    // Move to the next prayer as each one starts, even with the app closed.
-    await HomeWidget.scheduleWidgetUpdates([
-      for (final prayer in prayers) prayer.at.add(const Duration(seconds: 1)),
-    ], qualifiedAndroidName: _provider);
   }
+}
+
+/// The prayers and dates of each day in [days] (local midnights, the first
+/// one yesterday), and the verse of each day, as the Android widgets read
+/// them. The timeline holds each prayer and, with [offsets], its iqama.
+Map<String, Object?> homeWidgetData({
+  required List<DateTime> days,
+  required PrayerSchedule Function(DateTime day) scheduleOn,
+  required AppLocalizations l10n,
+  required String language,
+  required String place,
+  required WidgetStyle style,
+  IqamaOffsets? offsets,
+  List<ReminderVerse> verses = const [],
+}) {
+  final time = DateFormat.jm(language);
+  final weekday = DateFormat('EEEE d MMMM', language);
+  final timeline = <Map<String, Object?>>[];
+  final dayData = <Map<String, Object?>>[];
+  for (final (index, day) in days.indexed) {
+    final schedule = scheduleOn(day.add(const Duration(hours: 12)));
+    final prayers = [
+      for (final event in schedule.today)
+        if (event.slot != PrayerSlot.sunrise) event,
+    ];
+    for (final (slot, event) in prayers.indexed) {
+      final name = prayerName(event.slot, l10n);
+      timeline.add({
+        'label': name,
+        'time': time.format(event.time),
+        'at': event.time.millisecondsSinceEpoch,
+        'day': index,
+        'slot': slot,
+      });
+      if (offsets != null) {
+        if (iqamaTime(event, offsets) case final iqama?) {
+          timeline.add({
+            'label': l10n.iqamaOf(name),
+            'time': time.format(iqama),
+            'at': iqama.millisecondsSinceEpoch,
+            'day': index,
+            'slot': slot,
+          });
+        }
+      }
+    }
+    final dayNumber = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(2026)).inDays;
+    final verse = verses.isEmpty ? null : verses[dayNumber % verses.length];
+    dayData.add({
+      'at': day.millisecondsSinceEpoch,
+      'date': [
+        weekday.format(day),
+        ?civilHijriDate(day, language),
+      ].join(' · '),
+      'prayers': [
+        for (final event in prayers)
+          {
+            'name': prayerName(event.slot, l10n),
+            'time': time.format(event.time),
+            'at': event.time.millisecondsSinceEpoch,
+          },
+      ],
+      if (verse != null)
+        'verse': {
+          'text': verse.text,
+          'source': verse.source,
+          'route': AppRoutes.verse(verse.surah, verse.ayah),
+        },
+    });
+  }
+  timeline.sort((a, b) => (a['at']! as int).compareTo(b['at']! as int));
+  return {
+    'style': style.storageValue,
+    'lang': language,
+    'place': place,
+    'days': dayData,
+    'timeline': timeline,
+    'routes': {
+      'times': AppRoutes.prayerTimes,
+      'mushaf': AppRoutes.mushaf,
+      'qibla': AppRoutes.qibla,
+      'adhkar': AppRoutes.adhkar,
+      'academy': AppRoutes.academy,
+    },
+    'labels': {
+      'next': l10n.nextPrayer,
+      'ofTime': l10n.widgetOfTime,
+      'verse': l10n.widgetVerseOfDay,
+      'tapVerse': l10n.widgetTapVerse,
+      'share': l10n.readerShare,
+      'mushaf': l10n.widgetShortcutMushaf,
+      'qibla': l10n.widgetShortcutQibla,
+      'adhkar': l10n.widgetShortcutAdhkar,
+      'academy': l10n.widgetShortcutAcademy,
+    },
+  };
 }
 
 /// The next prayers from [now]: the rest of today and all of tomorrow.
@@ -168,14 +295,11 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
     final offsets = ref.watch(iqamaOffsetsProvider);
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
-    final scheme = Theme.of(context).colorScheme;
-    final accent = scheme.primary.toARGB32();
-    final widgetPalette = [
-      scheme.surfaceContainerLow.toARGB32(),
-      accent,
-      scheme.onSurface.toARGB32(),
-      scheme.onSurfaceVariant.toARGB32(),
-    ];
+    final accent = Theme.of(context).colorScheme.primary.toARGB32();
+    final style = ref.watch(widgetStyleProvider);
+    final edition = widgetTarget is HomePrayerWidget
+        ? ref.watch(mushafEditionProvider).asData?.value
+        : null;
     final place =
         location.place?.label(language) ??
         (location.fromDevice ? l10n.deviceLocation : '');
@@ -189,39 +313,60 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
       enabled,
       language,
       place,
-      ...widgetPalette,
+      style,
+      edition != null,
+      DateTime.now().day,
     ].join('|');
     if (signature != _published) {
       _published = signature;
       _debounce?.cancel();
       _debounce = Timer(const Duration(seconds: 1), () async {
+        final now = DateTime.now();
+        final zone = prayerPlace == null
+            ? tz.UTC
+            : PrayerSchedule.zone(prayerPlace.timeZone) ?? tz.UTC;
+        final local = tz.TZDateTime.from(now, zone);
+        final days = [
+          for (var offset = -1; offset < 32; offset++)
+            tz.TZDateTime(zone, local.year, local.month, local.day + offset),
+        ];
+        PrayerSchedule scheduleOn(DateTime day) => PrayerSchedule.calculate(
+          place: prayerPlace!,
+          now: day,
+          hanafi: hanafi,
+        );
         final prayers = prayerPlace == null
             ? const <WidgetPrayer>[]
             : upcomingPrayers(
-                scheduleOn: (day) => PrayerSchedule.calculate(
-                  place: prayerPlace,
-                  now: day,
-                  hanafi: hanafi,
-                ),
-                now: DateTime.now(),
+                scheduleOn: scheduleOn,
+                now: now,
                 l10n: l10n,
                 language: language,
                 offsets: offsets,
               );
         try {
-          if (widgetTarget is HomePrayerWidget) {
-            await widgetTarget.publishPalette(widgetPalette);
-          }
-          await widgetTarget.publish(prayers, place);
-          final now = DateTime.now();
-          final zone = prayerPlace == null
-              ? tz.UTC
-              : PrayerSchedule.zone(prayerPlace.timeZone) ?? tz.UTC;
-          final local = tz.TZDateTime.from(now, zone);
-          final days = [
-            for (var offset = -1; offset < 32; offset++)
-              tz.TZDateTime(zone, local.year, local.month, local.day + offset),
-          ];
+          await widgetTarget.publish(
+            WidgetSnapshot(
+              place: place,
+              prayers: prayers,
+              data: prayerPlace == null
+                  ? const {}
+                  : homeWidgetData(
+                      // Yesterday to a week ahead, so the widgets move on
+                      // by themselves while the app stays closed.
+                      days: days.take(9).toList(),
+                      scheduleOn: scheduleOn,
+                      l10n: l10n,
+                      language: language,
+                      place: place,
+                      style: style,
+                      offsets: offsets,
+                      verses: edition == null
+                          ? const <ReminderVerse>[]
+                          : mushafVerses(edition, language, dailyVerseRefs),
+                    ),
+            ),
+          );
           final clock = DateFormat.jm(language);
           final statusPrayers = !enabled || prayerPlace == null
               ? const <PrayerEvent>[]
