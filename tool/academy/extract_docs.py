@@ -584,11 +584,66 @@ def _parse_flashcards_header_evidence(lines, lesson_id):
     return cards, problems
 
 
+def _parse_quran_inline_cards(lines, lesson_id):
+    """Read explicit short-card IDs, bilingual sides and source locators."""
+    if not re.fullmatch(r"INT-QUR-\d{2}", lesson_id):
+        return None
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source or not source[0].startswith(lesson_id + " |"):
+        return None
+    refs_pattern = r"E\d{2}(?:\s*[–-]\s*E?\d{2})?(?:\s*[,/،]\s*E\d{2}(?:\s*[–-]\s*E?\d{2})?)*"
+    labelled = re.compile(rf"^(R\d{{2}})\s+(O\d+(?:/O\d+)*):\s*(.+?)\s+ظهر:\s*(.+?)\s+({refs_pattern})\.(.*)$")
+    piped = re.compile(rf"^(R\d{{2}})\s+(O\d+(?:/O\d+)*)\s+({refs_pattern})\s*\|\s*([^|]+)\|\s*([^|]+)$")
+    if not any(labelled.fullmatch(t) or piped.fullmatch(t) for t in source[1:]):
+        return None
+    out, problems, seen = [], [], set()
+    schedule = None
+    for t in source[1:]:
+        a, b = labelled.fullmatch(t), piped.fullmatch(t)
+        if not a and not b:
+            if re.match(r"^(?:المراجعة بعد|مراجعة أيام|مراجعة\s+\d|Review days)", t) and schedule is None:
+                schedule = t
+            else:
+                problems.append("unplaced Quran card line: " + t[:80])
+            continue
+        ident = lesson_id + "-" + (a or b)[1]
+        if ident in seen or schedule is not None:
+            problems.append(ident + ": duplicate or late card")
+        seen.add(ident)
+        front, back, locator = (a[3], a[4], a[5] + "." + a[6]) if a else (b[4], b[5], b[3])
+        refs = a[5] if a else b[3]
+        def pair(s):
+            p = [v.strip() for v in s.split(" / ")]
+            return {"ar": p[0], "en": p[1]} if len(p) == 2 and all(p) else None
+        fp, bp = pair(front), pair(back)
+        if fp is None or bp is None:
+            problems.append(ident + ": ambiguous bilingual card sides")
+            continue
+        evidence = []
+        for first, last in re.findall(r"E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?", refs):
+            lo, hi = int(first), int(last or first)
+            if lo > hi:
+                problems.append(ident + ": reversed evidence range")
+            evidence.extend(f"{lesson_id}-E{n:02d}" for n in range(lo, hi + 1))
+        if not evidence:
+            problems.append(ident + ": missing evidence")
+        out.append({"id": ident, "objective": (a or b)[2], "front": fp, "back": bp,
+                    "locator": locator.strip(), "evidence": list(dict.fromkeys(evidence)), "sourceText": [t]})
+    if schedule is None:
+        problems.append("missing Quran card review schedule")
+    else:
+        for card in out:
+            card["sourceText"].append(schedule)
+    return out, problems
+
+
 def parse_flashcards(lines, lesson_id):
     """([flashcard bodies], [problems]). Every card id the document declares must come out as a card:
     a missing one, or a document with no card at all, is a problem (never a silent success)."""
     L = re.escape(lesson_id)
-    labelled = _parse_flashcards_header_evidence(lines, lesson_id)
+    labelled = _parse_quran_inline_cards(lines, lesson_id)
+    if labelled is None:
+        labelled = _parse_flashcards_header_evidence(lines, lesson_id)
     if labelled is None:
         labelled = _parse_flashcards_one_paragraph(lines, lesson_id)
     if labelled is None:
