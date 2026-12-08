@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widgets that follow the system: light colours. -->
+<resources>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_ink">#1B1530</color>
+    <color name="widget_muted">#5F5980</color>
+    <color name="widget_accent">#C43F23</color>
+    <color name="widget_chip">#EEEAF8</color>
+    <color name="widget_cell">#F5F2FC</color>
+    <color name="widget_active">#C43F23</color>
+    <color name="widget_active_ink">#FFFFFF</color>
+    <color name="widget_track">#E7E1F6</color>
+    <color name="widget_fill_start">#8E78F0</color>
+    <color name="widget_fill_end">#C43F23</color>
+    <color name="widget_tag">#F7D8CF</color>
+    <color name="widget_tag_ink">#7A2A17</color>
+    <color name="widget_violet_start">#4A35B5</color>
+    <color name="widget_violet_end">#2C2273</color>
+    <color name="widget_violet_ink">#FFFFFF</color>
+    <color name="widget_violet_muted">#CFC8F2</color>
+    <color name="widget_violet_accent">#FFB39E</color>
+    <color name="widget_violet_chip">#24FFFFFF</color>
+    <color name="widget_violet_cell">#14FFFFFF</color>
+    <color name="widget_violet_active">#FF7F5C</color>
+    <color name="widget_violet_active_ink">#2A0E05</color>
+    <color name="widget_violet_track">#2EFFFFFF</color>
+    <color name="widget_violet_fill_start">#B9A8FF</color>
+    <color name="widget_violet_fill_end">#FF7F5C</color>
+    <color name="widget_violet_tag">#38FF7F5C</color>
+    <color name="widget_violet_tag_ink">#FFD2C4</color>
+</resources>

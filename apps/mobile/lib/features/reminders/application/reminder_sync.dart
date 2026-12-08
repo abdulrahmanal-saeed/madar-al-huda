@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,8 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/routing/app_routes.dart';
+import '../../academy/data/academy_data.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/data/hadith_app_data.dart';
 import '../../hadith/data/hadith_repository.dart';
@@ -24,6 +27,8 @@ import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart' as prayer_card;
 import '../../quran/data/mushaf_edition.dart';
 import '../../worship/application/worship_location.dart';
+import '../../worship/data/daily_reading_plan.dart';
+import '../../worship/data/khatma.dart';
 import '../data/reminder_scheduler.dart';
 import '../domain/reminder_plan.dart';
 import 'reminder_settings_controller.dart';
@@ -124,6 +129,30 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     }
   }
 
+  /// Cards due for review on each of the next [days] days: hadiths being
+  /// memorized and Academy flashcards. Cards stay due until reviewed, so a
+  /// day counts every card due on it or before.
+  Future<({List<int> counts, bool academy})> _reviewsDue(int days) async {
+    final today = DateTime.now();
+    final counts = List.filled(days, 0);
+    var academy = false;
+    try {
+      final hadith = await ref.read(hadithProgressStoreProvider.future);
+      final cards = await ref.read(academyUserStoreProvider.future);
+      for (var day = 0; day < days; day++) {
+        final at = DateTime(today.year, today.month, today.day + day, 12);
+        final hadiths = (await hadith?.dueForReview(at))?.length ?? 0;
+        final academyCards =
+            (await cards?.dueCards(at, limit: 99))?.length ?? 0;
+        if (academyCards > 0 && day == 0) academy = true;
+        counts[day] = hadiths + academyCards;
+      }
+    } on Object {
+      // Without the stores there is nothing to remind of.
+    }
+    return (counts: counts, academy: academy);
+  }
+
   @override
   void dispose() {
     _debounce?.cancel();
@@ -142,7 +171,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         settings.dailyDua ||
             settings.duaEveryHours > 0 ||
             settings.adhan ||
-            settings.beforePrayer
+            settings.beforePrayer ||
+            settings.ayahOfDay
         ? ref.watch(mushafEditionProvider).asData?.value
         : null;
     final verseRefs = ref.watch(appSettingsProvider).prayerVerses;
@@ -161,6 +191,17 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         ? ref.watch(hadithDayCandidatesProvider).asData?.value ??
               const <String>[]
         : const <String>[];
+    final readingPlan = settings.wird
+        ? ref.watch(dailyReadingPlanProvider)
+        : null;
+    final khatma = settings.wird ? ref.watch(khatmaGoalProvider) : null;
+    final readingLog = settings.wird || settings.streak
+        ? ref.watch(readingLogProvider)
+        : const <String, int>{};
+    final reviewVersion = settings.review
+        ? '${ref.watch(hadithProgressVersionProvider)}.'
+              '${ref.watch(academyProgressVersionProvider)}'
+        : '';
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final signature = [
@@ -178,6 +219,12 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
       '$sounds',
       hadithIds.length,
       hadithIds.join(',').hashCode,
+      readingPlan,
+      khatma?.days,
+      khatma?.start,
+      readingLog.pagesOn(DateTime.now()),
+      readingLog.streak(DateTime.now()),
+      reviewVersion,
     ].join('|');
     if (signature != _planned) {
       _planned = signature;
@@ -196,6 +243,11 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         if (!mounted || signature != _planned) return;
         final hadithTitles = await _hadithTitles(hadithIds, language);
         if (!mounted || signature != _planned) return;
+        final reviews = settings.review
+            ? await _reviewsDue(7)
+            : (counts: const <int>[], academy: false);
+        if (!mounted || signature != _planned) return;
+        final today = DateTime.now();
         final reminders = planReminders(
           settings: settings,
           scheduleOn: place == null
@@ -223,6 +275,19 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
           hadithIds: hadithIds,
           hadithTitles: hadithTitles,
           duaSounds: sounds,
+          progress: reminderProgress(
+            plan: readingPlan,
+            khatma: khatma,
+            log: readingLog,
+            now: today,
+            reviewsDue: reviews.counts,
+            reviewRoute: reviews.academy
+                ? AppRoutes.academyReview
+                : AppRoutes.hadith,
+          ),
+          dailyVerses: edition == null || !settings.ayahOfDay
+              ? const []
+              : mushafVerses(edition, language, dailyVerseRefs),
           prayerVerses: edition == null
               ? const []
               : prayerVerses(
@@ -274,6 +339,106 @@ bool reminderPlanIsStale({
     now.year != plannedAt.year ||
     now.month != plannedAt.month ||
     now.day != plannedAt.day;
+
+/// The reading and review state the planner needs, from the app's stores.
+ReminderProgress reminderProgress({
+  required DailyReadingPlan? plan,
+  required KhatmaGoal? khatma,
+  required Map<String, int> log,
+  required DateTime now,
+  required List<int> reviewsDue,
+  required String reviewRoute,
+}) {
+  const total = DailyReadingPlanController.totalPages;
+  final readToday = log.pagesOn(now);
+  var wirdToday = 0;
+  var wirdDaily = 0;
+  if (plan != null && plan.pagesRead < total) {
+    if (khatma != null) {
+      final target = khatma.todayTarget(
+        pagesRead: plan.pagesRead,
+        readToday: readToday,
+        now: now,
+      );
+      wirdToday = math.max(0, target - readToday);
+      final left = total - plan.pagesRead - wirdToday;
+      final days = khatma.daysLeft(now) - 1;
+      wirdDaily = left <= 0 ? 0 : (days <= 0 ? left : (left / days).ceil());
+    } else {
+      wirdToday = math.max(0, plan.pagesPerSession - readToday);
+      wirdDaily = plan.pagesPerSession;
+    }
+  }
+  return (
+    wirdToday: wirdToday,
+    wirdDaily: wirdDaily,
+    readToday: readToday,
+    streak: log.streak(now),
+    reviewsDue: reviewsDue,
+    reviewRoute: reviewRoute,
+  );
+}
+
+/// Verses for the morning «verse of the day»: short, well-known verses read
+/// from the bundled Mushaf. (surah, ayah).
+const dailyVerseRefs = [
+  (15, 9),
+  (2, 152),
+  (2, 186),
+  (13, 28),
+  (94, 5),
+  (94, 6),
+  (65, 3),
+  (39, 53),
+  (40, 60),
+  (3, 139),
+  (2, 286),
+  (9, 51),
+  (29, 69),
+  (20, 114),
+  (14, 7),
+  (3, 8),
+  (25, 74),
+  (3, 173),
+  (16, 97),
+  (50, 16),
+  (33, 41),
+  (21, 87),
+  (12, 87),
+  (93, 5),
+  (42, 19),
+  (11, 88),
+  (28, 24),
+];
+
+/// The text of each verse in [refs] from [edition], with its source and
+/// place; refs the text cannot show are skipped.
+List<ReminderVerse> mushafVerses(
+  MushafEdition edition,
+  String language,
+  List<(int, int)> refs,
+) {
+  final number = decimalFormat(language).format;
+  final basmala = edition.surahs.first.verses.first;
+  return [
+    for (final (surah, ayah) in refs)
+      if (surah >= 1 &&
+          surah <= edition.surahs.length &&
+          ayah >= 1 &&
+          ayah <= edition.surahs[surah - 1].verses.length)
+        (
+          text: switch (edition.surahs[surah - 1].verses[ayah - 1]) {
+            final verse when verse.startsWith('$basmala ') => verse.substring(
+              basmala.length + 1,
+            ),
+            final verse => verse,
+          },
+          source: '${edition.surahs[surah - 1].name(language)} ${number(ayah)}',
+          surah: surah,
+          ayah: ayah,
+        ),
+  ];
+}
 
 /// Verses on prayer shown in prayer notifications: (surah, first, last).
 const prayerVerseRefs = [
@@ -472,4 +637,61 @@ class L10nReminderTexts implements ReminderTexts {
   };
   @override
   String get fastingBody => l10n.reminderFastBody;
+  @override
+  String get prayerTimesAction => l10n.reminderActionPrayerTimes;
+  @override
+  String get openMushafAction => l10n.reminderActionOpenMushaf;
+  @override
+  String get laterAction => l10n.reminderActionLater;
+  @override
+  String get continueReadingAction => l10n.reminderActionContinueReading;
+  @override
+  String get startReviewAction => l10n.reminderActionStartReview;
+  @override
+  String get wirdTitle => l10n.reminderWirdTitle;
+  @override
+  String wirdBody(int pages) => l10n.reminderWirdBody(_number(pages));
+  @override
+  String get reviewTitle => l10n.reminderReviewTitle;
+  @override
+  String reviewBody(int cards) => l10n.reminderReviewBody(_number(cards));
+  @override
+  String streakTitle(int days) => l10n.reminderStreakTitle(_number(days));
+  @override
+  String get streakBody => l10n.reminderStreakBody;
+  @override
+  String get ayahTitle => l10n.reminderAyahTitle;
+  @override
+  String get jumuahTitle => l10n.reminderJumuahTitle;
+  @override
+  String get jumuahBody => l10n.reminderJumuahBody;
+  @override
+  String get fridayHourTitle => l10n.reminderFridayHourTitle;
+  @override
+  String get fridayHourBody => l10n.reminderFridayHourBody;
+  @override
+  String get qiyamTitle => l10n.reminderQiyamTitle;
+  @override
+  String get qiyamBody => l10n.reminderQiyamBody;
+  @override
+  String get duhaTitle => l10n.reminderDuhaTitle;
+  @override
+  String get duhaBody => l10n.reminderDuhaBody;
+  @override
+  String seasonTitle(SeasonDay day) => switch (day) {
+    SeasonDay.dhulHijjah => l10n.reminderSeasonDhulHijjahTitle,
+    SeasonDay.arafah => l10n.reminderSeasonArafahTitle,
+    SeasonDay.eidFitr => l10n.reminderSeasonEidFitrTitle,
+    SeasonDay.eidAdha => l10n.reminderSeasonEidAdhaTitle,
+    SeasonDay.lastTenNight => l10n.reminderSeasonLastTenTitle,
+    SeasonDay.ramadanSoon => l10n.reminderSeasonRamadanTitle,
+  };
+  @override
+  String seasonBody(SeasonDay day) => switch (day) {
+    SeasonDay.dhulHijjah => l10n.reminderSeasonDhulHijjahBody,
+    SeasonDay.arafah => l10n.reminderSeasonArafahBody,
+    SeasonDay.eidFitr || SeasonDay.eidAdha => l10n.reminderSeasonEidBody,
+    SeasonDay.lastTenNight => l10n.reminderSeasonLastTenBody,
+    SeasonDay.ramadanSoon => l10n.reminderSeasonRamadanBody,
+  };
 }

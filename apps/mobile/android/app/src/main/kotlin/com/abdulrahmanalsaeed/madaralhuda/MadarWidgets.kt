@@ -1,0 +1,430 @@
+package com.abdulrahmanalsaeed.madaralhuda
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetPlugin
+import es.antonborri.home_widget.HomeWidgetProvider
+import org.json.JSONObject
+import java.text.NumberFormat
+import java.util.Locale
+
+/**
+ * What the app writes for the home-screen widgets (`homeWidgetData` in
+ * prayer_widget_sync.dart), read at [now]: the coming prayer, the last
+ * one, the day to show and the verse of the day.
+ */
+internal class WidgetModel(private val json: JSONObject, val now: Long) {
+    val violet = json.optString("style", "violet") == "violet"
+    val arabic = json.optString("lang", "ar") == "ar"
+    val place: String = json.optString("place")
+    private val days = json.optJSONArray("days").objects()
+    private val timeline = json.optJSONArray("timeline").objects()
+    val next = timeline.firstOrNull { it.optLong("at") > now }
+    val last = timeline.lastOrNull { it.optLong("at") <= now }
+    val today = days.lastOrNull { it.optLong("at") <= now }
+
+    /** The day of the coming prayer: after Isha, tomorrow's prayers. */
+    val prayerDay = next?.let { days.getOrNull(it.optInt("day")) }
+    val prayers = prayerDay?.optJSONArray("prayers").objects()
+    val highlight = next?.optInt("slot") ?: -1
+    val verse: JSONObject? = today?.optJSONObject("verse")
+
+    /** Time passed from the last prayer to the next, out of 1000. */
+    val progress: Int = if (next == null || last == null) 0 else {
+        val span = (next.optLong("at") - last.optLong("at")).coerceAtLeast(1)
+        ((now - last.optLong("at")) * 1000 / span).toInt().coerceIn(0, 1000)
+    }
+
+    fun label(key: String): String = json.optJSONObject("labels")?.optString(key).orEmpty()
+    fun route(key: String): String = json.optJSONObject("routes")?.optString(key).orEmpty()
+
+    fun percent(): String = NumberFormat.getPercentInstance(Locale.forLanguageTag(if (arabic) "ar" else "en"))
+        .format(progress / 1000.0)
+
+    private companion object {
+        fun org.json.JSONArray?.objects(): List<JSONObject> =
+            if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
+    }
+}
+
+/**
+ * Colours for one widget. The layouts use the system-following colours
+ * (light and dark resources), so a phone switching to dark mode recolours
+ * them at once; the violet style is painted over them here.
+ */
+internal class WidgetSkin(private val context: Context, private val violet: Boolean) {
+    private fun color(id: Int) = context.getColor(id)
+
+    fun ink(views: RemoteViews, vararg ids: Int) = paint(views, R.color.widget_violet_ink, ids)
+    fun muted(views: RemoteViews, vararg ids: Int) = paint(views, R.color.widget_violet_muted, ids)
+    fun accent(views: RemoteViews, vararg ids: Int) = paint(views, R.color.widget_violet_accent, ids)
+
+    private fun paint(views: RemoteViews, violetColor: Int, ids: IntArray) {
+        if (violet) ids.forEach { views.setTextColor(it, color(violetColor)) }
+    }
+
+    fun background(views: RemoteViews, id: Int, violetRes: Int) {
+        if (violet) views.setInt(id, "setBackgroundResource", violetRes)
+    }
+
+    fun icon(views: RemoteViews, id: Int, muted: Boolean = false) {
+        if (violet) {
+            views.setInt(id, "setColorFilter",
+                color(if (muted) R.color.widget_violet_muted else R.color.widget_violet_ink))
+        }
+    }
+
+    /** Shows the bar drawn for this style and sets both to [value]. */
+    fun bar(views: RemoteViews, plain: Int, violetBar: Int, value: Int) {
+        views.setViewVisibility(plain, if (violet) View.GONE else View.VISIBLE)
+        views.setViewVisibility(violetBar, if (violet) View.VISIBLE else View.GONE)
+        views.setProgressBar(plain, 1000, value, false)
+        views.setProgressBar(violetBar, 1000, value, false)
+    }
+
+    /** Text on the coming prayer's cell, light or dark with the phone. */
+    fun activeText(views: RemoteViews, vararg ids: Int) {
+        val light = color(R.color.widget_violet_active_ink).takeIf { violet } ?: 0xFFFFFFFF.toInt()
+        val dark = color(R.color.widget_violet_active_ink)
+        ids.forEach { id ->
+            if (Build.VERSION.SDK_INT >= 31) {
+                views.setColorInt(id, "setTextColor", light, dark)
+            } else {
+                val night = context.resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                views.setTextColor(id, if (night) dark else light)
+            }
+        }
+    }
+}
+
+/** Shared drawing and the list of the app's widgets. */
+object MadarWidgets {
+    const val KEY = "madar_widgets"
+
+    private val providers = listOf(
+        NextPrayerWidget::class.java,
+        PrayerTimesWidget::class.java,
+        MadarLargeWidget::class.java,
+        AyahWidget::class.java,
+    )
+
+    internal fun model(data: SharedPreferences, now: Long = System.currentTimeMillis()): WidgetModel? =
+        data.getString(KEY, null)?.let { raw ->
+            runCatching { WidgetModel(JSONObject(raw), now) }.getOrNull()
+        }
+
+    private fun ids(context: Context, provider: Class<*>): IntArray =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, provider))
+
+    /** Whether any of the app's widgets is on a home screen. */
+    fun placed(context: Context) = providers.any { ids(context, it).isNotEmpty() }
+
+    /** The next time a widget's prayer changes, if one is placed. */
+    fun changeAt(context: Context, now: Long): Long? =
+        if (!placed(context)) null
+        else model(HomeWidgetPlugin.getData(context), now)?.next?.optLong("at")
+
+    /** Redraws every placed widget, as the minute tick does. */
+    fun updateAll(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val data = HomeWidgetPlugin.getData(context)
+        for (provider in providers) {
+            val ids = ids(context, provider)
+            if (ids.isEmpty()) continue
+            val widget = provider.getDeclaredConstructor().newInstance() as MadarWidget
+            widget.draw(context, manager, ids, data)
+        }
+    }
+
+    internal fun open(context: Context, route: String): PendingIntent =
+        WorshipAlarms.open(context, route.ifBlank { "/home" }, 5700)
+}
+
+/**
+ * Redraws the countdown notice and the widgets each minute while the screen
+ * is on. The alarm does not wake the phone: when it falls due with the
+ * screen off it waits, so a sleeping phone pays nothing for it.
+ */
+object MadarTick {
+    fun schedule(context: Context) {
+        val now = System.currentTimeMillis()
+        val changes = listOfNotNull(
+            WorshipAlarms.statusChangeAt(context, now),
+            MadarWidgets.changeAt(context, now),
+        )
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val tick = PendingIntent.getBroadcast(context, 2,
+            Intent(context, WorshipAlarmReceiver::class.java).setAction(WorshipAlarms.REFRESH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        alarms.cancel(tick)
+        if (changes.isEmpty()) return
+        // The next whole minute, or a prayer starting before it.
+        val at = minOf((now / 60_000 + 1) * 60_000, changes.min() + 500)
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            alarms.setExact(AlarmManager.RTC, at, tick)
+        } else {
+            alarms.set(AlarmManager.RTC, at, tick)
+        }
+    }
+
+    fun tick(context: Context) {
+        if (context.getSystemService(PowerManager::class.java).isInteractive) {
+            WorshipAlarms.refreshStatus(context)
+            MadarWidgets.updateAll(context)
+        }
+        schedule(context)
+    }
+}
+
+/** A home-screen widget drawn from [WidgetModel]. */
+abstract class MadarWidget : HomeWidgetProvider() {
+    protected abstract val layout: Int
+
+    internal abstract fun fill(
+        context: Context,
+        views: RemoteViews,
+        model: WidgetModel?,
+        skin: WidgetSkin,
+        options: Bundle,
+    )
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences,
+    ) {
+        draw(context, appWidgetManager, appWidgetIds, widgetData)
+        MadarTick.schedule(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        draw(context, appWidgetManager, intArrayOf(appWidgetId), HomeWidgetPlugin.getData(context))
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        MadarTick.schedule(context)
+    }
+
+    internal fun draw(
+        context: Context,
+        manager: AppWidgetManager,
+        ids: IntArray,
+        data: SharedPreferences,
+    ) {
+        val model = MadarWidgets.model(data)
+        val skin = WidgetSkin(context, model?.violet ?: true)
+        for (id in ids) {
+            val views = RemoteViews(context.packageName, layout)
+            views.setInt(R.id.w_root, "setLayoutDirection",
+                if (model?.arabic != false) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR)
+            skin.background(views, R.id.w_root, R.drawable.widget_bg_violet)
+            fill(context, views, model, skin, manager.getAppWidgetOptions(id))
+            manager.updateAppWidget(id, views)
+        }
+    }
+
+    internal fun logo(views: RemoteViews, skin: WidgetSkin, model: WidgetModel?) {
+        skin.background(views, R.id.w_logo_chip, R.drawable.widget_chip_violet)
+        if (model?.violet != false) views.setImageViewResource(R.id.w_logo, R.drawable.widget_logo_on_dark)
+    }
+
+    /** Counts down to [at] without waking the app. */
+    protected fun countdown(views: RemoteViews, id: Int, at: Long, now: Long) {
+        views.setChronometer(id, SystemClock.elapsedRealtime() + (at - now), null, true)
+        views.setChronometerCountDown(id, true)
+        views.setViewVisibility(id, View.VISIBLE)
+    }
+
+    protected fun line(vararg parts: String) = parts.filter { it.isNotBlank() }.joinToString(" · ")
+
+    /** The five prayers of the coming prayer's day, the coming one lit. */
+    internal fun grid(context: Context, views: RemoteViews, model: WidgetModel, skin: WidgetSkin) {
+        val cells = intArrayOf(R.id.w_cell0, R.id.w_cell1, R.id.w_cell2, R.id.w_cell3, R.id.w_cell4)
+        val names = intArrayOf(R.id.w_name0, R.id.w_name1, R.id.w_name2, R.id.w_name3, R.id.w_name4)
+        val times = intArrayOf(R.id.w_time0, R.id.w_time1, R.id.w_time2, R.id.w_time3, R.id.w_time4)
+        for (i in cells.indices) {
+            val prayer = model.prayers.getOrNull(i)
+            views.setTextViewText(names[i], prayer?.optString("name").orEmpty())
+            views.setTextViewText(times[i], prayer?.optString("time").orEmpty())
+            if (i == model.highlight) {
+                views.setInt(cells[i], "setBackgroundResource",
+                    if (model.violet) R.drawable.widget_active_violet else R.drawable.widget_active)
+                skin.activeText(views, names[i], times[i])
+            } else {
+                skin.background(views, cells[i], R.drawable.widget_cell_violet)
+                skin.muted(views, names[i])
+                skin.ink(views, times[i])
+            }
+        }
+        views.setOnClickPendingIntent(R.id.w_grid, MadarWidgets.open(context, model.route("times")))
+    }
+}
+
+/** 4×1: the coming prayer, its countdown and the time passed since the last. */
+class NextPrayerWidget : MadarWidget() {
+    override val layout = R.layout.next_prayer_widget
+
+    override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
+        logo(views, skin, model)
+        skin.muted(views, R.id.w_meta, R.id.w_last, R.id.w_next)
+        skin.ink(views, R.id.w_countdown)
+        val next = model?.next
+        views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, model?.route("times").orEmpty()))
+        if (model == null || next == null) {
+            views.setTextViewText(R.id.w_meta, context.getString(R.string.widget_open_app))
+            views.setViewVisibility(R.id.w_countdown, View.GONE)
+            views.setViewVisibility(R.id.w_progress_column, View.GONE)
+            return
+        }
+        views.setTextViewText(R.id.w_meta, line(next.optString("label"), next.optString("time"), model.place))
+        countdown(views, R.id.w_countdown, next.optLong("at"), model.now)
+        // Narrow placements keep the countdown and drop the bar.
+        val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250) >= 220
+        views.setViewVisibility(R.id.w_progress_column, if (wide && model.last != null) View.VISIBLE else View.GONE)
+        skin.bar(views, R.id.w_progress, R.id.w_progress_violet, model.progress)
+        val last = model.last
+        views.setTextViewText(R.id.w_last, if (last == null) "" else "${last.optString("label")} ${last.optString("time")}")
+        views.setTextViewText(R.id.w_next, "${next.optString("label")} ${next.optString("time")}")
+    }
+}
+
+/** 4×2: the date, the coming prayer's countdown and the day's five prayers. */
+class PrayerTimesWidget : MadarWidget() {
+    override val layout = R.layout.prayer_times_widget
+
+    override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
+        logo(views, skin, model)
+        skin.muted(views, R.id.w_date, R.id.w_place)
+        skin.ink(views, R.id.w_prayer)
+        skin.accent(views, R.id.w_countdown)
+        views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, model?.route("times").orEmpty()))
+        val next = model?.next
+        if (model == null || next == null) {
+            views.setTextViewText(R.id.w_prayer, context.getString(R.string.widget_open_app))
+            views.setViewVisibility(R.id.w_countdown, View.GONE)
+            views.setViewVisibility(R.id.w_grid, View.GONE)
+            return
+        }
+        views.setTextViewText(R.id.w_date, model.today?.optString("date").orEmpty())
+        views.setTextViewText(R.id.w_prayer, next.optString("label"))
+        countdown(views, R.id.w_countdown, next.optLong("at"), model.now)
+        skin.bar(views, R.id.w_progress, R.id.w_progress_violet, model.progress)
+        grid(context, views, model, skin)
+        views.setTextViewText(R.id.w_place, model.place)
+    }
+}
+
+/** 4×4: place, coming prayer with a ring, the five prayers, the verse and shortcuts. */
+class MadarLargeWidget : MadarWidget() {
+    override val layout = R.layout.madar_large_widget
+
+    override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
+        logo(views, skin, model)
+        skin.muted(views, R.id.w_date, R.id.w_next_meta, R.id.w_of_time, R.id.w_verse_title,
+            R.id.w_short_label_mushaf, R.id.w_short_label_qibla, R.id.w_short_label_adhkar, R.id.w_short_label_academy)
+        skin.ink(views, R.id.w_place, R.id.w_prayer, R.id.w_percent, R.id.w_verse)
+        skin.accent(views, R.id.w_countdown)
+        skin.icon(views, R.id.w_pin)
+        skin.background(views, R.id.w_verse_box, R.drawable.widget_cell_violet)
+        val shortcuts = listOf(
+            Triple("mushaf", R.id.w_short_mushaf, R.id.w_short_label_mushaf) to R.id.w_short_icon_mushaf,
+            Triple("qibla", R.id.w_short_qibla, R.id.w_short_label_qibla) to R.id.w_short_icon_qibla,
+            Triple("adhkar", R.id.w_short_adhkar, R.id.w_short_label_adhkar) to R.id.w_short_icon_adhkar,
+            Triple("academy", R.id.w_short_academy, R.id.w_short_label_academy) to R.id.w_short_icon_academy,
+        )
+        for ((shortcut, icon) in shortcuts) {
+            val (key, button, label) = shortcut
+            skin.background(views, button, R.drawable.widget_chip_violet)
+            skin.icon(views, icon)
+            views.setTextViewText(label, model?.label(key).orEmpty())
+            views.setContentDescription(button, model?.label(key).orEmpty())
+            views.setOnClickPendingIntent(button, MadarWidgets.open(context, model?.route(key).orEmpty()))
+        }
+        views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, model?.route("times").orEmpty()))
+        val ring = model?.progress ?: 0
+        views.setViewVisibility(R.id.w_ring, if (model?.violet != false) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.w_ring_violet, if (model?.violet != false) View.VISIBLE else View.GONE)
+        views.setProgressBar(R.id.w_ring, 1000, ring, false)
+        views.setProgressBar(R.id.w_ring_violet, 1000, ring, false)
+        val next = model?.next
+        if (model == null || next == null) {
+            views.setTextViewText(R.id.w_prayer, context.getString(R.string.widget_open_app))
+            views.setViewVisibility(R.id.w_countdown, View.GONE)
+            views.setViewVisibility(R.id.w_grid, View.GONE)
+            views.setViewVisibility(R.id.w_verse_box, View.GONE)
+            return
+        }
+        views.setTextViewText(R.id.w_date, model.today?.optString("date").orEmpty())
+        views.setTextViewText(R.id.w_place, model.place)
+        views.setTextViewText(R.id.w_next_meta, line(model.label("next"), next.optString("time")))
+        views.setTextViewText(R.id.w_prayer, next.optString("label"))
+        countdown(views, R.id.w_countdown, next.optLong("at"), model.now)
+        views.setTextViewText(R.id.w_percent, if (model.last == null) "" else model.percent())
+        views.setTextViewText(R.id.w_of_time, if (model.last == null) "" else model.label("ofTime"))
+        grid(context, views, model, skin)
+        val verse = model.verse
+        if (verse == null) {
+            views.setViewVisibility(R.id.w_verse_box, View.GONE)
+        } else {
+            views.setTextViewText(R.id.w_verse_title, line(model.label("verse"), verse.optString("source")))
+            views.setTextViewText(R.id.w_verse, "«${verse.optString("text")}»")
+            views.setOnClickPendingIntent(R.id.w_verse_box, MadarWidgets.open(context, verse.optString("route")))
+        }
+    }
+}
+
+/** 4×2: the verse of the day; a tap opens it in the Mushaf. */
+class AyahWidget : MadarWidget() {
+    override val layout = R.layout.ayah_widget
+
+    override fun fill(context: Context, views: RemoteViews, model: WidgetModel?, skin: WidgetSkin, options: Bundle) {
+        skin.ink(views, R.id.w_verse)
+        skin.muted(views, R.id.w_hint)
+        skin.icon(views, R.id.w_book)
+        skin.icon(views, R.id.w_share, muted = true)
+        if (model?.violet != false) {
+            views.setInt(R.id.w_tag, "setBackgroundResource", R.drawable.widget_tag_violet)
+            views.setTextColor(R.id.w_tag, context.getColor(R.color.widget_violet_tag_ink))
+        }
+        val verse = model?.verse
+        if (model == null || verse == null) {
+            views.setTextViewText(R.id.w_tag, model?.label("verse").orEmpty())
+            views.setTextViewText(R.id.w_verse, context.getString(R.string.app_name))
+            views.setViewVisibility(R.id.w_share, View.GONE)
+            views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, ""))
+            return
+        }
+        val text = "«${verse.optString("text")}»"
+        views.setTextViewText(R.id.w_tag, line(model.label("verse"), verse.optString("source")))
+        views.setTextViewText(R.id.w_verse, text)
+        views.setTextViewText(R.id.w_hint, model.label("tapVerse"))
+        views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, verse.optString("route")))
+        val share = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "$text\n${verse.optString("source")}")
+        views.setContentDescription(R.id.w_share, model.label("share"))
+        views.setOnClickPendingIntent(R.id.w_share, PendingIntent.getActivity(context, 5701,
+            Intent.createChooser(share, model.label("share")),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    }
+}

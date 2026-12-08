@@ -5,6 +5,12 @@
     <string name="update_notification_title">تحديث مدار الهدى</string>
     <string name="update_notification_body">الإصدار %1$s متاح للتنزيل.</string>
     <string name="widget_next_prayer">الصلاة القادمة</string>
-    <string name="widget_description">الصلاة القادمة مع عدّاد تنازلي</string>
+    <string name="widget_description">الصلاة القادمة مع العدّاد وشريط التقدّم</string>
     <string name="widget_open_app">افتح التطبيق لتحديد موقعك</string>
+    <string name="widget_label_times">مواقيت الصلاة</string>
+    <string name="widget_times_description">الصلوات الخمس مع العدّاد</string>
+    <string name="widget_label_large">مدار الهدى</string>
+    <string name="widget_large_description">الصلاة القادمة وآية اليوم والاختصارات</string>
+    <string name="widget_label_ayah">آية اليوم</string>
+    <string name="widget_ayah_description">آية من القرآن كل يوم</string>
 </resources>

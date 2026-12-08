@@ -6,6 +6,7 @@ import 'package:madar_al_huda/features/prayer/application/prayer_widget_sync.dar
 import 'package:madar_al_huda/features/prayer/domain/iqama.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
+import 'package:madar_al_huda/features/reminders/domain/reminder_plan.dart';
 import 'package:madar_al_huda/features/worship/application/worship_location.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,11 +20,11 @@ PrayerSchedule _dubai(DateTime day) => PrayerSchedule.calculate(
 );
 
 final class _RecordingWidget implements PrayerWidget {
-  final published = <(List<WidgetPrayer>, String)>[];
+  final published = <WidgetSnapshot>[];
 
   @override
-  Future<void> publish(List<WidgetPrayer> prayers, String place) async =>
-      published.add((prayers, place));
+  Future<void> publish(WidgetSnapshot snapshot) async =>
+      published.add(snapshot);
 }
 
 void main() {
@@ -83,8 +84,63 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
     expect(widget.published, isNotEmpty);
-    final (prayers, place) = widget.published.last;
-    expect(place, l10n.cityDubai);
-    expect(prayers, isNotEmpty);
+    final snapshot = widget.published.last;
+    expect(snapshot.place, l10n.cityDubai);
+    expect(snapshot.prayers, isNotEmpty);
+    expect(snapshot.data['place'], l10n.cityDubai);
+    expect(snapshot.data['style'], WidgetStyle.violet.storageValue);
+  });
+
+  group('home-screen widget data', () {
+    final day = DateTime.utc(2026, 11, 22, 20);
+    Map<String, Object?> data({List<ReminderVerse> verses = const []}) =>
+        homeWidgetData(
+          days: [for (var i = 0; i < 3; i++) day.add(Duration(days: i))],
+          scheduleOn: _dubai,
+          l10n: l10n,
+          language: 'en',
+          place: l10n.cityDubai,
+          style: WidgetStyle.adaptive,
+          offsets: IqamaOffsets.forCountry('AE'),
+          verses: verses,
+        );
+
+    test('each day has its date and the five prayers, without sunrise', () {
+      final days = data()['days']! as List<Map<String, Object?>>;
+      expect(days, hasLength(3));
+      final prayers = days.first['prayers']! as List<Map<String, Object?>>;
+      expect(prayers.map((p) => p['name']), [
+        l10n.prayerFajr,
+        l10n.prayerDhuhr,
+        l10n.prayerAsr,
+        l10n.prayerMaghrib,
+        l10n.prayerIsha,
+      ]);
+      expect(days.first['date'], contains('November'));
+      expect(days.first['date'], contains('AH'));
+    });
+
+    test('the timeline is in order, with each iqama after its prayer', () {
+      final timeline = data()['timeline']! as List<Map<String, Object?>>;
+      final times = [for (final entry in timeline) entry['at']! as int];
+      expect(times, [...times]..sort());
+      expect(timeline, hasLength(30));
+      expect(timeline[1]['label'], l10n.iqamaOf(l10n.prayerFajr));
+      expect(timeline[1]['slot'], 0);
+      expect(timeline.last['day'], 2);
+    });
+
+    test('the verse changes each day and opens in the Mushaf', () {
+      final verses = <ReminderVerse>[
+        (text: 'a', source: 'A 1', surah: 1, ayah: 1),
+        (text: 'b', source: 'B 2', surah: 2, ayah: 2),
+      ];
+      final days = data(verses: verses)['days']! as List<Map<String, Object?>>;
+      final first = days[0]['verse']! as Map<String, Object?>;
+      final second = days[1]['verse']! as Map<String, Object?>;
+      expect(first['text'], isNot(second['text']));
+      expect(second['route'], contains('surah='));
+      expect(data()['days'], everyElement(isNot(contains('verse'))));
+    });
   });
 }

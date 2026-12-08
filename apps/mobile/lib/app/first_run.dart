@@ -78,6 +78,14 @@ final List<_ReminderSwitch> _reminders = [
   ),
   (value: (s) => s.dailyDua, apply: (s, on) => s.copyWith(dailyDua: on)),
   (value: (s) => s.hadithOfDay, apply: (s, on) => s.copyWith(hadithOfDay: on)),
+  (value: (s) => s.wird, apply: (s, on) => s.copyWith(wird: on)),
+  (value: (s) => s.ayahOfDay, apply: (s, on) => s.copyWith(ayahOfDay: on)),
+  (value: (s) => s.review, apply: (s, on) => s.copyWith(review: on)),
+  (value: (s) => s.streak, apply: (s, on) => s.copyWith(streak: on)),
+  (value: (s) => s.friday, apply: (s, on) => s.copyWith(friday: on)),
+  (value: (s) => s.qiyam, apply: (s, on) => s.copyWith(qiyam: on)),
+  (value: (s) => s.duha, apply: (s, on) => s.copyWith(duha: on)),
+  (value: (s) => s.seasons, apply: (s, on) => s.copyWith(seasons: on)),
 ];
 
 class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {

@@ -3555,4 +3555,209 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyChooseMatch => 'Choose';
+
+  @override
+  String get reminderActionPrayerTimes => 'Prayer times';
+
+  @override
+  String get reminderActionOpenMushaf => 'Open the Mushaf';
+
+  @override
+  String get reminderActionLater => 'Later';
+
+  @override
+  String get reminderActionContinueReading => 'Continue reading';
+
+  @override
+  String get reminderActionStartReview => 'Start reviewing';
+
+  @override
+  String get reminderWirdTitle => 'Your daily reading';
+
+  @override
+  String reminderWirdBody(String pages) {
+    return '$pages pages left for today';
+  }
+
+  @override
+  String get reminderReviewTitle => 'Time to review';
+
+  @override
+  String reminderReviewBody(String cards) {
+    return '$cards cards are due today';
+  }
+
+  @override
+  String reminderStreakTitle(String days) {
+    return 'Your streak: $days days';
+  }
+
+  @override
+  String get reminderStreakBody => 'Read a page today so it doesn\'t break.';
+
+  @override
+  String get reminderAyahTitle => 'Verse of the day';
+
+  @override
+  String get remindersQuranSection => 'Quran';
+
+  @override
+  String get remindersWird => 'Daily reading';
+
+  @override
+  String remindersWirdSubtitle(String time) {
+    return 'At $time, if today\'s pages are not read yet';
+  }
+
+  @override
+  String get remindersWirdChange => 'Change the reading time';
+
+  @override
+  String get remindersAyahOfDay => 'Verse of the day';
+
+  @override
+  String remindersAyahOfDaySubtitle(String time) {
+    return 'Every morning at $time';
+  }
+
+  @override
+  String get remindersLearningSection => 'Learning';
+
+  @override
+  String get remindersReview => 'Review cards';
+
+  @override
+  String remindersReviewSubtitle(String time) {
+    return 'At $time when cards are due';
+  }
+
+  @override
+  String get remindersStreak => 'Keep the streak';
+
+  @override
+  String remindersStreakSubtitle(String time) {
+    return 'At $time if nothing is read yet';
+  }
+
+  @override
+  String get reminderJumuahTitle => 'The Friday prayer in an hour';
+
+  @override
+  String get reminderJumuahBody => 'Get ready for the Friday prayer.';
+
+  @override
+  String get reminderFridayHourTitle => 'Before Maghrib on Friday';
+
+  @override
+  String get reminderFridayHourBody => 'A few minutes for supplication.';
+
+  @override
+  String get reminderQiyamTitle => 'The last third of the night';
+
+  @override
+  String get reminderQiyamBody => 'A time for night prayer and supplication.';
+
+  @override
+  String get reminderDuhaTitle => 'The Duha prayer';
+
+  @override
+  String get reminderDuhaBody => 'Its time lasts until shortly before Dhuhr.';
+
+  @override
+  String get reminderSeasonDhulHijjahTitle => 'The ten days of Dhul-Hijjah';
+
+  @override
+  String get reminderSeasonDhulHijjahBody =>
+      'The first ten days of Dhul-Hijjah begin today.';
+
+  @override
+  String get reminderSeasonArafahTitle => 'The day of Arafah';
+
+  @override
+  String get reminderSeasonArafahBody =>
+      'A reminder to make supplication today.';
+
+  @override
+  String get reminderSeasonEidFitrTitle => 'Eid al-Fitr Mubarak';
+
+  @override
+  String get reminderSeasonEidAdhaTitle => 'Eid al-Adha Mubarak';
+
+  @override
+  String get reminderSeasonEidBody =>
+      'Check the Eid prayer time at your mosque.';
+
+  @override
+  String get reminderSeasonLastTenTitle => 'An odd night of the last ten';
+
+  @override
+  String get reminderSeasonLastTenBody =>
+      'A night for prayer and supplication.';
+
+  @override
+  String get reminderSeasonRamadanTitle => 'Ramadan is near';
+
+  @override
+  String get reminderSeasonRamadanBody =>
+      'Get ready for the month of fasting and the Quran.';
+
+  @override
+  String get remindersWorshipSection => 'Friday and night';
+
+  @override
+  String get remindersFriday => 'Friday';
+
+  @override
+  String get remindersFridaySubtitle =>
+      'An hour before the prayer, and before Maghrib';
+
+  @override
+  String get remindersQiyam => 'The last third of the night';
+
+  @override
+  String get remindersQiyamSubtitle =>
+      'Worked out from Maghrib and Fajr each night';
+
+  @override
+  String get remindersDuha => 'Duha prayer';
+
+  @override
+  String get remindersDuhaSubtitle => 'Halfway between sunrise and Dhuhr';
+
+  @override
+  String get remindersSeasons => 'Islamic seasons';
+
+  @override
+  String get remindersSeasonsSubtitle =>
+      'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar';
+
+  @override
+  String get widgetStyleTitle => 'Home-screen widget style';
+
+  @override
+  String get widgetStyleViolet => 'Violet';
+
+  @override
+  String get widgetStyleAdaptive => 'Follow the system';
+
+  @override
+  String get widgetOfTime => 'of the time';
+
+  @override
+  String get widgetVerseOfDay => 'Verse of the day';
+
+  @override
+  String get widgetTapVerse => 'Tap to open the verse in the Mushaf';
+
+  @override
+  String get widgetShortcutMushaf => 'Mushaf';
+
+  @override
+  String get widgetShortcutQibla => 'Qibla';
+
+  @override
+  String get widgetShortcutAdhkar => 'Adhkar';
+
+  @override
+  String get widgetShortcutAcademy => 'Academy';
 }

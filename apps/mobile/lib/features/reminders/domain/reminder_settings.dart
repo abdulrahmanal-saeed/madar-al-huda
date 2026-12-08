@@ -26,6 +26,15 @@ class ReminderSettings {
     this.fastMonThu = false,
     this.fastWhiteDays = false,
     this.fastOccasions = false,
+    this.wird = false,
+    this.wirdMinutes = defaultWirdMinutes,
+    this.review = false,
+    this.streak = false,
+    this.ayahOfDay = false,
+    this.friday = false,
+    this.qiyam = false,
+    this.duha = false,
+    this.seasons = false,
     this.quietStartMinutes = 23 * 60,
     this.quietEndMinutes = 6 * 60,
   });
@@ -64,6 +73,15 @@ class ReminderSettings {
       fastMonThu: flag('fastMonThu'),
       fastWhiteDays: flag('fastWhiteDays'),
       fastOccasions: flag('fastOccasions'),
+      wird: flag('wird'),
+      wirdMinutes: number('wirdMinutes', defaultWirdMinutes, 0, day),
+      review: flag('review'),
+      streak: flag('streak'),
+      ayahOfDay: flag('ayahOfDay'),
+      friday: flag('friday'),
+      qiyam: flag('qiyam'),
+      duha: flag('duha'),
+      seasons: flag('seasons'),
       quietStartMinutes: number('quietStartMinutes', 23 * 60, 0, day),
       quietEndMinutes: number('quietEndMinutes', 6 * 60, 0, day),
     );
@@ -116,6 +134,40 @@ class ReminderSettings {
   final bool fastWhiteDays;
   final bool fastOccasions;
 
+  /// The daily Quran reading (the khatma goal's pages for the day, or the
+  /// daily session), at [wirdMinutes]; skipped once today's pages are read.
+  final bool wird;
+
+  /// Minutes after midnight.
+  final int wirdMinutes;
+
+  /// Hadith and Academy cards due for review, in the afternoon.
+  final bool review;
+
+  /// An evening nudge while a reading streak of two days or more is about
+  /// to break.
+  final bool streak;
+
+  /// A verse each morning.
+  final bool ayahOfDay;
+
+  /// Friday: an hour before the Friday prayer, and its last hour before
+  /// Maghrib.
+  final bool friday;
+
+  /// The last third of the night, from Maghrib to the next Fajr.
+  final bool qiyam;
+
+  /// Duha, halfway between sunrise and Dhuhr.
+  final bool duha;
+
+  /// The first ten days of Dhul-Hijjah, Arafah, the two Eids, the odd nights
+  /// of the last ten of Ramadan and the days before Ramadan (civil Hijri).
+  final bool seasons;
+
+  /// The default wird time: 21:00.
+  static const defaultWirdMinutes = 21 * 60;
+
   /// No supplication reminders between these times (minutes after midnight).
   final int quietStartMinutes;
   final int quietEndMinutes;
@@ -137,7 +189,15 @@ class ReminderSettings {
       iftar ||
       fastMonThu ||
       fastWhiteDays ||
-      fastOccasions;
+      fastOccasions ||
+      wird ||
+      review ||
+      streak ||
+      ayahOfDay ||
+      friday ||
+      qiyam ||
+      duha ||
+      seasons;
 
   Map<String, Object?> toJson() => {
     'adhan': adhan,
@@ -160,6 +220,15 @@ class ReminderSettings {
     'fastMonThu': fastMonThu,
     'fastWhiteDays': fastWhiteDays,
     'fastOccasions': fastOccasions,
+    'wird': wird,
+    'wirdMinutes': wirdMinutes,
+    'review': review,
+    'streak': streak,
+    'ayahOfDay': ayahOfDay,
+    'friday': friday,
+    'qiyam': qiyam,
+    'duha': duha,
+    'seasons': seasons,
     'quietStartMinutes': quietStartMinutes,
     'quietEndMinutes': quietEndMinutes,
   };
@@ -187,6 +256,15 @@ class ReminderSettings {
     bool? fastMonThu,
     bool? fastWhiteDays,
     bool? fastOccasions,
+    bool? wird,
+    int? wirdMinutes,
+    bool? review,
+    bool? streak,
+    bool? ayahOfDay,
+    bool? friday,
+    bool? qiyam,
+    bool? duha,
+    bool? seasons,
   }) => ReminderSettings(
     adhan: adhan ?? this.adhan,
     adhanVoice: adhanVoice ?? this.adhanVoice,
@@ -208,6 +286,15 @@ class ReminderSettings {
     fastMonThu: fastMonThu ?? this.fastMonThu,
     fastWhiteDays: fastWhiteDays ?? this.fastWhiteDays,
     fastOccasions: fastOccasions ?? this.fastOccasions,
+    wird: wird ?? this.wird,
+    wirdMinutes: wirdMinutes ?? this.wirdMinutes,
+    review: review ?? this.review,
+    streak: streak ?? this.streak,
+    ayahOfDay: ayahOfDay ?? this.ayahOfDay,
+    friday: friday ?? this.friday,
+    qiyam: qiyam ?? this.qiyam,
+    duha: duha ?? this.duha,
+    seasons: seasons ?? this.seasons,
     quietStartMinutes: quietStartMinutes,
     quietEndMinutes: quietEndMinutes,
   );

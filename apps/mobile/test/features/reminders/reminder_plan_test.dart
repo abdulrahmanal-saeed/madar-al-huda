@@ -9,6 +9,7 @@ import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/reminders/application/reminder_sync.dart';
 import 'package:madar_al_huda/features/reminders/domain/reminder_plan.dart';
 import 'package:madar_al_huda/features/reminders/domain/reminder_settings.dart';
+import 'package:madar_al_huda/features/worship/data/khatma.dart';
 
 import '../../helpers/places.dart';
 
@@ -57,6 +58,50 @@ final class TestReminderTexts implements ReminderTexts {
   String fastingTitle(FastingDay day) => 'fast ${day.name}';
   @override
   String get fastingBody => 'fast body';
+  @override
+  String get prayerTimesAction => 'times';
+  @override
+  String get openMushafAction => 'mushaf';
+  @override
+  String get laterAction => 'later';
+  @override
+  String get continueReadingAction => 'continue';
+  @override
+  String get startReviewAction => 'review';
+  @override
+  String get wirdTitle => 'wird';
+  @override
+  String wirdBody(int pages) => '$pages pages';
+  @override
+  String get reviewTitle => 'review';
+  @override
+  String reviewBody(int cards) => '$cards cards';
+  @override
+  String streakTitle(int days) => 'streak $days';
+  @override
+  String get streakBody => 'streak body';
+  @override
+  String get ayahTitle => 'ayah';
+  @override
+  String get jumuahTitle => 'jumuah';
+  @override
+  String get jumuahBody => 'jumuah body';
+  @override
+  String get fridayHourTitle => 'friday hour';
+  @override
+  String get fridayHourBody => 'friday hour body';
+  @override
+  String get qiyamTitle => 'qiyam';
+  @override
+  String get qiyamBody => 'qiyam body';
+  @override
+  String get duhaTitle => 'duha';
+  @override
+  String get duhaBody => 'duha body';
+  @override
+  String seasonTitle(SeasonDay day) => 'season ${day.name}';
+  @override
+  String seasonBody(SeasonDay day) => 'season body';
 }
 
 PrayerSchedule _dubai(DateTime day) => PrayerSchedule.calculate(
@@ -173,6 +218,21 @@ void main() {
     final believers = verses.firstWhere((v) => v.source.startsWith('المؤمنون'));
     expect(believers.text, startsWith('قَدْ'));
     expect(believers.source, 'المؤمنون ١–٢');
+  });
+
+  test('every verse of the day is in the Mushaf', () async {
+    final edition = await MushafEdition.load(rootBundle);
+    final verses = mushafVerses(edition, 'ar', dailyVerseRefs);
+    expect(verses, hasLength(dailyVerseRefs.length));
+    final hijr = verses.first;
+    expect(hijr.source, 'الحجر ٩');
+    // Letters only: the Mushaf orders some marks differently.
+    final letters = hijr.text.replaceAll(
+      RegExp('[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'),
+      '',
+    );
+    expect(letters, startsWith('إنا نحن نزلنا'));
+    expect((hijr.surah, hijr.ayah), (15, 9));
   });
 
   test('ids stay unique and stable across a week', () {
@@ -376,6 +436,284 @@ void main() {
     expect(kahf, hasLength(1));
     expect(kahf.single.time.weekday, DateTime.friday);
     expect(kahf.single.route, AppRoutes.verse(18, 1));
+  });
+
+  test('each kind has a channel family, a colour and an icon', () {
+    for (final kind in ReminderKind.values) {
+      expect(kind.icon, startsWith('reminder_'));
+      expect([
+        reminderOrange,
+        reminderViolet,
+        reminderDeepViolet,
+      ], contains(kind.accent));
+    }
+    expect(ReminderKind.adhan.family, ReminderFamily.prayer);
+    expect(ReminderKind.morning.family, ReminderFamily.adhkar);
+    expect(ReminderKind.kahf.family, ReminderFamily.quran);
+    expect(ReminderKind.hadith.family, ReminderFamily.dua);
+    expect(ReminderKind.iftar.family, ReminderFamily.fasting);
+  });
+
+  test('the adhan offers the prayer times and nothing more', () {
+    final adhan = plan(const ReminderSettings(adhan: true), days: 1).first;
+    expect(adhan.actions, [(label: 'times', route: AppRoutes.prayerTimes)]);
+    expect(adhan.later, isNull);
+    final before = plan(const ReminderSettings(beforePrayer: true)).first;
+    expect(before.actions, isEmpty);
+    expect(before.later, isNull);
+  });
+
+  test('Surat Al-Kahf opens the Mushaf and can come back later', () {
+    final kahf = plan(const ReminderSettings(kahf: true)).single;
+    expect(kahf.actions, [(label: 'mushaf', route: AppRoutes.verse(18, 1))]);
+    expect(kahf.later, 'later');
+  });
+
+  group('Quran and learning', () {
+    ReminderProgress progress({
+      int wirdToday = 0,
+      int wirdDaily = 0,
+      int readToday = 0,
+      int streak = 0,
+      List<int> reviewsDue = const [],
+    }) => (
+      wirdToday: wirdToday,
+      wirdDaily: wirdDaily,
+      readToday: readToday,
+      streak: streak,
+      reviewsDue: reviewsDue,
+      reviewRoute: AppRoutes.academyReview,
+    );
+
+    List<PlannedReminder> learning(
+      ReminderSettings settings,
+      ReminderProgress state, {
+      List<ReminderVerse> verses = const [],
+      int days = 3,
+    }) => planReminders(
+      settings: settings,
+      scheduleOn: _dubai,
+      now: now,
+      texts: TestReminderTexts(),
+      progress: state,
+      dailyVerses: verses,
+      days: days,
+    );
+
+    test('the wird skips today once its pages are read', () {
+      final done = learning(
+        const ReminderSettings(wird: true),
+        progress(wirdToday: 0, wirdDaily: 20),
+      );
+      expect(done, hasLength(2));
+      expect(done.first.time.day, now.day + 1);
+      expect(done.first.time.hour, 21);
+      expect(done.first.body, '20 pages');
+      final left = learning(
+        const ReminderSettings(wird: true),
+        progress(wirdToday: 3, wirdDaily: 20),
+      );
+      expect(left.first.time.day, now.day);
+      expect(left.first.body, '3 pages');
+      expect(left.first.route, AppRoutes.dailyReading);
+      expect(left.first.later, 'later');
+    });
+
+    test('the wird follows the chosen time', () {
+      final reminders = learning(
+        const ReminderSettings(wird: true, wirdMinutes: 18 * 60 + 15),
+        progress(wirdToday: 5, wirdDaily: 5),
+        days: 1,
+      );
+      expect(reminders.single.time.hour, 18);
+      expect(reminders.single.time.minute, 15);
+    });
+
+    test('reviews come only on days with due cards', () {
+      final reminders = learning(
+        const ReminderSettings(review: true),
+        progress(reviewsDue: [0, 4, 6]),
+      );
+      expect(reminders.map((r) => r.body), ['4 cards', '6 cards']);
+      expect(reminders.first.time.hour, 16);
+      expect(reminders.first.route, AppRoutes.academyReview);
+    });
+
+    test('the streak nudge waits for a streak worth keeping', () {
+      expect(
+        learning(const ReminderSettings(streak: true), progress(streak: 1)),
+        isEmpty,
+      );
+      final unread = learning(
+        const ReminderSettings(streak: true),
+        progress(streak: 5),
+      );
+      expect(unread.single.title, 'streak 5');
+      expect(unread.single.time.day, now.day);
+      final read = learning(
+        const ReminderSettings(streak: true),
+        progress(streak: 6, readToday: 4),
+      );
+      expect(read.single.time.day, now.day + 1);
+    });
+
+    test('a verse each morning that opens the Mushaf', () {
+      const verses = [
+        (text: 'one', source: 'S 1', surah: 15, ayah: 9),
+        (text: 'two', source: 'S 2', surah: 2, ayah: 152),
+      ];
+      final reminders = learning(
+        const ReminderSettings(ayahOfDay: true),
+        progress(),
+        verses: verses,
+        days: 3,
+      ).where((r) => r.kind == ReminderKind.ayah).toList();
+      // 07:00 today has passed at 07:00, so two mornings remain.
+      expect(reminders, hasLength(2));
+      expect(reminders.first.body, isNot(reminders.last.body));
+      expect(reminders.first.actions.single.label, 'mushaf');
+    });
+
+    test('progress comes from the khatma goal or the daily session', () {
+      final today = DateTime(2026, 11, 23, 10);
+      final noGoal = reminderProgress(
+        plan: (pagesPerSession: 10, pagesRead: 100),
+        khatma: null,
+        log: {'2026-11-23': 4},
+        now: today,
+        reviewsDue: const [],
+        reviewRoute: AppRoutes.hadith,
+      );
+      expect(noGoal.wirdToday, 6);
+      expect(noGoal.wirdDaily, 10);
+      final goal = reminderProgress(
+        plan: (pagesPerSession: 10, pagesRead: 0),
+        khatma: KhatmaGoal(days: 30, start: DateTime(2026, 11, 23)),
+        log: const {},
+        now: today,
+        reviewsDue: const [],
+        reviewRoute: AppRoutes.hadith,
+      );
+      expect(goal.wirdToday, 21);
+      expect(goal.wirdDaily, 21);
+      final finished = reminderProgress(
+        plan: (pagesPerSession: 10, pagesRead: 604),
+        khatma: null,
+        log: const {},
+        now: today,
+        reviewsDue: const [],
+        reviewRoute: AppRoutes.hadith,
+      );
+      expect(finished.wirdToday, 0);
+      expect(finished.wirdDaily, 0);
+    });
+  });
+
+  group('Friday, night and seasons', () {
+    test('Friday: an hour before the prayer and before Maghrib', () {
+      final reminders = plan(const ReminderSettings(friday: true));
+      final jumuah = reminders.where((r) => r.kind == ReminderKind.jumuah);
+      final hour = reminders.where((r) => r.kind == ReminderKind.fridayHour);
+      expect(jumuah, hasLength(1));
+      expect(hour, hasLength(1));
+      final friday = _dubai(jumuah.single.time);
+      PrayerEvent slot(PrayerSlot s) =>
+          friday.today.firstWhere((e) => e.slot == s);
+      expect(jumuah.single.time.weekday, DateTime.friday);
+      expect(
+        jumuah.single.time,
+        slot(PrayerSlot.dhuhr).time.subtract(const Duration(hours: 1)),
+      );
+      expect(
+        hour.single.time,
+        slot(PrayerSlot.maghrib).time.subtract(const Duration(minutes: 45)),
+      );
+    });
+
+    test('qiyam falls in the last third between Maghrib and Fajr', () {
+      final qiyam = plan(const ReminderSettings(qiyam: true), days: 1).single;
+      final today = _dubai(now);
+      final maghrib = today.today
+          .firstWhere((e) => e.slot == PrayerSlot.maghrib)
+          .time;
+      final fajr = _dubai(now.add(const Duration(days: 1))).today
+          .firstWhere((e) => e.slot == PrayerSlot.fajr)
+          .time;
+      expect(qiyam.time.isAfter(maghrib), isTrue);
+      expect(qiyam.time.isBefore(fajr), isTrue);
+      final night = fajr.difference(maghrib);
+      expect(
+        qiyam.time.difference(maghrib).inMinutes,
+        closeTo(night.inMinutes * 2 / 3, 1),
+      );
+    });
+
+    test('duha comes between sunrise and Dhuhr', () {
+      final duha = plan(const ReminderSettings(duha: true), days: 1).single;
+      final today = _dubai(now).today;
+      final sunrise = today.firstWhere((e) => e.slot == PrayerSlot.sunrise);
+      final dhuhr = today.firstWhere((e) => e.slot == PrayerSlot.dhuhr);
+      expect(duha.time.isAfter(sunrise.time), isTrue);
+      expect(duha.time.isBefore(dhuhr.time), isTrue);
+    });
+
+    test('seasons follow the civil Hijri calendar', () {
+      SeasonDay? on(int y, int m, int d) => seasonOn(DateTime(y, m, d))?.season;
+      // Civil Hijri 1448: 1 Dhul-Hijjah and its days, and 1 Shawwal.
+      final days = {
+        for (
+          var d = DateTime(2027, 1, 1);
+          d.isBefore(DateTime(2028, 1, 1));
+          d = d.add(const Duration(days: 1))
+        )
+          d: seasonOn(d)?.season,
+      }..removeWhere((_, season) => season == null);
+      expect(
+        days.values.where((s) => s == SeasonDay.lastTenNight),
+        hasLength(5),
+      );
+      for (final season in [
+        SeasonDay.dhulHijjah,
+        SeasonDay.arafah,
+        SeasonDay.eidFitr,
+        SeasonDay.eidAdha,
+        SeasonDay.ramadanSoon,
+      ]) {
+        expect(days.values.where((s) => s == season), hasLength(1));
+      }
+      final arafah = days.entries
+          .firstWhere((e) => e.value == SeasonDay.arafah)
+          .key;
+      expect(on(arafah.year, arafah.month, arafah.day + 1), SeasonDay.eidAdha);
+      final soon = days.entries
+          .firstWhere((e) => e.value == SeasonDay.ramadanSoon)
+          .key;
+      final firstNight = days.entries
+          .firstWhere((e) => e.value == SeasonDay.lastTenNight)
+          .key;
+      expect(firstNight.isAfter(soon), isTrue);
+    });
+
+    test('a season reminder is planned on its day', () {
+      // 1 Dhul-Hijjah 1448 in the civil calendar.
+      final start = DateTime.utc(2027, 5, 1, 3);
+      final reminders = planReminders(
+        settings: const ReminderSettings(seasons: true),
+        scheduleOn: _dubai,
+        now: start,
+        texts: TestReminderTexts(),
+        days: 60,
+      );
+      expect(
+        reminders.map((r) => r.title),
+        containsAll(['season dhulHijjah', 'season arafah', 'season eidAdha']),
+      );
+      final eid = reminders.firstWhere((r) => r.title == 'season eidAdha');
+      final fajr = _dubai(eid.time).today
+          .firstWhere((e) => e.slot == PrayerSlot.fajr)
+          .time;
+      expect(eid.time, fajr.add(const Duration(minutes: 20)));
+    });
   });
 
   test('settings survive a round trip and reject bad values', () {

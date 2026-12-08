@@ -120,6 +120,14 @@ final class LocalReminderScheduler implements ReminderScheduler {
           'body': event.body,
           'route': event.route,
           if (event.sound != null) 'sound': event.sound,
+          'family': event.kind.family.name,
+          'accent': event.kind.accent.toSigned(32),
+          'icon': event.kind.icon,
+          'actions': [
+            for (final action in event.actions)
+              {'label': action.label, 'route': action.route},
+          ],
+          if (event.later != null) 'later': event.later,
           'stop': RegExp(r'[\u0600-\u06FF]').hasMatch(event.title)
               ? 'إيقاف'
               : 'Stop',
