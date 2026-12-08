@@ -3759,8 +3759,41 @@ function axLocaleProseReview(array $lines, string $lessonId): ?array
     return [$card, $problems];
 }
 
+/** Explicit Quran review metadata, with all original review text internal. */
+function axQuranReviewMetadata(array $lines, string $lessonId): ?array
+{
+    if (!preg_match('/^INT-QUR-(?:0[1-9]|10)$/u', $lessonId)) return null;
+    $source = array_values(array_filter(array_map(static fn(array $l): string => axStrip($l[1]), $lines), static fn(string $s): bool => $s !== ''));
+    if (count($source) < 3) return null;
+    $L = axQ($lessonId);
+    if (!preg_match("/^{$L}\\s*\\|\\s*([^|]+)\\|\\s*([^|]+)$/u", $source[0], $h)
+        || !preg_match('/^(v\d+(?:\.\d+)*)\s*\|\s*[^|]+\|\s*level\s+([A-Z]+)\s*\|\s*([A-Z]+)\s*\|\s*(\d+)\s+من\s+(\d+)(.*)$/u', $source[1], $p)
+        || !preg_match('/^الوصف:\s*(.+?)\s+\/\s+(.+?)\s+(O1\s+.+?)(?=\s+المحاور|\s+المتطلب|\s+لا متطلب|$)(.*)$/u', $source[2], $d)) return null;
+    $card = ['lessonId' => $lessonId, 'title' => ['ar' => axStrip($h[1]), 'en' => axStrip($h[2])],
+        'level' => ['ar' => $p[2]], 'track' => ['ar' => $p[3]], 'trackOrder' => (int)$p[4], 'trackSize' => (int)$p[5],
+        'version' => $p[1], 'description' => ['ar' => axStrip($d[1]), 'en' => axStrip($d[2])],
+        'objective' => ['ar' => axStrip($d[3]), 'en' => ''], 'internal' => ['recording' => [], 'review' => $source]];
+    $problems = [];
+    [$level, $track, $order] = explode('-', $lessonId);
+    if ($level !== $p[2] || $track !== $p[3] || (int)$order !== $card['trackOrder'] || $card['trackSize'] !== 12) $problems[] = "{$lessonId}: placement disagrees with lesson id";
+    preg_match_all('/\bO\d+\b/u', $d[3], $codes);
+    if ($codes[0] !== ['O1', 'O2', 'O3']) $problems[] = "{$lessonId}: missing or duplicate objective code";
+    foreach (['title', 'description'] as $field) foreach (['ar', 'en'] as $lang) if ($card[$field][$lang] === '') $problems[] = "{$lessonId}: missing {$lang} {$field}";
+    $card['internal']['review'][] = 'Source objective is Arabic-only; English objective requires human review.';
+    $card['internal']['review'][] = 'Source does not establish a unit; curriculum placement requires human review.';
+    if (preg_match('/(?:^|\s)((?:المتطلب(?:ات)?|لا متطلب)\s+.*)$/u', $d[4], $pre)) $card['prerequisitesText'] = axStrip($pre[1]);
+    if (preg_match('/(?:^|\s)(المحاور.*?)(?=\s+(?:المتطلب|لا متطلب)|$)/u', $d[4], $outline)) $card['outline'] = axStrip($outline[1]);
+    foreach (array_slice($source, 3) as $t) {
+        if (str_starts_with($t, 'المقالان')) $card['internal']['recording'][] = $t;
+        if (preg_match('/^(.+?)\s+—\s+https:\/\/docs\.google\.com\/document\/d\/([A-Za-z0-9_-]+)/u', $t, $a)) $card['assets'][] = ['label' => $a[1], 'fileId' => $a[2]];
+    }
+    return [$card, $problems];
+}
+
 function academyParseReviewLog(array $lines, string $lessonId): array
 {
+    $quran = axQuranReviewMetadata($lines, $lessonId);
+    if ($quran !== null) return $quran;
     $locale = axLocaleProseReview($lines, $lessonId);
     if ($locale !== null) return $locale;
     $separate = axSeparateProseReview($lines, $lessonId);
