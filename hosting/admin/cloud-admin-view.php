@@ -15,75 +15,75 @@ $quota = max(1, (int)($ov['quota_bytes'] ?? (50*1024*1024*1024)));
 $usedLocal = 0;
 foreach (($ov['paths'] ?? []) as $pp) $usedLocal += (int)($pp['bytes'] ?? 0);
 $pct = min(100, round($usedLocal / $quota * 100, 1));
-$level = $pct >= 95 ? '??? ???' : ($pct >= 90 ? '???' : ($pct >= 80 ? '?????' : ($pct >= 70 ? '??????' : '?????')));
+$level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? 'تحذير' : ($pct >= 70 ? 'انتباه' : 'طبيعي')));
 ?>
 <section class="panel">
-  <h2>????? ??????? ?????? ??????????</h2>
-  <p class="muted">???? ?????? ????? ?????? ??? ???? Google Drive ?????? (OAuth ????? ?? Service Account ??????). ?? ??? ??? ?? ??? ???? ????????.</p>
+  <h2>إدارة التخزين والنسخ الاحتياطية</h2>
+  <p class="muted">يرفع النظام نسخًا مشفّرة إلى حساب Google Drive الشخصي (OAuth منفصل عن Service Account القديم). لا يتم حذف أي ملف محلي تلقائيًا.</p>
   <div class="grid cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
-    <div class="card"><strong>??????</strong><div><?= $ov['connected'] ? '? ????' : '?? ??? ????' ?></div><div class="muted"><?= $e($ov['account_email'] ?: '?') ?></div></div>
-    <div class="card"><strong>????????? ?????? (??????)</strong><div><?= $e($fmtBytes($usedLocal)) ?> / <?= $e($fmtBytes($quota)) ?> (<?= $e($pct) ?>%)</div><div class="muted">???????: <?= $e($level) ?></div></div>
-    <div class="card"><strong>????? ???????? ???? ???????</strong><div><?= $e((int)($ov['manifests']['verified'] ?? 0)) ?></div><div class="muted"><?= $e($fmtBytes((int)$ov['verified_bytes'])) ?></div></div>
-    <div class="card"><strong>???? ?????/?????</strong><div>queued: <?= $e((int)($ov['jobs']['queued'] ?? 0)) ?> ? retry: <?= $e((int)($ov['jobs']['retry'] ?? 0)) ?> ? failed: <?= $e((int)($ov['jobs']['failed'] ?? 0)) ?></div></div>
+    <div class="card"><strong>الحالة</strong><div><?= $ov['connected'] ? '✅ متصل' : 'لاT_✅ متصل' ?></div><div class="muted"><?= $e($ov['account_email'] ?: '?') ?></div></div>
+    <div class="card"><strong>الاستخدام المحلي (تقديري)</strong><div><?= $e($fmtBytes($usedLocal)) ?> / <?= $e($fmtBytes($quota)) ?> (<?= $e($pct) ?>%)</div><div class="muted">المستوى: <?= $e($level) ?></div></div>
+    <div class="card"><strong>النسخ المُتحقق منها سحابيًا</strong><div><?= $e((int)($ov['manifests']['verified'] ?? 0)) ?></div><div class="muted"><?= $e($fmtBytes((int)$ov['verified_bytes'])) ?></div></div>
+    <div class="card"><strong>مهام معلقة/فاشلة</strong><div>queued: <?= $e((int)($ov['jobs']['queued'] ?? 0)) ?> ? retry: <?= $e((int)($ov['jobs']['retry'] ?? 0)) ?> ? failed: <?= $e((int)($ov['jobs']['failed'] ?? 0)) ?></div></div>
   </div>
 </section>
 
 <section class="panel">
-  <h3>??????? ??????? (Google Drive ??????)</h3>
+  <h3>إعدادات الاتصال (Google Drive الشخصي)</h3>
   <form method="post" class="stack">
     <?php controls('cloud_save_config'); ?>
     <label>Client ID <input type="text" name="client_id" value="<?= $e((string)($cloudConfig['client_id'] ?? '')) ?>" class="input" autocomplete="off"></label>
-    <label>Client Secret <input type="password" name="client_secret" placeholder="<?= !empty($cloudConfig['client_secret']) ? '????? (????? ?????? ???????)' : '' ?>" class="input" autocomplete="new-password"></label>
+    <label>Client Secret <input type="password" name="client_secret" placeholder="<?= !empty($cloudConfig['client_secret']) ? 'محفوظ (اتركه فارغًا للإبقاء)' : '' ?>" class="input" autocomplete="new-password"></label>
     <label>Redirect URI <input type="text" name="redirect_uri" value="<?= $e((string)($cloudConfig['redirect_uri'] ?? 'https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback')) ?>" class="input"></label>
-    <label>??? ??????? (GB) <input type="number" step="1" min="1" name="quota_gb" value="<?= $e((string)round($quota/1073741824)) ?>" class="input"></label>
-    <label>??? ???? Drive ????? <input type="text" name="folder_root" value="<?= $e((string)($ov['folder_root'] ?? 'Madar Al Huda Cloud Storage')) ?>" class="input"></label>
-    <button class="button" type="submit">??? ?????????</button>
+    <label>حصة التخزين (GB) <input type="number" step="1" min="1" name="quota_gb" value="<?= $e((string)round($quota/1073741824)) ?>" class="input"></label>
+    <label>اسم مجلد Drive الجذر <input type="text" name="folder_root" value="<?= $e((string)($ov['folder_root'] ?? 'Madar Al Huda Cloud Storage')) ?>" class="input"></label>
+    <button class="button" type="submit">SAVE_إعدادات الاتصال (Google Drive الشخصي)</button>
   </form>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-    <form method="post"><?php controls('cloud_connect'); ?><button class="button primary" type="submit">??? Google Drive</button></form>
-    <form method="post"><?php controls('cloud_test'); ?><button class="button" type="submit">?????? ???????</button></form>
-    <form method="post"><?php controls('cloud_disconnect'); ?><button class="button danger" type="submit" data-confirm="??? ??????? ?? ????? ????? ???????? ??? Drive.">??? ??????</button></form>
+    <form method="post"><?php controls('cloud_connect'); ?><button class="button primary" type="submit">ربط Google Drive</button></form>
+    <form method="post"><?php controls('cloud_test'); ?><button class="button" type="submit">اختبار الاتصال</button></form>
+    <form method="post"><?php controls('cloud_disconnect'); ?><button class="button danger" type="submit" data-confirm="DISربط Google Drive_CONFIRM">DISربط Google Drive</button></form>
   </div>
-  <p class="muted" style="margin-top:8px;">???? ????? ???????: <code><?= $e($ov['fingerprint'] ?: '?? ????? ???') ?></code> ? ???? ??????? ?????? ????: <?= $ov['has_wrap'] ? '? ??????' : '?? ??? ??????' ?></p>
+  <p class="muted" style="margin-top:8px;">بصمة مفتاح التشفير: <code><?= $e($ov['fingerprint'] ?: 'لم يُنشأ بعد') ?></code> ? نسخة استعادة بعبارة مرور: <?= $ov['has_wrap'] ? '✅ محفوظة' : '⚠️ غير محفوظة' ?></p>
   <form method="post" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
     <?php controls('cloud_set_wrap'); ?>
-    <label>????? ???? ??????? ??????? (?????? ???? ???????)<input type="password" name="recovery_passphrase" class="input" minlength="12" autocomplete="new-password"></label>
-    <button class="button" type="submit">??? ???? ?????????</button>
+    <label>عبارة مرور استعادة المفتاح (احفظها خارج السيرفر)<input type="password" name="recovery_passphrase" class="input" minlength="12" autocomplete="new-password"></label>
+    <button class="button" type="submit">حفظ غلاف الاستعادة</button>
   </form>
 </section>
 
 <section class="panel">
-  <h3>????????</h3>
+  <h3>العمليات</h3>
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
-    <form method="post"><?php controls('cloud_backup_now'); ?><button class="button primary" type="submit">??? ??????? ???? (DB)</button></form>
-    <form method="post"><?php controls('cloud_run_worker'); ?><button class="button" type="submit">????? ???? ????? (???? ?????)</button></form>
-    <form method="post"><?php controls('cloud_scan_existing'); ?><button class="button" type="submit" data-confirm="?????? ??? 500 ??? ???? ??? ????? ????? ???? ??? ?? ??? ????. ???????">??? ?????? ????? ??????? (????)</button></form>
+    <form method="post"><?php controls('cloud_backup_now'); ?><button class="button primary" type="submit">نسخ احتياطي الآن (DB)</button></form>
+    <form method="post"><?php controls('cloud_run_worker'); ?><button class="button" type="submit">تشغيل عامل الرفع (مهمة واحدة)</button></form>
+    <form method="post"><?php controls('cloud_scan_existing'); ?><button class="button" type="submit" data-confirm="سيُضاف حتى 500 ملف قديم إلى طابور الرفع بدون حذف أي ملف محلي. متابعة؟">فحص وترحيل النسخ القديمة (دفعة)</button></form>
   </div>
-  <p class="muted">??????? ???? ??? Drive ?? ????? SHA-256 ??? ??? ?????? ?verified?. ?? ???? ??? ??????. ??????? ?????? ??????? ??? ??? ???? ??????? (cron/CLI) ??? ?????.</p>
-  <p class="muted">????? ?????? ??? Hostinger (cron ?? 5 ?????): <code>php /home/USER/domains/DOMAIN/public_html/admin/cloud-worker.php 1 50</code> (?? ??? URL ???? ???? ?? config).</p>
+  <p class="muted">الترحيل يرفع إلى Drive ثم يتحقق SHA-256 قبل وضع الحالة «verified». لا يوجد حذف تلقائي. التنفيذ الكامل للترحيل يتم عبر عامل الخلفية (cron/CLI) على دفعات.</p>
+  <p class="muted">تشغيل العامل على Hostinger (cron كل 5 دقائق): <code>php /home/USER/domains/DOMAIN/public_html/admin/cloud-worker.php 1 50</code></p>
 </section>
 
 <section class="panel">
-  <h3>?????? ??????? ???????</h3>
-  <div class="table-wrap"><table class="table"><thead><tr><th>??????</th><th>?????</th><th>???????</th><th>?????</th></tr></thead><tbody>
+  <h3>تفاصيل المساحة المحلية</h3>
+  <div class="table-wrap"><table class="table"><thead><tr><th>المسار</th><th>موجود</th><th>الملفات</th><th>الحجم</th></tr></thead><tbody>
   <?php foreach (($ov['paths'] ?? []) as $label => $pp): ?>
-    <tr><td><?= $e($label) ?></td><td><?= $pp['exists']?'???':'??' ?></td><td><?= $e((int)$pp['files']) ?></td><td><?= $e($fmtBytes((int)$pp['bytes'])) ?></td></tr>
+    <tr><td><?= $e($label) ?></td><td><?= $pp['exists']?'نعم':'لا' ?></td><td><?= $e((int)$pp['files']) ?></td><td><?= $e($fmtBytes((int)$pp['bytes'])) ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
 </section>
 
 <section class="panel">
-  <h3>???? ??????</h3>
-  <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>?????</th><th>??????</th><th>???????</th><th>??? ???</th><th>?????</th></tr></thead><tbody>
+  <h3>أحدث المهام</h3>
+  <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>النوع</th><th>الحالة</th><th>محاولات</th><th>آخر خطأ</th><th>تحديث</th></tr></thead><tbody>
   <?php foreach ($cloudJobs as $j): ?>
     <tr><td><code><?= $e($j['id']) ?></code></td><td><?= $e($j['kind']) ?></td><td><?= $e($j['status']) ?></td><td><?= $e((int)$j['attempts']) ?>/<?= $e((int)$j['max_attempts']) ?></td><td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="<?= $e($j['last_error']) ?>"><?= $e($j['last_error']) ?></td><td><?= $e(date('Y-m-d H:i', (int)$j['updated_at'])) ?></td></tr>
-  <?php endforeach; if (empty($cloudJobs)): ?><tr><td colspan="6" class="muted">?? ???? ???? ???.</td></tr><?php endif; ?>
+  <?php endforeach; if (empty($cloudJobs)): ?><tr><td colspan="6" class="muted">لا_JOBS</td></tr><?php endif; ?>
   </tbody></table></div>
 </section>
 
 <section class="panel">
-  <h3>???? ??????? (Manifest)</h3>
-  <div class="table-wrap"><table class="table"><thead><tr><th>?????</th><th>?????</th><th>?????</th><th>SHA-256</th><th>??????</th><th>Drive ID</th><th>?????</th></tr></thead><tbody>
+  <h3>أحدث العناصر (Manifest)</h3>
+  <div class="table-wrap"><table class="table"><thead><tr><th>النوع</th><th>الملف</th><th>الحجم</th><th>SHA-256</th><th>الحالة</th><th>Drive ID</th><th>تاريخ</th></tr></thead><tbody>
   <?php foreach ($cloudManifests as $m): ?>
     <tr>
       <td><?= $e($m['kind']) ?></td>
@@ -94,6 +94,6 @@ $level = $pct >= 95 ? '??? ???' : ($pct >= 90 ? '???' : ($pct >= 80 ? '?????' : 
       <td><code><?= $e($m['drive_file_id'] ?: '?') ?></code></td>
       <td><?= $e(date('Y-m-d H:i', (int)$m['updated_at'])) ?></td>
     </tr>
-  <?php endforeach; if (empty($cloudManifests)): ?><tr><td colspan="7" class="muted">?? ???? Manifest ???.</td></tr><?php endif; ?>
+  <?php endforeach; if (empty($cloudManifests)): ?><tr><td colspan="7" class="muted">لا_MANIFEST</td></tr><?php endif; ?>
   </tbody></table></div>
 </section>
