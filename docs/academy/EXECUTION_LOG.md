@@ -181,6 +181,23 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - Tests (synthetic): WAL database with rows only in the WAL and a concurrent reader, restore drill in an isolated
   folder (integrity_check, every row, byte-identical, writable, back to WAL), both methods, fallback, broken file,
   lock held by another process, stale partials, diagnostics returning no content.
+- PR #251 merged. Its deploy stopped on the server at the deploy's own pre-deploy snapshot (`php -r … VACUUM INTO`,
+  exit 255, before any file was replaced, so production kept the previous code): the same copy that fails for the
+  import fails over SSH too, which rules out a web-server-only cause. The deploy keeps a full database copy in
+  `backups/admin-ci.*` on every run and never removed one. Follow-up: the deploy prints a storage report (df, inodes,
+  quota, file-size limit, database/WAL/SHM sizes, folder sizes, snapshot count), keeps the newest three deploy
+  snapshots and prints the SQLite error if the copy still fails.
+- Retention follow-up (#254): the remote shell has no `/dev/fd`, so the pruning loop now reads from a plain pipe.
+- **Deploy run 48143601876 (2026-12-08):**
+  - **Before:**
+    - 43 deploy snapshots (about 330–366 MB each), with `backups` at about 14.4 GB.
+    - The other large folders: `library-media` 6.9 GB, `academy-media` 5.6 GB, `stories-archive` 3.0 GB, `academy-backups` 1.8 GB.
+    - The database was 380 MB.
+    - The shared filesystem showed 50% used and 54% of inodes. `quota` is not installed, and `ulimit -f` is unlimited.
+  - **Pruning:** 40 snapshots removed and 3 kept. `backups` is now 840 MB, and 13.5 GB was freed.
+  - **After pruning:** the same `VACUUM INTO` snapshot that had failed now succeeded ("Private backup created"), and every health check passed.
+  - **What this shows:** the copy fails while about 32 GB of the account's private storage is used and succeeds once it is under 19 GB. That fits an account storage limit that `df` does not show, because `df` reports the shared disk. The host does not print the limit itself, so this is the strongest evidence available from the deploy shell.
+  - **Remaining check:** `academy_storage_health` with `check=true, probe=true` exercises the import's own backup path (the PHP process behind the web server). Run it before the next import commit.
 
 ### Batch 14 — activity engine, open activities and backfill (2026-12-08)
 
