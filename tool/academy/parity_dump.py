@@ -40,6 +40,8 @@ def cases():
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
+    add("header evidence quiz", "quiz", "INT-HAJ-06", t.header_evidence_quiz_doc())
+    add("header evidence quiz invalid answer", "quiz", "INT-HAJ-06", t.header_evidence_quiz_doc(wrong=True))
     add("short category bank nodes", "activity", "INT-HAJ-02", t.short_category_bank_doc())
     add("short category bank bare", "activity", "INT-HAJ-02", t.short_category_bank_doc(""))
     add("inline category bank in instructions", "activity", "INT-HAJ-01", t.inline_category_bank_doc())
