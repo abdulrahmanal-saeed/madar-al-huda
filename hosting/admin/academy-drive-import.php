@@ -183,7 +183,7 @@ function academyDriveLessonExtract(PDO $db, AcademyDriveClient $drive, string $l
     $blocks = [];
     foreach (['article_ar' => 'ar', 'article_en' => 'en'] as $part => $lang) {
         if (!isset($lines[$part])) continue;
-        [$title, $article] = academyParseArticle($lines[$part], $lang);
+        [$title, $article] = academyParseArticle($lines[$part], $lang, $lessonId);
         $titles[$lang] = $title;
         array_push($blocks, ...$article);
         $components[$part]['blocks'] = count($article);

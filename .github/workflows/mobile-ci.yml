@@ -127,6 +127,7 @@ jobs:
           php hosting/tests/academy_lesson_complete_test.php
           php hosting/tests/academy_exams_test.php
           php hosting/tests/academy_extract_parity_test.php
+          php hosting/tests/academy_extract_generic_test.php
           php hosting/tests/academy_relations_test.php
           php hosting/tests/academy_ids_test.php
           php hosting/tests/academy_admin_test.php

@@ -36,7 +36,7 @@ def cases():
             card, pr = x.parse_review_log(lines, lid)
             exp = {"card": card, "problems": pr}
         else:
-            title, blocks = x.parse_article(lines, "ar")
+            title, blocks = x.parse_article(lines, "ar", lid)
             exp = {"title": title, "blocks": blocks}
         out.append({"name": name, "kind": kind, "lessonId": lid, "doc": d, "lines": lines, "expected": exp})
 
@@ -366,6 +366,43 @@ def cases():
     add("shared case bank combined feedback", "activity", "INT-FST-08", t.shared_case_doc())
     add("compact fasting timeline", "activity", "INT-FST-03", t.compact_fasting_doc())
     add("private fasting self review", "activity", "INT-FST-09", t.fasting_private_plan_doc())
+    add("generic one-line quiz", "quiz", "INT-HAD-01", doc(
+        (N, "INT-HAD-01-QUIZ | 2 × 1 | نجاح 2/2 بلا تقريب | v0.1"), (N, "Single choice; stable option IDs A/B/C."),
+        (N, "Q01 O1 | recall | E01 | ما الفكرة؟ What is the idea? A فكرة أ / idea a; B فكرة ب / idea b; C فكرة ج / idea c. Key A. السبب. Reason."),
+        (N, "Q02 O2 | analysis | E02/E04 | ما الإجراء؟ A post says something. What should you do? A تحقق / verify; B انشر / share. Key A. لا. No."),
+        (N, "عند الخطأ راجع الدليل. Review the evidence.")))
+    add("generic option-line quiz with summary key", "quiz", "ADV-AQD-09", doc(
+        (N, "ADV-AQD-09-QUIZ | 2 single-choice questions | 2/2 passes, no rounding."),
+        (N, "Q01 | O1 | understanding | E01/E02. ما المعنى؟ / What is the meaning?"),
+        (N, "a: الأول / the first. b: الثاني / the second. c: الثالث / the third."),
+        (N, "Key a. صواب: حددت. خطأ: راجع. Correct: identified; reread."),
+        (N, "Q02 | O2/O3 | application | E04–E06. ما الأنسب؟ / Which fits?"), (N, "a: هذا / this. b: ذاك / that."),
+        (N, "Key b. صواب: نعم. خطأ: لا. Correct: yes."), (N, "Full key a,b.")))
+    add("generic quiz summary key conflict", "quiz", "ADV-AQD-09", doc(
+        (N, "2/2 passes"), (N, "Q01 | O1 | x | E01. س؟ / Q?"), (N, "a: أ / a. b: ب / b."), (N, "Key a."),
+        (N, "Q02 | O1 | x | E01. س؟ / Q?"), (N, "a: أ / a. b: ب / b."), (N, "Key b."), (N, "Full key a,a.")))
+    add("generic lettered option lines", "quiz", "INT-USL-01", doc(
+        (N, "INT-USL-01-QUIZ | 1 × 1 | النجاح 1/1 بلا تقريب"), (N, "INT-USL-01-Q01 | O1 | recall | E01/E02"),
+        (N, "أي علم؟ / Which discipline?"), (N, "A — علم أ / Discipline a"), (N, "B — علم ب / Discipline b"),
+        (N, "answer\\_key=B"), (N, "التفسير / Correct: لأنه كذلك. / Because it is so."),
+        (N, "عند الخطأ / Incorrect: راجع المقال. Revisit the article.")))
+    add("generic key evidence and Arabic-only option", "quiz", "INT-QUR-09", doc(
+        (N, "خمسة أسئلة؛ نجاح 1/1 دون خصم."), (N, "Q01 | O3 | معرفة / recall"), (N, "أي مما يلي النص؟ / Which is the text?"),
+        (N, "A ﴿نص مقتبس﴾؛ B شرح عربي / Arabic explanation؛ C شرح آخر / another explanation."),
+        (N, "Key A. E01,E09. صحيح: هذا هو النص. / This is the text. خطأ: الشرح غير النص. / Commentary is not the text."),
+        (N, "المفتاح A. لا اختبار على غير ذلك.")))
+    add("generic pipe cards", "cards", "INT-HAD-01", doc(
+        (N, "INT-HAD-01 | Flashcards | v0.1"), (N, "R01 O1 E01 | ما هذا؟ / What is this? | شيء / a thing."),
+        (N, "R02 O2 E03/E05 | ما ذاك؟ / What is that? | آخر / another."), (N, "مراجعة 1،3،7 يومًا. No grades.")))
+    add("generic labelled cards", "cards", "ADV-AQD-09", doc(
+        (N, "FLASHCARDS | review after 1,3,7 days."), (N, "R01 | O1 | E01 | principle. أمام: ما الأصل؟ / What principle? خلف: أصل / a principle."),
+        (N, "All short IDs prefixed.")))
+    add("generic front and back lines", "cards", "INT-USL-01", doc(
+        (N, "بطاقات المراجعة | Retrieval cards"), (N, "INT-USL-01-R01 | O1 | مصطلح / term | E01"),
+        (N, "وجه / Front: ما هذا؟ / What is it?"), (N, "ظهر / Back: هو كذا. / It is so."), (N, "المراجعة بعد 1 و3 أيام.")))
+    add("generic card without back", "cards", "INT-USL-01", doc((N, "R01 | O1 | E01 | أمام: سؤال فقط / question only")))
+    add("article title beside the lesson id", "article", "INT-AQD-06", doc((N, "عنوان الدرس — INT-AQD-06"), ("HEADING_1", "مقدمة"), (N, "نص.")))
+    add("article without title", "article", "INT-AQD-06", doc((N, "مقدمة بلا معرف"), (N, "نص.")))
     add("article", "article", "FND-AQD-01", doc(("TITLE", "عنوان"), ("HEADING_2", "قسم"), (N, "قُلْ هُوَ  — “quotes”\tx"), ("HEADING_3", "فرعي")))
     add("fictional ethics letter cases", "activity", "INT-ETH-01", t.ethics_letter_cases_doc())
     add("labelled ethics spending choices", "activity", "INT-ETH-05", t.ethics_letter_cases_doc(True))

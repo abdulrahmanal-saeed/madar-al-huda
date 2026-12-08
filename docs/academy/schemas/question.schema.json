@@ -63,7 +63,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^(O\\d{2}|T|F|[A-Za-z][A-Za-z0-9_]{1,31})$"
+            "pattern": "^(O\\d{2}|T|F|[A-Za-z]|[A-Za-z][A-Za-z0-9_]{1,31})$"
           },
           "text": {
             "type": "object",

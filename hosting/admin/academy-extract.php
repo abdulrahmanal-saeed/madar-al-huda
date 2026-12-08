@@ -9,6 +9,7 @@ declare(strict_types=1);
  *
  * Pure functions: no database, no network. The Drive job runner feeds them documents.
  */
+require_once __DIR__ . '/academy-extract-generic.php';
 
 const ACADEMY_X_ID = '(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}';
 
@@ -119,12 +120,19 @@ function axSlashPair(string $text): ?array
 // ---------- article ----------
 
 /** @return array{0:string,1:list<array>} */
-function academyParseArticle(array $lines, string $language): array
+function academyParseArticle(array $lines, string $language, ?string $lessonId = null): array
 {
     $title = '';
     $blocks = [];
+    // No line in the Title style: the first line, when it is the title written next to the lesson id, is the title.
+    $first = null;
+    if ($lessonId !== null && !array_filter($lines, static fn(array $l): bool => $l[0] === 'TITLE')) {
+        $first = axgArticleTitle($lines, $lessonId);
+    }
     foreach ($lines as [$style, $text]) {
-        if ($style === 'TITLE' && $title === '') {
+        if ($first !== null && $title === '') {
+            $title = $first;
+        } elseif ($style === 'TITLE' && $title === '') {
             $title = $text;
         } elseif (str_starts_with($style, 'HEADING')) {
             $blocks[] = ['type' => 'heading', 'level' => (int) substr($style, -1), 'language' => $language, 'text' => [$language => $text]];
@@ -490,7 +498,16 @@ function axQuranInlineCards(array $lines, string $lessonId): ?array
     return [$out, $problems];
 }
 
+/** The layout readers first; when they write no card at all, the generic block reader is used if it reads every card. */
 function academyParseFlashcards(array $lines, string $lessonId): array
+{
+    $layout = axParseFlashcardsLayouts($lines, $lessonId);
+    if ($layout[1] === [] || $layout[0] !== []) return $layout;
+    $generic = axGenericFlashcards($lines, $lessonId);
+    return $generic !== null && $generic[0] !== [] && $generic[1] === [] ? $generic : $layout;
+}
+
+function axParseFlashcardsLayouts(array $lines, string $lessonId): array
 {
     $labelled = axQuranInlineCards($lines, $lessonId) ?? axFlashcardsHeaderEvidence($lines, $lessonId) ?? axFlashcardsOneParagraph($lines, $lessonId) ?? axFlashcardsCombinedBack($lines, $lessonId) ?? axFlashcardsLanguageLabels($lines, $lessonId) ?? axFlashcardsInlineSides($lines, $lessonId);
     $L = axQ($lessonId);
@@ -1201,7 +1218,21 @@ function axQuranCompactQuiz(array $lines, string $lessonId): ?array
     return [$quiz, $questions, $problems];
 }
 
+/**
+ * The layout readers first; when they leave questions without options or a key, the generic block reader is
+ * tried and used only if it reads the whole document without a problem.
+ */
 function academyParseQuiz(array $lines, string $lessonId): array
+{
+    $layout = axParseQuizLayouts($lines, $lessonId);
+    if ($layout[2] === []) return $layout;
+    $unread = $layout[1] === [] || array_filter($layout[1], static fn(array $q): bool => !isset($q['answer']) || count($q['options'] ?? []) < 2) !== [];
+    if (!$unread) return $layout;
+    $generic = axGenericQuiz($lines, $lessonId);
+    return $generic !== null && $generic[1] !== [] && $generic[2] === [] ? $generic : $layout;
+}
+
+function axParseQuizLayouts(array $lines, string $lessonId): array
 {
     $quranCompact = axQuranCompactQuiz($lines, $lessonId);
     if ($quranCompact !== null) return $quranCompact;
