@@ -1952,5 +1952,34 @@ class QuranInlineCardsRegression(unittest.TestCase):
             self.assertIn(lid + "-R01: reversed evidence range", x.parse_flashcards(x.doc_lines(quran_inline_cards_doc(piped, True)), lid)[1])
 
 
+def quran_compact_quiz_doc(wrong=False, reversed_range=False):
+    n, lid = "NORMAL_TEXT", "INT-QUR-01"
+    refs = "E03–E01" if reversed_range else "E01–E03"
+    return doc((n, lid + "-QUIZ | v0.1 | AR/EN"),
+               (n, "اختيار واحد؛ نجاح 1/2. / Single choice, pass 1/2."),
+               (n, "Q01 | O1/O2 | فهم / comparison"),
+               (n, "سؤال؟ / Question?"),
+               (n, "A أول / First؛ B ثان / Second؛ C ثالث / Third."),
+               (n, f"Key A. {refs},E05. صحيح: شرح. / Answer. خطأ: راجع. / Review."),
+               (n, "Q02 | O2 | معرفة / recall"),
+               (n, "مثال؟ / Example?"),
+               (n, "A أول / First؛ B ثان / Second؛ C ثالث / Third."),
+               (n, "Key B. E02. صحيح: شرح. / Answer. خطأ: راجع. / Review."),
+               (n, "المفتاح " + ("B,B" if wrong else "A,B") + ". لا بدائل إضافية."))
+
+
+class QuranCompactQuizRegression(unittest.TestCase):
+    def test_explicit_option_keys_and_evidence(self):
+        q, questions, problems = x.parse_quiz(x.doc_lines(quran_compact_quiz_doc()), "INT-QUR-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(q["passMark"], 1)
+        self.assertEqual([v["answer"] for v in questions], ["A", "B"])
+        self.assertEqual(questions[0]["evidence"], ["INT-QUR-01-E01", "INT-QUR-01-E02", "INT-QUR-01-E03", "INT-QUR-01-E05"])
+        self.assertEqual(questions[0]["options"][1]["text"]["en"], "Second")
+        self.assertEqual(questions[0]["eligibleFor"], ["lesson_quiz"])
+        self.assertIn("Quran aggregate key disagrees with question keys", x.parse_quiz(x.doc_lines(quran_compact_quiz_doc(True)), "INT-QUR-01")[2])
+        self.assertIn("INT-QUR-01-Q01: reversed evidence range", x.parse_quiz(x.doc_lines(quran_compact_quiz_doc(False, True)), "INT-QUR-01")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
