@@ -1378,5 +1378,51 @@ class PlainCategoryActivityRegression(unittest.TestCase):
         self.assertIn("aggregate activity key disagrees with item keys", x.parse_activity(rows, "INT-ETH-03")[2])
 
 
+def numeric_tagged_quiz_doc(spaced=False, wrong=False):
+    n, lid = "NORMAL_TEXT", "INT-ZAK-03"
+    opts = "O01 25% O02 2.5% O03 0.25%" if spaced else "O01 25% | O02 2.5% | O03 0.25%"
+    return doc((n, lid + "-QUIZ | اختبار | Quiz"), (n, "النجاح 2/2."),
+               (n, lid + "-Q01 | O1 | فهم/understanding | tag: example"),
+               (n, "سؤال؟ / Question?"), (n, opts),
+               (n, "key O02. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E01."),
+               (n, lid + "-Q02 | O1 | فهم/understanding | tag: example"),
+               (n, "سؤال؟ / Question?"), (n, "O01 أ / A"), (n, "O02 ب / B"),
+               (n, "key O01. الصواب: جواب. Correct: Answer. الخطأ: راجع. Retry: Review. E02."),
+               (n, "مفتاح الأسئلة: O01/O01." if wrong else "مفتاح الأسئلة: O02/O01."))
+
+
+def separate_prose_review_doc(pipe=False, wrong=False):
+    n = "NORMAL_TEXT"
+    ordinal = "3" if wrong else "2"
+    placement = f"INT | ZAK | الوحدة الأولى | الدرس {ordinal} من 10 | v0.1 | تاريخ" if pipe else f"المستوى INT، المسار ZAK، الوحدة الأولى، الترتيب {ordinal} من 10؛ v0.1، تاريخ."
+    return doc((n, "INT-ZAK-02 | سجل مراجعة الدرس | Review"),
+               (n, "عنوان | Title" if pipe else "عنوان — Title"), (n, placement),
+               (n, "الهدف المنهجي: هدف. O1 نتيجة؛ O2 تطبيق. وصف: وصف عربي. Description: English description. المتطلب INT-ZAK-01 محفوظ. المحاور: موضوع."),
+               (n, "المقالان 100 كلمة."), (n, "الحالة: مسودة غير معتمدة."),
+               (n, "ملف — https://docs.google.com/document/d/ExampleFileID/edit"))
+
+
+class ZakahProseRegression(unittest.TestCase):
+    def test_numeric_options_preserve_shared_symbols(self):
+        for spaced in (True, False):
+            q, qs, problems = x.parse_quiz(x.doc_lines(numeric_tagged_quiz_doc(spaced)), "INT-ZAK-03")
+            self.assertEqual(problems, [])
+            self.assertEqual(qs[0]["options"][1], {"id": "O02", "text": {"ar": "2.5%", "en": "2.5%"}})
+            self.assertEqual(qs[0]["answer"], "O02")
+        self.assertIn("aggregate key does not match individual keys", x.parse_quiz(x.doc_lines(numeric_tagged_quiz_doc(wrong=True)), "INT-ZAK-03")[2])
+
+    def test_separate_prose_metadata_preserves_missing_translation(self):
+        for pipe in (True, False):
+            card, problems = x.parse_review_log(x.doc_lines(separate_prose_review_doc(pipe)), "INT-ZAK-02")
+            self.assertEqual(problems, [])
+            self.assertEqual(card["title"], {"ar": "عنوان", "en": "Title"})
+            self.assertEqual(card["description"], {"ar": "وصف عربي.", "en": "English description."})
+            self.assertEqual(card["objective"]["en"], "")
+            self.assertEqual(card["trackOrder"], 2)
+            self.assertIn("INT-ZAK-01", card["prerequisitesText"])
+            self.assertIn("الحالة: مسودة غير معتمدة.", card["internal"]["review"])
+        self.assertIn("INT-ZAK-02: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(separate_prose_review_doc(wrong=True)), "INT-ZAK-02")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
