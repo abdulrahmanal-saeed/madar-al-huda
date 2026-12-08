@@ -3277,7 +3277,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
                 problems.append("invalid case " + ident)
             current = {"id": ident, "text": prompt or {"ar": "", "en": ""}, "options": []}
             continue
-        o = re.fullmatch(r"([A-Z]|O\d{2})\s+(.+)", t)
+        o = re.fullmatch(r"(O\d{2}|[A-Z])\s+(.+)", t)
         if o and current is not None:
             bi = pair(o[2])
             if bi is None or any(v["id"] == o[1] for v in current["options"]):
@@ -3285,7 +3285,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
             else:
                 current["options"].append({"id": o[1], "text": bi})
             continue
-        k = re.fullmatch(r"key\s+([A-Z]|O\d{2})\s*(?:\|\s*)?(E\d{2}(?:/E\d{2})*)(?:\s*\(إحالة أولية؛ لا سؤال على المذاهب\)|؛ تطبيق (?:سلامة|حماية) عام)?\.\s*صحيح:\s*(.+)", t)
+        k = re.fullmatch(r"key\s+(O\d{2}|[A-Z])\s*(?:\|\s*)?(E\d{2}(?:/E\d{2})*)(?:\s*\(إحالة أولية؛ لا سؤال على المذاهب\)|؛ تطبيق (?:سلامة|حماية) عام)?\.\s*صحيح:\s*(.+)", t)
         if k and current is not None:
             ident = current["id"]
             if len(current["options"]) < 2 or k[1] not in [v["id"] for v in current["options"]]:
@@ -3307,7 +3307,7 @@ def _parse_ethics_letter_cases(lines, lesson_id):
             items.append(current)
             current = None
             continue
-        s = re.search(r"I01[–-](?:I)?(0[456])\s+(?:(?:مفاتيح(?: ثابتة)?|keys)\s+)?((?:[A-Z]|O\d{2})(?:/(?:[A-Z]|O\d{2}))+)", t)
+        s = re.search(r"I01[–-](?:I)?(0[456])\s+(?:(?:مفاتيح(?: ثابتة)?|keys)\s+)?((?:O\d{2}|[A-Z])(?:/(?:O\d{2}|[A-Z]))+)", t)
         if s and (t.startswith("completion formative") or t.startswith("تلميح:") or t.startswith("مفتاح I01") or t.startswith("I01–06 keys")):
             if summary is not None or current is not None:
                 problems.append("duplicate or premature case summary")
