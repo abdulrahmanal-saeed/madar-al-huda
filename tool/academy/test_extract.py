@@ -2014,5 +2014,32 @@ class NumberedEthicsCasesRegression(unittest.TestCase):
             self.assertIn("incomplete or inconsistent case sequence", x.parse_activity(x.doc_lines(numbered_ethics_cases_doc(variant, True)), lid)[2])
 
 
+def quran_review_metadata_doc(wrong=False):
+    n, lid = "NORMAL_TEXT", "INT-QUR-01"
+    return doc((n, lid + " | علوم القرآن | Quran Sciences"),
+               (n, "v0.1 | 5 ديسمبر 2026 | level INT | QUR | " + ("2" if wrong else "1") + " من 12 | وحدة الوحي والنقل (01–05)؛ لا معرف داخلي للوحدة مثبت."),
+               (n, "الوصف: تعلم المعنى. / Learn the meaning. O1 الفهم؛ O2 التطبيق؛ O3 التمييز. المحاور الخمسة حسب المنهج. لا متطلب سابق داخل مسار QUR؛ روابط الطالب غير متحققة."),
+               (n, "المقالان 1015/1345 كلمة؛ لا أزمنة تسجيل مقيسة."),
+               (n, "الحالة: مسودة تحتاج مراجعة بشرية."),
+               (n, "01 - Lesson AR — https://docs.google.com/document/d/abc123/edit"),
+               (n, "تحديث التحقق: لا اعتماد أو نشر."))
+
+
+class QuranReviewMetadataRegression(unittest.TestCase):
+    def test_explicit_metadata_and_internal_review(self):
+        card, problems = x.parse_review_log(x.doc_lines(quran_review_metadata_doc()), "INT-QUR-01")
+        self.assertEqual(problems, [])
+        self.assertEqual(card["title"]["en"], "Quran Sciences")
+        self.assertEqual(card["description"]["en"], "Learn the meaning.")
+        self.assertEqual(card["objective"], {"ar": "O1 الفهم؛ O2 التطبيق؛ O3 التمييز.", "en": ""})
+        self.assertNotIn("unit", card)
+        self.assertEqual(card["trackOrder"], 1)
+        self.assertIn("لا متطلب سابق", card["prerequisitesText"])
+        self.assertEqual(card["assets"][0]["fileId"], "abc123")
+        self.assertIn("تحديث التحقق: لا اعتماد أو نشر.", card["internal"]["review"])
+        self.assertIn("لا أزمنة تسجيل مقيسة", card["internal"]["recording"][0])
+        self.assertIn("INT-QUR-01: placement disagrees with lesson id", x.parse_review_log(x.doc_lines(quran_review_metadata_doc(True)), "INT-QUR-01")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

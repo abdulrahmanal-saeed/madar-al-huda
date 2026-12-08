@@ -4501,11 +4501,57 @@ def _parse_locale_prose_review(lines, lesson_id):
     return card, problems
 
 
+def _parse_quran_review_metadata(lines, lesson_id):
+    """Explicit Quran review title, placement, descriptions and Arabic objectives."""
+    if not re.fullmatch(r"INT-QUR-(?:0[1-9]|10)", lesson_id):
+        return None
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if len(source) < 3:
+        return None
+    h = re.fullmatch(rf"{re.escape(lesson_id)}\s*\|\s*([^|]+)\|\s*([^|]+)", source[0])
+    p = re.fullmatch(r"(v\d+(?:\.\d+)*)\s*\|\s*[^|]+\|\s*level\s+([A-Z]+)\s*\|\s*([A-Z]+)\s*\|\s*(\d+)\s+من\s+(\d+)(.*)", source[1])
+    d = re.fullmatch(r"الوصف:\s*(.+?)\s+/\s+(.+?)\s+(O1\s+.+?)(?=\s+المحاور|\s+المتطلب|\s+لا متطلب|$)(.*)", source[2])
+    if not h or not p or not d:
+        return None
+    card = {"lessonId": lesson_id, "title": {"ar": h[1].strip(), "en": h[2].strip()},
+            "level": {"ar": p[2]}, "track": {"ar": p[3]}, "trackOrder": int(p[4]), "trackSize": int(p[5]),
+            "version": p[1], "description": {"ar": d[1].strip(), "en": d[2].strip()},
+            "objective": {"ar": d[3].strip(), "en": ""}, "internal": {"recording": [], "review": source.copy()}}
+    problems = []
+    level, track, order = lesson_id.split("-")
+    if level != p[2] or track != p[3] or int(order) != card["trackOrder"] or card["trackSize"] != 12:
+        problems.append(f"{lesson_id}: placement disagrees with lesson id")
+    if re.findall(r"\bO\d+\b", d[3]) != ["O1", "O2", "O3"]:
+        problems.append(f"{lesson_id}: missing or duplicate objective code")
+    for field in ("title", "description"):
+        for lang in ("ar", "en"):
+            if not card[field][lang]:
+                problems.append(f"{lesson_id}: missing {lang} {field}")
+    card["internal"]["review"].extend(["Source objective is Arabic-only; English objective requires human review.",
+                                       "Source does not establish a unit; curriculum placement requires human review."])
+    pre = re.search(r"(?:^|\s)((?:المتطلب(?:ات)?|لا متطلب)\s+.*)$", d[4])
+    if pre:
+        card["prerequisitesText"] = pre[1].strip()
+    outline = re.search(r"(?:^|\s)(المحاور.*?)(?=\s+(?:المتطلب|لا متطلب)|$)", d[4])
+    if outline:
+        card["outline"] = outline[1].strip()
+    for t in source[3:]:
+        if t.startswith("المقالان"):
+            card["internal"]["recording"].append(t)
+        a = re.match(r"^(.+?)\s+—\s+https://docs\.google\.com/document/d/([A-Za-z0-9_-]+)", t)
+        if a:
+            card.setdefault("assets", []).append({"label": a[1], "fileId": a[2]})
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    quran = _parse_quran_review_metadata(lines, lesson_id)
+    if quran is not None:
+        return quran
     locale = _parse_locale_prose_review(lines, lesson_id)
     if locale is not None:
         return locale
