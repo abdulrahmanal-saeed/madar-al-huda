@@ -1741,5 +1741,30 @@ class HeaderEvidenceCardsRegression(unittest.TestCase):
         self.assertIn("INT-HAJ-06-R01: card header codes disagree", x.parse_flashcards(x.doc_lines(header_evidence_cards_doc(wrong=True)), "INT-HAJ-06")[1])
 
 
+def english_only_review_doc(unit=True):
+    n = "NORMAL_TEXT"
+    placement = "المستوى INT، المسار HAJ، " + ("الوحدة الأولى (01–03)، " if unit else "") + "الترتيب 2 من 10؛ v0.1، تاريخ."
+    return doc((n, "INT-HAJ-02 | بيانات الدرس وسجل المراجعة | Review"),
+               (n, "عنوان — Title"), (n, placement),
+               (n, "الهدف المنهجي: هدف. O1 نتيجة؛ O2 تطبيق. Description: English description. المتطلب INT-HAJ-01 محفوظ. المحاور: موضوع."),
+               (n, "المقالان 100 كلمة."), (n, "الحالة: مسودة غير معتمدة."),
+               (n, "ملف — https://docs.google.com/document/d/ExampleFileID/edit"))
+
+
+class IncompleteReviewMetadataRegression(unittest.TestCase):
+    def test_extract_without_inventing_missing_description(self):
+        for unit in (True, False):
+            with self.subTest(unit=unit):
+                card, problems = x.parse_review_log(x.doc_lines(english_only_review_doc(unit)), "INT-HAJ-02")
+                self.assertEqual(problems, ["INT-HAJ-02: missing ar description"])
+                self.assertEqual(card["title"], {"ar": "عنوان", "en": "Title"})
+                self.assertEqual(card["description"], {"ar": "", "en": "English description."})
+                self.assertEqual(card["unit"]["ar"], "الوحدة الأولى (01–03)" if unit else "")
+                self.assertEqual(card["objective"], {"ar": "هدف. O1 نتيجة؛ O2 تطبيق.", "en": ""})
+                self.assertIn("Source description is English-only; Arabic description requires human review.", card["internal"]["review"])
+                self.assertIn("الحالة: مسودة غير معتمدة.", card["internal"]["review"])
+                self.assertEqual(card["assets"][0]["fileId"], "ExampleFileID")
+
+
 if __name__ == "__main__":
     unittest.main()
