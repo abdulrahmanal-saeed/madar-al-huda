@@ -2630,10 +2630,89 @@ def _parse_prose_category_activity(lines, lesson_id):
     return act, unparsed, problems
 
 
+def _parse_pipe_simulation_activity(lines, lesson_id):
+    """Pipe-separated per-item options in explicitly keyed teaching simulations."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if not source:
+        return None
+    h = re.fullmatch(rf"({re.escape(lesson_id)}-A\d{{2}})\s*\|\s*([^|]+?)\s*\|\s*([^|]+)", source[0])
+    if not h or not any(re.match(r"^I\d{2}:?\s+.+\s+O\d{2}\s+.+\s+\|\s+O\d{2}\s+.+\.\s+key\s+O\d{2}\.", t) for t in source):
+        return None
+
+    def pair(t):
+        parts = [p.strip() for p in t.split(" / ")]
+        return {"ar": parts[0], "en": parts[1]} if len(parts) == 2 and all(parts) else None
+
+    act = {"id": h[1], "lessonId": lesson_id, "type": "scenario", "title": {"ar": h[2].strip(), "en": h[3].strip()}}
+    items, key, feedback, ev = [], {}, {}, {}
+    problems, unparsed, pre, footer = [], [], [], []
+    summary = None
+    for t in source[1:]:
+        m = re.fullmatch(r"(I\d{2}):?\s+(.+?)\s+(O\d{2}\s+.*?)\.\s+key\s+(O\d{2})\.\s*(?:الصواب|صواب|صحيح)\s*:?\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*(?:/|,|،|–|-)\s*E?\d{2})*)\.", t)
+        if m:
+            ident, prompt = m[1], pair(m[2])
+            if ident in key or summary is not None:
+                problems.append("duplicate or late simulation item " + ident)
+            opts, seen = [], set()
+            for part in re.split(r"\s*\|\s*(?=O\d{2}\s)", m[3]):
+                o = re.fullmatch(r"(O\d{2})\s+(.+)", part)
+                if not o:
+                    problems.append(f"{ident}: invalid option row")
+                    continue
+                value = o[2].strip()
+                bi = {"ar": value, "en": value} if re.fullmatch(r"\d+(?:[,.]\d+)*%?", value) else pair(value)
+                if bi is None or o[1] in seen:
+                    problems.append(f"{ident}: invalid or duplicate option")
+                    continue
+                seen.add(o[1])
+                opts.append({"id": o[1], "text": bi})
+            if prompt is None or len(opts) < 2 or m[4] not in seen:
+                problems.append(f"{ident}: incomplete simulation item")
+            items.append({"id": ident, "text": prompt or {"ar": "", "en": ""}, "options": opts})
+            key[ident] = [m[4]]
+            feedback[ident] = {"correct": {"ar": m[5].strip(), "en": m[6].strip()}, "incorrect": {"ar": m[7].strip(), "en": m[8].strip()}}
+            found = []
+            for a, b in re.findall(r"E(\d{2})(?:\s*[–-]\s*E?(\d{2}))?", m[9]):
+                start, end = int(a), int(b or a)
+                if start > end:
+                    problems.append(f"{ident}: reversed evidence range")
+                found.extend(f"{lesson_id}-E{n:02d}" for n in range(start, end + 1))
+            ev[ident] = list(dict.fromkeys(found))
+            continue
+        m = re.match(r"^(?:المفتاح|مفتاح)\s*:?\s*(O\d{2}(?:/O\d{2})*)(?:[.;؛]|\s|$)", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate simulation key")
+            summary = m[1].split("/")
+            footer.append(t)
+            continue
+        if t.startswith("مهمة مفتوحة:") and items:
+            footer.append(t)
+            continue
+        if re.match(r"^I\d{2}\b", t):
+            problems.append("unread simulation item: " + t[:60])
+            unparsed.append(t)
+            continue
+        if not items:
+            pre.append(t)
+        else:
+            unparsed.append(t)
+    if not items or not pre:
+        problems.append("incomplete simulation activity")
+    if summary != [v[0] for v in key.values()]:
+        problems.append("aggregate simulation key disagrees with item keys")
+    instructions = "\n".join(pre)
+    act.update(instructions={"ar": instructions, "en": instructions}, items=items, key=key, feedback=feedback, itemEvidence=ev, completion="\n".join(footer), sourceText=source)
+    return act, unparsed, problems
+
+
 def parse_activity(lines, lesson_id):
     """(activity body, [unparsed lines], [problems]). Layouts: Foundation (`N1 • ar | en`, `المفتاح | Key: N1 → D1`,
     `إذا أصاب/أخطأ`), Intermediate (`-A01-I01` blocks, `I01 → TEXT | E03`), Advanced (`B1 • …`, `B1=T، E03. صواب…`).
     Every text is copied as written; ids are never renamed; anything not placed is returned in `unparsed`."""
+    pipe_simulation = _parse_pipe_simulation_activity(lines, lesson_id)
+    if pipe_simulation is not None:
+        return pipe_simulation
     prose_category = _parse_prose_category_activity(lines, lesson_id)
     if prose_category is not None:
         return prose_category
