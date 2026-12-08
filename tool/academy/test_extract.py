@@ -1898,5 +1898,30 @@ class EthicsLetterCasesRegression(unittest.TestCase):
             self.assertIn("incomplete or inconsistent case sequence", x.parse_activity(x.doc_lines(ethics_letter_cases_doc(labelled, True)), lid)[2])
 
 
+def separated_classification_doc(wrong=False):
+    n, lid = "NORMAL_TEXT", "INT-ETH-07"
+    return doc((n, lid + "-A01 | تصنيف / Social competition classification | v0.1 | O1"),
+               (n, "صنف المثال. Classify the example."),
+               (n, "F01 فئة أ / Category A"), (n, "F02 فئة ب / Category B"),
+               (n, "I01 مثال أول / First example"),
+               (n, "key F01 | E01/E02. صحيح: شرح. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "I02 مثال ثان / Second example"),
+               (n, "key F02 | E03. صحيح: شرح. Correct: Answer. خطأ: راجع. Incorrect: Review."),
+               (n, "I03 مفتوح غير محسوب: مثال / Example. نموذج: جواب / Answer. E01."),
+               (n, "التغذية الراجعة والتلميح: راجع. / Review. completion formative؛ keys " + ("F02/F02" if wrong else "F01/F02") + "؛ I03 اختياري بلا درجة."))
+
+
+class SeparatedClassificationRegression(unittest.TestCase):
+    def test_explicit_category_keys_and_ungraded_model(self):
+        act, unparsed, problems = x.parse_activity(x.doc_lines(separated_classification_doc()), "INT-ETH-07")
+        self.assertEqual(problems, [])
+        self.assertEqual(unparsed, [])
+        self.assertEqual([v["id"] for v in act["categories"]], ["F01", "F02"])
+        self.assertEqual(act["key"], {"I01": ["F01"], "I02": ["F02"]})
+        self.assertEqual(act["itemEvidence"]["I01"], ["INT-ETH-07-E01", "INT-ETH-07-E02"])
+        self.assertIn("I03 مفتوح غير محسوب", act["completion"])
+        self.assertIn("incomplete or inconsistent classification sequence", x.parse_activity(x.doc_lines(separated_classification_doc(True)), "INT-ETH-07")[2])
+
+
 if __name__ == "__main__":
     unittest.main()
