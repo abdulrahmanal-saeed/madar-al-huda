@@ -1091,7 +1091,7 @@ def _parse_tagged_option_quiz(lines, lesson_id):
             continue
         if cur is None:
             continue
-        m = re.match(r"^(?:المفتاح|مفتاح)\s+Q(\d{2})[–-](?:Q)?(\d{2})\s+(O\d{2}(?:/O\d{2})*)\.", t)
+        m = re.match(r"^(?:المفتاح|مفتاح|المفاتيح)\s+Q(\d{2})[–-](?:Q)?(\d{2})\s+(O\d{2}(?:/O\d{2})*)\.", t)
         if m:
             if summary is not None:
                 problems.append("duplicate aggregate key")
@@ -1106,6 +1106,12 @@ def _parse_tagged_option_quiz(lines, lesson_id):
                 problems.append("duplicate aggregate key")
             summary = [[f"{lesson_id}-{p.split(':')[0]}", p.split(':')[1]] for p in m[1].split()]
             continue
+        m = re.match(r"^مفتاح الأسئلة:\s*(O\d{2}(?:/O\d{2})*)\.", t)
+        if m:
+            if summary is not None:
+                problems.append("duplicate aggregate key")
+            summary = [[f"{lesson_id}-Q{n+1:02d}", key] for n, key in enumerate(m[1].split("/"))]
+            continue
         ident = cur["id"]
         opt = re.match(r"^(O\d{2})\s+(.+)$", t)
         key = re.match(r"^(?:key|المفتاح)\s+(O\d{2})\.\s*(?:الصواب|صواب):\s*(.+?)\s+Correct:\s*(.+?)\s+(?:الخطأ|خطأ):\s*(.+?)\s+Retry:\s*(.+?)\s+(E\d{2}(?:\s*[/,،–-]\s*E\d{2})*)(.*)$", t)
@@ -1114,11 +1120,15 @@ def _parse_tagged_option_quiz(lines, lesson_id):
         elif opt:
             if "answer" in cur:
                 problems.append(f"{ident}: option after key")
-            bi = pair(opt[2])
-            if bi is None:
-                problems.append(f"{ident}: invalid bilingual option")
+            if re.fullmatch(r"(?:O\d{2}\s+[\d,.%]+(?:\s*\|\s*|\s+))*O\d{2}\s+[\d,.%]+", t):
+                for code, number in re.findall(r"(O\d{2})\s+([\d,.%]+)", t):
+                    cur["options"].append({"id": code, "text": {"ar": number, "en": number}})
             else:
-                cur["options"].append({"id": opt[1], "text": bi})
+                bi = pair(opt[2])
+                if bi is None:
+                    problems.append(f"{ident}: invalid bilingual option")
+                else:
+                    cur["options"].append({"id": opt[1], "text": bi})
         elif key:
             if "answer" in cur:
                 problems.append(f"{ident}: duplicate key")
@@ -3345,11 +3355,62 @@ def _parse_draft_metadata_card(lines, lesson_id):
     return card, problems
 
 
+def _parse_separate_prose_review(lines, lesson_id):
+    """Explicit title, placement and labelled prose metadata; preserve the full review internally."""
+    source = [t.strip().strip("\ufeff").strip() for _, t in lines if t.strip().strip("\ufeff").strip()]
+    if len(source) < 4 or not re.fullmatch(rf"{re.escape(lesson_id)}\s*\|\s*(?:بيانات الدرس وسجل المراجعة|سجل مراجعة الدرس)\s*\|\s*Review", source[0]):
+        return None
+    title = re.split(r"\s+(?:\||—)\s+", source[1])
+    if len(title) != 2 or not all(t.strip() for t in title):
+        return None
+    p = re.match(r"^المستوى\s+([A-Z]+)،\s*المسار\s+([A-Z]+)،\s*(.*?)،\s*الترتيب\s+(\d+)\s+من\s+(\d+)؛\s*(v\d+(?:\.\d+)*)\b", source[2])
+    if not p:
+        p = re.match(r"^([A-Z]+)\s*\|\s*([A-Z]+)\s*\|\s*(.*?)\s*\|\s*الدرس\s+(\d+)\s+من\s+(\d+)\s*\|\s*(v\d+(?:\.\d+)*)\b", source[2])
+    if not p:
+        return None
+    m = re.match(r"^(?:الهدف المنهجي|الهدف المعتمد):\s*(.*?)\s+وصف:\s*(.*?)\s+Description:\s*(.*?)(?=\s+المتطلب(?:ات)?\s+|\s+المحاور(?: الخمسة حسب المنهج)?:|$)(.*)$", source[3])
+    if not m:
+        return None
+    card = {"lessonId": lesson_id, "title": {"ar": title[0].strip(), "en": title[1].strip()},
+            "level": {"ar": p[1]}, "track": {"ar": p[2]}, "unit": {"ar": p[3].strip()},
+            "trackOrder": int(p[4]), "trackSize": int(p[5]), "version": p[6],
+            "description": {"ar": m[2].strip(), "en": m[3].strip()},
+            "objective": {"ar": m[1].strip(), "en": ""},
+            "internal": {"recording": [], "review": source.copy()}}
+    problems = []
+    level, track, order = lesson_id.split("-")
+    if level != p[1] or track != p[2] or int(order) != card["trackOrder"] or not 1 <= card["trackOrder"] <= card["trackSize"]:
+        problems.append(f"{lesson_id}: placement disagrees with lesson id")
+    for lang in ("ar", "en"):
+        if not card["description"][lang]:
+            problems.append(f"{lesson_id}: missing {lang} description")
+    if not card["objective"]["ar"]:
+        problems.append(f"{lesson_id}: missing Arabic objective")
+    else:
+        card["internal"]["review"].append("Source objective is Arabic-only; English objective requires human review.")
+    pre = re.match(r"^\s*(المتطلب(?:ات)?\s+.*?)(?=\s+المحاور(?: الخمسة حسب المنهج)?:|$)", m[4])
+    if pre:
+        card["prerequisitesText"] = pre[1].strip()
+    outline = re.search(r"(?:^|\s)المحاور(?: الخمسة حسب المنهج)?:\s*(.*)$", m[4])
+    if outline:
+        card["outline"] = outline[1]
+    for t in source[4:]:
+        if re.match(r"^(?:تقدير زمن القراءة|المقالان|المدة:|الوسيط:|الوسائط:)", t):
+            card["internal"]["recording"].append(t)
+        a = re.match(r"^(.+?)\s+—\s+https://docs\.google\.com/document/d/([A-Za-z0-9_-]+)", t)
+        if a:
+            card.setdefault("assets", []).append({"label": a[1], "fileId": a[2]})
+    return card, problems
+
+
 def parse_review_log(lines, lesson_id):
     """(card, problems). The lesson card ("بطاقة الدرس وسجل المراجعة"): metadata for the lesson record
     (titles, description, objective, comprehension indicators, duration, order, prerequisites) plus the
     asset list, recording notes and the review record. Recording notes and the review record are internal:
     they go to `internal`, which is kept for the dashboard and never shipped to learners."""
+    separate = _parse_separate_prose_review(lines, lesson_id)
+    if separate is not None:
+        return separate
     draft = _parse_draft_metadata_card(lines, lesson_id)
     if draft is not None:
         return draft
