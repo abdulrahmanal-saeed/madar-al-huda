@@ -215,6 +215,31 @@ ok(str_contains($html, 'تغيّر سجل'), 'conflict explained');
 $html = $render($owner, ['tab' => 'editor', 'id' => 'FND-AQD-08']);
 ok(str_contains($html, 'غير موجود'), 'unknown lesson');
 
+// Readiness distinguishes imported, complete, draft, published (with unpublished changes), missing parts,
+// missing activities, activities waiting for a key, missing media, unresolved references and technical errors.
+academySave($db, 'lesson', ['id' => 'FND-AQD-05', 'title' => ['ar' => 'درس ناقص', 'en' => ''], 'blocks' => [['type' => 'paragraph', 'text' => ['ar' => 'نص']]]], 0, 'importer:test');
+academySave($db, 'lesson', ['id' => 'FND-AQD-06', 'title' => ['ar' => 'درس', 'en' => 'Lesson'], 'blocks' => [['type' => 'paragraph', 'text' => ['ar' => 'نص', 'en' => 'Text']]]], 0, 'importer:test');
+academySave($db, 'activity', ['id' => 'FND-AQD-06-A01', 'lessonId' => 'FND-AQD-06', 'schemaVersion' => 2, 'type' => 'open_question', 'gradingMode' => 'ungraded', 'completionMode' => 'mark_complete',
+    'declaredType' => 'matching', 'instructions' => ['ar' => 'طابق', 'en' => 'Match']], 0, 'importer:test');
+$db->exec("INSERT INTO academy_media(id, lesson_id, language, type, status, updated_at) VALUES ('FND-AQD-05-AR.mp3','FND-AQD-05','ar','audio','missing',1)");
+$db->exec("INSERT INTO academy_relationships(from_id, target_type, target_ref, status) VALUES ('FND-AQD-06', 'hadith', 'h1', 'unresolved')");
+$report = academyReadinessReport($db);
+$fnd = $report['levels']['FND'];
+ok($fnd['imported'] === 3 && $fnd['notImported'] === $fnd['planned'] - 3 && $fnd['draft'] === 3 && $fnd['published'] === 0, 'imported and draft counts');
+ok($report['lessons']['completeDrafts'] === [$L] && $fnd['complete'] === 1 && $fnd['incomplete'] === 2, 'complete draft vs incomplete');
+ok($report['lessons']['missingActivities'] === ['FND-AQD-05'] && $report['lessons']['activitiesWaitingKey'] === ['FND-AQD-06'], 'missing activity vs activity waiting for its key');
+ok($report['lessons']['missingMedia'] === ['FND-AQD-05'] && $report['lessons']['unresolvedReferences'] === ['FND-AQD-06'], 'missing media and unresolved references');
+ok($report['lessons']['publishedWithChanges'] === [], 'nothing published');
+// Simulate a published lesson that was edited afterwards (the app still serves the published revision).
+$rev = (int) academyItem($db, 'lesson', $L)['revision'];
+$db->prepare("UPDATE academy_items SET status = 'published', published_revision = ? WHERE kind = 'lesson' AND id = ?")->execute([$rev - 1, $L]);
+$report = academyReadinessReport($db);
+ok($report['levels']['FND']['published'] === 1 && $report['lessons']['publishedWithChanges'] === [$L] && $report['lessons']['completeDrafts'] === [], 'published with draft changes');
+ok(count(array_filter($report['nextSteps'], static fn (string $s): bool => str_contains($s, 'draft changes'))) === 1, 'next step names the unpublished changes');
+$db->prepare("UPDATE academy_items SET status = 'draft', published_revision = NULL WHERE kind = 'lesson' AND id = ?")->execute([$L]);
+$html = $render($editor, ['tab' => 'center']);
+ok(str_contains($html, 'مكتمل وما زال مسودة') && str_contains($html, 'دروس فيها نشاط ينتظر مفتاحه من المصدر') && str_contains($html, 'tab=editor&amp;id=FND-AQD-06'), 'readiness table and lists link to the editor');
+
 $index = file_get_contents(__DIR__ . '/../admin/index.php');
 ok(str_contains($index, "'academy_editor_save'") && str_contains($index, 'academy-editor.js') && str_contains($index, "'job', 'ed']"), 'index.php wires the editor');
 $js = file_get_contents(__DIR__ . '/../admin/academy-editor.js');

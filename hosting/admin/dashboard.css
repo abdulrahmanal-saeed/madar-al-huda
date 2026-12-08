@@ -275,3 +275,4 @@ progress.job { inline-size: min(16rem, 100%); block-size: .8rem; accent-color: v
 .editor-actions { position: sticky; bottom: 0; background: var(--paper); padding: .6rem 0; }
 .editor-preview { border: 1px solid var(--line); border-radius: .7rem; padding: 1rem; }
 .editor-body { border: 0; padding: 0; margin: 0; min-width: 0; }
+.table-scroll { overflow-x: auto; }

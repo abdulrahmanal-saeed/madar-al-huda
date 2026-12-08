@@ -243,3 +243,17 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - **Student preview** shows no answer keys.
 - **Only three states:** draft, published and archived. There is no review step. Publishing stays a separate owner action on the publish panel.
 - **Permissions:** saving and restoring are owner-only and audited. Other roles see the editor read-only.
+
+### Batch 17 — readiness distinctions (2026-12-08)
+
+- **New per-level counts in `academyReadinessReport`** (the MCP `academy_readiness_report` and the dashboard «مركز المتابعة» table):
+  - not imported and incomplete;
+  - complete but still a draft;
+  - published with draft changes not yet published;
+  - lessons with technical errors (previously always 0);
+  - lessons without an activity;
+  - lessons with missing media;
+  - lessons with unresolved references.
+- **Lesson ids for each case** are listed in `lessons`. This includes activities that the source calls graded but gives no key for.
+- **Dashboard:** each list links to the lesson in the visual editor.
+- **Tests:** `academy_lesson_editor_test.php` covers every distinction with synthetic lessons.

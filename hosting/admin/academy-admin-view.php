@@ -521,9 +521,20 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 </section>
 <section class="panel">
   <h2>الجاهزية</h2>
+  <?php $readyCols = ['planned' => 'مخطط', 'imported' => 'مستورد', 'notImported' => 'لم يُستورد', 'complete' => 'مكتمل المكونات', 'incomplete' => 'ناقص مكونات',
+      'draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مؤرشف', 'completeDrafts' => 'مكتمل وما زال مسودة', 'publishedWithChanges' => 'منشور وله تعديلات غير منشورة',
+      'withBlockers' => 'أخطاء فنية', 'missingActivities' => 'بلا نشاط', 'missingMedia' => 'وسائط ناقصة', 'unresolvedReferences' => 'مراجع غير محسومة']; ?>
+  <div class="table-scroll"><table><thead><tr><th>المستوى</th><?php foreach ($readyCols as $label): ?><th><?= e($label) ?></th><?php endforeach; ?></tr></thead><tbody>
   <?php foreach ($report['levels'] as $code => $row): ?>
-    <div class="row"><span><strong><?= e($code) ?></strong></span>
-      <span>مخطط <bdi><?= e($row['planned']) ?></bdi> · مستورد <bdi><?= e($row['imported']) ?></bdi> · مكتمل المكونات <bdi><?= e($row['complete']) ?></bdi> · منشور <bdi><?= e($row['published']) ?></bdi></span></div>
+    <tr><th><?= e($code) ?></th><?php foreach (array_keys($readyCols) as $col): ?><td><bdi><?= e((int) ($row[$col] ?? 0)) ?></bdi></td><?php endforeach; ?></tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+  <?php $readyLists = ['incomplete' => 'دروس ناقصة المكونات', 'completeDrafts' => 'دروس مكتملة ما زالت مسودات (قرار النشر لك)', 'publishedWithChanges' => 'دروس منشورة لها تعديلات لم تُنشر',
+      'withBlockers' => 'دروس فيها أخطاء فنية تمنع النشر', 'missingActivities' => 'دروس بلا نشاط', 'activitiesWaitingKey' => 'دروس فيها نشاط ينتظر مفتاحه من المصدر',
+      'missingMedia' => 'دروس وسائطها ناقصة', 'unresolvedReferences' => 'دروس فيها مراجع غير محسومة']; ?>
+  <?php foreach ($readyLists as $key => $label): if (($report['lessons'][$key] ?? []) === []) continue; ?>
+    <details><summary><?= e($label) ?> (<bdi><?= e(count($report['lessons'][$key])) ?></bdi>)</summary>
+      <p><?php foreach ($report['lessons'][$key] as $lid): ?><a href="<?= e($aLink(['tab' => 'editor', 'id' => $lid])) ?>"><bdi><?= e($lid) ?></bdi></a> <?php endforeach; ?></p></details>
   <?php endforeach; ?>
   <h3>مكونات ناقصة (عدد الدروس)</h3>
   <?php foreach ($report['missingComponents'] as $component => $n): ?>
