@@ -112,10 +112,10 @@ Legend: **done** = implemented and locally tested; **partial** = implemented wit
 |---|---|
 | Same endpoint, auth, protocol, tool names | done |
 | Deployment plan | done: `DEPLOYMENT_PLAN.md` |
-| Production deployment | **not done** (owner approval required) |
+| Production deployment | **done**: merged to `main` and the Hostinger deploy workflow run 48358730091 completed successfully (2026-12-09) |
 | Reconnect ChatGPT/Claude integration | **not done** (owner action) |
 | Local MCP smoke test (real `php -S` + JSON-RPC) | done: `initialize` → version 2.0.0, `tools/list` → 198 tools, `catalog_overview` → 114 surahs, `catalog_resolve_id("2:255")` → `quran_verse`; a `read_only` key read successfully and was refused a commit tool with 403 |
-| Real `tools/list` smoke test after deploy | **pending** (needs authorised deployment) |
+| Real `tools/list` smoke test after deploy | partial: the live server now returns the 93 new names in `list_sections`; the connected client still caches the old list until it reconnects |
 | Merge PR | **not done** (owner approval required) |
 
 ## Deliverables checklist
@@ -155,5 +155,5 @@ If a session ends here: the branch is complete for milestones 1–6, 8 and 9 exc
 
 1. real package adapters once the Ramadan/Tafsir Journey JSON samples are available;
 2. open the draft PR from the pushed branch (URL above) for owner review;
-3. after the owner uploads the merged code to Hostinger, run a real MCP `tools/list` + draft commit readback smoke test;
+3. reconnect the MCP client (`/mcps`) so its tool list refreshes, then run a real `tools/list` + draft commit readback smoke test;
 4. consider adding `catalog_performance_test.php` to CI behind a non-blocking job (it asserts timings on a shared runner).
