@@ -69,10 +69,9 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
       fallback: () async => AcademyCatalog.empty,
     );
   }
-  // Lessons that were withdrawn stop being reviewed; their progress stays so
-  // a republished lesson resumes. An empty catalog may only mean "offline and
-  // nothing saved", so it never removes anything.
-  if (!catalog.isEmpty) {
+  // A partial response is not evidence that a lesson was withdrawn. Never
+  // delete learner review records based on a truncated or failed sync.
+  if (assembled?['complete'] == true && !catalog.isEmpty) {
     try {
       final store = await ref.read(academyUserStoreProvider.future);
       await store?.removeCardsOutside(catalog.lessons.keys.toSet());
