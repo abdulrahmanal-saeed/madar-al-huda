@@ -87,13 +87,21 @@ function catalogImportStatus(PDO $db): array
 {
     relationshipTables($db);
     $rows = $db->query('SELECT * FROM relationship_imports ORDER BY created_at DESC LIMIT 50')->fetchAll(PDO::FETCH_ASSOC);
-    return ['imports' => array_map(static fn (array $r): array => [
-        'id' => $r['id'], 'packageHash' => $r['package_hash'], 'schemaVersion' => (int) $r['schema_version'],
-        'state' => $r['state'], 'manifest' => json_decode((string) $r['manifest'], true) ?: [],
-        'created' => (int) $r['created'], 'updated' => (int) $r['updated'], 'unchanged' => (int) $r['unchanged'],
-        'duplicates' => (int) $r['duplicates'], 'unresolved' => (int) $r['unresolved'], 'invalid' => (int) $r['invalid'],
-        'at' => (int) $r['created_at'], 'updatedAt' => (int) $r['updated_at'], 'actor' => $r['actor'],
-    ], $rows)];
+    $imports = [];
+    foreach ($rows as $r) {
+        $chunks = $db->prepare('SELECT COUNT(*) AS total, SUM(CASE WHEN state = \'committed\' THEN 1 ELSE 0 END) AS committed FROM relationship_import_chunks WHERE import_id = ?');
+        $chunks->execute([(string) $r['id']]);
+        $chunkStats = $chunks->fetch(PDO::FETCH_ASSOC) ?: ['total' => 0, 'committed' => 0];
+        $imports[] = [
+            'id' => $r['id'], 'packageHash' => $r['package_hash'], 'schemaVersion' => (int) $r['schema_version'],
+            'state' => $r['state'], 'manifest' => json_decode((string) $r['manifest'], true) ?: [],
+            'created' => (int) $r['created'], 'updated' => (int) $r['updated'], 'unchanged' => (int) $r['unchanged'],
+            'duplicates' => (int) $r['duplicates'], 'unresolved' => (int) $r['unresolved'], 'invalid' => (int) $r['invalid'],
+            'chunks' => (int) $chunkStats['total'], 'chunksCommitted' => (int) $chunkStats['committed'],
+            'at' => (int) $r['created_at'], 'updatedAt' => (int) $r['updated_at'], 'actor' => $r['actor'],
+        ];
+    }
+    return ['imports' => $imports];
 }
 
 /** Whether a relationship id already exists anywhere (universal or legacy). */
@@ -102,6 +110,19 @@ function catalogImportExistingIds(PDO $db): array
     $ids = [];
     foreach (relationshipAll($db) as $row) $ids[$row['id']] = $row;
     return $ids;
+}
+
+/** The universal record with the same logical link and relation type, if any. */
+function catalogImportUniversalMatch(PDO $db, array $record): ?array
+{
+    relationshipTables($db);
+    $query = $db->prepare('SELECT * FROM relationship_records WHERE relation_type = ? AND
+        ((source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)
+         OR (direction = \'symmetric\' AND source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)) LIMIT 1');
+    $query->execute([$record['relationType'], $record['sourceType'], $record['sourceId'], $record['targetType'], $record['targetId'],
+        $record['targetType'], $record['targetId'], $record['sourceType'], $record['sourceId']]);
+    $row = $query->fetch(PDO::FETCH_ASSOC);
+    return $row === false ? null : relationshipFromRow($row);
 }
 
 /** The existing record with the same logical link, whatever its id or store. */
@@ -144,7 +165,7 @@ function catalogImportValidate(PDO $db, array $package): array
         }
     }
     $packageHash = catalogImportHash($package);
-    $counts = ['catalog' => 0, 'relationships' => 0, 'topics' => 0, 'mappings' => 0, 'unresolved' => 0, 'invalid' => 0, 'duplicates' => 0, 'unchanged' => 0];
+    $counts = ['catalog' => 0, 'relationships' => 0, 'updated' => 0, 'topics' => 0, 'mappings' => 0, 'unresolved' => 0, 'invalid' => 0, 'duplicates' => 0, 'unchanged' => 0];
     $catalog = [];
     $catalogRecords = catalogImportList($package, ['contentCatalog', 'content-catalog', 'catalog']);
     foreach ($catalogRecords as $index => $record) {
@@ -201,6 +222,13 @@ function catalogImportValidate(PDO $db, array $package): array
             $metaErrors = catalogValidateMetadata($meta);
             $resolved = catalogResolveOne($db, $id, $type);
             if (!$resolved['success'] && !(catalogType($type)['extensible'] ?? false)) $metaErrors[] = 'content: not found in its own store';
+            $existingRevisions = catalogRevisions($db, $type, $id);
+            if ($existingRevisions !== []) {
+                $current = (int) $existingRevisions[0]['revision'];
+                $expected = $record['expectedRevision'] ?? null;
+                if (!is_int($expected)) $metaErrors[] = 'expectedRevision: metadata already exists at revision ' . $current;
+                elseif ($expected !== $current) $metaErrors[] = 'expectedRevision: metadata is at revision ' . $current . ', not ' . $expected;
+            }
             if ($metaErrors !== []) {
                 $catalog[] = ['index' => count($catalog), 'contentType' => $type, 'originalId' => $id, 'outcome' => 'invalid',
                     'errors' => $metaErrors, 'record' => $record];
@@ -237,19 +265,25 @@ function catalogImportValidate(PDO $db, array $package): array
     }
     $relationshipInput = [];
     $relationshipFromExisting = [];
+    $relationshipFromUpdate = [];
     foreach (['relationshipsMaster', 'relationships-master', 'newRelationships', 'new-relationships', 'existingRelationships', 'existing-relationships', 'relationshipUpdateProposals', 'relationship-update-proposals'] as $key) {
         $isExistingFile = str_contains($key, 'existing');
+        $isUpdateFile = str_contains($key, 'update');
         foreach (catalogImportList($package, [$key]) as $record) {
-            if (is_array($record)) { $relationshipInput[] = $record; $relationshipFromExisting[] = $isExistingFile; }
+            if (is_array($record)) {
+                $relationshipInput[] = $record;
+                $relationshipFromExisting[] = $isExistingFile;
+                $relationshipFromUpdate[] = $isUpdateFile;
+            }
         }
     }
-    if (count($relationshipInput) > RELATIONSHIP_MAX_BATCH) $errors[] = 'relationships: at most ' . RELATIONSHIP_MAX_BATCH . ' per import package; split the package';
     $relationships = [];
     $unresolved = [];
-    $existingIds = catalogImportExistingIds($db);
+    $legacyExisting = array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db));
     $seen = [];
     foreach ($relationshipInput as $index => $record) {
-        $check = relationshipCheck($db, $record, is_int($record['expectedRevision'] ?? null), $proposedContent);
+        $isUpdate = ($relationshipFromUpdate[$index] ?? false) === true;
+        $check = relationshipCheck($db, $record, $isUpdate, $proposedContent);
         $id = is_string($record['id'] ?? null) ? $record['id'] : relationshipExpectedId($check['record']);
         $outcome = 'accepted';
         if ($check['errors'] !== []) {
@@ -262,13 +296,38 @@ function catalogImportValidate(PDO $db, array $package): array
             } else {
                 $counts['invalid']++;
             }
-        } elseif ($id !== null && isset($existingIds[$id])) {
+        } elseif ($isUpdate) {
+            $existing = $id !== null ? relationshipRow($db, $id) : null;
+            if ($existing === null) {
+                $check['errors'][] = ['code' => 'NOT_FOUND', 'message' => 'no existing relationship for this update proposal'];
+                $outcome = 'invalid';
+                $counts['invalid']++;
+            } elseif ($existing['readOnly']) {
+                $check['errors'][] = ['code' => 'LEGACY_READ_ONLY', 'message' => 'legacy relationships are updated in their own store'];
+                $outcome = 'conflicts';
+                $counts['conflicts']++;
+            } elseif ($existing['publicationStatus'] === 'published') {
+                $check['errors'][] = ['code' => 'PUBLISHED_IMMUTABLE', 'message' => 'published relationships are not updated by an import'];
+                $outcome = 'conflicts';
+                $counts['conflicts']++;
+            } elseif (!is_int($record['expectedRevision'] ?? null)) {
+                $check['errors'][] = ['code' => 'MISSING_REVISION', 'message' => 'expectedRevision is required for an update proposal'];
+                $outcome = 'invalid';
+                $counts['invalid']++;
+            } elseif ((int) $record['expectedRevision'] !== $existing['revision']) {
+                $check['errors'][] = ['code' => 'REVISION_MISMATCH', 'message' => 'relationship revision is ' . $existing['revision'] . ', not ' . (int) $record['expectedRevision']];
+                $outcome = 'conflicts';
+                $counts['conflicts']++;
+            } else {
+                $counts['updated']++;
+            }
+        } elseif ($id !== null && relationshipRow($db, $id) !== null) {
             $outcome = 'duplicate';
             $counts['duplicates']++;
-        } elseif (($match = catalogImportLogicalMatch($existingIds, $check['record'])) !== null) {
+        } elseif (($match = catalogImportUniversalMatch($db, $check['record']) ?? catalogImportLogicalMatch($legacyExisting, $check['record'])) !== null) {
             $outcome = 'duplicate';
             $counts['duplicates']++;
-            $check['warnings'][] = 'the same link already exists as ' . $match['sourceStore'] . ' relationship ' . $match['id'];
+            $check['warnings'][] = 'the same link already exists as ' . ($match['sourceStore'] ?? 'universal') . ' relationship ' . $match['id'];
         } elseif ($id !== null && isset($seen[$id])) {
             $outcome = 'duplicate';
             $counts['duplicates']++;
@@ -281,8 +340,9 @@ function catalogImportValidate(PDO $db, array $package): array
             $counts['relationships']++;
         }
         if ($id !== null) $seen[$id] ??= $index;
-        $relationships[] = ['index' => $index, 'id' => $id, 'outcome' => $outcome, 'errors' => $check['errors'],
-            'warnings' => $check['warnings'], 'blockers' => $check['blockers'], 'record' => $check['record']];
+        $relationships[] = ['index' => $index, 'id' => $id, 'operation' => $isUpdate ? 'update' : 'create',
+            'outcome' => $outcome, 'errors' => $check['errors'], 'warnings' => $check['warnings'],
+            'blockers' => $check['blockers'], 'record' => $check['record'], 'expectedRevision' => $record['expectedRevision'] ?? null];
     }
     foreach (catalogImportList($package, ['unresolvedIdentifiers', 'unresolved-identifiers']) as $row) {
         if (!is_array($row)) continue;
@@ -373,63 +433,118 @@ function catalogImportRun(PDO $db, array $package, array $context, ?string $conf
     if (!$token['ok']) throw new InvalidArgumentException($token['code'] . ': ' . $token['message']);
     if ($token['replayed']) return ($token['result'] ?? []) + ['replayed' => true];
     if (!$validation['valid']) throw new InvalidArgumentException('The package is not valid; nothing was imported.');
-    // Idempotency by package hash: a retried upload is the same import.
-    $previous = $db->prepare('SELECT id FROM relationship_imports WHERE package_hash = ?');
+    // Idempotency/resume by package hash: a retried upload is the same import.
+    $previous = $db->prepare('SELECT * FROM relationship_imports WHERE package_hash = ?');
     $previous->execute([$hash]);
-    $existingImport = $previous->fetchColumn();
-    if ($existingImport !== false) {
-        return ['success' => true, 'saved' => true, 'alreadyImported' => true, 'importId' => $existingImport,
+    $previousImport = $previous->fetch(PDO::FETCH_ASSOC) ?: null;
+    if ($previousImport !== null && $previousImport['state'] === 'committed') {
+        return ['success' => true, 'saved' => true, 'alreadyImported' => true, 'importId' => $previousImport['id'],
             'note' => 'This exact package was already imported; nothing was written again.'];
     }
-    $importId = 'imp-' . substr($hash, 0, 16);
+    $importId = $previousImport['id'] ?? ('imp-' . substr($hash, 0, 16));
+    $resume = $previousImport !== null;
     $actor = (string) $context['actor'];
     $now = time();
-    $db->exec('BEGIN IMMEDIATE');
-    try {
-        $created = 0; $updated = 0; $unchanged = 0; $duplicates = 0; $invalid = 0; $unresolved = 0; $mapped = 0; $topicsSaved = 0;
-        foreach ($validation['catalog'] as $item) {
-            if ($item['outcome'] !== 'accepted') { $invalid++; continue; }
-            $record = $item['record'];
-            $record['originalId'] = $record['originalId'] ?? $record['id'];
-            $saved = catalogSaveMetadata($db, $actor . ' (import ' . $importId . ')', $record, true);
-            if (($saved['saved'] ?? false) === true) $created++;
+    $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0, 'duplicates' => 0, 'invalid' => 0, 'unresolved' => 0,
+        'topics' => 0, 'mappings' => 0, 'chunksCommitted' => 0];
+    // First part: catalog metadata, unresolved queue, topics and mappings. It runs once per package.
+    if (!$resume) {
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            foreach ($validation['catalog'] as $item) {
+                if ($item['outcome'] !== 'accepted') { $counts['invalid']++; continue; }
+                $record = $item['record'];
+                $record['originalId'] = $record['originalId'] ?? $record['id'];
+                $saved = catalogSaveMetadata($db, $actor . ' (import ' . $importId . ')', $record, true);
+                if (($saved['saved'] ?? false) === true) $counts['created']++;
+            }
+            foreach ($validation['unresolved'] as $item) {
+                $db->prepare('INSERT INTO relationship_unresolved (payload, reason, import_id, status, created_at) VALUES (?, ?, ?, ?, ?)')
+                    ->execute([catalogJson($item['payload']), $item['reason'], $importId, 'open', $now]);
+                $counts['unresolved']++;
+            }
+            if ($validation['topics'] !== []) {
+                $result = topicsCommit($db, ['topics' => array_map(static fn (array $t): array => $t['record'], array_filter($validation['topics'], static fn (array $t): bool => $t['errors'] === []))], $actor, false);
+                $counts['topics'] = $result['created'] + $result['updated'];
+            }
+            if ($validation['mappings'] !== []) {
+                $result = topicMappingsCommit($db, ['mappings' => array_map(static fn (array $m): array => $m['mapping'], array_filter($validation['mappings'], static fn (array $m): bool => $m['errors'] === []))], $actor, false);
+                $counts['mappings'] = $result['mapped'];
+            }
+            $db->prepare('INSERT INTO relationship_imports (id, package_hash, schema_version, state, manifest, created, updated, unchanged, duplicates, unresolved, invalid, created_at, updated_at, actor)
+                VALUES (?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0, ?, ?, ?)')
+                ->execute([$importId, $hash, CATALOG_IMPORT_SCHEMA_VERSION, 'partial', catalogJson($validation['manifest']), $now, $now, $actor]);
+            $db->exec('COMMIT');
+        } catch (Throwable $error) {
+            catalogRollback($db);
+            throw $error;
         }
-        foreach ($validation['relationships'] as $item) {
-            if ($item['outcome'] === 'duplicate') { $duplicates++; continue; }
-            if ($item['outcome'] === 'unresolved') { $unresolved++; continue; }
-            if ($item['outcome'] !== 'accepted') { $invalid++; continue; }
-            $record = $item['record'];
-            $record['id'] = $item['id'];
-            relationshipStore($db, $record, $actor, false, $importId);
-            $created++;
-        }
-        foreach ($validation['unresolved'] as $item) {
-            $db->prepare('INSERT INTO relationship_unresolved (payload, reason, import_id, status, created_at) VALUES (?, ?, ?, ?, ?)')
-                ->execute([catalogJson($item['payload']), $item['reason'], $importId, 'open', $now]);
-            $unresolved++;
-        }
-        if ($validation['topics'] !== []) {
-            $result = topicsCommit($db, ['topics' => array_map(static fn (array $t): array => $t['record'], array_filter($validation['topics'], static fn (array $t): bool => $t['errors'] === []))], $actor, false);
-            $topicsSaved = $result['created'] + $result['updated'];
-        }
-        if ($validation['mappings'] !== []) {
-            $result = topicMappingsCommit($db, ['mappings' => array_map(static fn (array $m): array => $m['mapping'], array_filter($validation['mappings'], static fn (array $m): bool => $m['errors'] === []))], $actor, false);
-            $mapped = $result['mapped'];
-        }
-        $db->prepare('INSERT INTO relationship_imports (id, package_hash, schema_version, state, manifest, created, updated, unchanged, duplicates, unresolved, invalid, created_at, updated_at, actor)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$importId, $hash, CATALOG_IMPORT_SCHEMA_VERSION, 'committed', catalogJson($validation['manifest']), $created, $updated,
-                $unchanged, $duplicates, $unresolved, $invalid, $now, $now, $actor]);
-        $db->exec('COMMIT');
-    } catch (Throwable $error) {
-        catalogRollback($db);
-        throw $error;
     }
-    if (function_exists('audit')) audit($db, $actor, 'catalog_import_commit', 'catalog_import', $importId . ' · ' . $created . ' records');
+    // Relationships are chunked (200 each) so a large package is resumable and each chunk is atomic.
+    $accepted = array_values(array_filter($validation['relationships'], static fn (array $r): bool => $r['outcome'] === 'accepted'));
+    $chunks = array_chunk($accepted, RELATIONSHIP_MAX_BATCH);
+    if ($resume) {
+        $prior = $db->prepare('SELECT COALESCE(SUM(created), 0) AS created, COALESCE(SUM(updated), 0) AS updated
+            FROM relationship_import_chunks WHERE import_id = ? AND state = \'committed\'');
+        $prior->execute([$importId]);
+        $prior = $prior->fetch(PDO::FETCH_ASSOC) ?: ['created' => 0, 'updated' => 0];
+        $counts['created'] = max(0, (int) $previousImport['created'] - (int) $prior['created']);
+        $counts['updated'] = max(0, (int) $previousImport['updated'] - (int) $prior['updated']);
+        $counts['duplicates'] = (int) $previousImport['duplicates'];
+        $counts['unresolved'] = (int) $previousImport['unresolved'];
+        $counts['invalid'] = (int) $previousImport['invalid'];
+    } else {
+        $counts['duplicates'] = $validation['counts']['duplicates'] ?? 0;
+        $counts['unresolved'] = $validation['counts']['unresolved'] ?? 0;
+        $counts['invalid'] = $validation['counts']['invalid'] ?? 0;
+    }
+    foreach ($chunks as $chunkIndex => $items) {
+        $chunkHash = hash('sha256', catalogJson(array_map(static fn (array $r): array => ['id' => $r['id'], 'record' => $r['record']], $items)));
+        $row = $db->prepare('SELECT * FROM relationship_import_chunks WHERE import_id = ? AND chunk_index = ?');
+        $row->execute([$importId, $chunkIndex]);
+        $chunkRow = $row->fetch(PDO::FETCH_ASSOC);
+        if ($chunkRow !== false && $chunkRow['state'] === 'committed' && $chunkRow['chunk_hash'] === $chunkHash) {
+            $counts['created'] += (int) $chunkRow['created'];
+            $counts['updated'] += (int) $chunkRow['updated'];
+            $counts['chunksCommitted']++;
+            continue;
+        }
+        $db->exec('BEGIN IMMEDIATE');
+        try {
+            $chunkCreated = 0; $chunkUpdated = 0;
+            foreach ($items as $item) {
+                $record = $item['record'];
+                $record['id'] = $item['id'];
+                $isUpdate = ($item['operation'] ?? 'create') === 'update';
+                relationshipStore($db, $record, $actor, $isUpdate, $importId);
+                if ($isUpdate) $chunkUpdated++; else $chunkCreated++;
+            }
+            $db->prepare('INSERT INTO relationship_import_chunks (import_id, chunk_index, chunk_hash, state, created, updated, skipped, detail, at)
+                VALUES (?, ?, ?, \'committed\', ?, ?, 0, \'\', ?)
+                ON CONFLICT(import_id, chunk_index) DO UPDATE SET chunk_hash = excluded.chunk_hash, state = \'committed\',
+                    created = excluded.created, updated = excluded.updated, at = excluded.at')
+                ->execute([$importId, $chunkIndex, $chunkHash, $chunkCreated, $chunkUpdated, time()]);
+            $db->exec('COMMIT');
+            $counts['created'] += $chunkCreated;
+            $counts['updated'] += $chunkUpdated;
+            $counts['chunksCommitted']++;
+        } catch (Throwable $error) {
+            catalogRollback($db);
+            $db->prepare('INSERT INTO relationship_import_chunks (import_id, chunk_index, chunk_hash, state, created, updated, skipped, detail, at)
+                VALUES (?, ?, ?, \'failed\', 0, 0, 0, ?, ?)
+                ON CONFLICT(import_id, chunk_index) DO UPDATE SET state = \'failed\', detail = excluded.detail, at = excluded.at')
+                ->execute([$importId, $chunkIndex, $chunkHash, mb_substr($error->getMessage(), 0, 300), time()]);
+            $db->prepare("UPDATE relationship_imports SET state = 'partial', updated_at = ? WHERE id = ?")->execute([time(), $importId]);
+            throw new InvalidArgumentException('Import stopped at chunk ' . $chunkIndex . ': ' . $error->getMessage()
+                . '. Committed chunks are kept; retry the same package to resume.');
+        }
+    }
+    $db->prepare("UPDATE relationship_imports SET state = 'committed', created = ?, updated = ?, unchanged = ?, duplicates = ?, unresolved = ?, invalid = ?, updated_at = ? WHERE id = ?")
+        ->execute([$counts['created'], $counts['updated'], $counts['unchanged'], $counts['duplicates'], $counts['unresolved'], $counts['invalid'], time(), $importId]);
+    if (function_exists('audit')) audit($db, $actor, 'catalog_import_commit', 'catalog_import', $importId . ' · ' . $counts['created'] . ' created · ' . count($chunks) . ' chunks');
     $out = ['success' => true, 'saved' => true, 'published' => false, 'importId' => $importId,
-        'counts' => ['created' => $created, 'updated' => $updated, 'unchanged' => $unchanged, 'duplicates' => $duplicates,
-            'unresolved' => $unresolved, 'invalid' => $invalid, 'topics' => $topicsSaved, 'mappings' => $mapped],
-        'note' => 'Imported as drafts. Existing relationships were matched, not duplicated. Publication remains a human step.'];
+        'counts' => $counts, 'resumable' => true, 'chunks' => count($chunks),
+        'note' => 'Imported as drafts in atomic 200-relationship chunks. Existing relationships were matched, not duplicated. Publication remains a human step.'];
     relationshipTokenUse($db, $confirmation, $out);
     return $out;
 }
@@ -488,6 +603,7 @@ function catalogImportRollback(PDO $db, string $importId, array $context, ?strin
             $db->prepare('DELETE FROM relationship_records WHERE id = ?')->execute([$id]);
         }
         $db->prepare("UPDATE relationship_imports SET state = 'rolled_back', updated_at = ? WHERE id = ?")->execute([time(), $importId]);
+        $db->prepare("UPDATE relationship_import_chunks SET state = 'rolled_back', at = ? WHERE import_id = ?")->execute([time(), $importId]);
         $db->prepare("UPDATE relationship_unresolved SET status = 'rolled_back', resolved_at = ?, resolved_by = ? WHERE import_id = ?")
             ->execute([time(), $context['actor'], $importId]);
         $db->exec('COMMIT');

@@ -182,12 +182,18 @@ function knowledgeGraphValidationReport(PDO $db): array
 function knowledgeGraphImportReadiness(PDO $db): array
 {
     $readiness = catalogImportReadiness($db);
-    $relationships = relationshipAll($db);
-    $relationshipTotal = count($relationships);
-    $relationshipPublished = count(array_filter($relationships, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
-    $relationshipReviewed = count(array_filter($relationships, static fn (array $r): bool => $r['scientificReviewStatus'] === 'approved'));
-    // Use the stored runtime state for a readiness KPI; the detailed broken scan is a separate report.
-    $broken = count(array_filter($relationships, static fn (array $r): bool => in_array($r['runtimeVerificationStatus'], ['unresolved', 'unverified'], true)));
+    relationshipTables($db);
+    $totalRow = $db->query("SELECT COUNT(*) AS total,
+        SUM(CASE WHEN publication_status = 'published' THEN 1 ELSE 0 END) AS published,
+        SUM(CASE WHEN scientific_review_status = 'approved' THEN 1 ELSE 0 END) AS reviewed,
+        SUM(CASE WHEN runtime_verification_status IN ('unresolved','unverified') THEN 1 ELSE 0 END) AS runtime_bad
+        FROM relationship_records")->fetch(PDO::FETCH_ASSOC);
+    $legacy = array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db));
+    $relationshipTotal = (int) $totalRow['total'] + count($legacy);
+    $relationshipPublished = (int) $totalRow['published'] + count(array_filter($legacy, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
+    $relationshipReviewed = (int) $totalRow['reviewed'] + count(array_filter($legacy, static fn (array $r): bool => $r['scientificReviewStatus'] === 'approved'));
+    // Stored state is a KPI; actual endpoint resolution is a separate report.
+    $broken = (int) $totalRow['runtime_bad'] + count(array_filter($legacy, static fn (array $r): bool => in_array($r['runtimeVerificationStatus'], ['unresolved', 'unverified'], true)));
     $records = catalogRecords($db);
     $contentTotal = count($records);
     $contentPublished = count(array_filter($records, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
@@ -215,9 +221,36 @@ function knowledgeGraphImportReadiness(PDO $db): array
             'topicMappingCoverage' => ['status' => 'measured',
                 'ratio' => graphRatio($mappedRecords, $contentTotal, 'catalog records with at least one topic / all catalog records')],
             'runtimeAvailability' => ['status' => $broken === 0 ? 'available' : 'degraded',
-                'detail' => 'a relationship whose source/target no longer resolves is not runtime-available',
-                'ratio' => graphRatio($relationshipTotal - $broken, $relationshipTotal, '(all relationships - broken) / all relationships')],
-        ]];
+                'detail' => 'stored runtime verification state only; actual endpoint resolution is the separate knowledge_graph_runtime_verification tool',
+                'ratio' => graphRatio($relationshipTotal - $broken, $relationshipTotal, '(all relationships - stored unresolved/unverified) / all relationships')],
+        ],
+        'runtimeVerification' => ['stored' => ['unavailable' => $broken, 'available' => $relationshipTotal - $broken,
+                'calculation' => 'stored runtimeVerificationStatus in (unresolved, unverified) / all relationships'],
+            'actual' => ['checked' => false, 'tool' => 'knowledge_graph_runtime_verification',
+                'note' => 'actual resolution is intentionally not run inside this aggregate report']]];
+}
+
+/** Actual endpoint resolution, paged, separate from stored runtime state. */
+function knowledgeGraphRuntimeVerification(PDO $db, int $limit = 50, int $offset = 0): array
+{
+    $page = relationshipList($db, [], max(1, min(200, $limit)), max(0, $offset));
+    $checked = 0;
+    $broken = [];
+    foreach ($page['items'] as $row) {
+        $checked++;
+        $source = catalogResolveOne($db, $row['sourceId'], $row['sourceType']);
+        $target = catalogResolveOne($db, $row['targetId'], $row['targetType']);
+        $problems = [];
+        if (!$source['success']) $problems[] = 'source:' . $source['code'];
+        if (!$target['success']) $problems[] = 'target:' . $target['code'];
+        if ($problems !== []) $broken[] = ['id' => $row['id'], 'problems' => $problems,
+            'source' => ['type' => $row['sourceType'], 'id' => $row['sourceId']],
+            'target' => ['type' => $row['targetType'], 'id' => $row['targetId']]];
+    }
+    return ['checked' => $checked, 'brokenInPage' => count($broken), 'broken' => $broken,
+        'page' => ['limit' => $limit, 'offset' => $offset, 'nextCursor' => $page['nextCursor'], 'total' => $page['total']],
+        'complete' => $page['nextCursor'] === null,
+        'note' => 'This is the actual source/target resolution; stored runtimeVerificationStatus is reported separately.'];
 }
 
 function knowledgeGraphOverview(PDO $db): array

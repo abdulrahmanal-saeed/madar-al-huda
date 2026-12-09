@@ -186,6 +186,12 @@ $replay = $call('catalog_commit_metadata_updates', ['updates' => $updates, 'conf
 ccheck(($replay['replayed'] ?? false) === true, 'retrying a committed metadata token is idempotent');
 $secondPreview = $call('catalog_preview_metadata_updates', ['updates' => [['contentType' => 'article', 'originalId' => 'article-1', 'keywords' => ['x']]]]);
 ccheck($secondPreview['valid'] === false && str_contains(implode(' ', $secondPreview['results'][0]['errors']), 'expectedRevision'), 'changing metadata without its revision is refused');
+$durationPackage = ['schemaVersion' => 2, 'importManifest' => ['schemaVersion' => 2],
+    'content-duration-metadata' => [['contentType' => 'article', 'originalId' => 'article-1', 'estimatedReadingDuration' => 11]]];
+$durationPreview = catalogImportRun($db, $durationPackage, ['actor' => 'test', 'keyId' => 7, 'scope' => 'catalog_import', 'ownerConfirmed' => true]);
+$durationErrors = implode(' ', array_merge(...array_map(static fn (array $item): array => $item['errors'] ?? [], $durationPreview['catalog'] ?? [])));
+ccheck(($durationPreview['valid'] ?? true) === false && str_contains($durationErrors, 'expectedRevision'),
+    'a duration file for existing metadata without expectedRevision is refused');
 $badMeta = $call('catalog_validate_metadata', ['updates' => [['contentType' => 'article', 'originalId' => 'article-1', 'body' => ['ar' => 'x']]]]);
 ccheck($badMeta['valid'] === false && str_contains(implode(' ', $badMeta['results'][0]['errors']), 'unknown field'), 'source text is not an editable metadata field');
 
@@ -319,6 +325,16 @@ $rollback = $call('relationships_commit_rollback', ['importId' => $importId, 'co
 ccheck(($rollback['deleted'] ?? 0) === 2, 'rollback deletes only the drafts the import created');
 
 // 9. Coverage reports carry auditable ratios.
+$proposal = array_merge($rel['relationships'][0], ['id' => $newId, 'expectedRevision' => 3,
+    'description' => ['ar' => 'وصف من مقترح التحديث', 'en' => 'Update proposal description']]);
+$updatePackage = ['schemaVersion' => 2, 'importManifest' => ['schemaVersion' => 2], 'relationship-update-proposals' => [$proposal]];
+$updateContext = ['actor' => 'import-test', 'keyId' => 7, 'scope' => 'catalog_import', 'ownerConfirmed' => true];
+$updatePreview = catalogImportRun($db, $updatePackage, $updateContext);
+ccheck(($updatePreview['valid'] ?? false) === true && ($updatePreview['counts']['updated'] ?? 0) === 1,
+    'relationship-update-proposals updates an existing draft instead of treating it as a duplicate');
+$updateCommit = catalogImportRun($db, $updatePackage, $updateContext, $updatePreview['confirmation']);
+ccheck(($updateCommit['counts']['updated'] ?? 0) === 1, 'the update proposal commits as an update');
+ccheck($call('relationships_get', ['id' => $newId])['relationship']['revision'] === 4, 'the update proposal uses expectedRevision and increments it');
 $graphOverview = $call('knowledge_graph_overview');
 ccheck(isset($graphOverview['coverage']['reviewed']['numerator'], $graphOverview['coverage']['reviewed']['denominator']), 'overview ratios are auditable');
 $db->prepare("UPDATE relationship_records SET publication_status = 'published' WHERE id = ?")->execute([$newId]);

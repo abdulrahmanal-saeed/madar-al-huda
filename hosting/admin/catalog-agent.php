@@ -267,6 +267,8 @@ function catalogAgentTools(): array
         ['name' => 'knowledge_graph_duplicate_report', 'description' => 'Duplicate relationship candidates, with the reason for each.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'knowledge_graph_review_status', 'description' => 'Content and relationship counts by review/publication state.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'knowledge_graph_validation_report', 'description' => 'Broken, conflicting, duplicate and unresolved relationships in one report.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'knowledge_graph_runtime_verification', 'description' => 'Actual source/target resolution, paged and separate from the stored runtimeVerificationStatus.',
+            'inputSchema' => $schema(['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200], 'offset' => ['type' => 'integer', 'minimum' => 0]]), 'annotations' => $read],
         ['name' => 'knowledge_graph_import_readiness', 'description' => 'Separates data-production, import, approval and publication readiness. Percentages are auditable ratios.', 'inputSchema' => $schema([]), 'annotations' => $read],
     ];
 }
@@ -649,6 +651,8 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentResult(knowledgeGraphReviewStatus($db));
         case 'knowledge_graph_validation_report':
             return catalogAgentResult(knowledgeGraphValidationReport($db));
+        case 'knowledge_graph_runtime_verification':
+            return catalogAgentResult(knowledgeGraphRuntimeVerification($db, (int) ($args['limit'] ?? 50), (int) ($args['offset'] ?? 0)));
         case 'knowledge_graph_import_readiness':
             return catalogAgentResult(knowledgeGraphImportReadiness($db));
     }
