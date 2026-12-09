@@ -180,3 +180,12 @@ Started 9 December 2026 after the live production review.
 | Post-deployment smoke test | pending deployment |
 
 See `PRODUCTION_AUDIT.md`, `PRODUCTION_FIXES.md`, `RESOLVER_FIX_REPORT.md`, `BROKEN_RELATIONSHIPS_REPORT.md`, `MEDIA_INTEGRATION_REPORT.md`, `COVERAGE_ACCURACY_REPORT.md`, `IMPORT_READINESS_REPORT.md`, `PERFORMANCE_V2_REPORT.md`, `POST_DEPLOYMENT_SMOKE_TEST.md`.
+### Hardening pass evidence
+
+- Draft PR: https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/267
+- Branch: `fix/mcp-v2-production-hardening`
+- CI on commit `7481a64`: **all checks succeeded** (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, academy media verify).
+- Local scale results: see `PERFORMANCE_V2_REPORT.md`.
+- Tool count: **205** (198 + 2 broken-queue + 4 Drive + 1 review-history).
+
+Remaining after this pass: owner approval to merge/deploy, then run `POST_DEPLOYMENT_SMOKE_TEST.md` against production.
