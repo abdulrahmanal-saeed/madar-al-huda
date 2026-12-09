@@ -65,7 +65,7 @@ function catalogImportList(array $package, array $keys): array
         $value = $package[$key] ?? null;
         if (is_array($value) && array_is_list($value)) return $value;
         if (is_array($value)) {
-            foreach (['records', 'items', 'relationships', 'topics', 'mappings'] as $inner) {
+            foreach (['records', 'items', 'relationships', 'topics', 'mappings', 'types'] as $inner) {
                 if (isset($value[$inner]) && is_array($value[$inner]) && array_is_list($value[$inner])) return $value[$inner];
             }
         }
@@ -175,6 +175,53 @@ function catalogImportValidate(PDO $db, array $package): array
             'outcome' => $outcome, 'errors' => $recordErrors, 'record' => $record];
         $counts['catalog']++;
     }
+    // Descriptive files that are safe to apply: sequences, duration metadata and Eghtanem pool eligibility.
+    $extraSources = [
+        'content-sequences' => ['content-sequences', 'contentSequences'],
+        'content-duration-metadata' => ['content-duration-metadata', 'contentDurationMetadata'],
+        'eghtanem-waqtak-content-pool' => ['eghtanem-waqtak-content-pool', 'eghtanemWaqtakContentPool'],
+        'eghtanem-waqtak-eligibility' => ['eghtanem-waqtak-eligibility', 'eghtanemWaqtakEligibility'],
+    ];
+    foreach ($extraSources as $source => $keys) {
+        foreach (catalogImportList($package, $keys) as $record) {
+            if (!is_array($record) || array_is_list($record)) { $counts['invalid']++; continue; }
+            $type = $record['contentType'] ?? null;
+            $id = $record['originalId'] ?? $record['id'] ?? null;
+            if (!is_string($type) || catalogType($type) === null || !is_string($id) || $id === '') {
+                $catalog[] = ['index' => count($catalog), 'contentType' => $type, 'originalId' => $id, 'outcome' => 'invalid',
+                    'errors' => [$source . ': contentType and originalId are required'], 'record' => $record];
+                $counts['invalid']++;
+                continue;
+            }
+            $meta = ['contentType' => $type, 'originalId' => $id];
+            foreach (catalogEditableFields() as $field) if (array_key_exists($field, $record)) $meta[$field] = $record[$field];
+            $metaErrors = catalogValidateMetadata($meta);
+            $resolved = catalogResolveOne($db, $id, $type);
+            if (!$resolved['success'] && !(catalogType($type)['extensible'] ?? false)) $metaErrors[] = 'content: not found in its own store';
+            if ($metaErrors !== []) {
+                $catalog[] = ['index' => count($catalog), 'contentType' => $type, 'originalId' => $id, 'outcome' => 'invalid',
+                    'errors' => $metaErrors, 'record' => $record];
+                $counts['invalid']++;
+                continue;
+            }
+            $merged = false;
+            foreach ($catalog as &$item) {
+                if (($item['outcome'] ?? '') === 'accepted' && ($item['record']['contentType'] ?? null) === $type
+                    && ($item['record']['originalId'] ?? null) === $id) {
+                    $item['record'] = array_merge($item['record'], $meta);
+                    $item['sourceFiles'][] = $source;
+                    $merged = true;
+                    break;
+                }
+            }
+            unset($item);
+            if (!$merged) {
+                $catalog[] = ['index' => count($catalog), 'canonicalId' => catalogCanonicalId($type, $id), 'outcome' => 'accepted',
+                    'errors' => [], 'record' => $meta, 'sourceFiles' => [$source]];
+                $counts['catalog']++;
+            }
+        }
+    }
     // Package-owned records resolve inside the same package during preview, as drafts.
     if (count($catalogRecords) > CATALOG_IMPORT_MAX_RECORDS) $errors[] = 'contentCatalog: at most ' . CATALOG_IMPORT_MAX_RECORDS . ' records per package';
     $proposedContent = [];
@@ -274,9 +321,33 @@ function catalogImportValidate(PDO $db, array $package): array
             $counts['mappings'] = count(array_filter($mappings, static fn (array $m): bool => $m['errors'] === []));
         } catch (InvalidArgumentException $error) { $errors[] = $error->getMessage(); }
     }
+    // Report files are evidence for the owner, not data to import.
+    $reports = [];
+    foreach (['duplicate-relationships', 'duplicateRelationships', 'scientific-review-queue', 'scientificReviewQueue',
+        'validation-report', 'validationReport'] as $key) {
+        $value = $package[$key] ?? null;
+        if ($value === null) continue;
+        $reports[$key] = is_array($value) ? count($value) : 1;
+    }
+    $typeReport = ['checked' => 0, 'unknown' => [], 'missing' => []];
+    $typeInput = catalogImportList($package, ['relationship-types', 'relationshipTypes']);
+    if ($typeInput !== []) {
+        $known = array_keys(relationshipTypes());
+        $seenTypes = [];
+        foreach ($typeInput as $row) {
+            $code = is_array($row) ? (string) ($row['code'] ?? $row['id'] ?? '') : (is_string($row) ? $row : '');
+            if ($code === '') continue;
+            $typeReport['checked']++;
+            $seenTypes[$code] = true;
+            if (!in_array($code, $known, true)) $typeReport['unknown'][] = $code;
+        }
+        foreach ($known as $code) if (!isset($seenTypes[$code])) $typeReport['missing'][] = $code;
+        if ($typeReport['unknown'] !== []) $warnings[] = 'relationship-types contains unknown codes: ' . implode(', ', $typeReport['unknown']);
+    }
     return ['success' => $errors === [], 'valid' => $errors === [] && $counts['invalid'] === 0,
         'packageHash' => $packageHash, 'manifest' => $manifest, 'counts' => $counts, 'catalog' => $catalog,
         'relationships' => $relationships, 'topics' => $topics, 'mappings' => $mappings, 'unresolved' => $unresolved,
+        'reports' => $reports, 'relationshipTypes' => $typeReport,
         'errors' => $errors, 'warnings' => array_values(array_unique($warnings)),
         'note' => 'Nothing was saved. A valid package may still contain unresolved references; those are queued, not linked.'];
 }
@@ -455,7 +526,8 @@ function catalogImportReadiness(PDO $db): array
 {
     $validation = catalogImportValidate($db, ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION, 'importManifest' => ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION]]);
     return ['ready' => true, 'schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION,
-        'existingCatalog' => count(catalogRecords($db)), 'existingRelationships' => count(relationshipAll($db)),
-        'unresolvedOpen' => count(catalogImportUnresolved($db)['items']), 'imports' => catalogImportStatus($db)['imports'],
+        'existingCatalog' => (int) (catalogOverview($db)['total'] ?? 0), 'existingRelationships' => count(relationshipAll($db)),
+        'unresolvedOpen' => (int) $db->query("SELECT COUNT(*) FROM relationship_unresolved WHERE status = 'open'")->fetchColumn(),
+        'imports' => catalogImportStatus($db)['imports'],
         'checks' => ['schema' => $validation['success'], 'storage' => true]];
 }

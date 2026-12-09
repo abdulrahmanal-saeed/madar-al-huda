@@ -250,6 +250,7 @@ function catalogBlankRecord(string $type, string $originalId): array
         'estimatedReadingDuration' => null,
         'actualAudioDuration' => null,
         'actualVideoDuration' => null,
+        'mediaDetails' => null,
         'sourceReferences' => [],
         'contentRevision' => null,
         'publicationStatus' => null,
@@ -439,7 +440,10 @@ function catalogLibrarySource(PDO $db): array
                 foreach ($season['episodes'] ?? [] as $episode) {
                     if (!is_array($episode) || !is_string($episode['id'] ?? null)) continue;
                     $copy = $episode;
-                    $copy['id'] = $section['id'] . '/' . $season['id'] . '/' . $episode['id'];
+                    // Existing hadith relationships address a series episode as "<section>/<episode>".
+                    // Keep that stable form; the season is carried by parentId and seasonId, not by the id.
+                    $copy['id'] = $section['id'] . '/' . $episode['id'];
+                    $copy['seasonId'] = $season['id'];
                     $copy['seriesTitle'] = $season['title'] ?? null;
                     $add($episodeType, $copy, $seasonType . ':' . $section['id'] . '/' . $season['id'], $section['id'], is_int($episode['number'] ?? null) ? $episode['number'] : null);
                 }
@@ -488,6 +492,71 @@ function catalogLibraryRecord(string $type, array $row, bool $published): array
         $record['sourceReferences'] = array_values(array_filter([$row['source'] ?? null, $row['references']['ar'] ?? null, $row['references']['en'] ?? null], 'is_string'));
     }
     return $record;
+}
+
+/**
+ * Prophet story recordings that live as files (the app's Prophet Stories
+ * catalogue), not in the library JSON. Titles come from the published library
+ * metadata; no title or duration is invented.
+ */
+function catalogProphetSource(PDO $db): array
+{
+    $root = defined('ROOT') ? ROOT : dirname(__DIR__);
+    $directories = array_values(array_filter([$root . '/Prophet Stories', $root . '/prophet-stories'], 'is_dir'));
+    if ($directories === []) return [];
+    $payloads = catalogLibraryPayloads($db);
+    $meta = $payloads['published']['stories'] ?? $payloads['draft']['stories'] ?? [];
+    $prophets = $payloads['published']['storyProphets'] ?? $payloads['draft']['storyProphets'] ?? [];
+    $tokens = [];
+    if (is_array($prophets)) {
+        foreach ($prophets as $row) {
+            if (!is_array($row) || !is_string($row[0] ?? null)) continue;
+            $id = $row[0];
+            foreach (array_merge([$id], is_array($row[3] ?? null) ? $row[3] : []) as $token) {
+                if (is_string($token) && $token !== '') $tokens[strtolower($token)] = $id;
+            }
+        }
+    }
+    $series = [];
+    foreach ($directories as $directory) {
+        foreach (scandir($directory) ?: [] as $file) {
+            if (preg_match('/^Madar-([A-Za-z][A-Za-z-]*)-(\d{1,6})\.(mp3|mp4)$/D', $file, $match) !== 1) continue;
+            $token = strtolower($match[1]);
+            $number = (int) $match[2];
+            if ($number < 1) continue;
+            $id = $tokens[$token] ?? $token;
+            $series[$id] ??= ['title' => null, 'description' => null, 'episodes' => []];
+            $row = is_array($meta[$id] ?? null) ? $meta[$id] : [];
+            if (!empty($row['hidden'])) continue;
+            if (is_string($row['ar'] ?? null)) $series[$id]['title'] = ['ar' => $row['ar'],
+                'en' => is_string($row['en'] ?? null) ? $row['en'] : null];
+            if (is_string($row['descriptionAr'] ?? null)) $series[$id]['description'] = ['ar' => $row['descriptionAr'],
+                'en' => is_string($row['descriptionEn'] ?? null) ? $row['descriptionEn'] : null];
+            $series[$id]['episodes'][$number][$match[3] === 'mp3' ? 'audio' : 'video'] = true;
+        }
+    }
+    $out = [];
+    foreach ($series as $id => $entry) {
+        $record = catalogBlankRecord('prophet_story', (string) $id);
+        $record['title'] = $entry['title'] ?? ['ar' => null, 'en' => null];
+        $record['description'] = $entry['description'] ?? ['ar' => null, 'en' => null];
+        $record['publicationStatus'] = 'published';
+        $record['availableLanguages'] = $entry['title'] !== null
+            ? array_keys(array_filter(['ar' => $entry['title']['ar'] !== null, 'en' => $entry['title']['en'] !== null])) : [];
+        $record['sourceLocation'] = 'prophet-stories';
+        $out[] = $record;
+        foreach ($entry['episodes'] as $number => $media) {
+            $episode = catalogBlankRecord('prophet_episode', $id . '/' . $number);
+            $episode['title'] = ['ar' => null, 'en' => null];
+            $episode['parentId'] = catalogCanonicalId('prophet_story', (string) $id);
+            $episode['sequenceOrder'] = (int) $number;
+            $episode['publicationStatus'] = 'published';
+            $episode['availableMedia'] = array_keys($media);
+            $episode['sourceLocation'] = 'prophet-stories';
+            $out[] = $episode;
+        }
+    }
+    return $out;
 }
 
 /**
@@ -636,6 +705,84 @@ function catalogAcademySource(PDO $db): array
     return ['items' => $out, 'levels' => array_keys($levels), 'tracks' => array_keys($tracks)];
 }
 
+/**
+ * Ready academy media, keyed by lesson id. Only the served slot (`academy_media`,
+ * status ready) and the active verified variant are used; alternative versions
+ * are not counted as extra media.
+ *
+ * @return array<string, array<string, mixed>>
+ */
+function catalogAcademyMediaIndex(PDO $db): array
+{
+    $GLOBALS['catalogAcademyMediaCache'] ??= new WeakMap();
+    $cache = $GLOBALS['catalogAcademyMediaCache'];
+    if (isset($cache[$db])) return $cache[$db];
+    $hasMedia = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'academy_media'")->fetchColumn();
+    $hasVariants = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'academy_media_variants'")->fetchColumn();
+    $out = [];
+    if ($hasMedia) {
+        foreach ($db->query("SELECT lesson_id, language, type, duration_seconds, status, file, updated_at FROM academy_media WHERE status = 'ready' AND file IS NOT NULL")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $lesson = (string) $row['lesson_id'];
+            $type = (string) $row['type'];
+            $lang = strtolower((string) $row['language']);
+            if (!in_array($type, ['audio', 'video', 'subtitle'], true) || !in_array($lang, ['ar', 'en'], true)) continue;
+            $out[$lesson] ??= ['audio' => [], 'video' => [], 'subtitles' => [], 'variants' => [], 'revision' => 0, 'ready' => true];
+            if ($type === 'subtitle') {
+                $out[$lesson]['subtitles'][$lang] = 'ready';
+            } else {
+                $seconds = (int) ($row['duration_seconds'] ?? 0);
+                if ($seconds > 0) $out[$lesson][$type][$lang] = $seconds;
+            }
+            $out[$lesson]['revision'] = max((int) $out[$lesson]['revision'], (int) ($row['updated_at'] ?? 0));
+        }
+    }
+    if ($hasVariants) {
+        foreach ($db->query("SELECT media_id, lesson_id, lang, type, variant, version, duration_seconds, updated_at FROM academy_media_variants WHERE status = 'ready' AND is_active = 1")->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $lesson = (string) $row['lesson_id'];
+            $type = (string) $row['type'];
+            $lang = strtolower((string) $row['lang']);
+            if (!in_array($type, ['audio', 'video', 'subtitle'], true) || !in_array($lang, ['ar', 'en'], true)) continue;
+            $out[$lesson] ??= ['audio' => [], 'video' => [], 'subtitles' => [], 'variants' => [], 'revision' => 0, 'ready' => true];
+            $out[$lesson]['variants'][] = ['id' => (string) $row['media_id'], 'language' => $lang, 'type' => $type,
+                'variant' => (string) $row['variant'], 'version' => (int) $row['version'], 'durationSeconds' => (int) $row['duration_seconds'],
+                'active' => true];
+            if ($type === 'subtitle') $out[$lesson]['subtitles'][$lang] = 'ready';
+            elseif ((int) $row['duration_seconds'] > 0 && !isset($out[$lesson][$type][$lang])) $out[$lesson][$type][$lang] = (int) $row['duration_seconds'];
+            $out[$lesson]['revision'] = max((int) $out[$lesson]['revision'], (int) ($row['updated_at'] ?? 0));
+        }
+    }
+    $cache[$db] = $out;
+    return $out;
+}
+
+/** Apply the academy media index to a catalog record, keeping the old flat fields compatible. */
+function catalogApplyAcademyMedia(array $record, ?array $media): array
+{
+    if ($media === null) return $record;
+    $available = [];
+    if ($media['audio'] !== []) $available[] = 'audio';
+    if ($media['video'] !== []) $available[] = 'video';
+    if ($media['subtitles'] !== []) $available[] = 'subtitle';
+    $record['availableMedia'] = $available;
+    // The flat duration follows the Arabic slot when present, otherwise the first active language.
+    $first = static function (array $slots): ?int {
+        if (isset($slots['ar'])) return (int) $slots['ar'];
+        foreach ($slots as $seconds) return (int) $seconds;
+        return null;
+    };
+    $record['actualAudioDuration'] = $first($media['audio']);
+    $record['actualVideoDuration'] = $first($media['video']);
+    // Reading time is never derived from an audio/video duration.
+    $record['estimatedReadingDuration'] = null;
+    $record['mediaDetails'] = [
+        'audio' => $media['audio'], 'video' => $media['video'], 'subtitles' => $media['subtitles'],
+        'activeVariants' => $media['variants'], 'revision' => $media['revision'],
+        'readiness' => ($media['audio'] !== [] || $media['video'] !== []) ? 'ready' : ($media['subtitles'] !== [] ? 'subtitles_only' : 'none'),
+        'publicEligibility' => ($media['audio'] !== [] || $media['video'] !== []),
+    ];
+    return $record;
+}
+
 function catalogAcademyRecord(array $source): array
 {
     $row = $source['row'];
@@ -712,18 +859,23 @@ function catalogApplyOverlay(array $record, ?array $overlay): array
  */
 function catalogRecords(PDO $db, ?array $types = null, bool $withText = false): array
 {
-    $GLOBALS['catalogRecordsCache'] ??= [];
-    $key = spl_object_id($db) . '|' . ($types === null ? '*' : implode(',', $types)) . '|' . ($withText ? 'text' : 'summary');
-    if (isset($GLOBALS['catalogRecordsCache'][$key])) return $GLOBALS['catalogRecordsCache'][$key];
+    // WeakMap: a destroyed PDO cannot have its cache entry reused by a new connection.
+    $GLOBALS['catalogRecordsCache'] ??= new WeakMap();
+    $key = ($types === null ? '*' : implode(',', $types)) . '|' . ($withText ? 'text' : 'summary');
+    $cache = $GLOBALS['catalogRecordsCache'];
+    $entry = $cache[$db] ?? [];
+    if (isset($entry[$key])) return $entry[$key];
     $records = catalogRecordsBuild($db, $types, $withText);
-    $GLOBALS['catalogRecordsCache'][$key] = $records;
+    $entry[$key] = $records;
+    $cache[$db] = $entry;
     return $records;
 }
 
 /** Clears the per-request catalog cache after a metadata write or before a new tool call. */
 function catalogCacheClear(?PDO $db = null): void
 {
-    if (isset($GLOBALS['catalogRecordsCache'])) $GLOBALS['catalogRecordsCache'] = [];
+    $GLOBALS['catalogRecordsCache'] = new WeakMap();
+    $GLOBALS['catalogAcademyMediaCache'] = new WeakMap();
 }
 
 function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = false): array
@@ -766,11 +918,17 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
         $records[] = $record + ($withText ? ['text' => catalogSourceText($issue['body'], 'fiqh_issue')] : []);
     }
     $academy = catalogAcademySource($db);
+    $academyMedia = catalogAcademyMediaIndex($db);
     foreach ($academy['items'] as $source) {
         if ($allowed !== null && !isset($allowed[$source['type']])) continue;
         $record = catalogApplyOverlay(catalogAcademyRecord($source), $overlay[$source['type']][$source['id']] ?? null);
+        if ($source['type'] === 'academy_lesson') $record = catalogApplyAcademyMedia($record, $academyMedia[$source['id']] ?? null);
         if ($source['track'] !== null) $record['sectionId'] = $source['track'];
         $records[] = $record + ($withText ? ['text' => catalogSourceText($source['row'], $source['type'])] : []);
+    }
+    foreach (catalogProphetSource($db) as $prophet) {
+        if ($allowed !== null && !isset($allowed[$prophet['contentType']])) continue;
+        $records[] = catalogApplyOverlay($prophet, $overlay[$prophet['contentType']][$prophet['originalId']] ?? null);
     }
     if ($allowed === null || isset($allowed['academy_level'])) {
         foreach ($academy['levels'] as $level) {
@@ -801,7 +959,10 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
             $seen[$canonical] = true;
         }
     }
-    return $records;
+    // One canonical record per id; the first adapter (the owning store) wins over a derived/duplicate view.
+    $unique = [];
+    foreach ($records as $record) $unique[$record['canonicalId']] ??= $record;
+    return array_values($unique);
 }
 
 /** Whether a library row id is in the published payload under a type. */
@@ -848,8 +1009,7 @@ function catalogLibraryRowPublished(array $published, string $type, string $id):
                         if (!is_array($episode) || !is_string($episode['id'] ?? null)) continue;
                         $full = $section['id'] . '/' . $season['id'] . '/' . $episode['id'];
                         $short = $section['id'] . '/' . $episode['id'];
-                        if (($type === 'seerah_episode' || $type === 'prophet_episode' || $type === 'library_episode') && $full === $id) return true;
-                        if ($type === 'companion_story' && $short === $id) return true;
+                        if (in_array($type, ['seerah_episode', 'prophet_episode', 'library_episode', 'companion_story'], true) && $short === $id) return true;
                     }
                 }
             }
@@ -886,9 +1046,59 @@ function catalogMatches(array $record, array $filters): bool
 /** A small summary, safe for list answers. */
 function catalogSummary(array $record): array
 {
-    return array_intersect_key($record, array_flip(['canonicalId', 'originalId', 'contentType', 'sectionId', 'parentId',
+    $out = array_intersect_key($record, array_flip(['canonicalId', 'originalId', 'contentType', 'sectionId', 'parentId',
         'title', 'publicationStatus', 'scientificReviewStatus', 'difficultyLevel', 'sequenceOrder', 'availableLanguages',
         'availableMedia', 'estimatedReadingDuration', 'actualAudioDuration', 'actualVideoDuration', 'contentRevision']));
+    if (is_array($record['mediaDetails'] ?? null)) {
+        $media = $record['mediaDetails'];
+        $out['mediaSummary'] = ['audio' => array_keys($media['audio'] ?? []), 'video' => array_keys($media['video'] ?? []),
+            'subtitles' => array_keys($media['subtitles'] ?? []), 'readiness' => $media['readiness'] ?? 'none',
+            'revision' => $media['revision'] ?? null];
+    }
+    return $out;
+}
+
+/**
+ * SQL-paged search of a package-owned type in the metadata overlay.
+ * The body is a compact JSON record; the query is matched against it and the
+ * per-record filters are applied after building only this page.
+ */
+function catalogSearchOverlay(PDO $db, ?string $type, array $filters, int $limit, int $offset): array
+{
+    catalogTables($db);
+    $where = [];
+    $args = [];
+    if ($type !== null) { $where[] = 'content_type = ?'; $args[] = $type; }
+    if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
+        $where[] = '(body LIKE ? OR canonical_id LIKE ? OR original_id LIKE ?)';
+        $needle = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $filters['query']) . '%';
+        $args[] = $needle; $args[] = $needle; $args[] = $needle;
+    }
+    foreach (['publicationStatus' => 'publicationStatus', 'scientificReviewStatus' => 'scientificReviewStatus'] as $filter => $jsonKey) {
+        if (!isset($filters[$filter]) || $filters[$filter] === '') continue;
+        $where[] = 'body LIKE ?';
+        $args[] = '%"' . $jsonKey . '":"' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $filters[$filter]) . '"%';
+    }
+    $sql = ' FROM catalog_metadata' . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where));
+    $count = $db->prepare('SELECT COUNT(*)' . $sql);
+    $count->execute($args);
+    $total = (int) $count->fetchColumn();
+    $rows = $db->prepare('SELECT content_type, original_id, body, revision, updated_at' . $sql . ' ORDER BY original_id LIMIT ? OFFSET ?');
+    $rows->execute([...$args, $limit, $offset]);
+    $items = [];
+    $localFilters = $filters;
+    unset($localFilters['query']); // the SQL body match already applied the free query
+    foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $rowType = (string) ($row['content_type'] ?? $type);
+        $body = json_decode((string) $row['body'], true);
+        $record = catalogApplyOverlay(catalogBlankRecord($rowType, (string) $row['original_id']),
+            ['body' => is_array($body) ? $body : [], 'revision' => (int) $row['revision'], 'updatedAt' => (int) $row['updated_at']]);
+        if ($record['publicationStatus'] === null) $record['publicationStatus'] = 'draft';
+        if (!catalogMatches($record, $localFilters)) continue;
+        $items[] = catalogSummary($record);
+    }
+    $next = $offset + $limit < $total ? (string) ($offset + $limit) : null;
+    return ['items' => $items, 'total' => $total, 'nextCursor' => $next, 'filters' => $filters];
 }
 
 /**
@@ -900,6 +1110,18 @@ function catalogSearch(PDO $db, array $filters, int $limit = CATALOG_LIST_DEFAUL
 {
     $limit = max(1, min(CATALOG_LIST_MAX, $limit));
     $offset = max(0, $offset);
+    // Package-owned types can be searched in SQL. This keeps a 300k-record overlay
+    // from being materialised in PHP just to return one page.
+    $only = isset($filters['contentType']) && is_string($filters['contentType']) ? catalogType($filters['contentType']) : null;
+    if ($only !== null && ($only['source'] === 'package' || $only['extensible'])) {
+        return catalogSearchOverlay($db, (string) $filters['contentType'], $filters, $limit, $offset);
+    }
+    if ($only === null) {
+        catalogTables($db);
+        $overlayCount = (int) $db->query('SELECT COUNT(*) FROM catalog_metadata')->fetchColumn();
+        // Above this size, search the package overlay in SQL instead of materialising it in PHP.
+        if ($overlayCount > 100000) return catalogSearchOverlay($db, null, $filters, $limit, $offset);
+    }
     $type = isset($filters['contentType']) && is_string($filters['contentType']) ? [$filters['contentType']] : null;
     $all = catalogRecords($db, $type);
     $matched = array_values(array_filter($all, static fn (array $record): bool => catalogMatches($record, $filters)));
@@ -917,27 +1139,99 @@ function catalogSearch(PDO $db, array $filters, int $limit = CATALOG_LIST_DEFAUL
 /** Counts per type and status, for the overview. */
 function catalogOverview(PDO $db): array
 {
-    $records = catalogRecords($db);
+    catalogTables($db);
     $byType = [];
     $bySection = [];
     $byStatus = [];
-    foreach ($records as $record) {
-        $type = (string) $record['contentType'];
-        $byType[$type] ??= ['contentType' => $type, 'label' => catalogType($type)['label'], 'total' => 0, 'published' => 0, 'draft' => 0, 'reviewed' => 0, 'withMedia' => 0];
-        $byType[$type]['total']++;
-        if ($record['publicationStatus'] === 'published') $byType[$type]['published']++;
-        if ($record['publicationStatus'] === 'draft') $byType[$type]['draft']++;
-        if (in_array($record['scientificReviewStatus'], ['approved'], true)) $byType[$type]['reviewed']++;
-        if ($record['availableMedia'] !== []) $byType[$type]['withMedia']++;
-        $section = (string) ($record['sectionId'] ?? 'unassigned');
-        $bySection[$section] = ($bySection[$section] ?? 0) + 1;
-        $status = (string) ($record['publicationStatus'] ?? 'unknown');
-        $byStatus[$status] = ($byStatus[$status] ?? 0) + 1;
+    $add = static function (string $type, int $total, int $published, int $draft, int $reviewed, int $media = 0, array $statuses = []) use (&$byType, &$bySection, &$byStatus): void {
+        $byType[$type] ??= ['contentType' => $type, 'label' => catalogType($type)['label'] ?? null,
+            'total' => 0, 'published' => 0, 'draft' => 0, 'reviewed' => 0, 'withMedia' => 0];
+        $byType[$type]['total'] += $total;
+        $byType[$type]['published'] += $published;
+        $byType[$type]['draft'] += $draft;
+        $byType[$type]['reviewed'] += $reviewed;
+        $byType[$type]['withMedia'] += $media;
+        $section = catalogType($type)['section'] ?? 'unassigned';
+        $bySection[$section] = ($bySection[$section] ?? 0) + $total;
+        if ($statuses === []) $statuses = ['published' => $published, 'draft' => $draft];
+        foreach ($statuses as $status => $count) $byStatus[$status] = ($byStatus[$status] ?? 0) + (int) $count;
+    };
+    // Library-owned rows (small compared with hadith).
+    $payloads = catalogLibraryPayloads($db);
+    foreach (catalogLibrarySource($db) as $type => $rows) {
+        $published = 0; $reviewed = 0; $media = 0;
+        foreach ($rows as $entry) {
+            $id = (string) ($entry['row']['id'] ?? '');
+            if (catalogLibraryRowPublished($payloads['published'], $type, $id)) $published++;
+            $record = catalogLibraryRecord($type, $entry['row'], false);
+            if ($record['scientificReviewStatus'] === 'approved') $reviewed++;
+            if ($record['availableMedia'] !== []) $media++;
+        }
+        $add($type, count($rows), $published, count($rows) - $published, $reviewed, $media);
+    }
+    // Hadith store: aggregate in SQL, never load 48k bodies for a count.
+    if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hadith_items'")->fetchColumn()) {
+        $kindMap = ['book' => 'hadith_book', 'chapter' => 'hadith_chapter', 'hadith' => 'hadith'];
+        $rows = $db->query('SELECT kind, status, COUNT(*) AS n FROM hadith_items WHERE kind IN (\'book\',\'chapter\',\'hadith\') GROUP BY kind, status')->fetchAll(PDO::FETCH_ASSOC);
+        $agg = [];
+        foreach ($rows as $row) {
+            $type = $kindMap[$row['kind']] ?? null;
+            if ($type === null) continue;
+            $agg[$type] ??= ['total' => 0, 'published' => 0, 'reviewed' => 0, 'statuses' => []];
+            $n = (int) $row['n'];
+            $agg[$type]['total'] += $n;
+            $agg[$type]['statuses'][$row['status']] = ($agg[$type]['statuses'][$row['status']] ?? 0) + $n;
+            if ($row['status'] === 'published') { $agg[$type]['published'] += $n; $agg[$type]['reviewed'] += $n; }
+            if ($row['status'] === 'approved') $agg[$type]['reviewed'] += $n;
+        }
+        foreach ($agg as $type => $a) $add($type, $a['total'], $a['published'], $a['statuses']['draft'] ?? 0, $a['reviewed'], 0, $a['statuses']);
+    }
+    $fiqh = catalogFiqhSource($db);
+    $fiqhCategories = count($fiqh['categories']);
+    $fiqhIssues = count($fiqh['issues']);
+    $fiqhPublished = count(array_filter($fiqh['issues'], static fn (array $i): bool => $i['published']));
+    if ($fiqhCategories > 0) $add('fiqh_category', $fiqhCategories, $fiqhCategories, 0, $fiqhCategories);
+    if ($fiqhIssues > 0) $add('fiqh_issue', $fiqhIssues, $fiqhPublished, $fiqhIssues - $fiqhPublished, $fiqhPublished);
+    // Academy: aggregate by kind/status and count lessons with ready media.
+    if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'academy_items'")->fetchColumn()) {
+        $kindMap = ['lesson' => 'academy_lesson', 'activity' => 'academy_activity', 'flashcard' => 'academy_flashcard',
+            'quiz' => 'academy_assessment', 'exam' => 'academy_assessment', 'question' => 'academy_question'];
+        $agg = [];
+        foreach ($db->query('SELECT kind, status, COUNT(*) AS n FROM academy_items GROUP BY kind, status')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $type = $kindMap[$row['kind']] ?? null;
+            if ($type === null) continue;
+            $agg[$type] ??= ['total' => 0, 'published' => 0, 'reviewed' => 0, 'statuses' => []];
+            $n = (int) $row['n'];
+            $agg[$type]['total'] += $n;
+            $agg[$type]['statuses'][$row['status']] = ($agg[$type]['statuses'][$row['status']] ?? 0) + $n;
+            if ($row['status'] === 'published') { $agg[$type]['published'] += $n; $agg[$type]['reviewed'] += $n; }
+        }
+        $mediaLessons = count(catalogAcademyMediaIndex($db));
+        foreach ($agg as $type => $a) $add($type, $a['total'], $a['published'], $a['statuses']['draft'] ?? 0, $a['reviewed'], $type === 'academy_lesson' ? $mediaLessons : 0, $a['statuses']);
+        $levels = $db->query("SELECT COUNT(DISTINCT level) FROM academy_items WHERE level IS NOT NULL")->fetchColumn();
+        $tracks = $db->query("SELECT COUNT(DISTINCT track) FROM academy_items WHERE track IS NOT NULL")->fetchColumn();
+        if ((int) $levels > 0) $add('academy_level', (int) $levels, 0, 0, 0, 0, ['unknown' => (int) $levels]);
+        if ((int) $tracks > 0) $add('academy_track', (int) $tracks, 0, 0, 0, 0, ['unknown' => (int) $tracks]);
+    }
+    $add('quran_surah', 114, 114, 0, 114);
+    foreach (catalogProphetSource($db) as $record) {
+        $type = $record['contentType'];
+        $add($type, 1, 1, 0, 0, $record['availableMedia'] !== [] ? 1 : 0);
+    }
+    // Package-owned records live only in the metadata overlay; aggregate by SQL.
+    $extensible = array_keys(array_filter(catalogTypes(), static fn (array $d): bool => $d['extensible']));
+    if ($extensible !== []) {
+        $in = implode(',', array_map(static fn (string $t): string => $db->quote($t), $extensible));
+        foreach ($db->query('SELECT content_type, COUNT(*) AS n, SUM(CASE WHEN body LIKE \'%"publicationStatus":"published"%\' THEN 1 ELSE 0 END) AS p, SUM(CASE WHEN body LIKE \'%"scientificReviewStatus":"approved"%\' THEN 1 ELSE 0 END) AS r FROM catalog_metadata WHERE content_type IN (' . $in . ') GROUP BY content_type')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $n = (int) $row['n']; $p = (int) $row['p']; $r = (int) $row['r'];
+            $add((string) $row['content_type'], $n, $p, $n - $p, $r);
+        }
     }
     ksort($byType);
     ksort($bySection);
     ksort($byStatus);
-    return ['schemaVersion' => CATALOG_SCHEMA_VERSION, 'total' => count($records),
+    $total = array_sum(array_column($byType, 'total'));
+    return ['schemaVersion' => CATALOG_SCHEMA_VERSION, 'total' => $total,
         'types' => array_values($byType), 'sections' => $bySection, 'publicationStatus' => $byStatus];
 }
 
@@ -950,12 +1244,103 @@ function catalogSections(PDO $db): array
             'contentTypes' => [], 'children' => []];
         $sections[$definition['section']]['contentTypes'][] = $type;
     }
-    foreach (catalogRecords($db) as $record) {
-        $sectionId = $record['sectionId'];
+    foreach (array_keys(catalogOverview($db)['sections']) as $sectionId) {
         if ($sectionId === null || isset($sections[$sectionId])) continue;
         $sections[$sectionId] = ['id' => $sectionId, 'title' => ['ar' => $sectionId, 'en' => $sectionId], 'contentTypes' => [], 'children' => []];
     }
     return array_values($sections);
+}
+
+/**
+ * Stable hadith ids behind an old `mh:<collection>-<number>` reference.
+ * It reads the real book entry index; it never guesses a number.
+ *
+ * @return list<string>
+ */
+function catalogLegacyHadithStableIds(PDO $db, string $reference): array
+{
+    if (preg_match('/^mh:([a-z0-9][a-z0-9-]*)-(\d{1,6})$/iD', $reference, $match) !== 1) return [];
+    $has = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hadith_entry_index'")->fetchColumn();
+    if (!$has) return [];
+    $slug = $match[1];
+    $number = $match[2];
+    $books = [];
+    $exact = $db->prepare('SELECT DISTINCT book_id FROM hadith_entry_index WHERE book_id = ?');
+    $exact->execute([$slug]);
+    foreach ($exact->fetchAll(PDO::FETCH_COLUMN) as $book) $books[] = (string) $book;
+    if ($books === []) {
+        $prefix = $db->prepare('SELECT DISTINCT book_id FROM hadith_entry_index WHERE book_id LIKE ? ORDER BY book_id');
+        $prefix->execute([$slug . '-%']);
+        foreach ($prefix->fetchAll(PDO::FETCH_COLUMN) as $book) $books[] = (string) $book;
+    }
+    $ids = [];
+    foreach ($books as $book) {
+        $rows = $db->prepare('SELECT DISTINCT stable_id FROM hadith_entry_index WHERE book_id = ? AND number = ?');
+        $rows->execute([$book, $number]);
+        foreach ($rows->fetchAll(PDO::FETCH_COLUMN) as $id) $ids[(string) $id] = true;
+    }
+    return array_keys($ids);
+}
+
+/** The declared library section behind a short legacy token such as "seerah". */
+function catalogSectionAlias(PDO $db, string $token): ?string
+{
+    $wanted = ['seerah' => 'seerah', 'sirah' => 'seerah', 'companions' => 'companions', 'sahaba' => 'companions',
+        'prophets' => 'prophets', 'prophet_stories' => 'prophets'][strtolower($token)] ?? null;
+    if ($wanted === null) return null;
+    foreach (['draft', 'published'] as $side) {
+        $payload = catalogLibraryPayloads($db)[$side];
+        foreach ($payload['appearance']['sections'] ?? [] as $section) {
+            if (!is_array($section) || ($section['contentType'] ?? '') !== $wanted || !is_string($section['id'] ?? null)) continue;
+            return $section['id'];
+        }
+    }
+    return null;
+}
+
+/**
+ * Alternate written forms of an episode id. A three-part id (section/season/episode)
+ * is accepted for the existing two-part form (section/episode); a declared type
+ * token such as "seerah" maps to the real stable section id.
+ *
+ * @return list<string>
+ */
+function catalogEpisodeVariants(PDO $db, string $reference): array
+{
+    $parts = array_values(array_filter(explode('/', $reference), static fn (string $p): bool => $p !== ''));
+    if ($parts === []) return [];
+    $variants = [$reference];
+    if (count($parts) === 3) $variants[] = $parts[0] . '/' . $parts[2];
+    $section = catalogSectionAlias($db, $parts[0]);
+    if ($section !== null) {
+        if (count($parts) === 2) $variants[] = $section . '/' . $parts[1];
+        if (count($parts) === 3) {
+            $variants[] = $section . '/' . $parts[2];
+            $variants[] = $section . '/' . $parts[1] . '/' . $parts[2];
+        }
+    }
+    return array_values(array_unique($variants));
+}
+
+/** One package-owned record by exact id, without loading the whole overlay. */
+function catalogResolveOverlayOne(PDO $db, string $type, string $id, ?int $revision, bool $requirePublished): array
+{
+    catalogTables($db);
+    $query = $db->prepare('SELECT original_id, body, revision, updated_at FROM catalog_metadata WHERE content_type = ? AND original_id = ?');
+    $query->execute([$type, $id]);
+    $row = $query->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) return ['success' => false, 'code' => 'NOT_FOUND', 'message' => 'No package record matches "' . $id . '"'];
+    $body = json_decode((string) $row['body'], true);
+    $record = catalogApplyOverlay(catalogBlankRecord($type, (string) $row['original_id']),
+        ['body' => is_array($body) ? $body : [], 'revision' => (int) $row['revision'], 'updatedAt' => (int) $row['updated_at']]);
+    if ($record['publicationStatus'] === null) $record['publicationStatus'] = 'draft';
+    if ($revision !== null && $record['contentRevision'] !== null && $record['contentRevision'] !== $revision) {
+        return ['success' => false, 'code' => 'REVISION_MISMATCH', 'message' => 'The record is at revision ' . $record['contentRevision'], 'record' => $record];
+    }
+    if ($requirePublished && $record['publicationStatus'] !== 'published') {
+        return ['success' => false, 'code' => 'UNPUBLISHED', 'message' => 'The record is not published', 'record' => $record];
+    }
+    return ['success' => true, 'record' => $record, 'resolvedBy' => 'overlay'];
 }
 
 /** Find records by any id form. */
@@ -971,10 +1356,31 @@ function catalogResolveOne(PDO $db, string $reference, ?string $type = null, ?in
         $type = $explicit['type'];
         $reference = $explicit['originalId'];
     }
+    if ($type !== null && (catalogType($type)['extensible'] ?? false)) {
+        return catalogResolveOverlayOne($db, $type, $reference, $revision, $requirePublished);
+    }
     $types = $type !== null ? [$type] : array_keys(catalogTypes());
     $candidates = [];
     foreach (catalogRecords($db, $types) as $record) {
         if ($record['originalId'] === $reference) $candidates[] = $record;
+    }
+    // A series episode was historically written as "<section>/<episode>"; accept the
+    // three-part form and the declared type token ("seerah", "companions") as aliases.
+    if ($candidates === [] && ($type === null || in_array($type, ['seerah_episode', 'prophet_episode', 'library_episode', 'companion_story'], true))) {
+        foreach (catalogEpisodeVariants($db, $reference) as $variant) {
+            foreach (catalogRecords($db, $type !== null ? [$type] : ['seerah_episode', 'prophet_episode', 'library_episode', 'companion_story']) as $record) {
+                if ($record['originalId'] === $variant) $candidates[] = $record;
+            }
+        }
+    }
+    // Old "mh:<collection>-<number>" references resolve through the real entry index.
+    if ($candidates === [] && ($type === null || $type === 'hadith')) {
+        $stableIds = catalogLegacyHadithStableIds($db, $reference);
+        if ($stableIds !== []) {
+            foreach (catalogRecords($db, ['hadith']) as $record) {
+                if (in_array($record['originalId'], $stableIds, true)) $candidates[] = $record;
+            }
+        }
     }
     if ($candidates === [] && $type === null) {
         // A raw reference may match one type's grammar. Resolve only what the stores can confirm.

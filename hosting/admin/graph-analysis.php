@@ -182,15 +182,41 @@ function knowledgeGraphValidationReport(PDO $db): array
 function knowledgeGraphImportReadiness(PDO $db): array
 {
     $readiness = catalogImportReadiness($db);
+    $relationships = relationshipAll($db);
+    $relationshipTotal = count($relationships);
+    $relationshipPublished = count(array_filter($relationships, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
+    $relationshipReviewed = count(array_filter($relationships, static fn (array $r): bool => $r['scientificReviewStatus'] === 'approved'));
+    // Use the stored runtime state for a readiness KPI; the detailed broken scan is a separate report.
+    $broken = count(array_filter($relationships, static fn (array $r): bool => in_array($r['runtimeVerificationStatus'], ['unresolved', 'unverified'], true)));
+    $records = catalogRecords($db);
+    $contentTotal = count($records);
+    $contentPublished = count(array_filter($records, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
+    $mapped = [];
+    foreach ($db->query('SELECT content_type, original_id FROM content_topic_map')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $mapped[$row['content_type'] . ':' . $row['original_id']] = true;
+    }
+    $mappedRecords = count(array_filter($records, static fn (array $r): bool => isset($mapped[$r['contentType'] . ':' . $r['originalId']])));
     return ['importReadiness' => $readiness['ready'], 'schemaVersion' => $readiness['schemaVersion'],
         'existingCatalog' => $readiness['existingCatalog'], 'existingRelationships' => $readiness['existingRelationships'],
         'unresolvedOpen' => $readiness['unresolvedOpen'], 'lastImports' => array_slice($readiness['imports'], 0, 5),
         'stages' => [
-            'dataProduction' => 'owner reports progress outside this server; not inferred here',
-            'importReady' => $readiness['ready'],
-            'scientificApproval' => 'a human decision; draft counts are not approvals',
-            'publicationReady' => graphRatio((int) ($db->query("SELECT COUNT(*) FROM relationship_records WHERE publication_status = 'published'")->fetchColumn() ?: 0),
-                max(1, count(relationshipAll($db))), 'published relationships / all relationships'),
+            'dataProduction' => ['status' => 'external', 'detail' => 'owner reports progress outside this server; not inferred here',
+                'ratio' => null],
+            'importReady' => ['status' => $readiness['ready'] ? 'ready' : 'blocked',
+                'detail' => 'schema and storage can accept a package; this does not approve its content', 'ratio' => null],
+            'scientificApproval' => ['status' => 'human', 'detail' => 'a human decision; draft counts are not approvals',
+                'ratio' => graphRatio($relationshipReviewed, $relationshipTotal, 'relationships with scientificReviewStatus=approved / all relationships')],
+            'publicationReady' => ['status' => 'human', 'detail' => 'eligible drafts still need the human publication workflow',
+                'ratio' => graphRatio($relationshipPublished, $relationshipTotal, 'published relationships (universal + legacy) / all relationships')],
+            'actualPublicationCoverage' => ['status' => 'measured',
+                'ratio' => graphRatio($relationshipPublished, $relationshipTotal, 'relationships whose publicationStatus=published / all relationships')],
+            'contentPublicationCoverage' => ['status' => 'measured',
+                'ratio' => graphRatio($contentPublished, $contentTotal, 'published catalog records / all catalog records')],
+            'topicMappingCoverage' => ['status' => 'measured',
+                'ratio' => graphRatio($mappedRecords, $contentTotal, 'catalog records with at least one topic / all catalog records')],
+            'runtimeAvailability' => ['status' => $broken === 0 ? 'available' : 'degraded',
+                'detail' => 'a relationship whose source/target no longer resolves is not runtime-available',
+                'ratio' => graphRatio($relationshipTotal - $broken, $relationshipTotal, '(all relationships - broken) / all relationships')],
         ]];
 }
 
