@@ -26,6 +26,7 @@ require __DIR__ . '/manage.php';
 require __DIR__ . '/governance.php';
 require __DIR__ . '/reports.php';
 require __DIR__ . '/agent.php';
+require __DIR__ . '/catalog-admin.php';
 require __DIR__ . '/fiqh-admin.php';
 require __DIR__ . '/fiqh-public.php';
 require __DIR__ . '/articles-public.php';
@@ -181,6 +182,8 @@ $sections = [
     'story_titles' => 'عناوين القصص', 'episode_texts' => 'نصوص الحلقات', 'adhkar_groups' => 'مجموعات الأذكار',
     'reports' => 'البلاغات والاقتراحات', 'chatgpt' => 'ChatGPT و Claude',
     'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي', 'cloud' => 'التخزين السحابي',
+    'catalog' => 'كتالوج المحتوى', 'relationships' => 'مدير العلاقات', 'topics' => 'الموضوعات والتصنيف',
+    'graph' => 'مستكشف الشبكة المعرفية', 'import_center' => 'مركز الاستيراد',
 ];
 $section = $_GET['section'] ?? 'daily';
 if (!is_string($section) || !isset($sections[$section])) {
@@ -342,6 +345,7 @@ $hadithWorkspacePreview = null;
 $hadithRelease = null;
 $academyPreview = null;
 $articleImportPreview = null;
+$catalogPackagePreview = null;
 $confirming = null;
 $publishedNewsId = null;
 const CONFIRMATIONS = [
@@ -425,6 +429,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'logout') {
             $_SESSION = [];
             session_destroy();
+        } elseif ($action === 'catalog_import_preview_dashboard' || str_starts_with($action, 'relationship_') || str_starts_with($action, 'topics_') || str_starts_with($action, 'catalog_')) {
+            if (!in_array($section, ['catalog', 'relationships', 'topics', 'import_center'], true)) {
+                throw new InvalidArgumentException('إجراء الكتالوج من القسم الخطأ.');
+            }
+            if ($action === 'catalog_import_preview_dashboard') {
+                $catalogPackagePreview = catalogAdminPreviewPackage($db);
+            } else {
+                $_SESSION['notice'] = catalogAdminChange($db, $user, $section, $action);
+                header('Location: ' . route($section, $topic), true, 303);
+                exit;
+            }
         } elseif (in_array($action,['article_preview','article_commit'],true)) {
             if ($section!=='articles') throw new InvalidArgumentException('Invalid article action');
             if (field('article_category_form')==='1') {
@@ -705,7 +720,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -779,6 +794,7 @@ if ($active) {
       $navigation = [
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
           'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'lessons', 'names', 'reciters'],
+          'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph', 'import_center'],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'library_promo', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account', 'cloud'],
       ];
@@ -801,14 +817,14 @@ if ($active) {
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
+        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -822,7 +838,7 @@ if ($active) {
       <?php endif; ?>
     </header>
     <?php if ($notice): ?><p class="alert" role="status"><?= e($notice) ?></p><?php endif; ?>
-    <?php if (!in_array($section, ['stories', 'releases'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
+    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
       <p class="alert warn" role="status"><?= strlen($state['draft']) > libraryPublishLimit()
           ? 'حجم المسودة تجاوز حد النشر الحالي؛ راجع إعداد المزامنة وحجم المحتوى.'
           : (strlen($state['draft']) > FEED_MAX_BYTES
@@ -1000,6 +1016,8 @@ if ($active) {
       <?php require __DIR__ . '/hadith-admin-view.php'; ?>
     <?php elseif ($section === 'academy'): ?>
       <?php require __DIR__ . '/academy-admin-view.php'; ?>
+    <?php elseif (in_array($section, ['catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>
+      <?php catalogAdminView($db, $user, $section, $catalogPackagePreview); ?>
     <?php elseif ($section === 'articles'): ?>
       <?php require __DIR__.'/articles-view.php'; ?>
     <?php elseif ($section === 'episode_texts'): ?>

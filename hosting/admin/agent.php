@@ -6,6 +6,7 @@ require_once __DIR__.'/hadith-agent.php';
 require_once __DIR__.'/academy-agent.php';
 require_once __DIR__.'/academy-drive-agent.php';
 require_once __DIR__.'/agent-limits.php';
+require_once __DIR__.'/catalog-agent.php';
 require_once __DIR__.'/episode-texts.php';
 
 /*
@@ -419,6 +420,7 @@ function agentTools(string $mode = 'chat'): array
         ...hadithAgentTools(),
         ...academyAgentTools(),
         ...academyDriveAgentTools(),
+        ...catalogAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -493,6 +495,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'hadith_')) return hadithAgentCall($db,$key,$tool,$args);
+    if (preg_match('/^(catalog|relationships|topics|knowledge_graph)_/', $tool) === 1) return catalogAgentCall($db, $key, $tool, $args);
     if (in_array($tool, array_column(academyDriveAgentTools(),'name'), true)) return academyDriveAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'academy_')) return academyAgentCall($db,$key,$tool,$args);
     if (in_array($tool, ['list_text_series', 'get_episode_text', 'update_episode_text', 'bulk_update_episode_texts'], true)) {
@@ -546,7 +549,8 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
                 'episode_text_tools' => array_column(agentEpisodeTextTools(), 'name'),
-                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name'),'academy_drive_tools'=>array_column(academyDriveAgentTools(),'name')];
+                'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name'),'academy_drive_tools'=>array_column(academyDriveAgentTools(),'name'),
+                'catalog_graph_tools'=>array_column(catalogAgentTools(),'name')];
         case 'list_library_sections':
             $sections = [];
             foreach ($draft['appearance']['sections'] ?? [] as $section) {
@@ -788,10 +792,11 @@ function serveMcp(PDO $db, string $secret): never
                 'protocolVersion' => (string) ($params['protocolVersion'] ?? '2025-06-18'),
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 // The version changes with the tool list, so a client that caches tool definitions sees that it must refresh them.
-                'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '1.3.0+' . substr(hash('sha256', (string) json_encode(agentTools(agentPublishMode($db)))), 0, 12)],
+                'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '2.0.0+' . substr(hash('sha256', (string) json_encode(agentTools(agentPublishMode($db)))), 0, 12)],
                 'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, lessons, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
                     . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. For the hadith encyclopedia (hadith_*), read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field), read up to 50 records at once with hadith_get_items (when a call is answered 429, wait the Retry-After seconds) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save actual draft fields with hadith_commit_import with confirmDraft=true and the preview token; patches require the exact current revision (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); registered source licences and explicit publication are managed by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. For the Islamic Academy (academy_*), read academy_contract and academy_overview first, validate with academy_validate_package, show the owner academy_preview_import, then academy_commit_import with the preview token and ownerConfirmed=true; everything saved is a draft, there is no way to approve or publish by MCP, stable lesson, question and option ids are never renamed, and you must never write or alter lesson, quiz or source text yourself: carry what the owner\'s documents contain. '
                     . 'From Google Drive (academy_drive_*, read-only): academy_drive_status, academy_drive_scan with academy_drive_job_step until done, academy_drive_reclassify after a rule change, academy_drive_extract per lesson (importable must be true), academy_error_report for what stops a file, then academy_drive_import_preview (or academy_bulk_import_preview per level, academy_complete_missing for incomplete lessons) and commit the finished preview with its token and either ownerConfirmed=true or a grantId from academy_grant_status. A lesson first saved from an MCP package is completed, not replaced: missing parts are added and its existing text, questions, links and media slots are kept (the preview lists them under completion); never use force for that. A grant only waives the per-call confirmation inside its scope; it never allows force, approving or publishing, and you cannot create or widen one. Media: academy_media_variants, academy_media_import_from_drive, academy_media_select_active (never pick a version the owner did not choose or a grant does not allow), academy_subtitles_status, academy_images_status. Exams: academy_exams_status, academy_exam_extract, academy_exam_import; answer keys never leave the server and you must never write or change exam questions or keys. '
+                    . 'For the universal catalog and knowledge graph (catalog_*, relationships_*, topics_*, knowledge_graph_*), start with catalog_list_types, catalog_overview and relationships_list_types. Resolve every source and target with catalog_resolve_id before proposing a link; an unresolved id is reported (NOT_FOUND, AMBIGUOUS, UNPUBLISHED, REVISION_MISMATCH) and is never replaced by a made-up record. Relationships are not all equal: thematic is not evidence, and supporting_evidence needs its own evidence. Thematic is never promoted automatically. Existing hadith and academy relationships appear read-only with readOnly=true in their original ids; never create a second copy of one. Every write follows validate/preview then commit with the preview token and explicit ownerConfirmed=true, and saves DRAFTS only; there is no MCP publish, approval, withdrawal or source-text edit. Package imports accept only the documented contract and queue unresolved identifiers. Coverage reports carry numerator and denominator; absence of a relationship is not proof that one is required. '
                     . (agentPublishMode($db) === 'chat'
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')
@@ -808,6 +813,12 @@ function serveMcp(PDO $db, string $secret): never
         case 'tools/call':
             $tool = (string) ($params['name'] ?? '');
             $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+            // A key may be limited to reading: every tool that can write is refused for it, whichever family it belongs to.
+            $definitions = array_column(agentTools(agentPublishMode($db)), null, 'name');
+            $readOnlyTool = ($definitions[$tool]['annotations']['readOnlyHint'] ?? false) === true;
+            if (!$readOnlyTool && ($key['scope'] ?? 'draft_write') === 'read_only') {
+                $refuse(403, -32003, 'READ_ONLY_KEY: this connector key may read only.', 0, ['scope' => 'read_only', 'tool' => $tool]);
+            }
             try {
                 $out = agentCall($db, $key, $tool, $args);
                 agentLogFinish($db, (int) $reservation, $tool, true, (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
@@ -840,12 +851,14 @@ function changeAgent(PDO $db, array $user, string $action): string
 {
     agentTables($db);
     if ($action === 'agent_key_limits') {
-        agentLimitsSave($db, (int) field('key'), ['rate' => field('rate'), 'concurrent' => field('concurrent'), 'large' => field('large') === '1']);
+        agentLimitsSave($db, (int) field('key'), ['rate' => field('rate'), 'concurrent' => field('concurrent'),
+            'large' => field('large') === '1', 'scope' => field('scope')]);
         return 'حُدِّثت حدود الرابط.';
     }
     if ($action === 'agent_key_create') {
         $raw = agentKeyCreate($db, field('label'), ['rate' => field('rate') !== '' ? field('rate') : AGENT_SUGGESTED_RATE,
-            'concurrent' => field('concurrent') !== '' ? field('concurrent') : AGENT_DEFAULT_CONCURRENCY, 'large' => field('large') === '1']);
+            'concurrent' => field('concurrent') !== '' ? field('concurrent') : AGENT_DEFAULT_CONCURRENCY, 'large' => field('large') === '1',
+            'scope' => field('scope')]);
         $host = preg_replace('/[^a-z0-9.-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) ?: 'quran.abdulrahmanalsaeed.com';
         // Shown once, on the next page load only.
         $_SESSION['agent_url'] = 'https://' . $host . '/admin/mcp/' . $raw;

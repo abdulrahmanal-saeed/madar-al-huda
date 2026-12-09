@@ -1,0 +1,161 @@
+# Implementation Tracker — MCP V2
+
+Branch: `feature/mcp-v2-content-catalog`
+Started: 9 December 2026
+Last updated: 9 December 2026
+
+Legend: **done** = implemented and locally tested; **partial** = implemented with a named limit; **pending** = not done and needs the owner or more work; **blocked** = needs access/decision.
+
+## Milestone 1 — Architecture Audit + Content Resolver
+
+| Item | Status | Evidence |
+|---|---|---|
+| Audit of MCP, storage, auth, existing relationships, CI | done | `ARCHITECTURE_AUDIT.md` |
+| No parallel DB/service; reuse existing stores | done | adapters in `relationships-v2.php` |
+| Canonical resolver, legacy ids, batch, ambiguity, revision/publication checks | done | `catalog.php`, `catalog_test.php` |
+| Independent branch + permanent tracker | done | this file |
+| Hadith/academy data snapshot against baseline | partial | `hosting/tools/mcp-v2-audit.php`; a real baseline is produced on the server by the owner |
+
+## Milestone 2 — Content Catalog + Read-only MCP Tools
+
+| Item | Status |
+|---|---|
+| Type registry, records from library/hadith/fiqh/academy/package overlay | done |
+| Discovery/search/get/batch/children | done |
+| Arabic/English search with folding | done |
+| Null unknowns, no invented durations/languages/reviews | done |
+| Read-only tool annotations, pagination, size guard | done |
+
+## Milestone 3 — Universal Relationship Engine + Legacy Compatibility
+
+| Item | Status |
+|---|---|
+| Universal record model, revisions, deterministic ids | done |
+| Registry with semantics, evidence levels, direction, inverse, duplicate rules | done |
+| Read-only hadith adapter (ids/evidence/states preserved) | done |
+| Read-only academy adapter | done |
+| No migration, no duplicate rows | done |
+| Legacy duplicate detection by pair+type | done |
+
+## Milestone 4 — Relationship Read / Validate / Preview / Commit
+
+| Item | Status |
+|---|---|
+| Read/list/get/for-content/between/search | done |
+| Neighbors/graph caps/path | done |
+| Validate single/batch with codes and blockers | done |
+| Create/update/batch/archive preview+commit | done |
+| Token binding, expiry, idempotent replay, atomic commit | done |
+| No publication/approval | done |
+
+## Milestone 5 — Topics, Classification and Coverage
+
+| Item | Status |
+|---|---|
+| Taxonomy table, bootstrap examples marked proposed | done |
+| Import/upsert/mapping preview+commit | done |
+| Arabic search with/without diacritics | done |
+| Duplicates/unclassified/coverage | done |
+| `knowledge_graph_*` reports with auditable ratios | done |
+
+## Milestone 6 — Bulk Import and Export
+
+| Item | Status |
+|---|---|
+| Package validation (manifest/schema/records), aliases, limits | done |
+| Existing-relationship matching, unresolved queue | done |
+| Draft import, idempotency, history | done |
+| Export | done |
+| Rollback preview/commit | done |
+| Google Drive direct fetch | pending (by design: owner exports JSON; no hidden network dependency) |
+| `content-sequences`, duration metadata, Eghtanem pool files applied | pending (accepted as documentation; not applied in v1 of the importer) |
+| Ramadan V2 / Tafsir Journey adapters | partial: package-owned catalog records work; their specific schemas are not yet present to test against |
+
+## Milestone 7 — Admin Dashboard Integration
+
+| Item | Status |
+|---|---|
+| Catalog page, search, metadata form | done |
+| Relationship manager (list/filter/create draft/archive) | done |
+| Topic page (list/upsert/coverage) | done |
+| Graph explorer | partial: coverage/validation summary; no force-directed visual graph yet |
+| Import center (dry run/commit/history) | done |
+| Same backend services as MCP | done |
+| Scientific review workflow | partial: existing dashboard workflows remain; no new universal review UI |
+| Unresolved identifier management UI | partial: readable via graph page and MCP; no resolve/reject form yet |
+
+## Milestone 8 — Eghtanem Waqtak Content Pool Queries
+
+| Item | Status |
+|---|---|
+| Eligible content, duration, topic, sequence, prerequisites, related, media, coverage | done |
+| Published-only by default; drafts explicit | done |
+| No invented duration | done |
+| Building the Eghtanem Waqtak product | not in scope (correct) |
+
+## Milestone 9 — Security, Performance, Documentation, Tests
+
+| Item | Status |
+|---|---|
+| Key scope `read_only` + tool annotation check | done |
+| Token/replay/size/depth limits | done |
+| No SQL/filesystem/commands; no secret leakage in tool errors | done |
+| Synthetic scale test | done: 3,000 records / 2,000 relationships; see `PERFORMANCE.md` |
+| Documentation set + tool manifest | done |
+| Regression tests | done for the touched families (hadith/academy/fiqh/articles/admin) |
+| Full `mobile-ci` run on GitHub | pending: not executed here (local PHP tests only) |
+| Owner UI for setting a key's scope | done: create/limits forms on the ChatGPT page (`agent-view.php`) |
+
+## Milestone 10 — Deployment and MCP Verification
+
+| Item | Status |
+|---|---|
+| Same endpoint, auth, protocol, tool names | done |
+| Deployment plan | done: `DEPLOYMENT_PLAN.md` |
+| Production deployment | **not done** (owner approval required) |
+| Reconnect ChatGPT/Claude integration | **not done** (owner action) |
+| Local MCP smoke test (real `php -S` + JSON-RPC) | done: `initialize` → version 2.0.0, `tools/list` → 198 tools, `catalog_overview` → 114 surahs, `catalog_resolve_id("2:255")` → `quran_verse`; a `read_only` key read successfully and was refused a commit tool with 403 |
+| Real `tools/list` smoke test after deploy | **pending** (needs authorised deployment) |
+| Merge PR | **not done** (owner approval required) |
+
+## Deliverables checklist
+
+1. Architecture audit — done
+2. Universal catalog — done
+3. Canonical resolver — done
+4. Universal engine — done
+5. Type registry — done
+6. Topics taxonomy — done (bootstrap proposed + importer)
+7. Catalog tools — done (31)
+8. Relationship tools — done (36)
+9. Topics tools — done (16)
+10. Coverage/analysis tools — done (10)
+11. Bulk import — done (documented limits)
+12. Bulk export — done
+13. Legacy hadith adapter — done
+14. Migration/rollback scripts — adapter means no migration; audit + rollback tools done
+15. Admin catalog — done
+16. Admin relationship manager — done
+17. Graph explorer — partial (summary, bounded reads; no visual canvas)
+18. Scientific review workflow — partial (existing workflows; no new review screen)
+19. Unresolved identifiers management — partial (queue + reads; no resolve form)
+20. Eghtanem queries — done
+21. Security/permissions — done (scope column; UI pending)
+22. MCP docs — done
+23. Tool manifest — done (`tool-manifest.json`, generated)
+24. Automated tests — done
+25. Performance report — done (`PERFORMANCE.md`)
+26. Deployment plan — done
+27. Execution tracker — this file
+28. Draft PR(s) — pending (branch is local; pushing/opening PR requires owner approval)
+
+## Resume point
+
+If a session ends here: the branch is complete for milestones 1–6, 8 and 9 except the named partials. Continue with:
+
+1. owner UI for key scope and unresolved resolve/reject;
+2. visual graph canvas with lazy loading;
+3. real package adapters once the Ramadan/Tafsir Journey JSON samples are available;
+4. add `catalog_test.php` and `catalog_performance_test.php` to CI;
+5. push the branch and open a draft PR for owner review;
+6. after owner-authorised deployment, run a real MCP `tools/list` + draft commit readback smoke test.

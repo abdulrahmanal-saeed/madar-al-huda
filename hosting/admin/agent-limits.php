@@ -26,7 +26,8 @@ function agentLimitsMigrate(PDO $db): void
     static $done = null;
     $done ??= new WeakMap();
     if (isset($done[$db])) return;
-    $needed = ['rate_limit' => 'INTEGER', 'max_concurrent' => 'INTEGER', 'allow_large' => 'INTEGER NOT NULL DEFAULT 0'];
+    $needed = ['rate_limit' => 'INTEGER', 'max_concurrent' => 'INTEGER', 'allow_large' => 'INTEGER NOT NULL DEFAULT 0',
+        'scope' => "TEXT NOT NULL DEFAULT 'draft_write'"];
     $missing = static fn (): array => array_diff_key($needed, array_flip(array_column($db->query('PRAGMA table_info(agent_keys)')->fetchAll(), 'name')));
     $tables = static fn (): bool => (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE (type = 'table' AND name = 'agent_inflight') OR (type = 'index' AND name = 'agent_log_key_at')")->fetchColumn() === 2;
     // The usual request finds everything in place and takes no write lock.
@@ -55,7 +56,9 @@ function agentKeyLimits(array $key): array
     $rate = isset($key['rate_limit']) && $key['rate_limit'] !== null ? (int) $key['rate_limit'] : AGENT_DEFAULT_RATE;
     $concurrent = isset($key['max_concurrent']) && $key['max_concurrent'] !== null ? (int) $key['max_concurrent'] : AGENT_DEFAULT_CONCURRENCY;
     $large = (int) ($key['allow_large'] ?? 0) === 1;
-    return ['rate' => $rate, 'concurrent' => $concurrent, 'large' => $large, 'bytes' => $large ? AGENT_LARGE_BYTES : AGENT_DEFAULT_BYTES];
+    $scope = ($key['scope'] ?? 'draft_write') === 'read_only' ? 'read_only' : 'draft_write';
+    return ['rate' => $rate, 'concurrent' => $concurrent, 'large' => $large, 'scope' => $scope,
+        'bytes' => $large ? AGENT_LARGE_BYTES : AGENT_DEFAULT_BYTES];
 }
 
 /**
@@ -216,11 +219,13 @@ function agentLimitsSave(PDO $db, int $keyId, array $input): void
     if ($concurrent === false || $concurrent < 1 || $concurrent > AGENT_CONCURRENCY_MAX) {
         throw new InvalidArgumentException('الطلبات المتزامنة بين 1 و' . AGENT_CONCURRENCY_MAX . '.');
     }
+    $scope = $input['scope'] ?? 'draft_write';
+    if (!in_array($scope, ['draft_write', 'read_only'], true)) throw new InvalidArgumentException('نطاق المفتاح قراءة فقط أو كتابة مسودات.');
     $exists = $db->prepare('SELECT 1 FROM agent_keys WHERE id = ? AND revoked_at IS NULL');
     $exists->execute([$keyId]);
     if ($exists->fetchColumn() === false) throw new InvalidArgumentException('الرابط غير موجود أو أُلغي.');
-    $db->prepare('UPDATE agent_keys SET rate_limit = ?, max_concurrent = ?, allow_large = ? WHERE id = ?')
-        ->execute([$rate, $concurrent, !empty($input['large']) ? 1 : 0, $keyId]);
+    $db->prepare('UPDATE agent_keys SET rate_limit = ?, max_concurrent = ?, allow_large = ?, scope = ? WHERE id = ?')
+        ->execute([$rate, $concurrent, !empty($input['large']) ? 1 : 0, $scope, $keyId]);
 }
 
 function agentBytesLabel(int $bytes): string

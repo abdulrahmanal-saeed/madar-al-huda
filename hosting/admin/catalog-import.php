@@ -1,0 +1,438 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/catalog.php';
+require_once __DIR__ . '/relationships-v2.php';
+require_once __DIR__ . '/topics.php';
+
+/*
+ * Import and export of content-catalog and relationship packages (MCP V2).
+ *
+ * A package is never trusted because it names a file: the manifest, schema
+ * version and each record are validated. Relationships that already exist
+ * (including the legacy hadith and academy stores) are reported as
+ * duplicates, never inserted a second time. Unknown identifiers go to the
+ * unresolved queue; no placeholder content is created.
+ *
+ * A confirmed import saves drafts only. It never publishes and never changes
+ * a draft into a published record.
+ */
+
+const CATALOG_IMPORT_SCHEMA_VERSION = 2;
+const CATALOG_IMPORT_MAX_RECORDS = 1000;
+const CATALOG_IMPORT_MAX_BYTES = 4194304;
+
+function catalogImportContract(): array
+{
+    return [
+        'schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION,
+        'maxRecordsPerFile' => CATALOG_IMPORT_MAX_RECORDS,
+        'maxRequestBytes' => CATALOG_IMPORT_MAX_BYTES,
+        'acceptedFiles' => [
+            'import-manifest.json' => 'manifest: schemaVersion, packageId, source, generatedAt, counts, files with sha256 (optional)',
+            'content-catalog.json' => 'records: contentType, originalId, descriptive fields only',
+            'relationship-types.json' => 'registry check; the code registry is authoritative',
+            'relationships-master.json' => 'relationships: schemaVersion 2 records',
+            'topics-taxonomy.json' => 'topics: id, title.ar/en, parentTopicId, synonyms, relatedTopics, reviewStatus',
+            'content-topic-mappings.json' => 'mappings: contentType, originalId, topicId',
+            'existing-relationships.json' => 'relationships already in a store; matched, never re-created',
+            'new-relationships.json' => 'new draft proposals',
+            'relationship-update-proposals.json' => 'updates with expectedRevision',
+            'unresolved-identifiers.json' => 'references that could not be resolved',
+            'validation-report.json' => 'read only; not applied',
+            'scientific-review-queue.json' => 'read only; not applied',
+            'content-sequences.json' => 'read only in this version',
+            'content-duration-metadata.json' => 'read only in this version',
+            'eghtanem-waqtak-content-pool.json' => 'read only in this version',
+            'eghtanem-waqtak-eligibility.json' => 'read only in this version',
+        ],
+        'rules' => [
+            'Supported content types come from catalog_list_types; unknown types are refused.',
+            'A record of a locally owned type must resolve in its own store; a package cannot create phantom content.',
+            'Package-owned types (Ramadan, Tafsir Journey, future journeys) may be defined by content-catalog.json metadata.',
+            'A relationship is saved only when both ends resolve and the relation type allows the pair.',
+            'A record whose end does not resolve goes to the unresolved queue, not to the graph.',
+            'Existing relationships (universal or legacy) are reported as duplicates; nothing is written twice.',
+            'Publication state is never imported as published: imports are drafts.',
+            'No AI output is treated as evidence. The package must carry its own references.',
+        ],
+    ];
+}
+
+/** Packages may shape a file as a list, {records: []}, or {relationships: []}. */
+function catalogImportList(array $package, array $keys): array
+{
+    foreach ($keys as $key) {
+        $value = $package[$key] ?? null;
+        if (is_array($value) && array_is_list($value)) return $value;
+        if (is_array($value)) {
+            foreach (['records', 'items', 'relationships', 'topics', 'mappings'] as $inner) {
+                if (isset($value[$inner]) && is_array($value[$inner]) && array_is_list($value[$inner])) return $value[$inner];
+            }
+        }
+    }
+    return [];
+}
+
+/** The import id: a hash of the semantic package, so a retried upload is the same import. */
+function catalogImportHash(array $package): string
+{
+    unset($package['importManifest']['generatedAt'], $package['importManifest']['uploadedAt']);
+    return hash('sha256', json_encode($package, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+}
+
+function catalogImportStatus(PDO $db): array
+{
+    relationshipTables($db);
+    $rows = $db->query('SELECT * FROM relationship_imports ORDER BY created_at DESC LIMIT 50')->fetchAll(PDO::FETCH_ASSOC);
+    return ['imports' => array_map(static fn (array $r): array => [
+        'id' => $r['id'], 'packageHash' => $r['package_hash'], 'schemaVersion' => (int) $r['schema_version'],
+        'state' => $r['state'], 'manifest' => json_decode((string) $r['manifest'], true) ?: [],
+        'created' => (int) $r['created'], 'updated' => (int) $r['updated'], 'unchanged' => (int) $r['unchanged'],
+        'duplicates' => (int) $r['duplicates'], 'unresolved' => (int) $r['unresolved'], 'invalid' => (int) $r['invalid'],
+        'at' => (int) $r['created_at'], 'updatedAt' => (int) $r['updated_at'], 'actor' => $r['actor'],
+    ], $rows)];
+}
+
+/** Whether a relationship id already exists anywhere (universal or legacy). */
+function catalogImportExistingIds(PDO $db): array
+{
+    $ids = [];
+    foreach (relationshipAll($db) as $row) $ids[$row['id']] = $row;
+    return $ids;
+}
+
+/** The existing record with the same logical link, whatever its id or store. */
+function catalogImportLogicalMatch(array $existing, array $record): ?array
+{
+    foreach ($existing as $other) {
+        if ($other['relationType'] !== $record['relationType']) continue;
+        $same = $other['sourceType'] === $record['sourceType'] && $other['sourceId'] === $record['sourceId']
+            && $other['targetType'] === $record['targetType'] && $other['targetId'] === $record['targetId'];
+        $reverse = $other['direction'] === 'symmetric' && $other['sourceType'] === $record['targetType']
+            && $other['sourceId'] === $record['targetId'] && $other['targetType'] === $record['sourceType'] && $other['targetId'] === $record['sourceId'];
+        if ($same || $reverse) return $other;
+    }
+    return null;
+}
+
+/**
+ * Validate a package without saving.
+ *
+ * @return array{
+ *   success: bool, valid: bool, packageHash: string, counts: array<string,int>,
+ *   catalog: list<array>, relationships: list<array>, topics: list<array>, mappings: list<array>,
+ *   unresolved: list<array>, errors: list<string>, warnings: list<string>
+ * }
+ */
+function catalogImportValidate(PDO $db, array $package): array
+{
+    relationshipTables($db);
+    $errors = [];
+    $warnings = [];
+    $manifest = $package['importManifest'] ?? $package['manifest'] ?? [];
+    if (!is_array($manifest)) $manifest = [];
+    $schema = (int) ($manifest['schemaVersion'] ?? $package['schemaVersion'] ?? 0);
+    if ($schema !== CATALOG_IMPORT_SCHEMA_VERSION) $errors[] = 'manifest.schemaVersion must be ' . CATALOG_IMPORT_SCHEMA_VERSION;
+    if (is_array($manifest['files'] ?? null)) {
+        foreach ($manifest['files'] as $name => $facts) {
+            if (is_array($facts) && isset($facts['sha256']) && is_string($facts['sha256']) && preg_match('/^[a-f0-9]{64}$/', $facts['sha256']) !== 1) {
+                $warnings[] = 'manifest.files.' . $name . '.sha256 is not a sha256; not verified here';
+            }
+        }
+    }
+    $packageHash = catalogImportHash($package);
+    $counts = ['catalog' => 0, 'relationships' => 0, 'topics' => 0, 'mappings' => 0, 'unresolved' => 0, 'invalid' => 0, 'duplicates' => 0, 'unchanged' => 0];
+    $catalog = [];
+    $catalogRecords = catalogImportList($package, ['contentCatalog', 'content-catalog', 'catalog']);
+    foreach ($catalogRecords as $index => $record) {
+        if (!is_array($record) || array_is_list($record)) { $catalog[] = ['index' => $index, 'outcome' => 'invalid', 'errors' => ['object required']]; $counts['invalid']++; continue; }
+        $type = $record['contentType'] ?? null;
+        $id = $record['originalId'] ?? $record['id'] ?? null;
+        $recordErrors = [];
+        if (!is_string($type) || catalogType($type) === null) $recordErrors[] = 'contentType: unsupported';
+        if (!is_string($id) || $id === '') $recordErrors[] = 'originalId: required';
+        if ($recordErrors === []) {
+            $definition = catalogType($type);
+            $existing = catalogResolveOne($db, $id, $type);
+            if (!$definition['extensible'] && !$existing['success']) $recordErrors[] = 'content: not in the local store; the package cannot create it';
+            $meta = $record;
+            $meta['originalId'] = $id;
+            $metaErrors = catalogValidateMetadata($meta);
+            if ($metaErrors !== [] && $existing['success']) $recordErrors = array_merge($recordErrors, $metaErrors);
+            if ($metaErrors === []) {
+                $revisions = catalogRevisions($db, $type, $id);
+                $currentMeta = $revisions === [] ? null : (int) $revisions[0]['revision'];
+                if ($currentMeta !== null && !is_int($record['expectedRevision'] ?? null)) {
+                    $recordErrors[] = 'expectedRevision: metadata already exists at revision ' . $currentMeta;
+                } elseif ($currentMeta !== null && (int) $record['expectedRevision'] !== $currentMeta) {
+                    $recordErrors[] = 'expectedRevision: metadata is at revision ' . $currentMeta;
+                }
+            }
+        }
+        $outcome = $recordErrors === [] ? 'accepted' : 'invalid';
+        if ($outcome === 'invalid') $counts['invalid']++;
+        $catalog[] = ['index' => $index, 'canonicalId' => is_string($type) && is_string($id) ? catalogCanonicalId($type, $id) : null,
+            'outcome' => $outcome, 'errors' => $recordErrors, 'record' => $record];
+        $counts['catalog']++;
+    }
+    // Package-owned records resolve inside the same package during preview, as drafts.
+    $proposedContent = [];
+    foreach ($catalog as $item) {
+        if (($item['outcome'] ?? '') !== 'accepted') continue;
+        $record = $item['record'];
+        if (is_string($record['contentType'] ?? null) && is_string($record['originalId'] ?? null)) {
+            $proposedContent[$record['contentType'] . ':' . $record['originalId']] = ['publicationStatus' => $record['publicationStatus'] ?? 'draft'];
+        }
+    }
+    $relationshipInput = [];
+    foreach (['relationshipsMaster', 'relationships-master', 'newRelationships', 'new-relationships', 'existingRelationships', 'existing-relationships', 'relationshipUpdateProposals', 'relationship-update-proposals'] as $key) {
+        foreach (catalogImportList($package, [$key]) as $record) {
+            if (is_array($record)) $relationshipInput[] = $record;
+        }
+    }
+    $relationships = [];
+    $unresolved = [];
+    $existingIds = catalogImportExistingIds($db);
+    $seen = [];
+    foreach ($relationshipInput as $index => $record) {
+        $check = relationshipCheck($db, $record, is_int($record['expectedRevision'] ?? null), $proposedContent);
+        $id = is_string($record['id'] ?? null) ? $record['id'] : relationshipExpectedId($check['record']);
+        $outcome = 'accepted';
+        if ($check['errors'] !== []) {
+            $unresolvedCodes = ['UNRESOLVED_SOURCE', 'UNRESOLVED_TARGET', 'NOT_FOUND', 'UNSUPPORTED_TYPE'];
+            $isUnresolved = array_filter($check['errors'], static fn (array $e): bool => in_array($e['code'], $unresolvedCodes, true)) !== [];
+            $outcome = $isUnresolved ? 'unresolved' : 'invalid';
+            if ($isUnresolved) {
+                $unresolved[] = ['index' => $index, 'id' => $id, 'payload' => $record, 'reason' => implode('; ', array_column($check['errors'], 'message'))];
+                $counts['unresolved']++;
+            } else {
+                $counts['invalid']++;
+            }
+        } elseif ($id !== null && isset($existingIds[$id])) {
+            $outcome = 'duplicate';
+            $counts['duplicates']++;
+        } elseif (($match = catalogImportLogicalMatch($existingIds, $check['record'])) !== null) {
+            $outcome = 'duplicate';
+            $counts['duplicates']++;
+            $check['warnings'][] = 'the same link already exists as ' . $match['sourceStore'] . ' relationship ' . $match['id'];
+        } elseif ($id !== null && isset($seen[$id])) {
+            $outcome = 'duplicate';
+            $counts['duplicates']++;
+        } else {
+            $counts['relationships']++;
+        }
+        if ($id !== null) $seen[$id] ??= $index;
+        $relationships[] = ['index' => $index, 'id' => $id, 'outcome' => $outcome, 'errors' => $check['errors'],
+            'warnings' => $check['warnings'], 'blockers' => $check['blockers'], 'record' => $check['record']];
+    }
+    foreach (catalogImportList($package, ['unresolvedIdentifiers', 'unresolved-identifiers']) as $row) {
+        if (!is_array($row)) continue;
+        $unresolved[] = ['index' => count($unresolved), 'id' => is_string($row['id'] ?? null) ? $row['id'] : null, 'payload' => $row,
+            'reason' => (string) ($row['reason'] ?? 'reported by the package')];
+        $counts['unresolved']++;
+    }
+    $topics = [];
+    $topicInput = catalogImportList($package, ['topicsTaxonomy', 'topics-taxonomy', 'topics']);
+    if ($topicInput !== []) {
+        try {
+            $topics = topicsValidateBatch($db, ['topics' => $topicInput]);
+            foreach ($topics as $topic) if ($topic['errors'] !== []) $counts['invalid']++;
+            $counts['topics'] = count(array_filter($topics, static fn (array $t): bool => $t['errors'] === []));
+        } catch (InvalidArgumentException $error) { $errors[] = $error->getMessage(); }
+    }
+    $mappings = [];
+    $mappingInput = catalogImportList($package, ['contentTopicMappings', 'content-topic-mappings', 'mappings']);
+    if ($mappingInput !== []) {
+        try {
+            $mappings = topicMappingsValidateBatch($db, ['mappings' => $mappingInput]);
+            $proposedTopics = [];
+            foreach ($topics as $topic) if ($topic['errors'] === [] && is_string($topic['record']['id'] ?? null)) $proposedTopics[$topic['record']['id']] = true;
+            // A mapping may point at content/topics defined earlier in the same package.
+            foreach ($mappings as &$mapping) {
+                if ($mapping['errors'] === []) continue;
+                $ref = $mapping['mapping'];
+                $remaining = [];
+                foreach ($mapping['errors'] as $error) {
+                    $isTopic = str_contains($error, 'topicId') && isset($proposedTopics[(string) ($ref['topicId'] ?? '')]);
+                    $isContent = str_contains($error, 'content') && isset($proposedContent[(string) ($ref['contentType'] ?? '') . ':' . (string) ($ref['originalId'] ?? '')]);
+                    if (!$isTopic && !$isContent) $remaining[] = $error;
+                }
+                $mapping['errors'] = $remaining;
+                $mapping['outcome'] = $remaining === [] ? 'mapped' : 'invalid';
+            }
+            unset($mapping);
+            foreach ($mappings as $mapping) if ($mapping['errors'] !== []) $counts['invalid']++;
+            $counts['mappings'] = count(array_filter($mappings, static fn (array $m): bool => $m['errors'] === []));
+        } catch (InvalidArgumentException $error) { $errors[] = $error->getMessage(); }
+    }
+    return ['success' => $errors === [], 'valid' => $errors === [] && $counts['invalid'] === 0,
+        'packageHash' => $packageHash, 'manifest' => $manifest, 'counts' => $counts, 'catalog' => $catalog,
+        'relationships' => $relationships, 'topics' => $topics, 'mappings' => $mappings, 'unresolved' => $unresolved,
+        'errors' => $errors, 'warnings' => array_values(array_unique($warnings)),
+        'note' => 'Nothing was saved. A valid package may still contain unresolved references; those are queued, not linked.'];
+}
+
+/**
+ * Preview (no token) or commit (token + ownerConfirmed) a package.
+ */
+function catalogImportRun(PDO $db, array $package, array $context, ?string $confirmation = null): array
+{
+    relationshipTables($db);
+    $validation = catalogImportValidate($db, $package);
+    $hash = $validation['packageHash'];
+    if ($confirmation === null) {
+        $token = relationshipToken($db, (int) $context['keyId'], 'catalog_import', 'import', $hash);
+        return $validation + ['saved' => false, 'published' => false, 'confirmationRequired' => true,
+            'confirmation' => $token, 'expiresInSeconds' => RELATIONSHIP_TOKEN_TTL];
+    }
+    if (($context['ownerConfirmed'] ?? false) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+    $token = relationshipTokenCheck($db, $confirmation, (int) $context['keyId'], 'catalog_import', 'import', $hash);
+    if (!$token['ok']) throw new InvalidArgumentException($token['code'] . ': ' . $token['message']);
+    if ($token['replayed']) return ($token['result'] ?? []) + ['replayed' => true];
+    if (!$validation['valid']) throw new InvalidArgumentException('The package is not valid; nothing was imported.');
+    // Idempotency by package hash: a retried upload is the same import.
+    $previous = $db->prepare('SELECT id FROM relationship_imports WHERE package_hash = ?');
+    $previous->execute([$hash]);
+    $existingImport = $previous->fetchColumn();
+    if ($existingImport !== false) {
+        return ['success' => true, 'saved' => true, 'alreadyImported' => true, 'importId' => $existingImport,
+            'note' => 'This exact package was already imported; nothing was written again.'];
+    }
+    $importId = 'imp-' . substr($hash, 0, 16);
+    $actor = (string) $context['actor'];
+    $now = time();
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $created = 0; $updated = 0; $unchanged = 0; $duplicates = 0; $invalid = 0; $unresolved = 0; $mapped = 0; $topicsSaved = 0;
+        foreach ($validation['catalog'] as $item) {
+            if ($item['outcome'] !== 'accepted') { $invalid++; continue; }
+            $record = $item['record'];
+            $record['originalId'] = $record['originalId'] ?? $record['id'];
+            $saved = catalogSaveMetadata($db, $actor . ' (import ' . $importId . ')', $record, true);
+            if (($saved['saved'] ?? false) === true) $created++;
+        }
+        foreach ($validation['relationships'] as $item) {
+            if ($item['outcome'] === 'duplicate') { $duplicates++; continue; }
+            if ($item['outcome'] === 'unresolved') { $unresolved++; continue; }
+            if ($item['outcome'] !== 'accepted') { $invalid++; continue; }
+            $record = $item['record'];
+            $record['id'] = $item['id'];
+            relationshipStore($db, $record, $actor, false, $importId);
+            $created++;
+        }
+        foreach ($validation['unresolved'] as $item) {
+            $db->prepare('INSERT INTO relationship_unresolved (payload, reason, import_id, status, created_at) VALUES (?, ?, ?, ?, ?)')
+                ->execute([catalogJson($item['payload']), $item['reason'], $importId, 'open', $now]);
+            $unresolved++;
+        }
+        if ($validation['topics'] !== []) {
+            $result = topicsCommit($db, ['topics' => array_map(static fn (array $t): array => $t['record'], array_filter($validation['topics'], static fn (array $t): bool => $t['errors'] === []))], $actor, false);
+            $topicsSaved = $result['created'] + $result['updated'];
+        }
+        if ($validation['mappings'] !== []) {
+            $result = topicMappingsCommit($db, ['mappings' => array_map(static fn (array $m): array => $m['mapping'], array_filter($validation['mappings'], static fn (array $m): bool => $m['errors'] === []))], $actor, false);
+            $mapped = $result['mapped'];
+        }
+        $db->prepare('INSERT INTO relationship_imports (id, package_hash, schema_version, state, manifest, created, updated, unchanged, duplicates, unresolved, invalid, created_at, updated_at, actor)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$importId, $hash, CATALOG_IMPORT_SCHEMA_VERSION, 'committed', catalogJson($validation['manifest']), $created, $updated,
+                $unchanged, $duplicates, $unresolved, $invalid, $now, $now, $actor]);
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        catalogRollback($db);
+        throw $error;
+    }
+    if (function_exists('audit')) audit($db, $actor, 'catalog_import_commit', 'catalog_import', $importId . ' · ' . $created . ' records');
+    $out = ['success' => true, 'saved' => true, 'published' => false, 'importId' => $importId,
+        'counts' => ['created' => $created, 'updated' => $updated, 'unchanged' => $unchanged, 'duplicates' => $duplicates,
+            'unresolved' => $unresolved, 'invalid' => $invalid, 'topics' => $topicsSaved, 'mappings' => $mapped],
+        'note' => 'Imported as drafts. Existing relationships were matched, not duplicated. Publication remains a human step.'];
+    relationshipTokenUse($db, $confirmation, $out);
+    return $out;
+}
+
+function catalogImportUnresolved(PDO $db, ?string $status = 'open', int $limit = 50): array
+{
+    relationshipTables($db);
+    $sql = 'SELECT * FROM relationship_unresolved' . ($status !== null ? ' WHERE status = ?' : '') . ' ORDER BY id DESC LIMIT ' . max(1, min(200, $limit));
+    $rows = $db->prepare($sql);
+    $rows->execute($status !== null ? [$status] : []);
+    return ['items' => array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'payload' => json_decode((string) $r['payload'], true),
+        'reason' => $r['reason'], 'importId' => $r['import_id'], 'status' => $r['status'], 'createdAt' => (int) $r['created_at']],
+        $rows->fetchAll(PDO::FETCH_ASSOC))];
+}
+
+/** Roll back the draft relationships one import created. Published rows are never touched. */
+function catalogImportRollback(PDO $db, string $importId, array $context, ?string $confirmation = null): array
+{
+    relationshipTables($db);
+    $row = $db->prepare('SELECT * FROM relationship_imports WHERE id = ?');
+    $row->execute([$importId]);
+    $import = $row->fetch(PDO::FETCH_ASSOC);
+    if ($import === false) throw new InvalidArgumentException('Import not found');
+    $count = (int) $db->query('SELECT COUNT(*) FROM relationship_records WHERE import_id = ' . $db->quote($importId))->fetchColumn();
+    $published = (int) $db->query("SELECT COUNT(*) FROM relationship_records WHERE import_id = " . $db->quote($importId) . " AND publication_status = 'published'")->fetchColumn();
+    $hash = hash('sha256', 'rollback' . $importId . $count . $published);
+    if ($confirmation === null) {
+        return ['success' => true, 'operation' => 'rollback', 'importId' => $importId, 'wouldDelete' => $count,
+            'publishedUntouched' => $published, 'saved' => false,
+            'confirmation' => relationshipToken($db, (int) $context['keyId'], 'catalog_import', 'rollback', $hash),
+            'expiresInSeconds' => RELATIONSHIP_TOKEN_TTL, 'note' => 'Nothing was deleted.'];
+    }
+    if (($context['ownerConfirmed'] ?? false) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+    $token = relationshipTokenCheck($db, $confirmation, (int) $context['keyId'], 'catalog_import', 'rollback', $hash);
+    if (!$token['ok']) throw new InvalidArgumentException($token['code'] . ': ' . $token['message']);
+    if ($token['replayed']) return ($token['result'] ?? []) + ['replayed' => true];
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $ids = $db->query("SELECT id FROM relationship_records WHERE import_id = " . $db->quote($importId) . " AND publication_status <> 'published'")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ids as $id) {
+            $db->prepare('DELETE FROM relationship_revisions WHERE relationship_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM relationship_records WHERE id = ?')->execute([$id]);
+        }
+        $db->prepare("UPDATE relationship_imports SET state = 'rolled_back', updated_at = ? WHERE id = ?")->execute([time(), $importId]);
+        $db->prepare("UPDATE relationship_unresolved SET status = 'rolled_back', resolved_at = ?, resolved_by = ? WHERE import_id = ?")
+            ->execute([time(), $context['actor'], $importId]);
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        catalogRollback($db);
+        throw $error;
+    }
+    $out = ['success' => true, 'saved' => true, 'importId' => $importId, 'deleted' => count($ids), 'publishedUntouched' => $published];
+    relationshipTokenUse($db, $confirmation, $out);
+    return $out;
+}
+
+/** Export the catalog, graph and taxonomy in a re-importable package shape. */
+function catalogExport(PDO $db, array $filters = [], int $limit = 500): array
+{
+    $limit = max(1, min(2000, $limit));
+    $records = catalogRecords($db);
+    $export = [];
+    foreach ($records as $record) {
+        if (isset($filters['contentType']) && $filters['contentType'] !== '' && $record['contentType'] !== $filters['contentType']) continue;
+        if (isset($filters['sectionId']) && $filters['sectionId'] !== '' && $record['sectionId'] !== $filters['sectionId']) continue;
+        if (isset($filters['publicationStatus']) && $filters['publicationStatus'] !== '' && $record['publicationStatus'] !== $filters['publicationStatus']) continue;
+        $export[] = $record;
+        if (count($export) >= $limit) break;
+    }
+    $relationships = array_values(array_filter(relationshipAll($db), static function (array $row) use ($filters): bool {
+        if (isset($filters['relationshipType']) && $filters['relationshipType'] !== '' && $row['relationType'] !== $filters['relationshipType']) return false;
+        if (isset($filters['relationshipStatus']) && $filters['relationshipStatus'] !== '' && $row['publicationStatus'] !== $filters['relationshipStatus']) return false;
+        return true;
+    }));
+    $topics = topicsExport($db);
+    return ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION, 'exportedAt' => time(),
+        'catalog' => $export, 'relationships' => array_slice($relationships, 0, $limit), 'topics' => $topics['topics'], 'mappings' => $topics['mappings'],
+        'note' => 'Read-only export. Relationship records from legacy stores are included with readOnly=true and their original ids.'];
+}
+
+/** What would stop this package from being imported. */
+function catalogImportReadiness(PDO $db): array
+{
+    $validation = catalogImportValidate($db, ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION, 'importManifest' => ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION]]);
+    return ['ready' => true, 'schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION,
+        'existingCatalog' => count(catalogRecords($db)), 'existingRelationships' => count(relationshipAll($db)),
+        'unresolvedOpen' => count(catalogImportUnresolved($db)['items']), 'imports' => catalogImportStatus($db)['imports'],
+        'checks' => ['schema' => $validation['success'], 'storage' => true]];
+}

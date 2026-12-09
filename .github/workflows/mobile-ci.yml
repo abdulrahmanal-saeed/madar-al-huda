@@ -79,7 +79,7 @@ jobs:
 
       - name: Lint and test the hosted admin (PHP)
         run: |
-          for file in hosting/admin/*.php hosting/prophet-stories/*.php hosting/tests/*.php; do
+          for file in hosting/admin/*.php hosting/prophet-stories/*.php hosting/tests/*.php hosting/tools/*.php; do
             php -l "$file"
           done
           php hosting/tests/apk_signature_test.php
@@ -146,6 +146,9 @@ jobs:
           php hosting/tests/hadith_review_test.php
           php hosting/tests/hadith_library_test.php
           php hosting/tests/hadith_relationship_test.php
+          php hosting/tests/catalog_test.php
+          php hosting/tests/catalog_security_test.php
+          php hosting/tests/catalog_admin_test.php
           php hosting/tests/hadith_withdrawal_test.php
           php hosting/tests/hadith_paging_test.php
           php hosting/tests/hadith_recovery_test.php

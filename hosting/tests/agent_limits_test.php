@@ -15,17 +15,17 @@ agentTables($db);
 hcheck(AGENT_SUGGESTED_RATE === 3000 && AGENT_DEFAULT_RATE === 300, 'suggested 3000 per hour, old keys keep 300');
 $old = agentKeyCreate($db, 'old key');
 $oldKey = agentKeyVerify($db, $old);
-hcheck(agentKeyLimits($oldKey) === ['rate' => 300, 'concurrent' => 4, 'large' => false, 'bytes' => 262144], 'a key made without limits keeps the old behaviour');
+hcheck(agentKeyLimits($oldKey) === ['rate' => 300, 'concurrent' => 4, 'large' => false, 'scope' => 'draft_write', 'bytes' => 262144], 'a key made without limits keeps the old behaviour');
 $raw = agentKeyCreate($db, 'content', ['rate' => 3000, 'concurrent' => 6, 'large' => true]);
 $key = agentKeyVerify($db, $raw);
-hcheck(agentKeyLimits($key) === ['rate' => 3000, 'concurrent' => 6, 'large' => true, 'bytes' => 4194304 + 65536], 'a key made with limits gets them');
+hcheck(agentKeyLimits($key) === ['rate' => 3000, 'concurrent' => 6, 'large' => true, 'scope' => 'draft_write', 'bytes' => 4194304 + 65536], 'a key made with limits gets them');
 hreject(fn () => agentKeyCreate($db, 'bad', ['rate' => 5, 'concurrent' => 4, 'large' => false]), 'بين');
 hcheck((int) $db->query("SELECT COUNT(*) FROM agent_keys WHERE label = 'bad'")->fetchColumn() === 0, 'a refused key is not left behind');
 
 // --- Editing limits (validated, not clamped) ------------------------------------------------------
 agentLimitsSave($db, (int) $key['id'], ['rate' => '1200', 'concurrent' => '3', 'large' => false]);
 $key = agentKeyVerify($db, $raw);
-hcheck(agentKeyLimits($key) === ['rate' => 1200, 'concurrent' => 3, 'large' => false, 'bytes' => 262144], 'limits are editable per key without code changes');
+hcheck(agentKeyLimits($key) === ['rate' => 1200, 'concurrent' => 3, 'large' => false, 'scope' => 'draft_write', 'bytes' => 262144], 'limits are editable per key without code changes');
 foreach ([['rate' => '59'], ['rate' => '20001'], ['rate' => 'abc'], ['rate' => ''], ['rate' => '1.5'], ['concurrent' => '0'], ['concurrent' => '17'], ['concurrent' => 'x']] as $bad) {
     hreject(fn () => agentLimitsSave($db, (int) $key['id'], $bad + ['rate' => '1200', 'concurrent' => '3', 'large' => false]), 'بين');
 }
@@ -113,7 +113,7 @@ $cols = array_column($legacy->query('PRAGMA table_info(agent_keys)')->fetchAll()
 hcheck(count(array_intersect(['rate_limit', 'max_concurrent', 'allow_large'], $cols)) === 3, 'the new columns are added to an old database');
 hcheck($legacy->query("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('agent_log_key_at', 'agent_inflight')")->fetchColumn() == 2, 'and the index and the slots table');
 $oldRow = $legacy->query('SELECT * FROM agent_keys WHERE id = 1')->fetch();
-hcheck(agentKeyLimits($oldRow) === ['rate' => 300, 'concurrent' => 4, 'large' => false, 'bytes' => 262144], 'existing keys keep 300 per hour, 256 KiB and 4 at once');
+hcheck(agentKeyLimits($oldRow) === ['rate' => 300, 'concurrent' => 4, 'large' => false, 'scope' => 'draft_write', 'bytes' => 262144], 'existing keys keep 300 per hour, 256 KiB and 4 at once');
 hcheck(agentRateStatus($legacy, $oldRow)['used'] === 1 && (int) $legacy->query('SELECT COUNT(*) FROM agent_keys')->fetchColumn() === 2 && (int) $legacy->query('SELECT COUNT(*) FROM agent_log')->fetchColumn() === 2, 'nothing was lost and the old log still counts');
 agentLimitsMigrate($legacy);
 agentTables($legacy);
