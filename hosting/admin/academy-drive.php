@@ -371,6 +371,8 @@ function academyMediaParseName(string $name, string $folderPath = ''): ?array
  * Classifies one Drive file from its name, its MIME type and the folders above it (path relative to the scanned root).
  * Parts: article_ar, article_en, script_ar, script_en, activity, quiz, flashcards, evidence, review, visual (a document of
  * diagrams and alt text), media (audio/video), subtitle, image, pdf, group_source, other.
+ * Supplemental inventory-only parts: visual_presentation, research_project, audio_model, video_storyboard,
+ * caption_draft and production_tracker. They never enter ACADEMY_IMPORT_PARTS or playable media.
  *
  * Rules, in order: a known media/subtitle/image extension decides by itself; otherwise a part folder ("06 - Quiz") decides;
  * otherwise the file name. The lesson comes from the file name, else from the nearest folder that carries an id.
@@ -413,6 +415,37 @@ function academyDriveExamPart(string $name): ?array
     return [strtoupper($m[1]), $part];
 }
 
+/**
+ * Supplemental production assets are inventory-only, not core lesson components or playable media.
+ * Called only after regular Doc classification fails (or for a native presentation).
+ * Numbered production labels and explicit research/project labels keep arbitrary unknown files in "other".
+ */
+function academyDriveSupplementalPart(string $name, string $mime, ?string $lesson, array $folders): ?string
+{
+    $n = trim($name);
+    if ($lesson === null) {
+        return $mime === ACADEMY_DRIVE_DOC_MIME && preg_match('/^(?:Foundation|Intermediate|Advanced) Production Tracker$/iu', $n) === 1
+            ? 'production_tracker' : null;
+    }
+    $label = trim((string) preg_replace('/^(?:FND|INT|ADV)-[A-Z]{3}-\d{2}\s*[-–—|:]?\s*/iu', '', $n));
+    if ($mime === 'application/vnd.google-apps.presentation') {
+        $visualFolder = false;
+        foreach ($folders as $folder) {
+            if (academyDrivePartFromLabel($folder) === 'visual') { $visualFolder = true; break; }
+        }
+        return $visualFolder || preg_match('/^09B\s*[-–—]\s*(?:Visual|Performance Diagram|Following Simulation|Rakah Simulation|Occasion Visual)\b/iu', $label) === 1
+            ? 'visual_presentation' : null;
+    }
+    if ($mime !== ACADEMY_DRIVE_DOC_MIME) return null;
+    if (preg_match('/^12\s*[-–—]\s*Captions\b/iu', $label) === 1) return 'caption_draft';
+    if (preg_match('/^11\s*[-–—]\s*Video Script\b/iu', $label) === 1) return 'video_storyboard';
+    if (preg_match('/^(?:(?:06|11|P\d{2})\s*[-–—]\s*)?(?:Research Project|Guided Project|Model Answer)\b/iu', $label) === 1) return 'research_project';
+    if (preg_match('/\b(?:specialist|speciali[sz]ed)?\s*audio (?:models?|scripts?)\b/iu', $label) === 1
+        && (preg_match('/^09\s*[-–—]/u', $label) === 1 || preg_match('/^09\s*[-–—]\s*Audio Models$/iu', implode('', array_slice($folders, -1))) === 1)) return 'audio_model';
+    if (preg_match('/^09\s*[-–—]\s*(?:Text Concept Map|Text Comparison|Comparative Worksheet|Case Matrix|Comparison Matrix|Flowchart|Decision Flowchart|Referral Flowchart|Decision Tree|Comparative Matrix|Simulation Media|Travel Case Matrix|Referral Flow|Occasion Matrix|Research Worksheet|Fictional Prayer Timetable|Recitation Roles Matrix|Decision Chart|Decision Comparison|Timeline Case Matrix|Table Analysis|Medical Referral Card|Educational Simulation|Classification Calendar|Timeline & Media|Case Table & Media|Ownership Classification|Hypothetical Budget Matrix|Hypothetical Balance Timeline|Guardianship Case Matrix|Hypothetical Shop Balance Sheet|Synthetic Financial Report|Property Case Comparison|Selected Zakah Schedules|Classification and Referral Matrix|Recipient Case Cards|Disbursement Workflow|Giving Types Comparison|Project Dataset and Worksheet|Ability Case Cards|Proxy Pilgrimage Case Table|Fictional Miqat Route|Pilgrimage Types Comparison|Restrictions and Excuses Matrix|Alternative Paths|Comparative Timeline|Sequence Simulation|Comparative Cases|Comparative Table|Comparison)\b/iu', $label) === 1) return 'visual';
+    return null;
+}
+
 function academyDriveClassify(string $name, string $mime, string $path = ''): array
 {
     $folders = $path === '' ? [] : array_slice(explode('/', $path), 0, -1);
@@ -447,6 +480,8 @@ function academyDriveClassify(string $name, string $mime, string $path = ''): ar
     }
     $namePart = academyDrivePartFromLabel($name);
     if (!$isDoc) {
+        $supplement = academyDriveSupplementalPart($name, $mime, $lesson, $folders);
+        if ($supplement !== null) return [$lesson, $supplement, 'supplemental native presentation; inventory only', null];
         $why = $mime === '' ? 'unknown type' : "not a Google Doc ({$mime})";
         return [$lesson, 'other', "{$why}; only Google Docs are read{$noLesson}", null];
     }
@@ -465,6 +500,8 @@ function academyDriveClassify(string $name, string $mime, string $path = ''): ar
     elseif (str_contains($n, 'review') || str_contains($n, 'سجل المراجعة') || str_contains($n, 'بطاقة الدرس')) $legacy = 'review';
     elseif (str_contains($n, 'النص البديل') || str_contains($n, 'الخريطة التعليمية') || str_contains($n, 'diagram')) $legacy = 'visual';
     if ($legacy !== null) return [$lesson, $legacy, "word in the file name{$noLesson}", null];
+    $supplement = academyDriveSupplementalPart($name, $mime, $lesson, $folders);
+    if ($supplement !== null) return [$lesson, $supplement, 'supplemental production material; inventory only', null];
     return [$lesson, 'other', 'no part folder (e.g. "02 - Lesson EN") and no part word in the name' . $noLesson, null];
 }
 
