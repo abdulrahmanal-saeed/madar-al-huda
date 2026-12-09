@@ -52,6 +52,8 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
   final feed = ref.watch(hostedFeedProvider);
   final cache = ref.read(academyCacheProvider);
   final sync = ref.read(academyV3SyncProvider);
+  Timer? retry;
+  ref.onDispose(() => retry?.cancel());
   // Protocol 3 first: a small manifest, one page per track and one file per
   // lesson, so an update asks only for the lessons that changed. A server that
   // does not know protocol 3 still answers protocol 2 (the shipped clients),
@@ -78,6 +80,11 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
     } on Object {
       // Housekeeping only.
     }
+  }
+  // Retry an incomplete initial or refreshed snapshot while the screen is
+  // open. Previously verified lesson files are reused on the next pass.
+  if (assembled?['complete'] != true && ref.mounted) {
+    retry = Timer(const Duration(seconds: 30), ref.invalidateSelf);
   }
   return catalog;
 });
