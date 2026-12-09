@@ -222,6 +222,7 @@ function topicsValidateBatch(PDO $db, array $payload): array
         if ($existing !== null) {
             $same = topicComparable($record) === topicComparable($existing);
             if ($same) $outcome = 'unchanged';
+            elseif (!is_int($expected) && ($existing['origin'] ?? '') === 'bootstrap_examples') $outcome = 'updated';
             elseif (!is_int($expected)) {
                 $errors[] = 'expectedRevision: required to change an existing topic (current revision ' . $existing['revision'] . ')';
                 $outcome = 'invalid';
