@@ -34,6 +34,8 @@ require __DIR__ . '/fiqh-web.php';
 require __DIR__ . '/hadith-admin.php';
 require __DIR__ . '/academy-admin.php';
 require __DIR__ . '/cloud-admin.php';
+require __DIR__ . '/tafsir-admin.php';
+require_once __DIR__ . '/tafsir-public.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/academy-feed-v3.php';
@@ -48,6 +50,9 @@ try {
 
     // OAuth callback is handled after session_start() so state/PKCE can be verified safely.
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
+    if (($_GET['feed'] ?? '') === 'tafsir-manifest') tafsirServeManifest($db);
+    if (($_GET['feed'] ?? '') === 'tafsir') tafsirServeAyah($db);
+    if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
@@ -184,6 +189,7 @@ $sections = [
     'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي', 'cloud' => 'التخزين السحابي',
     'catalog' => 'كتالوج المحتوى', 'relationships' => 'مدير العلاقات', 'topics' => 'الموضوعات والتصنيف',
     'graph' => 'مستكشف الشبكة المعرفية', 'import_center' => 'مركز الاستيراد',
+    'tafsir' => 'إدارة التفاسير',
 ];
 $section = $_GET['section'] ?? 'daily';
 if (!is_string($section) || !isset($sections[$section])) {
@@ -411,6 +417,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new InvalidArgumentException('Invalid hadith action');
         } elseif (str_starts_with($action, 'academy_') !== ($section === 'academy' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
             throw new InvalidArgumentException('Invalid academy action');
+        } elseif (str_starts_with($action, 'tafsir_') !== ($section === 'tafsir' && !in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true))) {
+            throw new InvalidArgumentException('Invalid tafsir action');
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
@@ -524,6 +532,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['notice'] = (string)($cloudResult['message'] ?? 'تم.');
         } elseif (str_starts_with($action, 'academy_')) {
             $_SESSION['notice'] = academyAdminChange($db, $user, $action);
+        } elseif (str_starts_with($action, 'tafsir_')) {
+            set_time_limit(300);
+            $_SESSION['notice'] = tafsirAdminChange($db, $user, $action);
         } elseif (str_starts_with($action, 'hadith_')) {
             $_SESSION['notice'] = hadithAdminChange($db, $user, $action);
         } elseif ($action === 'fiqh_autosave') {
@@ -1016,6 +1027,8 @@ if ($active) {
       <?php require __DIR__ . '/hadith-admin-view.php'; ?>
     <?php elseif ($section === 'academy'): ?>
       <?php require __DIR__ . '/academy-admin-view.php'; ?>
+    <?php elseif ($section === 'tafsir'): ?>
+      <?php require __DIR__ . '/tafsir-admin-view.php'; ?>
     <?php elseif (in_array($section, ['catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>
       <?php catalogAdminView($db, $user, $section, $catalogPackagePreview); ?>
     <?php elseif ($section === 'articles'): ?>

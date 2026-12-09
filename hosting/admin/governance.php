@@ -122,6 +122,18 @@ const ACTION_ROLES = [
     'cloud_run_worker' => ['owner'],
     'cloud_scan_existing' => ['owner'],
     'cloud_set_wrap' => ['owner'],
+    'tafsir_book_save' => ['owner', 'reviewer', 'editor'],
+    'tafsir_book_delete' => ['owner'],
+    'tafsir_upload' => ['owner', 'reviewer'],
+    'tafsir_review' => ['owner', 'reviewer', 'editor'],
+    'tafsir_back_to_draft' => ['owner', 'reviewer'],
+    'tafsir_publish' => ['owner'],
+    'tafsir_unpublish' => ['owner'],
+    'tafsir_version_delete' => ['owner'],
+    'tafsir_rebuild' => ['owner'],
+    'tafsir_edit_save' => ['owner', 'reviewer'],
+    'tafsir_edit_revert' => ['owner', 'reviewer'],
+    'tafsir_export' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -196,6 +208,12 @@ const AUDIT_ACTIONS = [
     'hadith_review_reopen' => 'إعادة فتح مراجعة تحريرية', 'hadith_review_batch_preview' => 'معاينة قرارات مراجعات تحريرية', 'hadith_review_batch_commit' => 'تسجيل قرارات مراجعات تحريرية',
     'hadith_workspace_commit' => 'اعتماد إصدارات تحريرية', 'hadith_workspace_enroll' => 'تفعيل مسار اعتماد الكتاب',
     'hadith_workspace_policy' => 'تعديل متطلبات اكتمال الكتاب', 'hadith_workspace_exception' => 'تسجيل استثناء من متطلبات الاكتمال',
+    'tafsir_book_save' => 'حفظ بيان تفسير', 'tafsir_book_delete' => 'حذف تفسير',
+    'tafsir_upload' => 'رفع إصدار تفسير', 'tafsir_review' => 'اعتماد إصدار تفسير للمراجعة',
+    'tafsir_back_to_draft' => 'إرجاع إصدار تفسير إلى المسودة', 'tafsir_publish' => 'نشر إصدار تفسير',
+    'tafsir_unpublish' => 'إيقاف نشر تفسير', 'tafsir_version_delete' => 'حذف إصدار تفسير',
+    'tafsir_rebuild' => 'إعادة بناء ملفات التفاسير', 'tafsir_edit_save' => 'تعديل نص تفسير آية',
+    'tafsir_edit_revert' => 'إعادة النص الأصلي لتفسير آية', 'tafsir_export' => 'تصدير نسخة التفاسير',
 ];
 
 /** What the audit line says about a request, without secrets. */
