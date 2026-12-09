@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
+import '../../../core/content/academy_v3.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/hosted_feed.dart';
 import '../../../core/content/managed_library.dart' show libraryFeedUrl;
@@ -49,14 +50,25 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
     return AcademyCatalog.empty;
   }
   final feed = ref.watch(hostedFeedProvider);
-  final catalog =
-      await academyFeedFor(
-        feed,
-        cache: ref.read(academyCacheProvider),
-      ).load<AcademyCatalog>(
-        decode: AcademyCatalog.fromFeed,
-        fallback: () async => AcademyCatalog.empty,
-      );
+  final cache = ref.read(academyCacheProvider);
+  final sync = ref.read(academyV3SyncProvider);
+  // Protocol 3 first: a small manifest, one page per track and one file per
+  // lesson, so an update asks only for the lessons that changed. A server that
+  // does not know protocol 3 still answers protocol 2 (the shipped clients),
+  // and the saved copy is used when there is no network at all.
+  var catalog = AcademyCatalog.empty;
+  final assembled = await sync.assemble(libraryFeedUrl);
+  if (assembled != null) catalog = AcademyCatalog.fromFeed(assembled);
+  if (catalog.isEmpty && assembled == null) {
+    final saved = await sync.saved(libraryFeedUrl);
+    if (saved != null) catalog = AcademyCatalog.fromFeed(saved);
+  }
+  if (catalog.isEmpty) {
+    catalog = await academyFeedFor(feed, cache: cache).load<AcademyCatalog>(
+      decode: AcademyCatalog.fromFeed,
+      fallback: () async => AcademyCatalog.empty,
+    );
+  }
   // Lessons that were withdrawn stop being reviewed; their progress stays so
   // a republished lesson resumes. An empty catalog may only mean "offline and
   // nothing saved", so it never removes anything.

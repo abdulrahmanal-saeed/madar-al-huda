@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 12;
+const ACADEMY_SCHEMA_VERSION = 13;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -210,6 +210,16 @@ const ACADEMY_MIGRATIONS = [
         "CREATE INDEX academy_media_gc_items_run ON academy_media_gc_items(run_id, restored_at)",
         // A job that stopped without finishing can be closed by the owner instead of looking active forever. History stays.
         "ALTER TABLE academy_import_jobs ADD COLUMN closed_at INTEGER",
+    ],
+    13 => [
+        // The published Academy projection, encoded once per content version: the manifest and every part read it
+        // instead of re-serializing the whole academy per request. It is derived data and safe to drop at any time;
+        // a new content version replaces every row in one transaction.
+        "CREATE TABLE academy_feed_cache(id TEXT PRIMARY KEY, ordinal INTEGER NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL,
+            level TEXT NOT NULL DEFAULT '', track TEXT NOT NULL DEFAULT '', bytes INTEGER NOT NULL, hash TEXT NOT NULL,
+            parts TEXT NOT NULL, body TEXT NOT NULL, version TEXT NOT NULL, built_at INTEGER NOT NULL)",
+        "CREATE INDEX academy_feed_cache_order ON academy_feed_cache(ordinal)",
+        "CREATE INDEX academy_feed_cache_version ON academy_feed_cache(version)",
     ],
 ];
 

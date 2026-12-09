@@ -14,7 +14,7 @@ require_once __DIR__ . '/academy-extract-generic.php';
 /** The deterministic readers' version, recorded with every AI reading so it can be traced and redone. Bump on reader changes. */
 const ACADEMY_PARSER_VERSION = '2026.12.08';
 
-const ACADEMY_X_ID = '(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}';
+const ACADEMY_X_ID = '(?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2,3}';
 
 function axStrip(string $s): string
 {

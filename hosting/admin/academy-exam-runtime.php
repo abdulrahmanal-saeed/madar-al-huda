@@ -393,15 +393,21 @@ function academyExamGradeWith(PDO $db, string $examId, array $blueprint, array $
         $body = academyRevisionBody($db, 'question', $id, $revision) ?? throw new AcademyExamError('INVALID_QUESTION', 'Unknown question revision');
         if (!academyQuestionFitsExam($examId, $id, $body)) throw new AcademyExamError('INVALID_QUESTION', 'Question ' . $id . ' is not part of this exam');
         $given = $entry['answer'] ?? null;
-        $given = is_string($given) ? $given : null;
-        $correct = $given !== null && $given === ($body['answer'] ?? null);
+        $given = $given === null || $given === '' || $given === [] ? null : academyExamNormalizeAnswer($body, $given);
+        if ($given === null && $entry['answer'] !== null && $entry['answer'] !== '' && $entry['answer'] !== []) {
+            throw new AcademyExamError('INVALID_ANSWER', 'The answer to ' . $id . ' does not fit its question');
+        }
+        // Both sides go through the same normal form, so an ordering or a matching answer is graded as written and not
+        // reduced to "not a string, therefore wrong".
+        $key = academyExamNormalizeAnswer($body, $body['answer'] ?? null);
+        $correct = $given !== null && $key !== null && $given === $key;
         $score += $correct ? 1 : 0;
         [$level, $track] = academyParts($id);
         foreach (['level' => $level, 'track' => $track] as $dimension => $value) {
             $breakdown[$dimension][$value]['correct'] = ($breakdown[$dimension][$value]['correct'] ?? 0) + ($correct ? 1 : 0);
             $breakdown[$dimension][$value]['total'] = ($breakdown[$dimension][$value]['total'] ?? 0) + 1;
         }
-        $review[] = ['id' => $id, 'revision' => $revision, 'given' => $given, 'correct' => $correct, 'answer' => $body['answer'] ?? null,
+        $review[] = ['id' => $id, 'revision' => $revision, 'given' => $given, 'correct' => $correct, 'answer' => $key,
             'feedback' => $body['feedback'] ?? null, 'evidence' => $body['evidence'] ?? []];
     }
     return academyExamResult($examId, $score, count($answers), (int) $blueprint['passMark'], $breakdown, $review);

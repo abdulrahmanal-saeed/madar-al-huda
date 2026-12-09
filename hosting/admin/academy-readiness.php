@@ -14,7 +14,7 @@ const ACADEMY_COMPONENTS = ['article_ar', 'article_en', 'quiz', 'questions', 'fl
 
 function academyLessonPrefix(string $id): ?string
 {
-    return preg_match('/\A((?:FND|INT|ADV)-[A-Z]{3}-\d{2})-/', $id, $m) === 1 ? $m[1] : null;
+    return preg_match('/\A((?:FND|INT|ADV)-[A-Z]{3}-\d{2,3})-/', $id, $m) === 1 ? $m[1] : null;
 }
 
 /** Whether a localized value (or any block text) carries text in a language. */

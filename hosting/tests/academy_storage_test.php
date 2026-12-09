@@ -30,9 +30,12 @@ function acsQuestion(string $id = 'FND-AQD-01-Q01'): array
 }
 
 // ID grammar
-foreach (['FND-AQD-01', 'INT-USL-20', 'ADV-HAD-159'] as $i => $id) {
-    acs(academyIdValid('lesson', $id) === ($i < 2), "lesson id {$id}");
+// Two or three digits: the academy grows past 5,000 lessons without a new id shape; four digits stay invalid.
+foreach (['FND-AQD-01', 'INT-USL-20', 'ADV-HAD-159'] as $id) {
+    acs(academyIdValid('lesson', $id) === true, "lesson id {$id}");
 }
+acs(!academyIdValid('lesson', 'ADV-HAD-1599'), 'four-digit lesson number refused');
+acs(!academyIdValid('lesson', 'ADV-HAD-1'), 'one-digit lesson number refused');
 foreach (['FND-AQD-01-QUIZ' => 'quiz', 'FND-AQD-01-Q01' => 'question', 'FND-AQD-01-E03' => 'evidence', 'FND-HAD-EXAM' => 'track_exam', 'FND-FINAL' => 'level_final', 'ACADEMY-FINAL' => 'academy_final', 'O02' => 'option', 'T' => 'option', 'SUMMARY' => 'option', 'mean' => 'option', 'A' => 'option', 'B' => 'option', 'C' => 'option', 'a' => 'option'] as $id => $type) {
     acs(academyIdValid($type, $id), "{$type} {$id}");
 }

@@ -176,7 +176,7 @@ final class AcademyMedia {
   });
 
   static final _slot = RegExp(
-    r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2}-(AR|EN)\.(mp3|mp4|vtt)$',
+    r'^(FND|INT|ADV)-(AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2,3}-(AR|EN)\.(mp3|mp4|vtt)$',
   );
 
   final String id;

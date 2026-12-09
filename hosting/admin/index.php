@@ -35,6 +35,7 @@ require __DIR__ . '/academy-admin.php';
 require __DIR__ . '/cloud-admin.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
+require_once __DIR__ . '/academy-feed-v3.php';
 require_once __DIR__ . '/episode-texts.php';
 
 try {
@@ -53,8 +54,13 @@ try {
     if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-daily-ids', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-position', 'hadith-search'], true)) {
         serveHadithFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
     }
-    if (in_array($_GET['feed'] ?? '', ['academy-manifest', 'academy-part', 'academy-exam', 'academy-grade'], true)) {
-        serveAcademyFeed($db, $_GET['feed'], $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
+    if (in_array($_GET['feed'] ?? '', ['academy-manifest', 'academy-part', 'academy-exam', 'academy-grade', 'academy-track', 'academy-lesson'], true)) {
+        // Protocol 3 delivers one track page or one lesson at a time; protocol 2 stays for the clients that shipped.
+        $feed = (string) $_GET['feed'];
+        if (in_array($feed, ['academy-track', 'academy-lesson'], true) || ($feed === 'academy-manifest' && (string) ($_GET['v'] ?? '') === '3')) {
+            serveAcademyV3($db, $feed, $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null);
+        }
+        serveAcademyFeed($db, $feed, $_GET, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null,
             ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' ? (string) file_get_contents('php://input', false, null, 0, 65537) : null);
     }
     if (($_GET['feed'] ?? '') === 'academy-media') serveAcademyMedia($db, $_GET['id'] ?? null);
