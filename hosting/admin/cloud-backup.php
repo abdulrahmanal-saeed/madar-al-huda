@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/cloud-drive-api.php';
 require_once __DIR__ . '/cloud-jobs.php';
+require_once __DIR__ . '/cloud-cleanup.php';
 
 /*
  * Backup + upload engine.
@@ -224,6 +225,9 @@ function cloudRunJob(PDO $db, array $job): void
             return;
         case 'backup_db':
             cloudBackupDatabase($db, 'scheduled');
+            return;
+        case 'cleanup_deploy':
+            cloudRunCleanupJob($db, $job);
             return;
         default:
             throw new RuntimeException('Unknown cloud job kind: ' . $kind);

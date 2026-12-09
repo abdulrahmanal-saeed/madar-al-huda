@@ -34,6 +34,7 @@ function cloudAdminOverview(PDO $db): array
         'paths' => $paths,
         'fingerprint' => is_file(cloudConfigPath('vault.key')) ? cloudKeyFingerprint() : '',
         'has_wrap' => cloudHasPassphraseWrap(),
+        'cleanup' => cloudCleanupPreview($db),
     ];
 }
 
@@ -122,6 +123,10 @@ function cloudHandleAction(PDO $db, string $action, array $user): array
         case 'cloud_scan_existing':
             $count = cloudWithWorkerLock(fn()=>cloudScanExistingBackups($db, $actor));
             return ['ok'=>true,'message'=>'تمت إضافة '.$count.' عنصرًا قديمًا إلى طابور الترحيل (بدون حذف).'];
+        case 'cloud_cleanup_deploy':
+            if (($user['role'] ?? '') !== 'owner' || ($_POST['confirm_cleanup'] ?? '') !== 'yes') throw new InvalidArgumentException('Explicit owner approval required');
+            $id=cloudWithWorkerLock(fn()=>cloudCleanupQueue($db,(string)($_POST['cleanup_group']??''),(string)($_POST['cleanup_digest']??''),$actor));
+            return ['ok'=>true,'message'=>'تمت جدولة التنظيف الآمن. لن يُحذف أي أصل قبل إعادة التحقق من جميع الملفات: '.$id];
         case 'cloud_set_wrap':
             $pass = (string)($_POST['recovery_passphrase'] ?? '');
             if ($pass === '') throw new RuntimeException('أدخل عبارة مرور للاستعادة.');
