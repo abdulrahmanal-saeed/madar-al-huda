@@ -1,52 +1,31 @@
 <?php
 declare(strict_types=1);
-
-$_SERVER['HTTP_HOST'] = $_SERVER['HTTP_HOST'] ?? 'quran.abdulrahmanalsaeed.com';
-$_SERVER['DOCUMENT_ROOT'] = $_SERVER['DOCUMENT_ROOT'] ?? dirname(__DIR__);
-
+// CLI only: no URL token or public job trigger.
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit; }
+$_SERVER['HTTP_HOST'] = 'quran.abdulrahmanalsaeed.com';
+$_SERVER['DOCUMENT_ROOT'] = dirname(__DIR__);
 require __DIR__ . '/storage.php';
-require __DIR__ . '/cloud-backup.php';
-
-if (PHP_SAPI !== 'cli') {
-    // Optional token-protected web trigger for cron systems that can only call URLs.
-    $cfg = cloudConfig();
-    $token = (string) ($cfg['worker_token'] ?? '');
-    $given = (string) ($_GET['token'] ?? '');
-    if ($token === '' || !hash_equals($token, $given)) {
-        http_response_code(403);
-        header('Content-Type: text/plain; charset=utf-8');
-        echo "forbidden\n";
-        exit;
-    }
-    header('Content-Type: text/plain; charset=utf-8');
-}
-
-$lockPath = storage() . '/cloud/worker.lock';
-$lock = @fopen($lockPath, 'c');
-if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
-    echo "locked\n";
-    exit(0);
-}
-
-$max = isset($argv[1]) ? max(1, (int) $argv[1]) : 1;
-$maxSeconds = isset($argv[2]) ? max(10, (int) $argv[2]) : 50;
+require __DIR__ . '/cloud-admin.php';
+$max = isset($argv[1]) ? max(1,min(50,(int)$argv[1])) : 1;
+$maxSeconds = isset($argv[2]) ? max(10,min(300,(int)$argv[2])) : 50;
+$schedule = in_array('--schedule',$argv,true);
+$migrate = in_array('--migrate',$argv,true);
 $started = time();
 $done = [];
 try {
+    if (!is_file(storage().'/library.sqlite3')) throw new RuntimeException('Production database missing');
     $db = database();
-    cloudEnsureTables($db);
-    while ((time() - $started) < $maxSeconds) {
-        $batch = cloudWorkerTick($db, 1);
-        if (empty($batch)) break;
-        foreach ($batch as $r) $done[] = $r;
-        if (count($done) >= $max) break;
+    if ($migrate) cloudWithWorkerLock(fn()=>cloudScanExistingBackups($db,'cron',50));
+    while (time()-$started < $maxSeconds && count($done)<$max) {
+        $batch = cloudWorkerTick($db,1,$schedule);
+        if (!$batch) break;
+        array_push($done,...$batch);
     }
-    echo json_encode(['ok' => true, 'done' => $done, 'count' => count($done)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+    echo json_encode(['ok'=>true,'done'=>$done,'count'=>count($done)],JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n";
+} catch (InvalidArgumentException $e) {
+    echo json_encode(['ok'=>false,'message'=>$e->getMessage()],JSON_UNESCAPED_UNICODE)."\n";
+    exit(2);
 } catch (Throwable $e) {
-    fwrite(STDERR, $e->getMessage() . "\n");
-    echo json_encode(['ok' => false, 'error' => $e->getMessage(), 'done' => $done], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+    fwrite(STDERR,$e->getMessage()."\n");
     exit(1);
-} finally {
-    flock($lock, LOCK_UN);
-    fclose($lock);
 }
