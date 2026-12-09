@@ -2,7 +2,7 @@
 
 **التاريخ:** 9 ديسمبر 2026
 **المشروع:** madar-al-huda — https://quran.abdulrahmanalsaeed.com/
-**الفرع:** `feat/academy-feed-v3` — PR #264
+**الفروع:** `feat/academy-feed-v3` (PR #264 — الدمج `7fd93cc`) و`fix/academy-feed-conditional` (PR #265 — الدمج `f16ffd0`)
 **قاعدة البيانات:** `library.sqlite3` — المخطط 13 (Migration 13)
 
 ---
@@ -186,6 +186,24 @@ $given = is_string($given) ? $given : null;   // قبل
 - لم يُنشر أي APK تلقائيًا؛ النشر يحتاج تشغيلًا يدويًا بعد الاختبار.
 
 ---
+
+## 9.1 التحقق النهائي على الإنتاج (بعد دمج PR #264 وPR #265)
+
+| الفحص | النتيجة |
+|---|---|
+| `?feed=academy-manifest` (بروتوكول 2) | **200** — 15,027 بايت، `bytes` 15,435,213، 44 مقطعًا، `truncated: true` (كان 409) |
+| `?feed=academy-manifest&v=3` | **200** — 4,027 بايت |
+| `?feed=academy-track&level=FND&track=AQD` | **200** — 2,742 بايت |
+| `?feed=academy-lesson&id=FND-AQD-01` | **200** — 45,679 بايت |
+| `?feed=academy-lesson&id=FND-AQD-99` | **404** (غير منشور) |
+| `?feed=academy-exam&exam=FND-AQD-EXAM` | **200** — 25 سؤالًا، نجاح 20، بلا أي مفتاح أو تغذية راجعة |
+| `?feed=academy-exam&exam=ADV-AQD-EXAM` | **409** مقصود (5 أسئلة معلّقة) |
+| gzip | يعمل (`Content-Encoding: gzip`، 4 KB → 766 بايت) |
+| ETag/304 على الأصل مباشرة | **304** للوسم القوي والضعيف |
+| ETag عبر الواجهة (hcdn) | الواجهة تحوّل الوسم إلى ضعيف وتحجب `If-None-Match`/`X-If-None-Match`، فلا يصل 304 عبر الإنترنت — لا أثر عملي لأن العميل لا يطلب درسًا لم يتغيّر إصداره |
+| الوسائط | **1,502/1,502 = 200** وبالحجم المسجّل بعد النشر |
+| تطابق الكود المنشور | SHA-256 لخمسة ملفات أساسية على السيرفر = نفس بصمات الـ commit المدموج |
+| المخطط | 13 على الإنتاج |
 
 ## 10. المشكلات المتبقية
 
