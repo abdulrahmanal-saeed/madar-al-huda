@@ -150,13 +150,28 @@ function cloudRunUploadManifest(PDO $db, array $job): void
     $kind = (string)($m['kind'] ?? 'backup_db');
     $folder = cloudManifestFolder($kind, (string)$m['source_path']);
     $parentId = cloudDriveEnsurePath($folder);
-
-    $name = (string) ($m['source_name'] ?: basename($enc));
-    $props = ['sha256_plain' => $plainSha, 'kind' => $kind, 'manifest' => $manifestId];
-    $res = cloudDriveUploadResumable($enc, $name . '.madarbox', $parentId, 'application/octet-stream', $props);
-
-    $driveId = (string) ($res['id'] ?? '');
-    if ($driveId === '') throw new RuntimeException('Drive upload returned no file id');
+    $name = (string)($m['source_name'] ?: basename($enc));
+    $props = ['sha256_plain'=>$plainSha, 'kind'=>$kind, 'manifest'=>$manifestId];
+    // Reserve the Drive ID before upload, so retries cannot create another file.
+    $driveId = (string)($m['drive_file_id'] ?? '');
+    if ($driveId === '') {
+        $driveId = cloudDriveGenerateId();
+        $m['drive_file_id'] = $driveId;
+        $m['drive_parent_id'] = $parentId;
+        $m['drive_path'] = implode('/', $folder);
+        $m['meta'] = $meta;
+        cloudManifestUpsert($db, $m);
+    }
+    $remote = cloudDriveFileMetadata($driveId);
+    if ($remote === null) {
+        $remote = cloudDriveUploadResumable($enc, $name . '.madarbox', $parentId, 'application/octet-stream', $props, null, $driveId);
+    }
+    if (($remote['id'] ?? '') !== $driveId || !empty($remote['trashed']) ||
+        (string)($remote['appProperties']['manifest'] ?? '') !== $manifestId ||
+        (string)($remote['appProperties']['sha256_plain'] ?? '') !== $plainSha ||
+        (int)($remote['size'] ?? -1) !== filesize($enc)) {
+        throw new RuntimeException('Drive object identity or encrypted size mismatch; original retained');
+    }
 
     // verify by downloading and decrypting hash
     $tmpDown = cloudTmpDir() . '/verify-' . bin2hex(random_bytes(4)) . '.madarbox';

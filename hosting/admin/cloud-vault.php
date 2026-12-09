@@ -211,7 +211,7 @@ function cloudEncryptFile(string $source, string $dest, ?string $dek = null, int
         if (!is_string($kdf)) throw new RuntimeException('Header encoding failed');
         $header .= pack('n', strlen($kdf)) . $kdf;
         $header .= $noncePrefix . pack('N', $chunkSize) . pack('J', $chunkCount);
-        if (fwrite($out, $header) === false) throw new RuntimeException('Encrypted output could not be written');
+        if (fwrite($out, $header) !== strlen($header)) throw new RuntimeException('Encrypted output could not be written');
         $hash = hash_init('sha256');
         $counter = 0;
         $writtenCipher = strlen($header);
@@ -226,7 +226,7 @@ function cloudEncryptFile(string $source, string $dest, ?string $dek = null, int
             $cipher = openssl_encrypt($plain, 'aes-256-gcm', $dek, OPENSSL_RAW_DATA, $nonce, $tag, cloudAad($counter), 16);
             if (!is_string($cipher) || strlen($tag) !== 16) throw new RuntimeException('Encryption failed');
             $frame = pack('N', strlen($cipher)) . $nonce . $tag . $cipher;
-            if (fwrite($out, $frame) === false) throw new RuntimeException('Encrypted output could not be written');
+            if (fwrite($out, $frame) !== strlen($frame)) throw new RuntimeException('Encrypted output could not be written');
             $writtenCipher += strlen($frame);
             $counter++;
             if ($eof) break;
@@ -238,7 +238,7 @@ function cloudEncryptFile(string $source, string $dest, ?string $dek = null, int
             $cipher = openssl_encrypt('', 'aes-256-gcm', $dek, OPENSSL_RAW_DATA, $nonce, $tag, cloudAad(0), 16);
             if (!is_string($cipher) || strlen($tag) !== 16) throw new RuntimeException('Encryption failed');
             $frame = pack('N', strlen($cipher)) . $nonce . $tag . $cipher;
-            if (fwrite($out, $frame) === false) throw new RuntimeException('Encrypted output could not be written');
+            if (fwrite($out, $frame) !== strlen($frame)) throw new RuntimeException('Encrypted output could not be written');
             $writtenCipher += strlen($frame);
             $counter = 1;
         }
@@ -308,7 +308,7 @@ function cloudDecryptFile(string $source, string $dest, ?string $dek = null): ar
             hash_update($hash, $plain);
             $plainSize += strlen($plain);
             $chunks++;
-            if (fwrite($out, $plain) === false) throw new RuntimeException('Decrypted output could not be written');
+            if (fwrite($out, $plain) !== strlen($plain)) throw new RuntimeException('Decrypted output could not be written');
         }
         $extra = fread($in, 1);
         if ($extra !== '' && $extra !== false) throw new RuntimeException('Encrypted file has trailing data');
