@@ -90,6 +90,123 @@ acd($p === 'other' && str_contains($why, 'Google Doc') && str_contains($why, 'no
 [$l, $p] = academyDriveClassify('REL-ACADEMY-EVIDENCE-029 — Intermediate creed evidence INT-AQD-01–03 (JSON source)', ACADEMY_DRIVE_DOC_MIME);
 acd($p === 'group_source', 'group evidence source is not attached to one lesson');
 
+
+ // Regression inventory: all 96 formerly unclassified production files, using titles/path/type only.
+foreach ([
+    ['ADV-AQD-17 - 09 - Text Concept Map', '01 - AQD - Islamic Creed/ADV-AQD-17/ADV-AQD-17 - 09 - Text Concept Map', ACADEMY_DRIVE_DOC_MIME, 'ADV-AQD-17', 'visual'],
+    ['ADV-AQD-18 - 09 - Text Comparison', '01 - AQD - Islamic Creed/ADV-AQD-18/ADV-AQD-18 - 09 - Text Comparison', ACADEMY_DRIVE_DOC_MIME, 'ADV-AQD-18', 'visual'],
+    ['ADV-AQD-19 - 09 - Text Concept Map', '01 - AQD - Islamic Creed/ADV-AQD-19/ADV-AQD-19 - 09 - Text Concept Map', ACADEMY_DRIVE_DOC_MIME, 'ADV-AQD-19', 'visual'],
+    ['ADV-AQD-20 - 11 - Research Project P01', '01 - AQD - Islamic Creed/ADV-AQD-20/ADV-AQD-20 - 11 - Research Project P01', ACADEMY_DRIVE_DOC_MIME, 'ADV-AQD-20', 'research_project'],
+    ['FND-AQD-06 | خريطة الكتب والرسل • Books and prophets', '01 - AQD - Islamic Creed/FND-AQD-06/09 - Visual production/FND-AQD-06 | خريطة الكتب والرسل • Books and prophets', 'application/vnd.google-apps.presentation', 'FND-AQD-06', 'visual_presentation'],
+    ['ADV-PUR-01 - 09 - Comparative Worksheet', '02 - PUR - Purification/ADV-PUR-01/ADV-PUR-01 - 09 - Comparative Worksheet', ACADEMY_DRIVE_DOC_MIME, 'ADV-PUR-01', 'visual'],
+    ['ADV-PUR-02 - 09 - Case Matrix', '02 - PUR - Purification/ADV-PUR-02/ADV-PUR-02 - 09 - Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-PUR-02', 'visual'],
+    ['ADV-PUR-15 - 11 - Research Project', '02 - PUR - Purification/ADV-PUR-15/ADV-PUR-15 - 11 - Research Project', ACADEMY_DRIVE_DOC_MIME, 'ADV-PUR-15', 'research_project'],
+    ['FND-PUR-02 | البطاقات المصورة | Illustrated activity cards', '02 - PUR - Purification/FND-PUR-02/09 - Visuals/FND-PUR-02 | البطاقات المصورة | Illustrated activity cards', 'application/vnd.google-apps.presentation', 'FND-PUR-02', 'visual_presentation'],
+    ['INT-PUR-05 - 09 - Comparison Matrix', '02 - PUR - Purification/INT-PUR-05/INT-PUR-05 - 09 - Comparison Matrix', ACADEMY_DRIVE_DOC_MIME, 'INT-PUR-05', 'visual'],
+    ['INT-PUR-08 - 09 - Flowchart', '02 - PUR - Purification/INT-PUR-08/INT-PUR-08 - 09 - Flowchart', ACADEMY_DRIVE_DOC_MIME, 'INT-PUR-08', 'visual'],
+    ['INT-PUR-09 - 09 - Decision Flowchart & Video Production', '02 - PUR - Purification/INT-PUR-09/INT-PUR-09 - 09 - Decision Flowchart & Video Production', ACADEMY_DRIVE_DOC_MIME, 'INT-PUR-09', 'visual'],
+    ['INT-PUR-11 - 09 - Referral Flowchart', '02 - PUR - Purification/INT-PUR-11/INT-PUR-11 - 09 - Referral Flowchart', ACADEMY_DRIVE_DOC_MIME, 'INT-PUR-11', 'visual'],
+    ['ADV-SAL-04 - 09 - Specialist Audio Scripts', '03 - SAL - Prayer/ADV-SAL-04/ADV-SAL-04 - 09 - Specialist Audio Scripts', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-04', 'audio_model'],
+    ['ADV-SAL-09 - 09B - Visual Comparison Draft', '03 - SAL - Prayer/ADV-SAL-09/ADV-SAL-09 - 09B - Visual Comparison Draft', 'application/vnd.google-apps.presentation', 'ADV-SAL-09', 'visual_presentation'],
+    ['ADV-SAL-10 - 09B - Performance Diagram Draft', '03 - SAL - Prayer/ADV-SAL-10/ADV-SAL-10 - 09B - Performance Diagram Draft', 'application/vnd.google-apps.presentation', 'ADV-SAL-10', 'visual_presentation'],
+    ['ADV-SAL-11 - 09 - Specialized Audio Models', '03 - SAL - Prayer/ADV-SAL-11/ADV-SAL-11 - 09 - Specialized Audio Models', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-11', 'audio_model'],
+    ['ADV-SAL-12 - 09 - Decision Tree', '03 - SAL - Prayer/ADV-SAL-12/ADV-SAL-12 - 09 - Decision Tree', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-12', 'visual'],
+    ['ADV-SAL-13 - 09 - Comparative Matrix', '03 - SAL - Prayer/ADV-SAL-13/ADV-SAL-13 - 09 - Comparative Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-13', 'visual'],
+    ['ADV-SAL-14 - 09 - Simulation Media', '03 - SAL - Prayer/ADV-SAL-14/ADV-SAL-14 - 09 - Simulation Media', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-14', 'visual'],
+    ['ADV-SAL-14 - 09B - Following Simulation Draft', '03 - SAL - Prayer/ADV-SAL-14/ADV-SAL-14 - 09B - Following Simulation Draft', 'application/vnd.google-apps.presentation', 'ADV-SAL-14', 'visual_presentation'],
+    ['ADV-SAL-15 - 09 - Simulation Media', '03 - SAL - Prayer/ADV-SAL-15/ADV-SAL-15 - 09 - Simulation Media', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-15', 'visual'],
+    ['ADV-SAL-15 - 09B - Rakah Simulation Draft', '03 - SAL - Prayer/ADV-SAL-15/ADV-SAL-15 - 09B - Rakah Simulation Draft', 'application/vnd.google-apps.presentation', 'ADV-SAL-15', 'visual_presentation'],
+    ['ADV-SAL-16 - 09 - Comparative Matrix', '03 - SAL - Prayer/ADV-SAL-16/ADV-SAL-16 - 09 - Comparative Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-16', 'visual'],
+    ['ADV-SAL-17 - 09 - Travel Case Matrix', '03 - SAL - Prayer/ADV-SAL-17/ADV-SAL-17 - 09 - Travel Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-17', 'visual'],
+    ['ADV-SAL-18 - 09 - Referral Flow', '03 - SAL - Prayer/ADV-SAL-18/ADV-SAL-18 - 09 - Referral Flow', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-18', 'visual'],
+    ['ADV-SAL-19 - 09 - Occasion Matrix & Visual Script', '03 - SAL - Prayer/ADV-SAL-19/ADV-SAL-19 - 09 - Occasion Matrix & Visual Script', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-19', 'visual'],
+    ['ADV-SAL-19 - 09B - Occasion Visual Draft', '03 - SAL - Prayer/ADV-SAL-19/ADV-SAL-19 - 09B - Occasion Visual Draft', 'application/vnd.google-apps.presentation', 'ADV-SAL-19', 'visual_presentation'],
+    ['ADV-SAL-20 - 09 - Research Worksheet', '03 - SAL - Prayer/ADV-SAL-20/ADV-SAL-20 - 09 - Research Worksheet', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-20', 'visual'],
+    ['ADV-SAL-20 - 11 - Research Project P01', '03 - SAL - Prayer/ADV-SAL-20/ADV-SAL-20 - 11 - Research Project P01', ACADEMY_DRIVE_DOC_MIME, 'ADV-SAL-20', 'research_project'],
+    ['FND-SAL-03 | نصوص النماذج الصوتية | Audio model scripts', '03 - SAL - Prayer/FND-SAL-03/09 - Audio Models/FND-SAL-03 | نصوص النماذج الصوتية | Audio model scripts', ACADEMY_DRIVE_DOC_MIME, 'FND-SAL-03', 'audio_model'],
+    ['INT-SAL-01 - 09 - Fictional Prayer Timetable', '03 - SAL - Prayer/INT-SAL-01/INT-SAL-01 - 09 - Fictional Prayer Timetable', ACADEMY_DRIVE_DOC_MIME, 'INT-SAL-01', 'visual'],
+    ['INT-SAL-02 - 09 - Specialised Audio Models', '03 - SAL - Prayer/INT-SAL-02/INT-SAL-02 - 09 - Specialised Audio Models', ACADEMY_DRIVE_DOC_MIME, 'INT-SAL-02', 'audio_model'],
+    ['INT-SAL-05 - 09 - Recitation Roles Matrix', '03 - SAL - Prayer/INT-SAL-05/INT-SAL-05 - 09 - Recitation Roles Matrix', ACADEMY_DRIVE_DOC_MIME, 'INT-SAL-05', 'visual'],
+    ['INT-SAL-07 - 09 - Specialised Audio Models', '03 - SAL - Prayer/INT-SAL-07/INT-SAL-07 - 09 - Specialised Audio Models', ACADEMY_DRIVE_DOC_MIME, 'INT-SAL-07', 'audio_model'],
+    ['INT-SAL-09 - 09 - Decision Chart', '03 - SAL - Prayer/INT-SAL-09/INT-SAL-09 - 09 - Decision Chart', ACADEMY_DRIVE_DOC_MIME, 'INT-SAL-09', 'visual'],
+    ['INT-SAL-13 - 09 - Decision Chart', '03 - SAL - Prayer/INT-SAL-13/INT-SAL-13 - 09 - Decision Chart', ACADEMY_DRIVE_DOC_MIME, 'INT-SAL-13', 'visual'],
+    ['ADV-FST-01 - 09 - Decision Comparison', '04 - FST - Fasting/ADV-FST-01/ADV-FST-01 - 09 - Decision Comparison', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-01', 'visual'],
+    ['ADV-FST-02 - 09 - Case Matrix', '04 - FST - Fasting/ADV-FST-02/ADV-FST-02 - 09 - Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-02', 'visual'],
+    ['ADV-FST-03 - 09 - Timeline Case Matrix', '04 - FST - Fasting/ADV-FST-03/ADV-FST-03 - 09 - Timeline Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-03', 'visual'],
+    ['ADV-FST-04 - 09 - Table Analysis', '04 - FST - Fasting/ADV-FST-04/ADV-FST-04 - 09 - Table Analysis', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-04', 'visual'],
+    ['ADV-FST-05 - 09 - Case Matrix', '04 - FST - Fasting/ADV-FST-05/ADV-FST-05 - 09 - Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-05', 'visual'],
+    ['ADV-FST-06 - 09 - Medical Referral Card', '04 - FST - Fasting/ADV-FST-06/ADV-FST-06 - 09 - Medical Referral Card', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-06', 'visual'],
+    ['ADV-FST-07 - 09 - Case Matrix', '04 - FST - Fasting/ADV-FST-07/ADV-FST-07 - 09 - Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-07', 'visual'],
+    ['ADV-FST-08 - 09 - Referral Flow', '04 - FST - Fasting/ADV-FST-08/ADV-FST-08 - 09 - Referral Flow', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-08', 'visual'],
+    ['ADV-FST-09 - 09 - Case Matrix', '04 - FST - Fasting/ADV-FST-09/ADV-FST-09 - 09 - Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-09', 'visual'],
+    ['ADV-FST-10 - 09 - Educational Simulation', '04 - FST - Fasting/ADV-FST-10/ADV-FST-10 - 09 - Educational Simulation', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-10', 'visual'],
+    ['ADV-FST-11 - 09 - Classification Calendar', '04 - FST - Fasting/ADV-FST-11/ADV-FST-11 - 09 - Classification Calendar', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-11', 'visual'],
+    ['ADV-FST-12 - 09 - Research Worksheet', '04 - FST - Fasting/ADV-FST-12/ADV-FST-12 - 09 - Research Worksheet', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-12', 'visual'],
+    ['ADV-FST-12 - 11 - Research Project P01', '04 - FST - Fasting/ADV-FST-12/ADV-FST-12 - 11 - Research Project P01', ACADEMY_DRIVE_DOC_MIME, 'ADV-FST-12', 'research_project'],
+    ['INT-FST-03 - 09 - Timeline & Media', '04 - FST - Fasting/INT-FST-03/INT-FST-03 - 09 - Timeline & Media', ACADEMY_DRIVE_DOC_MIME, 'INT-FST-03', 'visual'],
+    ['INT-FST-08 - 09 - Case Table & Media', '04 - FST - Fasting/INT-FST-08/INT-FST-08 - 09 - Case Table & Media', ACADEMY_DRIVE_DOC_MIME, 'INT-FST-08', 'visual'],
+    ['ADV-ZAK-01 - 09 - Ownership Classification', '05 - ZAK - Zakah/ADV-ZAK-01/ADV-ZAK-01 - 09 - Ownership Classification', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-01', 'visual'],
+    ['ADV-ZAK-02 - 09 - Hypothetical Budget Matrix', '05 - ZAK - Zakah/ADV-ZAK-02/ADV-ZAK-02 - 09 - Hypothetical Budget Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-02', 'visual'],
+    ['ADV-ZAK-03 - 09 - Hypothetical Balance Timeline', '05 - ZAK - Zakah/ADV-ZAK-03/ADV-ZAK-03 - 09 - Hypothetical Balance Timeline', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-03', 'visual'],
+    ['ADV-ZAK-04 - 09 - Guardianship Case Matrix', '05 - ZAK - Zakah/ADV-ZAK-04/ADV-ZAK-04 - 09 - Guardianship Case Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-04', 'visual'],
+    ['ADV-ZAK-07 - 09 - Hypothetical Shop Balance Sheet', '05 - ZAK - Zakah/ADV-ZAK-07/ADV-ZAK-07 - 09 - Hypothetical Shop Balance Sheet', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-07', 'visual'],
+    ['ADV-ZAK-08 - 09 - Synthetic Financial Report', '05 - ZAK - Zakah/ADV-ZAK-08/ADV-ZAK-08 - 09 - Synthetic Financial Report', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-08', 'visual'],
+    ['ADV-ZAK-09 - 09 - Property Case Comparison', '05 - ZAK - Zakah/ADV-ZAK-09/ADV-ZAK-09 - 09 - Property Case Comparison', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-09', 'visual'],
+    ['ADV-ZAK-10 - 09 - Selected Zakah Schedules', '05 - ZAK - Zakah/ADV-ZAK-10/ADV-ZAK-10 - 09 - Selected Zakah Schedules', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-10', 'visual'],
+    ['ADV-ZAK-11 - 09 - Classification and Referral Matrix', '05 - ZAK - Zakah/ADV-ZAK-11/ADV-ZAK-11 - 09 - Classification and Referral Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-11', 'visual'],
+    ['ADV-ZAK-12 - 09 - Recipient Case Cards', '05 - ZAK - Zakah/ADV-ZAK-12/ADV-ZAK-12 - 09 - Recipient Case Cards', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-12', 'visual'],
+    ['ADV-ZAK-13 - 09 - Disbursement Workflow', '05 - ZAK - Zakah/ADV-ZAK-13/ADV-ZAK-13 - 09 - Disbursement Workflow', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-13', 'visual'],
+    ['ADV-ZAK-14 - 09 - Giving Types Comparison', '05 - ZAK - Zakah/ADV-ZAK-14/ADV-ZAK-14 - 09 - Giving Types Comparison', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-14', 'visual'],
+    ['ADV-ZAK-15 - 06 - Research Project Brief and Model Answer', '05 - ZAK - Zakah/ADV-ZAK-15/ADV-ZAK-15 - 06 - Research Project Brief and Model Answer', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-15', 'research_project'],
+    ['ADV-ZAK-15 - 09 - Project Dataset and Worksheet', '05 - ZAK - Zakah/ADV-ZAK-15/ADV-ZAK-15 - 09 - Project Dataset and Worksheet', ACADEMY_DRIVE_DOC_MIME, 'ADV-ZAK-15', 'visual'],
+    ['ADV-HAJ-01 - 09 - Ability Case Cards', '06 - HAJ - Hajj and Umrah/ADV-HAJ-01/ADV-HAJ-01 - 09 - Ability Case Cards', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-01', 'visual'],
+    ['ADV-HAJ-02 - 09 - Proxy Pilgrimage Case Table', '06 - HAJ - Hajj and Umrah/ADV-HAJ-02/ADV-HAJ-02 - 09 - Proxy Pilgrimage Case Table', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-02', 'visual'],
+    ['ADV-HAJ-03 - 09 - Fictional Miqat Route', '06 - HAJ - Hajj and Umrah/ADV-HAJ-03/ADV-HAJ-03 - 09 - Fictional Miqat Route', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-03', 'visual'],
+    ['ADV-HAJ-04 - 09 - Pilgrimage Types Comparison', '06 - HAJ - Hajj and Umrah/ADV-HAJ-04/ADV-HAJ-04 - 09 - Pilgrimage Types Comparison', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-04', 'visual'],
+    ['ADV-HAJ-05 - 09 - Restrictions and Excuses Matrix', '06 - HAJ - Hajj and Umrah/ADV-HAJ-05/ADV-HAJ-05 - 09 - Restrictions and Excuses Matrix', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-05', 'visual'],
+    ['ADV-HAJ-06 - 11 - Video Script AR EN and Storyboard', '06 - HAJ - Hajj and Umrah/ADV-HAJ-06/ADV-HAJ-06 - 11 - Video Script AR EN and Storyboard', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-06', 'video_storyboard'],
+    ['ADV-HAJ-06 - 12 - Captions AR EN Draft', '06 - HAJ - Hajj and Umrah/ADV-HAJ-06/ADV-HAJ-06 - 12 - Captions AR EN Draft', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-06', 'caption_draft'],
+    ['ADV-HAJ-07 - 09 - Alternative Paths', '06 - HAJ - Hajj and Umrah/ADV-HAJ-07/ADV-HAJ-07 - 09 - Alternative Paths', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-07', 'visual'],
+    ['ADV-HAJ-07 - 11 - Video Script AR EN and Storyboard', '06 - HAJ - Hajj and Umrah/ADV-HAJ-07/ADV-HAJ-07 - 11 - Video Script AR EN and Storyboard', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-07', 'video_storyboard'],
+    ['ADV-HAJ-07 - 12 - Captions AR EN Draft', '06 - HAJ - Hajj and Umrah/ADV-HAJ-07/ADV-HAJ-07 - 12 - Captions AR EN Draft', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-07', 'caption_draft'],
+    ['ADV-HAJ-08 - 09 - Comparative Timeline', '06 - HAJ - Hajj and Umrah/ADV-HAJ-08/ADV-HAJ-08 - 09 - Comparative Timeline', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-08', 'visual'],
+    ['ADV-HAJ-08 - 11 - Video Script AR EN and Storyboard', '06 - HAJ - Hajj and Umrah/ADV-HAJ-08/ADV-HAJ-08 - 11 - Video Script AR EN and Storyboard', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-08', 'video_storyboard'],
+    ['ADV-HAJ-08 - 12 - Captions AR EN Draft', '06 - HAJ - Hajj and Umrah/ADV-HAJ-08/ADV-HAJ-08 - 12 - Captions AR EN Draft', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-08', 'caption_draft'],
+    ['ADV-HAJ-09 - 09 - Sequence Simulation', '06 - HAJ - Hajj and Umrah/ADV-HAJ-09/ADV-HAJ-09 - 09 - Sequence Simulation', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-09', 'visual'],
+    ['ADV-HAJ-09 - 11 - Video Script AR EN and Storyboard', '06 - HAJ - Hajj and Umrah/ADV-HAJ-09/ADV-HAJ-09 - 11 - Video Script AR EN and Storyboard', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-09', 'video_storyboard'],
+    ['ADV-HAJ-09 - 12 - Captions AR EN Draft', '06 - HAJ - Hajj and Umrah/ADV-HAJ-09/ADV-HAJ-09 - 12 - Captions AR EN Draft', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-09', 'caption_draft'],
+    ['ADV-HAJ-11 - 09 - Comparative Cases', '06 - HAJ - Hajj and Umrah/ADV-HAJ-11/ADV-HAJ-11 - 09 - Comparative Cases', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-11', 'visual'],
+    ['ADV-HAJ-12 - P01 - Model Answer AR EN', '06 - HAJ - Hajj and Umrah/ADV-HAJ-12/ADV-HAJ-12 - P01 - Model Answer AR EN', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-12', 'research_project'],
+    ['ADV-HAJ-12 - P01 - Research Project and Worksheet', '06 - HAJ - Hajj and Umrah/ADV-HAJ-12/ADV-HAJ-12 - P01 - Research Project and Worksheet', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAJ-12', 'research_project'],
+    ['ADV-ETH-15 - 11 - Guided Project', '07 - ETH - Ethics and Spiritual Purification/ADV-ETH-15/ADV-ETH-15 - 11 - Guided Project', ACADEMY_DRIVE_DOC_MIME, 'ADV-ETH-15', 'research_project'],
+    ['ADV-QUR-15 - 11 - Research Project P01', '08 - QUR - Quranic Sciences/ADV-QUR-15/ADV-QUR-15 - 11 - Research Project P01', ACADEMY_DRIVE_DOC_MIME, 'ADV-QUR-15', 'research_project'],
+    ['INT-QUR-05 - 09 - Specialist Audio Model AR EN', '08 - QUR - Quranic Sciences/INT-QUR-05/INT-QUR-05 - 09 - Specialist Audio Model AR EN', ACADEMY_DRIVE_DOC_MIME, 'INT-QUR-05', 'audio_model'],
+    ['ADV-HAD-15 - 11 - Research Project', '09 - HAD - Hadith Sciences/ADV-HAD-15/ADV-HAD-15 - 11 - Research Project', ACADEMY_DRIVE_DOC_MIME, 'ADV-HAD-15', 'research_project'],
+    ['ADV-USL-20 - 09 - Comparative Table', '10 - USL - Usul al-Fiqh and Legal Maxims/ADV-USL-20/ADV-USL-20 - 09 - Comparative Table', ACADEMY_DRIVE_DOC_MIME, 'ADV-USL-20', 'visual'],
+    ['ADV-USL-20 - 11 - Research Project', '10 - USL - Usul al-Fiqh and Legal Maxims/ADV-USL-20/ADV-USL-20 - 11 - Research Project', ACADEMY_DRIVE_DOC_MIME, 'ADV-USL-20', 'research_project'],
+    ['INT-USL-07 - 09 - Comparison', '10 - USL - Usul al-Fiqh and Legal Maxims/INT-USL-07/INT-USL-07 - 09 - Comparison', ACADEMY_DRIVE_DOC_MIME, 'INT-USL-07', 'visual'],
+    ['INT-USL-10 - 09 - Comparison', '10 - USL - Usul al-Fiqh and Legal Maxims/INT-USL-10/INT-USL-10 - 09 - Comparison', ACADEMY_DRIVE_DOC_MIME, 'INT-USL-10', 'visual'],
+    ['Advanced Production Tracker', 'Advanced Production Tracker', ACADEMY_DRIVE_DOC_MIME, null, 'production_tracker'],
+    ['Foundation Production Tracker', 'Foundation Production Tracker', ACADEMY_DRIVE_DOC_MIME, null, 'production_tracker'],
+    ['Intermediate Production Tracker', 'Intermediate Production Tracker', ACADEMY_DRIVE_DOC_MIME, null, 'production_tracker'],
+] as [$name, $path, $mime, $lesson, $part]) {
+    [$l, $p, $why, $media] = academyDriveClassify($name, $mime, $path);
+    acd($l === $lesson && $p === $part && $media === null, "supplemental classify {$name}: " . json_encode([$l, $p, $why], JSON_UNESCAPED_UNICODE));
+}
+foreach ([
+    ['ADV-AQD-01 - 09 - Unknown draft', ACADEMY_DRIVE_DOC_MIME],
+    ['ADV-AQD-01 - unrelated slides', 'application/vnd.google-apps.presentation'],
+    ['Random Production Tracker', ACADEMY_DRIVE_DOC_MIME],
+] as [$name, $mime]) {
+    [, $p] = academyDriveClassify($name, $mime);
+    acd($p === 'other', "unknown source still requires review: {$name}");
+}
+// Supplemental materials are neither imported lesson parts nor media.
+require_once __DIR__ . '/../admin/academy-drive-import.php';
+foreach (['visual', 'visual_presentation', 'research_project', 'audio_model', 'video_storyboard', 'caption_draft', 'production_tracker'] as $p) {
+    acd(!in_array($p, ACADEMY_IMPORT_PARTS, true), "supplemental part must not change lesson imports: {$p}");
+}
+
 // Scan with a tiny call budget: it must resume across calls and finish.
 $job = academyDriveScanStart($db, $root, 'user:1');
 $steps = 0;
