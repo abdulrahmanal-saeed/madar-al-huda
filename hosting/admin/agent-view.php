@@ -57,6 +57,12 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
     <label>الطلبات في الساعة <input name="rate" type="number" min="<?= AGENT_RATE_MIN ?>" max="<?= AGENT_RATE_MAX ?>" value="<?= AGENT_SUGGESTED_RATE ?>" dir="ltr"></label>
     <label>طلبات متزامنة <input name="concurrent" type="number" min="1" max="<?= AGENT_CONCURRENCY_MAX ?>" value="<?= AGENT_DEFAULT_CONCURRENCY ?>" dir="ltr"></label>
     <label><input type="checkbox" name="large" value="1" checked> السماح بطلبات كبيرة (حتى 4 ميغابايت) لاستيراد الأحاديث</label>
+    <label>الصلاحية
+      <select name="scope" dir="rtl">
+        <option value="draft_write" selected>قراءة وكتابة مسودات</option>
+        <option value="read_only">قراءة فقط</option>
+      </select>
+    </label>
     <button class="primary">إنشاء رابط جديد</button>
   </form>
   <details>
@@ -98,12 +104,17 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
           <small dir="rtl">الاستهلاك في آخر ساعة: <strong><?= e(arabicDigits((string) $usage['used'])) ?></strong> من <?= e(arabicDigits((string) $usage['limit'])) ?>
             · المتبقي <strong><?= e(arabicDigits((string) $usage['remaining'])) ?></strong>
             · <?= $usage['remaining'] > 0 ? 'الطلب التالي متاح الآن' : 'الطلب التالي متاح ' . e(publishedLabel($usage['resetAt'])) ?>
-            · أكبر طلب <?= e(agentBytesLabel($limits['bytes'])) ?> · متزامن <?= e(arabicDigits((string) $limits['concurrent'])) ?></small>
+            · أكبر طلب <?= e(agentBytesLabel($limits['bytes'])) ?> · متزامن <?= e(arabicDigits((string) $limits['concurrent'])) ?>
+            · <?= $limits['scope'] === 'read_only' ? 'قراءة فقط' : 'كتابة مسودات' ?></small>
           <form method="post" class="inline"><?php controls('agent_key_limits'); ?>
             <input type="hidden" name="key" value="<?= e($key['id']) ?>">
             <label>في الساعة <input name="rate" type="number" min="<?= AGENT_RATE_MIN ?>" max="<?= AGENT_RATE_MAX ?>" value="<?= e($limits['rate']) ?>" dir="ltr"></label>
             <label>متزامن <input name="concurrent" type="number" min="1" max="<?= AGENT_CONCURRENCY_MAX ?>" value="<?= e($limits['concurrent']) ?>" dir="ltr"></label>
             <label><input type="checkbox" name="large" value="1" <?= $limits['large'] ? 'checked' : '' ?>> طلبات كبيرة (حتى 4 ميغابايت)</label>
+            <label>الصلاحية <select name="scope" dir="rtl">
+              <option value="draft_write" <?= $limits['scope'] === 'draft_write' ? 'selected' : '' ?>>قراءة وكتابة مسودات</option>
+              <option value="read_only" <?= $limits['scope'] === 'read_only' ? 'selected' : '' ?>>قراءة فقط</option>
+            </select></label>
             <button class="quiet">حفظ الحدود</button>
           </form>
         </div>

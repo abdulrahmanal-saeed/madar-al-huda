@@ -1,0 +1,892 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/catalog.php';
+
+/*
+ * Universal knowledge-graph relationships (MCP V2).
+ *
+ * One engine links any supported content type to any other. It never makes
+ * hadith the mandatory side. Records written here are always DRAFTS: no tool
+ * approves, publishes or withdraws them.
+ *
+ * Existing hadith relationships stay exactly where they are (hadith_items,
+ * kind "relationship") and academy references stay in academy_relationships.
+ * Both are exposed here through read-only adapters; nothing is copied, so
+ * their ids, evidence, revisions and draft/published states are untouched.
+ *
+ * Write path: validate -> resolve -> duplicate/revision/evidence checks ->
+ * preview with a token -> explicit owner confirmation -> atomic draft commit.
+ */
+
+const RELATIONSHIP_SCHEMA_VERSION = 2;
+const RELATIONSHIP_MAX_BATCH = 200;
+const RELATIONSHIP_TOKEN_TTL = 900;
+const RELATIONSHIP_LIST_MAX = 50;
+const RELATIONSHIP_MAX_EVIDENCE = 20;
+const RELATIONSHIP_MAX_TEXT = 2000;
+
+const RELATIONSHIP_DIRECTIONS = ['directed', 'symmetric'];
+const RELATIONSHIP_DISPLAY_MODES = ['inline', 'section', 'hidden'];
+const RELATIONSHIP_CONFIDENCE = ['low', 'medium', 'high', 'verified'];
+const RELATIONSHIP_ORIGINS = ['mcp', 'import', 'dashboard', 'legacy_hadith', 'legacy_academy'];
+
+/**
+ * The relation type registry. Types are not equal: `evidenceLevel` says what
+ * the link claims, and `requiresEvidence` is enforced before saving.
+ */
+function relationshipTypes(): array
+{
+    static $types = null;
+    if ($types !== null) return $types;
+    $make = static function (string $ar, string $en, string $description, array $source, array $target,
+        string $direction, ?string $inverse, string $evidenceLevel, bool $requiresEvidence, bool $review,
+        string $display, string $duplicate): array {
+        return ['label' => ['ar' => $ar, 'en' => $en], 'description' => $description,
+            'sourceTypes' => $source, 'targetTypes' => $target, 'direction' => $direction, 'inverse' => $inverse,
+            'evidenceLevel' => $evidenceLevel, 'requiresEvidence' => $requiresEvidence, 'reviewRequired' => $review,
+            'displayBehavior' => $display, 'duplicateRule' => $duplicate];
+    };
+    $all = array_keys(catalogTypes());
+    $narration = ['hadith', 'adhkar', 'hisn', 'merit', 'prophet_story', 'prophet_episode', 'seerah_episode', 'companion_story', 'companion_episode'];
+    $types = [
+        'exact_narration' => $make('نص مطابق', 'Exact narration', 'The two records carry the same narration.', $narration, $narration, 'symmetric', 'exact_narration', 'direct', true, true, 'inline', 'same pair, either direction'),
+        'excerpt' => $make('جزء من النص', 'Excerpt', 'One record quotes part of the other narration.', $narration, $narration, 'directed', 'excerpt_of', 'direct', true, true, 'inline', 'same pair, same direction'),
+        'related_narration' => $make('رواية ذات صلة', 'Related narration', 'A related narration, not an identical one.', $narration, $narration, 'symmetric', 'related_narration', 'direct', true, true, 'inline', 'same pair, either direction'),
+        'supporting_evidence' => $make('دليل مساند', 'Supporting evidence', 'The source is evidence for the target. Never inferred from thematic similarity.', $all, $all, 'directed', null, 'direct', true, true, 'section', 'same pair, same direction and type'),
+        'thematic' => $make('علاقة موضوعية', 'Thematic relation', 'A shared topic only; it is not evidence and must never be promoted automatically.', $all, $all, 'symmetric', 'thematic', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'explanation' => $make('شرح', 'Explanation', 'The source explains the target.', $all, $all, 'directed', 'explained_by', 'thematic', false, true, 'inline', 'same pair, same direction'),
+        'tafsir_of' => $make('تفسير لآية', 'Tafsir of', 'This tafsir explains this Quran verse.', ['tafsir'], ['quran_verse', 'quran_verse_range'], 'directed', 'has_tafsir', 'direct', true, true, 'section', 'same pair, same direction'),
+        'mentioned_in' => $make('مذكور في', 'Mentioned in', 'The source is mentioned in the target.', $all, $all, 'directed', 'mentions', 'thematic', false, false, 'inline', 'same pair, same direction'),
+        'historical_context' => $make('سياق تاريخي', 'Historical context', 'The source supplies historical context for the target.', $all, $all, 'directed', null, 'thematic', false, true, 'section', 'same pair, same direction'),
+        'practical_application' => $make('تطبيق عملي', 'Practical application', 'A practical application of the target.', $all, $all, 'directed', null, 'thematic', false, true, 'inline', 'same pair, same direction'),
+        'fiqh_ruling' => $make('حكم فقهي', 'Fiqh ruling', 'The source states a ruling on the target issue.', ['fiqh_issue', 'hadith', 'quran_verse'], ['fiqh_issue', 'hadith', 'quran_verse'], 'directed', null, 'direct', true, true, 'section', 'same pair, same direction'),
+        'biography' => $make('ترجمة', 'Biography', 'A biographical relation.', $all, $all, 'directed', null, 'thematic', false, true, 'inline', 'same pair, same direction'),
+        'related_story' => $make('قصة ذات صلة', 'Related story', 'A story related to the topic, not evidence.', $all, $all, 'symmetric', 'related_story', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'prerequisite' => $make('متطلب سابق', 'Prerequisite', 'The target should be learned before the source.', $all, $all, 'directed', 'requires', 'structural', false, true, 'inline', 'same pair, same direction'),
+        'next_in_sequence' => $make('التالي في التسلسل', 'Next in sequence', 'The target follows the source in a learning sequence.', $all, $all, 'directed', 'previous_in_sequence', 'structural', false, true, 'inline', 'same pair, same direction'),
+        'related_lesson' => $make('درس ذو صلة', 'Related lesson', 'A related lesson; not a prerequisite.', $all, ['lesson', 'academy_lesson'], 'symmetric', 'related_lesson', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'related_article' => $make('مقال ذو صلة', 'Related article', 'A related article.', $all, ['article'], 'symmetric', 'related_article', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'related_activity' => $make('نشاط ذو صلة', 'Related activity', 'A related academy activity.', $all, ['academy_activity'], 'symmetric', 'related_activity', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'related_quiz' => $make('اختبار ذو صلة', 'Related quiz', 'A related quiz or assessment.', $all, ['quiz', 'academy_assessment'], 'symmetric', 'related_quiz', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'further_reading' => $make('قراءة إضافية', 'Further reading', 'Further reading, not a required source.', $all, ['article', 'lesson', 'academy_lesson'], 'directed', null, 'thematic', false, false, 'section', 'same pair, same direction'),
+        'related_adhkar' => $make('ذكر ذو صلة', 'Related adhkar', 'A related remembrance.', $all, ['adhkar', 'hisn'], 'symmetric', 'related_adhkar', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'related_dua' => $make('دعاء ذو صلة', 'Related dua', 'A related supplication.', $all, ['dua'], 'symmetric', 'related_dua', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'related_name_of_allah' => $make('اسم ذو صلة', 'Related name of Allah', 'A related name of Allah.', $all, ['name_of_allah'], 'symmetric', 'related_name_of_allah', 'thematic', false, false, 'inline', 'same pair, either direction'),
+        'curriculum_alignment' => $make('مواءمة منهجية', 'Curriculum alignment', 'The target aligns with a curriculum item.', ['academy_lesson', 'academy_activity', 'academy_flashcard', 'academy_assessment', 'lesson'], $all, 'directed', null, 'structural', false, true, 'section', 'same pair, same direction'),
+        'seasonal_relevance' => $make('مناسبة موسمية', 'Seasonal relevance', 'Relevant to a season such as Ramadan; not evidence.', $all, $all, 'directed', null, 'thematic', false, false, 'inline', 'same pair, same direction'),
+    ];
+    return $types;
+}
+
+function relationshipType(string $code): ?array
+{
+    return relationshipTypes()[$code] ?? null;
+}
+
+function relationshipTables(PDO $db): void
+{
+    static $done = null;
+    $done ??= new WeakMap();
+    if (isset($done[$db])) return;
+    catalogTables($db);
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_records (
+        id TEXT PRIMARY KEY, schema_version INTEGER NOT NULL,
+        source_type TEXT NOT NULL, source_id TEXT NOT NULL, source_revision INTEGER,
+        target_type TEXT NOT NULL, target_id TEXT NOT NULL, target_revision INTEGER,
+        relation_type TEXT NOT NULL, direction TEXT NOT NULL DEFAULT \'directed\',
+        description_ar TEXT NOT NULL DEFAULT \'\', description_en TEXT NOT NULL DEFAULT \'\',
+        evidence TEXT NOT NULL DEFAULT \'[]\', references_json TEXT NOT NULL DEFAULT \'[]\',
+        topics TEXT NOT NULL DEFAULT \'[]\', origin TEXT NOT NULL DEFAULT \'mcp\',
+        confidence_level TEXT, priority INTEGER, display_mode TEXT, display_order INTEGER,
+        editorial_status TEXT NOT NULL DEFAULT \'draft\', scientific_review_status TEXT NOT NULL DEFAULT \'not_reviewed\',
+        rights_status TEXT, publication_status TEXT NOT NULL DEFAULT \'draft\',
+        runtime_verification_status TEXT NOT NULL DEFAULT \'unverified\',
+        blockers TEXT NOT NULL DEFAULT \'[]\', import_id TEXT,
+        created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+        created_by TEXT NOT NULL, updated_by TEXT NOT NULL
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS relationship_source ON relationship_records(source_type, source_id)');
+    $db->exec('CREATE INDEX IF NOT EXISTS relationship_target ON relationship_records(target_type, target_id)');
+    $db->exec('CREATE INDEX IF NOT EXISTS relationship_type_status ON relationship_records(relation_type, publication_status)');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_revisions (
+        relationship_id TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL,
+        actor TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT \'\',
+        PRIMARY KEY(relationship_id, revision)
+    )');
+    $db->exec('CREATE TRIGGER IF NOT EXISTS relationship_revisions_no_update BEFORE UPDATE ON relationship_revisions
+        BEGIN SELECT RAISE(ABORT, \'relationship revisions are immutable\'); END');
+    // Revisions are never edited. Deleting a revision is allowed only as part of
+    // rolling back an import that created the whole draft; the audit log keeps
+    // the record of the rollback.
+    $db->exec('DROP TRIGGER IF EXISTS relationship_revisions_no_delete');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_confirmations (
+        token_hash TEXT PRIMARY KEY, key_id INTEGER NOT NULL, scope TEXT NOT NULL,
+        operation TEXT NOT NULL, payload_hash TEXT NOT NULL, expires_at INTEGER NOT NULL,
+        used_at INTEGER, result TEXT, created_at INTEGER NOT NULL
+    )');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_unresolved (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL, reason TEXT NOT NULL,
+        import_id TEXT, status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL,
+        resolved_at INTEGER, resolved_by TEXT
+    )');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_imports (
+        id TEXT PRIMARY KEY, package_hash TEXT NOT NULL, schema_version INTEGER NOT NULL,
+        state TEXT NOT NULL, manifest TEXT NOT NULL DEFAULT \'{}\', created INTEGER NOT NULL DEFAULT 0,
+        updated INTEGER NOT NULL DEFAULT 0, unchanged INTEGER NOT NULL DEFAULT 0, duplicates INTEGER NOT NULL DEFAULT 0,
+        unresolved INTEGER NOT NULL DEFAULT 0, invalid INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL, actor TEXT NOT NULL
+    )');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_import_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, import_id TEXT NOT NULL, relationship_id TEXT,
+        outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT \'\'
+    )');
+    $done[$db] = true;
+}
+
+/** Deterministic id: the same link cannot be created twice. Titles are never ids. */
+function relationshipId(string $sourceType, string $sourceId, string $targetType, string $targetId, string $relationType, string $direction = 'directed'): string
+{
+    $parts = [$sourceType, $sourceId, $targetType, $targetId, $relationType];
+    if ($direction === 'symmetric') { $pair = [[$sourceType, $sourceId], [$targetType, $targetId]]; usort($pair, static fn (array $a, array $b): int => strcmp(implode("\0", $a), implode("\0", $b))); $parts = [$pair[0][0], $pair[0][1], $pair[1][0], $pair[1][1], $relationType]; }
+    return 'rel2-' . substr(hash('sha256', implode("\0", $parts)), 0, 24);
+}
+
+function relationshipAppliesTo(?array $allowed, string $type): bool
+{
+    return $allowed === null || in_array($type, $allowed, true);
+}
+
+/** The types a relation may connect, per the registry. */
+function relationshipTypeAllows(string $code, string $sourceType, string $targetType): bool
+{
+    $definition = relationshipType($code);
+    return $definition !== null && relationshipAppliesTo($definition['sourceTypes'], $sourceType)
+        && relationshipAppliesTo($definition['targetTypes'], $targetType);
+}
+
+function relationshipNormalizeRecord(array $record): array
+{
+    $bilingual = static fn (mixed $value): array => ['ar' => is_array($value) && is_string($value['ar'] ?? null) ? $value['ar'] : '',
+        'en' => is_array($value) && is_string($value['en'] ?? null) ? $value['en'] : ''];
+    return [
+        'id' => is_string($record['id'] ?? null) ? $record['id'] : null,
+        'schemaVersion' => RELATIONSHIP_SCHEMA_VERSION,
+        'sourceType' => (string) ($record['sourceType'] ?? ''),
+        'sourceId' => (string) ($record['sourceId'] ?? ''),
+        'sourceRevision' => is_int($record['sourceRevision'] ?? null) ? $record['sourceRevision'] : null,
+        'targetType' => (string) ($record['targetType'] ?? ''),
+        'targetId' => (string) ($record['targetId'] ?? ''),
+        'targetRevision' => is_int($record['targetRevision'] ?? null) ? $record['targetRevision'] : null,
+        'relationType' => (string) ($record['relationType'] ?? ''),
+        'direction' => (string) ($record['direction'] ?? 'directed'),
+        'description' => $bilingual($record['description'] ?? null),
+        'evidence' => array_values(array_filter(array_map(static fn (mixed $row): array => [
+            'sourceId' => is_array($row) && is_string($row['sourceId'] ?? null) ? $row['sourceId'] : null,
+            'reference' => is_array($row) && is_string($row['reference'] ?? null) ? $row['reference'] : '',
+            'note' => is_array($row) ? $bilingual($row['note'] ?? null) : ['ar' => '', 'en' => ''],
+        ], is_array($record['evidence'] ?? null) ? $record['evidence'] : []), static fn (array $row): bool => $row['sourceId'] !== null || $row['reference'] !== '' || $row['note']['ar'] !== '' || $row['note']['en'] !== '')),
+        'references' => array_values(array_filter(is_array($record['references'] ?? null) ? $record['references'] : [], 'is_string')),
+        'topics' => array_values(array_filter(is_array($record['topics'] ?? null) ? $record['topics'] : [], 'is_string')),
+        'confidenceLevel' => is_string($record['confidenceLevel'] ?? null) ? $record['confidenceLevel'] : null,
+        'priority' => is_int($record['priority'] ?? null) ? $record['priority'] : null,
+        'displayMode' => is_string($record['displayMode'] ?? null) ? $record['displayMode'] : null,
+        'displayOrder' => is_int($record['displayOrder'] ?? null) ? $record['displayOrder'] : null,
+        'origin' => is_string($record['origin'] ?? null) ? $record['origin'] : 'mcp',
+    ];
+}
+
+/** The id a record must carry, when it already names one. */
+function relationshipExpectedId(array $record): ?string
+{
+    if (!relationshipType((string) ($record['relationType'] ?? ''))) return null;
+    return relationshipId((string) $record['sourceType'], (string) $record['sourceId'], (string) $record['targetType'],
+        (string) $record['targetId'], (string) $record['relationType'], (string) ($record['direction'] ?? 'directed'));
+}
+
+/**
+ * Structural validation and store resolution. Every problem is a named code
+ * so an assistant can correct the request instead of guessing.
+ *
+ * @return array{errors: list<array{code: string, message: string}>, warnings: list<string>, blockers: list<string>, record: array}
+ */
+function relationshipCheck(PDO $db, array $input, bool $isUpdate = false, array $proposed = []): array
+{
+    $record = relationshipNormalizeRecord($input);
+    $errors = [];
+    $add = static function (string $code, string $message) use (&$errors): void { $errors[] = ['code' => $code, 'message' => $message]; };
+    $allowedKeys = ['id', 'sourceType', 'sourceId', 'sourceRevision', 'targetType', 'targetId', 'targetRevision', 'relationType',
+        'direction', 'description', 'evidence', 'references', 'topics', 'confidenceLevel', 'priority', 'displayMode',
+        'displayOrder', 'expectedRevision', 'origin', 'operation'];
+    foreach (array_keys($input) as $key) if (!in_array($key, $allowedKeys, true)) $add('UNSUPPORTED_FIELD', 'unknown field: ' . $key);
+    if (catalogType($record['sourceType']) === null) $add('UNSUPPORTED_TYPE', 'sourceType is not a supported content type');
+    if (catalogType($record['targetType']) === null) $add('UNSUPPORTED_TYPE', 'targetType is not a supported content type');
+    $definition = relationshipType($record['relationType']);
+    if ($definition === null) $add('INVALID_RELATION_TYPE', 'relationType is not in the registry');
+    if (!in_array($record['direction'], RELATIONSHIP_DIRECTIONS, true)) $add('INVALID_DIRECTION', 'direction is directed or symmetric');
+    if ($record['sourceId'] === '') $add('MISSING_SOURCE', 'sourceId is required');
+    if ($record['targetId'] === '') $add('MISSING_TARGET', 'targetId is required');
+    if ($record['sourceType'] === $record['targetType'] && $record['sourceId'] === $record['targetId']) $add('SELF_REFERENCE', 'a record cannot be related to itself');
+    if ($definition !== null && catalogType($record['sourceType']) !== null && catalogType($record['targetType']) !== null
+        && !relationshipTypeAllows($record['relationType'], $record['sourceType'], $record['targetType'])) {
+        $add('RELATION_TYPE_NOT_ALLOWED', '"' . $record['relationType'] . '" does not allow ' . $record['sourceType'] . ' -> ' . $record['targetType']);
+    }
+    if ($record['description']['ar'] === '' && $record['description']['en'] === '') $add('MISSING_DESCRIPTION', 'description.ar or description.en is required');
+    if (count($record['evidence']) > RELATIONSHIP_MAX_EVIDENCE) $add('TOO_MUCH_EVIDENCE', 'at most ' . RELATIONSHIP_MAX_EVIDENCE . ' evidence entries');
+    if ($definition !== null && $definition['requiresEvidence'] && $record['evidence'] === []) {
+        $add('MISSING_EVIDENCE', 'this relation type needs evidence: a source, a reference or a note saying why the link holds');
+    }
+    if ($record['confidenceLevel'] !== null && !in_array($record['confidenceLevel'], RELATIONSHIP_CONFIDENCE, true)) $add('INVALID_CONFIDENCE', 'confidenceLevel is low, medium, high or verified');
+    if ($record['displayMode'] !== null && !in_array($record['displayMode'], RELATIONSHIP_DISPLAY_MODES, true)) $add('INVALID_DISPLAY', 'displayMode is inline, section or hidden');
+    if ($isUpdate && (!is_int($input['expectedRevision'] ?? null) || $input['expectedRevision'] < 1)) $add('MISSING_REVISION', 'expectedRevision is required to change a relationship');
+    if (is_string($input['id'] ?? null) && $errors === []) {
+        $expected = relationshipExpectedId($record);
+        if ($expected !== null && $input['id'] !== $expected) $add('ID_MISMATCH', 'id must be "' . $expected . '"');
+    }
+    $warnings = [];
+    $blockers = [];
+    if ($errors !== []) return ['errors' => $errors, 'warnings' => [], 'blockers' => [], 'record' => $record];
+    // Resolve both ends; an unknown id is never replaced by a made-up record.
+    $source = catalogResolveOne($db, $record['sourceId'], $record['sourceType']);
+    $target = catalogResolveOne($db, $record['targetId'], $record['targetType']);
+    // A package may describe its own package-owned content in the same import; it resolves as a draft, never as published.
+    $proposedRecord = static fn (string $type, string $id) => $proposed[$type . ':' . $id] ?? null;
+    if (!$source['success'] && ($proposedSource = $proposedRecord($record['sourceType'], $record['sourceId'])) !== null) {
+        $source = ['success' => true, 'record' => ['contentType' => $record['sourceType'], 'originalId' => $record['sourceId'],
+            'contentRevision' => null, 'publicationStatus' => $proposedSource['publicationStatus'] ?? 'draft'], 'resolvedBy' => 'package'];
+    }
+    if (!$target['success'] && ($proposedTarget = $proposedRecord($record['targetType'], $record['targetId'])) !== null) {
+        $target = ['success' => true, 'record' => ['contentType' => $record['targetType'], 'originalId' => $record['targetId'],
+            'contentRevision' => null, 'publicationStatus' => $proposedTarget['publicationStatus'] ?? 'draft'], 'resolvedBy' => 'package'];
+    }
+    if (!$source['success']) {
+        $add('UNRESOLVED_SOURCE', 'source ' . $record['sourceType'] . ' "' . $record['sourceId'] . '": ' . $source['code']);
+    } else {
+        $record['sourceRevision'] ??= $source['record']['contentRevision'];
+        if ($record['sourceRevision'] !== null && $source['record']['contentRevision'] !== null && $record['sourceRevision'] !== $source['record']['contentRevision']) {
+            $add('REVISION_MISMATCH', 'source is at revision ' . $source['record']['contentRevision'] . ', not ' . $record['sourceRevision']);
+        }
+    }
+    if (!$target['success']) {
+        $add('UNRESOLVED_TARGET', 'target ' . $record['targetType'] . ' "' . $record['targetId'] . '": ' . $target['code']);
+    } else {
+        $record['targetRevision'] ??= $target['record']['contentRevision'];
+        if ($record['targetRevision'] !== null && $target['record']['contentRevision'] !== null && $record['targetRevision'] !== $target['record']['contentRevision']) {
+            $add('REVISION_MISMATCH', 'target is at revision ' . $target['record']['contentRevision'] . ', not ' . $record['targetRevision']);
+        }
+        if ($target['record']['publicationStatus'] !== 'published') $blockers[] = 'the target is not published';
+    }
+    if ($source['success'] && $source['record']['publicationStatus'] !== 'published') $blockers[] = 'the source is not published';
+    if ($definition !== null && $definition['requiresEvidence'] && $record['evidence'] === []) $blockers[] = 'evidence is required for ' . $record['relationType'];
+    return ['errors' => $errors, 'warnings' => $warnings, 'blockers' => array_values(array_unique($blockers)), 'record' => $record];
+}
+
+function relationshipRow(PDO $db, string $id): ?array
+{
+    relationshipTables($db);
+    $row = $db->prepare('SELECT * FROM relationship_records WHERE id = ?');
+    $row->execute([$id]);
+    $record = $row->fetch(PDO::FETCH_ASSOC);
+    return $record === false ? null : relationshipFromRow($record);
+}
+
+function relationshipFromRow(array $row): array
+{
+    return [
+        'id' => (string) $row['id'], 'schemaVersion' => (int) $row['schema_version'],
+        'sourceType' => (string) $row['source_type'], 'sourceId' => (string) $row['source_id'],
+        'sourceRevision' => $row['source_revision'] !== null ? (int) $row['source_revision'] : null,
+        'targetType' => (string) $row['target_type'], 'targetId' => (string) $row['target_id'],
+        'targetRevision' => $row['target_revision'] !== null ? (int) $row['target_revision'] : null,
+        'relationType' => (string) $row['relation_type'], 'direction' => (string) $row['direction'],
+        'description' => ['ar' => (string) $row['description_ar'], 'en' => (string) $row['description_en']],
+        'evidence' => json_decode((string) $row['evidence'], true) ?: [], 'references' => json_decode((string) $row['references_json'], true) ?: [],
+        'topics' => json_decode((string) $row['topics'], true) ?: [], 'origin' => (string) $row['origin'],
+        'confidenceLevel' => $row['confidence_level'], 'priority' => $row['priority'] !== null ? (int) $row['priority'] : null,
+        'displayMode' => $row['display_mode'], 'displayOrder' => $row['display_order'] !== null ? (int) $row['display_order'] : null,
+        'editorialStatus' => (string) $row['editorial_status'], 'scientificReviewStatus' => (string) $row['scientific_review_status'],
+        'rightsStatus' => $row['rights_status'], 'publicationStatus' => (string) $row['publication_status'],
+        'runtimeVerificationStatus' => (string) $row['runtime_verification_status'],
+        'blockers' => json_decode((string) $row['blockers'], true) ?: [], 'createdAt' => (int) $row['created_at'],
+        'updatedAt' => (int) $row['updated_at'], 'revision' => (int) $row['revision'],
+        'readOnly' => false, 'sourceStore' => 'universal',
+    ];
+}
+
+/** Existing hadith relationships, unchanged, exposed read-only. */
+function relationshipLegacyHadith(PDO $db): array
+{
+    $has = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hadith_items'")->fetchColumn();
+    if (!$has || !function_exists('hadithRevisionBody')) return [];
+    $out = [];
+    $rows = $db->query("SELECT id, revision, status, published_revision FROM hadith_items WHERE kind = 'relationship' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) {
+        $body = hadithRevisionBody($db, 'relationship', (string) $row['id'], (int) $row['revision']);
+        if (!is_array($body)) continue;
+        $published = $row['published_revision'] !== null;
+        $out[] = [
+            'id' => (string) $row['id'], 'schemaVersion' => 1,
+            'sourceType' => 'hadith', 'sourceId' => (string) ($body['sourceHadithId'] ?? ''), 'sourceRevision' => null,
+            'targetType' => (string) ($body['targetType'] ?? ''), 'targetId' => (string) ($body['targetId'] ?? ''), 'targetRevision' => null,
+            'relationType' => (string) ($body['relationType'] ?? 'thematic'), 'direction' => 'directed',
+            'description' => is_array($body['description'] ?? null) ? $body['description'] : ['ar' => '', 'en' => ''],
+            'evidence' => is_array($body['evidence'] ?? null) ? $body['evidence'] : [], 'references' => [], 'topics' => [],
+            'origin' => 'legacy_hadith', 'confidenceLevel' => null, 'priority' => null, 'displayMode' => null, 'displayOrder' => null,
+            'editorialStatus' => (string) $row['status'], 'scientificReviewStatus' => in_array($row['status'], ['approved', 'published'], true) ? 'approved' : 'not_reviewed',
+            'rightsStatus' => null, 'publicationStatus' => $published ? 'published' : (in_array($row['status'], CATALOG_PUBLICATION_STATUSES, true) ? (string) $row['status'] : 'draft'),
+            'runtimeVerificationStatus' => 'verified', 'blockers' => [], 'createdAt' => null, 'updatedAt' => null,
+            'revision' => (int) $row['revision'], 'readOnly' => true, 'sourceStore' => 'hadith',
+        ];
+    }
+    return $out;
+}
+
+/** Existing academy references, unchanged, exposed read-only. */
+function relationshipLegacyAcademy(PDO $db): array
+{
+    $has = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'academy_relationships'")->fetchColumn();
+    if (!$has) return [];
+    $map = ['quran_verse' => 'quran_verse', 'hadith' => 'hadith', 'fiqh_issue' => 'fiqh_issue', 'adhkar' => 'adhkar', 'article' => 'article', 'seerah_episode' => 'seerah_episode'];
+    $out = [];
+    foreach ($db->query('SELECT * FROM academy_relationships ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $targetType = $map[(string) $row['target_type']] ?? null;
+        if ($targetType === null) continue;
+        $status = (string) $row['status'];
+        $out[] = [
+            'id' => 'academy-rel-' . (int) $row['id'], 'schemaVersion' => 1,
+            'sourceType' => 'academy_lesson', 'sourceId' => (string) $row['from_id'], 'sourceRevision' => null,
+            'targetType' => $targetType, 'targetId' => (string) $row['target_ref'], 'targetRevision' => null,
+            'relationType' => 'curriculum_alignment', 'direction' => 'directed',
+            'description' => ['ar' => '', 'en' => ''], 'evidence' => [], 'references' => [], 'topics' => [],
+            'origin' => 'legacy_academy', 'confidenceLevel' => null, 'priority' => null, 'displayMode' => null, 'displayOrder' => null,
+            'editorialStatus' => $status, 'scientificReviewStatus' => $status === 'resolved' ? 'approved' : 'not_reviewed',
+            'rightsStatus' => null, 'publicationStatus' => 'draft', 'runtimeVerificationStatus' => $status === 'resolved' ? 'verified' : ($status === 'rejected' ? 'rejected' : 'unverified'),
+            'blockers' => [], 'createdAt' => null, 'updatedAt' => null, 'revision' => 1, 'readOnly' => true, 'sourceStore' => 'academy',
+        ];
+    }
+    return $out;
+}
+
+/** All relationships, universal and legacy. */
+function relationshipAll(PDO $db): array
+{
+    relationshipTables($db);
+    $out = [];
+    foreach ($db->query('SELECT * FROM relationship_records ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) $out[] = relationshipFromRow($row);
+    foreach (relationshipLegacyHadith($db) as $row) $out[] = $row;
+    foreach (relationshipLegacyAcademy($db) as $row) $out[] = $row;
+    return $out;
+}
+
+/** Relationship records matching filters, paginated. */
+function relationshipList(PDO $db, array $filters, int $limit = 20, int $offset = 0): array
+{
+    $limit = max(1, min(RELATIONSHIP_LIST_MAX, $limit));
+    $offset = max(0, $offset);
+    $all = array_values(array_filter(relationshipAll($db), static function (array $row) use ($filters): bool {
+        foreach (['sourceType' => 'sourceType', 'sourceId' => 'sourceId', 'targetType' => 'targetType', 'targetId' => 'targetId',
+            'relationType' => 'relationType', 'publicationStatus' => 'publicationStatus', 'origin' => 'origin'] as $filter => $field) {
+            if (isset($filters[$filter]) && $filters[$filter] !== '' && $row[$field] !== $filters[$filter]) return false;
+        }
+        if (isset($filters['contentType']) && $filters['contentType'] !== ''
+            && $row['sourceType'] !== $filters['contentType'] && $row['targetType'] !== $filters['contentType']) return false;
+        if (isset($filters['contentId']) && $filters['contentId'] !== ''
+            && $row['sourceId'] !== $filters['contentId'] && $row['targetId'] !== $filters['contentId']) return false;
+        if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
+            $needle = catalogFold((string) $filters['query']);
+            $haystack = catalogFold(implode(' ', [$row['id'], $row['sourceId'], $row['targetId'], $row['description']['ar'], $row['description']['en'],
+                implode(' ', $row['topics']), $row['relationType']]));
+            if (!str_contains($haystack, $needle)) return false;
+        }
+        return true;
+    }));
+    usort($all, static fn (array $a, array $b): int => strcmp($a['id'], $b['id']));
+    return ['items' => array_slice($all, $offset, $limit), 'total' => count($all), 'nextCursor' => $offset + $limit < count($all) ? (string) ($offset + $limit) : null];
+}
+
+function relationshipForContent(PDO $db, string $type, string $id, ?string $status = null): array
+{
+    $outgoing = [];
+    $incoming = [];
+    foreach (relationshipAll($db) as $row) {
+        if ($status !== null && $row['publicationStatus'] !== $status) continue;
+        if ($row['sourceType'] === $type && $row['sourceId'] === $id) $outgoing[] = $row;
+        if ($row['targetType'] === $type && $row['targetId'] === $id) $incoming[] = $row;
+    }
+    return ['outgoing' => $outgoing, 'incoming' => $incoming];
+}
+
+function relationshipBetween(PDO $db, string $aType, string $aId, string $bType, string $bId): array
+{
+    return array_values(array_filter(relationshipAll($db), static function (array $row) use ($aType, $aId, $bType, $bId): bool {
+        $forward = $row['sourceType'] === $aType && $row['sourceId'] === $aId && $row['targetType'] === $bType && $row['targetId'] === $bId;
+        $backward = $row['sourceType'] === $bType && $row['sourceId'] === $bId && $row['targetType'] === $aType && $row['targetId'] === $aId;
+        return $forward || $backward;
+    }));
+}
+
+/** A bounded breadth-first slice of the graph; never the whole network. */
+function relationshipGraph(PDO $db, string $type, string $id, int $depth = 1, int $maxNodes = 50, int $maxEdges = 100): array
+{
+    $depth = max(0, min(4, $depth));
+    $maxNodes = max(1, min(200, $maxNodes));
+    $maxEdges = max(1, min(400, $maxEdges));
+    $edges = relationshipAll($db);
+    $nodes = [['type' => $type, 'id' => $id, 'depth' => 0]];
+    $seen = [$type . ':' . $id => true];
+    $frontier = [['type' => $type, 'id' => $id]];
+    $used = [];
+    $truncated = false;
+    for ($level = 1; $level <= $depth && $frontier !== []; $level++) {
+        $next = [];
+        foreach ($frontier as $node) {
+            foreach ($edges as $index => $edge) {
+                $other = null;
+                if ($edge['sourceType'] === $node['type'] && $edge['sourceId'] === $node['id']) $other = ['type' => $edge['targetType'], 'id' => $edge['targetId']];
+                elseif ($edge['targetType'] === $node['type'] && $edge['targetId'] === $node['id']) $other = ['type' => $edge['sourceType'], 'id' => $edge['sourceId']];
+                if ($other === null) continue;
+                $key = $other['type'] . ':' . $other['id'];
+                if (!isset($seen[$key])) {
+                    if (count($nodes) >= $maxNodes) { $truncated = true; continue 2; }
+                    $seen[$key] = true;
+                    $nodes[] = $other + ['depth' => $level];
+                    $next[] = $other;
+                }
+                if (!isset($used[$index])) {
+                    if (count($used) >= $maxEdges) { $truncated = true; break 2; }
+                    $used[$index] = true;
+                }
+            }
+        }
+        $frontier = $next;
+    }
+    return ['nodes' => $nodes, 'edges' => array_map(static fn (int $i): array => $edges[$i], array_keys($used)),
+        'depth' => $depth, 'limits' => ['maxNodes' => $maxNodes, 'maxEdges' => $maxEdges], 'truncated' => $truncated];
+}
+
+/** A shortest path within node/depth/length limits. */
+function relationshipFindPath(PDO $db, string $fromType, string $fromId, string $toType, string $toId, int $maxDepth = 4, int $maxNodes = 200): array
+{
+    $maxDepth = max(1, min(6, $maxDepth));
+    $maxNodes = max(2, min(500, $maxNodes));
+    $edges = relationshipAll($db);
+    $goal = $toType . ':' . $toId;
+    $start = $fromType . ':' . $fromId;
+    $queue = [[$start, []]];
+    $seen = [$start => true];
+    while ($queue !== [] && count($seen) <= $maxNodes) {
+        [$key, $path] = array_shift($queue);
+        if ($key === $goal) return ['found' => true, 'path' => $path, 'length' => count($path)];
+        if (count($path) >= $maxDepth) continue;
+        [$type, $id] = explode(':', $key, 2);
+        foreach ($edges as $edge) {
+            $other = null;
+            if ($edge['sourceType'] === $type && $edge['sourceId'] === $id) $other = $edge['targetType'] . ':' . $edge['targetId'];
+            elseif ($edge['targetType'] === $type && $edge['targetId'] === $id) $other = $edge['sourceType'] . ':' . $edge['sourceId'];
+            if ($other === null || isset($seen[$other])) continue;
+            $seen[$other] = true;
+            $queue[] = [$other, array_merge($path, [['from' => $key, 'relationshipId' => $edge['id'], 'to' => $other]])];
+        }
+    }
+    return ['found' => false, 'path' => [], 'length' => null, 'limits' => ['maxDepth' => $maxDepth, 'maxNodes' => $maxNodes]];
+}
+
+/** Duplicate candidates: same logical pair, another relation type or another origin. */
+function relationshipDuplicates(PDO $db): array
+{
+    $groups = [];
+    foreach (relationshipAll($db) as $row) {
+        $pair = [$row['sourceType'] . ':' . $row['sourceId'], $row['targetType'] . ':' . $row['targetId']];
+        if ($row['direction'] === 'symmetric') sort($pair);
+        $groups[implode('|', $pair)][] = $row;
+    }
+    $out = [];
+    foreach ($groups as $pair => $rows) {
+        $ids = array_column($rows, 'id');
+        $types = array_column($rows, 'relationType');
+        if (count($rows) > 1 && (count(array_unique($types)) > 1 || count(array_unique($ids)) < count($rows))) {
+            $out[] = ['pair' => $pair, 'relationships' => array_map(static fn (array $r): array => ['id' => $r['id'], 'relationType' => $r['relationType'],
+                'origin' => $r['origin'], 'publicationStatus' => $r['publicationStatus']], $rows),
+                'reason' => count(array_unique($ids)) < count($rows) ? 'same id' : 'same pair under different relation types'];
+        }
+    }
+    return $out;
+}
+
+function relationshipBroken(PDO $db): array
+{
+    $out = [];
+    foreach (relationshipAll($db) as $row) {
+        $source = catalogResolveOne($db, $row['sourceId'], $row['sourceType']);
+        $target = catalogResolveOne($db, $row['targetId'], $row['targetType']);
+        $problems = [];
+        if (!$source['success']) $problems[] = 'source: ' . $source['code'];
+        if (!$target['success']) $problems[] = 'target: ' . $target['code'];
+        if ($source['success'] && $source['record']['contentRevision'] !== null && $row['sourceRevision'] !== null && $source['record']['contentRevision'] !== $row['sourceRevision']) $problems[] = 'source revision changed';
+        if ($target['success'] && $target['record']['contentRevision'] !== null && $row['targetRevision'] !== null && $target['record']['contentRevision'] !== $row['targetRevision']) $problems[] = 'target revision changed';
+        if ($problems !== []) $out[] = ['id' => $row['id'], 'problems' => $problems, 'origin' => $row['origin']];
+    }
+    return $out;
+}
+
+function relationshipStale(PDO $db): array
+{
+    return array_values(array_filter(relationshipBroken($db), static fn (array $row): bool => (bool) array_filter($row['problems'], static fn (string $p): bool => str_contains($p, 'revision'))));
+}
+
+function relationshipConflicts(PDO $db): array
+{
+    $out = [];
+    foreach (relationshipAll($db) as $row) {
+        $definition = relationshipType($row['relationType']);
+        $problems = [];
+        if ($definition === null) $problems[] = 'unknown relation type';
+        elseif (!relationshipTypeAllows($row['relationType'], $row['sourceType'], $row['targetType'])) $problems[] = 'type does not allow this pair';
+        if ($row['publicationStatus'] === 'published' && ($row['runtimeVerificationStatus'] === 'unresolved' || $row['blockers'] !== [])) $problems[] = 'published with unresolved blockers';
+        if ($row['relationType'] === 'thematic' && ($row['confidenceLevel'] === 'verified' && $row['evidence'] !== [] && $row['publicationStatus'] === 'published')) $problems[] = 'thematic published as if it were direct evidence; review the type';
+        if ($problems !== []) $out[] = ['id' => $row['id'], 'problems' => $problems];
+    }
+    return $out;
+}
+
+/** Confirmation token: bound to key, operation, payload hash and scope; expires. */
+function relationshipToken(PDO $db, int $keyId, string $scope, string $operation, string $payloadHash): string
+{
+    relationshipTables($db);
+    $expires = time() + RELATIONSHIP_TOKEN_TTL;
+    $raw = 'rt2.' . $expires . '.' . bin2hex(random_bytes(16));
+    $db->prepare('INSERT INTO relationship_confirmations (token_hash, key_id, scope, operation, payload_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([hash('sha256', $raw), $keyId, $scope, $operation, $payloadHash, $expires, time()]);
+    return $raw;
+}
+
+/** @return array{ok: bool, code: string, message: string, replayed: bool, result: ?array} */
+function relationshipTokenCheck(PDO $db, string $token, int $keyId, string $scope, string $operation, string $payloadHash): array
+{
+    relationshipTables($db);
+    if (!is_string($token) || preg_match('/^rt2\.\d{9,12}\.[a-f0-9]{32}$/D', $token) !== 1) {
+        return ['ok' => false, 'code' => 'TOKEN_INVALID', 'message' => 'Confirmation token is missing or malformed', 'replayed' => false, 'result' => null];
+    }
+    $row = $db->prepare('SELECT * FROM relationship_confirmations WHERE token_hash = ?');
+    $row->execute([hash('sha256', $token)]);
+    $confirmation = $row->fetch(PDO::FETCH_ASSOC);
+    if ($confirmation === false) return ['ok' => false, 'code' => 'TOKEN_INVALID', 'message' => 'Confirmation token was not issued here', 'replayed' => false, 'result' => null];
+    if ((int) $confirmation['key_id'] !== $keyId || $confirmation['scope'] !== $scope || $confirmation['operation'] !== $operation) {
+        return ['ok' => false, 'code' => 'TOKEN_MISMATCH', 'message' => 'This token was issued for another key, scope or operation', 'replayed' => false, 'result' => null];
+    }
+    if (!hash_equals((string) $confirmation['payload_hash'], $payloadHash)) {
+        return ['ok' => false, 'code' => 'TOKEN_PAYLOAD_MISMATCH', 'message' => 'The confirmed payload is not the previewed payload', 'replayed' => false, 'result' => null];
+    }
+    if ((int) $confirmation['expires_at'] < time()) return ['ok' => false, 'code' => 'TOKEN_EXPIRED', 'message' => 'The preview expired; preview again', 'replayed' => false, 'result' => null];
+    if ($confirmation['used_at'] !== null) {
+        return ['ok' => true, 'code' => 'TOKEN_REPLAY', 'message' => 'This payload was already committed', 'replayed' => true,
+            'result' => json_decode((string) ($confirmation['result'] ?? 'null'), true) ?: null];
+    }
+    return ['ok' => true, 'code' => 'TOKEN_OK', 'message' => '', 'replayed' => false, 'result' => null];
+}
+
+function relationshipTokenUse(PDO $db, string $token, array $result): void
+{
+    $db->prepare('UPDATE relationship_confirmations SET used_at = ?, result = ? WHERE token_hash = ?')
+        ->execute([time(), catalogJson($result), hash('sha256', $token)]);
+}
+
+/** Parse a `{schemaVersion:2, relationships:[...]}` payload. */
+function relationshipPayloadRecords(array $payload): array
+{
+    if (array_diff(array_keys($payload), ['schemaVersion', 'relationships', 'operation']) !== [] || (int) ($payload['schemaVersion'] ?? 0) !== RELATIONSHIP_SCHEMA_VERSION
+        || !is_array($payload['relationships'] ?? null) || !array_is_list($payload['relationships'])
+        || count($payload['relationships']) < 1 || count($payload['relationships']) > RELATIONSHIP_MAX_BATCH) {
+        throw new InvalidArgumentException('Invalid payload: schemaVersion 2 and 1-' . RELATIONSHIP_MAX_BATCH . ' relationships');
+    }
+    return $payload['relationships'];
+}
+
+/**
+ * Validate a whole batch and classify every record. Saves nothing.
+ *
+ * @return array{valid: bool, results: list<array>, counts: array<string, int>}
+ */
+function relationshipValidateBatch(PDO $db, array $payload, string $operation = 'create'): array
+{
+    $records = relationshipPayloadRecords($payload);
+    relationshipTables($db);
+    $seen = [];
+    $results = [];
+    $counts = ['valid' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'duplicates' => 0, 'invalid' => 0,
+        'unresolved' => 0, 'conflicts' => 0, 'blockedForPublication' => 0, 'warnings' => 0];
+    // Load the graph once for the whole batch; asking per record made large previews quadratic.
+    $existingAll = relationshipAll($db);
+    $byId = [];
+    $legacy = [];
+    $pairIndex = [];
+    foreach ($existingAll as $other) {
+        $byId[$other['id']] = $other;
+        if ($other['readOnly']) $legacy[] = $other;
+        $pair = $other['sourceType'] . ':' . $other['sourceId'] . '|' . $other['targetType'] . ':' . $other['targetId'] . '|' . $other['relationType'];
+        $pairIndex[$pair][] = $other;
+    }
+    foreach ($records as $index => $record) {
+        if (!is_array($record) || array_is_list($record)) {
+            $results[] = ['index' => $index, 'id' => null, 'outcome' => 'invalid', 'errors' => [['code' => 'INVALID_RECORD', 'message' => 'object required']],
+                'warnings' => [], 'blockers' => []];
+            $counts['invalid']++;
+            continue;
+        }
+        $isUpdate = ($record['operation'] ?? $operation) === 'update';
+        $check = relationshipCheck($db, $record, $isUpdate);
+        $normalized = $check['record'];
+        $id = is_string($record['id'] ?? null) ? $record['id'] : relationshipExpectedId($normalized);
+        $outcome = 'created';
+        $duplicates = [];
+        $existing = null;
+        if ($check['errors'] !== []) {
+            $outcome = 'invalid';
+            $counts['invalid']++;
+            foreach ($check['errors'] as $error) if (in_array($error['code'], ['UNRESOLVED_SOURCE', 'UNRESOLVED_TARGET'], true)) $counts['unresolved']++;
+            if (array_filter($check['errors'], static fn (array $e): bool => $e['code'] === 'REVISION_MISMATCH')) $counts['conflicts']++;
+        } else {
+            if ($id !== null && isset($seen[$id])) {
+                $check['errors'][] = ['code' => 'DUPLICATE_IN_BATCH', 'message' => 'same relationship as item ' . $seen[$id]];
+                $outcome = 'duplicates';
+                $counts['duplicates']++;
+            }
+            if ($id !== null) $seen[$id] ??= $index;
+            if ($outcome !== 'duplicates') $existing = $id !== null ? ($byId[$id] ?? null) : null;
+            // The legacy stores keep their own ids; the same link must be recognised by its pair, not only by the new id.
+            if ($outcome !== 'duplicates') {
+                foreach ($legacy as $other) {
+                    if ($other['relationType'] !== $normalized['relationType']) continue;
+                    $samePair = $other['sourceType'] === $normalized['sourceType'] && $other['sourceId'] === $normalized['sourceId']
+                        && $other['targetType'] === $normalized['targetType'] && $other['targetId'] === $normalized['targetId'];
+                    $reverse = $other['direction'] === 'symmetric' && $other['sourceType'] === $normalized['targetType']
+                        && $other['sourceId'] === $normalized['targetId'] && $other['targetType'] === $normalized['sourceType'] && $other['targetId'] === $normalized['sourceId'];
+                    if ($samePair || $reverse) {
+                        $check['errors'][] = ['code' => 'DUPLICATE_LEGACY', 'message' => 'the same link already exists as ' . $other['sourceStore'] . ' relationship ' . $other['id']];
+                        $outcome = 'duplicates';
+                        $counts['duplicates']++;
+                        break;
+                    }
+                }
+            }
+            if ($outcome !== 'duplicates' && $isUpdate && $existing === null) {
+                $check['errors'][] = ['code' => 'NOT_FOUND', 'message' => 'there is no relationship with this id to update'];
+                $outcome = 'invalid';
+                $counts['invalid']++;
+            }
+            if ($outcome !== 'duplicates' && $existing !== null) {
+                if ($existing['readOnly']) {
+                    $check['errors'][] = ['code' => 'DUPLICATE_LEGACY', 'message' => 'the same link already exists as ' . $existing['sourceStore'] . ' relationship ' . $existing['id']];
+                    $outcome = 'duplicates';
+                    $counts['duplicates']++;
+                } elseif ($existing['publicationStatus'] === 'published') {
+                    $check['errors'][] = ['code' => 'PUBLISHED_IMMUTABLE', 'message' => 'published relationships are not changed by MCP; a person creates a revision in the dashboard'];
+                    $outcome = 'conflicts';
+                    $counts['conflicts']++;
+                } else {
+                    $same = relationshipComparable($normalized) === relationshipComparable($existing);
+                    if ($same) {
+                        $outcome = 'unchanged';
+                        $counts['unchanged']++;
+                    } elseif (!is_int($record['expectedRevision'] ?? null)) {
+                        $check['errors'][] = ['code' => 'MISSING_REVISION', 'message' => 'expectedRevision is required to change this relationship'];
+                        $outcome = 'invalid';
+                        $counts['invalid']++;
+                    } elseif ((int) $record['expectedRevision'] !== $existing['revision']) {
+                        $check['errors'][] = ['code' => 'REVISION_MISMATCH', 'message' => 'the relationship is at revision ' . $existing['revision'] . ', not ' . (int) $record['expectedRevision']];
+                        $outcome = 'conflicts';
+                        $counts['conflicts']++;
+                    } else {
+                        $outcome = 'updated';
+                        $counts['updated']++;
+                    }
+                }
+            } elseif ($outcome === 'created') {
+                $counts['created']++;
+            }
+            // The same pair under another type is legitimate, but it is reported so nobody saves a twin by accident.
+            foreach ($existingAll as $other) {
+                if ($other['id'] === $id || $other['relationType'] === $normalized['relationType']) continue;
+                $samePair = $other['sourceType'] === $normalized['sourceType'] && $other['sourceId'] === $normalized['sourceId']
+                    && $other['targetType'] === $normalized['targetType'] && $other['targetId'] === $normalized['targetId'];
+                $reverse = $other['sourceType'] === $normalized['targetType'] && $other['sourceId'] === $normalized['targetId']
+                    && $other['targetType'] === $normalized['sourceType'] && $other['targetId'] === $normalized['sourceId'];
+                if ($samePair || ($reverse && $other['direction'] === 'symmetric')) $duplicates[] = $other['id'];
+            }
+            if ($duplicates !== []) $check['warnings'][] = 'the same pair is already linked by ' . implode(', ', array_slice($duplicates, 0, 5));
+            if ($check['blockers'] !== []) $counts['blockedForPublication']++;
+            if ($check['warnings'] !== []) $counts['warnings']++;
+        }
+        if ($check['errors'] === []) $counts['valid']++;
+        $results[] = ['index' => $index, 'id' => $id, 'outcome' => $outcome, 'errors' => $check['errors'],
+            'warnings' => $check['warnings'], 'blockers' => $check['blockers'], 'record' => $normalized,
+            'currentRevision' => $existing['revision'] ?? null];
+    }
+    $valid = array_filter($results, static fn (array $r): bool => $r['errors'] !== []) === [];
+    return ['valid' => $valid && $counts['invalid'] === 0 && $counts['conflicts'] === 0, 'results' => $results, 'counts' => $counts,
+        'operation' => $operation, 'note' => 'Publication blockers are not save errors: a draft may exist before its target is published. Saving a draft is not a scholarly approval.'];
+}
+
+function relationshipComparable(array $record): array
+{
+    return array_intersect_key($record, array_flip(['sourceType', 'sourceId', 'sourceRevision', 'targetType', 'targetId', 'targetRevision',
+        'relationType', 'direction', 'description', 'evidence', 'references', 'topics', 'confidenceLevel', 'priority', 'displayMode', 'displayOrder']));
+}
+
+function relationshipStore(PDO $db, array $record, string $actor, bool $isUpdate, ?string $importId = null): array
+{
+    $id = $record['id'] ?? relationshipExpectedId($record);
+    $now = time();
+    $existing = relationshipRow($db, (string) $id);
+    $revision = $existing === null ? 1 : $existing['revision'] + 1;
+    if ($existing === null) {
+        $db->prepare('INSERT INTO relationship_records (id, schema_version, source_type, source_id, source_revision, target_type, target_id, target_revision,
+            relation_type, direction, description_ar, description_en, evidence, references_json, topics, origin, confidence_level, priority,
+            display_mode, display_order, editorial_status, scientific_review_status, rights_status, publication_status,
+            runtime_verification_status, blockers, import_id, created_at, updated_at, revision, created_by, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$id, RELATIONSHIP_SCHEMA_VERSION, $record['sourceType'], $record['sourceId'], $record['sourceRevision'],
+                $record['targetType'], $record['targetId'], $record['targetRevision'], $record['relationType'], $record['direction'],
+                $record['description']['ar'], $record['description']['en'], catalogJson($record['evidence']), catalogJson($record['references']),
+                catalogJson($record['topics']), $record['origin'] ?? 'mcp', $record['confidenceLevel'], $record['priority'],
+                $record['displayMode'], $record['displayOrder'], 'draft', 'not_reviewed', null, 'draft', 'unverified', '[]',
+                $importId, $now, $now, 1, $actor, $actor]);
+        $revision = 1;
+    } else {
+        $db->prepare('UPDATE relationship_records SET source_revision = ?, target_revision = ?, description_ar = ?, description_en = ?,
+            evidence = ?, references_json = ?, topics = ?, confidence_level = ?, priority = ?, display_mode = ?, display_order = ?,
+            updated_at = ?, revision = ?, updated_by = ? WHERE id = ?')
+            ->execute([$record['sourceRevision'], $record['targetRevision'], $record['description']['ar'], $record['description']['en'],
+                catalogJson($record['evidence']), catalogJson($record['references']), catalogJson($record['topics']), $record['confidenceLevel'],
+                $record['priority'], $record['displayMode'], $record['displayOrder'], $now, $revision, $actor, $id]);
+    }
+    $saved = relationshipRow($db, (string) $id);
+    $db->prepare('INSERT INTO relationship_revisions (relationship_id, revision, body, actor, at, reason) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$id, $revision, catalogJson($saved), $actor, $now, $isUpdate ? 'draft update' : 'draft create']);
+    return $saved;
+}
+
+/**
+ * Preview or commit. Nothing is written without a valid preview token.
+ *
+ * @param array{actor: string, keyId: int, scope: string, ownerConfirmed: bool, importId?: ?string} $context
+ */
+function relationshipRun(PDO $db, array $payload, string $operation, array $context, ?string $confirmation = null): array
+{
+    relationshipTables($db);
+    $hash = catalogPayloadHash($payload);
+    $validation = relationshipValidateBatch($db, $payload, $operation);
+    if ($confirmation === null) {
+        $token = relationshipToken($db, $context['keyId'], $context['scope'], $operation, $hash);
+        return ['success' => true, 'operation' => $operation, 'schemaVersion' => RELATIONSHIP_SCHEMA_VERSION, 'saved' => false,
+            'published' => false, 'confirmationRequired' => true, 'confirmation' => $token, 'expiresInSeconds' => RELATIONSHIP_TOKEN_TTL,
+            'valid' => $validation['valid'], 'counts' => $validation['counts'], 'results' => $validation['results'],
+            'warnings' => $validation['valid'] ? [] : ['Some records are invalid; fix them and preview again.'],
+            'note' => 'Nothing was saved. Show the owner this preview, then commit with the token and ownerConfirmed=true.'];
+    }
+    if (($context['ownerConfirmed'] ?? false) !== true) {
+        throw new InvalidArgumentException('Explicit owner confirmation is required before saving drafts');
+    }
+    $token = relationshipTokenCheck($db, $confirmation, (int) $context['keyId'], (string) $context['scope'], $operation, $hash);
+    if (!$token['ok']) throw new InvalidArgumentException($token['code'] . ': ' . $token['message']);
+    if ($token['replayed']) {
+        return ($token['result'] ?? []) + ['replayed' => true, 'success' => true];
+    }
+    if (!$validation['valid']) {
+        throw new InvalidArgumentException('The batch is not valid; nothing was saved. Preview again after fixing the errors.');
+    }
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $created = 0;
+        $updated = 0;
+        $unchanged = 0;
+        $duplicates = 0;
+        $saved = [];
+        foreach ($validation['results'] as $result) {
+            if (in_array($result['outcome'], ['invalid', 'conflicts'], true)) {
+                throw new InvalidArgumentException('Item ' . $result['index'] . ' is ' . $result['outcome'] . '; nothing was saved.');
+            }
+            if ($result['outcome'] === 'duplicates') { $duplicates++; continue; }
+            if ($result['outcome'] === 'unchanged') { $unchanged++; continue; }
+            $saved[] = relationshipStore($db, $result['record'], $context['actor'], $result['outcome'] === 'updated', $context['importId'] ?? null);
+            if ($result['outcome'] === 'updated') $updated++; else $created++;
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        catalogRollback($db);
+        throw $error;
+    }
+    if (function_exists('audit')) audit($db, (string) $context['actor'], 'relationship_draft_save', 'relationships',
+        $operation . ': ' . $created . ' created, ' . $updated . ' updated');
+    $out = ['success' => true, 'operation' => $operation, 'schemaVersion' => RELATIONSHIP_SCHEMA_VERSION, 'saved' => true,
+        'published' => false, 'created' => $created, 'updated' => $updated, 'unchanged' => $unchanged, 'duplicates' => $duplicates,
+        'confirmationUsed' => true, 'relationships' => $saved,
+        'note' => 'Saved as drafts. Publication is a separate human action in the dashboard.'];
+    relationshipTokenUse($db, $confirmation, $out);
+    return $out;
+}
+
+/** Archive drafts only; published relationships need the human publication workflow. */
+function relationshipArchive(PDO $db, array $payload, string $operation, array $context, ?string $confirmation = null): array
+{
+    relationshipTables($db);
+    $items = $payload['relationships'] ?? null;
+    if (!is_array($items) || !array_is_list($items) || $items === [] || count($items) > RELATIONSHIP_MAX_BATCH) {
+        throw new InvalidArgumentException('relationships: 1-' . RELATIONSHIP_MAX_BATCH . ' items');
+    }
+    $hash = catalogPayloadHash($payload);
+    $results = [];
+    foreach ($items as $index => $item) {
+        $id = is_array($item) && is_string($item['id'] ?? null) ? $item['id'] : null;
+        $current = $id !== null ? relationshipRow($db, $id) : null;
+        if ($current === null) { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'invalid', 'errors' => [['code' => 'NOT_FOUND', 'message' => 'relationship not found']]]; continue; }
+        if ($current['readOnly']) { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => 'LEGACY_READ_ONLY', 'message' => 'legacy relationships are archived in their own store']]]; continue; }
+        if ($current['publicationStatus'] === 'published') { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => 'PUBLISHED_IMMUTABLE', 'message' => 'withdrawing a published relationship is a human step']]]; continue; }
+        if (!is_int($item['expectedRevision'] ?? null) || (int) $item['expectedRevision'] !== $current['revision']) {
+            $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => 'REVISION_MISMATCH', 'message' => 'expectedRevision must match revision ' . $current['revision']]]]; continue;
+        }
+        $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'archived', 'errors' => [], 'currentRevision' => $current['revision']];
+    }
+    $valid = array_filter($results, static fn (array $r): bool => $r['errors'] !== []) === [];
+    if ($confirmation === null) {
+        return ['success' => true, 'operation' => $operation, 'saved' => false, 'valid' => $valid, 'results' => $results,
+            'confirmation' => relationshipToken($db, (int) $context['keyId'], (string) $context['scope'], $operation, $hash),
+            'expiresInSeconds' => RELATIONSHIP_TOKEN_TTL, 'note' => 'Nothing was archived.'];
+    }
+    if (($context['ownerConfirmed'] ?? false) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+    $token = relationshipTokenCheck($db, $confirmation, (int) $context['keyId'], (string) $context['scope'], $operation, $hash);
+    if (!$token['ok']) throw new InvalidArgumentException($token['code'] . ': ' . $token['message']);
+    if ($token['replayed']) return ($token['result'] ?? []) + ['replayed' => true];
+    if (!$valid) throw new InvalidArgumentException('The batch is not valid; nothing was archived.');
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        foreach ($results as $result) {
+            $row = relationshipRow($db, (string) $result['id']);
+            $db->prepare("UPDATE relationship_records SET publication_status = 'archived', editorial_status = 'archived', revision = revision + 1, updated_at = ?, updated_by = ? WHERE id = ?")
+                ->execute([time(), $context['actor'], $result['id']]);
+            $db->prepare('INSERT INTO relationship_revisions (relationship_id, revision, body, actor, at, reason) VALUES (?, ?, ?, ?, ?, ?)')
+                ->execute([$result['id'], $row['revision'] + 1, catalogJson(['publicationStatus' => 'archived'] + $row), $context['actor'], time(), 'archive draft']);
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        catalogRollback($db);
+        throw $error;
+    }
+    $out = ['success' => true, 'operation' => $operation, 'saved' => true, 'published' => false, 'archived' => count($results), 'results' => $results];
+    relationshipTokenUse($db, $confirmation, $out);
+    return $out;
+}
+
+/** A record is public only when it is published AND both ends are published. */
+function relationshipPublic(PDO $db, string $type, string $id): array
+{
+    $out = [];
+    foreach (relationshipForContent($db, $type, $id, 'published') as $side => $rows) {
+        foreach ($rows as $row) {
+            $otherType = $side === 'outgoing' ? $row['targetType'] : $row['sourceType'];
+            $otherId = $side === 'outgoing' ? $row['targetId'] : $row['sourceId'];
+            $other = catalogResolveOne($db, $otherId, $otherType, null, true);
+            if ($other['success']) $out[] = $row + ['neighbor' => ['type' => $otherType, 'id' => $otherId, 'record' => $other['record']]];
+        }
+    }
+    return $out;
+}
