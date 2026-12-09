@@ -4,6 +4,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../application/tafsir_providers.dart';
 import '../domain/tafsir_models.dart';
+import '../domain/tafsir_text.dart';
 import 'tafsir_manager.dart';
 import 'tafsir_search.dart';
 import 'tafsir_view.dart';
@@ -23,6 +25,7 @@ class TafsirReader extends ConsumerStatefulWidget {
     required this.language,
     this.onAyahChanged,
     this.showManage = true,
+    this.onEntryChanged,
   });
 
   final int surah;
@@ -32,6 +35,9 @@ class TafsirReader extends ConsumerStatefulWidget {
   /// Lets the host screen follow a previous/next verse move.
   final ValueChanged<int>? onAyahChanged;
   final bool showManage;
+
+  /// The passage currently shown, so the host can share it with its source.
+  final ValueChanged<TafsirEntry?>? onEntryChanged;
 
   @override
   ConsumerState<TafsirReader> createState() => _TafsirReaderState();
@@ -56,6 +62,20 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
     if (ayah < 1) return;
     setState(() => _ayah = ayah);
     widget.onAyahChanged?.call(ayah);
+  }
+
+  Future<void> _copyPassage(TafsirBook book, int ayah) async {
+    final entry = await ref.read(
+      tafsirEntryProvider((book: book.id, ayah: '${widget.surah}:$ayah'))
+          .future,
+    );
+    if (entry == null) return;
+    final text = tafsirPlainText(entry.text);
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.readerCopied)));
   }
 
   @override
@@ -127,6 +147,11 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
               const SizedBox(width: 8),
               const TafsirTextSizeButtons(),
               IconButton(
+                tooltip: l10n.readerCopy,
+                onPressed: () => _copyPassage(book, _current),
+                icon: const Icon(Icons.copy_outlined),
+              ),
+              IconButton(
                 tooltip: l10n.tafsirSearch,
                 onPressed: () => showTafsirSearch(
                   context,
@@ -184,6 +209,7 @@ class _TafsirReaderState extends ConsumerState<TafsirReader> {
                 ayah: _current,
                 language: book.language,
                 scale: scale,
+                onEntry: widget.onEntryChanged,
               ),
               if (compareBook != null) ...[
                 const Divider(height: AppSpacing.xl),
@@ -272,6 +298,7 @@ class _Passage extends ConsumerWidget {
     required this.ayah,
     required this.language,
     required this.scale,
+    this.onEntry,
   });
 
   final TafsirBook book;
@@ -279,6 +306,7 @@ class _Passage extends ConsumerWidget {
   final int ayah;
   final String language;
   final double scale;
+  final ValueChanged<TafsirEntry?>? onEntry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -319,6 +347,11 @@ class _Passage extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Text(l10n.readerTafsirUnavailable),
           );
+        }
+        if (onEntry != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) onEntry!(value);
+          });
         }
         final covers = value.ayahs.length > 1;
         return Padding(

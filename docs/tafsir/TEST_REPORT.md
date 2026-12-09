@@ -52,8 +52,15 @@ php hosting/tests/release_required_test.php
   plain text.
 - The other five suites pass unchanged (admin boot, catalog admin, catalog
   security, public web core, release required).
-- `agent_limits_test.php` fails on this Windows machine both on this branch and
-  on a clean `origin/main` worktree (see §5); it is not related to this change.
+- **Whole CI PHP list** (the 94 `php`/`node` commands in `mobile-ci.yml`): 83
+  pass, 11 fail. All 11 fail identically on a clean `origin/main` worktree with
+  the same PHP on Windows (§5): `web_app_htaccess_test`,
+  `academy_feed_test`, `academy_media_test`, `academy_backup_test` (0600 mode),
+  `academy_drive_test`, `academy_drive_import_test`, `hadith_package_test`,
+  `agent_limits_test`, `cloud_migration_test`, `hadith_review_scale_test`,
+  `fiqh_stage_test`. They depend on symlinks, POSIX permissions, `/tmp`-style
+  paths or process isolation that Windows does not provide; CI runs them on
+  Linux.
 - Not exercised automatically: the multipart upload path itself
   (`$_FILES` → `move_uploaded_file`), because it needs a real HTTP POST; the
   functions it calls are covered, and the path is listed for manual QA.
@@ -113,7 +120,7 @@ npx deno@2.9.6 fmt --check supabase/functions/quran
 | Test | This branch | Clean `origin/main` worktree |
 |---|---|---|
 | `academy_user_store_test.dart` (8) | fails in `tearDown` (Windows file lock) | fails identically |
-| `agent_limits_test.php` | fails | fails |
+| The 11 PHP files listed in §2 | fail (symlinks, 0600, paths) | fail identically |
 
 The baseline worktree was created with
 `git worktree add … origin/main` and run with the same Flutter/Dart/SQLite

@@ -3,10 +3,12 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../downloads/data/download_usage.dart';
 import '../application/tafsir_providers.dart';
@@ -28,11 +30,15 @@ class TafsirManagerScreen extends ConsumerWidget {
     final installedById = {for (final entry in installed) entry.id: entry};
     final downloads = ref.watch(tafsirDownloadsProvider);
     final wifiOnly = ref.watch(tafsirWifiOnlyProvider);
+    final lastRead = ref.watch(tafsirLastReadProvider);
     final books = manifest?.ordered ?? const <TafsirBook>[];
     final listed = {for (final book in books) book.id};
     final orphaned = installed
         .where((entry) => !listed.contains(entry.id))
         .toList();
+    final lastAyah = lastRead == null
+        ? null
+        : TafsirAyah.tryParse(lastRead.ayah);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.tafsirManagerTitle)),
@@ -43,6 +49,19 @@ class TafsirManagerScreen extends ConsumerWidget {
             l10n.tafsirManagerIntro,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          if (lastRead != null && lastAyah != null)
+            Card(
+              key: const Key('tafsir-continue'),
+              child: ListTile(
+                leading: const Icon(Icons.bookmark_added_outlined),
+                title: Text(l10n.tafsirContinue),
+                subtitle: Text('${lastRead.book} · ${lastRead.ayah}'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  context.go(AppRoutes.verse(lastAyah.surah, lastAyah.ayah));
+                },
+              ),
+            ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.tafsirWifiOnly),

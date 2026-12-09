@@ -19,6 +19,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../tafsir/domain/tafsir_models.dart';
+import '../../tafsir/domain/tafsir_text.dart';
 import '../../tafsir/presentation/tafsir_reader.dart';
 import '../../worship/data/daily_reading_plan.dart';
 import '../application/reading_preferences.dart';
@@ -929,6 +931,7 @@ class _TafsirSheet extends ConsumerStatefulWidget {
 class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
   late int _ayah = widget.verse.ayah;
   bool _showMeaning = false;
+  TafsirEntry? _entry;
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.verseText));
@@ -939,11 +942,30 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
   }
 
   Future<void> _share() async {
+    final tafsir = _entry;
+    final passage = tafsir == null
+        ? ''
+        : tafsirPlainText(tafsir.text).replaceAll(RegExp(r'\s+'), ' ').trim();
+    final excerpt = passage.length > 4000
+        ? '${passage.substring(0, 4000)}…'
+        : passage;
+    final source = tafsir == null
+        ? ''
+        : [
+            tafsir.name(Localizations.localeOf(context).languageCode),
+            tafsir.author(Localizations.localeOf(context).languageCode),
+            tafsir.source.isEmpty ? '' : '(${tafsir.source})',
+          ].where((part) => part.isNotEmpty).join(' · ');
     try {
       await const MethodChannel('madar/share').invokeMethod<void>(
         'shareText',
-        '${widget.verseText}\n${widget.surahName} ${widget.verse.surah}:${widget.verse.ayah}\n'
-            '${appLinkFor(AppRoutes.verse(widget.verse.surah, widget.verse.ayah))}',
+        [
+          widget.verseText,
+          '${widget.surahName} ${widget.verse.surah}:${widget.verse.ayah}',
+          if (excerpt.isNotEmpty) excerpt,
+          if (source.isNotEmpty) source,
+          appLinkFor(AppRoutes.verse(widget.verse.surah, widget.verse.ayah)),
+        ].join('\n\n'),
       );
     } on Exception {
       if (mounted) {
@@ -1045,6 +1067,7 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
                     ayah: _ayah,
                     language: widget.language,
                     onAyahChanged: (value) => setState(() => _ayah = value),
+                    onEntryChanged: (entry) => _entry = entry,
                   ),
           ),
           Wrap(
