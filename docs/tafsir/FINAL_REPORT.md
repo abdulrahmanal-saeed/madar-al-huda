@@ -1,6 +1,6 @@
 # Final report — local tafsir engine 1.0.0
 
-Branch: `feature/local-tafsir-engine` (pushed, 6 commits on top of `origin/main`)
+Branch: `feature/local-tafsir-engine` (pushed; commits on top of `origin/main`)
 Pull request: **not opened from this environment** — no `gh` CLI and no GitHub
 token are available. GitHub prints the create URL after the push:
 <https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/new/feature/local-tafsir-engine>
@@ -10,7 +10,7 @@ Suggested title: `Local tafsir engine: QUL pipeline, dashboard, first-party API,
 Note: `origin/main` already contains the first branch commit (`3d57cf9`,
 the Python pipeline and its reports) because a concurrent
 `feat/relationships-bulk-publish` merge (`d43291c`) took it as a base. The
-remaining five commits are only on the branch. Review the whole branch before
+remaining commits are only on the branch. Review the whole branch before
 merging.
 
 ## 1. Files
