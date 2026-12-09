@@ -12,11 +12,11 @@ function cloudAdminOverview(PDO $db): array
     foreach ($jobs as $r) $jobCounts[(string)$r['status']] = (int)$r['c'];
     $man = $db->query("SELECT status, COUNT(*) c, COALESCE(SUM(size_plain),0) bytes FROM cloud_manifests GROUP BY status")->fetchAll(PDO::FETCH_ASSOC) ?: [];
     $manCounts = []; $bytes = 0;
-    foreach ($man as $r) { $manCounts[(string)$r['status']] = (int)$r['c']; $bytes += (int)$r['bytes']; }
+    foreach ($man as $r) { $manCounts[(string)$r['status']] = (int)$r['c']; if ($r['status']==='verified') $bytes += (int)$r['bytes']; }
     $lastOk = $db->query("SELECT * FROM cloud_manifests WHERE status='verified' ORDER BY verified_at DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
     $lastFail = $db->query("SELECT * FROM cloud_jobs WHERE status='failed' ORDER BY updated_at DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC) ?: null;
     $paths = [];
-    foreach (['.madar-admin' => storage(), 'backups' => storage().'/backups', 'academy-backups' => storage().'/academy-backups', 'stories-archive' => storage().'/stories-archive', 'library-media' => realpath(__DIR__.'/../library-media') ?: (dirname(__DIR__).'/library-media'), 'academy-media' => realpath(__DIR__.'/../academy-media') ?: (dirname(__DIR__).'/academy-media')] as $label => $p) {
+    foreach (['.madar-admin' => storage(), 'backups' => storage().'/backups', 'academy-backups' => storage().'/academy-backups', 'stories-archive' => storage().'/stories-archive', 'library-media' => storage().'/library-media', 'academy-media' => storage().'/academy-media'] as $label => $p) {
         $paths[$label] = cloudDirStats($p);
     }
     return [
@@ -112,7 +112,7 @@ function cloudHandleAction(PDO $db, string $action, array $user): array
             cloudAudit($db, $actor, 'cloud_test', 'about ok '.$email);
             return ['ok'=>true,'message'=>'الاتصال ناجح: '.$email];
         case 'cloud_backup_now':
-            $res = cloudBackupDatabase($db, 'manual:'.$actor);
+            $res = cloudWithWorkerLock(fn()=>cloudBackupDatabase($db, 'manual:'.$actor));
             cloudAudit($db, $actor, 'cloud_backup_now', $res['manifest_id']);
             return ['ok'=>true,'message'=>'تم إنشاء لقطة مشفّرة وجدولتها للرفع: '.$res['manifest_id']];
         case 'cloud_run_worker':
@@ -120,7 +120,7 @@ function cloudHandleAction(PDO $db, string $action, array $user): array
             cloudAudit($db, $actor, 'cloud_run_worker', json_encode($done, JSON_UNESCAPED_UNICODE));
             return ['ok'=>true,'message'=>'Worker: '.(empty($done)?'لا توجد مهام جاهزة':json_encode($done, JSON_UNESCAPED_UNICODE))];
         case 'cloud_scan_existing':
-            $count = cloudScanExistingBackups($db, $actor);
+            $count = cloudWithWorkerLock(fn()=>cloudScanExistingBackups($db, $actor));
             return ['ok'=>true,'message'=>'تمت إضافة '.$count.' عنصرًا قديمًا إلى طابور الترحيل (بدون حذف).'];
         case 'cloud_set_wrap':
             $pass = (string)($_POST['recovery_passphrase'] ?? '');
@@ -133,44 +133,52 @@ function cloudHandleAction(PDO $db, string $action, array $user): array
     }
 }
 
-function cloudScanExistingBackups(PDO $db, string $actor): int
+/** Discover stable historical files in bounded atomic batches. */
+function cloudScanExistingBackups(PDO $db, string $actor, int $limit = 50): int
 {
+    $account = cloudRequireReady();
     cloudEnsureTables($db);
-    $roots = [
-        'backup_admin' => storage() . '/backups',
-        'backup_academy' => storage() . '/academy-backups',
-        'archive_story' => storage() . '/stories-archive',
-    ];
+    $limit = max(1,min(100,$limit));
+    $pending = (int)$db->query("SELECT COUNT(*) FROM cloud_jobs WHERE status IN ('queued','retry','running')")->fetchColumn();
+    $limit = min($limit,max(0,100-$pending));
+    if ($limit === 0) return 0;
+    $roots = ['backup_admin'=>'backups','backup_academy'=>'academy-backups','archive_story'=>'stories-archive'];
     $added = 0;
-    foreach ($roots as $kind => $root) {
-        if (!is_dir($root)) continue;
-        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
-        foreach ($it as $f) {
-            if (!$f->isFile()) continue;
-            $path = $f->getPathname();
-            $rel = ltrim(str_replace(storage(), '', $path), DIRECTORY_SEPARATOR);
-            $sha = null; // lazy: compute at upload time to avoid long scan
-            $st = $db->prepare("SELECT id FROM cloud_manifests WHERE source_path=? LIMIT 1");
-            $st->execute([$rel]);
-            if ($st->fetchColumn()) continue;
-            $id = cloudManifestUpsert($db, [
-                'kind' => $kind,
-                'source_path' => $rel,
-                'source_name' => $f->getBasename(),
-                'source_mtime' => (int)$f->getMTime(),
-                'size_plain' => (int)$f->getSize(),
-                'sha256_plain' => '',
-                'status' => 'discovered',
-                'note' => 'legacy-scan',
-                'meta' => ['abs' => $path],
-            ]);
-            cloudEnqueue($db, 'upload_manifest', ['manifest_id' => $id, 'abs_path' => $path]);
-            $added++;
-            if ($added >= 500) return $added; // batch
+    $db->beginTransaction();
+    try {
+        $st = $db->prepare("SELECT id FROM cloud_manifests WHERE source_path=? AND source_mtime=? AND size_plain=? LIMIT 1");
+        foreach ($roots as $kind => $dir) {
+            $root = storage().'/'.$dir;
+            if (!is_dir($root) || is_link($root)) continue;
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if (!$f->isFile() || $f->isLink()) continue;
+                $name = $f->getBasename();
+                if (str_starts_with($name,'.') || preg_match('/(?:\.partial|\.tmp|\.lock|-wal|-shm|-journal)$/i',$name)) continue;
+                $mtime = $f->getMTime();
+                if ($mtime > time()-3600) continue;
+                $path = $f->getPathname();
+                $rel = $dir.'/'.substr($path,strlen($root)+1);
+                try { if (cloudMigrationSource($rel) !== $path) continue; } catch (InvalidArgumentException) { continue; }
+                $size = $f->getSize();
+                $st->execute([$rel,$mtime,$size]);
+                if ($st->fetchColumn()) continue;
+                $id = cloudManifestUpsert($db, [
+                    'kind'=>$kind,'source_path'=>$rel,'source_name'=>$name,'source_mtime'=>$mtime,
+                    'size_plain'=>$size,'sha256_plain'=>'','status'=>'discovered','protected'=>1,'pinned'=>1,
+                    'note'=>'historical-preserve','meta'=>['abs'=>$path,'account_email'=>$account],
+                ]);
+                cloudEnqueue($db,'upload_manifest',['manifest_id'=>$id,'abs_path'=>$path]);
+                if (++$added >= $limit) break 2;
+            }
         }
+        cloudAudit($db,$actor,'cloud_scan_existing','added='.$added);
+        $db->commit();
+        return $added;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) $db->rollBack();
+        throw $e;
     }
-    cloudAudit($db, $actor, 'cloud_scan_existing', 'added='.$added);
-    return $added;
 }
 
 /** Bind a single-use OAuth attempt to the signed-in owner and saved configuration. */

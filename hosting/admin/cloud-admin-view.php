@@ -12,8 +12,7 @@ $fmtBytes = function(int $b): string {
 };
 $e = function($v): string { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
 $quota = max(1, (int)($ov['quota_bytes'] ?? (50*1024*1024*1024)));
-$usedLocal = 0;
-foreach (($ov['paths'] ?? []) as $pp) $usedLocal += (int)($pp['bytes'] ?? 0);
+$usedLocal = (int)($ov['paths']['.madar-admin']['bytes'] ?? 0);
 $pct = min(100, round($usedLocal / $quota * 100, 1));
 $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? 'تحذير' : ($pct >= 70 ? 'انتباه' : 'طبيعي')));
 ?>
@@ -61,10 +60,10 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
   <div style="display:flex;gap:8px;flex-wrap:wrap;">
     <form method="post"><?php controls('cloud_backup_now'); ?><button class="button primary" type="submit">نسخ احتياطي الآن (DB)</button></form>
     <form method="post"><?php controls('cloud_run_worker'); ?><button class="button" type="submit">تشغيل عامل الرفع (مهمة واحدة)</button></form>
-    <form method="post"><?php controls('cloud_scan_existing'); ?><button class="button" type="submit" data-confirm="سيُضاف حتى 500 ملف قديم إلى طابور الرفع بدون حذف أي ملف محلي. متابعة؟">فحص وترحيل النسخ القديمة (دفعة)</button></form>
+    <form method="post"><?php controls('cloud_scan_existing'); ?><button class="button" type="submit" data-confirm="سيُضاف حتى 50 ملفًا قديمًا إلى طابور الرفع بدون حذف أي ملف محلي. متابعة؟">فحص وترحيل النسخ القديمة (دفعة)</button></form>
   </div>
   <p class="muted">الترحيل يرفع إلى Drive ثم يتحقق SHA-256 قبل وضع الحالة «verified». لا يوجد حذف تلقائي. التنفيذ الكامل للترحيل يتم عبر عامل الخلفية (cron/CLI) على دفعات.</p>
-  <p class="muted">تشغيل العامل على Hostinger (cron كل 5 دقائق): <code>php /home/USER/domains/DOMAIN/public_html/admin/cloud-worker.php 1 50</code></p>
+  <p class="muted">تشغيل العامل على Hostinger (cron كل 5 دقائق؛ يكتشف الملفات المكتملة ويفحص الطابور ويجدول قاعدة البيانات كل 6 ساعات): <code><?= $e('php '. __DIR__ . '/cloud-worker.php 10 180 --schedule --migrate') ?></code></p>
 </section>
 
 <section class="panel">
@@ -93,7 +92,7 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
       <td><?= $e($m['kind']) ?></td>
       <td title="<?= $e($m['source_path']) ?>"><?= $e($m['source_name']) ?></td>
       <td><?= $e($fmtBytes((int)$m['size_plain'])) ?></td>
-      <td><code title="<?= $e($m['sha256_plain']) ?>"><?= $e(substr((string)$m['sha256_plain'],0,12)) ?>?</code></td>
+      <td><code title="<?= $e($m['sha256_plain']) ?>"><?= $e((string)$m['sha256_plain']) ?></code></td>
       <td><?= $e($m['status']) ?></td>
       <td><code><?= $e($m['drive_file_id'] ?: '?') ?></code></td>
       <td><?= $e(date('Y-m-d H:i', (int)$m['updated_at'])) ?></td>

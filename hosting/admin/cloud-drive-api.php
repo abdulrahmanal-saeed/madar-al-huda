@@ -90,17 +90,37 @@ function cloudDriveUploadSmall(string $localPath, string $name, string $parentId
     return $json;
 }
 
+function cloudDriveGenerateId(): string
+{
+    $r = cloudDriveAssert(cloudDriveRequest('GET', CLOUD_DRIVE_API . '/files/generateIds?count=1&space=drive&type=files'), 'Drive ID reservation');
+    $id = $r['ids'][0] ?? null;
+    if (!is_string($id) || $id === '') throw new RuntimeException('Drive ID reservation returned no ID');
+    return $id;
+}
+
+function cloudDriveFileMetadata(string $id): ?array
+{
+    $r = cloudDriveRequest('GET', CLOUD_DRIVE_API . '/files/' . rawurlencode($id) . '?fields=id,name,size,trashed,appProperties,parents');
+    if ($r['status'] === 404) return null;
+    return cloudDriveAssert($r, 'Drive file metadata');
+}
+
 /** Resumable upload for large files. Returns Drive file resource. */
-function cloudDriveUploadResumable(string $localPath, string $name, string $parentId, string $mime = 'application/octet-stream', array $props = [], ?callable $progress = null): array
+function cloudDriveUploadResumable(string $localPath, string $name, string $parentId, string $mime = 'application/octet-stream', array $props = [], ?callable $progress = null, ?string $reservedId = null): array
 {
     $size = filesize($localPath);
     if (!is_int($size) || $size < 0) throw new RuntimeException('Local file size unknown');
     $meta = ['name' => $name, 'parents' => [$parentId]];
+    if ($reservedId !== null) $meta['id'] = $reservedId;
     if ($props) $meta['appProperties'] = $props;
     $start = cloudHttp('POST', CLOUD_DRIVE_UPLOAD . '?uploadType=resumable&fields=id,name,size,md5Checksum,appProperties', array_merge(cloudDriveHeaders(), [
         'X-Upload-Content-Type' => $mime,
         'X-Upload-Content-Length' => (string) $size,
     ]), json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'application/json; charset=UTF-8', 60);
+    if ($start['status'] === 409 && $reservedId !== null) {
+        $existing = cloudDriveFileMetadata($reservedId);
+        if ($existing !== null) return $existing;
+    }
     if ($start['status'] < 200 || $start['status'] >= 300) throw new RuntimeException('Drive resumable start failed (' . $start['status'] . '): ' . substr($start['body'], 0, 300));
     $session = $start['headers']['location'] ?? $start['headers']['Location'] ?? null;
     if (!is_string($session) || $session === '') {
@@ -135,8 +155,9 @@ function cloudDriveUploadResumable(string $localPath, string $name, string $pare
                 if (is_string($range) && preg_match('/bytes=0-(\d+)/', $range, $m)) {
                     $offset = ((int) $m[1]) + 1;
                 } else {
-                    $offset = $offset + $len;
+                    throw new RuntimeException('Drive upload did not acknowledge a byte range; safe retry required');
                 }
+                if ($offset <= $end - $len + 1 || $offset > $size) throw new RuntimeException('Drive upload did not advance; safe retry required');
                 if ($progress) $progress($offset, $size);
                 continue;
             }
@@ -159,7 +180,7 @@ function cloudDriveDownload(string $fileId, string $destPath): int
         CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . cloudRefreshAccessToken()],
         CURLOPT_FILE => $fh,
         CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_TIMEOUT => 0,
+        CURLOPT_TIMEOUT => 900,
         CURLOPT_CONNECTTIMEOUT => 30,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,

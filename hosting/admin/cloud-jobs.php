@@ -98,6 +98,8 @@ function cloudJobLeaseNext(PDO $db, string $owner, int $leaseSeconds = 300): ?ar
     $now = time();
     $db->beginTransaction();
     try {
+        $recover = $db->prepare("UPDATE cloud_jobs SET status='retry', lease_owner='', lease_until=0, next_run_at=?, updated_at=? WHERE status='running' AND lease_until < ?");
+        $recover->execute([$now, $now, $now]);
         $st = $db->prepare("SELECT * FROM cloud_jobs WHERE status IN ('queued','retry') AND next_run_at <= ? AND (lease_until = 0 OR lease_until < ?) ORDER BY next_run_at ASC, created_at ASC LIMIT 1");
         $st->execute([$now, $now]);
         $row = $st->fetch(PDO::FETCH_ASSOC);
@@ -139,8 +141,8 @@ function cloudJobFail(PDO $db, string $id, string $owner, string $error): void
     $delay = min(3600, (int) pow(2, min($attempts, 10)) * 30); // 60s,120s,240s...
     $status = $final ? 'failed' : 'retry';
     $next = $final ? 0 : ($now + $delay);
-    $st = $db->prepare("UPDATE cloud_jobs SET status=?, attempts=?, next_run_at=?, lease_owner='', lease_until=0, last_error=?, updated_at=? WHERE id=?");
-    $st->execute([$status, $attempts, $next, mb_substr($error, 0, 1000), $now, $id]);
+    $st = $db->prepare("UPDATE cloud_jobs SET status=?, attempts=?, next_run_at=?, lease_owner='', lease_until=0, last_error=?, updated_at=? WHERE id=? AND lease_owner=? AND status='running'");
+    $st->execute([$status, $attempts, $next, mb_substr($error, 0, 1000), $now, $id, $owner]);
 }
 
 function cloudManifestUpsert(PDO $db, array $m): string
