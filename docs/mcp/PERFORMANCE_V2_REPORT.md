@@ -7,9 +7,9 @@ No production database is used.
 
 | Records | Overview P50/P95 | Search P50/P95 | Resolve P50/P95 | Peak |
 |---:|---:|---:|---:|---:|
-| 75,000 | 99.8 / 100.3 ms | 138.7 / 139.1 ms | 0.1 / 0.1 ms | 2 MB |
-| 150,000 | 197.9 / 199.2 ms | 277.9 / 278.1 ms | 0.1 / 0.1 ms | 2 MB |
-| 300,000 | 415.7 / 467.2 ms | 617.1 / 759.8 ms | 0.1 / 0.2 ms | 2 MB |
+| 75,000 | 412.4 / 449.3 ms | 558.5 / 806.7 ms | 0.1 / 0.2 ms | 2 MB |
+| 150,000 | 619.9 / 745.0 ms | 819.1 / 859.8 ms | 0.2 / 0.2 ms | 2 MB |
+| 300,000 | 1084.0 / 1281.9 ms | 1950.4 / 2236.2 ms | 0.2 / 0.2 ms | 2 MB |
 
 Search is type-scoped for the overlay (the production `catalog_search` accepts `contentType`). A null-type search over more than 100k package records uses the same SQL overlay path and does not merge the local stores into the same page; the response is a package-overlay page, documented in the code.
 
@@ -17,11 +17,11 @@ Search is type-scoped for the overlay (the production `catalog_search` accepts `
 
 | Relationships | List P50/P95 | Graph depth 2 P50/P95 | Readiness P50/P95 | Peak |
 |---:|---:|---:|---:|---:|
-| 10,000 | 18.3 / 20.8 ms | 24.0 / 31.6 ms | 13.8 / 13.8 ms | 48 MB |
-| 50,000 | 73.9 / 85.3 ms | 137.7 / 143.5 ms | 47.7 / 51.5 ms | 224 MB |
-| 100,000 | 216.9 / 219.2 ms | 347.2 / 349.4 ms | 136.8 / 142.1 ms | 448 MB |
+| 10,000 | 16.7 / 17.5 ms | 3.8 / 9.8 ms | 54.5 / 95.4 ms | 40 MB |
+| 50,000 | 13.1 / 13.4 ms | 0.7 / 1.2 ms | 39.8 / 70.9 ms | 188 MB |
+| 100,000 | 33.5 / 49.8 ms | 1.3 / 1.4 ms | 206.6 / 264.3 ms | 378 MB |
 
-The graph path builds one adjacency index instead of scanning every edge per node. The 100k peak is close to a 512 MB PHP limit; the documented operational ceiling is 100k relationships per request, with list/graph pages returning bounded results (50 / 80 nodes).
+List and graph reads now use indexed SQL per page/node instead of loading all relationships. Readiness uses SQL aggregates for the universal table plus the small legacy adapters. The 100k peak is 378 MB, leaving headroom under a 512 MB PHP limit; list/graph responses remain bounded (50 / 80 nodes).
 
 ## Previous test
 

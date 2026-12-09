@@ -5,7 +5,7 @@ Run only after the owner-authorised deployment of `fix/mcp-v2-production-hardeni
 ## 1. Tool registry
 
 - `initialize` → `serverInfo.version` starts with `2.0.0`.
-- `tools/list` → **205** tools (198 + 2 broken-queue + 4 Drive + 1 review-history).
+- `tools/list` → **206** tools (198 + 2 broken-queue + 4 Drive + 1 review-history + 1 actual-runtime verification).
 - The old tools (`list_sections`, `hadith_*`, `fiqh_*`, `article_*`, `academy_*`) are still present.
 
 ## 2. Resolver
@@ -68,6 +68,10 @@ Run only after the owner-authorised deployment of `fix/mcp-v2-production-hardeni
 - `catalog_drive_preview_import` → files/skipped/counts/token; nothing saved.
 - `catalog_drive_commit_import` with the same folder, token and `ownerConfirmed=true` → drafts only.
 - A second commit of the same package → `alreadyImported`/replay, not a duplicate.
+- Remove one manifest-listed file or alter one byte: preview/commit must be refused (missing/hash mismatch), never partially imported.
+- A package above 8 MiB total (Docs included) must be refused.
+- More than 200 relationships: `catalog_import_status` shows chunk counts; a retry resumes; rollback removes all drafts from the import.
+- `knowledge_graph_runtime_verification` is separate from the stored runtime ratio in `knowledge_graph_import_readiness`.
 
 ## 9. Security
 

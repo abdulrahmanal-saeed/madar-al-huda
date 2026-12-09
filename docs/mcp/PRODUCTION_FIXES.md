@@ -53,3 +53,11 @@ At 300k package records the old search exhausted 1GB.
 ## Not changed
 
 No source text, no hadith/fiqh/academy content, no relationship state, no published row, no topic approval.
+
+### 7. Drive package integrity and large imports
+
+`catalogDriveReadPackage` now requires `import-manifest.json`, matches every manifest file by exact path or unique basename, blocks missing/unreadable/truncated/ambiguous files, verifies the real SHA-256 (bytes for JSON, extracted text/canonical JSON for Docs), enforces a total 8 MiB package cap including Docs, and refuses silent duplicate-name overwrites. Relationship imports are split into 200-row atomic chunks tracked in `relationship_import_chunks`; package hashes make retries idempotent, partial imports resume, and rollback covers only created drafts. Update proposals use `expectedRevision` and are no longer classified as duplicates.
+
+### 8. Memory and actual verification
+
+Relationship list/graph/readiness use indexed SQL and bounded pages instead of loading every relationship. `knowledge_graph_import_readiness` reports the stored runtime state separately from `knowledge_graph_runtime_verification`, which performs actual source/target resolution page by page.

@@ -186,6 +186,16 @@ See `PRODUCTION_AUDIT.md`, `PRODUCTION_FIXES.md`, `RESOLVER_FIX_REPORT.md`, `BRO
 - Branch: `fix/mcp-v2-production-hardening`
 - CI on commit `7481a64`: **all checks succeeded** (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, academy media verify).
 - Local scale results: see `PERFORMANCE_V2_REPORT.md`.
-- Tool count: **205** (198 + 2 broken-queue + 4 Drive + 1 review-history).
+- Tool count: **206** (198 + 2 broken-queue + 4 Drive + 1 review-history).
 
 Remaining after this pass: owner approval to merge/deploy, then run `POST_DEPLOYMENT_SMOKE_TEST.md` against production.
+### Review follow-up (same PR #267)
+
+- Drive manifest completeness, real SHA-256, total byte cap, duplicate-name conflicts and missing/unreadable files: done.
+- Chunked/resumable relationship import (200 per chunk) with chunk tracking, idempotency and rollback: done.
+- `relationship-update-proposals` updates drafts with `expectedRevision`; published rows refused: done.
+- Revision checks for duration/sequence/eligibility metadata: done.
+- Stored runtime state vs actual endpoint resolution split; `knowledge_graph_runtime_verification` added: done.
+- SQL pagination/indexed relationship reads; 100k test peak 384 MB: done.
+- Regression tests: `catalog_drive_test`, `catalog_chunk_test`, `catalog_test`, `catalog_scale_test`.
+- Tool count: 206.

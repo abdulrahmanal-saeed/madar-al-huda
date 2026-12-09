@@ -44,7 +44,28 @@ It reads:
 - JSON files;
 - Google Docs whose text contains one JSON object.
 
-It skips other files, reports why, caps the inventory at 40 files / 4 MiB / depth 3, validates through the same package importer, previews with a token, and commits drafts only after `ownerConfirmed=true`. Drive is never written back. The commit re-reads the folder, so a changed package fails the payload hash instead of applying an unreviewed change.
+Safety rules:
+
+- `import-manifest.json` is mandatory for a Drive package.
+- Every file listed in the manifest is required. Missing, unreadable, truncated or duplicate-basename files block the preview and the commit.
+- JSON SHA-256 is over the exact downloaded bytes.
+- Google Docs have no binary file in the API: the SHA-256 is over the extracted UTF-8 text by default, or over canonical JSON when the manifest declares `hashBasis: "json"`. The manifest can use `"text"` or `"docs-text"` for the text basis.
+- A declared size must match the bytes read.
+- Duplicate names across folders are a conflict unless the manifest gives exact distinct paths; files are never silently overwritten.
+- The inventory is capped at 40 files, depth 3 and 4 MiB per file; the whole package (Google Docs included) is capped at 8 MiB.
+- It skips non-JSON/non-Doc files and reports why; those files cannot satisfy a required manifest entry.
+- Preview and commit use the same package hash; a changed folder fails the token payload check.
+- Drive is never written back.
+
+## Chunked/resumable package import
+
+- Relationships are committed in atomic chunks of 200.
+- `relationship_import_chunks` tracks `pending/committed/failed/rolled_back` per chunk with its hash and counts.
+- A package hash has one import id; a committed package returns `alreadyImported`; a partial package resumes at the first uncommitted chunk.
+- A failed chunk keeps earlier committed chunks and returns `Import stopped at chunk N`; retrying the same package resumes.
+- Rollback deletes only drafts created by that import (all chunks) and never published/legacy rows.
+- `relationship-update-proposals.json` updates an existing draft only with the matching `expectedRevision`; published and legacy relationships are refused.
+- Duration, sequence and eligibility files use the same revision check as `content-catalog.json`.
 
 ## Ramadan V2 / Tafsir Journey
 

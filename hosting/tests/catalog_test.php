@@ -343,6 +343,11 @@ $readiness = $call('knowledge_graph_import_readiness');
 $relationshipOverview = $call('relationships_overview');
 ccheck($readiness['stages']['publicationReady']['ratio']['numerator'] === ($relationshipOverview['byPublicationStatus']['published'] ?? 0),
     'readiness counts published relationships from universal and legacy stores consistently');
+ccheck(($readiness['runtimeVerification']['actual']['checked'] ?? true) === false
+    && ($readiness['runtimeVerification']['actual']['tool'] ?? '') === 'knowledge_graph_runtime_verification',
+    'readiness keeps stored runtime state separate from actual resolution');
+$actualRuntime = $call('knowledge_graph_runtime_verification', ['limit' => 50]);
+ccheck(isset($actualRuntime['checked'], $actualRuntime['brokenInPage']), 'actual runtime verification reports its own page');
 $sectionCoverage = $call('knowledge_graph_section_coverage')['sections'];
 ccheck($sectionCoverage !== [] && isset($sectionCoverage[0]['reviewedRatio']['calculation']), 'section coverage explains its calculation');
 $review = $call('knowledge_graph_review_status');
