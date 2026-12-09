@@ -1,6 +1,6 @@
 # Implementation Tracker — MCP V2
 
-Branch: `feature/mcp-v2-content-catalog`
+Branch: `feature/mcp-v2-content-catalog` (merged into `main` at the owner's request)
 Started: 9 December 2026
 Last updated: 9 December 2026
 
@@ -147,7 +147,7 @@ Legend: **done** = implemented and locally tested; **partial** = implemented wit
 25. Performance report — done (`PERFORMANCE.md`)
 26. Deployment plan — done
 27. Execution tracker — this file
-28. Draft PR(s) — branch pushed to origin; opening the draft PR needs the owner (no GitHub CLI/token in this session): https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/new/feature/mcp-v2-content-catalog
+28. Draft PR(s) — branch and merge commit pushed to `main`; no PR needed now.
 
 ## Resume point
 
@@ -155,5 +155,5 @@ If a session ends here: the branch is complete for milestones 1–6, 8 and 9 exc
 
 1. real package adapters once the Ramadan/Tafsir Journey JSON samples are available;
 2. open the draft PR from the pushed branch (URL above) for owner review;
-3. after owner-authorised deployment, run a real MCP `tools/list` + draft commit readback smoke test;
+3. after the owner uploads the merged code to Hostinger, run a real MCP `tools/list` + draft commit readback smoke test;
 4. consider adding `catalog_performance_test.php` to CI behind a non-blocking job (it asserts timings on a shared runner).
