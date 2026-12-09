@@ -6,7 +6,7 @@
 
 ## 1. What changed, and what did not
 
-The existing MCP is a PHP 8 JSON-RPC server at `/admin/mcp/<64-hex secret>` (`hosting/admin/agent.php`, `serveMcp`). It already exposed section editing and the hadith, fiqh, articles and academy tool families. MCP V2 **adds 93 tools** in four families and keeps all existing tools and their behaviour.
+The existing MCP is a PHP 8 JSON-RPC server at `/admin/mcp/<64-hex secret>` (`hosting/admin/agent.php`, `serveMcp`). It already exposed section editing and the hadith, fiqh, articles and academy tool families. MCP V2 **adds 100 tools** in four families and keeps all existing tools and their behaviour.
 
 Nothing was copied or migrated:
 
@@ -43,8 +43,8 @@ Idempotency: re-sending the **same token with the same payload** returns the sto
 
 | Family | Tools | Purpose |
 |---|---|---|
-| `catalog_*` | 31 | discovery, search, item/batch reads, hierarchy, resolution, metadata previews, imports, exports, Eghtanem Waqtak reads |
-| `relationships_*` | 36 | read, validate, graph traversal, path finding, duplicates/broken/stale/conflicts, create/update/batch/archive drafts, package import/export/rollback |
+| `catalog_*` | 35 | discovery, search, item/batch reads, hierarchy, resolution, metadata previews, imports, exports, Eghtanem Waqtak reads |
+| `relationships_*` | 39 | read, validate, graph traversal, path finding, duplicates/broken/stale/conflicts, create/update/batch/archive drafts, package import/export/rollback |
 | `topics_*` | 16 | taxonomy reads, search, coverage, upserts, content mappings, duplicates, unclassified content |
 | `knowledge_graph_*` | 10 | section/type/topic coverage, orphans, unresolved, duplicates, review status, validation, import readiness |
 

@@ -157,3 +157,26 @@ If a session ends here: the branch is complete for milestones 1–6, 8 and 9 exc
 2. open the draft PR from the pushed branch (URL above) for owner review;
 3. reconnect the MCP client (`/mcps`) so its tool list refreshes, then run a real `tools/list` + draft commit readback smoke test;
 4. consider adding `catalog_performance_test.php` to CI behind a non-blocking job (it asserts timings on a shared runner).
+
+## Hardening pass — `fix/mcp-v2-production-hardening`
+
+Started 9 December 2026 after the live production review.
+
+| Item | Status |
+|---|---|
+| Resolver: real legacy hadith entry index, series two-part/three-part aliases, section aliases | done |
+| 11 broken legacy relationships root-caused (episode id form) | done, awaiting deploy verification |
+| Academy media join (active slots + variants, per-language durations, subtitles) | done |
+| Readiness published numerator includes legacy adapters | done |
+| Prophet-story file-backed discovery | done |
+| Topic review path (dashboard only) | done |
+| Relationship review path + append-only history (dashboard only) | done |
+| Broken-target queue preview/commit | done |
+| Drive package import (JSON + Docs, read-only) | done |
+| Import metadata files (sequences, durations, eligibility) | done |
+| Report-only import files separated | done |
+| Scale test 75k/150k/300k records, 10k/50k/100k relationships | done |
+| Production deployment of this branch | pending owner approval |
+| Post-deployment smoke test | pending deployment |
+
+See `PRODUCTION_AUDIT.md`, `PRODUCTION_FIXES.md`, `RESOLVER_FIX_REPORT.md`, `BROKEN_RELATIONSHIPS_REPORT.md`, `MEDIA_INTEGRATION_REPORT.md`, `COVERAGE_ACCURACY_REPORT.md`, `IMPORT_READINESS_REPORT.md`, `PERFORMANCE_V2_REPORT.md`, `POST_DEPLOYMENT_SMOKE_TEST.md`.

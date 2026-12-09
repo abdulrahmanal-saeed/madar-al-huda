@@ -242,6 +242,8 @@ ccheck($updateCommit['updated'] === 1, 'draft update commits');
 ccheck($call('relationships_get', ['id' => $newId])['relationship']['revision'] === 2, 'revision increments');
 $missingRecord = array_merge($rel['relationships'][0], ['sourceId' => '2:256', 'expectedRevision' => 1,
     'id' => relationshipId('quran_verse', '2:256', 'hadith', 'mh:test-2', 'supporting_evidence', 'directed')]);
+$review = relationshipReview($db, $newId, 'changes_requested', 'راجع الدليل', 'reviewer', 2);
+ccheck($review['revision'] === 3 && relationshipReviews($db, $newId) !== [], 'a human review decision is append-only and visible');
 $missingUpdate = ['schemaVersion' => 2, 'relationships' => [$missingRecord]];
 $missingPreview = $call('relationships_validate_batch', ['payload' => $missingUpdate, 'operation' => 'update']);
 ccheck($missingPreview['results'][0]['outcome'] === 'invalid' && str_contains(implode(' ', array_column($missingPreview['results'][0]['errors'], 'code')), 'NOT_FOUND'), 'an update of a missing relationship is refused, not created');
@@ -319,6 +321,12 @@ ccheck(($rollback['deleted'] ?? 0) === 2, 'rollback deletes only the drafts the 
 // 9. Coverage reports carry auditable ratios.
 $graphOverview = $call('knowledge_graph_overview');
 ccheck(isset($graphOverview['coverage']['reviewed']['numerator'], $graphOverview['coverage']['reviewed']['denominator']), 'overview ratios are auditable');
+$db->prepare("UPDATE relationship_records SET publication_status = 'published' WHERE id = ?")->execute([$newId]);
+relationshipCacheClear($db);
+$readiness = $call('knowledge_graph_import_readiness');
+$relationshipOverview = $call('relationships_overview');
+ccheck($readiness['stages']['publicationReady']['ratio']['numerator'] === ($relationshipOverview['byPublicationStatus']['published'] ?? 0),
+    'readiness counts published relationships from universal and legacy stores consistently');
 $sectionCoverage = $call('knowledge_graph_section_coverage')['sections'];
 ccheck($sectionCoverage !== [] && isset($sectionCoverage[0]['reviewedRatio']['calculation']), 'section coverage explains its calculation');
 $review = $call('knowledge_graph_review_status');
