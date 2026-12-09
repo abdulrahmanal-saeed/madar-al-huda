@@ -206,3 +206,11 @@ Remaining after this pass: owner approval to merge/deploy, then run `POST_DEPLOY
 - CI on `47c7fa9`: **all checks succeeded** (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, academy verify).
 - New regression tests: `catalog_chunk_test.php`; expanded `catalog_drive_test.php` for missing files, hash mismatch, duplicate names, missing manifest and total size.
 - Tool count: **206**.
+### Production hardening deployment (PR #267)
+
+- Merged to `main` at `39878c0`; PR is closed/merged.
+- Deploy run `48387327372` attempt 2 succeeded after a transient SSH failure on attempt 1.
+- Live tool list: 206 total; 101 catalog/graph tools.
+- Live validation: broken relationships 0; `mh:nawawi-1` resolves; `ADV-AQD-01` media/durations present; academy lessons with media 360; prophet stories 25 / episodes 100.
+- Live readiness: published 189 / 846; the denominator rose because 192 MCP drafts were created after the earlier 654-row review.
+- Actual runtime verification remains separate; stored unverified count is 194 while actual broken is 0.

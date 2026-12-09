@@ -70,3 +70,22 @@ The live host answered HTTP 429 after a short burst of reads (about three calls 
 - No relationship draft was committed during verification.
 - No content, metadata or publication state was changed.
 - Google Drive MCP is not connected; it is optional and separate from the Madar MCP.
+
+## Hardening deployment (PR #267)
+
+- Merge commit: `39878c0`
+- Deploy workflow run `48387327372`: first attempt failed in the SSH step (transient); rerun attempt 2 succeeded.
+- Live server `list_sections` exposes **101** catalog/graph tools (206 total), including Drive import, broken-target queue and actual runtime verification.
+
+Live checks after deployment:
+
+| Check | Result |
+|---|---|
+| `knowledge_graph_validation_report` | broken 0, conflicts 0, duplicates 0, unresolved 0 |
+| `catalog_resolve_id("mh:nawawi-1")` | OK → `hadith:hadeethenc:66511`, published |
+| `catalog_get_item("ADV-AQD-01")` | audio ar 1487s, en 1492s, subtitles ar/en ready, reading null, 4 active variants |
+| `catalog_overview` | 71,919 records; 360 academy lessons with media; 25 prophet stories / 100 episodes |
+| `knowledge_graph_import_readiness` | published 189 / 846 (live total changed from 654 due 192 MCP drafts created after the earlier review) |
+| Stored runtime | 194 unverified/unresolved stored; actual broken is 0, showing the separation clearly |
+
+The legacy relationship count remains 649 hadith + 5 academy; no legacy row was deleted, retargeted or republished.
