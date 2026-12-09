@@ -24,6 +24,15 @@ const ACADEMY_MEDIA_SUBTITLE_MAX_BYTES = 2 * 1024 * 1024;
 const ACADEMY_MEDIA_IMAGE_MAX_BYTES = 30 * 1024 * 1024;
 const ACADEMY_MEDIA_VARIANT_PARTS = ['media', 'subtitle', 'image', 'pdf'];
 
+/** The producer explicitly marked this version as unsuitable. Keep it in the inventory, never download or select it. */
+function academyMediaVariantExcluded(array $v): bool
+{
+    $variant = strtolower((string) ($v['variant'] ?? ''));
+    $name = (string) ($v['original_name'] ?? $v['name'] ?? '');
+    return preg_match('/(?:^|-)don-?t-use(?:-|$)/', $variant) === 1
+        || preg_match("/\\bdon['’]?t[ _-]+use\\b/iu", $name) === 1;
+}
+
 function academyMediaVariantId(string $lesson, string $lang, string $type, string $variant, int $version): string
 {
     $variant = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($variant)), '-') ?: 'plain';
@@ -218,7 +227,7 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
     $stmt = $db->prepare($sql);
     $stmt->execute($args);
     $report = ['committed' => !$dry, 'imported' => 0, 'unchanged' => 0, 'inProgress' => 0, 'rejected' => 0, 'conflicts' => count($sync['conflicts']),
-        'unmatched' => count($sync['unmatched']), 'remaining' => 0, 'activated' => 0, 'choiceRequired' => 0, 'items' => [],
+        'unmatched' => count($sync['unmatched']), 'remaining' => 0, 'activated' => 0, 'choiceRequired' => 0, 'excluded' => 0, 'blocked' => 0, 'capacityError' => null, 'items' => [],
         'conflictList' => $sync['conflicts'], 'unmatchedList' => $sync['unmatched']];
     $byteBudget = max(1024 * 1024, min(256 * 1024 * 1024, (int) ($opts['maxBytes'] ?? 64 * 1024 * 1024)));
     $deadline = microtime(true) + max(1.0, min(60.0, (float) ($opts['maxSeconds'] ?? ACADEMY_MEDIA_CALL_SECONDS)));
@@ -229,6 +238,7 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
             if (isset($report[$outcome])) $report[$outcome]++;
             $report['items'][] = ['mediaId' => $v['media_id'], 'fileId' => $v['drive_file_id'], 'file' => $v['original_name'], 'outcome' => $outcome, 'detail' => $detail];
         };
+        if (academyMediaVariantExcluded($v)) { $note('excluded', 'producer marked DO NOT USE; existing data preserved'); continue; }
         if ($v['status'] === 'conflict') { $note('conflict', 'two Drive files claim this media id; nothing downloaded'); continue; }
         if ($v['status'] === 'ready') {
             // Recover from a previous call that completed the download but stopped before activation.
@@ -238,6 +248,7 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
         }
         if ($v['status'] === 'rejected' && empty($opts['retry'])) { $note('rejected', 'failed earlier: ' . $v['error'] . ' (pass retry to try again)'); continue; }
         if ($dry) { $note('imported', 'would be downloaded and verified (' . (int) $v['bytes'] . ' bytes)'); continue; }
+        if ($report['capacityError'] !== null) { $report['remaining']++; $note('blocked', $report['capacityError']); continue; }
         if ($spent >= $byteBudget || microtime(true) >= $deadline) { $report['remaining']++; continue; }
         try {
             $result = academyMediaVariantDownload($db, $drive, $v, $byteBudget - $spent, $deadline, $sleep);
@@ -250,6 +261,11 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
                 $note('inProgress', $result['detail']);
                 $report['remaining']++;
             }
+        } catch (AcademyMediaCapacityException $e) {
+            // Stop downloads in this batch without poisoning the queue or replacing any existing status.
+            $report['capacityError'] = $e->getMessage();
+            $report['remaining']++;
+            $note('blocked', $e->getMessage());
         } catch (InvalidArgumentException | RuntimeException $e) {
             $db->prepare("UPDATE academy_media_variants SET status = 'rejected', error = ?, updated_at = ? WHERE media_id = ?")->execute([mb_substr($e->getMessage(), 0, 300), time(), $v['media_id']]);
             academyMediaVariantLog($db, $v['media_id'], 'rejected', $actor, $e->getMessage());
@@ -265,6 +281,7 @@ function academyMediaVariantsImport(PDO $db, AcademyDriveClient $drive, string $
             if ($auto === 'choice') $report['choiceRequired']++;
         }
     }
+    $report['storage'] = academyMediaQuotaStatus($db);
     return $report;
 }
 
@@ -319,11 +336,7 @@ function academyMediaVariantDownload(PDO $db, AcademyDriveClient $drive, array $
         // A new copy of the active file refreshes the served slot.
         if ($old !== null && (int) $old['is_active'] === 1) academyMediaFillSlot($db, 'drive-sync', academyMediaVariant($db, (string) $v['media_id']));
     });
-    if ($old !== null && str_starts_with((string) $old['path'], 'variants/V-') && $old['path'] !== 'variants/' . $name) {
-        $stillUsed = $db->prepare('SELECT COUNT(*) FROM academy_media WHERE file = ?');
-        $stillUsed->execute([basename((string) $old['path'])]);
-        if ((int) $stillUsed->fetchColumn() === 0) @unlink(academyMediaDirectory() . '/' . $old['path']);
-    }
+    // Keep previous verified files on disk. Any future cleanup needs a separate audited retention operation.
     $dur = isset($facts['duration']) ? ', ' . $facts['duration'] . ' s' : '';
     return ['done' => true, 'bytes' => $got, 'detail' => "verified: {$facts['bytes']} bytes, {$facts['mime']}{$dur}, sha256 " . substr($facts['sha256'], 0, 12)];
 }
@@ -543,6 +556,7 @@ function academyMediaAutoActivate(PDO $db, string $actor, string $lesson, string
     $rows->execute([$lesson, $lang, $type]);
     $all = $rows->fetchAll(PDO::FETCH_ASSOC);
     foreach ($all as $r) if ((int) $r['is_active'] === 1) return 'kept';
+    $all = array_values(array_filter($all, static fn (array $r): bool => !academyMediaVariantExcluded($r)));
     $ready = array_values(array_filter($all, static fn (array $r): bool => $r['status'] === 'ready'));
     if (count($all) === 1 && count($ready) === 1) {
         academyMediaVariantSelect($db, $actor . ' (only candidate)', (string) $ready[0]['media_id']);
@@ -555,6 +569,7 @@ function academyMediaAutoActivate(PDO $db, string $actor, string $lesson, string
 function academyMediaVariantSelect(PDO $db, string $actor, string $mediaId): array
 {
     $v = academyMediaVariant($db, $mediaId) ?? throw new InvalidArgumentException('Media not found');
+    if (academyMediaVariantExcluded($v)) throw new InvalidArgumentException('This version is marked DO NOT USE by the producer');
     if ($v['status'] !== 'ready') throw new InvalidArgumentException('only a downloaded and verified file can be made active (status: ' . $v['status'] . ')');
     if (!in_array($v['type'], ['audio', 'video', 'subtitle'], true)) throw new InvalidArgumentException('images and PDFs have no active version');
     return academyTx($db, function () use ($db, $actor, $v): array {
@@ -621,16 +636,18 @@ function academyMediaVariantsList(PDO $db, array $opts = [], int $limit = 100, i
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $key = "{$r['lesson_id']}|{$r['lang']}|{$r['type']}";
         $r['is_active'] = (int) $r['is_active'] === 1;
-        $r['primary'] = $r['variant'] === 'plain' && (int) $r['version'] === 1;
+        $r['excluded'] = academyMediaVariantExcluded($r);
+        $r['primary'] = !$r['excluded'] && $r['variant'] === 'plain' && (int) $r['version'] === 1;
         unset($r['path']);
         $slots[$key] ??= ['lesson' => $r['lesson_id'], 'lang' => $r['lang'], 'type' => $r['type'], 'active' => null, 'candidates' => []];
         $slots[$key]['candidates'][] = $r;
         if ($r['is_active']) $slots[$key]['active'] = $r['media_id'];
     }
     foreach ($slots as &$s) {
-        $ready = count(array_filter($s['candidates'], static fn (array $c): bool => $c['status'] === 'ready'));
+        $eligible = array_values(array_filter($s['candidates'], static fn (array $c): bool => !$c['excluded']));
+        $ready = count(array_filter($eligible, static fn (array $c): bool => $c['status'] === 'ready'));
         $s['state'] = $s['active'] !== null ? 'active' : (in_array($s['type'], ['image', 'pdf'], true) ? ($ready > 0 ? 'ready' : 'pending')
-            : (count($s['candidates']) > 1 ? 'choice_required' : ($ready === 1 ? 'ready' : 'pending')));
+            : (count($eligible) > 1 ? 'choice_required' : ($ready === 1 ? 'ready' : 'pending')));
     }
     unset($s);
     $all = array_values($slots);

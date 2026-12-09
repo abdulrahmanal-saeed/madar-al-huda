@@ -79,8 +79,9 @@ function academyDriveAgentTools(): array
             'inputSchema' => $schema(['status' => ['type' => 'string', 'enum' => ['missing', 'ready']], 'prefix' => ['type' => 'string', 'maxLength' => 20]] + $paging, []), 'annotations' => $read],
         ['name' => 'academy_media_verify', 'description' => 'Re-check one ready slot against storage: file present, size, content type and SHA-256 match the record.',
             'inputSchema' => $schema(['slotId' => ['type' => 'string', 'pattern' => '^(FND|INT|ADV)-[A-Z]{3}-[0-9]{2}-(AR|EN)\\.(mp3|mp4)$']], ['slotId']), 'annotations' => $read],
-        ['name' => 'academy_media_import_from_drive', 'description' => 'Match the audio/video files found in Drive to lesson slots by file name (e.g. FND-AQD-01-AR.mp3) and, unless dryRun, download, verify by content and fill them (up to 5 files per call; repeat until remaining is 0). The lesson must already be imported. Ambiguous, unmatched and unsupported files are reported, never guessed. Real runs need ownerConfirmed=true or a grantId that allows media. Nothing is published.',
+        ['name' => 'academy_media_import_from_drive', 'description' => 'Import verified lesson media in resumable batches. types optionally filters audio/video/subtitle/image/pdf; retry=true explicitly retries rejected files. Excluded producer versions are never downloaded. Stop on capacityError; otherwise repeat until remaining is 0 and inspect rejected. Requires ownerConfirmed=true or an allowed grant for real runs. Nothing is published.',
             'inputSchema' => $schema(['lessons' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'items' => $lesson], 'prefix' => ['type' => 'string', 'maxLength' => 20],
+                'retry' => ['type' => 'boolean'], 'types' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 5, 'items' => ['type' => 'string', 'enum' => ['audio', 'video', 'subtitle', 'image', 'pdf']]],
                 'dryRun' => ['type' => 'boolean'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]], 'grantId' => ['type' => 'string', 'pattern' => '^gr-[a-f0-9]{12}$']], ['dryRun']), 'annotations' => $write],
         ['name' => 'academy_list_missing_content', 'description' => 'Imported lessons that lack a component (Arabic or English article, quiz, questions, review cards, activity, evidence), optionally for one level or one component. Paged.',
             'inputSchema' => $schema(['level' => ['type' => 'string', 'enum' => array_keys(ACADEMY_LEVELS)], 'component' => ['type' => 'string', 'enum' => ACADEMY_COMPONENTS]] + $paging, []), 'annotations' => $read],
@@ -222,8 +223,8 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
             case 'academy_media_verify':
                 return academyMediaVerifySlot($db, (string) $args['slotId']);
             case 'academy_media_import_from_drive':
-                $opts = array_intersect_key($args, array_flip(['lessons', 'prefix']));
-                if ($opts === []) throw new InvalidArgumentException('Give lessons or a prefix; an unscoped media import is refused');
+                $opts = array_intersect_key($args, array_flip(['lessons', 'prefix', 'types', 'retry']));
+                if (empty($opts['lessons']) && empty($opts['prefix'])) throw new InvalidArgumentException('Give lessons or a prefix; an unscoped media import is refused');
                 if (($args['dryRun'] ?? null) === true) return academyMediaDriveImport($db, academyDriveAgentClient(), $actor, $opts + ['dryRun' => true]);
                 $grantId = isset($args['grantId']) ? (string) $args['grantId'] : null;
                 if ($grantId === null && ($args['ownerConfirmed'] ?? null) !== true) throw new InvalidArgumentException('Explicit owner confirmation (or a grant that allows media) is required');

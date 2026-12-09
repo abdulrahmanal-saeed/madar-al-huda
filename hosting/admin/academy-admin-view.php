@@ -601,10 +601,14 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     <button class="primary">معاينة</button>
   </form>
   <h3>الوسائط من Drive</h3>
+  <?php $mediaStorage = academyMediaQuotaStatus($db); ?>
+  <p>حصة الأكاديمية المحاسبية: <?= e(number_format($mediaStorage['quotaBytes'] / 1073741824, 2)) ?> GiB · مستخدم: <?= e(number_format($mediaStorage['usedBytes'] / 1073741824, 2)) ?> GiB · متاح: <?= e(number_format($mediaStorage['remainingBytes'] / 1073741824, 2)) ?> GiB. لا تمثل حصة حساب الاستضافة.</p>
   <form method="post" class="filters">
     <?php controls('academy_media_drive'); ?>
     <label>دروس <input name="lessons" placeholder="FND-AQD-01"></label>
     <label>أو بادئة <input name="prefix" placeholder="FND-"></label>
+    <label>نوع الوسائط <select name="media_type"><option value="">الكل</option><option value="audio">الصوت</option><option value="subtitle">الترجمة النصية</option><option value="video">الفيديو</option><option value="image">الصور</option><option value="pdf">PDF</option></select></label>
+    <label class="check"><input type="checkbox" name="media_retry" value="yes"> إعادة محاولة الملفات المرفوضة</label>
     <label class="check"><input type="checkbox" name="academy_confirm" value="yes"> نزّل فعليًا (بدونها معاينة)</label>
     <button class="primary">استيراد الوسائط</button>
   </form>

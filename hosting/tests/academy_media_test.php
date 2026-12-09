@@ -170,7 +170,13 @@ foreach (['academy_media_start', 'academy_media_chunk', 'academy_media_finish', 
 }
 
 // Quota: stored media plus open uploads plus the incoming file may not pass it; a replacement frees its own file.
+acm(ACADEMY_MEDIA_QUOTA_DEFAULT === 32 * 1024 * 1024 * 1024, '32 GiB default');
 acm(academyMediaQuota() === ACADEMY_MEDIA_QUOTA_DEFAULT, 'default quota');
+putenv('ACADEMY_MEDIA_QUOTA_BYTES=1073741824');
+acm(academyMediaQuota() === 1073741824, 'configurable quota in bytes');
+putenv('ACADEMY_MEDIA_QUOTA_BYTES=invalid');
+acm(academyMediaQuota() === ACADEMY_MEDIA_QUOTA_DEFAULT, 'invalid configuration uses default');
+putenv('ACADEMY_MEDIA_QUOTA_BYTES');
 academyMediaQuotaCheck($db, 1024);
 acmReject(fn () => academyMediaQuotaCheck($db, ACADEMY_MEDIA_QUOTA_DEFAULT + 1), 'حصة');
 $db->exec("UPDATE academy_media SET bytes = " . (ACADEMY_MEDIA_QUOTA_DEFAULT - 1000) . ", file = 'Academy-" . str_repeat('a', 32) . ".mp3' WHERE id = 'FND-AQD-01-AR.mp3'");
