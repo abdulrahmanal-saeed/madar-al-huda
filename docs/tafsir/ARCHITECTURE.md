@@ -51,8 +51,8 @@ application code changes (see `IMPORT_GUIDE.md`).
 
 - `tafsir-model.php` — schema, validation, import, artifact build, publish,
   manifest, first-party read, search, owner edits, HTML sanitiser.
-- `tafsir-admin.php` — actions: save book, upload, review, publish, unpublish,
-  delete, rebuild, edit, revert, export.
+- `tafsir-admin.php` — actions: save book, upload, bulk ZIP import, review,
+  publish, unpublish, delete, rebuild, edit, revert, export.
 - `tafsir-admin-view.php` — the «إدارة التفاسير» section.
 - `tafsir-public.php` — the read API used by the website.
 
