@@ -237,6 +237,10 @@ class ReleaseTests(unittest.TestCase):
         data = output / "public_html" / "tafsir-data"
         self.assertTrue((data / "test-tafsir/9.9.9/tafsir.db.gz").is_file())
         self.assertTrue((data / "test-tafsir/9.9.9/metadata.json").is_file())
+        self.assertTrue((data / ".htaccess").is_file())
+        rules = (data / ".htaccess").read_text(encoding="utf-8")
+        self.assertIn("Header unset Content-Encoding", rules)
+        self.assertIn("application/gzip", rules)
         private = output / "private-import" / "test-tafsir-9.9.9.json.gz"
         self.assertTrue(private.is_file())
         self.assertEqual(verify_release(output), [])

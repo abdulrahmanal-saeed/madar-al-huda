@@ -62,7 +62,8 @@ nothing has to be uploaded by hand.
 ## Option 2 — publish the prebuilt tree
 
 If the release was built locally with `python -m tool.tafsir build`, the
-`public_html/tafsir-data` tree can be copied as-is. Only the artifacts and
+`public_html/tafsir-data` tree can be copied as-is (it includes the
+`.htaccess` with the same rules the dashboard writes). Only the artifacts and
 manifest are public; `private-import/` must never be copied to the web root.
 
 ```bash

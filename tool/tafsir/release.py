@@ -34,6 +34,27 @@ COMPRESSION = "gzip"
 DATABASE_SCHEMA_VERSION = 1
 DEFAULT_BASE_URL = "https://quran.abdulrahmanalsaeed.com/" + DATA_DIR
 
+# Identical to tafsirPublicHtaccess() in hosting/admin/tafsir-model.php.
+HTACCESS = """# Managed by the Madar tafsir publisher. Artifacts are gzip files that must be
+# served as-is, never re-compressed.
+<IfModule mod_mime.c>
+    AddType application/gzip .gz
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\\.db\\.gz$">
+        Header set Content-Type "application/gzip"
+        Header unset Content-Encoding
+        Header set Cache-Control "public, max-age=31536000, immutable"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+    <FilesMatch "manifest\\.json$">
+        Header set Cache-Control "public, max-age=60"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>
+Options -Indexes
+"""
+
 
 class ReleaseError(Exception):
     pass
@@ -262,6 +283,7 @@ def build_release(
     (public / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+    (public / ".htaccess").write_text(HTACCESS, encoding="utf-8")
     (private / "index.json").write_text(
         json.dumps(
             {"version": version, "files": private_index}, ensure_ascii=False, indent=2
