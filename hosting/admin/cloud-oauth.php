@@ -128,13 +128,18 @@ function cloudOauthStart(string $state, string $codeVerifier): string
         'response_type' => 'code',
         'scope' => CLOUD_DRIVE_SCOPE,
         'access_type' => 'offline',
-        'prompt' => 'consent',
-        'include_granted_scopes' => 'true',
+        'prompt' => 'consent select_account',
         'state' => $state,
         'code_challenge' => $challenge,
         'code_challenge_method' => 'S256',
     ], '', '&', PHP_QUERY_RFC3986);
     return CLOUD_DRIVE_AUTH_URL . '?' . $query;
+}
+
+function cloudOauthErrorCode(mixed $code): string
+{
+    $known = ['invalid_client','invalid_grant','unauthorized_client','invalid_request','invalid_scope','access_denied','server_error','temporarily_unavailable'];
+    return is_string($code) && in_array($code, $known, true) ? $code : 'unknown';
 }
 
 function cloudOauthExchange(string $code, string $codeVerifier): array
@@ -148,10 +153,11 @@ function cloudOauthExchange(string $code, string $codeVerifier): array
         'redirect_uri' => cloudRedirectUri(),
     ], '', '&', PHP_QUERY_RFC3986), 'application/x-www-form-urlencoded', 30);
     $json = json_decode($res['body'], true);
-    if ($res['status'] < 200 || $res['status'] >= 300 || !is_array($json) || empty($json['refresh_token'])) {
-        $msg = is_array($json) ? (string) ($json['error_description'] ?? $json['error'] ?? 'OAuth exchange failed') : 'OAuth exchange failed';
-        throw new RuntimeException('Google OAuth failed: ' . $msg);
+    if ($res['status'] < 200 || $res['status'] >= 300 || !is_array($json)) {
+        throw new RuntimeException('Google OAuth exchange rejected: ' . cloudOauthErrorCode($json['error'] ?? null) . ' HTTP ' . sprintf('%03d', $res['status']));
     }
+    if (empty($json['refresh_token'])) throw new RuntimeException('Google OAuth returned no refresh token');
+    if (empty($json['access_token'])) throw new RuntimeException('Google OAuth returned no access token');
     $token = [
         'refresh_token' => (string) $json['refresh_token'],
         'access_token' => (string) ($json['access_token'] ?? ''),
@@ -160,8 +166,17 @@ function cloudOauthExchange(string $code, string $codeVerifier): array
         'token_type' => (string) ($json['token_type'] ?? 'Bearer'),
         'connected_at' => time(),
     ];
+    // Confirm the API and account before replacing an existing valid connection.
+    $about = cloudJsonRequest('GET', CLOUD_DRIVE_API . '/about?fields=user(emailAddress,displayName),storageQuota(limit,usage,usageInDrive)', [
+        'Authorization' => 'Bearer ' . $token['access_token'],
+    ], null, 20);
+    if ($about['status'] < 200 || $about['status'] >= 300) {
+        throw new RuntimeException('Google Drive account verification failed HTTP ' . sprintf('%03d', $about['status']));
+    }
+    $email = $about['json']['user']['emailAddress'] ?? null;
+    if (!is_string($email) || $email === '') throw new RuntimeException('Google Drive account verification failed');
     cloudSaveOauth($token);
-    cloudFetchAccountEmail($token['access_token']);
+    cloudSaveConfig(['account_email' => $email, 'account_name' => (string)($about['json']['user']['displayName'] ?? ''), 'last_about' => $about['json']]);
     return $token;
 }
 
@@ -180,8 +195,7 @@ function cloudRefreshAccessToken(bool $force = false): string
     ], '', '&', PHP_QUERY_RFC3986), 'application/x-www-form-urlencoded', 30);
     $json = json_decode($res['body'], true);
     if ($res['status'] < 200 || $res['status'] >= 300 || !is_array($json) || empty($json['access_token'])) {
-        $msg = is_array($json) ? (string) ($json['error_description'] ?? $json['error'] ?? 'refresh failed') : 'refresh failed';
-        throw new RuntimeException('Google token refresh failed: ' . $msg);
+        throw new RuntimeException('Google OAuth refresh rejected: ' . cloudOauthErrorCode($json['error'] ?? null) . ' HTTP ' . sprintf('%03d', $res['status']));
     }
     $oauth['access_token'] = (string) $json['access_token'];
     $oauth['expires_at'] = time() + max(60, (int) ($json['expires_in'] ?? 3600) - 60);

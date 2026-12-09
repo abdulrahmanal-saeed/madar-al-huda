@@ -183,8 +183,8 @@ jobs:
             grep -Fq 'id="hero-title"' "$stage/live" || { echo 'Download page broken'; exit 1; }
           fi
           echo 'Website health check passed.'
-          # Keep the three latest previous builds.
-          ls -1dt "$private/backups"/web-app-ci.* 2>/dev/null | tail -n +4 | while read -r old; do rm -rf -- "$old"; done
+          # Preserve historical builds until an explicit, verified-cloud retention policy exists.
+          echo 'Automatic web snapshot pruning disabled.'
           trap - EXIT
           echo "DEPLOYMENT SUCCESSFUL. Backup: ${backup##*/}"
           REMOTE

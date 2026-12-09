@@ -99,6 +99,7 @@ jobs:
           php hosting/tests/hadith_recovery_test.php
           php hosting/tests/hisn_ids_test.php
           php hosting/tests/admin_boot_test.php
+          php hosting/tests/cloud_oauth_test.php
           php hosting/tests/hadith_review_scale_test.php
           php hosting/tests/hadith_admin_test.php
           php hosting/tests/hadith_direct_publication_test.php
@@ -220,16 +221,9 @@ jobs:
           ls -ln "$private"/library.sqlite3* 2>/dev/null | awk '{print $1, $5, $9}' | sed "s|$private/||" || true
           du -sk "$private"/* 2>/dev/null | sort -n | tail -12 | sed "s|$private/||" || true
           echo "deploy snapshots: $(find "$private/backups" -mindepth 1 -maxdepth 1 -type d -name 'admin-ci.*' | wc -l)"
-          # Retention: deploy snapshots were never pruned, so every deploy added a full database copy. Keep the
-          # newest three (by time), remove older ones; the live database and the import snapshots are not touched.
-          # A plain pipe: the remote shell has no /dev/fd, so process substitution is not available there.
-          find "$private/backups" -mindepth 1 -maxdepth 1 -type d -name 'admin-ci.*' -printf '%T@ %p\n' | sort -rn | tail -n +4 | cut -d' ' -f2- |
-            while IFS= read -r dir; do
-              [[ "$dir" == "$private/backups/admin-ci."* && ! -L "$dir" ]] || continue
-              echo "removing old deploy snapshot ${dir##*/} ($(du -sk "$dir" | cut -f1) KB)"
-              rm -rf -- "$dir"
-            done
-          echo "deploy snapshots kept: $(find "$private/backups" -mindepth 1 -maxdepth 1 -type d -name 'admin-ci.*' | wc -l)"
+          # Historical snapshots may contain deleted content. Never prune unverified backups.
+          # Until an explicit verified-cloud retention policy exists, retain every deploy snapshot.
+          echo 'Automatic deploy snapshot pruning disabled (historical preservation).'
           du -sk "$private/backups" 2>/dev/null | sed "s|$private/||" || true
           df -P -k "$private" || true
           (quota -s 2>&1 || true) | head -5
