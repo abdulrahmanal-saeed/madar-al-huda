@@ -325,6 +325,37 @@ try {
     $manifest = json_decode((string) file_get_contents($manifestPath), true, 64, JSON_THROW_ON_ERROR);
     tcheck($manifest['books'] === [], 'a disabled book is hidden from the manifest');
 
+    // ------------------------------------------------------------- bulk import
+    $bundleDir = ttemp('bundle');
+    $bundleDb = "$bundleDir/one.db";
+    $bundleDb2 = "$bundleDir/two.db";
+    tsynthetic($bundleDb);
+    tsynthetic($bundleDb2, 'second');
+    $bundleGz = "$bundleDir/two.db.gz";
+    file_put_contents($bundleGz, gzencode((string) file_get_contents($bundleDb2)));
+    $bundleZip = "$bundleDir/pairs.zip";
+    $zip = new ZipArchive();
+    tcheck($zip->open($bundleZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true,
+        'the test zip opens');
+    $zip->addFile($bundleDb, 'test-tafsir/1.2.0/tafsir.db');
+    $zip->addFile($bundleGz, 'test-tafsir/1.3.0/tafsir.db.gz');
+    $zip->addFromString('not-a-book/1.0.0/tafsir.db', 'x');
+    $zip->addFromString('notes.txt', 'ignored');
+    $zip->close();
+    $bundle = tafsirImportBundle($db, $owner, $bundleZip, $bundleDir);
+    $byVersion = [];
+    foreach ($bundle as $row) {
+        $byVersion[$row['version']] = $row;
+    }
+    tcheck(isset($byVersion['1.2.0']) && $byVersion['1.2.0']['error'] === null,
+        'a plain db in a bundle is imported');
+    tcheck(isset($byVersion['1.3.0']) && $byVersion['1.3.0']['error'] === null,
+        'a gzipped db in a bundle is imported');
+    tcheck(isset($byVersion['1.0.0']) && $byVersion['1.0.0']['error'] !== null,
+        'an unknown book is reported, not created');
+    tcheck(!tafsirBook($db, 'not-a-book'), 'bulk import never invents a book');
+    tcheck(tafsirVersion($db, 'test-tafsir', '1.2.0') !== null, 'the draft exists');
+
     // ------------------------------------------------------------- deletes
     treject(fn () => tafsirAdminDeleteVersion($db, $owner, 'test-tafsir', '1.0.0'), 'قبل حذفه');
     tafsirAdminDeleteVersion($db, $owner, 'test-tafsir', '1.1.0');

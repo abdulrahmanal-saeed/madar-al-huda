@@ -168,6 +168,15 @@ if (is_string($_GET['preview'] ?? null)) {
     <label>الملفات<input type="file" name="tafsir_files[]" accept=".db,.sqlite,.sqlite3,.json,.gz,.zip" multiple required></label>
     <button class="primary">فحص وحفظ كمسودة</button>
   </form>
+  <details>
+    <summary>استيراد جماعي (ZIP)</summary>
+    <p>ملف ZIP واحد بالشكل <bdi dir="ltr">&lt;book-id&gt;/&lt;version&gt;/tafsir.db[.gz]</bdi> مع <bdi dir="ltr">tafsir.json</bdi> اختياريًا. كل زوج يُفحص ويُحفظ كمسودة مستقلة، والتقرير يسمّي ما فشل.</p>
+    <form method="post" enctype="multipart/form-data">
+      <?php controls('tafsir_bundle'); ?>
+      <label>ملف ZIP<input type="file" name="bundle" accept=".zip" required></label>
+      <button class="primary">استيراد الكل</button>
+    </form>
+  </details>
 </section>
 
 <section class="panel">

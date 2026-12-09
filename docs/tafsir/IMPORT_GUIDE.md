@@ -67,6 +67,20 @@ rules.
    `metadata.json`, copies into `public_html/tafsir-data/`, installs the
    `.htaccess` and rewrites `manifest.json`.
 
+### Bulk import
+
+«استيراد جماعي (ZIP)» takes one archive laid out as:
+
+```
+<book-id>/<version>/tafsir.db        or .db.gz
+<book-id>/<version>/tafsir.json      optional, .json.gz also accepted
+```
+
+Every pair is inspected and stored as its own draft; the message names each
+one and any failure. An id that is not in the catalog is reported, never
+created on the fly. Files outside that shape (and `notes.txt`-style extras)
+are ignored.
+
 Server limits: PHP's `upload_max_filesize`/`post_max_size` must allow the
 largest compressed artifact (~8.6 MB for at-tabari). The copy of the raw
 database is kept in `.madar-admin/tafsir/imports/<id>/<version>/`; PHP's

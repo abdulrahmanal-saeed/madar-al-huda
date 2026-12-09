@@ -33,6 +33,9 @@ function tafsirAdminChange(PDO $db, array $user, string $action): string
         case 'tafsir_upload':
             return tafsirAdminUpload($db, $user);
 
+        case 'tafsir_bundle':
+            return tafsirAdminBundle($db, $user);
+
         case 'tafsir_review':
             tafsirSetState($db, $user, field('book_id'), field('version'), 'review');
             return 'أُرسل الإصدار للمراجعة.';
@@ -297,6 +300,164 @@ function tafsirAdminExport(PDO $db): never
     header('Cache-Control: no-store');
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
     exit;
+}
+
+/**
+ * Bulk import: one ZIP laid out as <book-id>/<version>/{tafsir.db[.gz],tafsir.json[.gz]}.
+ * Each pair is validated and stored as its own draft; the returned list says
+ * what happened to each.
+ */
+function tafsirAdminBundle(PDO $db, array $user): string
+{
+    $file = $_FILES['bundle'] ?? null;
+    if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        throw new InvalidArgumentException('اختر ملف ZIP للاستيراد الجماعي.');
+    }
+    if ((int) $file['size'] <= 0 || (int) $file['size'] > TAFSIR_MAX_UPLOAD_BYTES) {
+        throw new InvalidArgumentException('حجم ملف ZIP غير مقبول.');
+    }
+    $folder = tafsirStorage() . '/staging/' . bin2hex(random_bytes(8));
+    tafsirMakeDirectory($folder);
+    try {
+        $zipPath = "$folder/bundle.zip";
+        if (!move_uploaded_file((string) $file['tmp_name'], $zipPath)) {
+            throw new RuntimeException('تعذّر نقل ملف ZIP.');
+        }
+        $results = tafsirImportBundle($db, $user, $zipPath, $folder);
+        $lines = [];
+        $failed = 0;
+        foreach ($results as $result) {
+            if (($result['error'] ?? null) !== null) {
+                $failed++;
+                $lines[] = $result['book'] . ' ' . $result['version'] . ': ' . $result['error'];
+            } else {
+                $lines[] = $result['book'] . ' ' . $result['version'] . ': '
+                    . $result['ayahs'] . ' آية' . ($result['unchanged'] ? ' (موجود)' : '');
+            }
+        }
+        $message = 'الاستيراد الجماعي: ' . count($results) . ' ملف، ' . $failed . ' فشل. '
+            . implode('؛ ', $lines);
+        return mb_substr($message, 0, 900);
+    } finally {
+        tafsirRemoveTree($folder);
+    }
+}
+
+/**
+ * Imports every pair in [zipPath]. Returns one row per pair:
+ * book, version, ayahs, unchanged, error.
+ */
+function tafsirImportBundle(PDO $db, array $user, string $zipPath, string $folder): array
+{
+    if (!class_exists('ZipArchive')) {
+        throw new InvalidArgumentException('فك ZIP يحتاج إضافة ZipArchive على الخادم.');
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath) !== true) {
+        throw new InvalidArgumentException('ملف ZIP تالف.');
+    }
+    $results = [];
+    try {
+        $pairs = [];
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $stat = $zip->statIndex($index);
+            if ($stat === false) {
+                continue;
+            }
+            $name = str_replace('\\', '/', (string) $stat['name']);
+            if (!preg_match('#^([a-z0-9][a-z0-9-]{0,47})/(\d+\.\d+\.\d+)/([A-Za-z0-9][A-Za-z0-9._-]{0,60})$#', $name, $match)) {
+                continue;
+            }
+            $kind = match (true) {
+                preg_match('/^tafsir\.(db|sqlite|sqlite3)$/i', $match[3]) === 1 => 'db',
+                preg_match('/^tafsir\.(db|sqlite|sqlite3)\.gz$/i', $match[3]) === 1 => 'dbgz',
+                preg_match('/^(source|tafsir)\.json$/i', $match[3]) === 1 => 'json',
+                preg_match('/^(source|tafsir)\.json\.gz$/i', $match[3]) === 1 => 'jsongz',
+                default => null,
+            };
+            if ($kind === null || (int) $stat['size'] > TAFSIR_MAX_UNPACKED_BYTES) {
+                continue;
+            }
+            $target = "$folder/" . bin2hex(random_bytes(5)) . '-' . $match[3];
+            $stream = $zip->getStream((string) $stat['name']);
+            if ($stream === false) {
+                continue;
+            }
+            $out = fopen($target, 'wb');
+            $written = stream_copy_to_stream($stream, $out, TAFSIR_MAX_UNPACKED_BYTES + 1);
+            fclose($stream);
+            fclose($out);
+            if ($written === false || $written > TAFSIR_MAX_UNPACKED_BYTES) {
+                @unlink($target);
+                continue;
+            }
+            if ($kind === 'dbgz' || $kind === 'jsongz') {
+                $plain = tafsirGunzip($target, "$folder/" . bin2hex(random_bytes(5)) . '.raw');
+                @unlink($target);
+                $target = $plain;
+                $kind = $kind === 'dbgz' ? 'db' : 'json';
+            }
+            $pairs[$match[1] . '|' . $match[2]][$kind] = $target;
+        }
+        if ($pairs === []) {
+            throw new InvalidArgumentException('لم أجد أي مجلد بالشكل <المعرّف>/<الإصدار>/tafsir.db في ZIP.');
+        }
+        foreach ($pairs as $key => $files) {
+            [$bookId, $version] = explode('|', $key, 2);
+            if (!isset($files['db'])) {
+                $results[] = ['book' => $bookId, 'version' => $version, 'ayahs' => 0,
+                    'unchanged' => false, 'error' => 'لا يوجد tafsir.db'];
+                continue;
+            }
+            if (tafsirBook($db, $bookId) === null) {
+                $results[] = ['book' => $bookId, 'version' => $version, 'ayahs' => 0,
+                    'unchanged' => false, 'error' => 'أضف التفسير أولًا'];
+                continue;
+            }
+            try {
+                $saved = tafsirImport($db, $user, $bookId, $version, $files['db'],
+                    $files['json'] ?? null, 'استيراد جماعي', null);
+                $results[] = ['book' => $bookId, 'version' => $version,
+                    'ayahs' => (int) $saved['coverage_ayahs'],
+                    'unchanged' => ($saved['unchanged'] ?? false) === true,
+                    'error' => null];
+            } catch (InvalidArgumentException $failure) {
+                $results[] = ['book' => $bookId, 'version' => $version, 'ayahs' => 0,
+                    'unchanged' => false, 'error' => $failure->getMessage()];
+            }
+        }
+    } finally {
+        $zip->close();
+    }
+    return $results;
+}
+
+/** Gzip to a new file with the same size cap as a plain upload. */
+function tafsirGunzip(string $source, string $target): string
+{
+    $in = gzopen($source, 'rb');
+    if ($in === false) {
+        throw new InvalidArgumentException('ملف GZIP تالف داخل ZIP.');
+    }
+    $out = fopen($target, 'wb');
+    $total = 0;
+    while (!gzeof($in)) {
+        $chunk = gzread($in, 1024 * 1024);
+        if ($chunk === false) {
+            break;
+        }
+        $total += strlen($chunk);
+        if ($total > TAFSIR_MAX_UNPACKED_BYTES) {
+            fclose($out);
+            gzclose($in);
+            @unlink($target);
+            throw new InvalidArgumentException('ملف داخل ZIP أكبر من الحد.');
+        }
+        fwrite($out, $chunk);
+    }
+    fclose($out);
+    gzclose($in);
+    return $target;
 }
 
 /** Seed the three known books once, so the section is usable on first open. */

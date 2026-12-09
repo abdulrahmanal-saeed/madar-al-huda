@@ -104,10 +104,10 @@ Ready to publish:
 ## 6. Dashboard, website and app
 
 - **Dashboard:** new section «إدارة التفاسير», seeded with the three ids. It
-  supports upload, inspection, preview, draft/review/publish, enable/disable,
-  ordering, versions, rollback, rebuild, export, per-verse edit with original
-  text and revert, and search. Actions go through the existing session, CSRF,
-  role matrix and audit log.
+  supports upload, inspection, preview, bulk ZIP import, draft/review/publish,
+  enable/disable, ordering, versions, rollback, rebuild, export, per-verse edit
+  with original text and revert, and search. Actions go through the existing
+  session, CSRF, role matrix and audit log.
 - **Website:** the Flutter web build reads `?feed=tafsir-manifest`,
   `?feed=tafsir` and `?feed=tafsir-search` from the same host; no full database
   is downloaded to the browser. The build compiles.

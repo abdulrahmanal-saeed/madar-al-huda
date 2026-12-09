@@ -45,7 +45,8 @@ php hosting/tests/release_required_test.php
 
 - `tafsir_test.php`: **OK**. Covers inspection (complete/missing/duplicate/
   unsafe), catalog validation, import + idempotent re-import + version clash,
-  draft→review→publish, artifact bytes = untouched source, manifest identity
+  bulk ZIP import (plain and gzipped, unknown book reported), draft→review→
+  publish, artifact bytes = untouched source, manifest identity
   and hashes, every manifest path exists, metadata published, `.htaccess`
   rules, no private file in the public tree, read API + shared passage + last
   ayah, search, owner edit + revert + overrides file, rollback, rebuild,

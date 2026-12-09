@@ -14,10 +14,10 @@ First local tafsir release. Three books, served by Madar, read on the device.
 - **Datasets**: `ar-ibn-kathir`, `ar-al-tabari`, `en-ibn-kathir` — 6,236 ayahs,
   114 surahs each, every shared passage resolved.
 - **Dashboard section** «إدارة التفاسير — Tafsir Management»: catalog, upload
-  (`.db`, `.json`, `.db.gz`, `.zip`), automatic coverage/HTML validation,
-  preview, draft → review → published, enable/disable, ordering, versions,
-  rollback by republishing, export, rebuild, and per-verse editing with the
-  original text and a revert log.
+  (`.db`, `.json`, `.db.gz`, `.zip`), bulk ZIP import, automatic
+  coverage/HTML validation, preview, draft → review → published,
+  enable/disable, ordering, versions, rollback by republishing, export,
+  rebuild, and per-verse editing with the original text and a revert log.
 - **First-party read API**: `?feed=tafsir-manifest`, `?feed=tafsir`,
   `?feed=tafsir-search`, public and versioned, with ETag and safe HTML.
 - **Flutter local engine**: manifest, installed store, read-only SQLite access,
