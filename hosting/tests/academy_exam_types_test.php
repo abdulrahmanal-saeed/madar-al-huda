@@ -102,7 +102,14 @@ $broken = [];
 foreach ($third['questions'] as $question) {
     $broken[] = ['id' => $question['id'], 'revision' => $attempt['examRevision'], 'answer' => $definitions[$question['id']][1]];
 }
-$broken[0]['answer'] = ['O01', 'O02']; // a list where one choice is expected
+// A list where exactly one choice is expected: pick a question of a choice type (the build shuffles the order).
+foreach ($broken as $index => $entry) {
+    $type = $types[$entry['id']] ?? '';
+    if (in_array($type, ['multiple_choice', 'true_false', 'scenario', 'single_choice'], true)) {
+        $broken[$index]['answer'] = ['O01', 'O02'];
+        break;
+    }
+}
 try {
     academyExamGrade($db, 'FND-AQD-EXAM', $broken, $third['attemptId']);
     throw new RuntimeException('FAILED: a malformed answer was accepted');
