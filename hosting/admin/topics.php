@@ -331,6 +331,21 @@ function topicMappingsCommit(PDO $db, array $payload, string $actor, bool $atomi
     return ['success' => true, 'saved' => true, 'mapped' => $saved];
 }
 
+/** A human review decision on a topic. MCP has no equivalent tool. */
+function topicSetReview(PDO $db, string $id, string $status, string $actor): array
+{
+    topicsTables($db);
+    if (!in_array($status, ['approved', 'rejected', 'deprecated'], true)) {
+        throw new InvalidArgumentException('review status must be approved, rejected or deprecated');
+    }
+    $topic = topicGet($db, $id);
+    if ($topic === null) throw new InvalidArgumentException('topic not found');
+    $db->prepare('UPDATE topics SET review_status = ?, revision = revision + 1, updated_at = ?, updated_by = ? WHERE id = ?')
+        ->execute([$status, time(), $actor, $id]);
+    if (function_exists('audit')) audit($db, $actor, 'topic_review_' . $status, 'topics', $id);
+    return ['id' => $id, 'status' => $status, 'revision' => $topic['revision'] + 1];
+}
+
 function topicsDuplicates(PDO $db): array
 {
     $topics = topicsList($db);

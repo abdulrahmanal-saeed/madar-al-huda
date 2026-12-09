@@ -49,6 +49,14 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
             if (relationshipRow($db, $record['id']) !== null) throw new InvalidArgumentException('هذه العلاقة موجودة بالفعل؛ استخدم الأدوات لمراجعتها.');
             relationshipStore($db, $record, $actor, false);
             return 'حُفظت العلاقة كمسودة (دون نشر).' . ($check['blockers'] !== [] ? ' توجد موانع نشر: ' . implode('، ', $check['blockers']) : '');
+        case 'relationship_review':
+            $result = relationshipReview($db, field('id'), field('decision'), field('note'), $actor, (int) field('revision'));
+            return 'سُجل قرار المراجعة ' . $result['decision'] . ' عند الإصدار ' . $result['revision'] . '. لم يُنشر شيء.';
+        case 'relationship_queue_broken':
+            $context = ['actor' => $actor, 'keyId' => 0, 'scope' => 'relationships', 'ownerConfirmed' => true];
+            $preview = relationshipBrokenQueue($db, $context);
+            $result = relationshipBrokenQueue($db, $context, (string) $preview['confirmation']);
+            return 'سُجّل ' . $result['queued'] . ' هدفًا مكسورًا في قائمة المراجع المعلّقة؛ لم تُعدّل العلاقات.';
         case 'relationship_archive':
             $id = field('id');
             $row = relationshipRow($db, $id);
@@ -68,6 +76,9 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
                 throw $error;
             }
             return 'أُرشفت المسودة. لم يُحذف أي سجل منشور.';
+        case 'topics_review':
+            $result = topicSetReview($db, field('topic_id'), field('review_status'), $actor);
+            return 'حُدّثت حالة مراجعة الموضوع إلى ' . $result['status'] . ' (إصدار ' . $result['revision'] . '). لا يُعتمد المحتوى تلقائيًا.';
         case 'topics_upsert':
             $record = ['id' => field('topic_id'), 'title' => ['ar' => field('title_ar'), 'en' => field('title_en')],
                 'description' => ['ar' => field('description_ar'), 'en' => field('description_en')],
@@ -197,6 +208,15 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
               <span><?= e($row['origin']) ?><?php if ($row['readOnly']): ?> · قراءة فقط<?php endif; ?></span>
               <?php if (!$row['readOnly'] && $row['publicationStatus'] !== 'published'): ?>
                 <form method="post"><?php controls('relationship_archive'); ?><input type="hidden" name="id" value="<?= e($row['id']) ?>"><input type="hidden" name="revision" value="<?= e((string) $row['revision']) ?>"><button class="quiet">أرشفة المسودة</button></form>
+                <?php if (in_array($user['role'], ['owner', 'reviewer'], true)): ?>
+                  <form method="post" class="inline"><?php controls('relationship_review'); ?>
+                    <input type="hidden" name="id" value="<?= e($row['id']) ?>"><input type="hidden" name="revision" value="<?= e((string) $row['revision']) ?>">
+                    <input name="note" maxlength="2000" placeholder="ملاحظة المراجعة" aria-label="ملاحظة المراجعة">
+                    <select name="decision" aria-label="قرار المراجعة"><option value="approved">اعتماد علمي</option><option value="changes_requested">تعديلات مطلوبة</option><option value="rejected">رفض</option></select>
+                    <button class="quiet">تسجيل القرار</button>
+                  </form>
+                <?php endif; ?>
+                <?php if ($row['blockers'] !== []): ?><span class="badge warn">موانع: <?= e(implode(' · ', $row['blockers'])) ?></span><?php endif; ?>
               <?php endif; ?>
             </div>
           <?php endforeach; ?>
@@ -229,7 +249,14 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
           <h2>الموضوعات</h2>
           <p><?= e(arabicDigits((string) $coverage['topics'])) ?> موضوعًا. المغطى: <?= e(arabicDigits((string) $coverage['coverage']['numerator'])) ?> / <?= e(arabicDigits((string) $coverage['coverage']['denominator'])) ?> — <?= e($coverage['coverage']['calculation']) ?>.</p>
           <?php foreach ($topics as $topic): ?>
-            <div class="row"><strong><?= e($topic['title']['ar']) ?></strong><span><bdi><?= e($topic['id']) ?></bdi></span><span class="badge <?= $topic['reviewStatus'] === 'approved' ? 'published' : 'warn' ?>"><?= e($topic['reviewStatus']) ?></span></div>
+            <div class="row"><strong><?= e($topic['title']['ar']) ?></strong><span><bdi><?= e($topic['id']) ?></bdi></span><span class="badge <?= $topic['reviewStatus'] === 'approved' ? 'published' : 'warn' ?>"><?= e($topic['reviewStatus']) ?></span>
+              <?php if ($topic['reviewStatus'] !== 'approved'): ?>
+                <form method="post"><?php controls('topics_review'); ?><input type="hidden" name="topic_id" value="<?= e($topic['id']) ?>"><input type="hidden" name="review_status" value="approved"><button class="quiet">اعتماد الموضوع</button></form>
+              <?php endif; ?>
+              <?php if ($topic['reviewStatus'] === 'proposed'): ?>
+                <form method="post"><?php controls('topics_review'); ?><input type="hidden" name="topic_id" value="<?= e($topic['id']) ?>"><input type="hidden" name="review_status" value="rejected"><button class="quiet danger">رفض</button></form>
+              <?php endif; ?>
+            </div>
           <?php endforeach; ?>
         </section>
         <section class="panel">
@@ -312,6 +339,9 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
         <section class="panel">
           <h2>معلّق ومكسور</h2>
           <p>غير محلول: <?= e(arabicDigits((string) $unresolved['counts']['openQueue'])) ?> · مكسور: <?= e(arabicDigits((string) $unresolved['counts']['broken'])) ?>.</p>
+          <?php if ($unresolved['counts']['broken'] > 0): ?>
+            <form method="post"><?php controls('relationship_queue_broken'); ?><button class="quiet">تسجيل الأهداف المكسورة في قائمة المراجعة</button></form>
+          <?php endif; ?>
           <?php foreach (array_slice($unresolved['brokenRelationships'], 0, 20) as $broken): ?><div class="row"><bdi><?= e($broken['id']) ?></bdi><span><?= e(implode(' · ', $broken['problems'])) ?></span></div><?php endforeach; ?>
           <h3>المعرّفات المعلّقة</h3>
           <?php foreach (array_slice($unresolved['unresolvedQueue'], 0, 30) as $queued): ?>

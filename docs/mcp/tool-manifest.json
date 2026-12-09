@@ -2,7 +2,7 @@
     "schemaVersion": 2,
     "generatedBy": "hosting/tools/mcp-v2-manifest.php",
     "server": "Madar Al-Huda MCP",
-    "toolCount": 198,
+    "toolCount": 206,
     "tools": [
         {
             "name": "list_library_sections",
@@ -3955,7 +3955,8 @@
                         "type": "string",
                         "enum": [
                             "audio",
-                            "video"
+                            "video",
+                            "subtitle"
                         ]
                     },
                     "difficulty": {
@@ -4082,7 +4083,8 @@
                         "type": "string",
                         "enum": [
                             "audio",
-                            "video"
+                            "video",
+                            "subtitle"
                         ]
                     },
                     "maxDuration": {
@@ -4951,6 +4953,97 @@
             "write": false
         },
         {
+            "name": "catalog_drive_status",
+            "description": "Whether the existing read-only Google Drive connection is configured for Knowledge Graph package import.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "catalog_drive_inventory",
+            "description": "List a Drive folder tree (names, ids, MIME types and sizes only) before reading a package.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "folder": {
+                        "type": "string",
+                        "maxLength": 512
+                    }
+                },
+                "required": [
+                    "folder"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "catalog_drive_preview_import",
+            "description": "Read JSON files and Google Docs containing JSON from a Drive folder, validate the package and preview it. Nothing is saved.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "folder": {
+                        "type": "string",
+                        "maxLength": 512
+                    }
+                },
+                "required": [
+                    "folder"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "catalog_drive_commit_import",
+            "description": "Commit exactly the previewed Drive package as drafts with the preview token and ownerConfirmed=true. Drive is read-only; nothing is written back.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "folder": {
+                        "type": "string",
+                        "maxLength": 512
+                    },
+                    "confirmation": {
+                        "type": "string",
+                        "pattern": "^rt2\\.[0-9]{9,12}\\.[a-f0-9]{32}$"
+                    },
+                    "ownerConfirmed": {
+                        "type": "boolean",
+                        "enum": [
+                            true
+                        ]
+                    }
+                },
+                "required": [
+                    "folder",
+                    "confirmation",
+                    "ownerConfirmed"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true
+            },
+            "write": true
+        },
+        {
             "name": "catalog_get_revisions",
             "description": "Metadata revisions of one record, next to the source content revision.",
             "inputSchema": {
@@ -5564,7 +5657,8 @@
                         "type": "string",
                         "enum": [
                             "audio",
-                            "video"
+                            "video",
+                            "subtitle"
                         ]
                     },
                     "limit": {
@@ -5837,6 +5931,27 @@
                     }
                 },
                 "required": [],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "relationships_get_reviews",
+            "description": "The append-only scientific-review history of one universal relationship. Read-only.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "maxLength": 60
+                    }
+                },
+                "required": [
+                    "id"
+                ],
                 "additionalProperties": false
             },
             "annotations": {
@@ -6527,6 +6642,50 @@
                 "readOnlyHint": true
             },
             "write": false
+        },
+        {
+            "name": "relationships_preview_broken_queue",
+            "description": "Preview queueing broken relationship targets for editorial follow-up. It never edits the relationship itself.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "relationships_commit_broken_queue",
+            "description": "Queue broken targets after ownerConfirmed=true. Published relationships and their states are unchanged.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "confirmation": {
+                        "type": "string",
+                        "pattern": "^rt2\\.[0-9]{9,12}\\.[a-f0-9]{32}$"
+                    },
+                    "ownerConfirmed": {
+                        "type": "boolean",
+                        "enum": [
+                            true
+                        ]
+                    }
+                },
+                "required": [
+                    "confirmation",
+                    "ownerConfirmed"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true
+            },
+            "write": true
         },
         {
             "name": "relationships_find_conflicts",
@@ -7782,6 +7941,30 @@
             "inputSchema": {
                 "type": "object",
                 "properties": {},
+                "required": [],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "knowledge_graph_runtime_verification",
+            "description": "Actual source/target resolution, paged and separate from the stored runtimeVerificationStatus.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 200
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
                 "required": [],
                 "additionalProperties": false
             },

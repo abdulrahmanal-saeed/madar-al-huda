@@ -4,6 +4,7 @@ require_once __DIR__ . '/catalog.php';
 require_once __DIR__ . '/relationships-v2.php';
 require_once __DIR__ . '/topics.php';
 require_once __DIR__ . '/catalog-import.php';
+require_once __DIR__ . '/catalog-drive-import.php';
 require_once __DIR__ . '/graph-analysis.php';
 
 /*
@@ -47,14 +48,14 @@ function catalogAgentTools(): array
             'inputSchema' => $schema(['contentType' => $type, 'sectionId' => ['type' => 'string', 'maxLength' => 80],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES],
                 'scientificReviewStatus' => ['type' => 'string', 'enum' => CATALOG_REVIEW_STATUSES], 'parentId' => ['type' => 'string', 'maxLength' => 200],
-                'language' => ['type' => 'string', 'enum' => ['ar', 'en']], 'media' => ['type' => 'string', 'enum' => ['audio', 'video']],
+                'language' => ['type' => 'string', 'enum' => ['ar', 'en']], 'media' => ['type' => 'string', 'enum' => ['audio', 'video', 'subtitle']],
                 'difficulty' => ['type' => 'string', 'enum' => CATALOG_DIFFICULTY_LEVELS], 'query' => ['type' => 'string', 'maxLength' => 120]] + $paging),
             'annotations' => $read],
         ['name' => 'catalog_search', 'description' => 'Search every section in Arabic and English (diacritics and letter variants are folded for matching only). Filters by title/text/topic/keyword, type, section, language, publication, review, media, duration, difficulty and parent. Text is never changed.',
             'inputSchema' => $schema(['query' => ['type' => 'string', 'maxLength' => 120], 'contentType' => $type, 'sectionId' => ['type' => 'string', 'maxLength' => 80],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES],
                 'scientificReviewStatus' => ['type' => 'string', 'enum' => CATALOG_REVIEW_STATUSES],
-                'language' => ['type' => 'string', 'enum' => ['ar', 'en']], 'media' => ['type' => 'string', 'enum' => ['audio', 'video']],
+                'language' => ['type' => 'string', 'enum' => ['ar', 'en']], 'media' => ['type' => 'string', 'enum' => ['audio', 'video', 'subtitle']],
                 'maxDuration' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100000],
                 'difficulty' => ['type' => 'string', 'enum' => CATALOG_DIFFICULTY_LEVELS], 'parentId' => ['type' => 'string', 'maxLength' => 200]] + $paging),
             'annotations' => $read],
@@ -100,6 +101,15 @@ function catalogAgentTools(): array
                 'relationshipStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 2000]]), 'annotations' => $read],
         ['name' => 'catalog_import_status', 'description' => 'Recent imports with counts and state.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'catalog_drive_status', 'description' => 'Whether the existing read-only Google Drive connection is configured for Knowledge Graph package import.',
+            'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'catalog_drive_inventory', 'description' => 'List a Drive folder tree (names, ids, MIME types and sizes only) before reading a package.',
+            'inputSchema' => $schema(['folder' => ['type' => 'string', 'maxLength' => 512]], ['folder']), 'annotations' => $read],
+        ['name' => 'catalog_drive_preview_import', 'description' => 'Read JSON files and Google Docs containing JSON from a Drive folder, validate the package and preview it. Nothing is saved.',
+            'inputSchema' => $schema(['folder' => ['type' => 'string', 'maxLength' => 512]], ['folder']), 'annotations' => $read],
+        ['name' => 'catalog_drive_commit_import', 'description' => 'Commit exactly the previewed Drive package as drafts with the preview token and ownerConfirmed=true. Drive is read-only; nothing is written back.',
+            'inputSchema' => $schema(['folder' => ['type' => 'string', 'maxLength' => 512], 'confirmation' => $confirmation,
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['folder', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
         ['name' => 'catalog_get_revisions', 'description' => 'Metadata revisions of one record, next to the source content revision.',
             'inputSchema' => $schema(['contentType' => $type, 'originalId' => ['type' => 'string', 'maxLength' => 200]], ['contentType', 'originalId']), 'annotations' => $read],
         ['name' => 'catalog_get_coverage', 'description' => 'Per-section coverage: total, reviewed, with relationships, with draft proposals, unresolved references. Every ratio includes numerator and denominator.',
@@ -125,7 +135,7 @@ function catalogAgentTools(): array
         ['name' => 'catalog_get_related_learning_items', 'description' => 'Related lessons, activities, quizzes, articles and further reading around a record.',
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 200], 'contentType' => $type, 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50]], ['id']), 'annotations' => $read],
         ['name' => 'catalog_get_media_availability', 'description' => 'Which records actually have audio/video, without inventing a duration.',
-            'inputSchema' => $schema(['contentType' => $type, 'media' => ['type' => 'string', 'enum' => ['audio', 'video']]] + $paging), 'annotations' => $read],
+            'inputSchema' => $schema(['contentType' => $type, 'media' => ['type' => 'string', 'enum' => ['audio', 'video', 'subtitle']]] + $paging), 'annotations' => $read],
         ['name' => 'catalog_get_content_pool_coverage', 'description' => 'How much published content can serve a content pool, split by duration-known / mode / language. Ratios include numerator and denominator.',
             'inputSchema' => $schema([]), 'annotations' => $read],
 
@@ -138,6 +148,8 @@ function catalogAgentTools(): array
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'contentType' => $type,
                 'contentId' => ['type' => 'string', 'maxLength' => 200], 'origin' => ['type' => 'string'], 'query' => ['type' => 'string', 'maxLength' => 120]] + $paging),
             'annotations' => $read],
+        ['name' => 'relationships_get_reviews', 'description' => 'The append-only scientific-review history of one universal relationship. Read-only.',
+            'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 60]], ['id']), 'annotations' => $read],
         ['name' => 'relationships_get', 'description' => 'One relationship with evidence, references and revision. Legacy records are marked readOnly.',
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 60]], ['id']), 'annotations' => $read],
         ['name' => 'relationships_get_for_content', 'description' => 'Every incoming and outgoing relationship of one content record.',
@@ -168,6 +180,9 @@ function catalogAgentTools(): array
         ['name' => 'relationships_find_broken', 'description' => 'Relationships whose source or target no longer resolves.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_find_unresolved', 'description' => 'The unresolved-reference queue and unresolved identifiers.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_find_stale', 'description' => 'Relationships whose stored revision no longer matches the content revision.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_preview_broken_queue', 'description' => 'Preview queueing broken relationship targets for editorial follow-up. It never edits the relationship itself.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_commit_broken_queue', 'description' => 'Queue broken targets after ownerConfirmed=true. Published relationships and their states are unchanged.',
+            'inputSchema' => $schema(['confirmation' => $confirmation, 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['confirmation', 'ownerConfirmed']), 'annotations' => $write],
         ['name' => 'relationships_find_conflicts', 'description' => 'Relationships that break registry, publication or evidence rules.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_get_coverage', 'description' => 'Relationship coverage by section and type, with draft/published split.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_get_missing_coverage', 'description' => 'Content with no relationships, split by review state. Absence is not a requirement.',
@@ -252,6 +267,8 @@ function catalogAgentTools(): array
         ['name' => 'knowledge_graph_duplicate_report', 'description' => 'Duplicate relationship candidates, with the reason for each.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'knowledge_graph_review_status', 'description' => 'Content and relationship counts by review/publication state.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'knowledge_graph_validation_report', 'description' => 'Broken, conflicting, duplicate and unresolved relationships in one report.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'knowledge_graph_runtime_verification', 'description' => 'Actual source/target resolution, paged and separate from the stored runtimeVerificationStatus.',
+            'inputSchema' => $schema(['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200], 'offset' => ['type' => 'integer', 'minimum' => 0]]), 'annotations' => $read],
         ['name' => 'knowledge_graph_import_readiness', 'description' => 'Separates data-production, import, approval and publication readiness. Percentages are auditable ratios.', 'inputSchema' => $schema([]), 'annotations' => $read],
     ];
 }
@@ -373,6 +390,15 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentResult(catalogExport($db, $args, (int) ($args['limit'] ?? 500)));
         case 'catalog_import_status':
             return catalogAgentResult(catalogImportStatus($db));
+        case 'catalog_drive_status':
+            return catalogAgentResult(catalogDriveStatus());
+        case 'catalog_drive_inventory':
+            return catalogAgentResult(catalogDriveInventory((string) ($args['folder'] ?? '')));
+        case 'catalog_drive_preview_import':
+            return catalogAgentResult(catalogDrivePreview($db, $context, (string) ($args['folder'] ?? '')), 'preview_import');
+        case 'catalog_drive_commit_import':
+            return catalogAgentResult(catalogDriveCommit($db, $context, (string) ($args['folder'] ?? ''),
+                (string) ($args['confirmation'] ?? '')), 'commit_import');
         case 'catalog_get_revisions':
             $type = (string) ($args['contentType'] ?? '');
             $id = (string) ($args['originalId'] ?? '');
@@ -414,6 +440,8 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             $page = relationshipList($db, $args, $limit, $offset);
             return catalogAgentResult(['items' => $page['items'], 'total' => $page['total'],
                 'pagination' => ['limit' => $limit, 'offset' => $offset, 'nextCursor' => $page['nextCursor']]]);
+        case 'relationships_get_reviews':
+            return catalogAgentResult(['reviews' => relationshipReviews($db, (string) ($args['id'] ?? ''))]);
         case 'relationships_get':
             $row = relationshipRow($db, (string) ($args['id'] ?? ''));
             if ($row === null) {
@@ -467,6 +495,10 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentResult(knowledgeGraphUnresolved($db));
         case 'relationships_find_stale':
             return catalogAgentResult(['stale' => relationshipStale($db)]);
+        case 'relationships_preview_broken_queue':
+            return catalogAgentResult(relationshipBrokenQueue($db, $context), 'preview');
+        case 'relationships_commit_broken_queue':
+            return catalogAgentResult(relationshipBrokenQueue($db, $context, (string) ($args['confirmation'] ?? '')), 'commit');
         case 'relationships_find_conflicts':
             return catalogAgentResult(['conflicts' => relationshipConflicts($db)]);
         case 'relationships_get_coverage':
@@ -619,6 +651,8 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentResult(knowledgeGraphReviewStatus($db));
         case 'knowledge_graph_validation_report':
             return catalogAgentResult(knowledgeGraphValidationReport($db));
+        case 'knowledge_graph_runtime_verification':
+            return catalogAgentResult(knowledgeGraphRuntimeVerification($db, (int) ($args['limit'] ?? 50), (int) ($args['offset'] ?? 0)));
         case 'knowledge_graph_import_readiness':
             return catalogAgentResult(knowledgeGraphImportReadiness($db));
     }
@@ -690,16 +724,23 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
     $records = catalogRecords($db);
     $records = array_values(array_filter($records, static fn (array $record): bool => !$publishedOnly
         || ($record['publicationStatus'] === 'published' && $record['publicEligibility'] !== false)));
-    $duration = static function (array $record, string $mode): array {
+    $duration = static function (array $record, string $mode, ?string $language = null): array {
+        $details = is_array($record['mediaDetails'] ?? null) ? $record['mediaDetails'] : null;
+        $audioSeconds = $record['actualAudioDuration'];
+        $videoSeconds = $record['actualVideoDuration'];
+        if ($details !== null && $language !== null) {
+            $audioSeconds = $details['audio'][$language] ?? $audioSeconds;
+            $videoSeconds = $details['video'][$language] ?? $videoSeconds;
+        }
         $reading = $record['estimatedReadingDuration'];
-        $audio = $record['actualAudioDuration'] !== null ? (int) ceil($record['actualAudioDuration'] / 60) : null;
-        $video = $record['actualVideoDuration'] !== null ? (int) ceil($record['actualVideoDuration'] / 60) : null;
+        $audio = $audioSeconds !== null ? (int) ceil($audioSeconds / 60) : null;
+        $video = $videoSeconds !== null ? (int) ceil($videoSeconds / 60) : null;
         return match ($mode) {
             'reading' => ['minutes' => $reading, 'basis' => 'estimatedReadingDuration (minutes)'],
-            'listening' => ['minutes' => $audio, 'basis' => 'actualAudioDuration / 60, rounded up'],
-            'watching' => ['minutes' => $video, 'basis' => 'actualVideoDuration / 60, rounded up'],
+            'listening' => ['minutes' => $audio, 'basis' => 'active ' . ($language ?? 'first') . ' audio duration / 60, rounded up'],
+            'watching' => ['minutes' => $video, 'basis' => 'active ' . ($language ?? 'first') . ' video duration / 60, rounded up'],
             default => ['minutes' => $reading ?? $audio ?? $video, 'basis' => $reading !== null ? 'estimatedReadingDuration (minutes)'
-                : ($audio !== null ? 'actualAudioDuration / 60, rounded up' : ($video !== null ? 'actualVideoDuration / 60, rounded up' : 'unknown'))],
+                : ($audio !== null ? 'active audio duration / 60, rounded up' : ($video !== null ? 'active video duration / 60, rounded up' : 'unknown'))],
         };
     };
     $mode = (string) ($args['mode'] ?? 'any');
@@ -734,19 +775,34 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
                 default => true,
             };
             if (!$modeCheck) continue;
-            $d = $duration($record, $mode);
+            $d = $duration($record, $mode, is_string($args['language'] ?? null) ? $args['language'] : null);
             if ($max !== null && ($d['minutes'] === null || $d['minutes'] > $max)) continue;
             $items[] = ['record' => catalogSummary($record), 'duration' => $d, 'durationKnown' => $d['minutes'] !== null];
             if (count($items) >= $limit) break;
         }
-        return catalogAgentResult(['items' => $items, 'total' => count($items), 'mode' => $mode,
+        $diagnostics = null;
+        if ($items === []) {
+            $topicId = $topic !== null ? (topicsList($db, ['query' => $topic])[0]['id'] ?? null) : null;
+            $mapped = $topicId !== null ? count(topicsContent($db, $topicId, 500)['items']) : 0;
+            $matchingFields = count(array_filter($records, static fn (array $r): bool => $topic !== null
+                && str_contains(catalogFold(implode(' ', array_merge($r['topics'], $r['keywords']))), catalogFold($topic))));
+            $durationKnown = count(array_filter($records, static fn (array $r): bool => $r['estimatedReadingDuration'] !== null
+                || $r['actualAudioDuration'] !== null || $r['actualVideoDuration'] !== null));
+            $diagnostics = ['reason' => $mapped === 0 && $matchingFields === 0 ? 'no_topic_mapping_or_topic_field'
+                : ($durationKnown === 0 ? 'no_known_duration' : 'no_content_matches_all_filters'),
+                'topicId' => $topicId, 'mappedContentForTopic' => $mapped, 'contentMatchingTopicField' => $matchingFields,
+                'publishedEligibleRecords' => count($records), 'recordsWithKnownDuration' => $durationKnown,
+                'note' => 'The query is not widened to unrelated content to make a result appear.'];
+        }
+        return catalogAgentResult(['items' => $items, 'total' => count($items), 'mode' => $mode, 'diagnostics' => $diagnostics,
             'note' => 'A duration is never estimated here; null means unmeasured. Drafts are excluded unless includeDrafts=true.']);
     }
     if ($tool === 'catalog_search_by_duration') {
         $max = (int) $args['maxMinutes'];
         $basis = (string) ($args['basis'] ?? 'any');
         foreach ($records as $record) {
-            $d = $duration($record, $basis === 'audio' ? 'listening' : ($basis === 'video' ? 'watching' : ($basis === 'reading' ? 'reading' : 'any')));
+            $d = $duration($record, $basis === 'audio' ? 'listening' : ($basis === 'video' ? 'watching' : ($basis === 'reading' ? 'reading' : 'any')),
+                is_string($args['language'] ?? null) ? $args['language'] : null);
             if ($d['minutes'] === null || $d['minutes'] > $max) continue;
             if (isset($args['contentType']) && $record['contentType'] !== $args['contentType']) continue;
             if (isset($args['language']) && !in_array($args['language'], $record['availableLanguages'], true)) continue;
@@ -829,7 +885,7 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
             if (isset($args['media']) && !in_array($args['media'], $record['availableMedia'], true)) continue;
             if (isset($args['contentType']) && $record['contentType'] !== $args['contentType']) continue;
             $items[] = catalogSummary($record) + ['durations' => ['audio' => $record['actualAudioDuration'], 'video' => $record['actualVideoDuration'],
-                'reading' => $record['estimatedReadingDuration']]];
+                'reading' => $record['estimatedReadingDuration']], 'mediaDetails' => $record['mediaDetails'] ?? null];
             if (count($items) >= $limit) break;
         }
         return catalogAgentResult(['items' => $items, 'total' => count($items)]);
@@ -839,12 +895,14 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
         $withAnyDuration = count(array_filter($records, static fn (array $r): bool => $r['estimatedReadingDuration'] !== null || $r['actualAudioDuration'] !== null || $r['actualVideoDuration'] !== null));
         $audio = count(array_filter($records, static fn (array $r): bool => in_array('audio', $r['availableMedia'], true)));
         $video = count(array_filter($records, static fn (array $r): bool => in_array('video', $r['availableMedia'], true)));
+        $subtitles = count(array_filter($records, static fn (array $r): bool => is_array($r['mediaDetails']['subtitles'] ?? null) && $r['mediaDetails']['subtitles'] !== []));
         $byLanguage = [];
         foreach ($records as $record) foreach ($record['availableLanguages'] as $language) $byLanguage[$language] = ($byLanguage[$language] ?? 0) + 1;
         return catalogAgentResult(['total' => $total, 'byLanguage' => $byLanguage,
             'durationKnown' => graphRatio($withAnyDuration, $total, 'records with any measured/estimated duration / published eligible records'),
             'audioAvailable' => graphRatio($audio, $total, 'records with audio / published eligible records'),
             'videoAvailable' => graphRatio($video, $total, 'records with video / published eligible records'),
+            'subtitlesAvailable' => graphRatio($subtitles, $total, 'records with an active subtitle slot / published eligible records'),
             'note' => 'Draft or ineligible content is excluded; a null duration is not estimated.']);
     }
     catalogAgentFail('Unsupported content-pool tool');

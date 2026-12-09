@@ -124,6 +124,15 @@ function relationshipTables(PDO $db): void
         operation TEXT NOT NULL, payload_hash TEXT NOT NULL, expires_at INTEGER NOT NULL,
         used_at INTEGER, result TEXT, created_at INTEGER NOT NULL
     )');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, relationship_id TEXT NOT NULL, revision INTEGER NOT NULL,
+        decision TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', reviewer TEXT NOT NULL, at INTEGER NOT NULL
+    )');
+    $db->exec('CREATE INDEX IF NOT EXISTS relationship_reviews_item ON relationship_reviews(relationship_id, id)');
+    $db->exec('CREATE TRIGGER IF NOT EXISTS relationship_reviews_no_update BEFORE UPDATE ON relationship_reviews
+        BEGIN SELECT RAISE(ABORT, \'relationship reviews are append-only\'); END');
+    $db->exec('CREATE TRIGGER IF NOT EXISTS relationship_reviews_no_delete BEFORE DELETE ON relationship_reviews
+        BEGIN SELECT RAISE(ABORT, \'relationship reviews are append-only\'); END');
     $db->exec('CREATE TABLE IF NOT EXISTS relationship_unresolved (
         id INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL, reason TEXT NOT NULL,
         import_id TEXT, status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL,
@@ -135,6 +144,13 @@ function relationshipTables(PDO $db): void
         updated INTEGER NOT NULL DEFAULT 0, unchanged INTEGER NOT NULL DEFAULT 0, duplicates INTEGER NOT NULL DEFAULT 0,
         unresolved INTEGER NOT NULL DEFAULT 0, invalid INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL, actor TEXT NOT NULL
+    )');
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_import_chunks (
+        import_id TEXT NOT NULL, chunk_index INTEGER NOT NULL, chunk_hash TEXT NOT NULL,
+        state TEXT NOT NULL DEFAULT \'pending\', created INTEGER NOT NULL DEFAULT 0,
+        updated INTEGER NOT NULL DEFAULT 0, skipped INTEGER NOT NULL DEFAULT 0,
+        detail TEXT NOT NULL DEFAULT \'\', at INTEGER NOT NULL,
+        PRIMARY KEY(import_id, chunk_index)
     )');
     $db->exec('CREATE TABLE IF NOT EXISTS relationship_import_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT, import_id TEXT NOT NULL, relationship_id TEXT,
@@ -369,45 +385,106 @@ function relationshipLegacyAcademy(PDO $db): array
 /** All relationships, universal and legacy. */
 function relationshipAll(PDO $db): array
 {
+    $GLOBALS['relationshipAllCache'] ??= new WeakMap();
+    $cache = $GLOBALS['relationshipAllCache'];
+    if (isset($cache[$db])) return $cache[$db];
     relationshipTables($db);
     $out = [];
     foreach ($db->query('SELECT * FROM relationship_records ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) $out[] = relationshipFromRow($row);
     foreach (relationshipLegacyHadith($db) as $row) $out[] = $row;
     foreach (relationshipLegacyAcademy($db) as $row) $out[] = $row;
+    $cache[$db] = $out;
     return $out;
 }
 
+function relationshipCacheClear(?PDO $db = null): void
+{
+    $GLOBALS['relationshipAllCache'] = new WeakMap();
+}
+
 /** Relationship records matching filters, paginated. */
+/** Filter one legacy row against the same list filters. */
+function relationshipFilterRow(array $row, array $filters): bool
+{
+    foreach (['sourceType' => 'sourceType', 'sourceId' => 'sourceId', 'targetType' => 'targetType', 'targetId' => 'targetId',
+        'relationType' => 'relationType', 'publicationStatus' => 'publicationStatus', 'origin' => 'origin'] as $filter => $field) {
+        if (isset($filters[$filter]) && $filters[$filter] !== '' && $row[$field] !== $filters[$filter]) return false;
+    }
+    if (isset($filters['contentType']) && $filters['contentType'] !== ''
+        && $row['sourceType'] !== $filters['contentType'] && $row['targetType'] !== $filters['contentType']) return false;
+    if (isset($filters['contentId']) && $filters['contentId'] !== ''
+        && $row['sourceId'] !== $filters['contentId'] && $row['targetId'] !== $filters['contentId']) return false;
+    if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
+        $needle = catalogFold((string) $filters['query']);
+        $haystack = catalogFold(implode(' ', [$row['id'], $row['sourceId'], $row['targetId'], $row['description']['ar'], $row['description']['en'],
+            implode(' ', $row['topics']), $row['relationType']]));
+        if (!str_contains($haystack, $needle)) return false;
+    }
+    return true;
+}
+
+/** Universal relationship SQL WHERE for list filters; returns [sql, args]. */
+function relationshipUniversalWhere(array $filters): array
+{
+    $where = [];
+    $args = [];
+    foreach (['sourceType' => 'source_type', 'sourceId' => 'source_id', 'targetType' => 'target_type', 'targetId' => 'target_id',
+        'relationType' => 'relation_type', 'publicationStatus' => 'publication_status', 'origin' => 'origin'] as $filter => $column) {
+        if (isset($filters[$filter]) && $filters[$filter] !== '') { $where[] = $column . ' = ?'; $args[] = $filters[$filter]; }
+    }
+    if (isset($filters['contentType']) && $filters['contentType'] !== '') {
+        $where[] = '(source_type = ? OR target_type = ?)'; $args[] = $filters['contentType']; $args[] = $filters['contentType'];
+    }
+    if (isset($filters['contentId']) && $filters['contentId'] !== '') {
+        $where[] = '(source_id = ? OR target_id = ?)'; $args[] = $filters['contentId']; $args[] = $filters['contentId'];
+    }
+    if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
+        $pattern = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $filters['query']) . '%';
+        $where[] = '(id LIKE ? OR source_id LIKE ? OR target_id LIKE ? OR description_ar LIKE ? OR description_en LIKE ?)';
+        $args[] = $pattern; $args[] = $pattern; $args[] = $pattern; $args[] = $pattern; $args[] = $pattern;
+    }
+    return [$where === [] ? '1=1' : implode(' AND ', $where), $args];
+}
+
 function relationshipList(PDO $db, array $filters, int $limit = 20, int $offset = 0): array
 {
+    relationshipTables($db);
     $limit = max(1, min(RELATIONSHIP_LIST_MAX, $limit));
     $offset = max(0, $offset);
-    $all = array_values(array_filter(relationshipAll($db), static function (array $row) use ($filters): bool {
-        foreach (['sourceType' => 'sourceType', 'sourceId' => 'sourceId', 'targetType' => 'targetType', 'targetId' => 'targetId',
-            'relationType' => 'relationType', 'publicationStatus' => 'publicationStatus', 'origin' => 'origin'] as $filter => $field) {
-            if (isset($filters[$filter]) && $filters[$filter] !== '' && $row[$field] !== $filters[$filter]) return false;
-        }
-        if (isset($filters['contentType']) && $filters['contentType'] !== ''
-            && $row['sourceType'] !== $filters['contentType'] && $row['targetType'] !== $filters['contentType']) return false;
-        if (isset($filters['contentId']) && $filters['contentId'] !== ''
-            && $row['sourceId'] !== $filters['contentId'] && $row['targetId'] !== $filters['contentId']) return false;
-        if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
-            $needle = catalogFold((string) $filters['query']);
-            $haystack = catalogFold(implode(' ', [$row['id'], $row['sourceId'], $row['targetId'], $row['description']['ar'], $row['description']['en'],
-                implode(' ', $row['topics']), $row['relationType']]));
-            if (!str_contains($haystack, $needle)) return false;
-        }
-        return true;
-    }));
+    [$where, $args] = relationshipUniversalWhere($filters);
+    $count = $db->prepare('SELECT COUNT(*) FROM relationship_records WHERE ' . $where);
+    $count->execute($args);
+    $universalTotal = (int) $count->fetchColumn();
+    // Only the requested window is read; indexed columns do the filtering.
+    $rows = $db->prepare('SELECT * FROM relationship_records WHERE ' . $where . ' ORDER BY id LIMIT ? OFFSET ?');
+    $rows->execute([...$args, min(1000, $offset + $limit), 0]);
+    $universal = array_map('relationshipFromRow', $rows->fetchAll(PDO::FETCH_ASSOC));
+    $universal = array_values(array_filter($universal, static fn (array $row): bool => relationshipFilterRow($row, $filters)));
+    $legacy = array_values(array_filter(array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)),
+        static fn (array $row): bool => relationshipFilterRow($row, $filters)));
+    $total = $universalTotal + count($legacy);
+    $all = array_merge($universal, $legacy);
     usort($all, static fn (array $a, array $b): int => strcmp($a['id'], $b['id']));
-    return ['items' => array_slice($all, $offset, $limit), 'total' => count($all), 'nextCursor' => $offset + $limit < count($all) ? (string) ($offset + $limit) : null];
+    $items = array_slice($all, $offset, $limit);
+    return ['items' => $items, 'total' => $total, 'nextCursor' => $offset + $limit < $total ? (string) ($offset + $limit) : null];
 }
 
 function relationshipForContent(PDO $db, string $type, string $id, ?string $status = null): array
 {
+    relationshipTables($db);
+    $sql = 'SELECT * FROM relationship_records WHERE ((source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?))';
+    $args = [$type, $id, $type, $id];
+    if ($status !== null) { $sql .= ' AND publication_status = ?'; $args[] = $status; }
+    $query = $db->prepare($sql . ' ORDER BY id');
+    $query->execute($args);
+    $universal = array_map('relationshipFromRow', $query->fetchAll(PDO::FETCH_ASSOC));
     $outgoing = [];
     $incoming = [];
-    foreach (relationshipAll($db) as $row) {
+    foreach ($universal as $row) {
+        if ($row['sourceType'] === $type && $row['sourceId'] === $id) $outgoing[] = $row;
+        if ($row['targetType'] === $type && $row['targetId'] === $id) $incoming[] = $row;
+    }
+    foreach (array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)) as $row) {
         if ($status !== null && $row['publicationStatus'] !== $status) continue;
         if ($row['sourceType'] === $type && $row['sourceId'] === $id) $outgoing[] = $row;
         if ($row['targetType'] === $type && $row['targetId'] === $id) $incoming[] = $row;
@@ -417,11 +494,33 @@ function relationshipForContent(PDO $db, string $type, string $id, ?string $stat
 
 function relationshipBetween(PDO $db, string $aType, string $aId, string $bType, string $bId): array
 {
-    return array_values(array_filter(relationshipAll($db), static function (array $row) use ($aType, $aId, $bType, $bId): bool {
+    relationshipTables($db);
+    $query = $db->prepare('SELECT * FROM relationship_records WHERE
+        (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)
+        OR (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)');
+    $query->execute([$aType, $aId, $bType, $bId, $bType, $bId, $aType, $aId]);
+    $out = array_map('relationshipFromRow', $query->fetchAll(PDO::FETCH_ASSOC));
+    foreach (array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)) as $row) {
         $forward = $row['sourceType'] === $aType && $row['sourceId'] === $aId && $row['targetType'] === $bType && $row['targetId'] === $bId;
         $backward = $row['sourceType'] === $bType && $row['sourceId'] === $bId && $row['targetType'] === $aType && $row['targetId'] === $aId;
-        return $forward || $backward;
-    }));
+        if ($forward || $backward) $out[] = $row;
+    }
+    return $out;
+}
+
+/** All relationships touching one node, read through the indexes. */
+function relationshipNeighbors(PDO $db, string $type, string $id, int $limit = 400): array
+{
+    relationshipTables($db);
+    $query = $db->prepare('SELECT * FROM relationship_records WHERE
+        (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?) ORDER BY id LIMIT ?');
+    $query->execute([$type, $id, $type, $id, max(1, min(1000, $limit))]);
+    $out = array_map('relationshipFromRow', $query->fetchAll(PDO::FETCH_ASSOC));
+    foreach (array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)) as $row) {
+        if (($row['sourceType'] === $type && $row['sourceId'] === $id) || ($row['targetType'] === $type && $row['targetId'] === $id)) $out[] = $row;
+        if (count($out) >= $limit) break;
+    }
+    return $out;
 }
 
 /** A bounded breadth-first slice of the graph; never the whole network. */
@@ -430,37 +529,38 @@ function relationshipGraph(PDO $db, string $type, string $id, int $depth = 1, in
     $depth = max(0, min(4, $depth));
     $maxNodes = max(1, min(200, $maxNodes));
     $maxEdges = max(1, min(400, $maxEdges));
-    $edges = relationshipAll($db);
     $nodes = [['type' => $type, 'id' => $id, 'depth' => 0]];
     $seen = [$type . ':' . $id => true];
-    $frontier = [['type' => $type, 'id' => $id]];
+    $frontier = [[$type, $id]];
     $used = [];
+    $edges = [];
     $truncated = false;
     for ($level = 1; $level <= $depth && $frontier !== []; $level++) {
         $next = [];
-        foreach ($frontier as $node) {
-            foreach ($edges as $index => $edge) {
+        foreach ($frontier as [$nodeType, $nodeId]) {
+            foreach (relationshipNeighbors($db, $nodeType, $nodeId, $maxEdges * 2) as $edge) {
                 $other = null;
-                if ($edge['sourceType'] === $node['type'] && $edge['sourceId'] === $node['id']) $other = ['type' => $edge['targetType'], 'id' => $edge['targetId']];
-                elseif ($edge['targetType'] === $node['type'] && $edge['targetId'] === $node['id']) $other = ['type' => $edge['sourceType'], 'id' => $edge['sourceId']];
+                if ($edge['sourceType'] === $nodeType && $edge['sourceId'] === $nodeId) $other = ['type' => $edge['targetType'], 'id' => $edge['targetId']];
+                elseif ($edge['targetType'] === $nodeType && $edge['targetId'] === $nodeId) $other = ['type' => $edge['sourceType'], 'id' => $edge['sourceId']];
                 if ($other === null) continue;
+                if (!isset($used[$edge['id']])) {
+                    if (count($used) >= $maxEdges) { $truncated = true; break 2; }
+                    $used[$edge['id']] = true;
+                    $edges[] = $edge;
+                }
                 $key = $other['type'] . ':' . $other['id'];
                 if (!isset($seen[$key])) {
-                    if (count($nodes) >= $maxNodes) { $truncated = true; continue 2; }
+                    if (count($nodes) >= $maxNodes) { $truncated = true; break 2; }
                     $seen[$key] = true;
                     $nodes[] = $other + ['depth' => $level];
-                    $next[] = $other;
-                }
-                if (!isset($used[$index])) {
-                    if (count($used) >= $maxEdges) { $truncated = true; break 2; }
-                    $used[$index] = true;
+                    $next[] = [$other['type'], $other['id']];
                 }
             }
         }
         $frontier = $next;
     }
-    return ['nodes' => $nodes, 'edges' => array_map(static fn (int $i): array => $edges[$i], array_keys($used)),
-        'depth' => $depth, 'limits' => ['maxNodes' => $maxNodes, 'maxEdges' => $maxEdges], 'truncated' => $truncated];
+    return ['nodes' => $nodes, 'edges' => $edges, 'depth' => $depth,
+        'limits' => ['maxNodes' => $maxNodes, 'maxEdges' => $maxEdges], 'truncated' => $truncated];
 }
 
 /** A shortest path within node/depth/length limits. */
@@ -468,7 +568,6 @@ function relationshipFindPath(PDO $db, string $fromType, string $fromId, string 
 {
     $maxDepth = max(1, min(6, $maxDepth));
     $maxNodes = max(2, min(500, $maxNodes));
-    $edges = relationshipAll($db);
     $goal = $toType . ':' . $toId;
     $start = $fromType . ':' . $fromId;
     $queue = [[$start, []]];
@@ -478,7 +577,7 @@ function relationshipFindPath(PDO $db, string $fromType, string $fromId, string 
         if ($key === $goal) return ['found' => true, 'path' => $path, 'length' => count($path)];
         if (count($path) >= $maxDepth) continue;
         [$type, $id] = explode(':', $key, 2);
-        foreach ($edges as $edge) {
+        foreach (relationshipNeighbors($db, $type, $id, 200) as $edge) {
             $other = null;
             if ($edge['sourceType'] === $type && $edge['sourceId'] === $id) $other = $edge['targetType'] . ':' . $edge['targetId'];
             elseif ($edge['targetType'] === $type && $edge['targetId'] === $id) $other = $edge['sourceType'] . ':' . $edge['sourceId'];
@@ -523,8 +622,58 @@ function relationshipBroken(PDO $db): array
         if (!$target['success']) $problems[] = 'target: ' . $target['code'];
         if ($source['success'] && $source['record']['contentRevision'] !== null && $row['sourceRevision'] !== null && $source['record']['contentRevision'] !== $row['sourceRevision']) $problems[] = 'source revision changed';
         if ($target['success'] && $target['record']['contentRevision'] !== null && $row['targetRevision'] !== null && $target['record']['contentRevision'] !== $row['targetRevision']) $problems[] = 'target revision changed';
-        if ($problems !== []) $out[] = ['id' => $row['id'], 'problems' => $problems, 'origin' => $row['origin']];
+        if ($problems === []) continue;
+        $out[] = ['id' => $row['id'], 'problems' => $problems, 'origin' => $row['origin'],
+            'relationType' => $row['relationType'], 'publicationStatus' => $row['publicationStatus'],
+            'source' => ['type' => $row['sourceType'], 'id' => $row['sourceId'], 'resolved' => $source['success'],
+                'code' => $source['success'] ? 'OK' : $source['code'], 'message' => $source['success'] ? null : ($source['message'] ?? null)],
+            'target' => ['type' => $row['targetType'], 'id' => $row['targetId'], 'resolved' => $target['success'],
+                'code' => $target['success'] ? 'OK' : $target['code'], 'message' => $target['success'] ? null : ($target['message'] ?? null)]];
     }
+    return $out;
+}
+
+/**
+ * Queue broken relationship targets for editorial follow-up. This never edits
+ * the relationship itself; it only records that its target needs a decision.
+ */
+function relationshipBrokenQueue(PDO $db, array $context, ?string $confirmation = null): array
+{
+    relationshipTables($db);
+    $broken = array_values(array_filter(relationshipBroken($db), static fn (array $row): bool => !$row['target']['resolved']));
+    $existing = [];
+    foreach ($db->query("SELECT payload FROM relationship_unresolved WHERE status = 'open'")->fetchAll(PDO::FETCH_COLUMN) as $payload) {
+        $decoded = json_decode((string) $payload, true);
+        if (is_array($decoded) && is_string($decoded['relationshipId'] ?? null)) $existing[$decoded['relationshipId']] = true;
+    }
+    $new = array_values(array_filter($broken, static fn (array $row): bool => !isset($existing[$row['id']])));
+    $hash = catalogPayloadHash(array_map(static fn (array $row): string => $row['id'], $broken));
+    if ($confirmation === null) {
+        return ['success' => true, 'operation' => 'queue_broken', 'saved' => false, 'broken' => count($broken),
+            'wouldQueue' => count($new), 'alreadyQueued' => count($broken) - count($new),
+            'confirmation' => relationshipToken($db, (int) $context['keyId'], 'relationships', 'queue_broken', $hash),
+            'expiresInSeconds' => RELATIONSHIP_TOKEN_TTL, 'items' => $broken];
+    }
+    if (($context['ownerConfirmed'] ?? false) !== true) throw new InvalidArgumentException('Explicit owner confirmation is required');
+    $token = relationshipTokenCheck($db, $confirmation, (int) $context['keyId'], 'relationships', 'queue_broken', $hash);
+    if (!$token['ok']) throw new InvalidArgumentException($token['code'] . ': ' . $token['message']);
+    if ($token['replayed']) return ($token['result'] ?? []) + ['replayed' => true];
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        foreach ($new as $row) {
+            $db->prepare('INSERT INTO relationship_unresolved (payload, reason, import_id, status, created_at) VALUES (?, ?, ?, ?, ?)')
+                ->execute([catalogJson(['relationshipId' => $row['id'], 'source' => $row['source'], 'target' => $row['target'],
+                    'relationType' => $row['relationType'], 'publicationStatus' => $row['publicationStatus']]),
+                    'broken target ' . $row['target']['code'], null, 'open', time()]);
+        }
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        catalogRollback($db);
+        throw $error;
+    }
+    $out = ['success' => true, 'saved' => true, 'queued' => count($new), 'alreadyQueued' => count($broken) - count($new)];
+    relationshipCacheClear($db);
+    relationshipTokenUse($db, $confirmation, $out);
     return $out;
 }
 
@@ -614,17 +763,8 @@ function relationshipValidateBatch(PDO $db, array $payload, string $operation = 
     $results = [];
     $counts = ['valid' => 0, 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'duplicates' => 0, 'invalid' => 0,
         'unresolved' => 0, 'conflicts' => 0, 'blockedForPublication' => 0, 'warnings' => 0];
-    // Load the graph once for the whole batch; asking per record made large previews quadratic.
-    $existingAll = relationshipAll($db);
-    $byId = [];
-    $legacy = [];
-    $pairIndex = [];
-    foreach ($existingAll as $other) {
-        $byId[$other['id']] = $other;
-        if ($other['readOnly']) $legacy[] = $other;
-        $pair = $other['sourceType'] . ':' . $other['sourceId'] . '|' . $other['targetType'] . ':' . $other['targetId'] . '|' . $other['relationType'];
-        $pairIndex[$pair][] = $other;
-    }
+    // Legacy stores are small and indexed in memory; universal rows are queried by id/pair.
+    $legacy = array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db));
     foreach ($records as $index => $record) {
         if (!is_array($record) || array_is_list($record)) {
             $results[] = ['index' => $index, 'id' => null, 'outcome' => 'invalid', 'errors' => [['code' => 'INVALID_RECORD', 'message' => 'object required']],
@@ -651,7 +791,7 @@ function relationshipValidateBatch(PDO $db, array $payload, string $operation = 
                 $counts['duplicates']++;
             }
             if ($id !== null) $seen[$id] ??= $index;
-            if ($outcome !== 'duplicates') $existing = $id !== null ? ($byId[$id] ?? null) : null;
+            if ($outcome !== 'duplicates' && $id !== null) $existing = relationshipRow($db, $id);
             // The legacy stores keep their own ids; the same link must be recognised by its pair, not only by the new id.
             if ($outcome !== 'duplicates') {
                 foreach ($legacy as $other) {
@@ -684,7 +824,21 @@ function relationshipValidateBatch(PDO $db, array $payload, string $operation = 
                     $counts['conflicts']++;
                 } else {
                     $same = relationshipComparable($normalized) === relationshipComparable($existing);
-                    if ($same) {
+                    if ($isUpdate) {
+                        // An update proposal is not a duplicate of its own target.
+                        if (!is_int($record['expectedRevision'] ?? null)) {
+                            $check['errors'][] = ['code' => 'MISSING_REVISION', 'message' => 'expectedRevision is required to change this relationship'];
+                            $outcome = 'invalid';
+                            $counts['invalid']++;
+                        } elseif ((int) $record['expectedRevision'] !== $existing['revision']) {
+                            $check['errors'][] = ['code' => 'REVISION_MISMATCH', 'message' => 'the relationship is at revision ' . $existing['revision'] . ', not ' . (int) $record['expectedRevision']];
+                            $outcome = 'conflicts';
+                            $counts['conflicts']++;
+                        } else {
+                            $outcome = $same ? 'unchanged' : 'updated';
+                            $counts[$outcome]++;
+                        }
+                    } elseif ($same) {
                         $outcome = 'unchanged';
                         $counts['unchanged']++;
                     } elseif (!is_int($record['expectedRevision'] ?? null)) {
@@ -704,7 +858,13 @@ function relationshipValidateBatch(PDO $db, array $payload, string $operation = 
                 $counts['created']++;
             }
             // The same pair under another type is legitimate, but it is reported so nobody saves a twin by accident.
-            foreach ($existingAll as $other) {
+            $pairQuery = $db->prepare('SELECT * FROM relationship_records WHERE
+                (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)
+                OR (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?) ORDER BY id LIMIT 20');
+            $pairQuery->execute([$normalized['sourceType'], $normalized['sourceId'], $normalized['targetType'], $normalized['targetId'],
+                $normalized['targetType'], $normalized['targetId'], $normalized['sourceType'], $normalized['sourceId']]);
+            $pairRows = array_map('relationshipFromRow', $pairQuery->fetchAll(PDO::FETCH_ASSOC));
+            foreach (array_merge($pairRows, $legacy) as $other) {
                 if ($other['id'] === $id || $other['relationType'] === $normalized['relationType']) continue;
                 $samePair = $other['sourceType'] === $normalized['sourceType'] && $other['sourceId'] === $normalized['sourceId']
                     && $other['targetType'] === $normalized['targetType'] && $other['targetId'] === $normalized['targetId'];
@@ -762,6 +922,7 @@ function relationshipStore(PDO $db, array $record, string $actor, bool $isUpdate
     $saved = relationshipRow($db, (string) $id);
     $db->prepare('INSERT INTO relationship_revisions (relationship_id, revision, body, actor, at, reason) VALUES (?, ?, ?, ?, ?, ?)')
         ->execute([$id, $revision, catalogJson($saved), $actor, $now, $isUpdate ? 'draft update' : 'draft create']);
+    relationshipCacheClear($db);
     return $saved;
 }
 
@@ -825,6 +986,48 @@ function relationshipRun(PDO $db, array $payload, string $operation, array $cont
     return $out;
 }
 
+/**
+ * A human scientific-review decision on a universal draft. It never publishes.
+ * Legacy hadith/academy reviews stay in their own dashboards.
+ */
+function relationshipReview(PDO $db, string $id, string $decision, string $note, string $reviewer, int $expectedRevision): array
+{
+    relationshipTables($db);
+    $allowed = ['approved', 'changes_requested', 'rejected'];
+    if (!in_array($decision, $allowed, true)) throw new InvalidArgumentException('review decision must be approved, changes_requested or rejected');
+    if (mb_strlen($note) > 2000) throw new InvalidArgumentException('review note is too long');
+    $row = relationshipRow($db, $id);
+    if ($row === null) throw new InvalidArgumentException('relationship not found');
+    if ($row['readOnly']) throw new InvalidArgumentException('legacy relationships are reviewed in their own section');
+    if ($row['publicationStatus'] === 'published') throw new InvalidArgumentException('a published relationship needs the publication revision workflow');
+    if ($row['revision'] !== $expectedRevision) throw new InvalidArgumentException('the relationship changed; refresh before reviewing');
+    if ($decision === 'approved' && $row['blockers'] !== []) throw new InvalidArgumentException('cannot approve with publication blockers: ' . implode('; ', $row['blockers']));
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $db->prepare('UPDATE relationship_records SET scientific_review_status = ?, editorial_status = ?, revision = revision + 1, updated_at = ?, updated_by = ? WHERE id = ?')
+            ->execute([$decision === 'approved' ? 'approved' : ($decision === 'rejected' ? 'rejected' : 'changes_requested'),
+                $decision, time(), $reviewer, $id]);
+        $db->prepare('INSERT INTO relationship_reviews (relationship_id, revision, decision, note, reviewer, at) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$id, $expectedRevision, $decision, $note, $reviewer, time()]);
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        catalogRollback($db);
+        throw $error;
+    }
+    if (function_exists('audit')) audit($db, $reviewer, 'relationship_review_' . $decision, 'relationships', $id);
+    relationshipCacheClear($db);
+    return ['id' => $id, 'decision' => $decision, 'revision' => $expectedRevision + 1, 'reviewedRevision' => $expectedRevision];
+}
+
+/** The review history of one relationship. */
+function relationshipReviews(PDO $db, string $id): array
+{
+    relationshipTables($db);
+    $rows = $db->prepare('SELECT revision, decision, note, reviewer, at FROM relationship_reviews WHERE relationship_id = ? ORDER BY id DESC');
+    $rows->execute([$id]);
+    return $rows->fetchAll(PDO::FETCH_ASSOC);
+}
+
 /** Archive drafts only; published relationships need the human publication workflow. */
 function relationshipArchive(PDO $db, array $payload, string $operation, array $context, ?string $confirmation = null): array
 {
@@ -872,6 +1075,7 @@ function relationshipArchive(PDO $db, array $payload, string $operation, array $
         throw $error;
     }
     $out = ['success' => true, 'operation' => $operation, 'saved' => true, 'published' => false, 'archived' => count($results), 'results' => $results];
+    relationshipCacheClear($db);
     relationshipTokenUse($db, $confirmation, $out);
     return $out;
 }

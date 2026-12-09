@@ -80,3 +80,11 @@ Record the answers under `docs/mcp/IMPLEMENTATION_TRACKER.md`.
 
 - The tools are not claimed to appear in ChatGPT until an authorised deployment and a real client `tools/list` confirm it.
 - No production deployment, merge, reconnect or publication was performed in this branch.
+
+## Hardening deployment (`fix/mcp-v2-production-hardening`)
+
+- Expected tool count after this deployment: **205**.
+- New files: `hosting/admin/catalog-drive-import.php`; updated catalog/relationship modules and admin views.
+- The deploy workflow now also runs `catalog_test`, `catalog_security_test`, `catalog_admin_test`, `catalog_drive_test` before uploading.
+- After deploy, follow `POST_DEPLOYMENT_SMOKE_TEST.md`. Confirm the 11 legacy relationships are no longer broken, academy media appears, and readiness is ≈189/654.
+- Do not merge or deploy this branch without owner approval.

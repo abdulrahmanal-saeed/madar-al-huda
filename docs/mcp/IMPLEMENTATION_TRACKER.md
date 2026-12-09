@@ -157,3 +157,52 @@ If a session ends here: the branch is complete for milestones 1–6, 8 and 9 exc
 2. open the draft PR from the pushed branch (URL above) for owner review;
 3. reconnect the MCP client (`/mcps`) so its tool list refreshes, then run a real `tools/list` + draft commit readback smoke test;
 4. consider adding `catalog_performance_test.php` to CI behind a non-blocking job (it asserts timings on a shared runner).
+
+## Hardening pass — `fix/mcp-v2-production-hardening`
+
+Started 9 December 2026 after the live production review.
+
+| Item | Status |
+|---|---|
+| Resolver: real legacy hadith entry index, series two-part/three-part aliases, section aliases | done |
+| 11 broken legacy relationships root-caused (episode id form) | done, awaiting deploy verification |
+| Academy media join (active slots + variants, per-language durations, subtitles) | done |
+| Readiness published numerator includes legacy adapters | done |
+| Prophet-story file-backed discovery | done |
+| Topic review path (dashboard only) | done |
+| Relationship review path + append-only history (dashboard only) | done |
+| Broken-target queue preview/commit | done |
+| Drive package import (JSON + Docs, read-only) | done |
+| Import metadata files (sequences, durations, eligibility) | done |
+| Report-only import files separated | done |
+| Scale test 75k/150k/300k records, 10k/50k/100k relationships | done |
+| Production deployment of this branch | pending owner approval |
+| Post-deployment smoke test | pending deployment |
+
+See `PRODUCTION_AUDIT.md`, `PRODUCTION_FIXES.md`, `RESOLVER_FIX_REPORT.md`, `BROKEN_RELATIONSHIPS_REPORT.md`, `MEDIA_INTEGRATION_REPORT.md`, `COVERAGE_ACCURACY_REPORT.md`, `IMPORT_READINESS_REPORT.md`, `PERFORMANCE_V2_REPORT.md`, `POST_DEPLOYMENT_SMOKE_TEST.md`.
+### Hardening pass evidence
+
+- Draft PR: https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/267
+- Branch: `fix/mcp-v2-production-hardening`
+- CI on commit `7481a64`: **all checks succeeded** (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, academy media verify).
+- Local scale results: see `PERFORMANCE_V2_REPORT.md`.
+- Tool count: **206** (198 + 2 broken-queue + 4 Drive + 1 review-history).
+
+Remaining after this pass: owner approval to merge/deploy, then run `POST_DEPLOYMENT_SMOKE_TEST.md` against production.
+### Review follow-up (same PR #267)
+
+- Drive manifest completeness, real SHA-256, total byte cap, duplicate-name conflicts and missing/unreadable files: done.
+- Chunked/resumable relationship import (200 per chunk) with chunk tracking, idempotency and rollback: done.
+- `relationship-update-proposals` updates drafts with `expectedRevision`; published rows refused: done.
+- Revision checks for duration/sequence/eligibility metadata: done.
+- Stored runtime state vs actual endpoint resolution split; `knowledge_graph_runtime_verification` added: done.
+- SQL pagination/indexed relationship reads; 100k test peak 384 MB: done.
+- Regression tests: `catalog_drive_test`, `catalog_chunk_test`, `catalog_test`, `catalog_scale_test`.
+- Tool count: 206.
+### Review follow-up evidence (latest)
+
+- PR: https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/267
+- Latest code commit: `47c7fa9`
+- CI on `47c7fa9`: **all checks succeeded** (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, academy verify).
+- New regression tests: `catalog_chunk_test.php`; expanded `catalog_drive_test.php` for missing files, hash mismatch, duplicate names, missing manifest and total size.
+- Tool count: **206**.
