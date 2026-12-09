@@ -38,7 +38,7 @@ function academyMediaDirectory(): string
 /** The slot a file name addresses, or null. Case is folded; nothing else is tolerated. */
 function academyMediaSlotFromName(string $name): ?array
 {
-    if (!preg_match('/\A((?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2})-(AR|EN)\.(mp3|mp4)\z/i', $name, $m)) return null;
+    if (!preg_match('/\A((?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2,3})-(AR|EN)\.(mp3|mp4)\z/i', $name, $m)) return null;
     $lesson = strtoupper($m[1]);
     $language = strtolower($m[2]);
     $extension = strtolower($m[3]);
@@ -394,7 +394,7 @@ function academyMediaServable(PDO $db, string $slotId): ?array
 {
     // Audio/video slots, and subtitle slots (FND-AQD-01-AR.vtt) filled from an active subtitle file.
     $slot = academyMediaSlotFromName($slotId);
-    $isSubtitle = preg_match('/\A(?:FND|INT|ADV)-[A-Z]{3}-\d{2}-(?:AR|EN)\.vtt\z/', $slotId) === 1;
+    $isSubtitle = preg_match('/\A(?:FND|INT|ADV)-[A-Z]{3}-\d{2,3}-(?:AR|EN)\.vtt\z/', $slotId) === 1;
     if (!$isSubtitle && ($slot === null || $slot['id'] !== $slotId)) return null;
     $row = academyMediaSlot($db, $slotId);
     if ($row === null || $row['status'] !== 'ready' || !is_string($row['file'])) return null;

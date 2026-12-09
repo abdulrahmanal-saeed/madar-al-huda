@@ -157,7 +157,7 @@ function academyPublishLessons(PDO $db, array $user, array $selected): array
     return academyTx($db, function () use ($db, $user, $selected): array {
         $bundles = [];
         foreach ($selected as $value) {
-            if (!is_string($value) || preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2}):([a-f0-9]{64})$/D', $value, $m) !== 1) throw new InvalidArgumentException('Invalid publication selection');
+            if (!is_string($value) || preg_match('/^((?:FND|INT|ADV)-[A-Z]{3}-\d{2,3}):([a-f0-9]{64})$/D', $value, $m) !== 1) throw new InvalidArgumentException('Invalid publication selection');
             if (isset($bundles[$m[1]])) throw new InvalidArgumentException('Duplicate lesson selection');
             $bundle = academyPublicationBundle($db, $m[1]);
             if (!hash_equals(academyPublicationSnapshot($bundle), $m[2])) throw new RuntimeException('Lesson or its components changed; reload before publishing: ' . $m[1]);

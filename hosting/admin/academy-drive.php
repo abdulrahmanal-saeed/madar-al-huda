@@ -293,7 +293,7 @@ const ACADEMY_TRACK_RE = 'AQD|PUR|SAL|FST|ZAK|HAD|HAJ|ETH|QUR|USL';
  */
 function academyDriveLessonId(string $text): ?string
 {
-    return preg_match('/(?<![A-Za-z0-9])((?:FND|INT|ADV)-(?:' . ACADEMY_TRACK_RE . ')-\d{2})(?!\d)/iu', $text, $m) === 1 ? strtoupper($m[1]) : null;
+    return preg_match('/(?<![A-Za-z0-9])((?:FND|INT|ADV)-(?:' . ACADEMY_TRACK_RE . ')-\d{2,3})(?!\d)/iu', $text, $m) === 1 ? strtoupper($m[1]) : null;
 }
 
 /** Part named by one folder (or file-name fragment) such as "01 - Lesson AR", "09 - Media Production", "Voiceover-AR". */
@@ -301,7 +301,7 @@ function academyDrivePartFromLabel(string $label): ?string
 {
     $n = mb_strtolower(trim($label));
     // A lesson id and a leading number ("01 - ", "INT-AQD-01 - 05 - ") are not part of the label.
-    $n = (string) preg_replace('/(?<![a-z0-9])(?:fnd|int|adv)-[a-z]{3}-\d{2}(?!\d)/u', ' ', $n);
+    $n = (string) preg_replace('/(?<![a-z0-9])(?:fnd|int|adv)-[a-z]{3}-\d{2,3}(?!\d)/u', ' ', $n);
     $n = (string) preg_replace('/\bv\d+(?:\.\d+)*\b/u', ' ', $n);
     $n = trim((string) preg_replace('/[\s\-–—_.|•:]+/u', ' ', $n));
     $n = trim((string) preg_replace('/^(?:\d{1,2}\s+)+/u', '', $n));
@@ -427,7 +427,7 @@ function academyDriveSupplementalPart(string $name, string $mime, ?string $lesso
         return $mime === ACADEMY_DRIVE_DOC_MIME && preg_match('/^(?:Foundation|Intermediate|Advanced) Production Tracker$/iu', $n) === 1
             ? 'production_tracker' : null;
     }
-    $label = trim((string) preg_replace('/^(?:FND|INT|ADV)-[A-Z]{3}-\d{2}\s*[-–—|:]?\s*/iu', '', $n));
+    $label = trim((string) preg_replace('/^(?:FND|INT|ADV)-[A-Z]{3}-\d{2,3}\s*[-–—|:]?\s*/iu', '', $n));
     if ($mime === 'application/vnd.google-apps.presentation') {
         $visualFolder = false;
         foreach ($folders as $folder) {
@@ -463,7 +463,7 @@ function academyDriveClassify(string $name, string $mime, string $path = ''): ar
     $media = academyMediaParseName($name, implode('/', $folders));
     if ($media === null && preg_match('#^(audio|video|image)/#', $mime, $mm) === 1) {
         // No usable extension, but Drive says what it is.
-        $media = ['lang' => academyDriveLangFromText((string) preg_replace('/(?:FND|INT|ADV)-[A-Z]{3}-\d{2}/i', ' ', $name)), 'type' => $mm[1], 'variant' => 'plain', 'version' => 1, 'ext' => ''];
+        $media = ['lang' => academyDriveLangFromText((string) preg_replace('/(?:FND|INT|ADV)-[A-Z]{3}-\d{2,3}/i', ' ', $name)), 'type' => $mm[1], 'variant' => 'plain', 'version' => 1, 'ext' => ''];
     }
     $noLesson = $lesson === null ? '; no lesson id in the file name or its folders' : '';
     if ($media !== null) {

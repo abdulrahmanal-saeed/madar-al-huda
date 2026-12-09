@@ -1,13 +1,24 @@
 # Academy published feed and online exams
 
-Code: `hosting/admin/academy-feed.php`, routed in `hosting/admin/index.php`. Nothing here publishes anything: it only reads records that a human owner has published (see `REVIEW_WORKFLOW.md`).
+Code: `hosting/admin/academy-feed-v3.php` (protocol 3, what a current app uses) and `hosting/admin/academy-feed.php` (protocol 2, kept for the clients that already shipped). Routed in `hosting/admin/index.php`. Nothing here publishes anything: it only reads records that a human owner has published (see `REVIEW_WORKFLOW.md`).
+
+## Protocol 3 — one page at a time
 
 | Endpoint | Method | Purpose |
 |---|---|---|
-| `?feed=academy-manifest` | GET/HEAD | Sections with byte size, SHA-256 and part hashes (same protocol as `library-manifest`, 256 KiB parts, ETag) |
-| `?feed=academy-part&id=&part=&hash=` | GET | One part, served only if it matches the current published projection (409 otherwise) |
-| `?feed=academy-exam&exam=FND-FINAL` | GET | One built exam attempt: questions without keys, options reshuffled with ids kept; `no-store` |
-| `?feed=academy-grade` | POST JSON | `{examId, answers:[{id, revision, answer}]}` → score, pass, breakdown by level and track, explanations; `no-store`, 64 KiB cap, stores nothing |
+| `?feed=academy-manifest&v=3` | GET/HEAD | The index alone: content version, last update, levels/tracks with lesson counts, published exams (id, level, track, question count, pass mark) and the endpoint names. A few KiB. |
+| `?feed=academy-track&level=FND&track=AQD&page=0&size=25` | GET/HEAD | One page of lesson summaries (id, published revision, title, counts of cards/activities/quiz questions, media languages). `size` ≤ 50; order by `sort_order, id`; `pages`/`total` for stable paging. |
+| `?feed=academy-lesson&id=FND-AQD-01` | GET/HEAD | One complete lesson: body, media, links, cards, activities, lesson quiz **and its own quiz keys**. 404 when the lesson is not published. |
+| `?feed=academy-exam&exam=FND-FINAL` | GET | One built exam attempt, unchanged from protocol 2 (no keys). |
+| `?feed=academy-grade` | POST JSON | Grading, unchanged from protocol 2. |
+
+Every document is deterministic from the published rows, so it carries a strong `ETag`, answers `If-None-Match` with `304`, and is gzipped when the client accepts it. One lesson is one request and one cache file: an update asks again only for the lessons whose published revision moved.
+
+## Protocol 2 — the legacy snapshot
+
+`?feed=academy-manifest` (without `v=3`) still answers the shape the shipped apps expect: `protocol: 2`, 256 KiB parts, one section per level/track with `lessons` and `quizKeys`, plus `catalog` and `exams`. The encoded projection is stored once per content version in `academy_feed_cache` (migration 13), so the manifest is a table read and a part is one indexed lookup instead of re-serializing the whole academy.
+
+The whole academy is about 25 MB and a shipped client accepts at most 16 MiB, so that manifest carries `catalog` + `exams` + as many level/track sections as fit **and says `truncated: true`**. A client on protocol 3 receives everything. The truncation is a property of the old client's hard limit, not of the data: no lesson is unpublished or altered.
 
 ## Sections
 

@@ -83,6 +83,9 @@ jobs:
           php hosting/tests/academy_media_drive_test.php
           php hosting/tests/academy_media_variants_test.php
           php hosting/tests/academy_media_gc_test.php
+          php hosting/tests/academy_feed_v3_test.php
+          php hosting/tests/academy_exam_types_test.php
+          php hosting/tests/academy_feed_scale_test.php
           php hosting/tests/academy_lesson_complete_test.php
           php hosting/tests/academy_exams_test.php
           php hosting/tests/academy_extract_parity_test.php
