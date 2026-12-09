@@ -76,7 +76,11 @@ class HostedFeed {
     final request = http.Request('GET', url)
       ..followRedirects = false
       ..headers['Accept'] = 'application/json';
-    if (etag != null) request.headers['If-None-Match'] = etag;
+    if (etag != null) {
+      // The same tag twice: some shared-hosting caches drop If-None-Match.
+      request.headers['If-None-Match'] = etag;
+      request.headers['X-If-None-Match'] = etag;
+    }
     final response = await _client.send(request);
     if (response.statusCode == 304) {
       await response.stream.listen(null).cancel();

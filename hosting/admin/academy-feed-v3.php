@@ -186,7 +186,9 @@ function academyV3Respond(string $body, ?string $ifNoneMatch, bool $etag = true,
     if ($etag) {
         $tag = '"' . substr(hash('sha256', $body), 0, 40) . '"';
         header('ETag: ' . $tag);
-        if (trim((string) $ifNoneMatch) === $tag) {
+        // A cache in front of the host may hand the tag back as a weak one ("W/…"); the bytes are the same.
+        $given = preg_replace('#^\s*W/#i', '', trim((string) $ifNoneMatch));
+        if ($given === $tag) {
             http_response_code(304);
             exit;
         }
@@ -209,6 +211,8 @@ function academyV3Respond(string $body, ?string $ifNoneMatch, bool $etag = true,
 /** Routes the protocol 3 feeds. Returns never. */
 function serveAcademyV3(PDO $db, string $feed, array $query, string $method, ?string $ifNoneMatch): never
 {
+    // Some caches in front of shared hosting drop If-None-Match; the app sends the same tag in X-If-None-Match too.
+    $ifNoneMatch = $ifNoneMatch ?? ($_SERVER['HTTP_X_IF_NONE_MATCH'] ?? null);
     if (!in_array($method, ['GET', 'HEAD'], true)) {
         header('Allow: GET, HEAD');
         http_response_code(405);
