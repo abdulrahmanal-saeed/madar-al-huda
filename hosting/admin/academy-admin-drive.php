@@ -239,9 +239,16 @@ function academyAdminDriveAction(PDO $db, array $user, string $action): string
             $prefix = strtoupper(trim(academyPost('prefix')));
             $opts = $lessons !== [] ? ['lessons' => $lessons] : ($prefix !== '' ? ['prefix' => $prefix] : throw new InvalidArgumentException('حدّد دروسًا أو بادئة.'));
             $commit = academyPost('academy_confirm') === 'yes';
+            $type = academyPost('media_type');
+            if ($type !== '') {
+                if (!in_array($type, ['audio', 'video', 'subtitle', 'image', 'pdf'], true)) throw new InvalidArgumentException('نوع وسائط غير صالح');
+                $opts['types'] = [$type];
+            }
+            $opts['retry'] = academyPost('media_retry') === 'yes';
             $r = academyMediaDriveImport($db, academyDriveAgentClient(), $actor, $opts + ['dryRun' => !$commit]);
             return ($commit ? 'نُزّل' : 'معاينة: سيُنزّل') . " {$r['attached']}، بلا تغيير {$r['unchanged']}، غير مطابق {$r['unmatched']}، متعارض {$r['ambiguous']}، مرفوض {$r['rejected']}"
-                . ($r['remaining'] > 0 ? "، متبقٍ {$r['remaining']} (اضغط مرة أخرى)" : '') . ($r['choiceRequired'] > 0 ? "، يلزم اختيار النسخة في {$r['choiceRequired']} خانة" : '') . '. لم يُنشر شيء.';
+                . "، مستبعد {$r['excluded']}، مؤجل {$r['blocked']}" . ($r['capacityError'] !== null ? ' — ' . $r['capacityError'] : '')
+                . ($r['remaining'] > 0 ? "، متبقٍ {$r['remaining']}" . ($r['capacityError'] === null ? ' (اضغط مرة أخرى)' : ' (عالج التخزين أولًا)') : '') . ($r['choiceRequired'] > 0 ? "، يلزم اختيار النسخة في {$r['choiceRequired']} خانة" : '') . '. لم يُنشر شيء.';
         case 'academy_media_select':
             $r = academyMediaVariantSelect($db, $actor, academyPost('media_id'));
             return 'صارت ' . $r['mediaId'] . ' النسخة النشطة' . ($r['slot'] !== null ? ' في ' . $r['slot'] : '') . '. لم يُنشر شيء.';

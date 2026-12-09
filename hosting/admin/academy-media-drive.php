@@ -32,7 +32,8 @@ function academyMediaDriveImport(PDO $db, AcademyDriveClient $drive, string $act
     foreach ($r['unmatchedList'] as $u) $items[] = ['file' => $u['name'], 'outcome' => 'unmatched', 'detail' => $u['reason'] . ' — ' . $u['action']];
     return ['committed' => $r['committed'], 'attached' => $r['imported'], 'unchanged' => $r['unchanged'], 'unmatched' => $r['unmatched'],
         'ambiguous' => $ambiguous, 'rejected' => $r['rejected'], 'unsupported' => 0, 'noLesson' => 0, 'remaining' => $r['remaining'],
-        'inProgress' => $r['inProgress'], 'activated' => $r['activated'], 'choiceRequired' => $r['choiceRequired'], 'items' => $items];
+        'inProgress' => $r['inProgress'], 'activated' => $r['activated'], 'choiceRequired' => $r['choiceRequired'],
+        'excluded' => $r['excluded'], 'blocked' => $r['blocked'], 'capacityError' => $r['capacityError'], 'storage' => $r['storage'], 'items' => $items];
 }
 
 /** Re-checks a ready slot against the disk: file present, recorded size, content type and SHA-256. */
@@ -66,5 +67,5 @@ function academyMediaStatus(PDO $db, ?string $status, ?string $prefix, int $limi
     $rows->execute([...$args, $limit, $offset]);
     $noDuration = (int) $db->query("SELECT COUNT(*) FROM academy_media WHERE status = 'ready' AND duration_seconds IS NULL")->fetchColumn();
     return ['counts' => $counts, 'readyWithoutDuration' => $noDuration, 'total' => (int) $total->fetchColumn(), 'slots' => $rows->fetchAll(PDO::FETCH_ASSOC),
-        'unmatched' => (int) $db->query('SELECT COUNT(*) FROM academy_media_unmatched')->fetchColumn()];
+        'unmatched' => (int) $db->query('SELECT COUNT(*) FROM academy_media_unmatched')->fetchColumn(), 'storage' => academyMediaQuotaStatus($db)];
 }

@@ -1,0 +1,24 @@
+name: Academy media PR checks
+on:
+  pull_request:
+    paths:
+      - 'hosting/admin/**'
+      - 'hosting/tests/academy_*.php'
+      - '.github/workflows/academy-media-pr.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: PHP lint and academy tests (no deployment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -v
+          for file in hosting/admin/*.php hosting/tests/academy_*.php; do php -l "$file"; done
+          for test in hosting/tests/academy_*.php; do php "$test"; done

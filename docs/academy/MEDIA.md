@@ -32,3 +32,11 @@ A slot is created by the import package (`media: [{lessonId, language, type}]`) 
 - App side (done, tested without a player): the lesson reads `media`, lists files with the learner's language first, saves/removes an offline copy through `LearningFiles` (size-checked, `.part` file; the SHA-256 in the feed is not re-checked on the device). **Playback itself (just_audio / video_player) is reused from the stories screens and was not run here.** Direct Drive import needs the owner's service account.
 - Rights/licence per file stays a human review (`rights`, `media` roles).
 - Not looked at in a browser or on the live host; tested with synthetic files only.
+
+## Storage quota and recovery
+
+The default logical academy quota is 32 GiB (32,768 MiB); override with the server-side `ACADEMY_MEDIA_QUOTA` constant or positive integer `ACADEMY_MEDIA_QUOTA_BYTES` environment variable. This is not the hosting account quota: check actual account headroom, physical media copies and backups before increasing it. The 512 MiB filesystem reserve remains enforced. `academy_media_status` and import reports expose logical usage, reserved uploads, remaining quota and filesystem free space.
+
+For recovery, first preview a scoped import with `retry: true` and optional `types: ["audio", "subtitle"]`; then run with owner confirmation (or an existing allowed grant). Ready variants are not downloaded again. Stop on `capacityError`, correct capacity, then resume; blocked files keep their existing status. Rejected files still require explicit retry; inspect actual content failures rather than repeatedly retrying them. Producer-marked DON'T USE files remain visible in inventory but cannot be newly downloaded or selected; existing files and active slots are not deleted or silently replaced. True ambiguity between eligible variants still requires a choice.
+
+Before deployment, verify an independent backup and real account quota. After deployment recover INT in scoped batches, verify 242 audio and subtitle slots, then ADV (318 each); do not change publication state. No schema migration or bulk deletion is required.

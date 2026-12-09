@@ -222,4 +222,38 @@ amv(str_starts_with($csv, "\xEF\xBB\xBFcategory,") && substr_count($csv, "\n") =
 $rc = $mcp('academy_drive_reclassify', ['prefix' => 'FND']);
 amv($rc['checked'] > 0 && $rc['changed'] === 0 && $rc['published'] === false, 'reclassify is stable on classified files');
 
+// Storage recovery: old rejected records, excluded versions, scoped filtering and safe capacity deferral.
+$tree['FOLDERAR00001'][] = ['id' => 'EXCLUDED00001', 'name' => "DON'T USE - FND-AQD-03_AR.mp3", 'mimeType' => 'audio/mpeg', 'modifiedTime' => '2026-12-07T00:00:00Z', 'version' => '1', 'size' => (string) strlen(amvMp3(7))];
+$tree['FOLDERAR00001'][] = ['id' => 'RETRYMP300001', 'name' => 'FND-AQD-03_AR_v2.mp3', 'mimeType' => 'audio/mpeg', 'modifiedTime' => '2026-12-07T00:00:00Z', 'version' => '1', 'size' => (string) strlen(amvMp3(8))];
+$tree['FOLDERAR00001'][] = ['id' => 'RETRYSRT00001', 'name' => 'FND-AQD-03_AR_v2.srt', 'mimeType' => 'application/octet-stream', 'modifiedTime' => '2026-12-07T00:00:00Z', 'version' => '1', 'size' => (string) strlen($srt('AR'))];
+$drive->tree = $tree;
+$drive->blobs = $blobs + ['EXCLUDED00001' => amvMp3(7), 'RETRYMP300001' => amvMp3(8), 'RETRYSRT00001' => $srt('AR')];
+$scan();
+$scope = ['lessons' => ['FND-AQD-03'], 'types' => ['audio']];
+$preview = $mcp('academy_media_import_from_drive', $scope + ['dryRun' => true]);
+amv($preview['attached'] === 1 && $preview['excluded'] === 1 && count($preview['items']) === 2, 'filtered preview excludes producer version');
+$id = 'FND-AQD-03.AR.audio.plain.v2';
+$activeBefore = academyMediaSlot($db, 'FND-AQD-01-AR.mp3');
+$existingPath = ACADEMY_MEDIA_DIR . '/' . $activeBefore['file'];
+$db->prepare("UPDATE academy_media_variants SET status='rejected', error='old quota error' WHERE media_id=?")->execute([$id]);
+$skip = $mcp('academy_media_import_from_drive', $scope + ['dryRun' => true]);
+amv($skip['rejected'] === 1 && $skip['attached'] === 0, 'rejected requires explicit retry');
+$retryPreview = $mcp('academy_media_import_from_drive', $scope + ['dryRun' => true, 'retry' => true]);
+amv($retryPreview['attached'] === 1, 'retry is passed through MCP preview');
+putenv('ACADEMY_MEDIA_QUOTA_BYTES=' . academyMediaBytesUsed($db));
+$blocked = $mcp('academy_media_import_from_drive', $scope + ['dryRun' => false, 'retry' => true, 'ownerConfirmed' => true]);
+amv($blocked['blocked'] === 1 && $blocked['remaining'] === 1 && $blocked['capacityError'] !== null && $blocked['rejected'] === 0, 'capacity stops retry without poisoning queue');
+amv(academyMediaVariant($db, $id)['error'] === 'old quota error', 'previous rejection unchanged on capacity failure');
+putenv('ACADEMY_MEDIA_QUOTA_BYTES');
+$done = $mcp('academy_media_import_from_drive', $scope + ['dryRun' => false, 'retry' => true, 'ownerConfirmed' => true]);
+amv($done['attached'] === 1 && $done['activated'] === 1 && $done['remaining'] === 0, 'explicit retry activates only eligible audio');
+amv(academyMediaSlot($db, 'FND-AQD-03-AR.mp3')['sha256'] === hash('sha256', amvMp3(8)), 'correct version served');
+amv(academyMediaSlot($db, 'FND-AQD-03-AR.vtt') === null, 'audio filter leaves subtitles alone');
+amv(academyMediaSlot($db, 'FND-AQD-01-AR.mp3') === $activeBefore && is_file($existingPath), 'existing active record and file preserved');
+$again = $mcp('academy_media_import_from_drive', $scope + ['dryRun' => false, 'retry' => true, 'ownerConfirmed' => true]);
+amv($again['attached'] === 0 && $again['unchanged'] === 1, 'retry is idempotent on ready media');
+$excluded = $db->query("SELECT * FROM academy_media_variants WHERE original_name LIKE 'DON%USE%'")->fetch();
+amv(is_array($excluded) && $excluded['status'] === 'discovered' && !(int) $excluded['is_active'], 'excluded version retained in inventory');
+try { academyMediaVariantSelect($db, 'user:1', $excluded['media_id']); amv(false, 'excluded selection'); }
+catch (InvalidArgumentException $e) { amv(str_contains($e->getMessage(), 'DO NOT USE'), 'excluded selection blocked'); }
 echo "Academy media variants tests passed\n";

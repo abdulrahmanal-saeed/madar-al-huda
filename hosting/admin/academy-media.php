@@ -52,16 +52,22 @@ function academyMediaDiskCheck(string $dir, int $incoming, ?float $free = null):
     $free ??= @disk_free_space($dir);
     if ($free === false) throw new RuntimeException('Disk space could not be read');
     if ($free < $incoming + ACADEMY_MEDIA_RESERVE_BYTES) {
-        throw new InvalidArgumentException('المساحة الحرة على الاستضافة لا تكفي لهذا الملف مع الاحتياطي الآمن. افرغ مساحة أو ارفع حصة التخزين.');
+        throw new AcademyMediaCapacityException('المساحة الحرة على الاستضافة لا تكفي لهذا الملف مع الاحتياطي الآمن. افرغ مساحة أو ارفع حصة التخزين.');
     }
 }
 
-const ACADEMY_MEDIA_QUOTA_DEFAULT = 8 * 1024 * 1024 * 1024;
+const ACADEMY_MEDIA_QUOTA_DEFAULT = 32 * 1024 * 1024 * 1024;
+
+/** Capacity failures are temporary; never classify the source file as invalid. */
+class AcademyMediaCapacityException extends InvalidArgumentException {}
 
 /** The most lesson media this Academy may hold: set ACADEMY_MEDIA_QUOTA (bytes) to match the hosting plan. */
 function academyMediaQuota(): int
 {
-    return defined('ACADEMY_MEDIA_QUOTA') ? (int) constant('ACADEMY_MEDIA_QUOTA') : ACADEMY_MEDIA_QUOTA_DEFAULT;
+    if (defined('ACADEMY_MEDIA_QUOTA')) return (int) constant('ACADEMY_MEDIA_QUOTA');
+    $configured = getenv('ACADEMY_MEDIA_QUOTA_BYTES');
+    $bytes = $configured === false ? false : filter_var($configured, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    return $bytes === false ? ACADEMY_MEDIA_QUOTA_DEFAULT : $bytes;
 }
 
 /** Refuses a file that would take stored media plus open uploads past the quota. A replacement frees its old file. */
@@ -76,8 +82,20 @@ function academyMediaQuotaCheck(PDO $db, int $incoming, ?string $slotId = null):
         $freed = (int) $own->fetchColumn();
     }
     if ($used + $open - $freed + $incoming > academyMediaQuota()) {
-        throw new InvalidArgumentException('حصة تخزين الوسائط ممتلئة (' . intdiv(academyMediaQuota(), 1048576) . ' ميجابايت). احذف ما لا حاجة له أو ارفع الحصة.');
+        throw new AcademyMediaCapacityException('حصة تخزين الوسائط ممتلئة (' . intdiv(academyMediaQuota(), 1048576) . ' ميجابايت). احذف ما لا حاجة له أو ارفع الحصة.');
     }
+}
+
+/** Logical quota (not the hosting account quota); physical copies may use more. */
+function academyMediaQuotaStatus(PDO $db): array
+{
+    $used = function_exists('academyMediaBytesUsed') ? academyMediaBytesUsed($db) : (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media WHERE file IS NOT NULL')->fetchColumn();
+    $open = (int) $db->query('SELECT COALESCE(SUM(bytes), 0) FROM academy_media_uploads')->fetchColumn();
+    $quota = academyMediaQuota();
+    $free = @disk_free_space(academyMediaDirectory());
+    return ['quotaBytes' => $quota, 'usedBytes' => $used, 'reservedUploadBytes' => $open,
+        'remainingBytes' => max(0, $quota - $used - $open), 'filesystemFreeBytes' => $free === false ? null : (int) $free,
+        'filesystemReserveBytes' => ACADEMY_MEDIA_RESERVE_BYTES];
 }
 
 function academyMediaSlot(PDO $db, string $id): ?array
