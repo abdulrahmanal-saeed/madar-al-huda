@@ -698,7 +698,8 @@ function catalogApplyOverlay(array $record, ?array $overlay): array
     if (isset($overlay['body']['scientificReviewStatus']) && in_array($overlay['body']['scientificReviewStatus'], CATALOG_REVIEW_STATUSES, true)) {
         $record['scientificReviewStatus'] = $overlay['body']['scientificReviewStatus'];
     }
-    $record['contentRevision'] = $overlay['revision'];
+    // The source revision stays the source's own; a package-owned record has none, so the metadata revision is used.
+    if ($record['contentRevision'] === null) $record['contentRevision'] = $overlay['revision'];
     $record['lastVerifiedAt'] = $overlay['updatedAt'];
     return $record;
 }
@@ -842,7 +843,7 @@ function catalogLibraryRowPublished(array $published, string $type, string $id):
                 foreach ($section['seasons'] ?? [] as $season) {
                     if (!is_array($season)) continue;
                     $candidate = $section['id'] . '/' . $season['id'];
-                    if ($type === 'seerah_season' && $candidate === $id) return true;
+                    if (in_array($type, ['seerah_season', 'prophet_story', 'library_series'], true) && $candidate === $id) return true;
                     foreach ($season['episodes'] ?? [] as $episode) {
                         if (!is_array($episode) || !is_string($episode['id'] ?? null)) continue;
                         $full = $section['id'] . '/' . $season['id'] . '/' . $episode['id'];

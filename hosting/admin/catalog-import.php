@@ -176,6 +176,7 @@ function catalogImportValidate(PDO $db, array $package): array
         $counts['catalog']++;
     }
     // Package-owned records resolve inside the same package during preview, as drafts.
+    if (count($catalogRecords) > CATALOG_IMPORT_MAX_RECORDS) $errors[] = 'contentCatalog: at most ' . CATALOG_IMPORT_MAX_RECORDS . ' records per package';
     $proposedContent = [];
     foreach ($catalog as $item) {
         if (($item['outcome'] ?? '') !== 'accepted') continue;
@@ -185,11 +186,14 @@ function catalogImportValidate(PDO $db, array $package): array
         }
     }
     $relationshipInput = [];
+    $relationshipFromExisting = [];
     foreach (['relationshipsMaster', 'relationships-master', 'newRelationships', 'new-relationships', 'existingRelationships', 'existing-relationships', 'relationshipUpdateProposals', 'relationship-update-proposals'] as $key) {
+        $isExistingFile = str_contains($key, 'existing');
         foreach (catalogImportList($package, [$key]) as $record) {
-            if (is_array($record)) $relationshipInput[] = $record;
+            if (is_array($record)) { $relationshipInput[] = $record; $relationshipFromExisting[] = $isExistingFile; }
         }
     }
+    if (count($relationshipInput) > RELATIONSHIP_MAX_BATCH) $errors[] = 'relationships: at most ' . RELATIONSHIP_MAX_BATCH . ' per import package; split the package';
     $relationships = [];
     $unresolved = [];
     $existingIds = catalogImportExistingIds($db);
@@ -218,6 +222,11 @@ function catalogImportValidate(PDO $db, array $package): array
         } elseif ($id !== null && isset($seen[$id])) {
             $outcome = 'duplicate';
             $counts['duplicates']++;
+        } elseif (($relationshipFromExisting[$index] ?? false) === true) {
+            // A file of existing relationships is a census, not a create list: never insert one as new.
+            $outcome = 'duplicate';
+            $counts['duplicates']++;
+            $check['warnings'][] = 'listed under existing-relationships but not found on this server; not created';
         } else {
             $counts['relationships']++;
         }
