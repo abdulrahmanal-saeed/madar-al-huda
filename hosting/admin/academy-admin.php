@@ -10,6 +10,7 @@ require_once __DIR__ . '/academy-admin-drive.php';
 require_once __DIR__ . '/academy-editor.php';
 require_once __DIR__ . '/academy-admin-ai.php';
 require_once __DIR__ . '/academy-lesson-editor.php';
+require_once __DIR__ . '/academy-media-gc.php';
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -175,6 +176,49 @@ function academyAdminMediaScan(PDO $db, array $user): string
     return "{$head}: رُبط {$report['attached']}، غير مطابق {$report['unmatched']}، ملتبس {$report['ambiguous']}، مكرر {$report['duplicate']}، مرفوض {$report['rejected']}. لم يُعتمد أو يُنشر شيء.";
 }
 
+/** Read-only storage scan: the numbers, without changing anything. */
+function academyAdminGcScan(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    $scan = academyGcScan($db);
+    $mb = static fn (int $bytes): string => number_format($bytes / 1048576, 1);
+    return 'فُحص تخزين الوسائط: ' . $mb($scan['totals']['physicalBytes']) . ' MB مستخدمة على القرص، '
+        . ($scan['totals']['reclaimableBytes'] > 0 ? $mb($scan['totals']['reclaimableBytes']) . ' MB قابلة للتحرير.' : 'لا شيء قابل للتحرير الآن.');
+}
+
+/** The preview: the exact action list, nothing touched. */
+function academyAdminGcPreview(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    $run = academyGcRun($db, ['apply' => false, 'actor' => academyActor($user), 'actions' => ['temp', 'repoint_slot']]);
+    $bytes = 0;
+    foreach ($run['actions'] as $row) $bytes += (int) ($row['disk'] ?? 0);
+    return 'معاينة التنظيف: ' . count($run['actions']) . ' عملية، تُحرر نحو ' . number_format($bytes / 1048576, 1)
+        . ' MB. لم يُحذف شيء ولم يُغيَّر أي مسار.';
+}
+
+/** Apply the safe actions. Requires the owner's confirmation checkbox. */
+function academyAdminGcApply(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('ضع علامة التأكيد قبل تشغيل التنظيف.');
+    $run = academyGcRun($db, ['apply' => true, 'actor' => academyActor($user), 'actions' => ['temp', 'repoint_slot']]);
+    $mb = number_format($run['bytesSaved'] / 1048576, 1);
+    return 'تم التنظيف الآمن. نُفّذت ' . $run['done'] . ' عملية، وتُخطّيت ' . $run['skipped'] . '، وفشلت ' . $run['failed']
+        . '. المساحة المحررة: ' . $mb . ' MB. النسخ المحذوفة محفوظة في مجلد الحجر ويمكن استعادتها من السجل'
+        . ($run['runId'] !== null ? ' (العملية ' . $run['runId'] . ').' : '.');
+}
+
+/** Put one run's quarantined files back where they were. */
+function academyAdminGcRestore(PDO $db, array $user): string
+{
+    academyMigrate($db);
+    if (academyPost('academy_confirm') !== 'yes') throw new InvalidArgumentException('ضع علامة التأكيد قبل الاستعادة.');
+    $out = academyGcRestore($db, academyActor($user), (int) academyPost('run'));
+    return 'الاستعادة: ' . $out['restored'] . ' ملفًا.' . ($out['failed'] > 0 ? ' فشل: ' . $out['failed'] . '.' : '')
+        . ($out['problems'] !== [] ? ' ' . implode('؛ ', array_slice($out['problems'], 0, 3)) : '');
+}
+
 /** Runs one non-preview action and returns the notice. Errors surface as InvalidArgumentException. */
 function academyAdminChange(PDO $db, array $user, string $action): string
 {
@@ -182,6 +226,10 @@ function academyAdminChange(PDO $db, array $user, string $action): string
         return match ($action) {
             'academy_import_commit' => academyAdminImportCommit($db, $user),
             'academy_media_scan' => academyAdminMediaScan($db, $user),
+            'academy_gc_scan' => academyAdminGcScan($db, $user),
+            'academy_gc_preview' => academyAdminGcPreview($db, $user),
+            'academy_gc_apply' => academyAdminGcApply($db, $user),
+            'academy_gc_restore' => academyAdminGcRestore($db, $user),
             'academy_media_dismiss' => (static function () use ($db): string {
                 academyMediaDismissUnmatched($db, (int) academyPost('id'));
                 return 'أُغلق الملف غير المطابق.';

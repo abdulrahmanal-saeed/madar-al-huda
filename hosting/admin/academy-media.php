@@ -343,17 +343,30 @@ function academyMediaDismissUnmatched(PDO $db, int $id): void
 function academyMediaStorageReport(PDO $db): array
 {
     $dir = academyMediaDirectory();
-    $used = array_flip($db->query("SELECT file FROM academy_media WHERE file IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN));
+    $used = array_flip($db->query('SELECT file FROM academy_media WHERE file IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN));
     $orphans = [];
     $bytes = 0;
-    if (is_dir($dir . '/variants')) {
-        foreach (glob($dir . '/variants/V-*') ?: [] as $path) $bytes += (int) filesize($path);
-    }
-    foreach (glob($dir . '/Academy-*') ?: [] as $path) {
-        $bytes += (int) filesize($path);
-        if (!isset($used[basename($path)])) $orphans[] = basename($path);
-    }
-    return ['bytes' => $bytes, 'orphans' => $orphans, 'freeBytes' => (int) (@disk_free_space($dir) ?: 0)];
+    $physical = 0;
+    $files = 0;
+    $inodes = [];
+    $walk = static function (string $pattern, bool $checkUsed) use (&$bytes, &$physical, &$files, &$inodes, &$orphans, $used): void {
+        foreach (glob($pattern) ?: [] as $path) {
+            clearstatcache(true, $path);
+            $stat = @stat($path);
+            if ($stat === false) continue;
+            $files++;
+            $bytes += (int) $stat['size'];
+            // Hard links count once: the same inode is the same bytes on the host.
+            $key = $stat['dev'] . ':' . $stat['ino'];
+            if (!isset($inodes[$key])) { $inodes[$key] = true; $physical += (int) $stat['blocks'] * 512; }
+            if ($checkUsed && !isset($used[basename($path)])) $orphans[] = basename($path);
+        }
+    };
+    $walk($dir . '/variants/V-*', false);
+    $walk($dir . '/Academy-*', true);
+    $walk($dir . '/variants/.part-*', false);
+    $walk($dir . '/upload-*.part', false);
+    return ['bytes' => $bytes, 'physicalBytes' => $physical, 'files' => $files, 'orphans' => $orphans, 'freeBytes' => (int) (@disk_free_space($dir) ?: 0)];
 }
 
 // ---- Publication ------------------------------------------------------------------
@@ -368,6 +381,14 @@ function academyMediaForLesson(PDO $db, string $lessonId): array
         static fn (mixed $v): bool => $v !== null), $rows->fetchAll(PDO::FETCH_ASSOC));
 }
 
+/** A stored file reference that is safe to resolve: the served slot copy or the verified variant behind it. */
+function academyMediaStoredPath(string $file): ?string
+{
+    if (preg_match('/\AAcademy-[a-f0-9]{32}\.(mp3|mp4|vtt)\z/', $file) !== 1
+        && preg_match('/\Avariants\/V-[a-f0-9]{32}\.(mp3|mp4|vtt)\z/', $file) !== 1) return null;
+    return academyMediaDirectory() . '/' . $file;
+}
+
 /** A slot is servable only while its lesson is published and the file on disk still has the recorded size. */
 function academyMediaServable(PDO $db, string $slotId): ?array
 {
@@ -376,10 +397,11 @@ function academyMediaServable(PDO $db, string $slotId): ?array
     $isSubtitle = preg_match('/\A(?:FND|INT|ADV)-[A-Z]{3}-\d{2}-(?:AR|EN)\.vtt\z/', $slotId) === 1;
     if (!$isSubtitle && ($slot === null || $slot['id'] !== $slotId)) return null;
     $row = academyMediaSlot($db, $slotId);
-    if ($row === null || $row['status'] !== 'ready' || !is_string($row['file']) || !preg_match('/\AAcademy-[a-f0-9]{32}\.(mp3|mp4|vtt)\z/', $row['file'])) return null;
+    if ($row === null || $row['status'] !== 'ready' || !is_string($row['file'])) return null;
+    $path = academyMediaStoredPath($row['file']);
+    if ($path === null) return null;
     $item = academyItem($db, 'lesson', (string) $row['lesson_id']);
     if ($item === null || $item['published_revision'] === null) return null;
-    $path = academyMediaDirectory() . '/' . $row['file'];
     if (!is_file($path) || is_link($path) || filesize($path) !== (int) $row['bytes']) return null;
     return ['path' => $path, 'bytes' => (int) $row['bytes'], 'type' => $row['type'], 'sha256' => $row['sha256']];
 }
