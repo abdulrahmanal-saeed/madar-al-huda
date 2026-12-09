@@ -63,15 +63,10 @@ function cloudNormalizeRedirectUri(string $value): string
 {
     $value = trim($value);
     if ($value === '') return '';
-    $parts = parse_url($value);
-    $scheme = strtolower((string)($parts['scheme'] ?? ''));
-    $host = (string)($parts['host'] ?? '');
-    $path = (string)($parts['path'] ?? '');
-    $query = (string)($parts['query'] ?? '');
-    if ($scheme !== 'https' || $host === '' || $path !== '/admin/' || $query !== 'cloud_oauth=callback') {
-        throw new InvalidArgumentException('Redirect URI غير صالح. استخدم: https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback');
+    if ($value !== 'https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback') {
+        throw new InvalidArgumentException('Redirect URI غير صالح. استخدم الرابط المعروض حرفيًا.');
     }
-    return 'https://' . $host . $path . '?' . $query;
+    return $value;
 }
 
 function cloudApplyConfigFromPost(): array
@@ -102,17 +97,16 @@ function cloudHandleAction(PDO $db, string $action, array $user): array
             // Save + connect in one POST so the user does not have to click twice.
             cloudApplyConfigFromPost();
             if (!cloudConfigured()) throw new InvalidArgumentException('أدخل Client ID و Client Secret ثم اضغط «حفظ وربط Google Drive».');
-            $state = cloudB64(random_bytes(18));
-            $verifier = cloudB64(random_bytes(48));
-            $_SESSION['cloud_oauth_state'] = $state;
-            $_SESSION['cloud_oauth_verifier'] = $verifier;
-            $_SESSION['cloud_oauth_time'] = time();
-            return ['ok'=>true,'redirect'=>cloudOauthStart($state, $verifier)];
+            cloudBeginAuthorization($user);
+            return ['ok'=>true,'redirect'=>'/admin/?section=cloud&cloud_oauth=authorize'];
         case 'cloud_disconnect':
+            unset($_SESSION['cloud_oauth_pending']);
             cloudDisconnect();
             cloudAudit($db, $actor, 'cloud_disconnect', 'oauth disconnected');
             return ['ok'=>true,'message'=>'تم فصل حساب Google Drive.'];
         case 'cloud_test':
+            if (!cloudConnected()) throw new InvalidArgumentException('لم يتم ربط Google Drive بعد. أكمل التفويض أولًا.');
+            cloudRefreshAccessToken(true);
             $about = cloudDriveAbout();
             $email = (string)($about['user']['emailAddress'] ?? '');
             cloudAudit($db, $actor, 'cloud_test', 'about ok '.$email);
@@ -179,29 +173,96 @@ function cloudScanExistingBackups(PDO $db, string $actor): int
     return $added;
 }
 
-function cloudHandleOauthCallback(PDO $db): ?string
+/** Bind a single-use OAuth attempt to the signed-in owner and saved configuration. */
+function cloudOauthConfigFingerprint(): string
 {
-    if (!isset($_GET['cloud_oauth']) || $_GET['cloud_oauth'] !== 'callback') return null;
-    $err = trim((string)($_GET['error'] ?? ''));
-    if ($err !== '') {
-        $desc = trim((string)($_GET['error_description'] ?? $err));
-        return 'فشل ربط Google Drive من Google: ' . $desc;
+    return hash('sha256', json_encode([cloudClientId(), cloudClientSecret(), cloudRedirectUri()], JSON_THROW_ON_ERROR));
+}
+
+function cloudBeginAuthorization(array $user): void
+{
+    if (($user['role'] ?? '') !== 'owner' || (int)($user['id'] ?? 0) <= 0) {
+        throw new InvalidArgumentException('ربط السحابة متاح للمالك فقط.');
     }
-    $state = (string)($_GET['state'] ?? '');
-    $code = (string)($_GET['code'] ?? '');
-    $expected = (string)($_SESSION['cloud_oauth_state'] ?? '');
-    $verifier = (string)($_SESSION['cloud_oauth_verifier'] ?? '');
-    $started = (int)($_SESSION['cloud_oauth_time'] ?? 0);
-    unset($_SESSION['cloud_oauth_state'], $_SESSION['cloud_oauth_verifier'], $_SESSION['cloud_oauth_time']);
-    if ($expected === '' || $verifier === '' || !hash_equals($expected, $state) || $started < time() - 900) {
-        return 'فشل ربط Google Drive: حالة OAuth غير صالحة أو منتهية. اضغط «حفظ وربط Google Drive» مرة أخرى.';
+    if (!cloudConfigured()) throw new InvalidArgumentException('أدخل Client ID و Client Secret أولًا.');
+    cloudNormalizeClientId(cloudClientId());
+    cloudNormalizeRedirectUri(cloudRedirectUri());
+    $_SESSION['cloud_oauth_pending'] = [
+        'state' => cloudB64(random_bytes(32)),
+        'verifier' => cloudB64(random_bytes(48)),
+        'created' => time(),
+        'owner' => (int)$user['id'],
+        'config' => cloudOauthConfigFingerprint(),
+    ];
+}
+
+function cloudPendingAuthorization(array $user): array
+{
+    $pending = $_SESSION['cloud_oauth_pending'] ?? null;
+    if (($user['role'] ?? '') !== 'owner' || (int)($user['id'] ?? 0) <= 0 ||
+        !is_array($pending) || ($pending['owner'] ?? 0) !== (int)$user['id'] ||
+        !is_string($pending['state'] ?? null) || !is_string($pending['verifier'] ?? null) ||
+        (int)($pending['created'] ?? 0) < time() - 900 ||
+        !hash_equals((string)($pending['config'] ?? ''), cloudOauthConfigFingerprint())) {
+        throw new InvalidArgumentException('جلسة تفويض Google غير صالحة أو منتهية. اضغط «حفظ وربط Google Drive» من جديد.');
     }
-    if ($code === '') return 'فشل ربط Google Drive: لم يصل رمز التفويض من Google.';
+    return $pending;
+}
+
+function cloudPendingAuthorizationUrl(array $user): string
+{
+    $pending = cloudPendingAuthorization($user);
+    return cloudOauthStart($pending['state'], $pending['verifier']);
+}
+
+/** Never expose or log OAuth tokens, authorization URLs, request bodies or raw upstream errors. */
+function cloudOauthDiagnostic(string $stage, Throwable $failure): string
+{
+    if ($failure instanceof InvalidArgumentException) return $failure->getMessage();
+    $message = $failure->getMessage();
+    $safe = match ($message) {
+        'The cloud storage folder is unavailable' => 'مجلد إعدادات السحابة غير متاح.',
+        'Cloud config could not be encoded' => 'تعذّر ترميز إعدادات السحابة.',
+        'Cloud config could not be written', 'Cloud config could not be stored' => 'تعذّر كتابة إعدادات السحابة. افحص صلاحيات المجلد والمساحة.',
+        'Google Drive is not connected' => 'لم يتم ربط Google Drive بعد.',
+        'Google OAuth returned no refresh token' => 'لم ترسل Google رمز تجديد. أعد التفويض والموافقة.',
+        'Google OAuth returned no access token' => 'لم ترسل Google رمز الوصول.',
+        'Google Drive account verification failed' => 'تعذّر التحقق من الحساب. تأكد من تفعيل Google Drive API.',
+        default => 'تعذّر إتمام الاتصال. راجع سجل PHP باستخدام رمز المرحلة أدناه.',
+    };
+    if (preg_match('/^Google OAuth (?:exchange|refresh) rejected: (?:invalid_client|invalid_grant|unauthorized_client|invalid_request|invalid_scope|access_denied|server_error|temporarily_unavailable|unknown) HTTP [0-9]{3}$/D', $message) === 1) {
+        $safe = $message;
+    } elseif (preg_match('/^Google Drive account verification failed HTTP [0-9]{3}$/D', $message) === 1) {
+        $safe = $message . ' — تأكد من تفعيل Google Drive API.';
+    } elseif (str_starts_with($message, 'HTTP request failed:') || $message === 'HTTP client could not be initialized') {
+        $safe = 'تعذّر الاتصال بخوادم Google من الاستضافة. افحص cURL والشبكة.';
+    }
+    $code = 'OAUTH_' . strtoupper($stage);
+    error_log('Madar cloud ' . $code . ': ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine() . ' — ' . $safe);
+    return $safe . ' [' . $code . ']';
+}
+
+function cloudHandleOauthCallback(PDO $db, array $user): ?string
+{
+    if (($_GET['cloud_oauth'] ?? '') !== 'callback') return null;
     try {
-        cloudOauthExchange($code, $verifier);
-        cloudAudit($db, (string)($_SESSION['user']['username'] ?? 'owner'), 'cloud_oauth_connected', (string)(cloudConfig()['account_email'] ?? ''));
-        return 'تم ربط Google Drive بنجاح.';
-    } catch (Throwable $e) {
-        return 'فشل ربط Google Drive: ' . $e->getMessage();
+        $pending = cloudPendingAuthorization($user);
+        $state = $_GET['state'] ?? '';
+        if (!is_string($state) || !hash_equals($pending['state'], $state)) {
+            return 'فشل ربط Google Drive: حالة OAuth غير صالحة. أعد المحاولة.';
+        }
+        // Consume only an authenticated, matching attempt; no replay on failure.
+        unset($_SESSION['cloud_oauth_pending']);
+        $err = $_GET['error'] ?? '';
+        if (is_string($err) && $err !== '') {
+            return 'لم يكتمل تفويض Google: ' . cloudOauthErrorCode($err);
+        }
+        $code = $_GET['code'] ?? '';
+        if (!is_string($code) || $code === '') return 'لم يصل رمز التفويض من Google. أعد المحاولة.';
+        cloudOauthExchange($code, $pending['verifier']);
+        cloudAudit($db, (string)$user['id'], 'cloud_oauth_connected', 'account verified');
+        return 'تم ربط Google Drive بنجاح والتحقق من الحساب.';
+    } catch (Throwable $failure) {
+        return cloudOauthDiagnostic('CALLBACK', $failure);
     }
 }

@@ -215,15 +215,36 @@ if ($active && $user === null) {
     $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     $active = false;
 }
-if (isset($_GET['cloud_oauth']) && $_GET['cloud_oauth'] === 'callback') {
-    if (!($active && $user !== null && canSee($user, 'cloud'))) {
-        $_SESSION['notice'] = '??? ????? ?????? ????? ?????? ?? ????? ??? ???? ???? Google Drive? ??? ???? ?????? ????? ?????.';
-        header('Location: /admin/?section=cloud');
+// OAuth requires an authenticated owner and a persisted session. A same-origin
+// POST/303/GET separates the form submission from the external navigation,
+// keeping the restrictive form-action CSP intact.
+if (in_array($_GET['cloud_oauth'] ?? '', ['authorize', 'callback'], true)) {
+    if (!$active || $user === null || !allowedAction($user, 'cloud_connect', 'cloud')) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'سجّل الدخول بحساب المالك ثم أعد محاولة الربط.';
         exit;
     }
-    $cloudOauthNotice = cloudHandleOauthCallback($db);
-    $_SESSION['notice'] = $cloudOauthNotice ?? '??? ?????? ?? Google Drive.';
-    header('Location: /admin/?section=cloud');
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        http_response_code(405);
+        header('Allow: GET');
+        exit;
+    }
+    if ($_GET['cloud_oauth'] === 'authorize') {
+        try {
+            $authorizationUrl = cloudPendingAuthorizationUrl($user);
+        } catch (Throwable $failure) {
+            $_SESSION['notice'] = cloudOauthDiagnostic('AUTHORIZE', $failure);
+            header('Location: /admin/?section=cloud', true, 303);
+            exit;
+        }
+        session_write_close();
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ربط Google Drive</title><link rel="stylesheet" href="dashboard.css"><main class="panel"><h1>متابعة ربط Google Drive</h1><p>اختر حساب Google الشخصي الذي تريد استخدامه للنسخ الاحتياطية.</p><p><a class="button primary" rel="noreferrer" href="' . e($authorizationUrl) . '">المتابعة إلى Google</a></p><p><a href="/admin/?section=cloud">العودة إلى إعدادات التخزين</a></p></main></html>';
+        exit;
+    }
+    $_SESSION['notice'] = cloudHandleOauthCallback($db, $user) ?? 'تعذّر إتمام تفويض Google.';
+    header('Location: /admin/?section=cloud', true, 303);
     exit;
 }
 if (isset($_GET['report_image'])) {
@@ -459,9 +480,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(academyAdminMediaUpload($db, $user, $action), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             exit;
         } elseif (str_starts_with($action, 'cloud_')) {
-            $cloudResult = cloudHandleAction($db, $action, $user ?? []);
+            try {
+                $cloudResult = cloudHandleAction($db, $action, $user ?? []);
+            } catch (InvalidArgumentException $failure) {
+                throw $failure;
+            } catch (Throwable $failure) {
+                if (in_array($action, ['cloud_connect', 'cloud_save_config', 'cloud_test'], true)) {
+                    throw new InvalidArgumentException(cloudOauthDiagnostic($action, $failure));
+                }
+                throw $failure;
+            }
             if (!empty($cloudResult['redirect'])) {
-                header('Location: ' . $cloudResult['redirect']);
+                if ($cloudResult['redirect'] !== '/admin/?section=cloud&cloud_oauth=authorize') {
+                    throw new LogicException('Unexpected cloud redirect');
+                }
+                if (!session_write_close()) {
+                    throw new InvalidArgumentException('تعذّر حفظ جلسة التفويض (OAUTH_SESSION). أعد تسجيل الدخول.');
+                }
+                header('Location: ' . $cloudResult['redirect'], true, 303);
                 exit;
             }
             $_SESSION['notice'] = (string)($cloudResult['message'] ?? 'تم.');
