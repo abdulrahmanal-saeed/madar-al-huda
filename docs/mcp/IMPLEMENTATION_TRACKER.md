@@ -147,13 +147,13 @@ Legend: **done** = implemented and locally tested; **partial** = implemented wit
 25. Performance report — done (`PERFORMANCE.md`)
 26. Deployment plan — done
 27. Execution tracker — this file
-28. Draft PR(s) — pending (branch is local; pushing/opening PR requires owner approval)
+28. Draft PR(s) — branch pushed to origin; opening the draft PR needs the owner (no GitHub CLI/token in this session): https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/new/feature/mcp-v2-content-catalog
 
 ## Resume point
 
 If a session ends here: the branch is complete for milestones 1–6, 8 and 9 except the named partials. Continue with:
 
 1. real package adapters once the Ramadan/Tafsir Journey JSON samples are available;
-2. push the branch and open a draft PR for owner review;
+2. open the draft PR from the pushed branch (URL above) for owner review;
 3. after owner-authorised deployment, run a real MCP `tools/list` + draft commit readback smoke test;
 4. consider adding `catalog_performance_test.php` to CI behind a non-blocking job (it asserts timings on a shared runner).
