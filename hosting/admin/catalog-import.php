@@ -351,6 +351,20 @@ function catalogImportRun(PDO $db, array $package, array $context, ?string $conf
     return $out;
 }
 
+/** A person closes one queued reference: resolved or rejected. Nothing is linked automatically. */
+function catalogUnresolvedSet(PDO $db, int $id, string $status, string $actor): array
+{
+    relationshipTables($db);
+    if (!in_array($status, ['resolved', 'rejected'], true)) throw new InvalidArgumentException('status must be resolved or rejected');
+    $row = $db->prepare('SELECT * FROM relationship_unresolved WHERE id = ?');
+    $row->execute([$id]);
+    $item = $row->fetch(PDO::FETCH_ASSOC);
+    if ($item === false) throw new InvalidArgumentException('Unresolved reference not found');
+    $db->prepare('UPDATE relationship_unresolved SET status = ?, resolved_at = ?, resolved_by = ? WHERE id = ?')->execute([$status, time(), $actor, $id]);
+    if (function_exists('audit')) audit($db, $actor, 'catalog_unresolved_' . $status, 'catalog_import', (string) $id);
+    return ['id' => $id, 'status' => $status];
+}
+
 function catalogImportUnresolved(PDO $db, ?string $status = 'open', int $limit = 50): array
 {
     relationshipTables($db);

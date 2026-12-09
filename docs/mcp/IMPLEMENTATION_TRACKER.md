@@ -78,11 +78,11 @@ Legend: **done** = implemented and locally tested; **partial** = implemented wit
 | Catalog page, search, metadata form | done |
 | Relationship manager (list/filter/create draft/archive) | done |
 | Topic page (list/upsert/coverage) | done |
-| Graph explorer | partial: coverage/validation summary; no force-directed visual graph yet |
-| Import center (dry run/commit/history) | done |
+| Graph explorer | done: bounded SVG neighborhood, depth/node/edge caps, summary reports |
+| Import center (dry run/commit/history/rollback UI) | done |
 | Same backend services as MCP | done |
 | Scientific review workflow | partial: existing dashboard workflows remain; no new universal review UI |
-| Unresolved identifier management UI | partial: readable via graph page and MCP; no resolve/reject form yet |
+| Unresolved identifier management UI | done: list + resolve/reject (closing does not create a link) |
 
 ## Milestone 8 — Eghtanem Waqtak Content Pool Queries
 
@@ -136,9 +136,9 @@ Legend: **done** = implemented and locally tested; **partial** = implemented wit
 14. Migration/rollback scripts — adapter means no migration; audit + rollback tools done
 15. Admin catalog — done
 16. Admin relationship manager — done
-17. Graph explorer — partial (summary, bounded reads; no visual canvas)
+17. Graph explorer — done (bounded SVG neighborhood)
 18. Scientific review workflow — partial (existing workflows; no new review screen)
-19. Unresolved identifiers management — partial (queue + reads; no resolve form)
+19. Unresolved identifiers management — done (queue + resolve/reject)
 20. Eghtanem queries — done
 21. Security/permissions — done (scope column; UI pending)
 22. MCP docs — done
@@ -153,9 +153,7 @@ Legend: **done** = implemented and locally tested; **partial** = implemented wit
 
 If a session ends here: the branch is complete for milestones 1–6, 8 and 9 except the named partials. Continue with:
 
-1. owner UI for key scope and unresolved resolve/reject;
-2. visual graph canvas with lazy loading;
-3. real package adapters once the Ramadan/Tafsir Journey JSON samples are available;
-4. add `catalog_test.php` and `catalog_performance_test.php` to CI;
-5. push the branch and open a draft PR for owner review;
-6. after owner-authorised deployment, run a real MCP `tools/list` + draft commit readback smoke test.
+1. real package adapters once the Ramadan/Tafsir Journey JSON samples are available;
+2. push the branch and open a draft PR for owner review;
+3. after owner-authorised deployment, run a real MCP `tools/list` + draft commit readback smoke test;
+4. consider adding `catalog_performance_test.php` to CI behind a non-blocking job (it asserts timings on a shared runner).

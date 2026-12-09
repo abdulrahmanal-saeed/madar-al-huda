@@ -78,6 +78,15 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
             if ($existing !== null) $record['expectedRevision'] = $existing['revision'];
             $result = topicsCommit($db, ['topics' => [$record]], $actor);
             return 'حُفظ الموضوع (' . $result['created'] . ' جديد، ' . $result['updated'] . ' محدث).';
+        case 'catalog_unresolved_set':
+            $result = catalogUnresolvedSet($db, (int) field('id'), field('status'), $actor);
+            return 'أُغلق المرجع المعلّق (' . $result['status'] . '). لم تُنشأ علاقة تلقائيًا.';
+        case 'catalog_import_rollback':
+            $importId = field('import_id');
+            $context = ['actor' => $actor, 'keyId' => 0, 'scope' => 'dashboard', 'ownerConfirmed' => true];
+            $preview = catalogImportRollback($db, $importId, $context);
+            $result = catalogImportRollback($db, $importId, $context, (string) $preview['confirmation']);
+            return 'أُتراجعت الدفعة: ' . $result['deleted'] . ' مسودة، والمنشور لم يُمس.';
         case 'catalog_import_commit':
             $raw = field('package_json');
             if (strlen($raw) > CATALOG_IMPORT_MAX_BYTES) throw new InvalidArgumentException('الحزمة أكبر من الحد.');
@@ -249,7 +258,50 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
           <h2>مستكشف الشبكة المعرفية</h2>
           <p>المحتوى: <?= e(arabicDigits((string) $overview['content']['total'])) ?> · العلاقات: <?= e(arabicDigits((string) $overview['relationships']['total'])) ?> (منشورة <?= e(arabicDigits((string) $overview['relationships']['published'])) ?>، مسودات <?= e(arabicDigits((string) $overview['relationships']['draft'])) ?>).</p>
           <p>تغطية المراجعة: <?= e(arabicDigits((string) $overview['coverage']['reviewed']['numerator'])) ?> / <?= e(arabicDigits((string) $overview['coverage']['reviewed']['denominator'])) ?> — <?= e($overview['coverage']['reviewed']['calculation']) ?>.</p>
-          <p>هذه الصفحة تقارير مجمعة فقط؛ لا تُحمَّل الشبكة كاملة في المتصفح. لعرض جوار سجل استخدم <bdi>relationships_get_graph</bdi> بحدود عمق وعقد.</p>
+          <p>هذه الصفحة تقارير مجمعة فقط؛ لا تُحمَّل الشبكة كاملة في المتصفح. اعرض جوار سجل واحد بحدود عمق وعقد.</p>
+          <form method="get" action="<?= e($base . 'graph') ?>" class="inline">
+            <input type="hidden" name="section" value="graph">
+            <input name="gtype" value="<?= e((string) ($_GET['gtype'] ?? '')) ?>" placeholder="نوع السجل (مثل quran_verse)" aria-label="نوع السجل">
+            <input name="gid" value="<?= e((string) ($_GET['gid'] ?? '')) ?>" placeholder="المعرّف (مثل 2:255)" aria-label="المعرّف">
+            <select name="depth" aria-label="العمق"><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select>
+            <button class="primary">عرض الجوار</button>
+          </form>
+          <?php
+          $gType = is_string($_GET['gtype'] ?? null) ? $_GET['gtype'] : '';
+          $gId = is_string($_GET['gid'] ?? null) ? $_GET['gid'] : '';
+          $graph = null;
+          if ($gType !== '' && $gId !== '' && catalogType($gType) !== null) {
+              $graph = relationshipGraph($db, $gType, $gId, (int) ($_GET['depth'] ?? 2), 60, 120);
+          }
+          ?>
+          <?php if ($graph !== null): ?>
+            <?php
+            $nodes = $graph['nodes'];
+            $positions = [];
+            $count = max(1, count($nodes));
+            foreach ($nodes as $index => $node) {
+                $key = $node['type'] . ':' . $node['id'];
+                $angle = -M_PI / 2 + (2 * M_PI * $index / $count);
+                $radius = $index === 0 ? 0 : 190;
+                $positions[$key] = [260 + cos($angle) * $radius, 220 + sin($angle) * $radius];
+            }
+            ?>
+            <svg viewBox="0 0 520 440" role="img" aria-label="رسم جوار السجل المحدد" width="100%" height="440">
+              <?php foreach ($graph['edges'] as $edge): ?>
+                <?php $a = $edge['sourceType'] . ':' . $edge['sourceId']; $b = $edge['targetType'] . ':' . $edge['targetId'];
+                if (!isset($positions[$a], $positions[$b])) continue; ?>
+                <line x1="<?= e((string) round($positions[$a][0])) ?>" y1="<?= e((string) round($positions[$a][1])) ?>"
+                      x2="<?= e((string) round($positions[$b][0])) ?>" y2="<?= e((string) round($positions[$b][1])) ?>"
+                      stroke="<?= $edge['publicationStatus'] === 'published' ? '#2f6f4e' : '#b8860b' ?>" stroke-width="1.5" opacity="0.6" />
+              <?php endforeach; ?>
+              <?php foreach ($nodes as $index => $node): ?>
+                <?php $key = $node['type'] . ':' . $node['id']; [$x, $y] = $positions[$key] ?? [260, 220]; ?>
+                <circle cx="<?= e((string) round($x)) ?>" cy="<?= e((string) round($y)) ?>" r="<?= $index === 0 ? 9 : 5 ?>" fill="<?= $index === 0 ? '#1d4ed8' : '#334155' ?>" />
+                <text x="<?= e((string) round($x + 8)) ?>" y="<?= e((string) round($y + 4)) ?>" font-size="10" fill="#111827"><?= e(mb_substr($node['id'], 0, 28)) ?></text>
+              <?php endforeach; ?>
+            </svg>
+            <p>عقد: <?= e(arabicDigits((string) count($nodes))) ?> · علاقات: <?= e(arabicDigits((string) count($graph['edges']))) ?><?= $graph['truncated'] ? ' · اقتُطع العرض عند الحد' : '' ?>. الأخضر منشور، والأصفر مسودة.</p>
+          <?php endif; ?>
         </section>
         <section class="panel">
           <h2>حسب القسم</h2>
@@ -261,6 +313,19 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
           <h2>معلّق ومكسور</h2>
           <p>غير محلول: <?= e(arabicDigits((string) $unresolved['counts']['openQueue'])) ?> · مكسور: <?= e(arabicDigits((string) $unresolved['counts']['broken'])) ?>.</p>
           <?php foreach (array_slice($unresolved['brokenRelationships'], 0, 20) as $broken): ?><div class="row"><bdi><?= e($broken['id']) ?></bdi><span><?= e(implode(' · ', $broken['problems'])) ?></span></div><?php endforeach; ?>
+          <h3>المعرّفات المعلّقة</h3>
+          <?php foreach (array_slice($unresolved['unresolvedQueue'], 0, 30) as $queued): ?>
+            <div class="row">
+              <span class="section-name"><bdi>#<?= e((string) $queued['id']) ?></bdi> <small><?= e($queued['reason']) ?></small></span>
+              <span class="section-actions">
+                <?php foreach (['resolved' => 'اعتُمد', 'rejected' => 'مرفوض'] as $state => $label): ?>
+                  <form method="post"><?php controls('catalog_unresolved_set'); ?><input type="hidden" name="id" value="<?= e((string) $queued['id']) ?>"><input type="hidden" name="status" value="<?= e($state) ?>"><button class="quiet"><?= e($label) ?></button></form>
+                <?php endforeach; ?>
+              </span>
+            </div>
+          <?php endforeach; ?>
+          <?php if ($unresolved['unresolvedQueue'] === []): ?><p>لا مراجع معلّقة.</p><?php endif; ?>
+          <p>إغلاق المرجع لا ينشئ علاقة؛ يلزم إنشاء المسودة بعد ذلك عبر مسار التحقق والمعاينة.</p>
         </section>
         <?php
         return;
@@ -294,7 +359,11 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
         <section class="panel">
           <h2>سجل الاستيراد</h2>
           <?php foreach (catalogImportStatus($db)['imports'] as $import): ?>
-            <div class="row"><bdi><?= e($import['id']) ?></bdi><span><?= e($import['state']) ?></span><span><?= e('created ' . $import['created'] . ' · dup ' . $import['duplicates'] . ' · unresolved ' . $import['unresolved']) ?></span><span><?= e(date('Y-m-d H:i', $import['at'])) ?></span></div>
+            <div class="row"><bdi><?= e($import['id']) ?></bdi><span><?= e($import['state']) ?></span><span><?= e('created ' . $import['created'] . ' · dup ' . $import['duplicates'] . ' · unresolved ' . $import['unresolved']) ?></span><span><?= e(date('Y-m-d H:i', $import['at'])) ?></span>
+              <?php if ($import['state'] === 'committed' && $import['created'] > 0): ?>
+                <form method="post"><?php controls('catalog_import_rollback'); ?><input type="hidden" name="import_id" value="<?= e($import['id']) ?>"><button class="quiet danger">تراجع عن مسودات الدفعة</button></form>
+              <?php endif; ?>
+            </div>
           <?php endforeach; ?>
         </section>
         <?php

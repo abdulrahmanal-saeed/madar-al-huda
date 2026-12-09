@@ -430,7 +430,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION = [];
             session_destroy();
         } elseif ($action === 'catalog_import_preview_dashboard' || str_starts_with($action, 'relationship_') || str_starts_with($action, 'topics_') || str_starts_with($action, 'catalog_')) {
-            if (!in_array($section, ['catalog', 'relationships', 'topics', 'import_center'], true)) {
+            if (!in_array($section, ['catalog', 'relationships', 'topics', 'graph', 'import_center'], true)) {
                 throw new InvalidArgumentException('إجراء الكتالوج من القسم الخطأ.');
             }
             if ($action === 'catalog_import_preview_dashboard') {

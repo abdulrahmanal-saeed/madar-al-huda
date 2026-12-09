@@ -267,6 +267,8 @@ $importId = $importCommit['importId'];
 ccheck($call('catalog_import_status')['imports'] !== [], 'import history is recorded');
 $unresolved = $call('catalog_list_unresolved', ['status' => 'open'])['items'];
 ccheck($unresolved !== [], 'unresolved identifier is queued');
+catalogUnresolvedSet($db, (int) $unresolved[0]['id'], 'rejected', 'test');
+ccheck($call('catalog_list_unresolved', ['status' => 'open'])['items'] === [], 'a person can close a queued reference without creating a link');
 $retry = $call('catalog_commit_import', ['package' => $package, 'confirmation' => $importPreview['confirmation'], 'ownerConfirmed' => true]);
 ccheck(($retry['replayed'] ?? false) === true, 'retrying the same token is idempotent');
 $rollbackPreview = $call('relationships_preview_rollback', ['importId' => $importId]);
