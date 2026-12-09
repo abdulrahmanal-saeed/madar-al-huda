@@ -17,7 +17,12 @@ The Next.js CMS (`apps/admin`) and the Supabase CMS schema below are the long-te
   - Each family (prayer, adhkar, Quran, learning, dua, fasting) has its own notification channel, accent, icon and action buttons.
   - Everything is opt-in, and the feature is private: see [REMINDERS.md](architecture/REMINDERS.md).
 - **Time-aware home** (`features/worship/domain/worship_moment.dart`) and **Ramadan mode** (`features/ramadan`) are derived from the same prayer schedule and the civil Hijri calendar.
-- **Download center** (`features/downloads`) groups recitation, story and library downloads. Tafsir remains online only until its rights allow storage. Hadith has an offline package store (`docs/hadith/OFFLINE_PACKAGES.md`), but no package is published until its source and review gates pass.
+- **Download center** (`features/downloads`) groups recitation, story, tafsir and library downloads. Tafsir is a versioned, checksummed SQLite package served by Madar itself and read offline once installed ([docs/tafsir](tafsir/ARCHITECTURE.md)); the external tafsir API is no longer used. Hadith has an offline package store (`docs/hadith/OFFLINE_PACKAGES.md`), but no package is published until its source and review gates pass.
+
+## Local tafsir
+- `features/tafsir` reads `tafsir-data/manifest.json`, downloads a book once, verifies SHA-256 and SQLite integrity, and installs it atomically.
+- The website (the Flutter web build) reads the same published version through `?feed=tafsir*`; there is no third-party tafsir call left.
+- See [docs/tafsir/ARCHITECTURE.md](tafsir/ARCHITECTURE.md), [DATA_SOURCES.md](tafsir/DATA_SOURCES.md) and [DEPLOYMENT.md](tafsir/DEPLOYMENT.md).
 
 ## Mobile module boundaries
 - `core`: localization, typography, routing, persistence, logging, dependency injection.

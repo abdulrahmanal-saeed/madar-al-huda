@@ -930,6 +930,35 @@ function tafsirRebuildAll(PDO $db, array $user, ?string $root = null, ?string $p
 }
 
 /**
+ * The rules that keep the published artifacts byte-exact: Apache must not add
+ * a Content-Encoding (which would double-gzip a .gz file), and a versioned file
+ * can be cached for a year.
+ */
+function tafsirPublicHtaccess(): string
+{
+    return <<<'HTACCESS'
+# Managed by the Madar tafsir publisher (hosting/admin/tafsir-model.php).
+# Artifacts are gzip files that must be served as-is, never re-compressed.
+<IfModule mod_mime.c>
+    AddType application/gzip .gz
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\.db\.gz$">
+        Header set Content-Type "application/gzip"
+        Header unset Content-Encoding
+        Header set Cache-Control "public, max-age=31536000, immutable"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+    <FilesMatch "manifest\.json$">
+        Header set Cache-Control "public, max-age=60"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>
+Options -Indexes
+HTACCESS;
+}
+
+/**
  * Rewrites tafsir-data/manifest.json from what is actually published. Books
  * without a current version are left out, so the manifest never points at a
  * file that does not exist.
@@ -939,6 +968,14 @@ function tafsirWriteManifest(PDO $db, ?string $publicRoot = null, ?string $root 
     $data = tafsirPublicRoot($publicRoot);
     $manifest = tafsirManifest($db, null, $root);
     tafsirMakeDirectory($data);
+    $rules = $data . '/.htaccess';
+    $staging = $rules . '.tmp-' . bin2hex(random_bytes(4));
+    file_put_contents($staging, tafsirPublicHtaccess() . "\n");
+    @chmod($staging, 0644);
+    if (!rename($staging, $rules)) {
+        @unlink($staging);
+        throw new RuntimeException('تعذّر تثبيت قواعد الخادم لملفات التفاسير.');
+    }
     $target = $data . '/manifest.json';
     $staging = $target . '.tmp-' . bin2hex(random_bytes(4));
     file_put_contents($staging, json_encode($manifest,

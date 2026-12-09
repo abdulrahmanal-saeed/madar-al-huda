@@ -11,19 +11,19 @@ step is only marked done when its output exists in this working tree.
 
 | # | Step | State | Evidence |
 |---|---|---|---|
-| 1 | Repository and source review | done | `docs/tafsir/ARCHITECTURE.md`, `DATA_SOURCES.md` |
+| 1 | Repository and source review | done | `ARCHITECTURE.md`, `DATA_SOURCES.md` |
 | 2 | Inspect the three QUL source pairs | done | `python -m tool.tafsir inspect` |
-| 3 | Validate coverage, references, UTF-8 and HTML | done | `docs/tafsir/VALIDATION_REPORT.md` |
-| 4 | Build release 1.0.0 (gzip, metadata, manifest) | done | `python -m tool.tafsir build`, `build/tafsir-release/` |
-| 5 | Pipeline tests | done | `python -m unittest tool.tafsir.test_tafsir` (15 pass) |
-| 6 | Admin: tafsir management section | in progress | `hosting/admin/tafsir-*.php` |
-| 7 | First-party read API for the website | todo | `?feed=tafsir*` |
-| 8 | Flutter local engine + download manager | todo | `apps/mobile/lib/features/tafsir/**` |
-| 9 | Reader UI (switch, compare, share, bookmarks) | todo | `mushaf_screen.dart` |
-| 10 | Remove the external tafsir API call | todo | `supabase/functions/quran`, `quran_services.dart` |
-| 11 | Tests: PHP, Dart, web | todo | see `TEST_REPORT.md` |
-| 12 | Deploy artifacts to Hostinger | blocked (no SSH access in this environment) | `DEPLOYMENT.md` |
-| 13 | Pull request | todo | — |
+| 3 | Validate coverage, references, UTF-8 and HTML | done | `VALIDATION_REPORT.md` |
+| 4 | Build release 1.0.0 (gzip, metadata, manifest) | done | `build/tafsir-release/`, `verify` clean |
+| 5 | Pipeline tests | done | 15 Python tests pass |
+| 6 | Admin: tafsir management section | done | `tafsir_test.php` passes |
+| 7 | First-party read API for the website | done | `?feed=tafsir*`, tested in PHP |
+| 8 | Flutter local engine + download manager | done | 42 Flutter tests pass |
+| 9 | Reader UI (switch, compare, share, bookmarks) | done | `unified_reader_test.dart` |
+| 10 | Remove the external tafsir API call | done | `handler_test.ts` (2 pass), no `tafsirs` call |
+| 11 | Tests: PHP, Dart, web | done | `TEST_REPORT.md` |
+| 12 | Deploy artifacts to Hostinger | **blocked** — no SSH key or owner credentials here | `DEPLOYMENT.md` gives the exact steps |
+| 13 | Pull request | done/attempted | see `TEST_REPORT.md` |
 
 ## Source facts (verified)
 
@@ -39,6 +39,14 @@ character. The English file is an abridged English rendering that usually
 opens each entry with the verse translation; it is not a translation of the
 Arabic file.
 
+## Release sizes
+
+| Dataset | Uncompressed | Gzip | Ratio |
+|---|---|---|---|
+| `ar-ibn-kathir` | 26.1 MiB | 5.3 MiB | 20% |
+| `ar-al-tabari` | 39.9 MiB | 8.2 MiB | 21% |
+| `en-ibn-kathir` | 15.4 MiB | 3.7 MiB | 24% |
+
 ## Decisions
 
 - The source files are never edited. Problems are reported, not "fixed".
@@ -49,3 +57,13 @@ Arabic file.
   and is renamed only in the published artifact.
 - The manifest carries the QUL resource version, its publication date and the
   JSON MD5 QUL lists, so a future source update can be detected.
+- Owner edits never rewrite the database: they live in `edits.json` with the
+  original text kept in the dashboard log.
+
+## Open
+
+- QUL marks all three resources «Licence not yet confirmed»; recorded verbatim
+  in `DATA_SOURCES.md`. Owner approval is not a publisher confirmation.
+- Android free space uses `StatFs`; iOS has no channel yet, so the check is
+  skipped there (size and hashes still gate the install).
+- The public data has not been uploaded: no credentials in this environment.

@@ -20,6 +20,8 @@ Project-level roadmap and statuses: [../plan/README.md](../plan/README.md) and [
 
 | ACA-001 | Academy: tab swap, owner switch, schema, import, review gates, admin, Flutter learning engine (`ACA-00`..`ACA-18`) | Coding agent (Claude Code) | IN_PROGRESS | Branch `claude/modest-archimedes-rbvzjq`; slices and evidence in [docs/academy/IMPLEMENTATION_TRACKER.md](../docs/academy/IMPLEMENTATION_TRACKER.md); all content stays draft, nothing published, merged or deployed without the owner |
 
+| TAF-001 | Local tafsir engine: QUL pipeline, dashboard, first-party API, Flutter offline reader | Coding agent | REVIEW | Branch `feature/local-tafsir-engine`; [docs/tafsir](../docs/tafsir/PROGRESS.md). Sources validated, release 1.0.0 built and verified locally, external tafsir API removed. Data not uploaded (no credentials here); QUL licence still «not yet confirmed» |
+
 ## Execution rules
 - Explicit owner, branch, tests and reviewer comments for each task.
 - Never infer content reuse rights from public web availability.

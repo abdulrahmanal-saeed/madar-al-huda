@@ -6,8 +6,9 @@
 |---|---|---|---|
 | Quran text | Tanzil / verified Uthmani edition | Official verbatim-use terms documented; pinned export and structural checks complete | Keep the pinned manifest and app credit; complete independent publication review |
 | Quran meaning EN | QuranEnc / an authorized English translator | Pending | Edition/license, attribution, updates, lawful offline scope |
-| Tafsir | al-Tabari — Jami' al-Bayan | Pending | Edition/source provenance, reproduction rights, verse mapping |
-| Tafsir | Ibn Kathir — Tafsir al-Qur'an al-'Azim | Pending | Edition/source provenance, reproduction rights, verse mapping |
+| Tafsir | al-Tabari — Jami' al-Bayan, via QUL (`tafsir-al-tabari`, version 1750073873) | Owner approved use and redistribution in Madar (2026-12-10); QUL page says «Licence not yet confirmed» | Publisher terms from QUL/publisher; printed edition and editor; see [tafsir/DATA_SOURCES.md](tafsir/DATA_SOURCES.md) |
+| Tafsir | Ibn Kathir — Tafsir al-Qur'an al-'Azim, via QUL (`22`, version 1742144730) | Owner approved use and redistribution in Madar (2026-12-10); QUL page says «Licence not yet confirmed» | Publisher terms from QUL/publisher; printed edition and editor; see [tafsir/DATA_SOURCES.md](tafsir/DATA_SOURCES.md) |
+| Tafsir (EN) | Ibn Kathir, abridged English, via QUL (`tafsir-ibn-kathir-english`, version 1763643754) | Owner approved use and redistribution in Madar (2026-12-10); QUL page says «Licence not yet confirmed» | Publisher, translator and edition of the abridged rendering; see [tafsir/DATA_SOURCES.md](tafsir/DATA_SOURCES.md) |
 | Recitation | Maher Al-Muaiqly | Pending | Owner/provider, stream rights, background mode, caching/download |
 | Recitation | Mahmoud Ali Al-Banna | Pending | Owner/provider, stream rights, cache duration |
 | Recitation | Islam Sobhi | Pending | Owner/provider, stream rights, cache duration |

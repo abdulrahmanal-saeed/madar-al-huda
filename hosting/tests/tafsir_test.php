@@ -223,6 +223,11 @@ try {
     tcheck(str_starts_with($entry['download_url'], 'https://'), 'download URL is HTTPS');
     tcheck(is_file($public . '/' . $entry['artifact']['path']), 'every manifest path exists');
     tcheck(is_file("$public/test-tafsir/1.0.0/metadata.json"), 'metadata.json is published');
+    tcheck(is_file("$public/.htaccess"), 'the server rules are published with the data');
+    $rules = (string) file_get_contents("$public/.htaccess");
+    tcheck(str_contains($rules, 'Header unset Content-Encoding'), 'a .gz is never re-encoded');
+    tcheck(str_contains($rules, 'application/gzip'), 'the gzip media type is declared');
+    tcheck(str_contains($rules, 'immutable'), 'versioned files are cached');
     tcheck(!is_dir("$public/imports") && !is_file("$public/source.db"), 'no private import in the public tree');
 
     // ------------------------------------------------------------- read API
