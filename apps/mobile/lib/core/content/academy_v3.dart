@@ -57,7 +57,7 @@ class AcademyV3Sync {
     }, index['manifestEtag'] as String?);
     if (manifest == null && savedManifest != null) {
       final previous = await saved(base);
-      if (previous != null) return previous;
+      if (previous?['complete'] == true) return previous;
     }
     final Map<Object?, Object?>? data = manifest != null
         ? manifest['data'] as Map<Object?, Object?>?
