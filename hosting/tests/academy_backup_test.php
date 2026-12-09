@@ -70,6 +70,8 @@ $probe = academyBackupProbe($wal);
 abk(count($probe) === 2 && $probe[0]['ok'] && $probe[1]['ok'], 'VACUUM INTO and the online backup both succeed');
 abk($probe[0]['check']['ok'] && $probe[1]['check']['ok'], 'both probe copies pass their check');
 abk(glob(ACADEMY_BACKUP_DIR . '/probe-*') === [], 'probe files are deleted: ' . implode(',', glob(ACADEMY_BACKUP_DIR . '/probe-*')));
+$one = academyBackupProbe($wal, 'online');
+abk(count($one) === 1 && $one[0]['method'] === 'online' && $one[0]['ok'], 'a probe can run one method');
 
 // When VACUUM INTO cannot write (its target already exists), the online backup takes over.
 $taken = ACADEMY_BACKUP_DIR . '/taken.sqlite3';
@@ -105,12 +107,19 @@ abk(!is_file(ACADEMY_BACKUP_DIR . '/old.sqlite3.partial') && is_file(ACADEMY_BAC
 unlink(ACADEMY_BACKUP_DIR . '/fresh.sqlite3.partial');
 
 // Storage diagnostics: sizes, modes and a trial snapshot, without content and without touching existing snapshots.
+// The probe is a job: the call answers with its id and the work runs afterwards (here: when the test runs the queue).
+$queue = [];
+$GLOBALS['academy_probe_runner'] = static function (callable $work) use (&$queue): bool { $queue[] = $work; return true; };
 $before = academyBackupList();
 $health = academyStorageHealth($wal, ['check' => true, 'probe' => true]);
 abk($health['database']['file']['exists'] && $health['database']['journalMode'] === 'wal', 'health reads the database file and mode');
 abk($health['database']['quickCheck'] === 'ok' && $health['backups']['newestCheck']['ok'], 'health checks the live file and the newest snapshot');
-abk(count($health['probe']) === 2 && $health['probe'][0]['ok'], 'health probe succeeds');
+abk($health['probe']['status'] === 'queued' && $health['probe']['results'] === [] && count($queue) === 1, 'health starts a probe job without copying');
+foreach ($queue as $work) $work();
+$done = academyBackupProbePoll($wal, $health['probe']['jobId']);
+abk($done['status'] === 'done' && $done['ok'] && count($done['results']) === 2, 'health probe job succeeds with both methods');
 abk(academyBackupList() === $before, 'health leaves the snapshots as they were');
-abk(!str_contains(json_encode($health), 'synthetic body'), 'health returns no content');
+abk(!str_contains(json_encode($health + ['done' => $done]), 'synthetic body'), 'health returns no content');
+abk(!in_array('probe-jobs', array_column(academyStorageHealth($wal)['backups']['files'], 'file'), true), 'the job folder is not listed as a backup file');
 
 echo "Academy backup tests passed\n";

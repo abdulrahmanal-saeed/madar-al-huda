@@ -68,8 +68,45 @@ Rules: the lesson must already be imported; ambiguous names (two files, one slot
 | `academy_ai_source` | AI extraction fallback, manual mode: the source text of one lesson part (activity, flashcards, quiz), stored or read from Drive (`fromDrive=true`, read-only); the deterministic parser's result (AI is needed only when it fails); source hash, revision, parser and schema versions; a ready prompt; whether a provider is configured (never the key). See [AI_EXTRACTION.md](AI_EXTRACTION.md). |
 | `academy_ai_submit` | Validates an assistant's JSON for that part: texts must appear in the source, keys need a source excerpt (`keySource`), ids belong to the lesson, state and internal fields refused. `dryRun=true` returns the diagnostic codes, diff, preview and a token; the commit needs the same output and `sourceHash`, the token and `ownerConfirmed=true`, refuses a changed source (`SOURCE_MISMATCH`), takes a snapshot and saves drafts only. |
 | `academy_ai_run` | Automated mode (only with a provider configured on the server): sends the prompt within daily limits, retries and cache, then the same checks. Refused when the deterministic parser reads the part. Drafts only. |
-| `academy_storage_health` | Read-only diagnostics of the storage behind imports: database, WAL and SHM files (size, mode, owner), free space and account quota where the host shows it, process file-size limits, temp folder, snapshots and media folders. `check=true` adds `quick_check` of the live file and the newest snapshot; `probe=true` writes a trial snapshot with each backup method, checks it and deletes it. Never returns content or secrets. |
+| `academy_storage_health` | Read-only diagnostics of the storage behind imports: database, WAL and SHM files (size, mode, owner), free space and account quota where the host shows it, process file-size limits, temp folder, snapshots and media folders. `check=true` adds `quick_check` of the live file and the newest snapshot. `probe=true` starts a **probe job** (optionally `method="vacuum"` or `"online"` for one method) and answers at once with `probe.jobId`; call again with `probeJob` alone to read it. See [Backup probe job](#backup-probe-job). Never returns content or secrets. |
 | `academy_readiness_report` | Per level, counts of lessons that are planned, imported, not imported, complete, incomplete, draft, published, archived, complete-but-draft, published-with-unpublished-changes, with technical errors, without an activity, with missing media and with unresolved references. Also, under `lessons`: the lesson ids for each of those cases and for activities that wait for a key from the source (at most 200 per list). Then missing components, items by status and next steps. "Complete" means all components exist as drafts, never that anything is reviewed, approved or publishable. |
+
+### Backup probe job
+
+A trial snapshot of the production database (about 380 MB) takes longer than an MCP client waits: on 2026-12-08 the
+call timed out after 60 s with the first trial file at 353 MB. The probe finished and cleaned up on the server, but
+its result was lost. The probe is therefore a job:
+
+1. `{"probe": true}` (both methods) or `{"probe": true, "method": "online"}` (one method) answers at once with
+   `probe.jobId` (`probe-YYYYMMDD-HHMMSS-xxxxxxxx`), `status: "queued"` and `runsAfterAnswer`.
+   - `runsAfterAnswer: true`: the server (PHP-FPM or LiteSpeed) sends the answer first, then writes the trial copies.
+   - `runsAfterAnswer: false`: the server cannot answer first, so the copy runs at the end of the same request. That
+     call can still time out on a large database. The result is still saved, so read it with `probeJob` as below. A
+     single `method` keeps each run shorter.
+2. `{"probeJob": "<id>"}` (nothing else) returns only `probe`:
+   - `status`: `queued`, `running` or `done`;
+   - `pending`: the methods still to run;
+   - `running`: while a method runs, its name, the seconds so far and `bytesWritten` (compare with `databaseBytes`);
+   - `results`: one entry per method with `ok`, `seconds` and either `check` (`quickCheck`, `tables`, `bytes`, no rows)
+     or `error` (the SQLite result code);
+   - `ok`: once `done`, true only when every method passed;
+   - `lastError`: why a queued job is waiting, for example another backup holding the lock.
+   Call again while the status is `queued` or `running`. A few minutes per method is normal for a 380 MB database.
+3. The job resumes on its own:
+   - **Worker stopped by the host:** a method still marked running when no worker holds the job is recorded as
+     `interrupted`. Its trial file is removed and it is not retried. The next read schedules the methods left
+     (`scheduled: true`).
+   - **Another backup holds the lock:** the job stays `queued` with `lastError`, and a later read schedules it again.
+
+What stays the same:
+- **Database:** the probe never writes to it. The job state is a small private file (0600) in
+  `academy-backups/probe-jobs/`, not a database row, and job files are pruned after 7 days.
+- **Existing snapshots:** never touched.
+- **Trial file:** always removed, after the check, on an error, on a fatal error in the worker, or by the next worker
+  when a worker was killed. The next worker holds the backup lock, so it removes any probe file it finds.
+- **Answers:** no content, rows, paths or secrets are returned.
+- **Imports:** probes and imports share the backup lock. Do not start an import commit while a probe is running: the
+  import waits 30 s for the lock and is then refused.
 
 ## Classification, media versions, errors, bulk and exams (production import fixes)
 

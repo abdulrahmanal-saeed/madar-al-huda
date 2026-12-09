@@ -515,3 +515,16 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Classification: no new public route or sitemap entry; the dashboard pages are private (owner/staff); the exam endpoints are the existing public `academy-exam`/`academy-grade` with the same no-key rule.
 - Evidence: all hosting PHP tests pass (new `academy_exam_runtime_test.php`, `academy_editor_test.php`); `flutter analyze --fatal-infos` clean; full `flutter test` 810 passing.
 - Not done: generic extraction fixes and the full Drive import as drafts (`docs/academy/EXECUTION_LOG.md` resume point); no browser check of the new dashboard pages.
+
+### 2026-12-08 — Academy backup probe as a job (branch `claude/great-pasteur-czt6yh`)
+
+- **Problem:** on production, `academy_storage_health` with `probe=true` timed out after 60 s (database about 380 MB). Its result was lost.
+- **Change:** the probe is now a job.
+  - `probe=true` (optionally with `method` set to `vacuum` or `online`) answers at once with a `probeJob` id.
+  - The copy runs after the answer where PHP-FPM or LiteSpeed allows it, otherwise at the end of the request.
+  - A later call with `probeJob` reads its progress or result.
+  - The job state is a private file in the backup folder, never the database.
+  - The database and existing snapshots are untouched. The trial file is always removed. No content or secrets are returned.
+  - Details: `docs/academy/MCP.md` (Backup probe job) and `docs/academy/EXECUTION_LOG.md` (Batch 18).
+- **Evidence:** every PHP suite in the admin deploy workflow passes, plus the new `hosting/tests/academy_backup_probe_test.php` (added to the workflow).
+- **Not done:** the early answer under PHP-FPM or LiteSpeed is not verified; it needs a check on the host after the deploy.

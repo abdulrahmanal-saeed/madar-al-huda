@@ -134,8 +134,9 @@ function academyDriveAgentTools(): array
             'inputSchema' => $schema(['lessonId' => $lesson, 'part' => ['type' => 'string', 'enum' => ['activity', 'flashcards', 'quiz']], 'fromDrive' => ['type' => 'boolean'],
                 'dryRun' => ['type' => 'boolean'], 'confirmation' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]],
                 ['lessonId', 'part', 'dryRun']), 'annotations' => $write],
-        ['name' => 'academy_storage_health', 'description' => 'Read-only diagnostics of the private storage behind imports: database, WAL and SHM files (size, mode, owner), free space and account quota where the host shows it, process file-size limits, the temp folder, the backup snapshots and media folders. check=true adds an integrity quick_check of the live file and of the newest snapshot. probe=true writes a trial snapshot with each backup method into the backup folder, checks it and deletes it (the database and existing snapshots are untouched). Never returns content or secrets.',
-            'inputSchema' => $schema(['check' => ['type' => 'boolean'], 'probe' => ['type' => 'boolean']], []), 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true]],
+        ['name' => 'academy_storage_health', 'description' => 'Read-only diagnostics of the private storage behind imports: database, WAL and SHM files (size, mode, owner), free space and account quota where the host shows it, process file-size limits, the temp folder, the backup snapshots and media folders. check=true adds an integrity quick_check of the live file and of the newest snapshot. probe=true starts a probe job and returns its probeJob id at once: after the answer the server writes a trial snapshot with each backup method (or only method="vacuum" or "online") into the backup folder, checks it and deletes it (the database and existing snapshots are untouched). Read the result by calling again with probeJob alone, while status is queued or running (a large database takes minutes per method). Never returns content or secrets.',
+            'inputSchema' => $schema(['check' => ['type' => 'boolean'], 'probe' => ['type' => 'boolean'], 'method' => ['type' => 'string', 'enum' => ACADEMY_BACKUP_METHODS],
+                'probeJob' => ['type' => 'string', 'pattern' => '^probe-[0-9]{8}-[0-9]{6}-[a-f0-9]{8}$']], []), 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true]],
         ['name' => 'academy_readiness_report', 'description' => 'Where the Academy stands: lessons planned vs imported vs complete per level, missing components, media, links, items by status, and the next steps. Complete never means reviewed, approved or publishable.',
             'inputSchema' => $schema([], []), 'annotations' => $read],
     ];
@@ -267,7 +268,14 @@ function academyDriveAgentCall(PDO $db, array $key, string $tool, array $args): 
                 return academyAiApply($db, $source, $answer['text'], $actor, $commit, $token,
                     ['method' => 'ai-auto', 'provider' => $config['provider'], 'model' => $config['model']]) + ['cached' => $answer['cached'], 'output' => $answer['text']];
             case 'academy_storage_health':
-                return academyStorageHealth($db, ['check' => ($args['check'] ?? false) === true, 'probe' => ($args['probe'] ?? false) === true]);
+                $probe = ($args['probe'] ?? false) === true;
+                $method = isset($args['method']) ? (string) $args['method'] : null;
+                if (isset($args['probeJob'])) {
+                    if ($probe || $method !== null || ($args['check'] ?? false) === true) throw new InvalidArgumentException('probeJob reads a probe already started; pass it alone');
+                    return ['probe' => academyBackupProbePoll($db, (string) $args['probeJob'])];
+                }
+                if ($method !== null && !$probe) throw new InvalidArgumentException('method applies only with probe=true');
+                return academyStorageHealth($db, ['check' => ($args['check'] ?? false) === true, 'probe' => $probe, 'method' => $method]);
             case 'academy_drive_status':
                 $setup = academyDriveSetupStatus();
                 return ['drive' => $setup, 'inventory' => academyDriveSummary($db), 'readOnly' => true, 'scope' => ACADEMY_DRIVE_SCOPE];

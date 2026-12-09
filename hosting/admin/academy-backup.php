@@ -287,29 +287,272 @@ function academyBackupBeforeImport(PDO $db, string $label): string
     });
 }
 
-/**
- * A trial snapshot for diagnostics: each method is tried on its own into a probe file in the backup folder, the
- * result is checked and the probe is deleted. Existing snapshots and the database are not touched.
- */
-function academyBackupProbe(PDO $db): array
+/** The ways a snapshot is written, in the order an import tries them. */
+const ACADEMY_BACKUP_METHODS = ['vacuum', 'online'];
+
+/** @return list<string> the one method asked for, or all of them; refuses an unknown name */
+function academyBackupProbeMethods(?string $method): array
 {
+    if ($method === null) return ACADEMY_BACKUP_METHODS;
+    if (!in_array($method, ACADEMY_BACKUP_METHODS, true)) throw new InvalidArgumentException('Unknown backup method; use one of: ' . implode(', ', ACADEMY_BACKUP_METHODS));
+    return [$method];
+}
+
+/** One trial copy with one method into $probe, checked, then removed whatever happened. No table names or rows are kept. */
+function academyBackupProbeOne(string $method, string $source, string $probe): array
+{
+    $started = microtime(true);
+    try {
+        $error = academyBackupWriteWith($method, $source, $probe);
+        $row = ['method' => $method, 'ok' => $error === null, 'seconds' => round(microtime(true) - $started, 2)];
+        if ($error !== null) $row['error'] = $error;
+        else { $check = academyBackupVerify($probe); unset($check['rows']); $row['check'] = $check; $row['ok'] = $check['ok']; }
+        return $row;
+    } finally {
+        academyBackupRemove($probe);
+    }
+}
+
+/**
+ * A trial snapshot for diagnostics, run in this request: each method (or the one given) is tried on its own into a
+ * probe file in the backup folder, the result is checked and the probe is deleted. Existing snapshots and the database
+ * are not touched. A large database can take longer than an MCP client waits: MCP uses the probe job below.
+ */
+function academyBackupProbe(PDO $db, ?string $method = null): array
+{
+    $methods = academyBackupProbeMethods($method);
     $dir = academyBackupDirectory();
     $source = academyBackupSourceFile($db);
     if ($source === '') return ['skipped' => 'in-memory database'];
-    return academyBackupLocked($dir, static function () use ($dir, $source): array {
+    return academyBackupLocked($dir, static function () use ($dir, $source, $methods): array {
         $out = [];
-        foreach (['vacuum', 'online'] as $method) {
-            $probe = $dir . '/probe-' . bin2hex(random_bytes(4)) . '.sqlite3.partial';
-            $started = microtime(true);
-            $error = academyBackupWriteWith($method, $source, $probe);
-            $row = ['method' => $method, 'ok' => $error === null, 'seconds' => round(microtime(true) - $started, 2)];
-            if ($error !== null) $row['error'] = $error;
-            else { $check = academyBackupVerify($probe); unset($check['rows']); $row['check'] = $check; }
-            academyBackupRemove($probe);
-            $out[] = $row;
-        }
+        foreach ($methods as $m) $out[] = academyBackupProbeOne($m, $source, $dir . '/probe-' . bin2hex(random_bytes(4)) . '.sqlite3.partial');
         return $out;
     });
+}
+
+// ---------- probe jobs ----------
+/*
+ * On production a trial VACUUM INTO of a 380 MB database had written 353 MB when the MCP client gave up after 60 s: the
+ * probe finished and cleaned up on the server, but its answer was lost. So for MCP the probe is a job:
+ *  - its state is a small JSON file in "<backup folder>/probe-jobs", never a database row (a probe must not change the
+ *    database it copies);
+ *  - the work starts after the answer has been sent where the server allows it (PHP-FPM, LiteSpeed), otherwise at the
+ *    very end of the request; either way the result is saved after each method;
+ *  - a later call reads the job: while a method runs, how many bytes its trial file holds; once done, each result;
+ *  - a worker holds the job's lock file while it runs. A method still marked running when no worker holds the lock
+ *    was cut short (the host stopped the request): it is recorded as interrupted, its trial file is removed, it is not
+ *    retried, and the job resumes with the methods left;
+ *  - every trial file is written under the backup lock, so a worker that holds it removes any probe file it finds.
+ */
+const ACADEMY_PROBE_JOB_PATTERN = '/\Aprobe-\d{8}-\d{6}-[a-f0-9]{8}\z/';
+const ACADEMY_PROBE_JOB_KEEP = 7 * 86400;
+
+function academyBackupProbeJobsDir(): string
+{
+    $dir = academyBackupDirectory() . '/probe-jobs';
+    if ((!is_dir($dir) && !@mkdir($dir, 0700) && !is_dir($dir)) || is_link($dir)) throw new RuntimeException('The probe job folder is unavailable');
+    return $dir;
+}
+
+function academyBackupProbeJobPath(string $id, string $ext = 'json'): string
+{
+    if (preg_match(ACADEMY_PROBE_JOB_PATTERN, $id) !== 1) throw new InvalidArgumentException('Unknown probe job');
+    return academyBackupProbeJobsDir() . '/' . $id . '.' . $ext;
+}
+
+/** Where a job writes its trial copy for one method (in the backup folder, like an import's snapshot). */
+function academyBackupProbeFile(string $id, string $method): string
+{
+    return academyBackupDirectory() . '/' . $id . '-' . $method . '.sqlite3.partial';
+}
+
+function academyBackupProbeRead(string $id): array
+{
+    $path = academyBackupProbeJobPath($id);
+    clearstatcache(true, $path);
+    $raw = is_file($path) ? @file_get_contents($path) : false;
+    $state = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($state) || ($state['id'] ?? null) !== $id) throw new InvalidArgumentException('Unknown probe job');
+    return $state;
+}
+
+function academyBackupProbeWrite(array $state): void
+{
+    $path = academyBackupProbeJobPath((string) $state['id']);
+    $tmp = $path . '.' . bin2hex(random_bytes(3)) . '.tmp';
+    if (@file_put_contents($tmp, json_encode($state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false) throw new RuntimeException('The probe job could not be saved');
+    @chmod($tmp, 0600);
+    if (!@rename($tmp, $path)) { @unlink($tmp); throw new RuntimeException('The probe job could not be saved'); }
+}
+
+/** @return resource|null the job's lock, held for as long as a worker runs it; null when another worker has it */
+function academyBackupProbeClaim(string $id)
+{
+    $handle = @fopen(academyBackupProbeJobPath($id, 'lock'), 'c');
+    if ($handle === false) throw new RuntimeException('The probe job lock could not be opened');
+    if (!flock($handle, LOCK_EX | LOCK_NB)) { fclose($handle); return null; }
+    return $handle;
+}
+
+/** @param resource $handle */
+function academyBackupProbeRelease($handle): void
+{
+    flock($handle, LOCK_UN);
+    fclose($handle);
+}
+
+/** @return list<string> methods without a result yet */
+function academyBackupProbePending(array $state): array
+{
+    return array_values(array_diff($state['methods'], array_column($state['results'], 'method')));
+}
+
+/** Records a method left running by a worker that is gone as interrupted and removes its trial file. Hold the claim. */
+function academyBackupProbeSettle(array $state): array
+{
+    if (!is_array($state['running'] ?? null)) return $state;
+    $method = (string) $state['running']['method'];
+    academyBackupRemove(academyBackupProbeFile((string) $state['id'], $method));
+    $state['results'][] = ['method' => $method, 'ok' => false, 'seconds' => max(0, time() - (int) $state['running']['startedAt']),
+        'error' => 'interrupted: the request running it ended before it finished (the host may stop long requests); its trial file was removed'];
+    $state['running'] = null;
+    if (academyBackupProbePending($state) === []) { $state['status'] = 'done'; $state['finishedAt'] = time(); }
+    else $state['status'] = 'queued';
+    academyBackupProbeWrite($state);
+    return $state;
+}
+
+/** Creates a probe job (nothing is copied yet). */
+function academyBackupProbeStart(PDO $db, ?string $method = null): array
+{
+    $methods = academyBackupProbeMethods($method);
+    $source = academyBackupSourceFile($db);
+    if ($source === '') throw new InvalidArgumentException('An in-memory database has no file to probe');
+    $dir = academyBackupProbeJobsDir();
+    foreach (glob($dir . '/probe-*') ?: [] as $old) if ((int) @filemtime($old) < time() - ACADEMY_PROBE_JOB_KEEP) @unlink($old);
+    clearstatcache();
+    $state = ['id' => 'probe-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4)), 'status' => 'queued', 'methods' => $methods, 'results' => [],
+        'running' => null, 'databaseBytes' => (int) @filesize($source) + (int) @filesize($source . '-wal'), 'createdAt' => time(), 'finishedAt' => null];
+    academyBackupProbeWrite($state);
+    return $state;
+}
+
+/**
+ * The worker: runs the job's remaining methods one by one under the backup lock and saves the job after each. Safe
+ * to call more than once: a second worker on the same job returns at once, and a finished job is left as it is. When
+ * another backup holds the lock past $lockWait seconds the job stays queued (lastError says why) for a later call.
+ */
+function academyBackupProbeRun(string $source, string $id, int $lockWait = ACADEMY_BACKUP_LOCK_WAIT): array
+{
+    $claim = academyBackupProbeClaim($id);
+    if ($claim === null) return academyBackupProbeRead($id);
+    $current = null;
+    $cleanup = static function () use (&$current): void { if ($current !== null) academyBackupRemove($current); $current = null; };
+    // Even a fatal error (a time limit) runs shutdown functions: the trial file does not stay behind.
+    register_shutdown_function($cleanup);
+    $state = null;
+    try {
+        $state = academyBackupProbeSettle(academyBackupProbeRead($id));
+        if (academyBackupProbePending($state) === []) return $state;
+        $dir = academyBackupDirectory();
+        return academyBackupLocked($dir, static function () use ($dir, $source, $id, &$state, &$current): array {
+            // Under the backup lock no other probe is writing: a probe file found here was left by a worker that is gone.
+            foreach (glob($dir . '/probe-*.partial') ?: [] as $left) academyBackupRemove($left);
+            unset($state['lastError']);
+            $state['status'] = 'running';
+            foreach (academyBackupProbePending($state) as $method) {
+                $current = academyBackupProbeFile($id, $method);
+                $state['running'] = ['method' => $method, 'startedAt' => time()];
+                academyBackupProbeWrite($state);
+                $row = academyBackupProbeOne($method, $source, $current);
+                $current = null;
+                $state['results'][] = $row;
+                $state['running'] = null;
+                academyBackupProbeWrite($state);
+            }
+            $state['status'] = 'done';
+            $state['finishedAt'] = time();
+            academyBackupProbeWrite($state);
+            return $state;
+        }, $lockWait);
+    } catch (Throwable $e) {
+        if ($state === null) throw $e;
+        $state['status'] = 'queued';
+        $state['running'] = null;
+        $state['lastError'] = str_contains($e->getMessage(), 'Another backup') ? 'Another backup is being written; read the job again in a minute and it resumes'
+            : mb_substr($e->getMessage(), 0, 300);
+        try { academyBackupProbeWrite($state); } catch (Throwable) {}
+        return $state;
+    } finally {
+        $cleanup();
+        academyBackupProbeRelease($claim);
+    }
+}
+
+/**
+ * Hands the worker over to run after the answer has been sent (PHP-FPM, LiteSpeed), otherwise at the end of the request.
+ * Tests replace the runner through $GLOBALS['academy_probe_runner'] (a callable that receives the work).
+ * @return bool whether the answer is sent before the work starts
+ */
+function academyBackupProbeSchedule(string $source, string $id): bool
+{
+    $work = static function () use ($source, $id): void { academyBackupProbeRun($source, $id); };
+    $runner = $GLOBALS['academy_probe_runner'] ?? null;
+    if (is_callable($runner)) return $runner($work) !== false;
+    register_shutdown_function(static function () use ($work): void {
+        ignore_user_abort(true);
+        @set_time_limit(0);
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+        elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+        try { $work(); } catch (Throwable $e) { error_log('academy backup probe: ' . $e->getMessage()); }
+    });
+    return function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request');
+}
+
+/** A job as an answer: no paths and no content. While a method runs: its name, seconds so far and bytes written. */
+function academyBackupProbeView(array $state, bool $workerAlive): array
+{
+    $view = ['jobId' => $state['id'], 'status' => $state['status'], 'methods' => $state['methods'], 'pending' => academyBackupProbePending($state),
+        'results' => $state['results'], 'databaseBytes' => $state['databaseBytes'], 'createdAt' => $state['createdAt'], 'finishedAt' => $state['finishedAt'],
+        'ok' => $state['status'] === 'done' ? !in_array(false, array_column($state['results'], 'ok'), true) : null];
+    if (is_array($state['running'] ?? null) && $workerAlive) {
+        $file = academyBackupProbeFile((string) $state['id'], (string) $state['running']['method']);
+        clearstatcache(true, $file);
+        $view['running'] = ['method' => $state['running']['method'], 'seconds' => max(0, time() - (int) $state['running']['startedAt']),
+            'bytesWritten' => is_file($file) ? (int) filesize($file) : 0];
+    }
+    if (isset($state['lastError'])) $view['lastError'] = $state['lastError'];
+    return $view;
+}
+
+/** Starts a probe job and schedules its worker. Returns at once with the job id to read later. */
+function academyBackupProbeBegin(PDO $db, ?string $method = null): array
+{
+    $state = academyBackupProbeStart($db, $method);
+    $early = academyBackupProbeSchedule(academyBackupSourceFile($db), (string) $state['id']);
+    return academyBackupProbeView($state, false) + ['runsAfterAnswer' => $early,
+        'next' => 'Read the result with academy_storage_health and probeJob="' . $state['id'] . '" (call again while status is queued or running).'];
+}
+
+/**
+ * Reads a job for a later call. When no worker holds it, a method left running is settled as interrupted, and if
+ * methods remain a worker is scheduled again (scheduled=true): the job resumes, like a Drive job step.
+ */
+function academyBackupProbePoll(PDO $db, string $id): array
+{
+    academyBackupProbeRead($id);
+    $claim = academyBackupProbeClaim($id);
+    if ($claim === null) return academyBackupProbeView(academyBackupProbeRead($id), true);
+    try {
+        $state = academyBackupProbeSettle(academyBackupProbeRead($id));
+    } finally {
+        academyBackupProbeRelease($claim);
+    }
+    if (academyBackupProbePending($state) === []) return academyBackupProbeView($state, false);
+    $source = academyBackupSourceFile($db);
+    if ($source === '') throw new InvalidArgumentException('An in-memory database has no file to probe');
+    return academyBackupProbeView($state, false) + ['scheduled' => true, 'runsAfterAnswer' => academyBackupProbeSchedule($source, $id)];
 }
 
 /** Snapshots on disk, newest first. */

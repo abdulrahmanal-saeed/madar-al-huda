@@ -275,6 +275,20 @@ $guardCounts['quarantined'] = 1;
 academyJobSave($db, $guardJobId, 'done', [], $guardCounts);
 adi(!academyDriveAgentPreviewClean($db, academyJobGet($db, $guardJobId)), 'quarantined preview refused');
 
+// Storage probe through MCP: probe=true answers at once with a job id; probeJob alone reads it; method needs probe.
+$probeQueue = [];
+$GLOBALS['academy_probe_runner'] = static function (callable $work) use (&$probeQueue): bool { $probeQueue[] = $work; return true; };
+$hs = $call('academy_storage_health', ['probe' => true, 'method' => 'online']);
+adi($hs['probe']['status'] === 'queued' && $hs['probe']['methods'] === ['online'] && count($probeQueue) === 1, 'probe starts a one-method job');
+foreach ($probeQueue as $work) $work();
+$hp = $call('academy_storage_health', ['probeJob' => $hs['probe']['jobId']]);
+adi(array_keys($hp) === ['probe'] && $hp['probe']['status'] === 'done' && $hp['probe']['ok'] === true, 'probeJob reads the finished job only');
+adaReject(fn() => $call('academy_storage_health', ['method' => 'online']), 'only with probe=true');
+adaReject(fn() => $call('academy_storage_health', ['probe' => true, 'method' => 'copy']), 'Unknown backup method');
+adaReject(fn() => $call('academy_storage_health', ['probeJob' => $hs['probe']['jobId'], 'probe' => true]), 'pass it alone');
+adaReject(fn() => $call('academy_storage_health', ['probeJob' => '../x']), 'Unknown probe job');
+unset($GLOBALS['academy_probe_runner']);
+
 // Unconfigured Drive: clear message, nothing written.
 unset($GLOBALS['academy_drive_client']);
 adaReject(fn() => $call('academy_drive_scan', ['folderId' => 'ROOTFOLDER0001']), 'not connected');
