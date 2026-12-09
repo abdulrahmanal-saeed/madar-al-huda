@@ -1,7 +1,5 @@
-import { parseFragment } from "npm:parse5@7.3.0";
-
 type Json = Record<string, unknown>;
-type Scope = "quran" | "tafsirs" | "audio";
+type Scope = "quran" | "audio";
 type Route = "catalog" | "tafsir" | "recitation" | "mushaf";
 type Token = { value: string; refreshAt: number };
 
@@ -170,20 +168,11 @@ function listed(rows: Json[], ids: number[]) {
   });
 }
 
-// The documented Ibn Kathir resource may be the only edition in prelive.
-export function previewTafsirIds(rows: Json[]): number[] {
-  const arabicIds = ["ar-tafsir-ibn-kathir", "ar-tafsir-al-tabari"].flatMap(
-    (slug) =>
-      rows.flatMap((row) =>
-        row.slug === slug && typeof row.id === "number" ? [row.id] : []
-      ),
-  );
-  return arabicIds.length > 0 ? arabicIds : [169];
-}
-
+// Tafsir is served by Madar itself (hosting/admin/tafsir-*.php and the local
+// database in the app); this function keeps the Quran catalogue, recitations
+// and the mushaf page only. No tafsir resource id is configured any more.
 async function fetchCatalog(lang: string): Promise<Json> {
   const { env } = environment();
-  const tafsirIds = resourceIds("QF_TAFSIR_IDS");
   const reciterIds = resourceIds("QF_RECITER_IDS");
   const preview = env === "prelive";
   const query = new URLSearchParams({ language: lang });
@@ -204,21 +193,15 @@ async function fetchCatalog(lang: string): Promise<Json> {
     }
   }
 
-  const [chapters, tafsirList, reciterList] = await Promise.all([
+  const [chapters, reciterList] = await Promise.all([
     provider("/chapters", "quran", query),
-    optional("/resources/tafsirs", "tafsirs", preview || tafsirIds.length > 0),
     optional(
       "/resources/chapter_reciters",
       "audio",
       preview || reciterIds.length > 0,
     ),
   ]);
-  const tafsirs = objects(tafsirList.data.tafsirs);
   const reciters = objects(reciterList.data.reciters);
-  const tafsirOptions = listed(
-    tafsirs,
-    tafsirIds.length > 0 || !preview ? tafsirIds : previewTafsirIds(tafsirs),
-  );
   const enabledReciters = preview && !reciterIds.length
     ? reciters.some((reciter) => reciter.id === 159) ? [159] : [7]
     : reciterIds;
@@ -237,15 +220,13 @@ async function fetchCatalog(lang: string): Promise<Json> {
         ? [{ id: chapter.id, verses: chapter.verses_count }]
         : []
     ),
-    tafsirs: tafsirOptions,
+    // Kept as an empty list so older builds read the shape they expect; the
+    // tafsir list itself now comes from /admin/?feed=tafsir-manifest.
+    tafsirs: [],
     reciters: reciterOptions,
     availability: {
       environment: env,
-      tafsir: availability(
-        tafsirList.state,
-        tafsirs.length,
-        tafsirOptions.length,
-      ),
+      tafsir: "local",
       recitation: availability(
         reciterList.state,
         reciters.length,
@@ -266,28 +247,6 @@ async function catalog(lang: string): Promise<Json> {
     if (catalogs.get(lang)?.value === value) catalogs.delete(lang);
     throw error;
   }
-}
-
-type Markup = { nodeName: string; childNodes?: Markup[]; value?: string };
-
-export function plainText(html: string): string {
-  const blocks = new Set([
-    "p",
-    "div",
-    "li",
-    "br",
-    "h1",
-    "h2",
-    "h3",
-    "blockquote",
-  ]);
-  function read(node: Markup): string {
-    if (node.nodeName === "#text") return node.value ?? "";
-    if (["script", "style", "iframe"].includes(node.nodeName)) return "";
-    const body = node.childNodes?.map(read).join("") ?? "";
-    return blocks.has(node.nodeName) ? `\n${body}\n` : body;
-  }
-  return read(parseFragment(html) as Markup).replace(/\n{3,}/g, "\n\n").trim();
 }
 
 function integer(query: URLSearchParams, key: string, max: number): number {
@@ -394,26 +353,20 @@ async function displayData(
     await takeRequest();
     return catalog(lang);
   }
-  checkParams(
-    query,
-    route === "recitation"
-      ? ["surah", "ayah", "resource", "timings"]
-      : ["surah", "ayah", "resource"],
-  );
+  if (route === "tafsir") {
+    throw new ApiError(404, "tafsir_local_only");
+  }
+  checkParams(query, ["surah", "ayah", "resource", "timings"]);
   const timings = query.get("timings") === "1";
   if (query.has("timings") && (!timings || query.has("ayah"))) {
     throw new ApiError(400, "invalid_parameters");
   }
   const surah = integer(query, "surah", 114);
   const resource = integer(query, "resource", 9_999_999);
-  const requestedAyah = route === "tafsir" || query.has("ayah")
-    ? integer(query, "ayah", 286)
-    : null;
+  const requestedAyah = query.has("ayah") ? integer(query, "ayah", 286) : null;
   await takeRequest();
   const active = await catalog("ar");
-  const resources = objects(
-    route === "tafsir" ? active.tafsirs : active.reciters,
-  );
+  const resources = objects(active.reciters);
   if (!resources.some((item) => item.id === resource)) {
     throw new ApiError(404, "resource_unavailable");
   }
@@ -423,25 +376,6 @@ async function displayData(
     (requestedAyah !== null && requestedAyah > chapter.verses)
   ) {
     throw new ApiError(404, "resource_unavailable");
-  }
-  if (route === "tafsir") {
-    const verse = `${surah}:${requestedAyah}`;
-    const data = await provider(
-      `/tafsirs/${resource}/by_ayah/${verse}`,
-      "tafsirs",
-    );
-    const tafsir = data.tafsir as Json | undefined;
-    const verses = tafsir?.verses as Json | undefined;
-    if (
-      !verses || !Object.hasOwn(verses, verse) ||
-      tafsir?.resource_id !== resource ||
-      typeof tafsir.text !== "string" || !tafsir.text.trim()
-    ) {
-      throw new ApiError(404, "resource_unavailable");
-    }
-    const text = plainText(tafsir.text);
-    if (!text) throw new ApiError(404, "resource_unavailable");
-    return { verse, resource, text };
   }
   const data = await provider(
     `/chapter_recitations/${resource}/${surah}`,

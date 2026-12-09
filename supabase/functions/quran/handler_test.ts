@@ -1,4 +1,4 @@
-import { handleRequest, plainText, previewTafsirIds } from "./handler.ts";
+import { handleRequest } from "./handler.ts";
 
 function equal(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -8,25 +8,6 @@ function equal(actual: unknown, expected: unknown) {
   }
 }
 
-Deno.test("tafsir markup is rendered as inert text in the client", () => {
-  equal(
-    plainText("<p>One &amp; two</p><script>omit()</script><p>Three</p>"),
-    "One & two\n\nThree",
-  );
-});
-
-Deno.test("prelive prefers the selected Arabic editions and falls back to documented Ibn Kathir", () => {
-  equal(previewTafsirIds([{ id: 169 }]), [169]);
-  equal(
-    previewTafsirIds([
-      { id: 15, slug: "ar-tafsir-al-tabari" },
-      { id: 14, slug: "ar-tafsir-ibn-kathir" },
-      { id: 169, slug: "en-tafsir-ibn-kathir" },
-    ]),
-    [14, 15],
-  );
-});
-
 Deno.test("route and input validation precede upstream calls", async () => {
   const base = "https://example.test/functions/v1/quran/v1/";
   for (
@@ -34,7 +15,8 @@ Deno.test("route and input validation precede upstream calls", async () => {
       ["unexpected", "GET", 404],
       ["catalog", "POST", 405],
       ["catalog?lang=ar&lang=en", "GET", 400],
-      ["tafsir?surah=2&ayah=287&resource=1", "GET", 400],
+      // Tafsir left this function: Madar serves it from its own published data.
+      ["tafsir?surah=2&ayah=287&resource=1", "GET", 404],
       ["recitation?surah=115&resource=1", "GET", 400],
       ["recitation?surah=2&ayah=0&resource=1", "GET", 400],
     ] as const
@@ -44,12 +26,11 @@ Deno.test("route and input validation precede upstream calls", async () => {
   }
 });
 
-Deno.test("guest reader gets only approved resources, matched tafsir and audio", async () => {
+Deno.test("guest reader gets approved reciters and audio, and no tafsir", async () => {
   const values = {
     QF_ENV: "prelive",
     QF_CLIENT_ID: "test",
     QF_CLIENT_SECRET: "test",
-    QF_TAFSIR_IDS: "100",
     QF_RECITER_IDS: "200",
     SUPABASE_URL: "https://database.test",
     SUPABASE_SERVICE_ROLE_KEY: "test",
@@ -61,9 +42,11 @@ Deno.test("guest reader gets only approved resources, matched tafsir and audio",
   const fetchOriginal = globalThis.fetch;
   let tokenRequests = 0;
   let allowRequest = true;
+  const paths: string[] = [];
   globalThis.fetch = (input) => {
     const url = new URL(String(input));
     const path = url.pathname;
+    paths.push(path);
     if (path.endsWith("/take_quran_request")) {
       return Promise.resolve(Response.json(allowRequest));
     }
@@ -89,23 +72,6 @@ Deno.test("guest reader gets only approved resources, matched tafsir and audio",
         }],
       }));
     }
-    if (path.endsWith("/resources/tafsirs")) {
-      return Promise.resolve(Response.json({
-        tafsirs: [{ id: 100, name: "Approved author" }, {
-          id: 101,
-          name: "Other",
-        }],
-      }));
-    }
-    if (path.endsWith("/100/by_ayah/2:4")) {
-      return Promise.resolve(Response.json({
-        tafsir: {
-          resource_id: 100,
-          verses: { "2:3": { id: 1 }, "2:4": { id: 2 } },
-          text: "<p>Example &amp; context</p>",
-        },
-      }));
-    }
     if (path.endsWith("/200/2")) {
       return Promise.resolve(Response.json({
         audio_file: {
@@ -123,7 +89,7 @@ Deno.test("guest reader gets only approved resources, matched tafsir and audio",
         },
       }));
     }
-    throw new Error("Unexpected upstream request");
+    throw new Error("Unexpected upstream request: " + path);
   };
   try {
     const request = (path: string) =>
@@ -132,20 +98,20 @@ Deno.test("guest reader gets only approved resources, matched tafsir and audio",
     equal(catalog.status, 200);
     equal(await catalog.json(), {
       chapters: [{ id: 1, verses: 7 }, { id: 2, verses: 286 }],
-      tafsirs: [{ id: 100, name: "Approved author" }],
+      tafsirs: [],
       reciters: [{ id: 200, name: "Approved reader" }],
       availability: {
         environment: "prelive",
-        tafsir: "ready",
+        tafsir: "local",
         recitation: "ready",
       },
     });
     equal((await request("catalog?lang=ar")).status, 200);
-    equal(await (await request("tafsir?surah=2&ayah=4&resource=100")).json(), {
-      verse: "2:4",
-      resource: 100,
-      text: "Example & context",
-    });
+
+    const tafsir = await request("tafsir?surah=2&ayah=4&resource=100");
+    equal(tafsir.status, 404);
+    equal(await tafsir.json(), { error: "tafsir_local_only" });
+
     equal(await (await request("recitation?surah=2&resource=200")).json(), {
       surah: 2,
       resource: 200,
@@ -165,7 +131,6 @@ Deno.test("guest reader gets only approved resources, matched tafsir and audio",
       (await request("recitation?surah=2&resource=200&ayah=5")).status,
       404,
     );
-    equal((await request("tafsir?surah=1&ayah=4&resource=101")).status, 404);
     equal(
       await (await request("recitation?surah=2&resource=200&timings=1")).json(),
       {
@@ -176,7 +141,10 @@ Deno.test("guest reader gets only approved resources, matched tafsir and audio",
       },
     );
     equal((await request("recitation?surah=114&resource=200")).status, 404);
-    equal(tokenRequests, 3);
+    // The tafsir provider is never contacted, whatever the request.
+    equal(paths.some((path) => path.includes("tafsir")), false);
+    // One token per scope actually used: quran and audio.
+    equal(tokenRequests, 2);
     allowRequest = false;
     const limited = await request("catalog");
     equal(limited.status, 429);
