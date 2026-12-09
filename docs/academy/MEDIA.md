@@ -40,3 +40,46 @@ The default logical academy quota is 32 GiB (32,768 MiB); override with the serv
 For recovery, first preview a scoped import with `retry: true` and optional `types: ["audio", "subtitle"]`; then run with owner confirmation (or an existing allowed grant). Ready variants are not downloaded again. Stop on `capacityError`, correct capacity, then resume; blocked files keep their existing status. Rejected files still require explicit retry; inspect actual content failures rather than repeatedly retrying them. Producer-marked DON'T USE files remain visible in inventory but cannot be newly downloaded or selected; existing files and active slots are not deleted or silently replaced. True ambiguity between eligible variants still requires a choice.
 
 Before deployment, verify an independent backup and real account quota. After deployment recover INT in scoped batches, verify 242 audio and subtitle slots, then ADV (318 each); do not change publication state. No schema migration or bulk deletion is required.
+
+## Storage management (dedup, garbage collection, restore)
+
+The Academy stores each lesson file once. A served slot (`academy_media.file`) may point either at a slot copy
+(`Academy-<32hex>.<ext>`, the older layout) or directly at the verified variant (`variants/V-<32hex>.<ext>`), which is
+what a new fill records. Both are resolved by `academyMediaStoredPath()`; the served size is always the size of the
+file on disk.
+
+Why two copies existed: the old `academyMediaFillSlot()` tried `link()` first and fell back to `copy()`. Hostinger
+disables `link()` for PHP (`function_exists('link')` is false), so every fill duplicated the whole file. The fix is to
+stop copying: the slot points at the variant, and the pointer switch is the atomic replacement (the file itself is
+never written in place, so a hard link can never be corrupted by a later update).
+
+`hosting/admin/academy-media-gc.php` is the collector:
+
+- `academyGcScan()` reads the folder and the database, classifies every file as active, required (verified but not
+  selected), duplicate, temporary or orphan, and counts hard links once.
+- `academyGcPlan()` lists the safe actions. Only two are produced by default: `repoint_slot` (a served copy that is
+  byte-identical to the selected variant; the slot is re-pointed and the copy removed) and `temp` (a `.part` that no
+  session owns). `archive` appears only when asked for by the owner.
+- `academyGcRun()` previews by default; `apply => true` copies every removed file to
+  `<storage>/academy-media-quarantine/<run>/`, verifies size and SHA-256, then removes the original.
+- `academyGcRestore()` puts a run's files back and re-points the slot.
+- `academyGcAssertIdle()` refuses to run while an import holds a live lease, an upload is open or a download is in
+  flight. Every action re-checks the database row and the file hash immediately before it runs.
+
+Dashboard: `?section=academy&tab=storage` shows total, active, superseded, duplicate, temporary and reclaimable bytes,
+gives Scan, Preview and Apply buttons (Apply needs the owner's confirmation box), lists the cleaning history and
+offers a restore per run. Nothing is ever deleted automatically.
+
+Command line (dry run by default):
+
+```
+php hosting/tools/academy-media-gc.php --mode=scan    --media=/path/academy-media --db=/path/library.sqlite3
+php hosting/tools/academy-media-gc.php --mode=preview --media=... --db=... --admin-dir=/path/public_html/admin
+php hosting/tools/academy-media-gc.php --mode=apply   --media=... --db=... --admin-dir=... --confirm=yes
+php hosting/tools/academy-media-gc.php --mode=verify  --media=... --db=...
+php hosting/tools/academy-media-gc.php --mode=restore --media=... --db=... --run=12 --confirm=yes
+```
+
+`--mode=apply` also accepts `--actions=temp,repoint_slot,archive` and `--include-superseded` for a deliberate archive
+of verified variants that are not selected. Job rows that stopped without finishing are closed as `stale`
+(migration 12 adds `academy_import_jobs.closed_at`); the history stays.

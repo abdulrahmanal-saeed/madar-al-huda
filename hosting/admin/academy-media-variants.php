@@ -324,6 +324,12 @@ function academyMediaVariantDownload(PDO $db, AcademyDriveClient $drive, array $
     if ($v['type'] === 'subtitle') {
         if (file_put_contents($target, $facts['vtt']) === false) throw new RuntimeException('subtitle could not be stored');
         @unlink($part);
+        // The stored file is the converted WebVTT, not the SRT that arrived: its size and checksum are the ones the
+        // server can verify later (the served size must equal the file on disk).
+        clearstatcache(true, $target);
+        $facts['bytes'] = (int) filesize($target);
+        $facts['sha256'] = (string) hash_file('sha256', $target);
+        $facts['mime'] = 'text/vtt';
     } elseif (!rename($part, $target)) {
         throw new RuntimeException('media file could not be stored');
     }
@@ -581,7 +587,7 @@ function academyMediaVariantSelect(PDO $db, string $actor, string $mediaId): arr
     });
 }
 
-/** Fills the lesson's served slot from an active variant (a hard link when possible, else a copy). */
+/** Fills the lesson's served slot from an active variant. The slot points at the verified variant file: one copy. */
 function academyMediaFillSlot(PDO $db, string $actor, array $v): ?string
 {
     $slot = academyMediaSlotForVariant($v);
@@ -595,20 +601,11 @@ function academyMediaFillSlot(PDO $db, string $actor, array $v): ?string
     if ($row['sha256'] === $v['sha256'] && is_string($row['file'])) return $slot['id'];
     $source = academyMediaDirectory() . '/' . $v['path'];
     if (!is_file($source) || is_link($source)) throw new RuntimeException('stored file missing for ' . $v['media_id']);
-    $name = 'Academy-' . bin2hex(random_bytes(16)) . '.' . $slot['extension'];
-    $target = academyMediaDirectory() . '/' . $name;
-    // Shared hosting can disable link() entirely; the @ operator does not suppress an undefined-function Error.
-    $linked = function_exists('link') && @link($source, $target);
-    if (!$linked) {
-        academyMediaDiskCheck(academyMediaDirectory(), (int) filesize($source));
-        if (!@copy($source, $target)) {
-            @unlink($target);
-            throw new RuntimeException('media file could not be placed in its slot');
-        }
-    }
-    chmod($target, 0600);
+    // Hostinger's PHP disables link(), so the old code copied the whole file for every slot: two physical files for
+    // one media. The slot now records the verified variant path and is served from it, so nothing is duplicated.
+    // A replacement never writes into an existing file: the pointer changes and the old file is left untouched.
     $db->prepare("UPDATE academy_media SET file = ?, sha256 = ?, bytes = ?, duration_seconds = ?, status = 'ready', updated_at = ? WHERE id = ?")
-        ->execute([$name, $v['sha256'], (int) $v['bytes'], (int) $v['duration_seconds'] > 0 ? (int) $v['duration_seconds'] : null, time(), $slot['id']]);
+        ->execute([$v['path'], $v['sha256'], (int) $v['bytes'], (int) $v['duration_seconds'] > 0 ? (int) $v['duration_seconds'] : null, time(), $slot['id']]);
     if (function_exists('audit') && function_exists('auditTable')) {
         auditTable($db);
         audit($db, $actor, 'academy_media_attach', 'academy', $slot['id']);

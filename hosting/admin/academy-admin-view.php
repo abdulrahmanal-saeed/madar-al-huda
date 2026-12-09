@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط'];
+$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط', 'storage' => 'إدارة التخزين'];
 $requestedTab = ($_GET['tab'] ?? null) === 'review' ? 'lessons' : ($_GET['tab'] ?? null); // the old "review" links still open the lessons
 $tab = is_string($requestedTab) && isset($tabs[$requestedTab]) ? $requestedTab : 'overview';
 $driveLink = static fn (string $fileId): string => 'https://drive.google.com/file/d/' . rawurlencode($fileId) . '/view';
@@ -765,5 +765,51 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <section class="panel">
   <h2>خانات بلا ملف (أول 200)</h2>
   <?php foreach ($missing as $row): ?><div class="row"><span><bdi><?= e($row['id']) ?></bdi></span><span><?= e($row['language']) ?> · <?= e($row['type']) ?></span></div><?php endforeach; ?>
+</section>
+<?php elseif ($tab === 'storage'): ?>
+<?php
+  $gc = academyGcStatus($db);
+  $gcRuns = academyGcRuns($db, 10);
+  $fmtMb = static fn (int $bytes): string => number_format($bytes / 1048576, 1);
+?>
+<section class="panel">
+  <h2>إدارة التخزين</h2>
+  <p>هذه الأرقام من القرص نفسه، مع احتساب الملف الواحد مرة واحدة ولو كان له أكثر من مسار (hard link). التنظيف لا يحذف ملفًا مستخدمًا: كل بايت يُنقل إلى مجلد الحجر ويُتحقق منه قبل الاستعادة.</p>
+  <div class="row"><span>إجمالي التخزين على القرص</span><strong><bdi><?= e($fmtMb($gc['totals']['physicalBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>الملفات النشطة (مخدومة أو مختارة)</span><strong><bdi><?= e($fmtMb($gc['totals']['activeBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>النسخ القديمة المحفوظة (غير مختارة)</span><strong><bdi><?= e($fmtMb($gc['totals']['supersededBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>الملفات المكررة فعليًا</span><strong><bdi><?= e($fmtMb($gc['totals']['duplicateBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>الملفات المؤقتة المتروكة</span><strong><bdi><?= e($fmtMb($gc['totals']['temporaryBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>المساحة القابلة للتحرير الآن</span><strong><bdi><?= e($fmtMb($gc['totals']['reclaimableBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>ملفات بلا سجل في قاعدة البيانات</span><strong><bdi><?= e($gc['totals']['orphanBytes'] > 0 ? $fmtMb($gc['totals']['orphanBytes']) . ' MB' : 'لا شيء') ?></bdi></strong></div>
+  <div class="row"><span>محفوظ في الحجر (قابل للاستعادة)</span><strong><bdi><?= e($fmtMb($gc['totals']['quarantineBytes'])) ?></bdi> MB</strong></div>
+  <div class="row"><span>المساحة الحرة على الاستضافة</span><strong><bdi><?= e($fmtMb($gc['freeBytes'])) ?></bdi> MB</strong></div>
+  <form method="post"><?php controls('academy_gc_scan'); ?><button class="quiet">فحص التخزين</button></form>
+  <form method="post"><?php controls('academy_gc_preview'); ?><button class="quiet">معاينة التنظيف</button></form>
+  <?php if ($isOwner): ?>
+  <form method="post">
+    <?php controls('academy_gc_apply'); ?>
+    <label class="check"><input type="checkbox" name="academy_confirm" value="yes"> أؤكد تنظيف التخزين الآمن (لا يُحذف أي محتوى مستخدم)</label>
+    <button class="primary">تنظيف آمن</button>
+  </form>
+  <p class="hint">التنظيف لا يعمل أثناء استيراد أو رفع أو تنزيل جارٍ، ويُوقف نفسه عند أول اختلاف في البصمة.</p>
+  <?php endif; ?>
+</section>
+<section class="panel">
+  <h2>سجل عمليات التنظيف</h2>
+  <?php if (!$gcRuns): ?><p>لا عمليات تنظيف بعد.</p><?php endif; ?>
+  <?php foreach ($gcRuns as $run): ?>
+    <div class="row">
+      <span><bdi><?= e($run['id']) ?></bdi> · <?= e($run['mode']) ?> · <?= e($run['status']) ?> · <?= e(date('Y-m-d H:i', (int) $run['created_at'])) ?> · <?= e($run['actor']) ?></span>
+      <span>عمليات <bdi><?= e($run['actions']) ?></bdi> · حُرر <bdi><?= e($fmtMb((int) $run['bytes_saved'])) ?></bdi> MB<?= $run['restorable'] > 0 ? ' · قابل للاستعادة ' . e($run['restorable']) : '' ?></span>
+    </div>
+    <?php if ($isOwner && (int) $run['restorable'] > 0): ?>
+    <form method="post" class="row">
+      <?php controls('academy_gc_restore'); ?><input type="hidden" name="run" value="<?= e($run['id']) ?>">
+      <label class="check"><input type="checkbox" name="academy_confirm" value="yes"> استعادة ملفات هذه العملية</label>
+      <button class="quiet">استعادة</button>
+    </form>
+    <?php endif; ?>
+  <?php endforeach; ?>
 </section>
 <?php endif; ?>

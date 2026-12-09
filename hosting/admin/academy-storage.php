@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 11;
+const ACADEMY_SCHEMA_VERSION = 12;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -197,6 +197,19 @@ const ACADEMY_MIGRATIONS = [
         // busy instead of reading the same lesson twice. A lease left by a crashed request expires by itself.
         "ALTER TABLE academy_import_jobs ADD COLUMN lease_until INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE academy_import_jobs ADD COLUMN lease_owner TEXT NOT NULL DEFAULT ''",
+    ],
+    12 => [
+        // Storage cleaning: one row per scan/clean run and one row per file it touched, so every removed byte can be
+        // traced and put back. The rows are append-only except for the restore stamp and the run's own counters.
+        "CREATE TABLE academy_media_gc_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, mode TEXT NOT NULL,
+            status TEXT NOT NULL, actions INTEGER NOT NULL DEFAULT 0, bytes_saved INTEGER NOT NULL DEFAULT 0,
+            detail TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, finished_at INTEGER)",
+        "CREATE TABLE academy_media_gc_items(id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL, action TEXT NOT NULL,
+            path TEXT NOT NULL, slot_id TEXT NOT NULL DEFAULT '', quarantine TEXT NOT NULL DEFAULT '', sha256 TEXT NOT NULL DEFAULT '',
+            bytes INTEGER NOT NULL DEFAULT 0, detail TEXT NOT NULL DEFAULT '', restored_at INTEGER)",
+        "CREATE INDEX academy_media_gc_items_run ON academy_media_gc_items(run_id, restored_at)",
+        // A job that stopped without finishing can be closed by the owner instead of looking active forever. History stays.
+        "ALTER TABLE academy_import_jobs ADD COLUMN closed_at INTEGER",
     ],
 ];
 
