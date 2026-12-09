@@ -23,7 +23,7 @@ step is only marked done when its output exists in this working tree.
 | 10 | Remove the external tafsir API call | done | `handler_test.ts` (2 pass), no `tafsirs` call |
 | 11 | Tests: PHP, Dart, web | done | `TEST_REPORT.md` |
 | 12 | Deploy artifacts to Hostinger | **blocked** — no SSH key or owner credentials here | `DEPLOYMENT.md` gives the exact steps |
-| 13 | Pull request | done/attempted | see `TEST_REPORT.md` |
+| 13 | Pull request | **blocked** — branch pushed; no `gh`/token here to open the PR | `FINAL_REPORT.md` has the URL and body |
 
 ## Source facts (verified)
 

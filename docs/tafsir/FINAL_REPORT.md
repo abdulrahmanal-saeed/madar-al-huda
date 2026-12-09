@@ -1,0 +1,158 @@
+# Final report — local tafsir engine 1.0.0
+
+Branch: `feature/local-tafsir-engine` (pushed, 6 commits on top of `origin/main`)
+Pull request: **not opened from this environment** — no `gh` CLI and no GitHub
+token are available. GitHub prints the create URL after the push:
+<https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/new/feature/local-tafsir-engine>
+
+Suggested title: `Local tafsir engine: QUL pipeline, dashboard, first-party API, offline reader`
+
+Note: `origin/main` already contains the first branch commit (`3d57cf9`,
+the Python pipeline and its reports) because a concurrent
+`feat/relationships-bulk-publish` merge (`d43291c`) took it as a base. The
+remaining five commits are only on the branch. Review the whole branch before
+merging.
+
+## 1. Files
+
+### Created
+
+| Area | Files |
+|---|---|
+| Pipeline | `tool/tafsir/__init__.py`, `__main__.py`, `datasets.py`, `sources.py`, `validate.py`, `release.py`, `test_tafsir.py` |
+| Dashboard | `hosting/admin/tafsir-model.php`, `tafsir-admin.php`, `tafsir-admin-view.php`, `tafsir-public.php` |
+| Backend test | `hosting/tests/tafsir_test.php` |
+| Flutter | `apps/mobile/lib/features/tafsir/domain/tafsir_models.dart`, `domain/tafsir_text.dart`, `data/tafsir_store.dart`, `data/tafsir_downloader.dart`, `data/tafsir_repository.dart`, `application/tafsir_providers.dart`, `presentation/tafsir_view.dart`, `presentation/tafsir_reader.dart`, `presentation/tafsir_manager.dart`, `presentation/tafsir_search.dart` |
+| Flutter tests | `apps/mobile/test/features/tafsir/{fixtures,tafsir_models,tafsir_text,tafsir_engine,tafsir_downloader,tafsir_preference}_test.dart` |
+| Docs | `docs/tafsir/{ARCHITECTURE,DATA_SOURCES,DATA_SCHEMA,IMPORT_GUIDE,DEPLOYMENT,VALIDATION_REPORT,TEST_REPORT,CHANGELOG,PROGRESS,FINAL_REPORT}.md` |
+
+### Modified
+
+`.github/workflows/mobile-ci.yml`, `.github/workflows/hostinger-admin-deploy.yml`,
+`AI_BRIDGE/TASKS.md`, `docs/ARCHITECTURE.md`, `docs/CONTENT_SOURCES.md`,
+`hosting/admin/index.php`, `hosting/admin/governance.php`,
+`supabase/functions/quran/handler.ts`, `supabase/functions/quran/handler_test.ts`,
+`apps/mobile/lib/main.dart`, `apps/mobile/lib/features/quran/data/quran_services.dart`,
+`apps/mobile/lib/features/quran/presentation/mushaf_screen.dart`,
+`apps/mobile/lib/features/downloads/presentation/download_center_screen.dart`,
+`apps/mobile/lib/core/localization/arb/app_{ar,en}.arb` (+ generated),
+`apps/mobile/android/.../MainActivity.kt`,
+`apps/mobile/test/features/quran/unified_reader_test.dart`.
+
+### Deleted
+
+`apps/mobile/test/features/quran/tafsir_language_test.dart` (tested the removed
+external-catalogue behaviour; replaced by `tafsir_preference_test.dart`).
+
+## 2. Source validation (all three)
+
+| Dataset | Rows | Passage texts | Shared ayahs | Integrity | JSON = SQLite | Coverage |
+|---|---|---|---|---|---|---|
+| `ar-ibn-kathir` | 6,236 | 1,911 | 4,325 | ok | yes | 114 / 6,236 |
+| `ar-al-tabari` | 6,236 | 3,636 | 2,600 | ok | yes | 114 / 6,236 |
+| `en-ibn-kathir` | 6,236 | 1,902 | 4,334 | ok | yes | 114 / 6,236 |
+
+- No missing, duplicated or malformed keys; every shared passage resolves; no
+  cycles; no empty text without a valid head.
+- UTF-8 clean, no control characters, no U+FFFD, no bidi overrides.
+- HTML: only `div`, `p`, `span`, `h2`, `h3` (+ `class`/`lang`); no script,
+  frame, image, form, event handler or unsafe URL.
+- One warning: the English file's `lang` attributes (62,022 nodes, 83 values)
+  are inconsistent with its Latin text. Kept as published; direction comes from
+  the dataset language.
+- Full detail: `docs/tafsir/VALIDATION_REPORT.md`.
+
+## 3. Sizes
+
+| Dataset | Before (SQLite) | After (gzip) | Ratio |
+|---|---|---|---|
+| `ar-ibn-kathir` | 27,344,896 B (26.1 MiB) | 5,524,221 B (5.3 MiB) | 20.2% |
+| `ar-al-tabari` | 41,869,312 B (39.9 MiB) | 8,583,189 B (8.2 MiB) | 20.5% |
+| `en-ibn-kathir` | 16,125,952 B (15.4 MiB) | 3,837,724 B (3.7 MiB) | 23.8% |
+
+Public payload: ~17.3 MiB + manifest. Private copies (raw + read.db) ~170 MiB
+on the server. Private JSON imports are gzipped beside them and never public.
+
+## 4. Tests
+
+| Suite | Result |
+|---|---|
+| `python -m unittest tool.tafsir.test_tafsir` | **16 passed** |
+| `php hosting/tests/tafsir_test.php` | **passed** |
+| Whole CI PHP list (94 commands) | 83 passed; 11 fail only on Windows and fail identically on `origin/main` |
+| `flutter analyze --fatal-infos` | **No issues found** |
+| `flutter test` (whole app) | **876 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
+| Tafsir Flutter tests | **42 passed** |
+| `deno test` (Quran function) | **2 passed** |
+| `flutter build web --release` | **built** |
+| `python -m tool.tafsir verify` | manifest, sizes, SHA-256, gzip roundtrip, integrity all match |
+
+Details and commands: `docs/tafsir/TEST_REPORT.md`.
+
+## 5. Hostinger
+
+**Nothing was uploaded.** This environment has no SSH key and no owner
+password for `quran.abdulrahmanalsaeed.com`. No file URL is claimed live.
+
+Ready to publish:
+
+- Local tree: `build/tafsir-release/public_html/tafsir-data/` (verified).
+- Dashboard path: sign in → «إدارة التفاسير» → upload → review → publish.
+- Or copy the tree with the deploy account; steps, headers, Range and manifest
+  checks in `docs/tafsir/DEPLOYMENT.md`.
+
+## 6. Dashboard, website and app
+
+- **Dashboard:** new section «إدارة التفاسير», seeded with the three ids. It
+  supports upload, inspection, preview, draft/review/publish, enable/disable,
+  ordering, versions, rollback, rebuild, export, per-verse edit with original
+  text and revert, and search. Actions go through the existing session, CSRF,
+  role matrix and audit log.
+- **Website:** the Flutter web build reads `?feed=tafsir-manifest`,
+  `?feed=tafsir` and `?feed=tafsir-search` from the same host; no full database
+  is downloaded to the browser. The build compiles.
+- **App:** offline engine, download manager, comparison, search, copy, share
+  with source, bookmarks, last position, text size, Wi-Fi-only downloads,
+  free-space check on Android, atomic updates. No tafsir database is bundled in
+  the APK.
+
+## 7. External tafsir API
+
+Removed. `supabase/functions/quran` no longer has `QF_TAFSIR_IDS`, the
+`/resources/tafsirs` call or `/tafsirs/<id>/by_ayah/...`; `/quran/v1/tafsir`
+answers `404 tafsir_local_only`. The catalogue keeps `tafsirs: []` so older
+builds still parse it, and `availability.tafsir` is `"local"`. Chapters,
+recitations and mushaf pages are untouched, so audio and the Quran reader keep
+working. `QuranApi.tafsir()` is gone from the app.
+
+## 8. Remaining issues
+
+1. **Licence:** QUL marks all three resources «Licence not yet confirmed». The
+   owner approved use and redistribution; the publisher/QUL confirmation is
+   still open. Recorded in `DATA_SOURCES.md`, each `metadata.json` and
+   `docs/CONTENT_SOURCES.md`.
+2. **Hostinger upload** not performed (credentials absent).
+3. **PR** not opened (no `gh`/token); branch is pushed.
+4. **Manual device QA** not performed: install, pause across process death,
+   Wi-Fi-only prompt, free-space refusal, TalkBack order.
+5. **iOS free-space** check is absent (Android only).
+6. The English file's `lang` attributes are wrong in the source; kept as-is.
+7. Older app builds lose tafsir until updated (other Quran features unaffected).
+8. Search over the largest book takes ~0.3 s on the server for a very common
+   word; acceptable now, an FTS index is the next step if it grows.
+
+## 9. Merge, deploy and APK
+
+1. Open the PR from the link above; wait for Mobile CI (analyze, 876 tests, web
+   build, PHP list) and the Deno job.
+2. Merge to `main`. The admin workflow deploys `hosting/admin/**` over SSH
+   (pinned host key) and runs `tafsir_test.php` before touching the server.
+3. Publish the data from the dashboard (three books) or copy
+   `public_html/tafsir-data/` with the deploy account.
+4. Verify `manifest.json`, a `206` range response, `application/gzip` without
+   `Content-Encoding`, and the three `?feed=tafsir` responses.
+5. Build the release APK/AAB from `main` with the existing signed workflow
+   (`dev-release.yml` / `play-aab.yml`); the tafsir data is downloaded on first
+   use, so the APK size is unchanged.
+6. Bump the app version, publish the dev APK, then the store build once the
+   licence question in §8.1 is settled.
