@@ -24,11 +24,12 @@ Results:
 - `validate`: 3/3 pass; one warning (`en-ibn-kathir` language attributes).
 - `build`: 3 books, `verify` reports manifest, sizes, SHA-256, gzip roundtrip
   and SQLite integrity all match.
-- Tests: **15 passed** (`Ran 15 tests in 27.001s`, `OK`).
+- Tests: **16 passed** (`Ran 16 tests in 87.690s`, `OK`).
   Covers: complete pair, missing ayah, unresolved reference, cycle, duplicate
   JSON key, invalid UTF-8, `<script>`, event handlers, JSON/SQLite text
   mismatch, deterministic gzip, build+verify, tampered artifact, missing
-  manifest target, registry shape.
+  manifest target, registry shape, and refusing to wipe an unrelated output
+  folder.
 
 ## 2. PHP backend
 
@@ -78,7 +79,7 @@ flutter build web --release --base-href / --no-wasm-dry-run
 - `gen-l10n`: generated files updated and committed.
 - `dart format`: no changes.
 - `flutter analyze --fatal-infos`: **No issues found!**
-- `flutter test` (whole suite): **870 passed, 8 failed**; all 8 are
+- `flutter test` (whole suite): **876 passed, 8 failed**; all 8 are
   `academy_user_store_test.dart` failing in its own `tearDown` on Windows
   (`The process cannot access the file … errno = 32`). The same 8 fail on a
   clean `origin/main` checkout with the same toolchain (§5). Every other suite,

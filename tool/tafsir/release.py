@@ -148,7 +148,12 @@ def build_release(
     public = output / PUBLIC_DIR / DATA_DIR
     private = output / PRIVATE_DIR
     if output.exists():
-        # The build is reproducible; start clean.
+        # Only replace a tree this command produced; never wipe an arbitrary
+        # folder because of a mistyped --output.
+        if not public.is_dir():
+            raise ReleaseError(
+                f"refusing to replace {output}: it is not a tafsir release tree"
+            )
         shutil.rmtree(output)
     public.mkdir(parents=True)
     private.mkdir(parents=True)

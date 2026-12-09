@@ -257,6 +257,15 @@ class ReleaseTests(unittest.TestCase):
         problems = verify_release(output, deep=False)
         self.assertTrue(any("missing" in problem for problem in problems))
 
+    def test_build_does_not_wipe_an_unrelated_folder(self) -> None:
+        output = self.root / "precious"
+        output.mkdir()
+        (output / "keep.txt").write_text("do not delete", encoding="utf-8")
+        with self.assertRaises(Exception) as caught:
+            build_release([self.source], output, version="1.0.0")
+        self.assertIn("refusing to replace", str(caught.exception))
+        self.assertTrue((output / "keep.txt").is_file())
+
 
 class DatasetRegistryTests(unittest.TestCase):
     def test_release_one_has_the_three_expected_ids(self) -> None:

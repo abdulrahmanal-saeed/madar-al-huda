@@ -15,7 +15,7 @@ step is only marked done when its output exists in this working tree.
 | 2 | Inspect the three QUL source pairs | done | `python -m tool.tafsir inspect` |
 | 3 | Validate coverage, references, UTF-8 and HTML | done | `VALIDATION_REPORT.md` |
 | 4 | Build release 1.0.0 (gzip, metadata, manifest) | done | `build/tafsir-release/`, `verify` clean |
-| 5 | Pipeline tests | done | 15 Python tests pass |
+| 5 | Pipeline tests | done | 16 Python tests pass |
 | 6 | Admin: tafsir management section | done | `tafsir_test.php` passes |
 | 7 | First-party read API for the website | done | `?feed=tafsir*`, tested in PHP |
 | 8 | Flutter local engine + download manager | done | 42 Flutter tests pass |

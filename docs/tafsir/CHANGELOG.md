@@ -30,7 +30,7 @@ First local tafsir release. Three books, served by Madar, read on the device.
 - **Reader**: book switching, comparison of two books, passage range label,
   font size, copy, share with surah/ayah/source, search, previous/next verse,
   last-read memory, bookmarks through the existing Quran bookmarks.
-- **Tests**: 15 Python, the PHP `tafsir_test.php` suite, 42 Flutter tests
+- **Tests**: 16 Python, the PHP `tafsir_test.php` suite, 42 Flutter tests
   (models, text sanitiser, engine, downloader, preference), Deno handler tests.
 - **Docs**: `docs/tafsir/*`.
 
