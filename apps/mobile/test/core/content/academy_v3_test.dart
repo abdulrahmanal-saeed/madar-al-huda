@@ -26,7 +26,9 @@ void main() {
       if (offline) throw http.ClientException('offline');
       final query = request.url.queryParameters;
       final feed = query['feed'];
-      requests.add('$feed:${query['id'] ?? '${query['level']}/${query['track']}'}');
+      requests.add(
+        '$feed:${query['id'] ?? '${query['level']}/${query['track']}'}',
+      );
       Map<String, Object?> body;
       if (feed == 'academy-manifest') {
         body = {
@@ -165,7 +167,10 @@ void main() {
     // The lesson endpoint carries its own quiz keys; they end up in their map.
     expect((first['quizKeys'] as Map)['FND'], isA<Map>());
     expect((first['exams'] as Map)['FND-AQD-EXAM'], isA<Map>());
-    expect(requests.where((r) => r.startsWith('academy-lesson:')), hasLength(3));
+    expect(
+      requests.where((r) => r.startsWith('academy-lesson:')),
+      hasLength(3),
+    );
 
     // A second run with nothing published in between asks for no lesson again.
     requests.clear();
@@ -182,8 +187,7 @@ void main() {
         .where((r) => r.startsWith('academy-lesson:'))
         .toList();
     expect(asked, ['academy-lesson:FND-AQD-02']);
-    final updated =
-        ((third!['lessons'] as Map)['FND'] as Map)['AQD'] as Map;
+    final updated = ((third!['lessons'] as Map)['FND'] as Map)['AQD'] as Map;
     expect((updated['FND-AQD-02'] as Map)['revision'], 7);
     expect((updated['FND-AQD-01'] as Map)['revision'], 1);
 
@@ -210,6 +214,9 @@ void main() {
       HostedFeed(client, () async => dir),
       () async => dir,
     );
-    expect(await sync.assemble(Uri.parse('https://example.test/admin/')), isNull);
+    expect(
+      await sync.assemble(Uri.parse('https://example.test/admin/')),
+      isNull,
+    );
   });
 }

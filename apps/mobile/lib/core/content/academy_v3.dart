@@ -39,7 +39,6 @@ class AcademyV3Sync {
   static const _concurrency = 4;
   static const _attempts = 3;
 
-
   /// Reads every published lesson through protocol 3 and returns the catalogue
   /// in the shape `AcademyCatalog.fromFeed` already understands, or null when
   /// the server does not speak protocol 3 (an older deployment).
@@ -53,16 +52,25 @@ class AcademyV3Sync {
     // published revision moved is fetched again even when its file exists.
     final expected = <String, int>{};
     final savedManifest = index['manifest'];
-    final manifest = await _fetch(base, 'academy-manifest', {'v': '$schema'}, index['manifestEtag'] as String?);
-    final Map? data = manifest != null ? manifest['data'] as Map? : (savedManifest is Map ? savedManifest : null);
+    final manifest = await _fetch(base, 'academy-manifest', {
+      'v': '$schema',
+    }, index['manifestEtag'] as String?);
+    final Map? data = manifest != null
+        ? manifest['data'] as Map?
+        : (savedManifest is Map ? savedManifest : null);
     if (data == null) return null;
     if (data['schema'] != schema) return null;
-    final manifestEtag = manifest?['etag'] as String? ?? index['manifestEtag'] as String?;
+    final manifestEtag =
+        manifest?['etag'] as String? ?? index['manifestEtag'] as String?;
 
     final savedTracks = index['tracks'];
     final trackIds = <String, Map<String, List<String>>>{};
     final planned = <String, Object?>{};
-    planned.addAll((data['planned'] as Map? ?? const {}).map((key, value) => MapEntry('$key', value)));
+    planned.addAll(
+      (data['planned'] as Map? ?? const {}).map(
+        (key, value) => MapEntry('$key', value),
+      ),
+    );
 
     var complete = true;
     final levelList = (data['levels'] as List? ?? const []);
@@ -71,7 +79,8 @@ class AcademyV3Sync {
       if (code is! String) continue;
       final perTrack = <String, List<String>>{};
       trackIds[code] = perTrack;
-      for (final track in (level['tracks'] as List? ?? const []).whereType<Map>()) {
+      for (final track
+          in (level['tracks'] as List? ?? const []).whereType<Map>()) {
         final trackCode = track['code'];
         if (trackCode is! String) continue;
         final ids = <String>[];
@@ -92,11 +101,13 @@ class AcademyV3Sync {
             break;
           }
           pages = body['pages'] is int ? body['pages'] as int : 1;
-          for (final item in (body['items'] as List? ?? const []).whereType<Map>()) {
+          for (final item
+              in (body['items'] as List? ?? const []).whereType<Map>()) {
             final id = item['id'];
             if (id is! String) continue;
             ids.add(id);
-            if (item['revision'] is int) revisions[id] = item['revision'] as int;
+            if (item['revision'] is int)
+              revisions[id] = item['revision'] as int;
           }
           page++;
         }
@@ -105,7 +116,10 @@ class AcademyV3Sync {
           final cached = (savedTracks is Map ? savedTracks[code] : null);
           final cachedIds = (cached is Map ? cached[trackCode] : null);
           if (cachedIds is List) {
-            perTrack[trackCode] = [for (final id in cachedIds) if (id is String) id];
+            perTrack[trackCode] = [
+              for (final id in cachedIds)
+                if (id is String) id,
+            ];
           }
           continue;
         }
@@ -137,14 +151,16 @@ class AcademyV3Sync {
     while (queue.isNotEmpty) {
       final batch = queue.take(_concurrency).toList();
       queue.removeRange(0, batch.length);
-      await Future.wait(batch.map((id) async {
-        final entry = await _fetchLesson(base, id);
-        if (entry == null) {
-          failed.add(id);
-        } else {
-          fetched[id] = entry;
-        }
-      }));
+      await Future.wait(
+        batch.map((id) async {
+          final entry = await _fetchLesson(base, id);
+          if (entry == null) {
+            failed.add(id);
+          } else {
+            fetched[id] = entry;
+          }
+        }),
+      );
     }
     if (failed.isNotEmpty) complete = false;
 
@@ -165,9 +181,14 @@ class AcademyV3Sync {
           body.remove('schema');
           body.remove('protocol');
           body.remove('id');
-          lessonsOut.putIfAbsent(level, () => {}).putIfAbsent(track, () => {})[id] = body;
+          lessonsOut
+                  .putIfAbsent(level, () => {})
+                  .putIfAbsent(track, () => {})[id] =
+              body;
           if (entryKeys is Map) {
-            final target = keysOut.putIfAbsent(level, () => {}).putIfAbsent(track, () => <String, Object?>{});
+            final target = keysOut
+                .putIfAbsent(level, () => {})
+                .putIfAbsent(track, () => <String, Object?>{});
             for (final key in entryKeys.entries) {
               if (key.key is String) target['${key.key}'] = key.value;
             }
@@ -199,7 +220,8 @@ class AcademyV3Sync {
         'manifest': data,
         'tracks': trackIds,
         'lessons': {
-          for (final entry in {...seen, ...fetched}.entries) entry.key: entry.value['revision'],
+          for (final entry in {...seen, ...fetched}.entries)
+            entry.key: entry.value['revision'],
         },
       });
       await _writeFile(_catalogName, {

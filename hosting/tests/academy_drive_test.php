@@ -72,7 +72,7 @@ foreach ([
     [$l, $p, $why] = academyDriveClassify($name, $mime, $path);
     acd($l === $lesson && $p === $part && $why !== '', "path classify {$path}|{$name}: got " . json_encode([$l, $p, $why], JSON_UNESCAPED_UNICODE));
 }
-foreach (['FND-AQD-01_AR.mp3' => 'FND-AQD-01', 'fnd-aqd-01-en.mp4' => 'FND-AQD-01', 'x_INT-HAD-12_EN' => 'INT-HAD-12', 'FND-AQD-012' => null, 'FND-XYZ-01' => null] as $text => $want) {
+foreach (['FND-AQD-01_AR.mp3' => 'FND-AQD-01', 'fnd-aqd-01-en.mp4' => 'FND-AQD-01', 'x_INT-HAD-12_EN' => 'INT-HAD-12', 'FND-AQD-012' => 'FND-AQD-012', 'FND-AQD-0123' => null, 'FND-XYZ-01' => null] as $text => $want) {
     acd(academyDriveLessonId($text) === $want, "lesson id from {$text}");
 }
 $names = ['FND-AQD-01_AR.mp3' => ['AR', 'audio', 'plain', 1], 'FND-AQD-01_EN.mp4' => ['EN', 'video', 'plain', 1],

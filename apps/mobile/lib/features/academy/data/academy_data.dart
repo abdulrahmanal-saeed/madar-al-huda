@@ -64,10 +64,7 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
     if (saved != null) catalog = AcademyCatalog.fromFeed(saved);
   }
   if (catalog.isEmpty) {
-    catalog = await academyFeedFor(
-      feed,
-      cache: cache,
-    ).load<AcademyCatalog>(
+    catalog = await academyFeedFor(feed, cache: cache).load<AcademyCatalog>(
       decode: AcademyCatalog.fromFeed,
       fallback: () async => AcademyCatalog.empty,
     );
