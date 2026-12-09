@@ -110,6 +110,7 @@ const ACTION_ROLES = [
     'cloud_run_worker' => ['owner'],
     'cloud_scan_existing' => ['owner'],
     'cloud_set_wrap' => ['owner'],
+    'cloud_cleanup_deploy' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool

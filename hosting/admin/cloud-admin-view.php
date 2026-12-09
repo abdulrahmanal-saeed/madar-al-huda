@@ -76,6 +76,25 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
 </section>
 
 <section class="panel">
+  <h3>تنظيف مساحة السيرفر — نسخ النشر القديمة</h3>
+  <p class="muted">تحتفظ السياسة بآخر ثلاث نسخ من كل نوع وبكل نسخة حديثة (24 ساعة). لا تُحذف النسخ السحابية أو نسخ الأكاديمية أو أرشيف الحلقات أو الوسائط. المعاينة لا تحذف شيئًا. قبل التنفيذ يُعاد تنزيل وفك تشفير وفحص جميع ملفات النسخة، ثم يُحفظ سجل استعادة محلي. أي ملف غير متحقق منه يمنع تنظيف النسخة بالكامل.</p>
+  <div class="table-wrap"><table class="table"><thead><tr><th>النسخة</th><th>الحالة</th><th>المساحة المرشحة</th><th>الإجراء</th></tr></thead><tbody>
+  <?php foreach (($ov['cleanup'] ?? []) as $candidate): ?>
+    <tr><td><code><?= $e($candidate['name']) ?></code></td><td><?= $candidate['eligible'] ? 'جاهزة لإعادة التحقق' : $e($candidate['reason']) ?></td>
+    <td><?= $candidate['eligible'] ? $e($fmtBytes($candidate['bytes'])) : '—' ?></td>
+    <td><?php if ($candidate['eligible']): ?>
+      <form method="post"><?php controls('cloud_cleanup_deploy'); ?>
+        <input type="hidden" name="cleanup_group" value="<?= $e($candidate['name']) ?>">
+        <input type="hidden" name="cleanup_digest" value="<?= $e($candidate['digest']) ?>">
+        <label><input type="checkbox" name="confirm_cleanup" value="yes" required> أوافق على إزالة النسخة المحلية بعد التحقق</label>
+        <button class="button danger" type="submit" data-confirm="سيعاد التحقق من كل الملفات السحابية، ثم تزال هذه النسخة المحلية فقط. متابعة؟">جدولة التنظيف</button>
+      </form>
+    <?php else: ?>محفوظة محليًا<?php endif; ?></td></tr>
+  <?php endforeach; if (empty($ov['cleanup'])): ?><tr><td colspan="4">لا توجد نسخ نشر محلية.</td></tr><?php endif; ?>
+  </tbody></table></div>
+</section>
+
+<section class="panel">
   <h3>أحدث المهام</h3>
   <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>النوع</th><th>الحالة</th><th>محاولات</th><th>آخر خطأ</th><th>تحديث</th></tr></thead><tbody>
   <?php foreach ($cloudJobs as $j): ?>
