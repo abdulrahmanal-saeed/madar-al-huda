@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -11,9 +12,73 @@ import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
+import 'package:madar_al_huda/features/tafsir/application/tafsir_providers.dart';
+import 'package:madar_al_huda/features/tafsir/data/tafsir_repository.dart';
+import 'package:madar_al_huda/features/tafsir/domain/tafsir_models.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
+
+/// A published English book and its text, without the network or a database.
+final class _FixtureEngine implements TafsirEngine {
+  @override
+  Future<TafsirEntry?> entry(String bookId, TafsirAyah ayah) async =>
+      TafsirEntry(
+        bookId: bookId,
+        ayah: ayah.key,
+        group: ayah.key,
+        from: ayah.key,
+        to: ayah.key,
+        ayahs: [ayah.key],
+        text: '<p>Tafsir fixture</p>',
+        language: 'en',
+        direction: 'ltr',
+        version: '1.0.0',
+        nameAr: 'Tafsir fixture',
+        nameEn: 'Tafsir fixture',
+        authorAr: 'Author',
+        authorEn: 'Author',
+        source: 'QUL',
+      );
+
+  @override
+  Future<TafsirSearchPage> search(
+    String bookId,
+    String term, {
+    int limit = 30,
+  }) async => TafsirSearchPage.empty;
+}
+
+TafsirManifest _fixtureManifest() => TafsirManifest(
+  schemaVersion: 1,
+  datasetVersion: '1.0.0',
+  books: [
+    TafsirBook(
+      id: 'en-ibn-kathir',
+      nameAr: 'Tafsir fixture',
+      nameEn: 'Tafsir fixture',
+      authorAr: 'Author',
+      authorEn: 'Author',
+      language: 'en',
+      direction: 'ltr',
+      version: '1.0.0',
+      downloadUrl: Uri.parse(
+        'https://test.invalid/tafsir-data/en-ibn-kathir/1.0.0/tafsir.db.gz',
+      ),
+      bytes: 1000,
+      sha256: 'a' * 64,
+      uncompressedBytes: 4096,
+      uncompressedSha256: 'b' * 64,
+      coverage: const {'ayahs': 6236},
+    ),
+  ],
+);
+
+List<Override> _tafsirOverrides() => [
+  tafsirManifestProvider.overrideWith((ref) async => _fixtureManifest()),
+  tafsirEngineProvider.overrideWith((ref) async => _FixtureEngine()),
+  tafsirInstalledProvider.overrideWith((ref) async => const []),
+];
 
 void main() {
   testWidgets('Arabic page input reaches the last page without network', (
@@ -86,27 +151,13 @@ void main() {
                 'chapters': [
                   {'id': 2, 'verses': 286},
                 ],
-                'tafsirs': [
-                  {'id': 15, 'name': 'Source', 'language': 'english'},
-                ],
+                'tafsirs': [],
                 'reciters': [],
               }),
               200,
             );
           }
-          expect(request.url.queryParameters, {
-            'surah': '2',
-            'ayah': '255',
-            'resource': '15',
-          });
-          return http.Response(
-            jsonEncode({
-              'verse': '2:255',
-              'resource': 15,
-              'text': 'Tafsir fixture',
-            }),
-            200,
-          );
+          return http.Response('{}', 404);
         });
         addTearDown(client.close);
         await pumpMadarApp(
@@ -119,6 +170,7 @@ void main() {
             'https://test.invalid/quran',
             'public-test-key',
           ),
+          additionalOverrides: _tafsirOverrides(),
         );
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pumpAndSettle();
@@ -152,22 +204,24 @@ void main() {
           findsOneWidget,
           reason: '$requested',
         );
-        expect(
-          find.text('Tafsir fixture'),
-          findsOneWidget,
-          reason: '$requested',
+        // The passage is rendered as selectable runs, not as one Text.
+        final passage = find.byWidgetPredicate(
+          (widget) =>
+              widget is SelectableText &&
+              widget.textSpan?.toPlainText().contains('Tafsir fixture') == true,
         );
+        expect(passage, findsOneWidget, reason: '$requested');
         expect(
-          tester.widget<Text>(find.text('Tafsir fixture')).textDirection,
+          Directionality.of(tester.element(passage)),
           TextDirection.ltr,
+          reason: 'an English passage reads left to right',
         );
         await tester.tap(find.byTooltip(l10n.readerAddBookmark));
         await tester.pumpAndSettle();
         expect(find.byTooltip(l10n.readerRemoveBookmark), findsOneWidget);
-        final context = tester.element(find.text('Tafsir fixture'));
-        Navigator.of(context).pop();
+        Navigator.of(tester.element(passage)).pop();
         await tester.pumpAndSettle();
-        expect(find.text('Tafsir fixture'), findsNothing);
+        expect(passage, findsNothing);
         expect(verse.hitTestable(), findsOneWidget);
       },
     );

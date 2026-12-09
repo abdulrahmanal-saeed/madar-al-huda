@@ -23,6 +23,7 @@ import '../../library/domain/library_sections.dart';
 import '../../quran/data/chapter_reciters.dart';
 import '../../quran/data/mushaf_source.dart';
 import '../../quran/data/offline_recitations.dart';
+import '../../tafsir/presentation/tafsir_manager.dart';
 
 /// One place to keep the app working without internet: what is always on
 /// the device, what can be downloaded, and what stays online for rights
@@ -190,6 +191,7 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                   ],
                   if (_tab == _DownloadsTab.library) ...[
                     heading(l10n.downloadsLibrary),
+                    const TafsirDownloadCard(),
                     Card(
                       child: ListTile(
                         leading: Icon(

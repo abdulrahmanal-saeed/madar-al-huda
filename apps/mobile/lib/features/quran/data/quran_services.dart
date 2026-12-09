@@ -86,19 +86,6 @@ class QuranApi {
     );
   }
 
-  Future<String> tafsir(AyahRef ref, int resource) async {
-    final json = await _get('tafsir', {
-      'surah': '${ref.surah}',
-      'ayah': '${ref.ayah}',
-      'resource': '$resource',
-    });
-    if (json['verse'] != '${ref.surah}:${ref.ayah}' ||
-        json['resource'] != resource) {
-      throw const FormatException('Tafsir identity mismatch');
-    }
-    return json['text'] as String;
-  }
-
   Future<Uri> audio(int surah, int resource) async {
     final json = await _recitation(surah, resource);
     return _audioUri(json, surah, resource);

@@ -1265,7 +1265,7 @@ abstract class AppLocalizations {
   /// Explains the limited Quran Foundation test content on other chapters.
   ///
   /// In en, this message translates to:
-  /// **'Tafsir and recitation are available for Al-Fatihah and Al-Baqarah in this preview.'**
+  /// **'Recitation is available for Al-Fatihah and Al-Baqarah in this preview.'**
   String get readerPreliveCoverage;
 
   /// Quran index
@@ -6541,6 +6541,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Academy'**
   String get widgetShortcutAcademy;
+
+  /// Choose which tafsir to show for the verse.
+  ///
+  /// In en, this message translates to:
+  /// **'Tafsir'**
+  String get tafsirChoose;
+
+  /// Show two tafsir books side by side.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare'**
+  String get tafsirCompare;
+
+  /// Pick the second book to compare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare with'**
+  String get tafsirCompareWith;
+
+  /// Stop comparing two books.
+  ///
+  /// In en, this message translates to:
+  /// **'Close comparison'**
+  String get tafsirCloseCompare;
+
+  /// The book is read from the server because it is not on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded; reading online'**
+  String get tafsirNotDownloaded;
+
+  /// Download this tafsir for offline reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get tafsirDownload;
+
+  /// A newer published version is available.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get tafsirUpdate;
+
+  /// Remove the offline copy from this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete download'**
+  String get tafsirRemoveDownload;
+
+  /// Download progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent}'**
+  String tafsirDownloading(String percent);
+
+  /// Pause a download; the partial file is kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get tafsirPause;
+
+  /// Continue a paused download.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get tafsirResume;
+
+  /// Try the failed download again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get tafsirRetry;
+
+  /// Cancel the download and delete the partial file.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get tafsirCancel;
+
+  /// The tafsir covers several verses.
+  ///
+  /// In en, this message translates to:
+  /// **'This passage covers verses {from}–{to}'**
+  String tafsirPassage(String from, String to);
+
+  /// The publisher replaced part of this text.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited by the publisher'**
+  String get tafsirEdited;
+
+  /// Attribution line.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String tafsirSource(String source);
+
+  /// Move to the previous verse in the tafsir sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous verse'**
+  String get tafsirPreviousVerse;
+
+  /// Move to the next verse in the tafsir sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Next verse'**
+  String get tafsirNextVerse;
+
+  /// Open tafsir text search.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in this tafsir'**
+  String get tafsirSearch;
+
+  /// Search field hint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least two letters'**
+  String get tafsirSearchHint;
+
+  /// No search results.
+  ///
+  /// In en, this message translates to:
+  /// **'No match in this tafsir.'**
+  String get tafsirSearchEmpty;
+
+  /// Search result count.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} results'**
+  String tafsirSearchTotal(String count);
+
+  /// Download manager screen title.
+  ///
+  /// In en, this message translates to:
+  /// **'Tafsir downloads'**
+  String get tafsirManagerTitle;
+
+  /// Download manager introduction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a tafsir once and read it without a connection. Nothing is bundled inside the app.'**
+  String get tafsirManagerIntro;
+
+  /// Sizes line.
+  ///
+  /// In en, this message translates to:
+  /// **'Download {size} · {unpacked} after unpacking'**
+  String tafsirSize(String size, String unpacked);
+
+  /// Installed status.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed version {version}'**
+  String tafsirInstalledVersion(String version);
+
+  /// Preference.
+  ///
+  /// In en, this message translates to:
+  /// **'Download over Wi-Fi only'**
+  String get tafsirWifiOnly;
+
+  /// Storage check failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough free space for this tafsir.'**
+  String get tafsirNotEnoughSpace;
+
+  /// SHA-256 mismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded file did not match its checksum; nothing was installed.'**
+  String get tafsirChecksumFailed;
+
+  /// Corrupt SQLite.
+  ///
+  /// In en, this message translates to:
+  /// **'The downloaded database is damaged; the previous copy is still in use.'**
+  String get tafsirCorruptFile;
+
+  /// Open the download manager.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage tafsir downloads'**
+  String get tafsirOpenManager;
+
+  /// Resume the last tafsir verse.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue tafsir reading'**
+  String get tafsirContinue;
+
+  /// Empty catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'No tafsir is published yet.'**
+  String get tafsirNoBooks;
+
+  /// Decrease the tafsir reading size.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller text'**
+  String get tafsirTextSmaller;
+
+  /// Increase the tafsir reading size.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger text'**
+  String get tafsirTextLarger;
 }
 
 class _AppLocalizationsDelegate

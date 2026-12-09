@@ -14,6 +14,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.view.Surface
 import java.io.File
 import androidx.core.content.FileProvider
@@ -198,8 +199,23 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
-        MethodChannel(messenger, "madar/geomagnetic").setMethodCallHandler { call, result ->
-            if (call.method != "declination") {
+        MethodChannel(messenger, "madar/storage").setMethodCallHandler { call, result ->
+            if (call.method != "freeBytes") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val path = call.argument<String>("path")
+            if (path.isNullOrBlank()) {
+                result.error("path", "No path", null)
+                return@setMethodCallHandler
+            }
+            try {
+                result.success(StatFs(path).availableBytes)
+            } catch (_: Exception) {
+                result.error("storage", "Free space is unavailable", null)
+            }
+        }
+        MethodChannel(messenger, "madar/geomagnetic").setMethodCallHandler { call, result ->            if (call.method != "declination") {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
@@ -288,6 +304,7 @@ class MainActivity : AudioServiceActivity() {
         EventChannel(messenger, "madar/compass").setStreamHandler(null)
         MethodChannel(messenger, "madar/geomagnetic").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/share").setMethodCallHandler(null)
+        MethodChannel(messenger, "madar/storage").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/updates").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/feedback-image").setMethodCallHandler(null)
         feedbackImageRequest?.success(null)

@@ -648,7 +648,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get readerPreliveCoverage =>
-      'التفسير والتلاوة متاحان حاليًا للفاتحة والبقرة في نسخة الاختبار.';
+      'التلاوة متاحة في نسخة الاختبار للفاتحة والبقرة فقط.';
 
   @override
   String get readerIndex => 'فهرس المصحف';
@@ -3765,4 +3765,124 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get widgetShortcutAcademy => 'الأكاديمية';
+
+  @override
+  String get tafsirChoose => 'التفسير';
+
+  @override
+  String get tafsirCompare => 'مقارنة';
+
+  @override
+  String get tafsirCompareWith => 'قارن مع';
+
+  @override
+  String get tafsirCloseCompare => 'إغلاق المقارنة';
+
+  @override
+  String get tafsirNotDownloaded => 'غير محمّل؛ يُقرأ عبر الإنترنت';
+
+  @override
+  String get tafsirDownload => 'تحميل';
+
+  @override
+  String get tafsirUpdate => 'تحديث';
+
+  @override
+  String get tafsirRemoveDownload => 'حذف التحميل';
+
+  @override
+  String tafsirDownloading(String percent) {
+    return 'جارٍ التحميل $percent';
+  }
+
+  @override
+  String get tafsirPause => 'إيقاف مؤقت';
+
+  @override
+  String get tafsirResume => 'استئناف';
+
+  @override
+  String get tafsirRetry => 'إعادة المحاولة';
+
+  @override
+  String get tafsirCancel => 'إلغاء';
+
+  @override
+  String tafsirPassage(String from, String to) {
+    return 'يغطي هذا التفسير الآيات $from–$to';
+  }
+
+  @override
+  String get tafsirEdited => 'عدّله الناشر';
+
+  @override
+  String tafsirSource(String source) {
+    return 'المصدر: $source';
+  }
+
+  @override
+  String get tafsirPreviousVerse => 'الآية السابقة';
+
+  @override
+  String get tafsirNextVerse => 'الآية التالية';
+
+  @override
+  String get tafsirSearch => 'البحث في هذا التفسير';
+
+  @override
+  String get tafsirSearchHint => 'حرفان على الأقل';
+
+  @override
+  String get tafsirSearchEmpty => 'لا نتيجة في هذا التفسير.';
+
+  @override
+  String tafsirSearchTotal(String count) {
+    return '$count نتيجة';
+  }
+
+  @override
+  String get tafsirManagerTitle => 'تحميل التفاسير';
+
+  @override
+  String get tafsirManagerIntro =>
+      'حمّل التفسير مرة واحدة ثم اقرأه دون اتصال. لا تُضمَّن قواعد البيانات داخل التطبيق.';
+
+  @override
+  String tafsirSize(String size, String unpacked) {
+    return 'التحميل $size · $unpacked بعد فك الضغط';
+  }
+
+  @override
+  String tafsirInstalledVersion(String version) {
+    return 'الإصدار المثبّت $version';
+  }
+
+  @override
+  String get tafsirWifiOnly => 'التحميل عبر Wi-Fi فقط';
+
+  @override
+  String get tafsirNotEnoughSpace => 'لا توجد مساحة كافية لهذا التفسير.';
+
+  @override
+  String get tafsirChecksumFailed =>
+      'الملف المحمّل لا يطابق بصمته؛ لم يُثبَّت شيء.';
+
+  @override
+  String get tafsirCorruptFile =>
+      'قاعدة البيانات المحمّلة تالفة؛ النسخة السابقة ما زالت مستخدمة.';
+
+  @override
+  String get tafsirOpenManager => 'إدارة تحميل التفاسير';
+
+  @override
+  String get tafsirContinue => 'متابعة قراءة التفسير';
+
+  @override
+  String get tafsirNoBooks => 'لا يوجد تفسير منشور بعد.';
+
+  @override
+  String get tafsirTextSmaller => 'تصغير الخط';
+
+  @override
+  String get tafsirTextLarger => 'تكبير الخط';
 }

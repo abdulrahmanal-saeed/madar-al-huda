@@ -19,6 +19,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../tafsir/presentation/tafsir_reader.dart';
 import '../../worship/data/daily_reading_plan.dart';
 import '../application/reading_preferences.dart';
 import '../data/chapter_reciters.dart';
@@ -795,7 +796,7 @@ class _ReaderState extends ConsumerState<_Reader> {
               if (!focused &&
                   !catalog.isLoading &&
                   verifiedReciters.isEmpty &&
-                  (!matched || data!.tafsirs.isEmpty))
+                  !matched)
                 Material(
                   color: Theme.of(context).colorScheme.surfaceContainerHigh,
                   child: Padding(
@@ -926,26 +927,8 @@ class _TafsirSheet extends ConsumerStatefulWidget {
 }
 
 class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
-  QuranResource? _resource;
-  Future<String>? _text;
+  late int _ayah = widget.verse.ayah;
   bool _showMeaning = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Open a tafsir in the interface language when one is offered. In
-    // English with only Arabic tafsir, open the verified English meaning
-    // instead; the Arabic tafsir stays one tap away.
-    final own = tafsirInLanguage(widget.resources, widget.language);
-    final source = own ?? widget.resources.firstOrNull;
-    if (source != null) _load(source);
-    _showMeaning = widget.language == 'en' && own == null;
-  }
-
-  void _load(QuranResource resource) {
-    _resource = resource;
-    _text = ref.read(quranApiProvider).tafsir(widget.verse, resource.id);
-  }
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.verseText));
@@ -1006,7 +989,7 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
             children: [
               Expanded(
                 child: Text(
-                  '${widget.surahName} · ${l10n.readerTafsirFor(decimalFormat(Localizations.localeOf(context).languageCode).format(verse.ayah))}',
+                  '${widget.surahName} · ${l10n.readerTafsirFor(decimalFormat(Localizations.localeOf(context).languageCode).format(_ayah))}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
@@ -1025,81 +1008,44 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
               const CloseButton(),
             ],
           ),
-          if (!_showMeaning && _resource != null)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final resource in widget.resources)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
-                      child: ChoiceChip(
-                        label: Text(resource.name),
-                        selected: _resource == resource,
-                        onSelected: (_) => setState(() => _load(resource)),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: ListView(
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      widget.verseText,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.quranFontFamily,
-                        fontSize: 22,
-                        height: 1.75,
-                      ),
-                    ),
+          if (!_showMeaning) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(
+                  _ayah == widget.verse.ayah
+                      ? widget.verseText
+                      : widget.surah.verses[_ayah - 1],
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(
+                    fontFamily: AppTheme.quranFontFamily,
+                    fontSize: 22,
+                    height: 1.75,
                   ),
                 ),
-                if (_showMeaning)
-                  QuranMeaningView(
-                    surah: verse.surah,
-                    first: verse.ayah,
-                    last: verse.ayah,
-                    count: widget.chapterCount,
-                  )
-                else if (_text == null)
-                  Text(l10n.readerTafsirUnavailable)
-                else
-                  FutureBuilder<String>(
-                    future: _text,
-                    builder: (context, state) {
-                      if (state.connectionState != ConnectionState.done) {
-                        return Text(l10n.readerTafsirLoading);
-                      }
-                      if (!state.hasData) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(l10n.readerTafsirUnavailable),
-                            TextButton(
-                              onPressed: () =>
-                                  setState(() => _load(_resource!)),
-                              child: Text(l10n.readerRetry),
-                            ),
-                          ],
-                        );
-                      }
-                      return Text(
-                        state.data!,
-                        textDirection: _resource?.language == 'english'
-                            ? TextDirection.ltr
-                            : TextDirection.rtl,
-                      );
-                    },
-                  ),
-              ],
+              ),
             ),
+          ],
+          Expanded(
+            child: _showMeaning
+                ? ListView(
+                    children: [
+                      QuranMeaningView(
+                        surah: verse.surah,
+                        first: _ayah,
+                        last: _ayah,
+                        count: widget.chapterCount,
+                      ),
+                    ],
+                  )
+                : TafsirReader(
+                    surah: verse.surah,
+                    ayah: _ayah,
+                    language: widget.language,
+                    onAyahChanged: (value) => setState(() => _ayah = value),
+                  ),
           ),
           Wrap(
             spacing: 4,
@@ -1156,17 +1102,4 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
       ),
     );
   }
-}
-
-/// The first tafsir written in [languageCode] (`ar` or `en`), if any.
-/// Resources name their language in full ("arabic", "english").
-QuranResource? tafsirInLanguage(
-  List<QuranResource> resources,
-  String languageCode,
-) {
-  final name = languageCode == 'ar' ? 'arabic' : 'english';
-  for (final resource in resources) {
-    if (resource.language?.toLowerCase() == name) return resource;
-  }
-  return null;
 }
