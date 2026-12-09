@@ -52,6 +52,63 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
         case 'relationship_review':
             $result = relationshipReview($db, field('id'), field('decision'), field('note'), $actor, (int) field('revision'));
             return 'سُجل قرار المراجعة ' . $result['decision'] . ' عند الإصدار ' . $result['revision'] . '. لم يُنشر شيء.';
+        case 'relationship_bulk_publish':
+            if (($user['role'] ?? '') !== 'owner') throw new InvalidArgumentException('النشر الجماعي متاح للمالك فقط.');
+            if (field('confirm_override') !== '1') throw new InvalidArgumentException('أكّد تجاوز المراجعة الفردية أولًا.');
+            $targets = [];
+            $skipped = ['readonly' => 0, 'published' => 0, 'blocked' => 0, 'other' => 0, 'examples' => []];
+            foreach (relationshipAll($db) as $row) {
+                if ($row['readOnly']) { $skipped['readonly']++; continue; }
+                if ($row['publicationStatus'] === 'published') { $skipped['published']++; continue; }
+                if ($row['publicationStatus'] !== 'draft') { $skipped['other']++; continue; }
+                $source = catalogResolveOne($db, (string) $row['sourceId'], (string) $row['sourceType']);
+                $target = catalogResolveOne($db, (string) $row['targetId'], (string) $row['targetType']);
+                $reasons = $row['blockers'];
+                $isPublished = static function (array $resolved, string $type): bool {
+                    if (($resolved['success'] ?? false) !== true) return false;
+                    if (in_array($type, ['quran_surah', 'quran_verse', 'quran_verse_range'], true)) return true;
+                    return (string) ($resolved['record']['publicationStatus'] ?? '') === 'published';
+                };
+                if (!$source['success']) $reasons[] = 'المصدر غير موجود';
+                elseif (!$isPublished($source, (string) $row['sourceType'])) $reasons[] = 'المصدر غير منشور';
+                if (!$target['success']) $reasons[] = 'الهدف غير موجود';
+                elseif (!$isPublished($target, (string) $row['targetType'])) $reasons[] = 'الهدف غير منشور';
+                if ($reasons !== []) {
+                    $skipped['blocked']++;
+                    if (count($skipped['examples']) < 5) $skipped['examples'][] = $row['id'] . ': ' . implode('، ', array_unique($reasons));
+                    continue;
+                }
+                $targets[] = $row;
+            }
+            if ($targets === []) {
+                return 'لم يُنشر شيء: لا توجد مسودات قابلة للنشر. موانع: ' . $skipped['blocked']
+                    . '، قراءة فقط: ' . $skipped['readonly'] . '، منشورة سابقًا: ' . $skipped['published'] . '.';
+            }
+            $now = time();
+            $done = 0;
+            $db->exec('BEGIN IMMEDIATE');
+            try {
+                $update = $db->prepare("UPDATE relationship_records SET publication_status = 'published', editorial_status = 'published', revision = revision + 1, updated_at = ?, updated_by = ? WHERE id = ? AND revision = ? AND publication_status = 'draft'");
+                $revision = $db->prepare('INSERT INTO relationship_revisions (relationship_id, revision, body, actor, at, reason) VALUES (?, ?, ?, ?, ?, ?)');
+                $review = $db->prepare('INSERT INTO relationship_reviews (relationship_id, revision, decision, note, reviewer, at) VALUES (?, ?, ?, ?, ?, ?)');
+                foreach ($targets as $row) {
+                    $update->execute([$now, $actor, $row['id'], $row['revision']]);
+                    if ($update->rowCount() !== 1) continue;
+                    $body = catalogJson(['publicationStatus' => 'published'] + $row);
+                    $revision->execute([$row['id'], $row['revision'] + 1, $body, $actor, $now, 'bulk publish: owner override without individual scholarly review']);
+                    $review->execute([$row['id'], $row['revision'] + 1, 'owner_override', 'نشر جماعي بتجاوز المالك دون مراجعة شرعية فردية', $actor, $now]);
+                    if (function_exists('audit')) audit($db, $actor, 'relationship_bulk_publish_override', 'relationships', $row['id']);
+                    $done++;
+                }
+                $db->exec('COMMIT');
+            } catch (Throwable $error) {
+                catalogRollback($db);
+                throw $error;
+            }
+            relationshipCacheClear($db);
+            return 'نُشر ' . $done . ' علاقة بتجاوز المالك. لم تُنشر ' . $skipped['blocked'] . ' لوجود موانع، و'
+                . $skipped['readonly'] . ' قراءة فقط، و' . $skipped['published'] . ' منشورة سابقًا.'
+                . ($skipped['examples'] !== [] ? ' أمثلة الموانع: ' . implode(' | ', $skipped['examples']) : '');
         case 'relationship_queue_broken':
             $context = ['actor' => $actor, 'keyId' => 0, 'scope' => 'relationships', 'ownerConfirmed' => true];
             $preview = relationshipBrokenQueue($db, $context);
@@ -200,6 +257,17 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
             <button class="primary">تصفية</button>
           </form>
           <p>المعروض: <?= e(arabicDigits((string) $page['total'])) ?></p>
+          <?php if (($user['role'] ?? '') === 'owner'): ?>
+            <section class="panel">
+              <h2>نشر جماعي — تجاوز المالك</h2>
+              <p>ينشر كل المسودات القابلة للنشر دفعة واحدة (طرفا العلاقة منشوران). تُستبعد تلقائيًا العلاقات ذات الموانع، والتي طرفها غير منشور، وقراءة فقط، والمنشورة سابقًا. يُسجَّل في التدقيق أن النشر تم دون مراجعة شرعية فردية.</p>
+              <form method="post">
+                <?php controls('relationship_bulk_publish'); ?>
+                <label><input type="checkbox" name="confirm_override" value="1" required> أؤكد النشر دون مراجعة شرعية فردية</label>
+                <button class="primary danger">نشر كل المسودات القابلة للنشر</button>
+              </form>
+            </section>
+          <?php endif; ?>
           <?php foreach ($page['items'] as $row): ?>
             <div class="row">
               <span class="section-name"><strong><?= e($row['sourceType'] . ':' . $row['sourceId']) ?></strong> ← <bdi><?= e($row['targetType'] . ':' . $row['targetId']) ?></bdi><br><small><?= e($row['description']['ar'] ?? '') ?></small></span>
@@ -236,7 +304,7 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
             <div class="row"><input name="evidence_source" placeholder="معرّف المصدر في الدليل" aria-label="مصدر الدليل"><input name="evidence_reference" placeholder="المرجع" aria-label="المرجع"><input name="evidence_note" placeholder="ملاحظة الدليل" aria-label="ملاحظة الدليل"></div>
             <button class="primary">حفظ كمسودة</button>
           </form>
-          <p>لا يوجد زر نشر. العلاقة تُحفظ مسودة، ويكمل الاعتماد الشرعي والنشر في مسارهما البشري.</p>
+          <p>لا يوجد نشر تلقائي عند الحفظ. العلاقة تُحفظ مسودة، ويكمل الاعتماد الشرعي والنشر في مسارهما البشري. للمالك فقط يوجد إجراء «نشر جماعي — تجاوز المالك» أعلاه، ويُسجَّل في التدقيق.</p>
         </section>
         <?php
         return;

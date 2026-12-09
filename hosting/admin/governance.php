@@ -106,6 +106,7 @@ const ACTION_ROLES = [
     'relationship_draft_save' => ['owner', 'reviewer', 'editor'],
     'relationship_archive' => ['owner', 'reviewer', 'editor'],
     'relationship_review' => ['owner', 'reviewer'],
+    'relationship_bulk_publish' => ['owner'],
     'topics_upsert' => ['owner', 'reviewer', 'editor'],
     'topics_review' => ['owner', 'reviewer'],
     'catalog_import_preview_dashboard' => ['owner', 'reviewer', 'editor'],
