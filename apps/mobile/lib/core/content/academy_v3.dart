@@ -55,6 +55,10 @@ class AcademyV3Sync {
     final manifest = await _fetch(base, 'academy-manifest', {
       'v': '$schema',
     }, index['manifestEtag'] as String?);
+    if (manifest == null && savedManifest != null) {
+      final previous = await saved(base);
+      if (previous != null) return previous;
+    }
     final Map<Object?, Object?>? data = manifest != null
         ? manifest['data'] as Map<Object?, Object?>?
         : (savedManifest is Map<Object?, Object?> ? savedManifest : null);
@@ -90,14 +94,17 @@ class AcademyV3Sync {
         var pages = 1;
         var served = true;
         while (page < pages && page < 1000) {
-          final response = await _fetch(base, 'academy-track', {
+          final response = await _fetchTrack(base, {
             'level': code,
             'track': trackCode,
             'page': '$page',
             'size': '$pageSize',
-          }, null);
+          });
           final body = response?['data'];
-          if (body is! Map) {
+          if (body is! Map ||
+              body['level'] != code ||
+              body['track'] != trackCode ||
+              body['page'] != page) {
             served = false;
             break;
           }
@@ -114,6 +121,11 @@ class AcademyV3Sync {
             }
           }
           page++;
+        }
+        final advertised = track['lessons'];
+        if (advertised is int && ids.length != advertised) served = false;
+        if (ids.toSet().length != ids.length || revisions.length != ids.length) {
+          served = false;
         }
         if (!served) {
           complete = false;
@@ -151,7 +163,6 @@ class AcademyV3Sync {
         }
       }
     }
-    expected.clear();
 
     final fetched = <String, Map<String, Object?>>{};
     final queue = missing.toList();
@@ -161,7 +172,7 @@ class AcademyV3Sync {
       queue.removeRange(0, batch.length);
       await Future.wait(
         batch.map((id) async {
-          final entry = await _fetchLesson(base, id);
+          final entry = await _fetchLesson(base, id, expected[id]);
           if (entry == null) {
             failed.add(id);
           } else {
@@ -171,6 +182,10 @@ class AcademyV3Sync {
       );
     }
     if (failed.isNotEmpty) complete = false;
+    final counts = data['counts'];
+    if (counts is Map && counts['lessons'] is int) {
+      if (seen.length + fetched.length != counts['lessons']) complete = false;
+    }
 
     final lessonsOut = <String, Map<String, Map<String, Object?>>>{};
     final keysOut = <String, Map<String, Map<String, Object?>>>{};
@@ -181,7 +196,10 @@ class AcademyV3Sync {
           if (entry == null) continue;
           final level = entry['level'];
           final track = entry['track'];
-          if (level is! String || track is! String) continue;
+          if (level is! String || track is! String || entry['lesson'] is! Map) {
+            complete = false;
+            continue;
+          }
           final body = Map<String, Object?>.from(entry);
           final entryKeys = body.remove('quizKeys');
           body.remove('level');
@@ -214,6 +232,7 @@ class AcademyV3Sync {
     }
 
     final catalog = <String, Object?>{
+      'complete': complete,
       'catalog': {'schema': 3, 'levels': trackIds, 'planned': planned},
       'exams': exams,
       'lessons': lessonsOut,
@@ -239,6 +258,12 @@ class AcademyV3Sync {
         'version': data['contentVersion'],
         'body': jsonEncode(catalog),
       });
+    }
+    // Never replace a complete catalogue in the UI with a partial response.
+    // Fresh installs may show available lessons while retrying the missing ones.
+    if (!complete) {
+      final previous = await saved(base);
+      if (previous != null) return {...previous, 'complete': false};
     }
     return catalog;
   }
@@ -327,12 +352,11 @@ class AcademyV3Sync {
     Map<String, Object?> index,
   ) async {
     final revisions = index['lessons'];
-    if (revisions is! Map) return null;
-    final revision = revisions[id];
+    // A verified lesson file can be reused after an interrupted first sync,
+    // even before there is a complete index. The track revision is authoritative.
+    final revision = expectedRevision ??
+        (revisions is Map ? revisions[id] : null);
     if (revision is! int) return null;
-    // The track page is the authority: a lesson whose published revision moved
-    // is fetched again even though its old file is still on disk.
-    if (expectedRevision != null && expectedRevision != revision) return null;
     final file = await _file('$_lessonCachePrefix$id.json');
     if (!await file.exists()) return null;
     try {
@@ -342,18 +366,42 @@ class AcademyV3Sync {
       final body = jsonDecode(raw['body'] as String);
       if (body is! Map) return null;
       final entry = Map<String, Object?>.from(body);
-      if (entry['revision'] != revision) return null;
+      if (entry['revision'] != revision ||
+          entry['id'] != id ||
+          entry['lesson'] is! Map) {
+        return null;
+      }
       return entry;
     } on Object {
       return null;
     }
   }
 
-  Future<Map<String, Object?>?> _fetchLesson(Uri base, String id) async {
+  Future<Map<String, Object?>?> _fetchTrack(
+    Uri base,
+    Map<String, String> query,
+  ) async {
+    for (var attempt = 0; attempt < _attempts; attempt++) {
+      final response = await _fetch(base, 'academy-track', query, null);
+      if (response != null) return response;
+      await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
+    }
+    return null;
+  }
+
+  Future<Map<String, Object?>?> _fetchLesson(
+    Uri base,
+    String id,
+    int? expectedRevision,
+  ) async {
     for (var attempt = 0; attempt < _attempts; attempt++) {
       final response = await _fetch(base, 'academy-lesson', {'id': id}, null);
       final data = response?['data'];
-      if (data is Map && data['id'] == id) {
+      if (data is Map &&
+          data['id'] == id &&
+          data['lesson'] is Map &&
+          data['revision'] is int &&
+          (expectedRevision == null || data['revision'] == expectedRevision)) {
         final entry = Map<String, Object?>.from(data);
         final revision = entry['revision'];
         if (revision is int) {
@@ -370,7 +418,7 @@ class AcademyV3Sync {
         return entry;
       }
       if (response != null && response['fatal'] == true) return null;
-      await Future<void>.delayed(Duration(milliseconds: 150 * (attempt + 1)));
+      await Future<void>.delayed(Duration(milliseconds: 300 * (attempt + 1)));
     }
     return null;
   }
