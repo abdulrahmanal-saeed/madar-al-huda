@@ -31,19 +31,23 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
 <section class="panel">
   <h3>إعدادات الاتصال (Google Drive الشخصي)</h3>
   <form method="post" class="stack">
-    <?php controls('cloud_save_config'); ?>
-    <label>Client ID <input type="text" name="client_id" value="<?= $e((string)($cloudConfig['client_id'] ?? '')) ?>" class="input" autocomplete="off"></label>
-    <label>Client Secret <input type="password" name="client_secret" placeholder="<?= !empty($cloudConfig['client_secret']) ? 'محفوظ (اتركه فارغًا للإبقاء)' : '' ?>" class="input" autocomplete="new-password"></label>
-    <label>Redirect URI <input type="text" name="redirect_uri" value="<?= $e((string)($cloudConfig['redirect_uri'] ?? 'https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback')) ?>" class="input"></label>
+    <input type="hidden" name="csrf" value="<?= $e($_SESSION['csrf']) ?>">
+    <label>Client ID <input type="text" name="client_id" value="<?= $e((string)($cloudConfig['client_id'] ?? '')) ?>" class="input" autocomplete="off" dir="ltr" spellcheck="false" placeholder="123456789012-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"></label>
+    <label>Client Secret <input type="password" name="client_secret" placeholder="<?= !empty($cloudConfig['client_secret']) ? 'محفوظ (اتركه فارغًا للإبقاء)' : '' ?>" class="input" autocomplete="new-password" dir="ltr" spellcheck="false"></label>
+    <label>Redirect URI <input type="text" name="redirect_uri" value="<?= $e((string)($cloudConfig['redirect_uri'] ?? 'https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback')) ?>" class="input" dir="ltr" spellcheck="false"></label>
     <label>حصة التخزين (GB) <input type="number" step="1" min="1" name="quota_gb" value="<?= $e((string)round($quota/1073741824)) ?>" class="input"></label>
     <label>اسم مجلد Drive الجذر <input type="text" name="folder_root" value="<?= $e((string)($ov['folder_root'] ?? 'Madar Al Huda Cloud Storage')) ?>" class="input"></label>
-    <button class="button" type="submit">حفظ الإعدادات</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+      <button class="button" type="submit" name="action" value="cloud_save_config">حفظ الإعدادات</button>
+      <button class="button primary" type="submit" name="action" value="cloud_connect">حفظ وربط Google Drive</button>
+    </div>
   </form>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-    <form method="post"><?php controls('cloud_connect'); ?><button class="button primary" type="submit">ربط Google Drive</button></form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;">
     <form method="post"><?php controls('cloud_test'); ?><button class="button" type="submit">اختبار الاتصال</button></form>
     <form method="post"><?php controls('cloud_disconnect'); ?><button class="button danger" type="submit" data-confirm="فصل الحساب؟ لن تُحذف النسخ الموجودة على Drive.">فصل الحساب</button></form>
+    <?php if (!$ov['configured']): ?><span class="muted">أدخل Client ID و Client Secret ثم اضغط «حفظ وربط Google Drive».</span><?php endif; ?>
   </div>
+  <p class="muted" style="margin-top:8px;">Redirect URI المطلوب في Google Cloud: <code dir="ltr"><?= $e((string)($cloudConfig['redirect_uri'] ?? 'https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback')) ?></code></p>
   <p class="muted" style="margin-top:8px;">بصمة مفتاح التشفير: <code><?= $e($ov['fingerprint'] ?: 'لم يُنشأ بعد') ?></code> ? نسخة استعادة بعبارة مرور: <?= $ov['has_wrap'] ? '✅ محفوظة' : '⚠️ غير محفوظة' ?></p>
   <form method="post" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:end;">
     <?php controls('cloud_set_wrap'); ?>

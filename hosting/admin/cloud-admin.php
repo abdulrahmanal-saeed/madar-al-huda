@@ -49,24 +49,59 @@ function cloudDirStats(string $path): array
     return $out;
 }
 
+function cloudNormalizeClientId(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') return '';
+    if (preg_match('/^[A-Za-z0-9\-]+\.apps\.googleusercontent\.com$/D', $value) !== 1) {
+        throw new InvalidArgumentException('Client ID غير صالح. الصقه كما هو من Google Cloud (وينتهي بـ apps.googleusercontent.com) ولا تضع البريد الإلكتروني أو رابطًا.');
+    }
+    return $value;
+}
+
+function cloudNormalizeRedirectUri(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') return '';
+    $parts = parse_url($value);
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    $host = (string)($parts['host'] ?? '');
+    $path = (string)($parts['path'] ?? '');
+    $query = (string)($parts['query'] ?? '');
+    if ($scheme !== 'https' || $host === '' || $path !== '/admin/' || $query !== 'cloud_oauth=callback') {
+        throw new InvalidArgumentException('Redirect URI غير صالح. استخدم: https://quran.abdulrahmanalsaeed.com/admin/?cloud_oauth=callback');
+    }
+    return 'https://' . $host . $path . '?' . $query;
+}
+
+function cloudApplyConfigFromPost(): array
+{
+    $clientId = cloudNormalizeClientId((string)($_POST['client_id'] ?? ''));
+    $clientSecret = trim((string)($_POST['client_secret'] ?? ''));
+    $redirect = cloudNormalizeRedirectUri((string)($_POST['redirect_uri'] ?? ''));
+    $quotaGb = max(1, (float)($_POST['quota_gb'] ?? 50));
+    $patch = [
+        'quota_bytes' => (int)($quotaGb * 1024 * 1024 * 1024),
+        'folder_root' => trim((string)($_POST['folder_root'] ?? 'Madar Al Huda Cloud Storage')) ?: 'Madar Al Huda Cloud Storage',
+    ];
+    if ($clientId !== '') $patch['client_id'] = $clientId;
+    if ($clientSecret !== '') $patch['client_secret'] = $clientSecret;
+    if ($redirect !== '') $patch['redirect_uri'] = $redirect;
+    return cloudSaveConfig($patch);
+}
+
 function cloudHandleAction(PDO $db, string $action, array $user): array
 {
     $actor = (string)($user['username'] ?? 'owner');
     switch ($action) {
         case 'cloud_save_config':
-            $clientId = trim((string)($_POST['client_id'] ?? ''));
-            $clientSecret = trim((string)($_POST['client_secret'] ?? ''));
-            $redirect = trim((string)($_POST['redirect_uri'] ?? ''));
-            $quotaGb = max(1, (float)($_POST['quota_gb'] ?? 50));
-            $patch = ['quota_bytes' => (int)($quotaGb * 1024 * 1024 * 1024), 'folder_root' => trim((string)($_POST['folder_root'] ?? 'Madar Al Huda Cloud Storage')) ?: 'Madar Al Huda Cloud Storage'];
-            if ($clientId !== '') $patch['client_id'] = $clientId;
-            if ($clientSecret !== '') $patch['client_secret'] = $clientSecret;
-            if ($redirect !== '') $patch['redirect_uri'] = $redirect;
-            cloudSaveConfig($patch);
+            cloudApplyConfigFromPost();
             cloudAudit($db, $actor, 'cloud_save_config', 'config updated');
             return ['ok'=>true,'message'=>'تم حفظ إعدادات السحابة.'];
         case 'cloud_connect':
-            if (!cloudConfigured()) throw new RuntimeException('أدخل Client ID و Client Secret أولاً.');
+            // Save + connect in one POST so the user does not have to click twice.
+            cloudApplyConfigFromPost();
+            if (!cloudConfigured()) throw new InvalidArgumentException('أدخل Client ID و Client Secret ثم اضغط «حفظ وربط Google Drive».');
             $state = cloudB64(random_bytes(18));
             $verifier = cloudB64(random_bytes(48));
             $_SESSION['cloud_oauth_state'] = $state;
@@ -147,6 +182,11 @@ function cloudScanExistingBackups(PDO $db, string $actor): int
 function cloudHandleOauthCallback(PDO $db): ?string
 {
     if (!isset($_GET['cloud_oauth']) || $_GET['cloud_oauth'] !== 'callback') return null;
+    $err = trim((string)($_GET['error'] ?? ''));
+    if ($err !== '') {
+        $desc = trim((string)($_GET['error_description'] ?? $err));
+        return 'فشل ربط Google Drive من Google: ' . $desc;
+    }
     $state = (string)($_GET['state'] ?? '');
     $code = (string)($_GET['code'] ?? '');
     $expected = (string)($_SESSION['cloud_oauth_state'] ?? '');
@@ -154,9 +194,9 @@ function cloudHandleOauthCallback(PDO $db): ?string
     $started = (int)($_SESSION['cloud_oauth_time'] ?? 0);
     unset($_SESSION['cloud_oauth_state'], $_SESSION['cloud_oauth_verifier'], $_SESSION['cloud_oauth_time']);
     if ($expected === '' || $verifier === '' || !hash_equals($expected, $state) || $started < time() - 900) {
-        return 'فشل ربط Google Drive: حالة OAuth غير صالحة أو منتهية. أعد المحاولة.';
+        return 'فشل ربط Google Drive: حالة OAuth غير صالحة أو منتهية. اضغط «حفظ وربط Google Drive» مرة أخرى.';
     }
-    if ($code === '') return 'فشل ربط Google Drive: لم يصل رمز التفويض.';
+    if ($code === '') return 'فشل ربط Google Drive: لم يصل رمز التفويض من Google.';
     try {
         cloudOauthExchange($code, $verifier);
         cloudAudit($db, (string)($_SESSION['user']['username'] ?? 'owner'), 'cloud_oauth_connected', (string)(cloudConfig()['account_email'] ?? ''));

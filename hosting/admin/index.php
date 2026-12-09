@@ -44,12 +44,7 @@ try {
         serveLibraryMedia($db, $_GET['library_media']);
     }
 
-    $cloudOauthNotice = cloudHandleOauthCallback($db);
-    if ($cloudOauthNotice !== null) {
-        $_SESSION['notice'] = $cloudOauthNotice;
-        header('Location: /admin/?section=cloud');
-        exit;
-    }
+    // OAuth callback is handled after session_start() so state/PKCE can be verified safely.
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
@@ -125,7 +120,9 @@ session_start([
     'use_only_cookies' => true,
     'cookie_secure' => true,
     'cookie_httponly' => true,
-    'cookie_samesite' => 'Strict',
+    // Lax is required so the session cookie is sent on Google's top-level OAuth callback redirect.
+    // CSRF protection remains enforced via POST tokens + SameSite is still not None.
+    'cookie_samesite' => 'Lax',
     'cookie_path' => '/admin/',
 ]);
 
@@ -217,6 +214,17 @@ if ($active && $user === null) {
     // The account was disabled or removed: end this session.
     $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     $active = false;
+}
+if (isset($_GET['cloud_oauth']) && $_GET['cloud_oauth'] === 'callback') {
+    if (!($active && $user !== null && canSee($user, 'cloud'))) {
+        $_SESSION['notice'] = '??? ????? ?????? ????? ?????? ?? ????? ??? ???? ???? Google Drive? ??? ???? ?????? ????? ?????.';
+        header('Location: /admin/?section=cloud');
+        exit;
+    }
+    $cloudOauthNotice = cloudHandleOauthCallback($db);
+    $_SESSION['notice'] = $cloudOauthNotice ?? '??? ?????? ?? Google Drive.';
+    header('Location: /admin/?section=cloud');
+    exit;
 }
 if (isset($_GET['report_image'])) {
     if ($user === null || !canSee($user, 'reports')) {
@@ -456,7 +464,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . $cloudResult['redirect']);
                 exit;
             }
-            $_SESSION['notice'] = (string)($cloudResult['message'] ?? '??.');
+            $_SESSION['notice'] = (string)($cloudResult['message'] ?? 'تم.');
         } elseif (str_starts_with($action, 'academy_')) {
             $_SESSION['notice'] = academyAdminChange($db, $user, $action);
         } elseif (str_starts_with($action, 'hadith_')) {
