@@ -199,3 +199,10 @@ Remaining after this pass: owner approval to merge/deploy, then run `POST_DEPLOY
 - SQL pagination/indexed relationship reads; 100k test peak 384 MB: done.
 - Regression tests: `catalog_drive_test`, `catalog_chunk_test`, `catalog_test`, `catalog_scale_test`.
 - Tool count: 206.
+### Review follow-up evidence (latest)
+
+- PR: https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/267
+- Latest code commit: `47c7fa9`
+- CI on `47c7fa9`: **all checks succeeded** (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, academy verify).
+- New regression tests: `catalog_chunk_test.php`; expanded `catalog_drive_test.php` for missing files, hash mismatch, duplicate names, missing manifest and total size.
+- Tool count: **206**.
