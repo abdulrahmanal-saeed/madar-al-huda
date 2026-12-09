@@ -15,6 +15,7 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final requests = <String>[];
     var offline = false;
+    String? failingLesson;
     var version = 1;
     final revisions = <String, int>{
       'FND-AQD-01': 1,
@@ -91,6 +92,7 @@ void main() {
         };
       } else if (feed == 'academy-lesson') {
         final id = query['id']!;
+        if (id == failingLesson) return http.Response('', 503);
         final revision = revisions[id];
         body = {
           'schema': 3,
@@ -154,8 +156,15 @@ void main() {
     final sync = AcademyV3Sync(feed, () async => dir);
     final base = Uri.parse('https://example.test/admin/');
 
+    // Interrupted first sync must keep the two verified lesson files.
+    failingLesson = 'FND-AQD-02';
+    final partial = await sync.assemble(base);
+    expect(partial?['complete'], false);
+    expect(await sync.saved(base), isNull);
+    requests.clear();
+    failingLesson = null;
     final first = await sync.assemble(base);
-    expect(first, isNotNull);
+    expect(first?['complete'], true);
     final catalog = first!['catalog']! as Map<Object?, Object?>;
     expect(
       ((catalog['levels'] as Map<Object?, Object?>)['FND']
@@ -183,7 +192,7 @@ void main() {
     );
     expect(
       requests.where((r) => r.startsWith('academy-lesson:')),
-      hasLength(3),
+      ['academy-lesson:FND-AQD-02'],
     );
 
     // A second run with nothing published in between asks for no lesson again.
@@ -195,8 +204,19 @@ void main() {
     revisions['FND-AQD-02'] = 7;
     version = 2;
     requests.clear();
+    // A failed refresh must show the previous complete catalogue instead
+    // of silently dropping a lesson from the learner's view.
+    failingLesson = 'FND-AQD-02';
+    final failedRefresh = await sync.assemble(base);
+    expect(failedRefresh?['complete'], false);
+    final retained =
+        ((failedRefresh!['lessons'] as Map)['FND'] as Map)['AQD'] as Map;
+    expect((retained['FND-AQD-02'] as Map)['revision'], 1);
+    expect(retained.length, 2);
+    failingLesson = null;
+    requests.clear();
     final third = await sync.assemble(base);
-    expect(third, isNotNull);
+    expect(third?['complete'], true);
     final asked = requests
         .where((r) => r.startsWith('academy-lesson:'))
         .toList();
