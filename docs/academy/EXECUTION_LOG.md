@@ -274,3 +274,24 @@ Read against the ten INT quiz documents named in the brief (local check only, no
 - **Lesson ids for each case** are listed in `lessons`. This includes activities that the source calls graded but gives no key for.
 - **Dashboard:** each list links to the lesson in the visual editor.
 - **Tests:** `academy_lesson_editor_test.php` covers every distinction with synthetic lessons.
+
+### Batch 18 — merge, deploy and production verification (2026-12-08)
+
+- **Merged:** #252 (deploy storage report and retention), #254 (pruning through a pipe) and #253 (activities, AI fallback, editor, readiness).
+- **Deploys:**
+  - 48143601876 (#254): pruned 40 old deploy snapshots, from 14.4 GB down to 840 MB. The snapshot succeeded and every health check passed.
+  - 48146905911 (#253): kept 3 snapshots. The snapshot succeeded and every health check passed. Schema was already migrated.
+- **Backup root cause (P0).** The failed import backups of 15:12 (ADV-AQD-02) each left only a 1 KB `-journal` file and no snapshot. The copy failed on its first writes.
+  - Private storage was about 32 GB at the time, 14.4 GB of it old deploy snapshots that were never removed. Once that was pruned, both the deploy snapshot and a trial import snapshot wrote normally. The trial ran from the web PHP process and reached 353 MB of 380 MB before the 60 s MCP timeout.
+  - This points to the account's storage allowance being exhausted. The host shows neither the allowance nor `quota`, so the exact limit is not visible.
+  - The import still refuses to write when its snapshot fails, so a failure cannot damage data.
+  - The two 1 KB `-journal` leftovers in `academy-backups` are harmless and were left in place.
+- **Production checks (read-only):**
+  - `academy_storage_health`: database 380 MB in WAL mode, owned by the PHP process; `academy-backups` keeps 5 snapshots (1.9 GB).
+  - `academy_readiness_report`: the new fields are live. FND has 80/80 lessons, complete and published. INT has 119/121 imported and 49 without an activity. ADV has 79/159 imported (24 drafts) and 78 without an activity. 2 links are unresolved. No lesson has technical errors, and none is published with unpublished changes.
+  - Public `academy-manifest` and all 54 parts (16 MB): 254 lessons are served, exactly the published count, and no draft is served. No `extraction`, `reader`, `internalLines`, `sourceDocuments`, `delivery`, `internal`, `keySource`, `status` or `declaredType` field appears.
+  - No schema-2 activity is served yet; that waits on the backfill and the owner's publishing.
+- **Not verified here:**
+  - the dashboard editor and AI panel on production (they need an owner login);
+  - the new MCP tools `academy_activity_backfill` and `academy_ai_*`, which this session's MCP tool list did not pick up yet;
+  - the app on a device.
