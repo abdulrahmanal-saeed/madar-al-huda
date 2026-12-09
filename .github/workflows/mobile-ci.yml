@@ -153,6 +153,7 @@ jobs:
           php hosting/tests/admin_boot_test.php
           php hosting/tests/cloud_oauth_test.php
           php hosting/tests/cloud_migration_test.php
+          php hosting/tests/cloud_cleanup_test.php
           php hosting/tests/hadith_review_scale_test.php
           php hosting/tests/hadith_admin_test.php
           php hosting/tests/hadith_direct_publication_test.php
