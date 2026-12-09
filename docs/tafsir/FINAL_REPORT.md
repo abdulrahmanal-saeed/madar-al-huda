@@ -85,6 +85,7 @@ on the server. Private JSON imports are gzipped beside them and never public.
 | Tafsir Flutter tests | **42 passed** |
 | `deno test` (Quran function) | **2 passed** |
 | `flutter build web --release` | **built** |
+| `flutter build apk --debug` | **built** (464 s; Kotlin channel compiles) |
 | `python -m tool.tafsir verify` | manifest, sizes, SHA-256, gzip roundtrip, integrity all match |
 
 Details and commands: `docs/tafsir/TEST_REPORT.md`.

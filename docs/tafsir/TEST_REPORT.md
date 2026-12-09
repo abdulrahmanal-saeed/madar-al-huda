@@ -75,6 +75,7 @@ dart format lib test
 flutter analyze --fatal-infos
 flutter test
 flutter build web --release --base-href / --no-wasm-dry-run
+flutter build apk --debug
 ```
 
 - `gen-l10n`: generated files updated and committed.
@@ -102,6 +103,12 @@ flutter build web --release --base-href / --no-wasm-dry-run
 - `unified_reader_test.dart` (en + ar): long-press opens the sheet, the English
   passage renders LTR, bookmark toggles, closing returns to the same verse
   position.
+
+- `flutter build web --release`: built.
+- `flutter build apk --debug`: **built**
+  (`app-debug.apk`, Gradle `assembleDebug` 464 s), which compiles the Kotlin
+  change in `MainActivity.kt` (the Android free-space channel). The Android SDK
+  licenses had to be accepted on this machine before Gradle would run.
 
 ## 4. Supabase / Deno
 
