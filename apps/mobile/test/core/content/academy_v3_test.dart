@@ -156,17 +156,31 @@ void main() {
 
     final first = await sync.assemble(base);
     expect(first, isNotNull);
-    final catalog = first!['catalog']! as Map;
-    expect(((catalog['levels'] as Map)['FND'] as Map)['AQD'], [
-      'FND-AQD-01',
-      'FND-AQD-02',
-    ]);
-    expect(((catalog['levels'] as Map)['INT'] as Map)['PUR'], ['INT-PUR-01']);
-    final lesson = (((first['lessons'] as Map)['FND'] as Map)['AQD'] as Map);
-    expect((lesson['FND-AQD-01'] as Map)['revision'], 1);
+    final catalog = first!['catalog']! as Map<Object?, Object?>;
+    expect(
+      ((catalog['levels'] as Map<Object?, Object?>)['FND']
+          as Map<Object?, Object?>)['AQD'],
+      ['FND-AQD-01', 'FND-AQD-02'],
+    );
+    expect(
+      ((catalog['levels'] as Map<Object?, Object?>)['INT']
+          as Map<Object?, Object?>)['PUR'],
+      ['INT-PUR-01'],
+    );
+    final lesson =
+        (((first['lessons'] as Map<Object?, Object?>)['FND']
+                as Map<Object?, Object?>)['AQD']
+            as Map<Object?, Object?>);
+    expect((lesson['FND-AQD-01'] as Map<Object?, Object?>)['revision'], 1);
     // The lesson endpoint carries its own quiz keys; they end up in their map.
-    expect((first['quizKeys'] as Map)['FND'], isA<Map>());
-    expect((first['exams'] as Map)['FND-AQD-EXAM'], isA<Map>());
+    expect(
+      (first['quizKeys'] as Map<Object?, Object?>)['FND'],
+      isA<Map<Object?, Object?>>(),
+    );
+    expect(
+      (first['exams'] as Map<Object?, Object?>)['FND-AQD-EXAM'],
+      isA<Map<Object?, Object?>>(),
+    );
     expect(
       requests.where((r) => r.startsWith('academy-lesson:')),
       hasLength(3),
@@ -187,15 +201,21 @@ void main() {
         .where((r) => r.startsWith('academy-lesson:'))
         .toList();
     expect(asked, ['academy-lesson:FND-AQD-02']);
-    final updated = ((third!['lessons'] as Map)['FND'] as Map)['AQD'] as Map;
-    expect((updated['FND-AQD-02'] as Map)['revision'], 7);
-    expect((updated['FND-AQD-01'] as Map)['revision'], 1);
+    final updated =
+        ((third!['lessons'] as Map<Object?, Object?>)['FND']
+                as Map<Object?, Object?>)['AQD']
+            as Map<Object?, Object?>;
+    expect((updated['FND-AQD-02'] as Map<Object?, Object?>)['revision'], 7);
+    expect((updated['FND-AQD-01'] as Map<Object?, Object?>)['revision'], 1);
 
     // Offline: the saved catalogue is served, and the cached lessons assemble.
     offline = true;
     final saved = await sync.saved(base);
     expect(saved, isNotNull);
-    expect((saved!['lessons'] as Map)['FND'], isA<Map>());
+    expect(
+      (saved!['lessons'] as Map<Object?, Object?>)['FND'],
+      isA<Map<Object?, Object?>>(),
+    );
     final assembled = await sync.assemble(base);
     expect(assembled, isNotNull, reason: 'cached lessons still assemble');
     expect(await sync.sizeBytes(), greaterThan(0));

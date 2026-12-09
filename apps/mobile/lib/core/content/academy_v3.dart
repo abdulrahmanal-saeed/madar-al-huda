@@ -55,9 +55,9 @@ class AcademyV3Sync {
     final manifest = await _fetch(base, 'academy-manifest', {
       'v': '$schema',
     }, index['manifestEtag'] as String?);
-    final Map? data = manifest != null
-        ? manifest['data'] as Map?
-        : (savedManifest is Map ? savedManifest : null);
+    final Map<Object?, Object?>? data = manifest != null
+        ? manifest['data'] as Map<Object?, Object?>?
+        : (savedManifest is Map<Object?, Object?> ? savedManifest : null);
     if (data == null) return null;
     if (data['schema'] != schema) return null;
     final manifestEtag =
@@ -67,20 +67,21 @@ class AcademyV3Sync {
     final trackIds = <String, Map<String, List<String>>>{};
     final planned = <String, Object?>{};
     planned.addAll(
-      (data['planned'] as Map? ?? const {}).map(
+      (data['planned'] as Map<Object?, Object?>? ?? const {}).map(
         (key, value) => MapEntry('$key', value),
       ),
     );
 
     var complete = true;
     final levelList = (data['levels'] as List? ?? const []);
-    for (final level in levelList.whereType<Map>()) {
+    for (final level in levelList.whereType<Map<Object?, Object?>>()) {
       final code = level['code'];
       if (code is! String) continue;
       final perTrack = <String, List<String>>{};
       trackIds[code] = perTrack;
       for (final track
-          in (level['tracks'] as List? ?? const []).whereType<Map>()) {
+          in (level['tracks'] as List<Object?>? ?? const [])
+              .whereType<Map<Object?, Object?>>()) {
         final trackCode = track['code'];
         if (trackCode is! String) continue;
         final ids = <String>[];
@@ -102,19 +103,26 @@ class AcademyV3Sync {
           }
           pages = body['pages'] is int ? body['pages'] as int : 1;
           for (final item
-              in (body['items'] as List? ?? const []).whereType<Map>()) {
+              in (body['items'] as List<Object?>? ?? const [])
+                  .whereType<Map<Object?, Object?>>()) {
             final id = item['id'];
             if (id is! String) continue;
             ids.add(id);
-            if (item['revision'] is int)
-              revisions[id] = item['revision'] as int;
+            final revision = item['revision'];
+            if (revision is int) {
+              revisions[id] = revision;
+            }
           }
           page++;
         }
         if (!served) {
           complete = false;
-          final cached = (savedTracks is Map ? savedTracks[code] : null);
-          final cachedIds = (cached is Map ? cached[trackCode] : null);
+          final cached = (savedTracks is Map<Object?, Object?>
+              ? savedTracks[code]
+              : null);
+          final cachedIds = (cached is Map<Object?, Object?>
+              ? cached[trackCode]
+              : null);
           if (cachedIds is List) {
             perTrack[trackCode] = [
               for (final id in cachedIds)
@@ -164,7 +172,7 @@ class AcademyV3Sync {
     }
     if (failed.isNotEmpty) complete = false;
 
-    final lessonsOut = <String, Map<String, Object?>>{};
+    final lessonsOut = <String, Map<String, Map<String, Object?>>>{};
     final keysOut = <String, Map<String, Map<String, Object?>>>{};
     for (final perTrack in trackIds.values) {
       for (final ids in perTrack.values) {
@@ -182,12 +190,12 @@ class AcademyV3Sync {
           body.remove('protocol');
           body.remove('id');
           lessonsOut
-                  .putIfAbsent(level, () => {})
-                  .putIfAbsent(track, () => {})[id] =
+                  .putIfAbsent(level, () => <String, Map<String, Object?>>{})
+                  .putIfAbsent(track, () => <String, Object?>{})[id] =
               body;
           if (entryKeys is Map) {
             final target = keysOut
-                .putIfAbsent(level, () => {})
+                .putIfAbsent(level, () => <String, Map<String, Object?>>{})
                 .putIfAbsent(track, () => <String, Object?>{});
             for (final key in entryKeys.entries) {
               if (key.key is String) target['${key.key}'] = key.value;
@@ -198,7 +206,9 @@ class AcademyV3Sync {
     }
 
     final exams = <String, Object?>{};
-    for (final exam in (data['exams'] as List? ?? const []).whereType<Map>()) {
+    for (final exam
+        in (data['exams'] as List<Object?>? ?? const [])
+            .whereType<Map<Object?, Object?>>()) {
       final id = exam['id'];
       if (id is String) exams[id] = Map<String, Object?>.from(exam);
     }

@@ -10,9 +10,9 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
+import '../../../core/content/academy_v3.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/hosted_feed.dart';
-import '../../../core/content/academy_v3.dart';
 import '../../../core/content/managed_library.dart' show libraryFeedUrl;
 import '../../../core/content/partitioned_library.dart';
 import '../domain/academy_models.dart';
