@@ -172,6 +172,7 @@ void main() {
     final arabic = lookupAppLocalizations(AppLocales.arabic);
     expect(find.text(arabic.firstRunAccountTitle), findsOneWidget);
     expect(find.text(arabic.firstRunContinueAsGuest), findsOneWidget);
+    expect(find.text(arabic.settingsGuestModeBody), findsNothing);
     expect(Directionality.of(tester.element(guest)), TextDirection.rtl);
     await tester.tap(google);
     await tester.pumpAndSettle();

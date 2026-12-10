@@ -151,14 +151,6 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
                             textAlign: TextAlign.center,
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          l10n.settingsGuestModeBody,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
                         if (browserMessage != null)
                           Padding(
                             padding: const EdgeInsets.only(top: AppSpacing.sm),
