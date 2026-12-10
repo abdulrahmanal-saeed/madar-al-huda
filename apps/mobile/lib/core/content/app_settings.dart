@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'feature_preview.dart';
 import 'library_promo.dart';
 import 'managed_library.dart';
+import 'widget_content.dart';
 
 /// A feature the dashboard can hide («إعدادات التطبيق»).
 enum AppFeature {
@@ -32,6 +33,8 @@ class AppSettings {
     this.prayerVerses = const [],
     this.promo = const LibraryPromo(),
     this.academyEnabled = false,
+    this.androidWidgetContent = const WidgetContentPanel.empty(),
+    this.homeWidgetContent = const WidgetContentPanel.empty(),
   });
 
   factory AppSettings.fromFeed(Map<String, Object?>? feed, DateTime today) {
@@ -66,6 +69,7 @@ class AppSettings {
     final radio = Uri.tryParse('${app['radio_url'] ?? ''}'.trim());
     final promo = LibraryPromo.fromJson(app['promo'], today);
     final verses = app['prayer_verses'];
+    final widgetContent = app['widget_content'];
     return AppSettings(
       hidden: hidden,
       announcement: announcement,
@@ -88,6 +92,12 @@ class AppSettings {
       // Off unless the dashboard says `true`: an old or missing feed can
       // never open the Academy (the reverse of the features above).
       academyEnabled: features is Map && features['academy'] == true,
+      androidWidgetContent: WidgetContentPanel.fromJson(
+        widgetContent is Map ? widgetContent['android'] : null,
+      ),
+      homeWidgetContent: WidgetContentPanel.fromJson(
+        widgetContent is Map ? widgetContent['home'] : null,
+      ),
     );
   }
 
@@ -106,6 +116,9 @@ class AppSettings {
 
   /// The library cards between remembrance times («بطاقات المكتبة»).
   final LibraryPromo promo;
+
+  final WidgetContentPanel androidWidgetContent;
+  final WidgetContentPanel homeWidgetContent;
 
   bool shows(AppFeature feature) => !hidden.contains(feature);
 }

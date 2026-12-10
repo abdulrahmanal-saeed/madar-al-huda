@@ -73,7 +73,7 @@ function bulkApply(array $content, string $field, array $keys, callable $one): a
 /** Which form field the single-item DELETE of a section reads its key from, or null when the section has no per-item delete. */
 function bulkDeleteField(string $section): ?string
 {
-    if (in_array($section, ['appearance', 'app_settings', 'library_promo', 'story_titles', 'adhkar_groups', 'library_sections'], true)) return null;
+    if (in_array($section, ['appearance', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'library_sections'], true)) return null;
     return $section === 'reciters' ? 'reader' : 'original';
 }
 

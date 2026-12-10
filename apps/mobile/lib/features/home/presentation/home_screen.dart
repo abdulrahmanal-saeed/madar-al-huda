@@ -36,6 +36,7 @@ import '../../settings/presentation/settings_updates.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../../worship/application/worship_location.dart';
 import '../data/daily_duas.dart';
+import 'widget_content_screen.dart';
 import 'worship_now_card.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -89,6 +90,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.watch(mushafEditionProvider).asData?.value
         : null;
     final settings = ref.watch(appSettingsProvider);
+    final featured = settings.homeWidgetContent.itemFor(
+      now,
+      locale.languageCode,
+    );
     bool shows(AppFeature feature) => settings.shows(feature);
     return Scaffold(
       body: DecoratedBox(
@@ -189,7 +194,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: AppSpacing.md),
                       _DuaOfDay(day: date),
                     ],
-                    if (shows(AppFeature.hadith) &&
+                    if (featured != null)
+                      HomeWidgetContentCard(
+                        key: const Key('home-featured-content'),
+                        item: featured,
+                      )
+                    else if (shows(AppFeature.hadith) &&
                         (!AppSection.hadith.status.isGated ||
                             managedReleaseEnabled))
                       const HadithDayCard(

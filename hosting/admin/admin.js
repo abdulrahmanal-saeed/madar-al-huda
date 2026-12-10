@@ -59,6 +59,12 @@ for (const editor of document.querySelectorAll('[data-repeat-editor]')) {
   const update = () => {
     add.disabled = rows.children.length >= 25;
     for (const button of rows.querySelectorAll('[data-repeat-remove]')) button.hidden = false;
+    for (const button of rows.querySelectorAll('[data-repeat-move]')) {
+      const row = button.closest('.repeat-step');
+      const sibling = button.dataset.repeatMove === 'up' ? row.previousElementSibling : row.nextElementSibling;
+      button.disabled = !sibling;
+      button.hidden = false;
+    }
   };
   add.hidden = false;
   add.addEventListener('click', () => {
@@ -68,6 +74,18 @@ for (const editor of document.querySelectorAll('[data-repeat-editor]')) {
     update();
   });
   rows.addEventListener('click', (event) => {
+    const move = event.target.closest('[data-repeat-move]');
+    if (move) {
+      const row = move.closest('.repeat-step');
+      if (move.dataset.repeatMove === 'up' && row.previousElementSibling) {
+        rows.insertBefore(row, row.previousElementSibling);
+      } else if (move.dataset.repeatMove === 'down' && row.nextElementSibling) {
+        rows.insertBefore(row.nextElementSibling, row);
+      }
+      update();
+      (move.disabled ? row.querySelector('[data-repeat-move]:enabled') : move)?.focus();
+      return;
+    }
     const remove = event.target.closest('[data-repeat-remove]');
     if (!remove) return;
     remove.closest('.repeat-step').remove();

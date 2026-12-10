@@ -229,6 +229,24 @@ void main() {
       },
     );
 
+    test('restored certificate scores translate legacy and unknown codes', () {
+      final record = AcademyCertificateRecord(
+        id: 'MAH-AAAA-BBBB-CCCC',
+        kind: 'level',
+        scope: 'FND',
+        issuedAt: DateTime.utc(2026, 12, 8),
+        details: const {
+          'scores': ['FIN-FINAL: 70 / 80', 'ZZZ-FINAL: 55 / 60'],
+        },
+      );
+      final scores = certificateContentFor(record).scoreLines;
+      expect(scores.first.labelAr, 'المستوى التأسيسي');
+      expect(scores.first.labelEn, 'Level: Foundation');
+      expect(scores.first.result, '70 / 80');
+      expect(scores.last.labelEn, isNot(contains('ZZZ')));
+      expect(scores.last.result, '55 / 60');
+    });
+
     testWidgets('renders a non-blank page into a PDF', (tester) async {
       final content = CertificateContent(
         id: 'MAH-AAAA-BBBB-CCCC',
@@ -236,7 +254,13 @@ void main() {
         scopeAr: 'المستوى: التأسيسي',
         scopeEn: 'Level: Foundation',
         learnerName: 'Test Learner',
-        scoreLines: const ['FND-FINAL: 70 / 80'],
+        scoreLines: const [
+          (
+            labelAr: 'المستوى التأسيسي',
+            labelEn: 'Level: Foundation',
+            result: '70 / 80',
+          ),
+        ],
       );
       final pdf = await tester.runAsync(() => certificatePdf(content));
       expect(pdf!.length, greaterThan(1000));
@@ -309,6 +333,11 @@ void main() {
         expect(content.learnerName, 'Sample Name');
         expect(content.scopeEn, 'Level: Foundation');
         expect(content.scopeAr, 'المستوى التأسيسي');
+        expect(content.scoreLines.single, (
+          labelAr: 'المستوى التأسيسي',
+          labelEn: 'Level: Foundation',
+          result: '70 / 80',
+        ));
       },
     );
 

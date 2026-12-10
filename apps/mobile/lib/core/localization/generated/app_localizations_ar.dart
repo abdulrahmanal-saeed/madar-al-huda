@@ -3774,6 +3774,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get widgetTapVerse => 'اضغط لفتح الآية في المصحف';
 
   @override
+  String get widgetFeaturedContent => 'اختيار اليوم';
+
+  @override
+  String get widgetOpenContent => 'عرض المحتوى';
+
+  @override
+  String get widgetOpenLink => 'فتح الرابط';
+
+  @override
+  String get widgetContentEmpty => 'لا يوجد محتوى مختار الآن.';
+
+  @override
   String get widgetShortcutMushaf => 'المصحف';
 
   @override
