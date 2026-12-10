@@ -1,5 +1,21 @@
 # Changelog — tafsir
 
+## 1.1.2 — third review fixes (PR #269)
+
+- **A failed publish restores the private edits snapshot too**, not only the
+  version rows, manifest and metadata. The published `metadata.json` is the
+  source of truth: the private `edits.json` is used only when its SHA-256
+  matches the digest recorded there, otherwise the public hashed file, otherwise
+  the unedited base text. A failed edit or a failed edit removal therefore keeps
+  serving the previously published text in both read and search, and a stale
+  snapshot left after a published removal is ignored.
+- **Installing an update is atomic end to end**: the new release lands in its
+  own hash-named folder, the previous folder is only pruned after `index.json`
+  is written, and a failed index write deletes the new folder and keeps the old
+  copy readable. `recover()` runs at start-up and drops index rows whose files
+  vanished plus unreferenced directories left by a killed install; index writes
+  are serialised in process and guarded by a file lock across processes.
+
 ## 1.1.1 — second review fixes (PR #269)
 
 - **Release identity** is the database hash plus the overrides hash. The app

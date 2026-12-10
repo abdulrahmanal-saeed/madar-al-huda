@@ -84,6 +84,17 @@ final class TafsirAyah {
 String tafsirReleaseIdentity(TafsirBook book) =>
     '${book.sha256}:${book.overridesSha256 ?? 'none'}';
 
+/// The directory name for an installed release: version plus a short hash of
+/// the database and the overrides, so an install never replaces another
+/// release in place.
+String tafsirInstallDirName(TafsirBook book) {
+  final overrides =
+      (book.overridesSha256 == null || book.overridesSha256!.isEmpty)
+      ? 'none'
+      : book.overridesSha256!.substring(0, 12);
+  return '${book.version}-${book.sha256.substring(0, 12)}-$overrides';
+}
+
 /// Whether an installed copy is older or from a different release identity.
 bool tafsirNeedsUpdate(InstalledTafsir? installed, TafsirBook book) {
   if (installed == null) return true;

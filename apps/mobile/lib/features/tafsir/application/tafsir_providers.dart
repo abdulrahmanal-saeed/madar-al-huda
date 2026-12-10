@@ -72,7 +72,11 @@ final tafsirInstalledProvider =
       ref.watch(tafsirContentVersionProvider);
       final paths = await ref.watch(tafsirPathsProvider.future);
       if (paths == null) return const [];
-      return TafsirInstalledStore(paths).list();
+      final store = TafsirInstalledStore(paths);
+      // Finish an interrupted install (unreferenced directories, an index row
+      // whose database vanished) before listing what is readable.
+      await store.recover();
+      return store.list();
     });
 
 /// The book the reader opens first: the saved choice, else the first book in

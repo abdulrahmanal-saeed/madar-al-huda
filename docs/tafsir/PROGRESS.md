@@ -33,6 +33,8 @@ step is only marked done when its output exists in this working tree.
 | 20 | Overrides path + strict failure | done | Downloader tests: final path, 500/404/hash/JSON/base failures |
 | 21 | Rollback all rows + metadata; published edits snapshot | done | PHP rollback/snapshot/search tests |
 | 22 | Deployment order | done | `DEPLOYMENT.md` rollout order |
+| 23 | Failed publish restores the served edits snapshot | done | PHP: failed edit/removal keeps the published text in read + search; stale snapshot ignored |
+| 24 | Atomic update install + recovery | done | Dart: failed index commit keeps the old copy, `recover()`, concurrent index updates |
 
 ## Source facts (verified)
 

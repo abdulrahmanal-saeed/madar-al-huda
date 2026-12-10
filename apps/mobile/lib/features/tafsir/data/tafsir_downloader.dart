@@ -58,13 +58,16 @@ final class TafsirDownloader {
     this.space = const DeviceTafsirSpace(),
     Uri? manifestUrl,
     this.timeout = const Duration(seconds: 25),
-  }) : manifestUrl = manifestUrl ?? tafsirManifestUrl;
+    TafsirInstalledStore? installedStore,
+  }) : manifestUrl = manifestUrl ?? tafsirManifestUrl,
+       installedStore = installedStore ?? TafsirInstalledStore(paths);
 
   final http.Client client;
   final TafsirPaths paths;
   final TafsirSpace space;
   final Uri manifestUrl;
   final Duration timeout;
+  final TafsirInstalledStore installedStore;
 
   Future<TafsirManifest> fetchManifest({Future<void>? abortTrigger}) async {
     await paths.ensure();
@@ -220,6 +223,17 @@ final class TafsirDownloader {
         problem: TafsirProblem.space,
       );
     }
+    // A complete copy of the same release needs no download or replacement.
+    final existing = await installedStore.find(book.id);
+    if (existing != null &&
+        existing.version == book.version &&
+        existing.releaseIdentity ==
+            '${book.sha256}:${book.overridesSha256 ?? 'none'}' &&
+        await File(existing.databasePath).exists() &&
+        (existing.overridesPath == null ||
+            await File(existing.overridesPath!).exists())) {
+      return existing;
+    }
     final file = await download(
       book,
       onProgress: onProgress,
@@ -228,7 +242,7 @@ final class TafsirDownloader {
     final folder = Directory('${paths.installed.path}/${book.id}');
     await folder.create(recursive: true);
     final staging = Directory(
-      '${folder.path}/.${book.version}.tmp-${DateTime.now().microsecondsSinceEpoch}',
+      '${folder.path}/.install-${DateTime.now().microsecondsSinceEpoch}',
     );
     await staging.create(recursive: true);
     try {
@@ -256,7 +270,7 @@ final class TafsirDownloader {
       }
       await _verifyDatabase(db);
       final textEntries = await _countTexts(db.path);
-      final finalFolder = '${folder.path}/${book.version}';
+      final finalFolder = '${folder.path}/${tafsirInstallDirName(book)}';
       final finalOverrides = overridesInStaging == null
           ? null
           : '$finalFolder/edits.json';
@@ -276,23 +290,10 @@ final class TafsirDownloader {
       await File('${staging.path}/meta.json')
           .writeAsString(jsonEncode(meta), flush: true);
       final target = Directory(finalFolder);
-      final previous = Directory('${folder.path}/.${book.version}.old');
-      if (await previous.exists()) await previous.delete(recursive: true);
-      if (await target.exists()) await target.rename(previous.path);
-      try {
-        await staging.rename(target.path);
-      } on Object {
-        if (await previous.exists() && !await target.exists()) {
-          await previous.rename(target.path);
-        }
-        rethrow;
-      }
-      if (await previous.exists()) await previous.delete(recursive: true);
-      try {
-        await file.delete();
-      } on FileSystemException {
-        // A leftover partial file is replaced next time.
-      }
+      // No index points here (the identity early-return above covers the
+      // active copy): a leftover from a killed install can be discarded.
+      if (await target.exists()) await target.delete(recursive: true);
+      await staging.rename(target.path);
       final entry = InstalledTafsir(
         id: book.id,
         version: book.version,
@@ -305,9 +306,19 @@ final class TafsirDownloader {
         textEntries: textEntries,
         overridesPath: finalOverrides,
       );
-      final store = TafsirInstalledStore(paths);
-      await store.put(entry);
-      await store.prune(book.id, book.version);
+      try {
+        // The index is the commit point; older directories are removed only
+        // after it is written. A failure here leaves the old copy untouched.
+        await installedStore.put(entry);
+      } on Object {
+        if (await target.exists()) await target.delete(recursive: true);
+        rethrow;
+      }
+      try {
+        await file.delete();
+      } on FileSystemException {
+        // A leftover partial file is replaced next time.
+      }
       return entry;
     } finally {
       if (await staging.exists()) await staging.delete(recursive: true);
@@ -420,7 +431,7 @@ final class TafsirDownloader {
     }
   }
 
-  Future<void> remove(String id) => TafsirInstalledStore(paths).remove(id);
+  Future<void> remove(String id) => installedStore.remove(id);
 }
 
 Future<String> _fileSha256(String path) async =>

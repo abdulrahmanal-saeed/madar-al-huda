@@ -328,6 +328,71 @@ try {
     tcheck(($manifestAfterRevert['books'][0]['overrides'] ?? null) === null,
         'no overrides file is referenced when nothing is edited');
 
+    // ------------------------- failed publish restores the served edit snapshot
+    tafsirEditSave($db, $owner, 'test-tafsir', '1:1', '<p>نسخة ألف</p>', 'ألف');
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
+    $editA = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($editA['edited'] === true && str_contains($editA['text'], 'ألف'),
+        'the first edit is published');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'ألف')['total'] > 0, 'search sees the first edit');
+    $manifestA = (string) file_get_contents($manifestPath);
+    $manifestDataA = json_decode($manifestA, true, 64, JSON_THROW_ON_ERROR);
+    $overridesShaA = (string) ($manifestDataA['books'][0]['overrides']['sha256'] ?? '');
+    tcheck($overridesShaA !== '', 'the manifest records the edit digest');
+    $privateEdits = $root . '/builds/test-tafsir/1.0.0/edits.json';
+    tcheck(hash_file('sha256', $privateEdits) === $overridesShaA,
+        'the private snapshot matches the published digest');
+
+    // A draft edit that fails to publish must leave the published edit A in
+    // place, for both the website reader and search.
+    tafsirEditSave($db, $owner, 'test-tafsir', '1:1', '<p>نسخة باء</p>', 'باء');
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public,
+        function (): void {
+            throw new RuntimeException('injected manifest failure');
+        }));
+    $stillA = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($stillA['edited'] === true, 'the old edit is still published after a failed publish');
+    tcheck(str_contains($stillA['text'], 'ألف') && !str_contains($stillA['text'], 'باء'),
+        'the failed edit is not served by the reader');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'ألف')['total'] > 0,
+        'search still finds the published edit after a failed publish');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'باء')['total'] === 0,
+        'search never exposes the failed edit');
+    tcheck((string) file_get_contents($manifestPath) === $manifestA,
+        'the failed publish restores the old manifest');
+    tcheck(hash_file('sha256', $privateEdits) === $overridesShaA,
+        'the failed publish restores the old private edit snapshot');
+    $privateMeta = json_decode((string) file_get_contents($root . '/builds/test-tafsir/1.0.0/metadata.json'),
+        true, 64, JSON_THROW_ON_ERROR);
+    tcheck($privateMeta['overrides']['sha256'] === $overridesShaA,
+        'the restored metadata matches the restored snapshot');
+
+    // The same for a draft removal of the edit: the published A stays.
+    tafsirEditRevert($db, $owner, 'test-tafsir', '1:1');
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public,
+        function (): void {
+            throw new RuntimeException('injected manifest failure');
+        }));
+    $stillA = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($stillA['edited'] === true && str_contains($stillA['text'], 'ألف'),
+        'a failed removal keeps the published edit');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'ألف')['total'] > 0,
+        'search keeps the published edit after a failed removal');
+    // The successful publish of the removal drops it.
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
+    $removed = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($removed['edited'] === false, 'publishing the removal drops the edit');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'ألف')['total'] === 0,
+        'search drops the edit after its removal is published');
+    // A stale private file must be ignored when the published metadata says
+    // the release has no overrides.
+    file_put_contents($privateEdits, '{"edits":[{"ayah_key":"1:1","text":"<p>باء</p>"}]}');
+    $stale = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($stale['edited'] === false && !str_contains($stale['text'], 'باء'),
+        'a stale private snapshot is ignored after a published removal');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'باء')['total'] === 0,
+        'search ignores a stale private snapshot');
+
     // ------------------------------------------------------- concurrency lock
     $lock = tafsirLock($root);
     try {

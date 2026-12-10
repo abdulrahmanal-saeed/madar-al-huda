@@ -138,7 +138,11 @@ Publishing also writes the exact same bytes to the private
 `.madar-admin/tafsir/builds/<id>/<version>/edits.json`. The website's read and
 search use that private snapshot, and the app downloads the public hashed file,
 so both serve the same published edits — a draft edit or revert is invisible
-until the next publish.
+until the next publish. The published `metadata.json` is authoritative: the
+private file is used only when its SHA-256 matches the digest recorded there;
+otherwise the public hashed file is tried, and if neither matches the base text
+is served. A failed publish restores this private snapshot (including removing
+it when the previous release had none) together with the manifest and metadata.
 
 ## 5. First-party read responses
 

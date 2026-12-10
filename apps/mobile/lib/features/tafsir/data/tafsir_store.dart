@@ -11,6 +11,7 @@
 /// after it is verified and moved into `installed/`.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,9 +38,43 @@ final class TafsirPaths {
 
 /// The versions present on this device.
 final class TafsirInstalledStore {
-  TafsirInstalledStore(this.paths);
+  TafsirInstalledStore(this.paths, {this.beforeCommit});
 
   final TafsirPaths paths;
+
+  /// Test seam: called just before the index is renamed into place. Throwing
+  /// simulates a failed index write without touching the old index.
+  final Future<void> Function()? beforeCommit;
+
+  Future<T> _locked<T>(Future<T> Function() body) async {
+    await paths.ensure();
+    // Serialise in-process callers first: a second flock() on the same file
+    // from the same process fails on Windows instead of waiting.
+    final key = paths.index.path;
+    final previous = _queues[key] ?? Future<void>.value();
+    final done = Completer<void>();
+    _queues[key] = previous.then((_) => done.future);
+    await previous;
+    try {
+      final file = File('${paths.root.path}/index.lock');
+      final handle = await file.open(mode: FileMode.append);
+      try {
+        await handle.lock(FileLock.exclusive);
+        return await body();
+      } finally {
+        try {
+          await handle.unlock();
+        } on Object {
+          // Closing releases the lock anyway.
+        }
+        await handle.close();
+      }
+    } finally {
+      if (!done.isCompleted) done.complete();
+    }
+  }
+
+  static final Map<String, Future<void>> _queues = {};
 
   Future<List<InstalledTafsir>> list() async {
     await paths.ensure();
@@ -74,7 +109,8 @@ final class TafsirInstalledStore {
     return null;
   }
 
-  Future<void> write(List<InstalledTafsir> installed) async {
+  /// Writes the index atomically. Callers must hold the lock (put/remove).
+  Future<void> _write(List<InstalledTafsir> installed) async {
     await paths.ensure();
     final payload = {
       'schema': 1,
@@ -82,41 +118,98 @@ final class TafsirInstalledStore {
     };
     final staging = File('${paths.index.path}.tmp');
     await staging.writeAsString(jsonEncode(payload), flush: true);
+    await beforeCommit?.call();
     await staging.rename(paths.index.path);
   }
 
-  Future<void> put(InstalledTafsir entry) async {
-    final installed = [...await list()];
-    installed.removeWhere((item) => item.id == entry.id);
-    installed.add(entry);
-    await write(installed);
+  /// Commits [entry] as the installed copy of its book and removes the older
+  /// directories only after the index is safely written. If the write fails,
+  /// the previous index and directories are untouched.
+  Future<void> put(InstalledTafsir entry, {bool prune = true}) async {
+    await _locked(() async {
+      final installed = [...await list()];
+      installed.removeWhere((item) => item.id == entry.id);
+      installed.add(entry);
+      await _write(installed);
+      if (prune) {
+        await _pruneDirectories(entry.id, _baseName(entry.path));
+      }
+    });
   }
 
   /// Removes a version and its files. User bookmarks and reading position are
   /// kept elsewhere and are never touched here.
   Future<void> remove(String id) async {
-    final installed = [...await list()];
-    installed.removeWhere((item) => item.id == id);
-    await write(installed);
+    await _locked(() async {
+      final installed = [...await list()];
+      installed.removeWhere((item) => item.id == id);
+      await _write(installed);
+    });
     final folder = Directory('${paths.installed.path}/$id');
     if (await folder.exists()) await folder.delete(recursive: true);
     final downloads = paths.downloads;
     if (await downloads.exists()) {
       await for (final file in downloads.list()) {
-        if (file is File && file.path.contains('/$id-')) {
+        if (file is File &&
+            file.uri.pathSegments.isNotEmpty &&
+            file.uri.pathSegments.last.startsWith('$id-')) {
           await file.delete();
         }
       }
     }
   }
 
-  /// Deletes installed versions of [id] other than [keep].
-  Future<void> prune(String id, String keep) async {
+  /// Drops unreferenced directories and index rows whose database vanished
+  /// (for example after the process was killed during an install). Safe to run
+  /// at start-up; in-progress staging folders (dot-prefixed) are left alone.
+  Future<void> recover() async {
+    await _locked(() async {
+      final entries = [...await list()];
+      // Drop index rows whose files no longer exist.
+      await _write(entries);
+      final keep = {
+        for (final entry in entries) entry.id: _baseName(entry.path),
+      };
+      for (final entry in entries) {
+        await _pruneDirectories(entry.id, keep[entry.id]!);
+      }
+      // Books no longer installed: remove their known directories but keep
+      // hidden staging folders.
+      final root = Directory(paths.installed.path);
+      if (await root.exists()) {
+        await for (final item in root.list()) {
+          if (item is! Directory) continue;
+          final id = _baseName(item.path);
+          if (!keep.containsKey(id)) {
+            await _deleteChildren(item.path, keep: const {});
+          }
+        }
+      }
+    });
+  }
+
+  static String _baseName(String path) =>
+      path.split(RegExp(r'[\\/]')).where((part) => part.isNotEmpty).last;
+
+  Future<void> _pruneDirectories(String id, String keep) async {
     final folder = Directory('${paths.installed.path}/$id');
     if (!await folder.exists()) return;
-    await for (final item in folder.list()) {
-      if (item is Directory && item.path.split(RegExp(r'[\\/]')).last != keep) {
+    await _deleteChildren(folder.path, keep: {keep});
+  }
+
+  Future<void> _deleteChildren(
+    String folder, {
+    required Set<String> keep,
+  }) async {
+    await for (final item in Directory(folder).list()) {
+      if (item is! Directory) continue;
+      final name = _baseName(item.path);
+      if (name.startsWith('.')) continue; // an install in progress
+      if (keep.contains(name)) continue;
+      try {
         await item.delete(recursive: true);
+      } on FileSystemException {
+        // A locked folder is retried on the next install or recover().
       }
     }
   }

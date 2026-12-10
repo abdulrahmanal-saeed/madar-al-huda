@@ -552,7 +552,135 @@ void main() {
       for (final entity in await folder.list().toList())
         entity.uri.pathSegments.lastWhere((segment) => segment.isNotEmpty),
     ];
-    expect(names, ['1.1.0']);
+    expect(names, hasLength(1));
+    expect(names.single, startsWith('1.1.0-'));
+  });
+
+  test(
+    'a failed index commit keeps the old copy and removes the new one',
+    () async {
+      var failCommit = false;
+      final store = TafsirInstalledStore(
+        paths,
+        beforeCommit: () async {
+          if (failCommit) throw StateError('injected index failure');
+        },
+      );
+      final downloader = TafsirDownloader(
+        client: client,
+        paths: paths,
+        space: const _FixedSpace(1024 * 1024 * 1024),
+        installedStore: store,
+      );
+      await downloader.install(bookFor(url, compressed, raw));
+      final first = (await store.list()).single;
+
+      final secondRaw = await buildDatabase(root, suffix: 'second');
+      final secondBytes = await File(secondRaw).readAsBytes();
+      final secondCompressed = Uint8List.fromList(gzip.encode(secondBytes));
+      final secondServer = _Server(secondCompressed);
+      final secondUrl = await secondServer.start();
+      addTearDown(secondServer.stop);
+      failCommit = true;
+      await expectLater(
+        downloader.install(bookFor(secondUrl, secondCompressed, secondBytes)),
+        throwsA(isA<StateError>()),
+      );
+      failCommit = false;
+
+      // The index still points at the first copy, which is still readable.
+      final afterFailure = (await store.list()).single;
+      expect(afterFailure.sha256, first.sha256);
+      expect(await File(first.databasePath).exists(), isTrue);
+      final engine = LocalTafsirEngine(paths);
+      expect(
+        (await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)))!.text,
+        contains('آية 1'),
+      );
+      await engine.close();
+      // The half-installed new folder was discarded.
+      final names = [
+        for (final entity in await Directory(
+          '${paths.installed.path}/ar-ibn-kathir',
+        ).list().toList())
+          entity.uri.pathSegments.lastWhere((segment) => segment.isNotEmpty),
+      ];
+      expect(names, hasLength(1));
+      expect(names.single, contains(first.sha256.substring(0, 12)));
+
+      // The retry commits the new copy and prunes the old folder.
+      await downloader.install(
+        bookFor(secondUrl, secondCompressed, secondBytes),
+      );
+      final updated = (await store.list()).single;
+      expect(updated.sha256, isNot(first.sha256));
+      expect(await File(updated.databasePath).exists(), isTrue);
+      expect(await File(first.databasePath).exists(), isFalse);
+    },
+  );
+
+  test('recover removes orphans and dead index rows after a restart', () async {
+    final downloader = TafsirDownloader(
+      client: client,
+      paths: paths,
+      space: const _FixedSpace(1024 * 1024 * 1024),
+    );
+    await downloader.install(bookFor(url, compressed, raw));
+    final store = TafsirInstalledStore(paths);
+    final installed = (await store.list()).single;
+
+    // A directory left by an install killed before the index commit.
+    final orphan = Directory(
+      '${paths.installed.path}/ar-ibn-kathir/9.9.9-deadbeefde01-none',
+    );
+    await orphan.create(recursive: true);
+    await File('${orphan.path}/tafsir.db').writeAsString('partial');
+
+    // An index row whose database disappeared.
+    await store.put(
+      InstalledTafsir(
+        id: 'ghost-book',
+        version: '1.0.0',
+        bytes: 1,
+        installedAt: DateTime(2026),
+        path: '${paths.installed.path}/ghost-book/1.0.0-x-none',
+        databasePath: '${paths.installed.path}/ghost-book/missing.db',
+        textEntries: 0,
+      ),
+      prune: false,
+    );
+
+    await store.recover();
+    expect(await orphan.exists(), isFalse);
+    final entries = await store.list();
+    expect(entries.map((entry) => entry.id), ['ar-ibn-kathir']);
+    expect(entries.single.databasePath, installed.databasePath);
+    final index = jsonDecode(await paths.index.readAsString()) as Map;
+    final ids = [
+      for (final item in index['installed'] as List) (item as Map)['id'],
+    ];
+    expect(ids, ['ar-ibn-kathir']);
+  });
+
+  test('concurrent index updates keep both books', () async {
+    final store = TafsirInstalledStore(paths);
+    final a = File('${root.path}/a.db')..writeAsStringSync('a');
+    final b = File('${root.path}/b.db')..writeAsStringSync('b');
+    InstalledTafsir entry(String id, File db) => InstalledTafsir(
+      id: id,
+      version: '1.0.0',
+      bytes: 1,
+      installedAt: DateTime(2026),
+      path: db.parent.path,
+      databasePath: db.path,
+      textEntries: 0,
+    );
+    await Future.wait([
+      store.put(entry('book-a', a), prune: false),
+      store.put(entry('book-b', b), prune: false),
+    ]);
+    final ids = (await store.list()).map((entry) => entry.id).toSet();
+    expect(ids, {'book-a', 'book-b'});
   });
 
   test('a corrupt gzip is refused after the hash check passes', () async {

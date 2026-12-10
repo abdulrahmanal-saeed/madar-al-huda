@@ -107,8 +107,9 @@ A per-installation lock (`tafsirStorage()/locks/publish.lock`, `flock`) makes
 publish, unpublish and rebuild mutually exclusive: a second publisher gets
 "another publish is running" instead of interleaving the manifest or the
 artifact folder. A publish that fails while writing the manifest restores the
-previous database row, so the record never claims a publication the manifest
-does not serve.
+previous database rows (all of them), the manifest bytes, both metadata copies
+and the private edits snapshot, so the record and the website never serve a
+publication the manifest does not list.
 
 ### Owner edits
 
@@ -139,17 +140,23 @@ Install layout on the device:
 ```
 <app support>/tafsir/
   manifest.json                 last verified manifest (offline list)
-  index.json                    installed versions
+  index.json                    installed versions (the commit point)
+  index.lock                    cross-process index lock
   downloads/<id>-<v>.db.gz.part resumable partial
-  installed/<id>/<v>/tafsir.db
-  installed/<id>/<v>/edits.json (when published)
-  installed/<id>/<v>/meta.json
+  installed/<id>/<v>-<db12>-<overrides12|none>/tafsir.db
+  installed/<id>/<v>-<db12>-<overrides12|none>/edits.json (when published)
+  installed/<id>/<v>-<db12>-<overrides12|none>/meta.json
 ```
 
 `tafsir.db` is only opened after the compressed SHA-256, the decompressed
-size/hash, and `PRAGMA integrity_check` all pass. The update path renames the
-new folder into place and only then deletes the old one; on any failure the
-previous folder is untouched.
+size/hash, and `PRAGMA integrity_check` all pass. Each release installs into its
+own hash-named folder, so an update never overwrites the running copy. The
+folder is renamed into place and `index.json` is written atomically (staging
+file + rename) under a file lock; only after that commit is the old folder
+pruned. If the index write fails, the new folder is deleted and the previous
+index and copy stay readable. At start-up `recover()` rewrites the index without
+rows whose files vanished and deletes unreferenced folders left by a killed
+install, leaving dot-prefixed staging folders to the next install.
 
 The engine re-reads `index.json` on every lookup (a few kilobytes) and keeps an
 open handle only while the installed **release identity** matches: version,

@@ -35,6 +35,13 @@ merging.
 | 4 | Rollback restored only the target row; read used live edits | Snapshot/restore every row of the book, the manifest bytes and metadata; publish snapshots `edits.json`, read/search use it; drafts stay invisible | PHP v1→v2 failure, same-version failure, draft/published edit tests |
 | 5 | Deployment order | Documented order: dashboard → data → feed verification → edge function → app; old service stays until data is verified | `DEPLOYMENT.md` |
 
+## Third review (comment 7580712755)
+
+| # | Finding | Resolution | Evidence |
+|---|---|---|---|
+| 1 | A failed publish restored the rows, manifest and metadata but not the private `edits.json` of the previously published version | The private snapshot is snapshotted and restored with the rest; the published `metadata.json` digest is authoritative, so a mismatched or stale snapshot is ignored | PHP: published edit A → failed publish of B keeps A in read and search; failed removal keeps A; stale snapshot after a published removal is ignored |
+| 2 | The install deleted the previous version before `index.json` was committed | Each release installs into its own hash-named folder; the old folder is pruned only after the index commit; a failed commit deletes the new folder and keeps the old copy; `recover()` cleans up after a killed install; index writes are serialised in process and file-locked | Dart: failed commit keeps the old readable copy and discards the new folder, retry succeeds; `recover()` removes orphans/dead rows; concurrent updates keep both books |
+
 ## 1. Files
 
 ### Created
@@ -102,10 +109,10 @@ on the server. Private JSON imports are gzipped beside them and never public.
 |---|---|
 | `python -m unittest tool.tafsir.test_tafsir` | **18 passed** |
 | `php hosting/tests/tafsir_test.php` | **passed** |
-| Whole CI PHP list (94 commands) | 83 passed; 11 fail only on Windows and fail identically on `origin/main` |
+| Whole CI PHP list (94 commands) | 83–84 passed; the 10–11 Windows-dependent failures also fail on `origin/main` |
 | `flutter analyze --fatal-infos` | **No issues found** |
-| `flutter test` (whole app) | **892 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
-| Tafsir Flutter tests | **58 passed** |
+| `flutter test` (whole app) | **895 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
+| Tafsir Flutter tests | **61 passed** |
 | `deno test` (Quran function) | **4 passed** |
 | Linux CI on `ec59067` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) — run 48500431237 |
 | `flutter build web --release` | **built** |

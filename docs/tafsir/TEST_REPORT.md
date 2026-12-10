@@ -33,6 +33,14 @@ Linux CI for the second-review head (`ec59067`) is green: all five jobs
 succeeded (run
 <https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48500431237>).
 
+A third independent review (comment 7580712755) found two more cases; they are
+fixed and covered:
+
+| Case | Fix | Regression test |
+|---|---|---|
+| Failed publish left the new private `edits.json` in place | The private snapshot is part of the rollback; the published metadata digest is authoritative, and a mismatched or stale snapshot is ignored | PHP: published edit A → failed publish of edit B keeps A in read and search; failed removal keeps A; a stale snapshot after a published removal is ignored |
+| Update deleted the old copy before `index.json` was written | Releases install into their own hash-named folder; the old folder is pruned only after the index commit; a failed commit deletes the new folder and keeps the old copy; `recover()` cleans up after a killed install; index writes are serialised and file-locked | Dart: failed index commit keeps the old readable copy and discards the new folder, retry succeeds; `recover()` removes orphans and dead rows; concurrent index updates keep both books |
+
 ## 1. Python data pipeline
 
 ```
@@ -86,16 +94,17 @@ php hosting/tests/release_required_test.php
   sanitiser, plain text.
 - The other five suites pass unchanged (admin boot, catalog admin, catalog
   security, public web core, release required).
-- **Whole CI PHP list** (the 94 `php`/`node` commands in `mobile-ci.yml`): 84
-  pass, 10 fail. The failing files are the Windows-dependent ones that also
+- **Whole CI PHP list** (the 94 `php`/`node` commands in `mobile-ci.yml`): 83–84
+  pass, 10–11 fail. The failing files are the Windows-dependent ones that also
   fail on a clean `origin/main` worktree with the same PHP (§5):
   `web_app_htaccess_test`, `academy_feed_test`, `academy_media_test`,
   `academy_backup_test` (0600 mode), `academy_drive_test`,
   `academy_drive_import_test`, `hadith_package_test`, `agent_limits_test`,
-  `cloud_migration_test`, `fiqh_stage_test`. (`hadith_review_scale_test`
-  failed in the earlier baseline run and passed this run.) They depend on
-  symlinks, POSIX permissions, `/tmp`-style paths or process isolation that
-  Windows does not provide; CI runs them on Linux.
+  `cloud_migration_test`, `fiqh_stage_test`, plus `hadith_review_scale_test`,
+  which is intermittent here (failed in two runs, passed in one; it also fails
+  on `origin/main`). They depend on symlinks, POSIX permissions, `/tmp`-style
+  paths or process isolation that Windows does not provide; CI runs them on
+  Linux.
 - Not exercised automatically: the multipart upload path itself
   (`$_FILES` → `move_uploaded_file`), because it needs a real HTTP POST; the
   functions it calls are covered, and the path is listed for manual QA.
@@ -114,12 +123,12 @@ flutter build apk --debug
 - `gen-l10n`: generated files updated and committed.
 - `dart format`: no changes.
 - `flutter analyze --fatal-infos`: **No issues found!**
-- `flutter test` (whole suite): **892 passed, 8 failed**; all 8 are
+- `flutter test` (whole suite): **895 passed, 8 failed**; all 8 are
   `academy_user_store_test.dart` failing in its own `tearDown` on Windows
   (`The process cannot access the file … errno = 32`). The same 8 fail on a
   clean `origin/main` checkout with the same toolchain (§5). Every other suite,
-  including the 58 new tafsir tests and the updated unified reader test, passes.
-- New tafsir tests: **58 passed**:
+  including the 61 new tafsir tests and the updated unified reader test, passes.
+- New tafsir tests: **61 passed**:
   - `tafsir_models_test.dart` — manifest parsing, HTTPS-only downloads,
     digest validation, unknown schema, ordering, overrides URL from the
     manifest path (and refusal of a path that escapes the tree), release
@@ -138,8 +147,10 @@ flutter build apk --debug
     cancel, update + prune, same version with new content replaces the local
     copy, a declared overrides file lands at its final path and is read,
     edit-only update, overrides removal, and 500/404/wrong-SHA/invalid-JSON/
-    wrong-base overrides failures keeping the previous copy, corrupt gzip,
-    HTTP manifest refused.
+    wrong-base overrides failures keeping the previous copy, a failed index
+    commit keeping the old readable copy (new folder discarded, retry commits),
+    `recover()` removing an orphan folder and a dead index row, concurrent
+    index updates keeping both books, corrupt gzip, HTTP manifest refused.
   - `tafsir_preference_test.dart` — language default, saved choice, restart,
     no books, clearing.
   - `tafsir_remote_test.dart` — the website engine against the PHP response

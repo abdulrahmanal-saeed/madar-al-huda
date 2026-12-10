@@ -963,6 +963,7 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
     $manifestBefore = tafsirFileSnapshot($manifestPath);
     $publicMetadataBefore = tafsirFileSnapshot("$public/metadata.json");
     $privateMetadataBefore = tafsirFileSnapshot("$installed/metadata.json");
+    $privateEditsBefore = tafsirFileSnapshot("$installed/edits.json");
     try {
         $built = tafsirBuildArtifacts($db, $row, $book, $staging);
         tafsirMakeDirectory($public);
@@ -1017,6 +1018,9 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
             tafsirRestoreFile($manifestPath, $manifestBefore);
             tafsirRestoreFile("$public/metadata.json", $publicMetadataBefore);
             tafsirRestoreFile("$installed/metadata.json", $privateMetadataBefore);
+            // The private edits snapshot is what the website reads; a failed
+            // publish must not leave the new (unpublished) edits there.
+            tafsirRestoreFile("$installed/edits.json", $privateEditsBefore);
             throw $failure;
         }
         tafsirEvent($db, $user, 'tafsir_publish', $bookId, $version,
@@ -1253,49 +1257,54 @@ function tafsirArtifactPath(PDO $db, string $bookId, ?string $root = null): ?str
 }
 
 /**
- * The owner edits that belong to the *published* version: the private snapshot
- * written at publish time. Draft edits in `tafsir_edits` never appear here, so
- * neither the website nor the app can show an unpublished edit.
+ * The owner edits that belong to the *published* version. The published
+ * `metadata.json` is the source of truth: it names the overrides file and its
+ * digest. A private snapshot is used only when it matches that digest;
+ * otherwise the exact public file is used after the same check. Draft edits in
+ * `tafsir_edits` never appear here, so neither the website nor the app can
+ * show an unpublished edit.
  */
 function tafsirPublishedEdits(array $version, ?string $root = null): array
 {
     $folder = tafsirStorage($root) . '/builds/' . $version['book_id'] . '/'
         . $version['version'];
-    $path = $folder . '/edits.json';
-    if (!is_file($path)) {
-        // The private snapshot is authoritative; if it is missing, fall back to
-        // the exact public file recorded in the published metadata, after
-        // checking its digest, so the site and the app never disagree.
-        $path = null;
-        $metadataPath = $folder . '/metadata.json';
-        if (is_file($metadataPath)) {
-            $metadata = json_decode((string) file_get_contents($metadataPath), true);
-            $relative = is_array($metadata) ? ($metadata['overrides']['path'] ?? null) : null;
-            $sha = is_array($metadata) ? ($metadata['overrides']['sha256'] ?? null) : null;
-            if (is_string($relative) && is_string($sha) && !str_contains($relative, '..')
-                && !str_starts_with($relative, '/')) {
-                $candidate = tafsirPublicRoot() . '/' . $relative;
-                if (is_file($candidate) && hash_file('sha256', $candidate) === $sha) {
-                    $path = $candidate;
-                }
-            }
-        }
-        if ($path === null) {
-            return [];
-        }
-    }
-    $decoded = json_decode((string) file_get_contents($path), true);
-    if (!is_array($decoded) || !is_array($decoded['edits'] ?? null)) {
+    $metadataPath = $folder . '/metadata.json';
+    if (!is_file($metadataPath)) {
         return [];
     }
-    $map = [];
-    foreach ($decoded['edits'] as $edit) {
-        if (is_array($edit) && is_string($edit['ayah_key'] ?? null)
-            && is_string($edit['text'] ?? null)) {
-            $map[$edit['ayah_key']] = $edit['text'];
-        }
+    $metadata = json_decode((string) file_get_contents($metadataPath), true);
+    $sha = is_array($metadata) ? ($metadata['overrides']['sha256'] ?? null) : null;
+    if (!is_string($sha) || $sha === '') {
+        // The published release explicitly has no overrides; ignore any stale
+        // private file left by an interrupted publish.
+        return [];
     }
-    return $map;
+    $paths = [$folder . '/edits.json'];
+    $relative = is_array($metadata) ? ($metadata['overrides']['path'] ?? null) : null;
+    if (is_string($relative) && !str_contains($relative, '..')
+        && !str_starts_with($relative, '/')) {
+        $paths[] = tafsirPublicRoot() . '/' . $relative;
+    }
+    foreach ($paths as $path) {
+        if (!is_file($path) || hash_file('sha256', $path) !== $sha) {
+            continue;
+        }
+        $decoded = json_decode((string) file_get_contents($path), true);
+        if (!is_array($decoded) || !is_array($decoded['edits'] ?? null)) {
+            continue;
+        }
+        $map = [];
+        foreach ($decoded['edits'] as $edit) {
+            if (is_array($edit) && is_string($edit['ayah_key'] ?? null)
+                && is_string($edit['text'] ?? null)) {
+                $map[$edit['ayah_key']] = $edit['text'];
+            }
+        }
+        return $map;
+    }
+    // A missing or mismatched snapshot means the published metadata cannot be
+    // honoured; serve the immutable base text rather than unverified edits.
+    return [];
 }
 
 // --------------------------------------------------------------- read (web)
