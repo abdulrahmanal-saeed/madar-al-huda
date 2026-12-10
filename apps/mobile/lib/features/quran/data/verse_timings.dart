@@ -140,7 +140,8 @@ class VerseTimingApi {
       final duration = chapter['duration_ms'] as int;
       final starts = <int, int>{};
       var previous = -1;
-      for (final row in (timings['ayahs'] as List).cast<List>()) {
+      for (final row
+          in (timings['ayahs'] as List<dynamic>).cast<List<dynamic>>()) {
         final ayah = row[0] as int;
         if (ayah <= 0) continue; // The publisher labels invocation separately.
         final start = row[1] as int;
