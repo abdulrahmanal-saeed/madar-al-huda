@@ -42,7 +42,7 @@ blocked. The private corpus and editorial records are excluded from Git.
 | Milestone | Exit evidence | Status |
 | --- | --- | --- |
 | 1. Architecture and existing components | Main/PR audit, design references, private scope and dependency map | Review |
-| 2. Data model and Quran coverage | Actual Mushaf metadata parity, immutable canonical keys, validated actual index | In progress |
+| 2. Data model and Quran coverage | Actual Mushaf metadata parity, immutable canonical keys, validated actual index | Review |
 | 3. Source extraction and import | Original revisions and checksums, pilot then first juz then remaining units, replay and rollback tests | Pending |
 | 4. Plans and progress | Local plans preserve durable progress across pause and plan changes | Pending |
 | 5. Unit and Quran/Tafsir renderer | Bilingual original sources plus existing reader and tafsir integration | Pending |
@@ -58,3 +58,12 @@ Resolve exact runtime identifiers and editions from their owning systems and
 keep optional unresolved references separate. Scholarly accuracy, English
 consistency, source integrity and rights require review of the original
 material and exact revision. Release eligibility follows those decisions.
+
+## 2. Canonical coverage evidence
+
+The 120 records in the actual private index match the consecutive pairs of
+Tanzil hizb quarters in the application's bundled XML exactly. PHP regression
+tests use the same metadata and exercise invalid numbering, a missing verse,
+a repeated verse, changed boundaries, full Mushaf order, the four plans and
+the first juz. The model builds ranges from the source's numbered ayat. It
+stores neither Mushaf text nor a duplicate verse-count table.

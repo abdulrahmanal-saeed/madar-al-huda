@@ -41,6 +41,12 @@ def main() -> None:
     for source in (ROOT / "hosting/admin").iterdir():
         if (source.suffix in {".php", ".css", ".js"} or source.name == ".htaccess") and source.name not in {"seed.php", "setup-config.php"}:
             shutil.copyfile(source, args.destination / source.name)
+    # Use the reader's unchanged partition metadata in the private admin service.
+    metadata = (ROOT / "apps/mobile/assets/quran/metadata.xml").read_bytes()
+    (args.destination / "tafsir-journey-metadata.php").write_bytes(
+        b"<?php\nreturn <<<'MADAR_MUSHAF_METADATA'\n"
+        + metadata + b"\nMADAR_MUSHAF_METADATA;\n"
+    )
     if args.update:
         return
 
