@@ -53,12 +53,22 @@ application code changes (see `IMPORT_GUIDE.md`).
   manifest, first-party read, search, owner edits, HTML sanitiser.
 - `tafsir-admin.php` — actions: save book, upload, bulk ZIP import, review,
   publish, unpublish, delete, rebuild, edit, revert, export.
+- `tafsir-register-cli.php` — CLI-only registration of a prebuilt release tree
+  (records the version, stores the database privately, builds `read.db`,
+  publishes).
 - `tafsir-admin-view.php` — the «إدارة التفاسير» section.
 - `tafsir-public.php` — the read API used by the website.
 
 Private storage lives in `.madar-admin/tafsir/` (outside the web root). A
 published version is copied into `public_html/tafsir-data/` with an atomic
 rename; the manifest is rewritten from the database, never hand-edited.
+
+A release built with `python -m tool.tafsir build` is not published by copying
+files: `php admin/tafsir-register-cli.php --release=<dir>` verifies every
+artifact against the manifest, stores the database in the private area,
+records the version in the dashboard database, creates the private `read.db`
+and publishes the manifest. Without that record the read API returns nothing,
+by design.
 
 ### Versions and states
 
@@ -76,6 +86,29 @@ draft ──review──▶ review ──publish──▶ published ──unpubl
 - Blocking validation problems (integrity, schema, coverage, duplicates,
   unresolved references) stop the publish. Warnings (unsafe HTML, odd language
   attributes) are shown and kept in the record.
+
+### Immutable artifacts
+
+Published files are content-addressed:
+
+```
+tafsir-data/<id>/<version>/tafsir-<sha256[0:12]>.db.gz
+tafsir-data/<id>/<version>/edits-<sha256[0:12]>.json
+```
+
+Publishing never overwrites a file that an existing URL serves. A new edit set
+or a new database produces a new file name; the old file stays byte-identical
+for devices or caches that still request it, and the manifest points at the
+new one. If the same bytes are built again (the PHP gzip is deterministic) the
+existing file is verified and reused. `tafsirInstallImmutable()` refuses to
+replace a name with different bytes.
+
+A per-installation lock (`tafsirStorage()/locks/publish.lock`, `flock`) makes
+publish, unpublish and rebuild mutually exclusive: a second publisher gets
+"another publish is running" instead of interleaving the manifest or the
+artifact folder. A publish that fails while writing the manifest restores the
+previous database row, so the record never claims a publication the manifest
+does not serve.
 
 ### Owner edits
 
@@ -116,6 +149,16 @@ size/hash, and `PRAGMA integrity_check` all pass. The update path renames the
 new folder into place and only then deletes the old one; on any failure the
 previous folder is untouched.
 
+The engine re-reads `index.json` on every lookup (a few kilobytes) and keeps an
+open handle only while the installed version **and** content hash match. An
+update, rollback, removal or reinstall therefore closes the old SQLite handle
+and drops the verse cache before any read, even when the change did not come
+through the app's own download flow. The download notifier also invalidates
+explicitly before replacing or deleting the folder, which avoids a Windows
+file lock during the atomic swap. The installed row stores `sha256`, so a
+publisher that keeps the version string but replaces the dataset still shows
+as an update.
+
 ### Website
 
 The website is the Flutter web build, which cannot read SQLite locally. The
@@ -147,12 +190,26 @@ one-year immutable cache and are served as `application/gzip` without a
 
 ## What was removed
 
-`supabase/functions/quran` no longer proxies tafsir: `QF_TAFSIR_IDS`, the
-`/resources/tafsirs` call and `/tafsirs/<id>/by_ayah/...` are gone, and
-`/quran/v1/tafsir` answers `404 tafsir_local_only`. The catalogue keeps an
-empty `tafsirs` list so builds already in the field still parse the response,
-and `availability.tafsir` is `"local"`. Recitations, chapters and the mushaf
-page are unchanged.
+`supabase/functions/quran` no longer proxies tafsir to a provider: the
+`/resources/tafsirs` call and `/tafsirs/<id>/by_ayah/...` are gone.
+
+## Compatibility adapter for older builds
+
+Builds that shipped before the local engine still ask the Quran function for
+tafsir with the numeric ids 14, 15 and 169. They are kept working without an
+external tafsir provider:
+
+- `catalog` returns those three ids (Arabic/English names and language), so the
+  old sheet lists them.
+- `/quran/v1/tafsir?resource=…` fetches
+  `${MADAR_TAFSIR_ORIGIN}/admin/?feed=tafsir&book=…&ayah=…` from Madar's own
+  published data, converts the stored HTML to the plain text those builds
+  display, and caches it for 60 seconds.
+- `MADAR_TAFSIR_COMPAT=0` disables the adapter: the catalogue lists no tafsir
+  and the route answers `404 tafsir_local_only`. `MADAR_TAFSIR_ORIGIN`
+  overrides the origin (HTTPS only).
+
+The new app ignores the numeric list and reads the manifest.
 
 ## Not done / open
 

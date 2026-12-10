@@ -92,9 +92,16 @@ void main() {
 
   Future<InstalledTafsir> installFixture({
     String version = '1.0.0',
+    String marker = 'one',
+    String? sha,
+    bool removePrevious = false,
     Map<String, Object?>? overrides,
   }) async {
-    final source = await buildDatabase(root, suffix: version);
+    if (removePrevious) {
+      final previous = Directory('${paths.installed.path}/ar-ibn-kathir');
+      if (await previous.exists()) await previous.delete(recursive: true);
+    }
+    final source = await buildDatabase(root, suffix: marker);
     final folder = Directory('${paths.installed.path}/ar-ibn-kathir/$version');
     await folder.create(recursive: true);
     final db = '${folder.path}/tafsir.db';
@@ -107,6 +114,7 @@ void main() {
     final entry = InstalledTafsir(
       id: 'ar-ibn-kathir',
       version: version,
+      sha256: sha ?? 'a' * 64,
       bytes: 4096,
       installedAt: DateTime.now(),
       path: folder.path,
@@ -210,14 +218,70 @@ void main() {
     },
   );
 
-  test('a new installed version replaces the cached one', () async {
-    await installFixture();
+  test(
+    'a new installed version is visible immediately, not the cache',
+    () async {
+      await installFixture(marker: 'one', sha: '1' * 64);
+      final engine = LocalTafsirEngine(paths);
+      final first = await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1));
+      expect(first!.text, contains('one'));
+
+      await installFixture(version: '1.1.0', marker: 'two', sha: '2' * 64);
+      final second = await engine.entry(
+        'ar-ibn-kathir',
+        const TafsirAyah(1, 1),
+      );
+      expect(second!.text, contains('two'));
+      expect(second.text, isNot(contains('one')));
+      await engine.close();
+    },
+  );
+
+  test('a rollback to the previous dataset is visible immediately', () async {
+    await installFixture(marker: 'one', sha: '1' * 64);
+    await installFixture(version: '1.1.0', marker: 'two', sha: '2' * 64);
     final engine = LocalTafsirEngine(paths);
-    final first = await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 3));
-    expect(first!.text, isNot(contains('الطبري')));
-    await installFixture(version: '1.1.0');
-    final second = await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 3));
-    expect(second!.text, isNot(contains('الطبري')));
+    expect(
+      (await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)))!.text,
+      contains('two'),
+    );
+    // The publisher rolls back: the older version becomes current again.
+    await installFixture(marker: 'one', sha: '1' * 64);
+    expect(
+      (await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)))!.text,
+      contains('one'),
+    );
+    await engine.close();
+  });
+
+  test('deleting the book closes the handle and empties the cache', () async {
+    await installFixture(marker: 'one', sha: '1' * 64);
+    final engine = LocalTafsirEngine(paths);
+    expect(
+      await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)),
+      isNotNull,
+    );
+    // The provider invalidates before the files are removed.
+    await engine.invalidate('ar-ibn-kathir');
+    await TafsirInstalledStore(paths).remove('ar-ibn-kathir');
+    expect(await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)), isNull);
+    // A reinstall is read fresh, not from the old cache.
+    await installFixture(marker: 'three', sha: '3' * 64);
+    final again = await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1));
+    expect(again!.text, contains('three'));
+    await engine.close();
+  });
+
+  test('invalidate drops every book when no id is given', () async {
+    await installFixture(marker: 'one', sha: '1' * 64);
+    final engine = LocalTafsirEngine(paths);
+    await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1));
+    await engine.invalidate();
+    await installFixture(marker: 'four', sha: '4' * 64);
+    expect(
+      (await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)))!.text,
+      contains('four'),
+    );
     await engine.close();
   });
 

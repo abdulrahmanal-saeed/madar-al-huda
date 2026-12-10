@@ -13,8 +13,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 late DatabaseFactory factory;
 
-Future<String> buildDatabase(Directory folder) async {
-  final path = '${folder.path}/source.db';
+Future<String> buildDatabase(Directory folder, {String suffix = ''}) async {
+  final path = '${folder.path}/source$suffix.db';
   final db = await factory.openDatabase(
     path,
     options: OpenDatabaseOptions(
@@ -31,7 +31,7 @@ Future<String> buildDatabase(Directory folder) async {
             'from_ayah': '1:$ayah',
             'to_ayah': '1:$ayah',
             'ayah_keys': '1:$ayah',
-            'text': '<p>آية $ayah</p>',
+            'text': '<p>آية $ayah $suffix</p>',
           });
         }
       },
@@ -171,6 +171,7 @@ void main() {
     expect(installed.version, '1.0.0');
     expect(await File(installed.databasePath).length(), raw.length);
     expect(await TafsirInstalledStore(paths).list(), hasLength(1));
+    expect(installed.sha256, book.sha256);
     expect(progress, isNotEmpty);
     expect(progress.last, compressed.length);
     // The partial download is cleaned up.
@@ -287,6 +288,33 @@ void main() {
       throwsA(isA<http.RequestAbortedException>()),
     );
     expect(await TafsirInstalledStore(paths).list(), isEmpty);
+  });
+
+  test('a new artifact for the same version replaces the local copy', () async {
+    final downloader = TafsirDownloader(
+      client: client,
+      paths: paths,
+      space: const _FixedSpace(1024 * 1024 * 1024),
+    );
+    await downloader.install(bookFor(url, compressed, raw));
+    final first = (await TafsirInstalledStore(paths).list()).single;
+
+    // The publisher replaced the dataset but kept the version string: the
+    // content hash differs, so this is a new artifact.
+    final secondRaw = await buildDatabase(root, suffix: 'second');
+    final secondBytes = await File(secondRaw).readAsBytes();
+    final secondCompressed = Uint8List.fromList(gzip.encode(secondBytes));
+    final secondServer = _Server(secondCompressed);
+    final secondUrl = await secondServer.start();
+    addTearDown(secondServer.stop);
+    final secondBook = bookFor(secondUrl, secondCompressed, secondBytes);
+    expect(secondBook.sha256, isNot(first.sha256));
+    await downloader.install(secondBook);
+    final second = (await TafsirInstalledStore(paths).list()).single;
+    expect(second.sha256, secondBook.sha256);
+    expect(second.version, '1.0.0');
+    final installedBytes = await File(second.databasePath).readAsBytes();
+    expect(installedBytes.length, secondBytes.length);
   });
 
   test('an update replaces the version and prunes the old folder', () async {

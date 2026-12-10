@@ -22,34 +22,62 @@ abstract interface class TafsirEngine {
   Future<TafsirSearchPage> search(String bookId, String term, {int limit = 30});
 }
 
-/// Reads installed books. One open database per book, kept for the session.
+/// Reads installed books. One open database per book, kept for the session
+/// only while the installed version (and its content hash) is unchanged.
 final class LocalTafsirEngine implements TafsirEngine {
-  LocalTafsirEngine(this.paths);
+  LocalTafsirEngine(this.paths, {TafsirInstalledStore? store})
+    : _store = store ?? TafsirInstalledStore(paths);
 
   final TafsirPaths paths;
-  final Map<String, TafsirDatabase> _open = {};
-  final Map<String, InstalledTafsir> _versions = {};
+  final TafsirInstalledStore _store;
+  final Map<String, _OpenBook> _open = {};
+  final Map<String, InstalledTafsir?> _installed = {};
   final Map<String, TafsirEntry?> _cache = {};
   static const _cacheLimit = 120;
 
+  /// Reads the installed row for [bookId], then reuses the open database only
+  /// when the version and hash still match. The index is read on every lookup
+  /// (it is a few kilobytes), so an update, rollback, removal or reinstall is
+  /// noticed immediately even if it happened outside this engine.
   Future<TafsirDatabase?> _database(String bookId) async {
-    final installed = await TafsirInstalledStore(paths).find(bookId);
-    if (installed == null) return null;
-    final known = _versions[bookId];
-    if (known != null && known.version != installed.version) {
-      await _open.remove(bookId)?.close();
-      _cache.removeWhere((key, _) => key.startsWith('$bookId|'));
+    final installed = await _store.find(bookId);
+    _installed[bookId] = installed;
+    if (installed == null) {
+      await _close(bookId);
+      return null;
     }
-    _versions[bookId] = installed;
-    return _open[bookId] ??= await TafsirDatabase.open(installed);
+    final open = _open[bookId];
+    if (open != null &&
+        open.version == installed.version &&
+        open.sha256 == installed.sha256 &&
+        open.databasePath == installed.databasePath) {
+      return open.database;
+    }
+    await _close(bookId);
+    final database = await TafsirDatabase.open(installed);
+    _open[bookId] = _OpenBook(
+      database: database,
+      version: installed.version,
+      sha256: installed.sha256,
+      databasePath: installed.databasePath,
+    );
+    return database;
+  }
+
+  Future<void> _close(String bookId) async {
+    final open = _open.remove(bookId);
+    _cache.removeWhere((key, _) => key.startsWith('$bookId|'));
+    if (open != null) await open.database.close();
   }
 
   @override
   Future<TafsirEntry?> entry(String bookId, TafsirAyah ayah) async {
-    final key = '$bookId|${ayah.key}';
-    if (_cache.containsKey(key)) return _cache[key];
     final database = await _database(bookId);
     if (database == null) return null;
+    final installed = _installed[bookId];
+    final key =
+        '$bookId|${installed?.version}|${installed?.sha256}|${ayah.key}';
+    if (_cache.containsKey(key)) return _cache[key];
     final entry = await database.entry(bookId, ayah);
     if (_cache.length >= _cacheLimit) {
       _cache.remove(_cache.keys.first);
@@ -78,14 +106,44 @@ final class LocalTafsirEngine implements TafsirEngine {
 
   /// Whether [bookId] is readable without a connection.
   Future<bool> isInstalled(String bookId) async =>
-      await TafsirInstalledStore(paths).find(bookId) != null;
+      await _store.find(bookId) != null;
+
+  /// Drops every cached row and open handle. Called after an install, update,
+  /// removal or rollback, or when the provider is recreated.
+  Future<void> invalidate([String? bookId]) async {
+    final ids = bookId == null ? _open.keys.toList() : [bookId];
+    for (final id in ids) {
+      await _close(id);
+    }
+    if (bookId == null) {
+      _installed.clear();
+    } else {
+      _installed.remove(bookId);
+    }
+  }
 
   Future<void> close() async {
-    for (final database in _open.values) {
-      await database.close();
+    for (final book in _open.values) {
+      await book.database.close();
     }
     _open.clear();
+    _cache.clear();
+    _installed.clear();
   }
+}
+
+final class _OpenBook {
+  const _OpenBook({
+    required this.database,
+    required this.version,
+    required this.sha256,
+    required this.databasePath,
+  });
+
+  final TafsirDatabase database;
+  final String version;
+  final String sha256;
+  final String databasePath;
 }
 
 /// Reads the published data from the Madar site when nothing is installed.

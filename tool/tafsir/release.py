@@ -4,7 +4,7 @@ The output mirrors what the Hostinger deployment expects and what the app
 downloads::
 
     public_html/tafsir-data/manifest.json
-    public_html/tafsir-data/<id>/<version>/tafsir.db.gz
+    public_html/tafsir-data/<id>/<version>/tafsir-<sha12>.db.gz
     public_html/tafsir-data/<id>/<version>/metadata.json
     private-import/<id>-<version>.json.gz      (never in the web root)
     private-import/index.json
@@ -50,6 +50,9 @@ HTACCESS = """# Managed by the Madar tafsir publisher. Artifacts are gzip files 
     <FilesMatch "manifest\\.json$">
         Header set Cache-Control "public, max-age=60"
         Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+    <FilesMatch "edits-[0-9a-f]+\\.json$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>
 </IfModule>
 Options -Indexes
@@ -197,6 +200,10 @@ def build_release(
                     f"{dataset.id}: the copied database does not match the source"
                 )
             _roundtrip_check(target / "tafsir.db.gz", artifact)
+            # The published file is content-addressed, so republishing a version
+            # can never change the bytes an existing URL serves.
+            artifact_name = f"tafsir-{artifact['sha256'][:12]}.db.gz"
+            (target / "tafsir.db.gz").replace(target / artifact_name)
 
             info = _integrity(staged_db)
             if info["integrity_check"] != "ok":
@@ -219,7 +226,7 @@ def build_release(
                         "reference_entries": info["reference_rows"],
                     },
                     "artifact": {
-                        "path": f"{dataset.id}/{version}/tafsir.db.gz",
+                        "path": f"{dataset.id}/{version}/{artifact_name}",
                         "compression": COMPRESSION,
                         **artifact,
                     },
@@ -255,11 +262,11 @@ def build_release(
                     "direction": dataset.direction,
                     "version": version,
                     "metadata_path": f"{dataset.id}/{version}/metadata.json",
-                    "download_url": f"{base_url}/{dataset.id}/{version}/tafsir.db.gz",
+                    "download_url": f"{base_url}/{dataset.id}/{version}/{artifact_name}",
                     "artifact": {
-                        "path": f"{dataset.id}/{version}/tafsir.db.gz",
+                        "path": f"{dataset.id}/{version}/{artifact_name}",
                         "compression": COMPRESSION,
-                        "download_url": f"{base_url}/{dataset.id}/{version}/tafsir.db.gz",
+                        "download_url": f"{base_url}/{dataset.id}/{version}/{artifact_name}",
                         **artifact,
                     },
                     "coverage": metadata["coverage"],
@@ -329,6 +336,9 @@ def verify_release(release: Path, *, deep: bool = True) -> list[str]:
                 problems.append(f"{name}: size {path.stat().st_size} != {artifact.get('bytes')}")
             if _sha256_file(path) != artifact.get("sha256"):
                 problems.append(f"{name}: compressed SHA-256 mismatch")
+            expected_name = f"tafsir-{str(artifact.get('sha256'))[:12]}.db.gz"
+            if Path(str(artifact.get("path", ""))).name != expected_name:
+                problems.append(f"{name}: artifact name is not content-addressed")
             if manifest.get("dataset_version") != book.get("version"):
                 problems.append(f"{name}: book version differs from the dataset version")
             if artifact.get("download_url") != book.get("download_url"):

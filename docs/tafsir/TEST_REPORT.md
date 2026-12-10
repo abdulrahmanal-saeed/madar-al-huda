@@ -8,6 +8,16 @@ Environment: Windows 11, PHP 8.2.12, Python 3.14.0, Flutter 3.50.0 / Dart 3.14.0
 Every command below was run in this working tree. Nothing is claimed that was
 not executed.
 
+## 0. Review round for PR #269
+
+The review blockers were fixed and covered by regression tests (details in
+§1–§4 and `FINAL_REPORT.md`). Linux CI for the previous head (`527525a`) was
+green: all five jobs succeeded — **Secrets & policy**, **Quran Edge Function**,
+**Format, analyze & test**, **Android debug build**, **verify** (run
+<https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48483261809>).
+The run for the review-fix commit is recorded at the end of this section once
+it completes.
+
 ## 1. Python data pipeline
 
 ```
@@ -24,12 +34,12 @@ Results:
 - `validate`: 3/3 pass; one warning (`en-ibn-kathir` language attributes).
 - `build`: 3 books, `verify` reports manifest, sizes, SHA-256, gzip roundtrip
   and SQLite integrity all match.
-- Tests: **16 passed** (`Ran 16 tests in 87.690s`, `OK`).
-  Covers: complete pair, missing ayah, unresolved reference, cycle, duplicate
-  JSON key, invalid UTF-8, `<script>`, event handlers, JSON/SQLite text
-  mismatch, deterministic gzip, build+verify, tampered artifact, missing
-  manifest target, registry shape, and refusing to wipe an unrelated output
-  folder.
+- Tests: **18 passed**. Covers: complete pair, missing ayah, unresolved
+  reference, cycle, duplicate JSON key, invalid UTF-8, `<script>`, event
+  handlers, JSON/SQLite text mismatch, deterministic gzip, content-addressed
+  reproduction, build+verify, tampered artifact, missing manifest target,
+  registry shape, refusing to wipe an unrelated output folder, and the
+  manifest fields the app and site parse.
 
 ## 2. PHP backend
 
@@ -46,12 +56,16 @@ php hosting/tests/release_required_test.php
 - `tafsir_test.php`: **OK**. Covers inspection (complete/missing/duplicate/
   unsafe), catalog validation, import + idempotent re-import + version clash,
   bulk ZIP import (plain and gzipped, unknown book reported), draft→review→
-  publish, artifact bytes = untouched source, manifest identity
-  and hashes, every manifest path exists, metadata published, `.htaccess`
-  rules, no private file in the public tree, read API + shared passage + last
-  ayah, search, owner edit + revert + overrides file, rollback, rebuild,
-  unpublish, republish, disabled book, deletes, role matrix, HTML sanitiser,
-  plain text.
+  publish, content-addressed artifact names, republishing never rewriting an
+  existing artifact, new edit sets producing new immutable overrides files,
+  concurrent publish refused by the lock, a failed manifest write restoring the
+  previous version state, registering a prebuilt release tree (database row +
+  private `read.db` + readable API) and refusing a tampered one, manifest
+  identity and hashes, every manifest path exists, metadata published,
+  `.htaccess` rules, no private file in the public tree, read API contract for
+  the app (all keys), shared passage, search, owner edit + revert, rollback,
+  rebuild, unpublish, republish, disabled book, deletes, role matrix, HTML
+  sanitiser, plain text.
 - The other five suites pass unchanged (admin boot, catalog admin, catalog
   security, public web core, release required).
 - **Whole CI PHP list** (the 94 `php`/`node` commands in `mobile-ci.yml`): 83
@@ -81,25 +95,31 @@ flutter build apk --debug
 - `gen-l10n`: generated files updated and committed.
 - `dart format`: no changes.
 - `flutter analyze --fatal-infos`: **No issues found!**
-- `flutter test` (whole suite): **876 passed, 8 failed**; all 8 are
+- `flutter test` (whole suite): **884 passed, 8 failed**; all 8 are
   `academy_user_store_test.dart` failing in its own `tearDown` on Windows
   (`The process cannot access the file … errno = 32`). The same 8 fail on a
   clean `origin/main` checkout with the same toolchain (§5). Every other suite,
-  including the 42 new tafsir tests and the updated unified reader test, passes.
-- New tafsir tests: **42 passed**:
+  including the 50 new tafsir tests and the updated unified reader test, passes.
+- New tafsir tests: **50 passed**:
   - `tafsir_models_test.dart` — manifest parsing, HTTPS-only downloads,
-    digest validation, unknown schema, ordering, overrides URL, verse keys,
+    digest validation, unknown schema, ordering, overrides URL from the
+    manifest path (and refusal of a path that escapes the tree), verse keys,
     versions, entry parsing.
   - `tafsir_text_test.dart` — paragraphs/headings, bold/italic, script and
     event handlers dropped, entities, RTL quotations, `dir`, `<br>`, plain
     text, unbalanced markup, empty input.
   - `tafsir_engine_test.dart` — installed read, shared passage, missing verse,
-    owner overrides, removal, version change, no-source refusal.
+    owner overrides, update visible despite the cache, rollback visible,
+    delete closes the handle and empties the cache, reinstall reads fresh,
+    `invalidate()` for all books, no-source refusal.
   - `tafsir_downloader_test.dart` — install, checksum failure keeps the old
     version, no space, resume with `Range`, interrupted download + retry,
-    cancel, update + prune, corrupt gzip, HTTP manifest refused.
+    cancel, update + prune, same version with new content replaces the local
+    copy and records the new hash, corrupt gzip, HTTP manifest refused.
   - `tafsir_preference_test.dart` — language default, saved choice, restart,
     no books, clearing.
+  - `tafsir_remote_test.dart` — the website engine against the PHP response
+    shape: verse read, 404 → null, 5xx → error, search parsing.
 - `unified_reader_test.dart` (en + ar): long-press opens the sheet, the English
   passage renders LTR, bookmark toggles, closing returns to the same verse
   position.
@@ -117,9 +137,15 @@ npx deno@2.9.6 test --allow-env supabase/functions/quran/handler_test.ts
 npx deno@2.9.6 fmt --check supabase/functions/quran
 ```
 
-- Tests: **2 passed**. `/tafsir` now answers `404 tafsir_local_only`, the
-  catalogue has `tafsirs: []` and `availability.tafsir: "local"`, recitations
-  still work, and no upstream URL contains `tafsir`.
+- Tests: **4 passed**:
+  - stored tafsir HTML becomes inert plain text (script dropped, entities
+    decoded, blocks separated);
+  - older builds receive ids 14/15/169 in the catalogue and a verse forwarded
+    from `${MADAR_TAFSIR_ORIGIN}/admin/?feed=tafsir` as plain text;
+  - unknown and failing resources answer 404, the QF tafsir provider is never
+    contacted (`paths` contains no `/tafsirs/`), one token per used scope;
+  - `MADAR_TAFSIR_COMPAT=0` empties the list and returns
+    `404 tafsir_local_only`.
 - `fmt --check`: only `index.ts` is reported, for CRLF line endings on this
   Windows checkout; the file is unchanged by this branch (`git diff` is empty)
   and the Linux CI checks out LF.

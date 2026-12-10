@@ -201,8 +201,10 @@ try {
     tcheck($published['status'] === 'published', 'the version is published');
     tcheck($published['artifact_sha256'] !== null, 'the artifact hash is recorded');
 
-    $artifact = "$public/test-tafsir/1.0.0/tafsir.db.gz";
+    $artifact = "$public/test-tafsir/1.0.0/" . tafsirArtifactName((string) $published['artifact_sha256']);
     tcheck(is_file($artifact), 'the gzip artifact is in the public folder');
+    tcheck(preg_match('/tafsir-[0-9a-f]{12}\.db\.gz$/', $artifact) === 1,
+        'the artifact name carries the content hash');
     tcheck(hash_file('sha256', $artifact) === $published['artifact_sha256'], 'the hash matches the file');
     $gunzipped = gzdecode((string) file_get_contents($artifact));
     tcheck($gunzipped !== false, 'the artifact decompresses');
@@ -219,7 +221,8 @@ try {
     $entry = $manifest['books'][0];
     tcheck($entry['id'] === 'test-tafsir' && $entry['version'] === '1.0.0', 'manifest entry identity');
     tcheck($entry['artifact']['sha256'] === $published['artifact_sha256'], 'manifest carries the hash');
-    tcheck(str_ends_with($entry['download_url'], '/test-tafsir/1.0.0/tafsir.db.gz'), 'download URL');
+    tcheck(str_ends_with($entry['download_url'], '/test-tafsir/1.0.0/'
+        . tafsirArtifactName((string) $published['artifact_sha256'])), 'download URL');
     tcheck(str_starts_with($entry['download_url'], 'https://'), 'download URL is HTTPS');
     tcheck(is_file($public . '/' . $entry['artifact']['path']), 'every manifest path exists');
     tcheck(is_file("$public/test-tafsir/1.0.0/metadata.json"), 'metadata.json is published');
@@ -238,6 +241,16 @@ try {
     $shared = tafsirRead($db, 'test-tafsir', '1:2');
     tcheck($shared !== null && $shared['group'] === '1:1', 'a shared ayah resolves to its passage head');
     tcheck($shared['ayahs'] === ['1:1', '1:2'], 'the passage lists its ayahs');
+    // The website and the app parse exactly these keys from the feed.
+    foreach (['book', 'ayah', 'group', 'from', 'to', 'ayahs', 'text', 'edited',
+        'version', 'language', 'direction', 'name', 'author', 'source', 'source_url',
+        'licence'] as $key) {
+        tcheck(array_key_exists($key, $verse), 'the read response carries ' . $key);
+    }
+    tcheck(is_array($verse['name']) && array_key_exists('ar', $verse['name'])
+        && array_key_exists('en', $verse['name']), 'the read response names the book in both languages');
+    tcheck(is_array($verse['author']) && array_key_exists('ar', $verse['author']),
+        'the read response names the author');
     tcheck(tafsirRead($db, 'test-tafsir', '2:255') !== null, 'a long-verse index is readable');
     tcheck(tafsirRead($db, 'test-tafsir', '114:6') !== null, 'the last ayah is readable');
     tcheck(tafsirRead($db, 'missing-book', '1:1') === null, 'an unknown book returns nothing');
@@ -270,17 +283,71 @@ try {
     tcheck(count($db->query('SELECT * FROM tafsir_edits')->fetchAll()) === 2,
         'the edit history is kept after revert');
 
-    // Re-publishing writes the overrides file only when an edit is active.
+    // Re-publishing writes the overrides file only when an edit is active, and
+    // never rewrites an existing artifact.
+    $artifactBytes = (string) file_get_contents($artifact);
     tafsirEditSave($db, $owner, 'test-tafsir', '1:1', '<p>نص ثالث</p>', 'ثالث');
     tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
-    $overrides = "$public/test-tafsir/1.0.0/edits.json";
-    tcheck(is_file($overrides), 'an active edit is published as edits.json');
+    tcheck((string) file_get_contents($artifact) === $artifactBytes,
+        'republishing never rewrites the existing artifact bytes');
+    $manifestAfterEdit = json_decode((string) file_get_contents($manifestPath), true, 64, JSON_THROW_ON_ERROR);
+    $overridesRel = (string) ($manifestAfterEdit['books'][0]['overrides']['path'] ?? '');
+    tcheck(preg_match('#/edits-[0-9a-f]{12}\.json$#', $overridesRel) === 1,
+        'the overrides file name carries its content hash');
+    $overrides = $public . '/' . $overridesRel;
+    tcheck(is_file($overrides), 'an active edit is published');
     $payload = json_decode((string) file_get_contents($overrides), true, 64, JSON_THROW_ON_ERROR);
-    tcheck($payload['edits'][0]['ayah_key'] === '1:1', 'edits.json names the ayah');
-    tcheck($payload['base_sha256'] === $published['source_db_sha256'], 'edits.json names its base');
+    tcheck($payload['edits'][0]['ayah_key'] === '1:1', 'the overrides file names the ayah');
+    tcheck($payload['base_sha256'] === $published['source_db_sha256'], 'the overrides file names its base');
+
+    tafsirEditSave($db, $owner, 'test-tafsir', '1:1', '<p>نص رابع</p>', 'رابع');
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
+    $manifestAfterSecondEdit = json_decode((string) file_get_contents($manifestPath), true, 64, JSON_THROW_ON_ERROR);
+    $secondOverridesRel = (string) ($manifestAfterSecondEdit['books'][0]['overrides']['path'] ?? '');
+    tcheck($secondOverridesRel !== $overridesRel,
+        'a new edit set gets a new immutable file instead of rewriting the old one');
+    tcheck(is_file($overrides), 'the earlier overrides file is kept');
+
     tafsirEditRevert($db, $owner, 'test-tafsir', '1:1');
     tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
-    tcheck(!is_file($overrides), 'edits.json is removed when nothing is edited');
+    $manifestAfterRevert = json_decode((string) file_get_contents($manifestPath), true, 64, JSON_THROW_ON_ERROR);
+    tcheck(($manifestAfterRevert['books'][0]['overrides'] ?? null) === null,
+        'no overrides file is referenced when nothing is edited');
+
+    // ------------------------------------------------------- concurrency lock
+    $lock = tafsirLock($root);
+    try {
+        treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public),
+            'قيد التنفيذ');
+    } finally {
+        tafsirUnlock($lock);
+    }
+    tcheck(tafsirVersion($db, 'test-tafsir', '1.0.0')['status'] === 'published',
+        'a refused concurrent publish changes nothing');
+
+    // ------------------------------------------- failed manifest write rollback
+    $badPublic = ttemp('public-bad');
+    if (!is_dir($badPublic)) {
+        mkdir($badPublic, 0777, true);
+    }
+    $second = "$work/rollback.db";
+    tsynthetic($second, 'rollback');
+    tafsirImport($db, $editor, 'test-tafsir', '2.0.0', $second, null, '', $root);
+    tafsirSetState($db, $editor, 'test-tafsir', '2.0.0', 'review');
+    tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'review', 'the new version is in review');
+    // A directory where the manifest file must go makes the final rename fail.
+    mkdir("$badPublic/manifest.json");
+    tcheck(is_dir("$badPublic/manifest.json"), 'the blocking manifest directory exists');
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $badPublic));
+    tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'review',
+        'a failed publish restores the previous version state');
+    // Removing the directory lets the same publish succeed.
+    rmdir("$badPublic/manifest.json");
+    tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $badPublic);
+    tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'published',
+        'the retry publishes normally');
+    // Publish 1.0.0 again on the main public root for the remaining checks.
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
 
     // ------------------------------------------------------------- rollback
     $second = "$work/second.db";
@@ -355,6 +422,97 @@ try {
         'an unknown book is reported, not created');
     tcheck(!tafsirBook($db, 'not-a-book'), 'bulk import never invents a book');
     tcheck(tafsirVersion($db, 'test-tafsir', '1.2.0') !== null, 'the draft exists');
+
+    // ---------------------------------------------------- register a release
+    $registerDb = tdb();
+    $registerPublic = ttemp('public-register');
+    $release = ttemp('release');
+    $releaseDb = "$work/release.db";
+    tsynthetic($releaseDb, 'release');
+    $releaseData = "$release/public_html/tafsir-data";
+    $releaseTarget = "$releaseData/bundle-book/9.0.0";
+    mkdir($releaseTarget, 0777, true);
+    $rawDb = (string) file_get_contents($releaseDb);
+    $compressed = gzencode($rawDb);
+    $artifactSha = hash('sha256', $compressed);
+    $artifactName = 'tafsir-' . substr($artifactSha, 0, 12) . '.db.gz';
+    file_put_contents("$releaseTarget/$artifactName", $compressed);
+    $releaseMeta = [
+        'schema_version' => TAFSIR_SCHEMA,
+        'dataset_version' => '1.0.0',
+        'version' => '9.0.0',
+        'id' => 'bundle-book',
+        'name_ar' => 'تفسير الحزمة',
+        'name_en' => 'Bundle Tafsir',
+        'author_ar' => 'مؤلف',
+        'author_en' => 'Author',
+        'language' => 'ar',
+        'source' => 'QUL',
+        'source_url' => 'https://qul.tarteel.ai/resources/tafsir/22',
+        'licence' => 'test licence',
+        'artifact' => ['path' => "bundle-book/9.0.0/$artifactName", 'sha256' => $artifactSha],
+    ];
+    file_put_contents("$releaseTarget/metadata.json", json_encode($releaseMeta, JSON_UNESCAPED_UNICODE));
+    $releaseManifest = [
+        'schema_version' => TAFSIR_SCHEMA,
+        'dataset_version' => '1.0.0',
+        'books' => [[
+            'id' => 'bundle-book',
+            'name_ar' => 'تفسير الحزمة',
+            'name_en' => 'Bundle Tafsir',
+            'author_ar' => 'مؤلف',
+            'author_en' => 'Author',
+            'language' => 'ar',
+            'direction' => 'rtl',
+            'version' => '9.0.0',
+            'metadata_path' => 'bundle-book/9.0.0/metadata.json',
+            'artifact' => [
+                'path' => "bundle-book/9.0.0/$artifactName",
+                'compression' => 'gzip',
+                'bytes' => strlen($compressed),
+                'sha256' => $artifactSha,
+                'uncompressed_bytes' => strlen($rawDb),
+                'uncompressed_sha256' => hash('sha256', $rawDb),
+            ],
+            'order' => 9,
+        ]],
+    ];
+    file_put_contents("$releaseData/manifest.json", json_encode($releaseManifest, JSON_UNESCAPED_UNICODE));
+
+    $registered = tafsirRegisterRelease($registerDb, $owner, $release, $root, $registerPublic);
+    tcheck(count($registered) === 1 && $registered[0]['error'] === null,
+        'a built release is registered: ' . json_encode($registered, JSON_UNESCAPED_UNICODE));
+    tcheck(tafsirBook($registerDb, 'bundle-book') !== null, 'registration creates the book record');
+    $bundleRow = tafsirVersion($registerDb, 'bundle-book', '9.0.0');
+    tcheck($bundleRow !== null && $bundleRow['status'] === 'published',
+        'registration publishes the version');
+    tcheck(is_file($root . '/builds/bundle-book/9.0.0/read.db'),
+        'registration creates the private read.db');
+    tcheck(tafsirRead($registerDb, 'bundle-book', '1:1') !== null,
+        'the registered book is readable through the site API');
+    $registerManifestPath = "$registerPublic/manifest.json";
+    $manifestRegistered = json_decode((string) file_get_contents($registerManifestPath), true, 64, JSON_THROW_ON_ERROR);
+    $registeredIds = array_column($manifestRegistered['books'], 'id');
+    tcheck($registeredIds === ['bundle-book'],
+        'the registration manifest lists exactly the registered book');
+    $registeredEntry = $manifestRegistered['books'][0];
+    tcheck(is_file($registerPublic . '/' . $registeredEntry['artifact']['path']),
+        'the registered artifact is in the public tree at the manifest path');
+
+    // A tampered artifact is refused before it reaches the database.
+    $tampered = ttemp('release-tampered');
+    $tamperedData = "$tampered/public_html/tafsir-data";
+    mkdir($tamperedData . '/bundle-book/9.1.0', 0777, true);
+    copy("$releaseTarget/$artifactName", "$tamperedData/bundle-book/9.1.0/$artifactName");
+    file_put_contents("$tamperedData/bundle-book/9.1.0/$artifactName", 'broken', FILE_APPEND);
+    $tamperedManifest = $releaseManifest;
+    $tamperedManifest['books'][0]['version'] = '9.1.0';
+    $tamperedManifest['books'][0]['artifact']['path'] = "bundle-book/9.1.0/$artifactName";
+    file_put_contents("$tamperedData/manifest.json", json_encode($tamperedManifest, JSON_UNESCAPED_UNICODE));
+    $tamperedResult = tafsirRegisterRelease($registerDb, $owner, $tampered, $root, $registerPublic);
+    tcheck(($tamperedResult[0]['error'] ?? null) !== null, 'a tampered artifact is refused');
+    tcheck(tafsirVersion($registerDb, 'bundle-book', '9.1.0') === null,
+        'nothing is recorded for a tampered release');
 
     // ------------------------------------------------------------- deletes
     treject(fn () => tafsirAdminDeleteVersion($db, $owner, 'test-tafsir', '1.0.0'), 'قبل حذفه');

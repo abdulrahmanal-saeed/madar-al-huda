@@ -227,15 +227,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(manifest["dataset_version"], "9.9.9")
         book = manifest["books"][0]
         self.assertEqual(book["id"], "test-tafsir")
-        self.assertEqual(
-            book["download_url"],
-            "https://example.test/tafsir-data/test-tafsir/9.9.9/tafsir.db.gz",
-        )
         artifact = book["artifact"]
+        self.assertRegex(
+            book["download_url"],
+            r"^https://example\.test/tafsir-data/test-tafsir/9\.9\.9/tafsir-[0-9a-f]{12}\.db\.gz$",
+        )
+        self.assertIn(artifact["sha256"][:12], book["download_url"])
         self.assertEqual(artifact["uncompressed_sha256"], self.source.db_sha256)
         self.assertGreater(artifact["bytes"], 0)
         data = output / "public_html" / "tafsir-data"
-        self.assertTrue((data / "test-tafsir/9.9.9/tafsir.db.gz").is_file())
+        self.assertTrue((data / artifact["path"]).is_file())
         self.assertTrue((data / "test-tafsir/9.9.9/metadata.json").is_file())
         self.assertTrue((data / ".htaccess").is_file())
         rules = (data / ".htaccess").read_text(encoding="utf-8")
@@ -245,10 +246,36 @@ class ReleaseTests(unittest.TestCase):
         self.assertTrue(private.is_file())
         self.assertEqual(verify_release(output), [])
 
+    def test_build_is_reproducible_and_content_addressed(self) -> None:
+        first = self.root / "release-a"
+        second = self.root / "release-b"
+        one = build_release([self.source], first, version="1.0.0")
+        two = build_release([self.source], second, version="1.0.0")
+        self.assertEqual(one["books"][0]["artifact"]["sha256"], two["books"][0]["artifact"]["sha256"])
+        self.assertEqual(one["books"][0]["artifact"]["path"], two["books"][0]["artifact"]["path"])
+        name = Path(one["books"][0]["artifact"]["path"]).name
+        self.assertRegex(name, r"^tafsir-[0-9a-f]{12}\.db\.gz$")
+
+    def test_manifest_carries_what_the_app_and_site_parse(self) -> None:
+        output = self.root / "release"
+        manifest = build_release([self.source], output, version="1.0.0")
+        book = manifest["books"][0]
+        for key in ("id", "name_ar", "name_en", "author_ar", "author_en",
+                    "language", "direction", "version", "metadata_path",
+                    "download_url", "artifact", "coverage", "order", "enabled"):
+            self.assertIn(key, book)
+        for key in ("path", "compression", "download_url", "bytes", "sha256",
+                    "uncompressed_bytes", "uncompressed_sha256"):
+            self.assertIn(key, book["artifact"])
+        self.assertTrue(book["download_url"].startswith("https://"))
+        self.assertEqual(book["artifact"]["compression"], "gzip")
+        self.assertRegex(book["artifact"]["sha256"], r"^[0-9a-f]{64}$")
+
     def test_verify_detects_a_changed_artifact(self) -> None:
         output = self.root / "release"
-        build_release([self.source], output, version="1.0.0")
-        target = output / "public_html/tafsir-data/test-tafsir/1.0.0/tafsir.db.gz"
+        manifest = build_release([self.source], output, version="1.0.0")
+        data = output / "public_html" / "tafsir-data"
+        target = data / manifest["books"][0]["artifact"]["path"]
         target.write_bytes(target.read_bytes() + b"tampered")
         problems = verify_release(output, deep=False)
         self.assertTrue(any("size" in problem or "SHA-256" in problem for problem in problems))

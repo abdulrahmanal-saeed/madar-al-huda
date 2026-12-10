@@ -38,7 +38,7 @@ Map<String, Object?> bookJson({
   'enabled': true,
   if (overridesSha != null)
     'overrides': {
-      'path': 'test-tafsir/$version/edits.json',
+      'path': 'test-tafsir/$version/edits-0123456789ab.json',
       'sha256': overridesSha,
       'count': 1,
     },

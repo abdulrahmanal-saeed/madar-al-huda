@@ -120,6 +120,9 @@ final tafsirPreferredProvider = NotifierProvider<TafsirPreference, String?>(
 final tafsirLocalEngineProvider = FutureProvider<LocalTafsirEngine?>((
   ref,
 ) async {
+  // A new installed version, a removal or a rollback recreates the engine, so
+  // no database handle or cached verse survives a data change.
+  ref.watch(tafsirContentVersionProvider);
   final paths = await ref.watch(tafsirPathsProvider.future);
   if (paths == null) return null;
   final engine = LocalTafsirEngine(paths);
@@ -197,6 +200,11 @@ class TafsirDownloads extends Notifier<Map<String, TafsirDownloadStatus>> {
           problem: TafsirProblem.network,
         );
       }
+      // The old database handle must be closed before the installer moves the
+      // folder, otherwise the rename fails and a stale handle keeps serving
+      // the previous text.
+      final engine = await ref.read(tafsirLocalEngineProvider.future);
+      await engine?.invalidate(book.id);
       await downloader.install(
         book,
         onProgress: (received, total) => _set(book.id, (
@@ -258,6 +266,8 @@ class TafsirDownloads extends Notifier<Map<String, TafsirDownloadStatus>> {
   }
 
   Future<void> remove(String id) async {
+    final engine = await ref.read(tafsirLocalEngineProvider.future);
+    await engine?.invalidate(id);
     final downloader = await ref.read(tafsirDownloaderProvider.future);
     await downloader?.remove(id);
     _refresh();

@@ -73,7 +73,7 @@ void main() {
       expect(TafsirManifest.empty.book('missing'), isNull);
     });
 
-    test('derives the overrides URL on the same origin', () {
+    test('derives the overrides URL from the manifest path', () {
       final parsed = TafsirManifest.parse(
         manifestJson(books: [bookJson(overridesSha: 'c' * 64)]),
       );
@@ -81,8 +81,18 @@ void main() {
       expect(overrides, isNotNull);
       expect(overrides!.scheme, 'https');
       expect(overrides.host, 'example.test');
-      expect(overrides.path, endsWith('/edits.json'));
+      expect(overrides.path, endsWith('/edits-0123456789ab.json'));
+      expect(overrides.path, startsWith('/tafsir-data/test-tafsir/1.0.0/'));
       expect(parsed.books.single.overridesSha256, 'c' * 64);
+    });
+
+    test('refuses an overrides path that escapes the published tree', () {
+      final book = bookJson(overridesSha: 'c' * 64);
+      (book['overrides'] as Map)['path'] = '../../etc/passwd';
+      expect(
+        () => TafsirManifest.parse(manifestJson(books: [book])),
+        throwsA(isA<TafsirException>()),
+      );
     });
   });
 

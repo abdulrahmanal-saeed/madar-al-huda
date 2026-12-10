@@ -1,5 +1,30 @@
 # Changelog — tafsir
 
+## 1.1.0 — review fixes (PR #269)
+
+- **Compatibility adapter**: older app builds keep working from Madar's own
+  published data through the Quran function (ids 14/15/169), with
+  `MADAR_TAFSIR_COMPAT=0` to retire it. No external tafsir provider.
+- **Engine cache correctness**: `LocalTafsirEngine` re-reads the installed row
+  on every lookup and keys both the open handle and the verse cache by version
+  and content hash. Update, rollback, removal and reinstall close the old
+  SQLite handle and drop cached verses. The download notifier invalidates
+  before replacing the folder.
+- **Immutable releases**: artifact and overrides file names include the
+  content hash (`tafsir-<sha12>.db.gz`, `edits-<sha12>.json`). Publishing never
+  overwrites a served file; a same-version dataset or edit change gets a new
+  URL, and the installed row stores `sha256` so the app still sees the update.
+- **Safe publishing**: an exclusive `flock` serialises publish/unpublish/
+  rebuild; a failed manifest write restores the previous version row; files
+  are installed through temp+rename and an identical-name check.
+- **Registering prebuilt trees**: `admin/tafsir-register-cli.php` verifies a
+  `tool/tafsir build` tree, records it in the database, creates the private
+  `read.db` and publishes. Copying into `public_html` is no longer a supported
+  deployment path.
+- **Tests**: PHP regression tests for immutability, lock, rollback, register
+  and the read contract; Dart tests for cache invalidation, rollback and
+  same-version updates; Deno tests for the compatibility adapter.
+
 ## 1.0.0 — 2026-12-10
 
 First local tafsir release. Three books, served by Madar, read on the device.

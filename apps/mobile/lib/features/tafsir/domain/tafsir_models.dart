@@ -245,12 +245,36 @@ final class TafsirBook {
           ? json['metadata_path'] as String
           : '',
       overridesUrl: overridesSha is String
-          ? download.replace(
-              path: download.path.replaceFirst(RegExp(r'[^/]+$'), 'edits.json'),
-            )
+          ? _overridesUri(download, overrides?['path'])
           : null,
       overridesSha256: overridesSha is String ? overridesSha : null,
     );
+  }
+
+  /// Resolves the overrides file from its manifest `path` (for example
+  /// `ar-ibn-kathir/1.0.0/edits-1a2b3c4d5e6f.json`). The path is validated and
+  /// never allowed to escape the published tree.
+  static Uri? _overridesUri(Uri download, Object? rawPath) {
+    if (rawPath is! String || rawPath.isEmpty) return null;
+    if (rawPath.startsWith('/') ||
+        rawPath.contains('..') ||
+        rawPath.contains('\\')) {
+      throw const TafsirException(
+        'manifest: unsafe overrides path',
+        problem: TafsirProblem.server,
+      );
+    }
+    final segments = download.pathSegments
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (segments.length < 3) return null;
+    final base = segments.sublist(0, segments.length - 3);
+    final relative = rawPath
+        .split('/')
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (relative.isEmpty) return null;
+    return download.replace(pathSegments: [...base, ...relative]);
   }
 
   Map<String, Object?> toJson() => {
@@ -380,11 +404,16 @@ final class InstalledTafsir {
     required this.path,
     required this.databasePath,
     required this.textEntries,
+    this.sha256 = '',
     this.overridesPath,
   });
 
   final String id;
   final String version;
+
+  /// The SHA-256 of the compressed artifact this copy came from. Two releases
+  /// may share a version string but never a hash, so an update is visible.
+  final String sha256;
 
   /// Uncompressed size on disk.
   final int bytes;
@@ -397,6 +426,7 @@ final class InstalledTafsir {
   Map<String, Object?> toJson() => {
     'id': id,
     'version': version,
+    'sha256': sha256,
     'bytes': bytes,
     'installed_at': installedAt.toUtc().toIso8601String(),
     'path': path,
@@ -408,6 +438,7 @@ final class InstalledTafsir {
   static InstalledTafsir fromJson(Map<String, dynamic> json) => InstalledTafsir(
     id: json['id'] as String,
     version: json['version'] as String,
+    sha256: json['sha256'] as String? ?? '',
     bytes: json['bytes'] as int,
     installedAt: DateTime.parse(json['installed_at'] as String),
     path: json['path'] as String,

@@ -86,6 +86,30 @@ largest compressed artifact (~8.6 MB for at-tabari). The copy of the raw
 database is kept in `.madar-admin/tafsir/imports/<id>/<version>/`; PHP's
 `storage` folder needs room for it (about 88 MB for all three).
 
+## C. Registering a prebuilt release
+
+A release built by section A is published on the server with the CLI, not by
+copying files:
+
+```bash
+php ~/domains/quran.abdulrahmanalsaeed.com/public_html/admin/tafsir-register-cli.php \
+    --release=$HOME/tafsir-release-1.0.0
+```
+
+It verifies each artifact against `manifest.json`, records the book/version in
+the dashboard database, stores the database privately, builds `read.db` and
+publishes. Copying `public_html/tafsir-data` alone leaves the read API empty.
+
+## Immutability rules
+
+- Published artifact and overrides names contain a content hash; the publisher
+  never overwrites them (`tafsirInstallImmutable` refuses different bytes).
+- Re-importing the same version with different database bytes is refused; use
+  a new version.
+- Republishing after an edit produces a new `edits-<hash>.json`; the manifest
+  points at it and the old file stays.
+- A lock makes publish/unpublish/rebuild exclusive.
+
 ## Re-import rules
 
 - Same version + identical SHA-256 → recognised, nothing duplicated.

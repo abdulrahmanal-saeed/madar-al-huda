@@ -291,6 +291,7 @@ final class TafsirDownloader {
       final entry = InstalledTafsir(
         id: book.id,
         version: book.version,
+        sha256: book.sha256,
         bytes: result.bytes,
         installedAt: DateTime.now(),
         path: target.path,

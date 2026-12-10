@@ -168,9 +168,101 @@ function listed(rows: Json[], ids: number[]) {
   });
 }
 
+/**
+ * Compatibility adapter for app builds that still ask this function for
+ * tafsir. They are served from Madar's own published data, not from an
+ * external tafsir provider. The numeric ids below are the ones those builds
+ * already store and send; they are never used by the new app, which reads the
+ * tafsir manifest directly.
+ */
+const legacyTafsirs: Record<
+  number,
+  { book: string; name: string; language: string }
+> = {
+  14: { book: "ar-ibn-kathir", name: "Ibn Kathir", language: "arabic" },
+  15: { book: "ar-al-tabari", name: "Al-Tabari", language: "arabic" },
+  169: {
+    book: "en-ibn-kathir",
+    name: "Ibn Kathir (English)",
+    language: "english",
+  },
+};
+
+const legacyTafsirCache = new Map<string, { text: string; expires: number }>();
+
+function tafsirCompatEnabled(): boolean {
+  return Deno.env.get("MADAR_TAFSIR_COMPAT") !== "0";
+}
+
+function madarOrigin(): string {
+  const value = Deno.env.get("MADAR_TAFSIR_ORIGIN") ??
+    "https://quran.abdulrahmanalsaeed.com";
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new ApiError(503, "service_unconfigured");
+  }
+  return url.origin;
+}
+
+/** Renders the stored HTML as the plain text those older builds display. */
+export function plainText(html: string): string {
+  const text = html
+    .replace(/<\s*(script|style)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, " ")
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\s*\/\s*(p|div|h[1-6]|li|blockquote)\s*>/gi, "\n")
+    .replace(/<\s*(p|div|h[1-6]|li|blockquote)\b[^>]*>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;/g, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&amp;/gi, "&")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
+  return text.trim();
+}
+
+async function legacyTafsir(resource: number, verse: string): Promise<Json> {
+  const entry = legacyTafsirs[resource];
+  if (!entry) throw new ApiError(404, "resource_unavailable");
+  const cacheKey = `${resource}:${verse}`;
+  const cached = legacyTafsirCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) {
+    return { verse, resource, text: cached.text };
+  }
+  const origin = madarOrigin();
+  const url = new URL("/admin/", origin);
+  url.search = new URLSearchParams({
+    feed: "tafsir",
+    book: entry.book,
+    ayah: verse,
+  }).toString();
+  const response = await fetch(url.href, {
+    signal: AbortSignal.timeout(6500),
+    redirect: "error",
+    headers: { Accept: "application/json" },
+  });
+  if (response.status === 404) throw new ApiError(404, "resource_unavailable");
+  if (!response.ok) throw new ApiError(503, "provider_unavailable");
+  const data = await response.json() as Json;
+  if (
+    data.book !== entry.book || data.ayah !== verse ||
+    typeof data.text !== "string"
+  ) {
+    throw new ApiError(503, "provider_unavailable");
+  }
+  const text = plainText(data.text);
+  if (!text) throw new ApiError(404, "resource_unavailable");
+  legacyTafsirCache.set(cacheKey, { text, expires: Date.now() + 60_000 });
+  return { verse, resource, text };
+}
+
 // Tafsir is served by Madar itself (hosting/admin/tafsir-*.php and the local
 // database in the app); this function keeps the Quran catalogue, recitations
-// and the mushaf page only. No tafsir resource id is configured any more.
+// and the mushaf page only. The tafsir list is kept for older builds and is
+// backed by the first-party adapter above.
 async function fetchCatalog(lang: string): Promise<Json> {
   const { env } = environment();
   const reciterIds = resourceIds("QF_RECITER_IDS");
@@ -220,13 +312,18 @@ async function fetchCatalog(lang: string): Promise<Json> {
         ? [{ id: chapter.id, verses: chapter.verses_count }]
         : []
     ),
-    // Kept as an empty list so older builds read the shape they expect; the
-    // tafsir list itself now comes from /admin/?feed=tafsir-manifest.
-    tafsirs: [],
+    // Older builds read this list; the new app reads the Madar manifest.
+    tafsirs: tafsirCompatEnabled()
+      ? Object.entries(legacyTafsirs).map(([id, value]) => ({
+        id: Number(id),
+        name: value.name,
+        language: value.language,
+      }))
+      : [],
     reciters: reciterOptions,
     availability: {
       environment: env,
-      tafsir: "local",
+      tafsir: tafsirCompatEnabled() ? "ready" : "local",
       recitation: availability(
         reciterList.state,
         reciters.length,
@@ -354,7 +451,22 @@ async function displayData(
     return catalog(lang);
   }
   if (route === "tafsir") {
-    throw new ApiError(404, "tafsir_local_only");
+    // Older builds: serve the same published data through the first-party
+    // adapter. The new app never calls this route.
+    if (!tafsirCompatEnabled()) throw new ApiError(404, "tafsir_local_only");
+    checkParams(query, ["surah", "ayah", "resource"]);
+    const surah = integer(query, "surah", 114);
+    const ayah = integer(query, "ayah", 286);
+    const resource = integer(query, "resource", 9_999_999);
+    await takeRequest();
+    const active = await catalog("ar");
+    const chapter = objects(active.chapters).find((row) => row.id === surah);
+    if (
+      !chapter || typeof chapter.verses !== "number" || ayah > chapter.verses
+    ) {
+      throw new ApiError(404, "resource_unavailable");
+    }
+    return await legacyTafsir(resource, `${surah}:${ayah}`);
   }
   checkParams(query, ["surah", "ayah", "resource", "timings"]);
   const timings = query.get("timings") === "1";

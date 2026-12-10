@@ -24,6 +24,11 @@ step is only marked done when its output exists in this working tree.
 | 11 | Tests: PHP, Dart, web | done | `TEST_REPORT.md`; web and debug APK built |
 | 12 | Deploy artifacts to Hostinger | **blocked** — no SSH key or owner credentials here | `DEPLOYMENT.md` gives the exact steps |
 | 13 | Pull request | **blocked** — branch pushed; no `gh`/token here to open the PR | `FINAL_REPORT.md` has the URL and body |
+| 14 | Compatibility adapter for older builds | done | Deno 4/4 (ids 14/15/169 from Madar) |
+| 15 | Engine cache/version regression | done | Dart tests: update, rollback, delete, reinstall |
+| 16 | Immutable published versions | done | hashed names; PHP + Python immutability tests |
+| 17 | Atomic/concurrent publish + rollback | done | lock test + failed-manifest rollback test |
+| 18 | Register prebuilt releases | done | `tafsir-register-cli.php` + PHP register tests |
 
 ## Source facts (verified)
 

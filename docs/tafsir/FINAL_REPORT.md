@@ -13,6 +13,18 @@ the Python pipeline and its reports) because a concurrent
 remaining commits are only on the branch. Review the whole branch before
 merging.
 
+## Review blockers from PR #269
+
+| # | Blocker | Resolution | Regression evidence |
+|---|---|---|---|
+| 1 | Old builds lose tafsir when the endpoint is removed | Compatibility adapter in the Quran function serves ids 14/15/169 from Madar's published data (`MADAR_TAFSIR_COMPAT`, `MADAR_TAFSIR_ORIGIN`); no external tafsir provider | Deno 4/4: catalogue list, proxied verse, unknown id, disabled mode |
+| 2 | `LocalTafsirEngine.entry()` reads cache before the installed version | Index re-read per lookup; open handle + verse cache keyed by version **and** sha; invalidate on install/remove/rollback; provider recreated on content bump | Dart: update visible, rollback visible, delete empties, reinstall fresh |
+| 3 | Published artifacts overwritten under immutable cache headers | Content-addressed names (`tafsir-<sha12>.db.gz`, `edits-<sha12>.json`); refuse different bytes under a name; same-version new data = new URL; installed row stores sha | Python (reproducible name, verify), PHP (old artifact bytes unchanged after republish; new edits file) |
+| 4 | Publish not atomic under concurrency | Exclusive `flock` around publish/unpublish/rebuild; temp+rename; identical-name check; failed manifest write restores the version row | PHP: concurrent publish refused; failed manifest write leaves status `review`, retry publishes |
+| 5 | Prebuilt deployment only copied files | `tafsir-register-cli.php` verifies the release, records it, creates `read.db`, publishes; docs no longer allow a bare copy | PHP: register a built tree, read it through the API, tampered artifact refused |
+| 6 | Web/site/dashboard data compatibility unverified | Contract tests on both sides: manifest fields the app parses, read-response keys the app parses | Python 18, PHP suite |
+| 7 | Regression tests + Linux CI | Suites listed in §4; branch pushed for CI | pending GitHub Actions run on the pushed SHA |
+
 ## 1. Files
 
 ### Created
@@ -22,6 +34,7 @@ merging.
 | Pipeline | `tool/tafsir/__init__.py`, `__main__.py`, `datasets.py`, `sources.py`, `validate.py`, `release.py`, `test_tafsir.py` |
 | Dashboard | `hosting/admin/tafsir-model.php`, `tafsir-admin.php`, `tafsir-admin-view.php`, `tafsir-public.php` |
 | Backend test | `hosting/tests/tafsir_test.php` |
+| Register CLI | `hosting/admin/tafsir-register-cli.php` |
 | Flutter | `apps/mobile/lib/features/tafsir/domain/tafsir_models.dart`, `domain/tafsir_text.dart`, `data/tafsir_store.dart`, `data/tafsir_downloader.dart`, `data/tafsir_repository.dart`, `application/tafsir_providers.dart`, `presentation/tafsir_view.dart`, `presentation/tafsir_reader.dart`, `presentation/tafsir_manager.dart`, `presentation/tafsir_search.dart` |
 | Flutter tests | `apps/mobile/test/features/tafsir/{fixtures,tafsir_models,tafsir_text,tafsir_engine,tafsir_downloader,tafsir_preference}_test.dart` |
 | Docs | `docs/tafsir/{ARCHITECTURE,DATA_SOURCES,DATA_SCHEMA,IMPORT_GUIDE,DEPLOYMENT,VALIDATION_REPORT,TEST_REPORT,CHANGELOG,PROGRESS,FINAL_REPORT}.md` |
@@ -77,13 +90,14 @@ on the server. Private JSON imports are gzipped beside them and never public.
 
 | Suite | Result |
 |---|---|
-| `python -m unittest tool.tafsir.test_tafsir` | **16 passed** |
+| `python -m unittest tool.tafsir.test_tafsir` | **18 passed** |
 | `php hosting/tests/tafsir_test.php` | **passed** |
 | Whole CI PHP list (94 commands) | 83 passed; 11 fail only on Windows and fail identically on `origin/main` |
 | `flutter analyze --fatal-infos` | **No issues found** |
-| `flutter test` (whole app) | **876 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
-| Tafsir Flutter tests | **42 passed** |
-| `deno test` (Quran function) | **2 passed** |
+| `flutter test` (whole app) | **884 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
+| Tafsir Flutter tests | **50 passed** |
+| `deno test` (Quran function) | **4 passed** |
+| Linux CI on `527525a` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) |
 | `flutter build web --release` | **built** |
 | `flutter build apk --debug` | **built** (464 s; Kotlin channel compiles) |
 | `python -m tool.tafsir verify` | manifest, sizes, SHA-256, gzip roundtrip, integrity all match |
@@ -99,19 +113,25 @@ Ready to publish:
 
 - Local tree: `build/tafsir-release/public_html/tafsir-data/` (verified).
 - Dashboard path: sign in → «إدارة التفاسير» → upload → review → publish.
-- Or copy the tree with the deploy account; steps, headers, Range and manifest
-  checks in `docs/tafsir/DEPLOYMENT.md`.
+- Register a prebuilt tree over SSH with `admin/tafsir-register-cli.php` (it
+  records the version and creates the private `read.db`); steps, headers,
+  Range and manifest checks in `docs/tafsir/DEPLOYMENT.md`.
 
 ## 6. Dashboard, website and app
 
 - **Dashboard:** new section «إدارة التفاسير», seeded with the three ids. It
   supports upload, inspection, preview, bulk ZIP import, draft/review/publish,
   enable/disable, ordering, versions, rollback, rebuild, export, per-verse edit
-  with original text and revert, and search. Actions go through the existing
-  session, CSRF, role matrix and audit log.
+  with original text and revert, and search. Publishing is serialised by a
+  lock, writes content-addressed files and restores the previous row if the
+  manifest cannot be written. A prebuilt release is registered with
+  `admin/tafsir-register-cli.php` (database row + private `read.db`), not
+  copied. Actions go through the existing session, CSRF, role matrix and audit
+  log.
 - **Website:** the Flutter web build reads `?feed=tafsir-manifest`,
   `?feed=tafsir` and `?feed=tafsir-search` from the same host; no full database
-  is downloaded to the browser. The build compiles.
+  is downloaded to the browser. The overrides file is taken from the manifest
+  path, never guessed. Contract tests cover both sides.
 - **App:** offline engine, download manager, comparison, search, copy, share
   with source, bookmarks, last position, text size, Wi-Fi-only downloads,
   free-space check on Android, atomic updates. No tafsir database is bundled in
@@ -119,12 +139,13 @@ Ready to publish:
 
 ## 7. External tafsir API
 
-Removed. `supabase/functions/quran` no longer has `QF_TAFSIR_IDS`, the
-`/resources/tafsirs` call or `/tafsirs/<id>/by_ayah/...`; `/quran/v1/tafsir`
-answers `404 tafsir_local_only`. The catalogue keeps `tafsirs: []` so older
-builds still parse it, and `availability.tafsir` is `"local"`. Chapters,
-recitations and mushaf pages are untouched, so audio and the Quran reader keep
-working. `QuranApi.tafsir()` is gone from the app.
+Removed as a provider dependency. `supabase/functions/quran` no longer calls
+Quran Foundation for tafsir; it serves older builds from Madar's own published
+data through a compatibility adapter (ids 14/15/169 → `ar-ibn-kathir`,
+`ar-al-tabari`, `en-ibn-kathir`), caching for 60 s and converting the stored
+HTML to the plain text those builds display. `MADAR_TAFSIR_COMPAT=0` retires
+the adapter. The new app reads the manifest directly. Chapters, recitations and
+mushaf pages are untouched, and `QuranApi.tafsir()` is gone from the app.
 
 ## 8. Remaining issues
 
@@ -133,7 +154,9 @@ working. `QuranApi.tafsir()` is gone from the app.
    still open. Recorded in `DATA_SOURCES.md`, each `metadata.json` and
    `docs/CONTENT_SOURCES.md`.
 2. **Hostinger upload** not performed (credentials absent).
-3. **PR** not opened (no `gh`/token); branch is pushed.
+3. **PR** is #269 and the branch is pushed; this session cannot post comments or
+   open reviews (no token). The new head's CI run is recorded in
+   `TEST_REPORT.md` once Linux finishes.
 4. **Manual device QA** not performed: install, pause across process death,
    Wi-Fi-only prompt, free-space refusal, TalkBack order.
 5. **iOS free-space** check is absent (Android only).
@@ -148,8 +171,9 @@ working. `QuranApi.tafsir()` is gone from the app.
    build, PHP list) and the Deno job.
 2. Merge to `main`. The admin workflow deploys `hosting/admin/**` over SSH
    (pinned host key) and runs `tafsir_test.php` before touching the server.
-3. Publish the data from the dashboard (three books) or copy
-   `public_html/tafsir-data/` with the deploy account.
+3. Publish the data from the dashboard (three books) or register the prebuilt
+   tree over SSH with `admin/tafsir-register-cli.php`; do not copy files into
+   `public_html` without registering them.
 4. Verify `manifest.json`, a `206` range response, `application/gzip` without
    `Content-Encoding`, and the three `?feed=tafsir` responses.
 5. Build the release APK/AAB from `main` with the existing signed workflow

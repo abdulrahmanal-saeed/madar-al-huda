@@ -59,36 +59,76 @@ reachable from the browser.
 The dashboard does the copy, gzip, metadata, `.htaccess` and manifest rewrite;
 nothing has to be uploaded by hand.
 
-## Option 2 — publish the prebuilt tree
+## Option 2 — register a prebuilt tree on the server
 
-If the release was built locally with `python -m tool.tafsir build`, the
-`public_html/tafsir-data` tree can be copied as-is (it includes the
-`.htaccess` with the same rules the dashboard writes). Only the artifacts and
-manifest are public; `private-import/` must never be copied to the web root.
+A release built with `python -m tool.tafsir build` must be **registered**, not
+copied: the feed reads the private `read.db` and the dashboard database, so a
+plain `scp` into `public_html` produces a manifest that the site cannot serve.
+The registration command verifies every artifact against the manifest, stores
+the database in `.madar-admin/tafsir/`, records the version, builds `read.db`
+and publishes the manifest.
 
 ```bash
-# On a machine with the Hostinger SSH key (port 65002, same account as the
-# deploy workflow):
-scp -P 65002 -r build/tafsir-release/public_html/tafsir-data \
-    <user>@<host>:~/domains/quran.abdulrahmanalsaeed.com/public_html/
+# Upload the release folder to the private home directory, outside public_html
+scp -P 65002 -r build/tafsir-release \
+    <user>@<host>:~/tafsir-release-1.0.0
+
+ssh -p 65002 <user>@<host> \
+  'php ~/domains/quran.abdulrahmanalsaeed.com/public_html/admin/tafsir-register-cli.php \
+     --release=$HOME/tafsir-release-1.0.0'
 ```
 
-Then verify:
+The command prints one line per book (`OK <id> <version>: <ayahs> ayahs, sha …`)
+and exits non-zero if any book failed. Run it over SSH: the file lives in
+`admin/`, where `.htaccess` denies every PHP file except `index.php`.
+`--public=` and `--storage=` override the destination and the private tafsir
+root when testing.
+
+Do **not** copy `private-import/` anywhere on the server; it is only a backup
+of the source JSON.
+
+Then verify (artifact names carry the content hash, so read them from the
+manifest):
 
 ```bash
-curl -fsS https://quran.abdulrahmanalsaeed.com/tafsir-data/manifest.json | head
-curl -fsSI https://quran.abdulrahmanalsaeed.com/tafsir-data/ar-ibn-kathir/1.0.0/tafsir.db.gz
+curl -fsS https://quran.abdulrahmanalsaeed.com/tafsir-data/manifest.json \
+  | python3 -c 'import json,sys; m=json.load(sys.stdin); [print(b["id"], b["artifact"]["path"]) for b in m["books"]]'
+# for each printed path:
+curl -fsSI "https://quran.abdulrahmanalsaeed.com/tafsir-data/<path>"
 # expect: 200, Content-Type: application/gzip, no Content-Encoding,
-#         Accept-Ranges: bytes, long Cache-Control
+#         Accept-Ranges: bytes, Cache-Control: immutable
 curl -fsS -r 0-1023 -o /tmp/head.bin \
-    https://quran.abdulrahmanalsaeed.com/tafsir-data/ar-ibn-kathir/1.0.0/tafsir.db.gz
+    "https://quran.abdulrahmanalsaeed.com/tafsir-data/<path>"
 # expect: 206 Partial Content, 1024 bytes
-sha256sum build/tafsir-release/public_html/tafsir-data/*/*/*.db.gz
+# and the hash matches the manifest:
+curl -fsS "https://quran.abdulrahmanalsaeed.com/tafsir-data/<path>" \
+  | sha256sum    # equals artifact.sha256 in manifest.json
 ```
+
+Republishing the same version with the same data reuses the same hashed file;
+a new dataset or edit set appears under a new name, so the old URL keeps
+serving the bytes it always served.
 
 **This environment had no SSH key or owner credentials**, so no upload was
 performed and no URL above is claimed to be live. The local tree is verified
 (`python -m tool.tafsir verify`) and ready for either option.
+
+## Older app builds
+
+The Quran edge function serves tafsir to builds that predate the local engine
+(ids 14/15/169) from Madar's own published data (`MADAR_TAFSIR_ORIGIN`,
+default `https://quran.abdulrahmanalsaeed.com`). Set `MADAR_TAFSIR_COMPAT=0`
+to retire that adapter once the old installs are gone; the catalogue then
+lists no tafsir and the route returns `404 tafsir_local_only`. Nothing in the
+adapter calls an external tafsir provider.
+
+## Concurrency and rollback
+
+Publish/unpublish/rebuild take an exclusive `flock` in
+`.madar-admin/tafsir/locks/publish.lock`; a second publisher is refused rather
+than interleaving the manifest. Artifacts are content-addressed and never
+overwritten, and a publish whose manifest write fails restores the previous
+version row.
 
 ## Post-deploy checks
 

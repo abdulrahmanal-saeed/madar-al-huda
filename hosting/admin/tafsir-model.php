@@ -267,7 +267,7 @@ function tafsirRefreshManifestIfPublished(PDO $db): void
         if (!is_file(tafsirPublicRoot() . '/manifest.json')) {
             return;
         }
-        tafsirWriteManifest($db);
+        tafsirWithLock(fn (): array => tafsirWriteManifest($db));
     } catch (Throwable $failure) {
         error_log('Madar tafsir manifest refresh: ' . $failure->getMessage());
     }
@@ -698,6 +698,21 @@ function tafsirOpen(string $path): PDO
 }
 
 /**
+ * Names for the immutable public files. The content hash is part of the name,
+ * so republishing the same version can never change what an existing URL
+ * serves: a changed dataset or edit set gets a new file name and a new URL.
+ */
+function tafsirArtifactName(string $sha256): string
+{
+    return 'tafsir-' . substr($sha256, 0, 12) . '.db.gz';
+}
+
+function tafsirEditsName(string $sha256): string
+{
+    return 'edits-' . substr($sha256, 0, 12) . '.json';
+}
+
+/**
  * Builds the downloadable artifact for a version: gzip of the untouched
  * source database, its metadata, a private indexed copy for the web reader
  * and the owner's overrides. Writes staging files and returns their paths.
@@ -738,6 +753,8 @@ function tafsirBuildArtifacts(PDO $db, array $version, array $book, string $stag
     if ($uncompressedSha !== $version['source_db_sha256']) {
         throw new RuntimeException('تغيّر ملف المصدر أثناء البناء؛ أُعيد الاستيراد مطلوب.');
     }
+    $artifactSha = (string) hash_file('sha256', $artifact);
+    $artifactName = tafsirArtifactName($artifactSha);
 
     // A private copy with an index: the site reads by ayah key.
     $readerPath = "$staging/read.db";
@@ -750,6 +767,9 @@ function tafsirBuildArtifacts(PDO $db, array $version, array $book, string $stag
 
     $edits = tafsirEdits($db, (string) $book['id']);
     $overrides = null;
+    $overridesName = null;
+    $overridesSha = null;
+    $overridesPayload = null;
     if ($edits !== []) {
         $payload = ['schema_version' => 1, 'book_id' => $book['id'],
             'base_sha256' => $version['source_db_sha256'], 'edits' => array_map(
@@ -763,6 +783,8 @@ function tafsirBuildArtifacts(PDO $db, array $version, array $book, string $stag
                 $edits)];
         $overrides = "$staging/edits.json";
         file_put_contents($overrides, encode($payload) . "\n");
+        $overridesSha = (string) hash_file('sha256', $overrides);
+        $overridesName = tafsirEditsName($overridesSha);
     }
 
     $metadata = [
@@ -790,23 +812,69 @@ function tafsirBuildArtifacts(PDO $db, array $version, array $book, string $stag
             'reference_entries' => (int) $version['reference_entries'],
         ],
         'artifact' => [
-            'path' => $book['id'] . '/' . $version['version'] . '/tafsir.db.gz',
+            'path' => $book['id'] . '/' . $version['version'] . '/' . $artifactName,
             'compression' => 'gzip',
             'bytes' => filesize($artifact),
-            'sha256' => hash_file('sha256', $artifact),
+            'sha256' => $artifactSha,
             'uncompressed_bytes' => $bytes,
             'uncompressed_sha256' => $uncompressedSha,
         ],
         'overrides' => $overrides === null ? null : [
-            'path' => $book['id'] . '/' . $version['version'] . '/edits.json',
-            'sha256' => hash_file('sha256', $overrides),
+            'path' => $book['id'] . '/' . $version['version'] . '/' . $overridesName,
+            'sha256' => $overridesSha,
             'count' => count($edits),
         ],
     ];
     file_put_contents("$staging/metadata.json", json_encode($metadata,
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
-    return ['artifact' => $artifact, 'metadata' => "$staging/metadata.json",
-        'overrides' => $overrides, 'reader' => $readerPath, 'info' => $metadata];
+    return ['artifact' => $artifact, 'artifact_name' => $artifactName,
+        'metadata' => "$staging/metadata.json", 'overrides' => $overrides,
+        'overrides_name' => $overridesName, 'reader' => $readerPath,
+        'info' => $metadata];
+}
+
+/**
+ * A cross-process lock around publishing. Two publishes, or a publish and a
+ * rebuild, must never rewrite the manifest or the artifact folder together.
+ */
+function tafsirLock(?string $root = null): array
+{
+    $directory = tafsirStorage($root) . '/locks';
+    tafsirMakeDirectory($directory);
+    $path = $directory . '/publish.lock';
+    $handle = fopen($path, 'c');
+    if ($handle === false) {
+        throw new RuntimeException('تعذّر فتح قفل النشر.');
+    }
+    if (!flock($handle, LOCK_EX | LOCK_NB)) {
+        fclose($handle);
+        throw new InvalidArgumentException('عملية نشر أخرى قيد التنفيذ. أعد المحاولة بعد قليل.');
+    }
+    return [$handle, $path];
+}
+
+function tafsirUnlock(array $lock): void
+{
+    if (is_resource($lock[0])) {
+        flock($lock[0], LOCK_UN);
+        fclose($lock[0]);
+    }
+}
+
+/**
+ * Installs an immutable file. If the same name already exists its bytes must
+ * be identical; a different file under the same name is a hard error.
+ */
+function tafsirInstallImmutable(string $name, string $source, string $targetDirectory): void
+{
+    $target = rtrim($targetDirectory, '/') . '/' . $name;
+    if (is_file($target)) {
+        if (filesize($target) !== filesize($source) || hash_file('sha256', $target) !== hash_file('sha256', $source)) {
+            throw new RuntimeException('ملف منشور بنفس الاسم بمحتوى مختلف: ' . $name);
+        }
+        return;
+    }
+    tafsirInstall($name, $source, $targetDirectory);
 }
 
 /** Publishes a validated version: builds, copies into the web root, rewrites the manifest. */
@@ -831,22 +899,24 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
         throw new InvalidArgumentException('لا يمكن نشر إصدار فيه مشكلات حاجزة: ' . $fatal[0][1]);
     }
 
+    $lock = tafsirLock($root);
     $storage = tafsirStorage($root);
     $staging = "$storage/builds/.$bookId-$version-" . bin2hex(random_bytes(4));
+    $previous = $row;
     try {
         $built = tafsirBuildArtifacts($db, $row, $book, $staging);
         $public = tafsirPublicRoot($publicRoot) . '/' . $bookId . '/' . $version;
         tafsirMakeDirectory($public);
-        tafsirInstall(basename($built['artifact']), $built['artifact'], $public);
-        tafsirInstall(basename($built['metadata']), $built['metadata'], $public);
+        tafsirInstallImmutable($built['artifact_name'], $built['artifact'], $public);
+        tafsirInstall('metadata.json', $built['metadata'], $public);
         if ($built['overrides'] !== null) {
-            tafsirInstall('edits.json', $built['overrides'], $public);
-        } else {
-            @unlink($public . '/edits.json');
+            tafsirInstallImmutable($built['overrides_name'], $built['overrides'], $public);
         }
         $installed = "$storage/builds/$bookId/$version";
         tafsirMakeDirectory($installed);
-        tafsirInstall('read.db', $built['reader'], $installed);
+        if (!is_file("$installed/read.db")) {
+            tafsirInstall('read.db', $built['reader'], $installed);
+        }
         tafsirInstall('metadata.json', $built['metadata'], $installed);
 
         // Only one version of a book is public at a time; the older one stays on
@@ -866,11 +936,25 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
             ->execute([$publishedAt, $built['info']['artifact']['sha256'],
                 (int) $built['info']['artifact']['bytes'], $built['info']['artifact']['uncompressed_sha256'],
                 (int) $built['info']['artifact']['uncompressed_bytes'], $bookId, $version]);
-        tafsirWriteManifest($db, $publicRoot, $root);
+        try {
+            tafsirWriteManifest($db, $publicRoot, $root);
+        } catch (Throwable $failure) {
+            // Put the record back so the database never claims a publication the
+            // manifest does not serve; the immutable files can stay.
+            $db->prepare('UPDATE tafsir_versions SET status = ?, published_at = ?,
+                artifact_sha256 = ?, artifact_bytes = ?, uncompressed_sha256 = ?, uncompressed_bytes = ?
+                WHERE book_id = ? AND version = ?')
+                ->execute([$previous['status'], $previous['published_at'],
+                    $previous['artifact_sha256'], $previous['artifact_bytes'],
+                    $previous['uncompressed_sha256'], $previous['uncompressed_bytes'],
+                    $bookId, $version]);
+            throw $failure;
+        }
         tafsirEvent($db, $user, 'tafsir_publish', $bookId, $version,
             $built['info']['artifact']['sha256']);
     } finally {
         tafsirRemoveTree($staging);
+        tafsirUnlock($lock);
     }
     return tafsirVersion($db, $bookId, $version) ?? [];
 }
@@ -900,17 +984,36 @@ function tafsirInstall(string $name, string $source, string $targetDirectory): v
     }
 }
 
+/** Runs [work] under the publish lock. */
+function tafsirWithLock(callable $work, ?string $root = null): mixed
+{
+    $lock = tafsirLock($root);
+    try {
+        return $work();
+    } finally {
+        tafsirUnlock($lock);
+    }
+}
+
 function tafsirUnpublish(PDO $db, array $user, string $bookId, ?string $publicRoot = null,
     ?string $root = null): void
 {
-    $current = tafsirCurrentVersion($db, $bookId);
-    if ($current === null) {
-        throw new InvalidArgumentException('هذا التفسير غير منشور.');
-    }
-    $db->prepare("UPDATE tafsir_versions SET status = 'archived' WHERE book_id = ? AND version = ?")
-        ->execute([$bookId, $current['version']]);
-    tafsirEvent($db, $user, 'tafsir_unpublish', $bookId, $current['version']);
-    tafsirWriteManifest($db, $publicRoot, $root);
+    tafsirWithLock(function () use ($db, $user, $bookId, $publicRoot, $root): void {
+        $current = tafsirCurrentVersion($db, $bookId);
+        if ($current === null) {
+            throw new InvalidArgumentException('هذا التفسير غير منشور.');
+        }
+        $db->prepare("UPDATE tafsir_versions SET status = 'archived' WHERE book_id = ? AND version = ?")
+            ->execute([$bookId, $current['version']]);
+        try {
+            tafsirWriteManifest($db, $publicRoot, $root);
+        } catch (Throwable $failure) {
+            $db->prepare("UPDATE tafsir_versions SET status = 'published' WHERE book_id = ? AND version = ?")
+                ->execute([$bookId, $current['version']]);
+            throw $failure;
+        }
+        tafsirEvent($db, $user, 'tafsir_unpublish', $bookId, $current['version']);
+    }, $root);
 }
 
 /** Rebuilds every published artifact (for example after changing the manifest rules). */
@@ -925,7 +1028,7 @@ function tafsirRebuildAll(PDO $db, array $user, ?string $root = null, ?string $p
         tafsirPublish($db, $user, (string) $book['id'], (string) $current['version'], $root, $publicRoot);
         $count++;
     }
-    tafsirWriteManifest($db, $publicRoot, $root);
+    tafsirWithLock(fn (): array => tafsirWriteManifest($db, $publicRoot, $root), $root);
     return $count;
 }
 
@@ -953,6 +1056,9 @@ function tafsirPublicHtaccess(): string
         Header set Cache-Control "public, max-age=60"
         Header set X-Content-Type-Options "nosniff"
     </FilesMatch>
+    <FilesMatch "edits-[0-9a-f]+\.json$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
 </IfModule>
 Options -Indexes
 HTACCESS;
@@ -972,7 +1078,7 @@ function tafsirWriteManifest(PDO $db, ?string $publicRoot = null, ?string $root 
     $staging = $rules . '.tmp-' . bin2hex(random_bytes(4));
     file_put_contents($staging, tafsirPublicHtaccess() . "\n");
     @chmod($staging, 0644);
-    if (!rename($staging, $rules)) {
+    if (!@rename($staging, $rules)) {
         @unlink($staging);
         throw new RuntimeException('تعذّر تثبيت قواعد الخادم لملفات التفاسير.');
     }
@@ -981,17 +1087,17 @@ function tafsirWriteManifest(PDO $db, ?string $publicRoot = null, ?string $root 
     file_put_contents($staging, json_encode($manifest,
         JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
     @chmod($staging, 0644);
-    if (!rename($staging, $target)) {
+    if (!@rename($staging, $target)) {
         @unlink($staging);
         throw new RuntimeException('تعذّر تحديث manifest.json.');
     }
     return $manifest;
 }
 
-function tafsirManifestUrl(string $bookId, string $version, ?string $base = null): string
+function tafsirManifestUrl(string $bookId, string $version, string $fileName, ?string $base = null): string
 {
     $base ??= 'https://quran.abdulrahmanalsaeed.com/tafsir-data';
-    return rtrim($base, '/') . '/' . $bookId . '/' . $version . '/tafsir.db.gz';
+    return rtrim($base, '/') . '/' . $bookId . '/' . $version . '/' . $fileName;
 }
 
 function tafsirManifest(PDO $db, ?string $base = null, ?string $root = null): array
@@ -1003,6 +1109,7 @@ function tafsirManifest(PDO $db, ?string $base = null, ?string $root = null): ar
             continue;
         }
         $metadata = tafsirStoredMetadata($book, $current, $root);
+        $artifactName = tafsirArtifactName((string) $current['artifact_sha256']);
         $books[] = [
             'id' => $book['id'],
             'name_ar' => $book['name_ar'],
@@ -1013,11 +1120,11 @@ function tafsirManifest(PDO $db, ?string $base = null, ?string $root = null): ar
             'direction' => $book['language'] === 'ar' ? 'rtl' : 'ltr',
             'version' => $current['version'],
             'metadata_path' => $book['id'] . '/' . $current['version'] . '/metadata.json',
-            'download_url' => tafsirManifestUrl((string) $book['id'], (string) $current['version'], $base),
+            'download_url' => tafsirManifestUrl((string) $book['id'], (string) $current['version'], $artifactName, $base),
             'artifact' => [
-                'path' => $book['id'] . '/' . $current['version'] . '/tafsir.db.gz',
+                'path' => $book['id'] . '/' . $current['version'] . '/' . $artifactName,
                 'compression' => 'gzip',
-                'download_url' => tafsirManifestUrl((string) $book['id'], (string) $current['version'], $base),
+                'download_url' => tafsirManifestUrl((string) $book['id'], (string) $current['version'], $artifactName, $base),
                 'bytes' => (int) $current['artifact_bytes'],
                 'sha256' => (string) $current['artifact_sha256'],
                 'uncompressed_bytes' => (int) $current['uncompressed_bytes'],
@@ -1251,6 +1358,155 @@ function tafsirSafeHtml(string $html, string $direction = 'rtl'): string
     $output .= tafsirEscape(substr($html, $offset));
     return '<div class="tafsir-html" dir="' . tafsirEscape($direction === 'ltr' ? 'ltr' : 'rtl') . '">'
         . $output . '</div>';
+}
+
+/**
+ * Registers a release tree that was built elsewhere (`tool/tafsir build`):
+ * the artifacts are verified against the manifest, recorded in the dashboard
+ * database, decompressed into private storage, given a private `read.db`, and
+ * published through the same path as a dashboard upload. Copying files into
+ * `public_html` alone leaves the site without a readable database, so this is
+ * the only supported way to use a prebuilt tree.
+ */
+function tafsirRegisterRelease(PDO $db, array $user, string $releaseRoot,
+    ?string $root = null, ?string $publicRoot = null): array
+{
+    $releaseRoot = rtrim($releaseRoot, '/\\');
+    $candidates = [$releaseRoot . '/public_html/tafsir-data', $releaseRoot];
+    $data = null;
+    foreach ($candidates as $candidate) {
+        if (is_file($candidate . '/manifest.json')) {
+            $data = $candidate;
+            break;
+        }
+    }
+    if ($data === null) {
+        throw new InvalidArgumentException('لم أجد manifest.json في الحزمة.');
+    }
+    $manifest = json_decode((string) file_get_contents($data . '/manifest.json'), true);
+    if (!is_array($manifest) || !isset($manifest['books']) || (int) ($manifest['schema_version'] ?? 0) !== TAFSIR_SCHEMA) {
+        throw new InvalidArgumentException('manifest الحزمة غير صالح أو بإصدار مختلف.');
+    }
+    $results = [];
+    foreach ($manifest['books'] as $entry) {
+        if (!is_array($entry) || !isset($entry['id'], $entry['version'])) {
+            continue;
+        }
+        $id = (string) $entry['id'];
+        $version = (string) $entry['version'];
+        try {
+            if (!preg_match('/^[a-z0-9][a-z0-9-]{0,47}$/', $id)) {
+                throw new InvalidArgumentException('معرّف غير صالح: ' . $id);
+            }
+            $artifactRel = (string) ($entry['artifact']['path'] ?? '');
+            if ($artifactRel === '' || str_contains($artifactRel, '..') || str_starts_with($artifactRel, '/')) {
+                throw new InvalidArgumentException('مسار الملف غير صالح.');
+            }
+            $artifactPath = $data . '/' . $artifactRel;
+            if (!is_file($artifactPath)) {
+                throw new InvalidArgumentException('الملف المضغوط غير موجود: ' . $artifactRel);
+            }
+            $bytes = (int) ($entry['artifact']['bytes'] ?? 0);
+            $sha = (string) ($entry['artifact']['sha256'] ?? '');
+            if ($bytes <= 0 || filesize($artifactPath) !== $bytes || hash_file('sha256', $artifactPath) !== $sha) {
+                throw new InvalidArgumentException('بصمة الملف المضغوط لا تطابق manifest.');
+            }
+            $metadataPath = $data . '/' . (string) ($entry['metadata_path'] ?? '');
+            $metadata = is_file($metadataPath)
+                ? json_decode((string) file_get_contents($metadataPath), true)
+                : null;
+            if (is_array($metadata) && (($metadata['id'] ?? null) !== $id || ($metadata['version'] ?? null) !== $version)) {
+                throw new InvalidArgumentException('metadata لا تطابق الإصدار.');
+            }
+            $book = tafsirBook($db, $id);
+            if ($book === null) {
+                tafsirBookSave($db, $user, [
+                    'book_id' => $id,
+                    'name' => (string) ($entry['name_ar'] ?? $id),
+                    'name_en' => (string) ($entry['name_en'] ?? ''),
+                    'author' => (string) ($entry['author_ar'] ?? ''),
+                    'author_en' => (string) ($entry['author_en'] ?? ''),
+                    'language' => ($entry['language'] ?? 'ar') === 'en' ? 'en' : 'ar',
+                    'source' => (string) ($metadata['source'] ?? ''),
+                    'source_url' => (string) ($metadata['source_url'] ?? ''),
+                    'licence' => (string) ($metadata['licence'] ?? ''),
+                    'sort_order' => (string) ($entry['order'] ?? 0),
+                    'enabled' => '1',
+                ]);
+            }
+
+            $folder = tafsirStorage($root) . '/staging/' . bin2hex(random_bytes(8));
+            tafsirMakeDirectory($folder);
+            try {
+                $source = tafsirGunzipTo($artifactPath, $folder . '/source.db');
+                $expectedSource = (string) ($entry['artifact']['uncompressed_sha256'] ?? '');
+                if ($expectedSource === '' || hash_file('sha256', $source) !== $expectedSource) {
+                    throw new InvalidArgumentException('بصمة قاعدة البيانات بعد فك الضغط لا تطابق manifest.');
+                }
+                [$coverage, $problems] = tafsirInspect($source);
+                $fatal = array_values(array_filter($problems, fn (array $problem): bool =>
+                    in_array($problem[0], ['integrity', 'schema', 'ayah_count', 'surah_count',
+                        'duplicate_keys', 'missing_ayahs', 'unresolved_references'], true)));
+                if ($fatal !== []) {
+                    throw new InvalidArgumentException('قاعدة البيانات لم تجتز الفحص: ' . $fatal[0][1]);
+                }
+                $row = tafsirVersion($db, $id, $version);
+                if ($row === null) {
+                    $row = tafsirImport($db, $user, $id, $version, $source, null,
+                        'سُجّل من حزمة جاهزة', $root);
+                } elseif ($row['source_db_sha256'] !== $expectedSource) {
+                    throw new InvalidArgumentException('الإصدار موجود بمحتوى مختلف؛ استخدم رقم إصدار جديدًا.');
+                }
+                if (in_array($row['status'], ['draft'], true)) {
+                    tafsirSetState($db, $user, $id, $version, 'review');
+                }
+                $published = tafsirPublish($db, $user, $id, $version, $root, $publicRoot);
+                $results[] = ['book' => $id, 'version' => $version, 'ayahs' => $coverage['ayahs'],
+                    'error' => null, 'sha256' => (string) $published['artifact_sha256']];
+            } finally {
+                tafsirRemoveTree($folder);
+            }
+        } catch (Throwable $failure) {
+            $results[] = ['book' => $id, 'version' => $version, 'ayahs' => 0,
+                'error' => $failure->getMessage(), 'sha256' => null];
+        }
+    }
+    if ($results === []) {
+        throw new InvalidArgumentException('الحزمة لا تحتوي أي تفسير.');
+    }
+    return $results;
+}
+
+/** Gzip to a new file with the same size cap as a plain upload. */
+function tafsirGunzipTo(string $source, string $target): string
+{
+    $in = gzopen($source, 'rb');
+    if ($in === false) {
+        throw new InvalidArgumentException('ملف GZIP تالف.');
+    }
+    $out = fopen($target, 'wb');
+    if ($out === false) {
+        gzclose($in);
+        throw new RuntimeException('تعذّر كتابة الملف بعد فك الضغط.');
+    }
+    $total = 0;
+    while (!gzeof($in)) {
+        $chunk = gzread($in, 1024 * 1024);
+        if ($chunk === false) {
+            break;
+        }
+        $total += strlen($chunk);
+        if ($total > TAFSIR_MAX_UNPACKED_BYTES) {
+            fclose($out);
+            gzclose($in);
+            @unlink($target);
+            throw new InvalidArgumentException('الملف بعد فك الضغط أكبر من الحد.');
+        }
+        fwrite($out, $chunk);
+    }
+    fclose($out);
+    gzclose($in);
+    return $target;
 }
 
 /** Safe plain text for search excerpts and share text: no tags, entities decoded. */

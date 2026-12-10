@@ -47,11 +47,11 @@ The published artifact is this database, unchanged, inside gzip.
       "direction": "rtl",
       "version": "1.0.0",
       "metadata_path": "ar-ibn-kathir/1.0.0/metadata.json",
-      "download_url": "https://quran.abdulrahmanalsaeed.com/tafsir-data/ar-ibn-kathir/1.0.0/tafsir.db.gz",
+      "download_url": "https://quran.abdulrahmanalsaeed.com/tafsir-data/ar-ibn-kathir/1.0.0/tafsir-699b186d6490.db.gz",
       "artifact": {
-        "path": "ar-ibn-kathir/1.0.0/tafsir.db.gz",
+        "path": "ar-ibn-kathir/1.0.0/tafsir-699b186d6490.db.gz",
         "compression": "gzip",
-        "download_url": "https://…/tafsir.db.gz",
+        "download_url": "https://quran.abdulrahmanalsaeed.com/tafsir-data/ar-ibn-kathir/1.0.0/tafsir-699b186d6490.db.gz",
         "bytes": 5526105,
         "sha256": "…",
         "uncompressed_bytes": 27344896,
@@ -64,7 +64,7 @@ The published artifact is this database, unchanged, inside gzip.
         "reference_entries": 4325
       },
       "overrides": {
-        "path": "ar-ibn-kathir/1.0.0/edits.json",
+        "path": "ar-ibn-kathir/1.0.0/edits-5c1f0a9b7d2e.json",
         "sha256": "…",
         "count": 1
       },
@@ -107,7 +107,10 @@ Same book fields plus:
 }
 ```
 
-## 4. `edits.json` (owner overrides)
+## 4. `edits.json` → `edits-<sha12>.json` (owner overrides)
+
+The file name carries the SHA-256 prefix of its own bytes. A new edit set is a
+new file; an old URL is never rewritten.
 
 ```json
 {
