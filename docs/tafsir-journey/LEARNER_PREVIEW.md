@@ -26,7 +26,8 @@ studied. Chapter clips on the shared audio player require verified timing
 boundaries. The Journey pairs the MP3Quran v4 timing table for a built-in
 reciter's r1 edition with that chapter's original audio URL from the same
 API. Legacy timing tables are used only when they match the recording's
-own folder. Partial clips stop at the start of the next ayah.
+own folder. When the publisher supplies the ending of the last ayah, the web
+player uses it as its cutoff. Native clips stop at the start of the next ayah.
 The lesson video player stops the current audio session first.
 
 MADAR_TAFSIR_JOURNEY_RELEASE is a separate disabled build flag. Its fixed

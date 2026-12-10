@@ -105,11 +105,8 @@ class VerseTimingApi {
   );
 
   /// The publisher's v4 timings and the exact original audio they describe.
-  Future<({Uri url, VerseTimeline timeline})?> publisherChapter(
-    String publisher,
-    int surah,
-    int verses,
-  ) async {
+  Future<({Uri url, VerseTimeline timeline, Map<int, int> ends})?>
+  publisherChapter(String publisher, int surah, int verses) async {
     if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(publisher) ||
         surah < 1 ||
         surah > 114 ||
@@ -139,6 +136,7 @@ class VerseTimingApi {
       }
       final duration = chapter['duration_ms'] as int;
       final starts = <int, int>{};
+      final ends = <int, int>{};
       var previous = -1;
       for (final row
           in (timings['ayahs'] as List<dynamic>).cast<List<dynamic>>()) {
@@ -155,10 +153,11 @@ class VerseTimingApi {
         }
         // The same verse can be recited again before advancing to the next.
         starts.putIfAbsent(ayah, () => start);
+        ends[ayah] = end;
         previous = start;
       }
       if (starts.length != verses) return null;
-      return (url: url, timeline: VerseTimeline.complete(starts));
+      return (url: url, timeline: VerseTimeline.complete(starts), ends: ends);
     } on Object {
       return null;
     }

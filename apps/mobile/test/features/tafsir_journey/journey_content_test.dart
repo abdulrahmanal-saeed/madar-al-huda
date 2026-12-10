@@ -222,6 +222,20 @@ void main() {
         '/v4/recitations/maher-muaiqly/r1/surahs/2/ayah-timings',
       ]);
 
+      final chapter = (await VerseTimingApi(
+        client,
+        quran,
+      ).publisherChapter('maher-muaiqly', 2, 4))!;
+      expect(chapter.ends[2], 3900);
+      expect(
+        journeyClipBounds(
+          range,
+          chapter.timeline.verifiedStart,
+          lastAyahEnd: Duration(milliseconds: chapter.ends[3]!),
+        ).end,
+        const Duration(milliseconds: 5900),
+      );
+
       sourceSurah = 3;
       await expectLater(
         journey.clip(publishedChapterReciters.first, range, track),

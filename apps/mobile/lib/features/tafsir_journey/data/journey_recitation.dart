@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../../core/audio/audio_playback.dart';
 import '../../quran/data/chapter_reciters.dart';
@@ -38,16 +39,26 @@ List<JourneyVerseRange> journeyChapterRanges(
 
 ({Duration start, Duration? end}) journeyClipBounds(
   JourneyVerseRange range,
-  Duration? Function(int) starts,
-) {
+  Duration? Function(int) starts, {
+  Duration? lastAyahEnd,
+}) {
   final start =
       starts(range.first) ?? (range.first == 1 ? Duration.zero : null);
-  final end = range.last == range.chapterLength ? null : starts(range.last + 1);
+  final next = range.last == range.chapterLength
+      ? null
+      : starts(range.last + 1);
   if (start == null ||
       start.isNegative ||
-      (range.last != range.chapterLength && (end == null || end <= start))) {
+      (range.last != range.chapterLength && (next == null || next <= start))) {
     throw const VerseTimingUnavailable();
   }
+  // End at the publisher's last spoken sample when it precedes the next ayah.
+  final end =
+      lastAyahEnd != null &&
+          lastAyahEnd > start &&
+          (next == null || lastAyahEnd < next)
+      ? lastAyahEnd
+      : next;
   return (start: start, end: end);
 }
 
@@ -111,7 +122,15 @@ class JourneyRecitation {
         range.chapterLength,
       );
       if (chapter != null) {
-        final clip = journeyClipBounds(range, chapter.timeline.verifiedStart);
+        final clip = journeyClipBounds(
+          range,
+          chapter.timeline.verifiedStart,
+          // HTML audio reports time updates after the cutoff. Use the end of
+          // the last recitation, before any gap leading into the next ayah.
+          lastAyahEnd: kIsWeb
+              ? Duration(milliseconds: chapter.ends[range.last]!)
+              : null,
+        );
         return (
           track: track,
           url: chapter.url,
