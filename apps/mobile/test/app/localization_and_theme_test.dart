@@ -23,7 +23,8 @@ void main() {
       await pumpMadarApp(tester, deviceLocales: const [Locale('en', 'US')]);
       expect(appDirection(tester), TextDirection.ltr);
       expect(find.text('Assalamu alaikum'), findsOneWidget);
-      expect(find.text('Continue reading'), findsOneWidget);
+      expect(find.text('Quick access'), findsOneWidget);
+      expect(find.text('Continue reading'), findsNothing);
     });
 
     testWidgets('Arabic device → Arabic UI, right-to-left', (tester) async {
