@@ -41,6 +41,10 @@ fixed and covered:
 | Failed publish left the new private `edits.json` in place | The private snapshot is part of the rollback; the published metadata digest is authoritative, and a mismatched or stale snapshot is ignored | PHP: published edit A → failed publish of edit B keeps A in read and search; failed removal keeps A; a stale snapshot after a published removal is ignored |
 | Update deleted the old copy before `index.json` was written | Releases install into their own hash-named folder; the old folder is pruned only after the index commit; a failed commit deletes the new folder and keeps the old copy; `recover()` cleans up after a killed install; index writes are serialised and file-locked | Dart: failed index commit keeps the old readable copy and discards the new folder, retry succeeds; `recover()` removes orphans and dead rows; concurrent index updates keep both books |
 
+Linux CI for the third-review head (`400c4e9`) is green: all five jobs succeeded
+(run
+<https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48513405957>).
+
 ## 1. Python data pipeline
 
 ```

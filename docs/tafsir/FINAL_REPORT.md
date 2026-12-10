@@ -114,7 +114,7 @@ on the server. Private JSON imports are gzipped beside them and never public.
 | `flutter test` (whole app) | **895 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
 | Tafsir Flutter tests | **61 passed** |
 | `deno test` (Quran function) | **4 passed** |
-| Linux CI on `ec59067` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) — run 48500431237 |
+| Linux CI on `400c4e9` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) — run 48513405957 |
 | `flutter build web --release` | **built** |
 | `flutter build apk --debug` | **built** (464 s; Kotlin channel compiles) |
 | `python -m tool.tafsir verify` | manifest, sizes, SHA-256, gzip roundtrip, integrity all match |
