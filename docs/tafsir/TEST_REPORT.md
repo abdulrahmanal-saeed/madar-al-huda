@@ -29,6 +29,10 @@ are fixed and covered:
 | Publish rollback restored only one row | Snapshot every version row, manifest bytes and both metadata copies; restore all on failure | PHP: v1 published → v2 failure restores v1 + manifest; same-version failure too |
 | Read/search used live draft edits | Publish snapshots `edits.json` privately; read and search use that snapshot | PHP: draft edit/revert invisible; published edit visible to read/search |
 
+Linux CI for the second-review head (`ec59067`) is green: all five jobs
+succeeded (run
+<https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48500431237>).
+
 ## 1. Python data pipeline
 
 ```
