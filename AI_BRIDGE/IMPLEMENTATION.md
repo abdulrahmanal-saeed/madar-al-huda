@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-10 — Sign-in during first-run setup (P05-09)
+
+Added a bilingual Google and guest screen after the splash, followed by language and appearance, location, and a combined notifications and reminders step. The welcome logo uses the app's two artwork layers, with a single turn of its orbit after the splash when motion is enabled. The account screen uses the existing Android OAuth callback. A restored session resumes at language and appearance. See the [feature registration](../docs/architecture/FIRST_RUN.md) and the pull request for validation results.
+
 ## 2026-12-07 — Academy tab and owner switch (ACA-00 to ACA-02)
 
 Replaced the Prayer tab with a gated Academy tab. The prayer hub, prayer times and Qibla keep their paths and now sit in the Home branch (dock stays; Home's card and the Qibla shortcut open them). The tab opens the awaiting-scholarly-review page until the owner turns on `app.features.academy` (owner-only dashboard form, true only for a literal true, audited as `academy=on|off`). Tests run: full Flutter suite 673 passing, a second pass with `MADAR_FEATURE_PREVIEW=false MADAR_MANAGED_RELEASE=true` (50), `flutter analyze --fatal-infos`, `gen-l10n`, `dart format`, `tool/check_private_content.py`, `apps/mobile/tool/policy_checks.sh`, and `hosting/tests/academy_settings_test.php` with neighbouring PHP suites. **Not done:** no academy data, import, review, feed, admin screens or learning UI yet (ACA-03 onward); nothing published or deployed; the English academy subtitle is new copy awaiting owner review. Flutter 3.50.0 was installed in the container from the official archive (checksum verified) to run these.

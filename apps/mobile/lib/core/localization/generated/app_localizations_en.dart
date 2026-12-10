@@ -2092,6 +2092,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadsLibraryTab => 'Library';
 
   @override
+  String get firstRunAccountTitle => 'Welcome to Madar Al-Huda';
+
+  @override
+  String get firstRunAccountBody =>
+      'Your companion for Quran, prayer, and daily remembrance.';
+
+  @override
+  String get firstRunContinueAsGuest => 'Continue as a guest';
+
+  @override
+  String get firstRunGoogleOpening => 'Opening Google sign-in…';
+
+  @override
+  String get firstRunGoogleOpened =>
+      'Finish signing in in your browser, then return to the app.';
+
+  @override
   String get firstRunLookTitle => 'Choose your language and look';
 
   @override
@@ -2102,18 +2119,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunNotificationsBody =>
-      'Madar Al-Huda reminds you of prayer times, morning and evening adhkar, and the supplications you choose. Reminders are made on your phone; nothing is sent anywhere.';
+      'Choose reminders for prayer times, adhkar, and more. They’re scheduled on your phone, and you can change them any time in Settings.';
 
   @override
-  String get firstRunNotificationsAllow => 'Allow notifications';
+  String get firstRunNotificationsAllow => 'Enable reminders and start';
 
   @override
   String get firstRunLocationBody =>
       'Your location gives exact prayer times and the qibla wherever you are. It stays on your phone. You can also pick a city later.';
-
-  @override
-  String get firstRunRemindersBody =>
-      'Pick the reminders you want. You can change them any time from Settings.';
 
   @override
   String get firstRunSelectAll => 'Select all';

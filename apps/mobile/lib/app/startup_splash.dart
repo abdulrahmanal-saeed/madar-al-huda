@@ -19,6 +19,12 @@ class StartupSplash extends StatefulWidget {
   final VoidCallback onDismissed;
   final BrandSeason season;
 
+  static bool isVisibleOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_SplashVisibility>()
+          ?.visible ??
+      false;
+
   @override
   State<StartupSplash> createState() => _StartupSplashState();
 }
@@ -54,12 +60,25 @@ class _StartupSplashState extends State<StartupSplash> {
         excluding: _visible,
         child: ExcludeSemantics(
           excluding: _visible,
-          child: IgnorePointer(ignoring: _visible, child: widget.child),
+          child: IgnorePointer(
+            ignoring: _visible,
+            child: _SplashVisibility(visible: _visible, child: widget.child),
+          ),
         ),
       ),
       if (_visible) _SplashScreen(season: widget.season, onContinue: _dismiss),
     ],
   );
+}
+
+class _SplashVisibility extends InheritedWidget {
+  const _SplashVisibility({required this.visible, required super.child});
+
+  final bool visible;
+
+  @override
+  bool updateShouldNotify(_SplashVisibility oldWidget) =>
+      oldWidget.visible != visible;
 }
 
 class _SplashScreen extends StatelessWidget {

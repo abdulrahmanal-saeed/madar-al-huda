@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/auth/google_account.dart';
 import '../core/localization/l10n_extension.dart';
 import '../core/platform/web_app.dart';
 import '../core/storage/key_value_store.dart';
@@ -15,6 +16,7 @@ import '../features/reminders/presentation/reminder_settings_sections.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/settings/domain/app_settings.dart';
 import '../features/worship/application/worship_location.dart';
+import 'first_run_account.dart';
 
 /// Set once the first-run steps are finished or skipped.
 const firstRunDoneKey = 'app.firstRunDone.v1';
@@ -29,9 +31,7 @@ bool firstRunDone(KeyValueStore store) {
   }
 }
 
-/// The first launch, right after the splash: language and theme, then why
-/// the app asks for notifications and location (one screen each), then
-/// which reminders to turn on.
+/// The first launch: account, language and theme, location, and notifications.
 class FirstRunFlow extends ConsumerStatefulWidget {
   const FirstRunFlow({required this.onDone, super.key});
 
@@ -41,7 +41,7 @@ class FirstRunFlow extends ConsumerStatefulWidget {
   ConsumerState<FirstRunFlow> createState() => _FirstRunFlowState();
 }
 
-enum _Step { look, notifications, location, reminders }
+enum _Step { account, look, location, notifications }
 
 /// Every on/off reminder, for the first-run «select all» button.
 typedef _ReminderSwitch = ({
@@ -89,15 +89,22 @@ final List<_ReminderSwitch> _reminders = [
 ];
 
 class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
-  _Step _step = _Step.look;
+  late _Step _step =
+      phoneOnlyFeatures && ref.read(googleAuthProvider)?.currentUser == null
+      ? _Step.account
+      : _Step.look;
   bool _busy = false;
   late ReminderSettings _choice = ref.read(reminderSettingsProvider);
 
-  /// The website cannot send notifications in the background, so it skips
-  /// the notification and reminder steps.
+  /// The website skips mobile account setup and background notifications.
   static final _steps = phoneOnlyFeatures
       ? _Step.values
       : const [_Step.look, _Step.location];
+
+  void _continueFromAccount() {
+    // The Google callback can arrive while the guest transition is settling.
+    if (_step == _Step.account) _next();
+  }
 
   void _next() {
     final at = _steps.indexOf(_step);
@@ -109,6 +116,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
   }
 
   Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await action();
@@ -121,10 +129,12 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
   }
 
   Future<void> _finish() async {
+    if (_busy) return;
     setState(() => _busy = true);
+    final choice = _choice;
     try {
-      await ref.read(reminderSettingsProvider.notifier).update(_choice);
-      if (_choice.anyEnabled && phoneOnlyFeatures) {
+      await ref.read(reminderSettingsProvider.notifier).update(choice);
+      if (choice.anyEnabled && phoneOnlyFeatures) {
         final scheduler = ref.read(reminderSchedulerProvider);
         if (!(await scheduler.permissions()).notifications) {
           await scheduler.requestNotifications();
@@ -145,37 +155,16 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final page = switch (_step) {
+      _Step.account => FirstRunAccount(
+        key: const Key('first-run-account'),
+        onContinue: _continueFromAccount,
+      ),
       _Step.look => _look(context),
-      _Step.notifications => _explain(
-        context,
-        key: const Key('first-run-notifications'),
-        icon: Icons.notifications_active_outlined,
-        title: l10n.firstRunNotificationsTitle,
-        body: l10n.firstRunNotificationsBody,
-        allow: l10n.firstRunNotificationsAllow,
-        onAllow: () => _run(
-          () => ref.read(reminderSchedulerProvider).requestNotifications(),
-        ),
-      ),
-      _Step.location => _explain(
-        context,
-        key: const Key('first-run-location'),
-        icon: Icons.my_location_outlined,
-        title: l10n.startupLocationTitle,
-        body: l10n.firstRunLocationBody,
-        allow: l10n.useLocation,
-        onAllow: () =>
-            _run(() => ref.read(worshipLocationProvider.notifier).useDevice()),
-        onLater: () => _run(
-          () =>
-              ref.read(worshipLocationProvider.notifier).deferDeviceAtStartup(),
-        ),
-      ),
-      _Step.reminders => _remindersPage(context),
+      _Step.location => _location(context),
+      _Step.notifications => _notifications(context),
     };
     return Material(
       color: scheme.surface,
@@ -349,41 +338,47 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
     );
   }
 
-  Widget _explain(
-    BuildContext context, {
-    required Key key,
-    required IconData icon,
-    required String title,
-    required String body,
-    required String allow,
-    required VoidCallback onAllow,
-    VoidCallback? onLater,
-  }) {
+  Widget _location(BuildContext context) {
     final l10n = context.l10n;
     return _Page(
-      key: key,
+      key: const Key('first-run-location'),
       action: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FilledButton(
             key: const Key('first-run-allow'),
-            onPressed: _busy ? null : onAllow,
-            child: Text(allow),
+            onPressed: _busy
+                ? null
+                : () => _run(
+                    () =>
+                        ref.read(worshipLocationProvider.notifier).useDevice(),
+                  ),
+            child: Text(l10n.useLocation),
           ),
           const SizedBox(height: AppSpacing.sm),
           TextButton(
             key: const Key('first-run-later'),
-            onPressed: _busy ? null : (onLater ?? _next),
+            onPressed: _busy
+                ? null
+                : () => _run(
+                    () => ref
+                        .read(worshipLocationProvider.notifier)
+                        .deferDeviceAtStartup(),
+                  ),
             child: Text(l10n.startupLocationLater),
           ),
         ],
       ),
       children: [
         const SizedBox(height: AppSpacing.xl),
-        _heading(context, icon, title),
+        _heading(
+          context,
+          Icons.my_location_outlined,
+          l10n.startupLocationTitle,
+        ),
         const SizedBox(height: AppSpacing.lg),
         Text(
-          body,
+          l10n.firstRunLocationBody,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.7),
         ),
@@ -391,22 +386,31 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
     );
   }
 
-  Widget _remindersPage(BuildContext context) {
+  Widget _notifications(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final all = _reminders.every((r) => r.value(_choice));
     return _Page(
-      key: const Key('first-run-reminders'),
+      key: const Key('first-run-notifications'),
       action: FilledButton(
         key: const Key('first-run-finish'),
         onPressed: _busy ? null : _next,
-        child: Text(l10n.firstRunStart),
+        child: Text(
+          _choice.anyEnabled
+              ? l10n.firstRunNotificationsAllow
+              : l10n.firstRunStart,
+          textAlign: TextAlign.center,
+        ),
       ),
       children: [
-        _heading(context, Icons.notifications_outlined, l10n.remindersTitle),
+        _heading(
+          context,
+          Icons.notifications_outlined,
+          l10n.firstRunNotificationsTitle,
+        ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          l10n.firstRunRemindersBody,
+          l10n.firstRunNotificationsBody,
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium,
         ),
@@ -415,18 +419,25 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
           alignment: AlignmentDirectional.centerEnd,
           child: OutlinedButton.icon(
             key: const Key('first-run-select-all'),
-            onPressed: () => setState(() {
-              for (final reminder in _reminders) {
-                _choice = reminder.apply(_choice, !all);
-              }
-            }),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    for (final reminder in _reminders) {
+                      _choice = reminder.apply(_choice, !all);
+                    }
+                  }),
             icon: Icon(all ? Icons.remove_done : Icons.done_all),
             label: Text(all ? l10n.firstRunClearAll : l10n.firstRunSelectAll),
           ),
         ),
-        ReminderSettingsSections(
-          settings: _choice,
-          onChanged: (next) async => setState(() => _choice = next),
+        IgnorePointer(
+          ignoring: _busy,
+          child: ReminderSettingsSections(
+            settings: _choice,
+            onChanged: (next) async {
+              if (!_busy) setState(() => _choice = next);
+            },
+          ),
         ),
       ],
     );

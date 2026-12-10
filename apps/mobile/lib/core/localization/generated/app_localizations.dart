@@ -3716,6 +3716,36 @@ abstract class AppLocalizations {
   /// **'Library'**
   String get downloadsLibraryTab;
 
+  /// Welcome heading on the first-run account screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Madar Al-Huda'**
+  String get firstRunAccountTitle;
+
+  /// Short app introduction on the first-run account screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Your companion for Quran, prayer, and daily remembrance.'**
+  String get firstRunAccountBody;
+
+  /// First run: proceed without signing in.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue as a guest'**
+  String get firstRunContinueAsGuest;
+
+  /// First run: shown while opening the Google sign-in browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening Google sign-in…'**
+  String get firstRunGoogleOpening;
+
+  /// First run: shown after the Google sign-in browser opens.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish signing in in your browser, then return to the app.'**
+  String get firstRunGoogleOpened;
+
   /// First run: language and theme.
   ///
   /// In en, this message translates to:
@@ -3737,13 +3767,13 @@ abstract class AppLocalizations {
   /// First run: why notifications.
   ///
   /// In en, this message translates to:
-  /// **'Madar Al-Huda reminds you of prayer times, morning and evening adhkar, and the supplications you choose. Reminders are made on your phone; nothing is sent anywhere.'**
+  /// **'Choose reminders for prayer times, adhkar, and more. They’re scheduled on your phone, and you can change them any time in Settings.'**
   String get firstRunNotificationsBody;
 
-  /// First run: allow notifications.
+  /// First run: save selected reminders, request notification permission if needed, and finish.
   ///
   /// In en, this message translates to:
-  /// **'Allow notifications'**
+  /// **'Enable reminders and start'**
   String get firstRunNotificationsAllow;
 
   /// First run: why location.
@@ -3751,12 +3781,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your location gives exact prayer times and the qibla wherever you are. It stays on your phone. You can also pick a city later.'**
   String get firstRunLocationBody;
-
-  /// First run: reminders intro.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick the reminders you want. You can change them any time from Settings.'**
-  String get firstRunRemindersBody;
 
   /// First run: select all reminders.
   ///
