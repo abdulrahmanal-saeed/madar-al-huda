@@ -14,9 +14,7 @@ import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
 import '../domain/journey_content.dart';
 import 'journey_media_controls.dart';
-
-String journeyText(BuildContext context, String ar, String en) =>
-    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+import 'journey_unit_label.dart';
 
 class JourneyUnitPanel extends ConsumerWidget {
   const JourneyUnitPanel({
@@ -24,6 +22,7 @@ class JourneyUnitPanel extends ConsumerWidget {
     required this.ayah,
     required this.onComplete,
     required this.completed,
+    this.showTitle = true,
     super.key,
   });
 
@@ -31,6 +30,7 @@ class JourneyUnitPanel extends ConsumerWidget {
   final String ayah;
   final VoidCallback onComplete;
   final bool completed;
+  final bool showTitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,11 +76,18 @@ class JourneyUnitPanel extends ConsumerWidget {
                 copy('معاينة تحريرية خاصة', 'Private editorial preview'),
                 style: Theme.of(context).textTheme.labelMedium,
               ),
-            Text(
-              language == 'ar' ? unit.title.ar : unit.title.en,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            if (paragraph != null)
+            if (showTitle)
+              Text(
+                language == 'ar' ? unit.title.ar : unit.title.en,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            if (paragraph != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                copy('شرح الآية', 'Verse explanation'),
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 child: SelectableText(
@@ -88,7 +95,10 @@ class JourneyUnitPanel extends ConsumerWidget {
                   key: const ValueKey('journey-verse-explanation'),
                 ),
               ),
+            ],
             ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: const Icon(Icons.article_outlined),
               title: Text(copy('نص الدرس', 'Lesson text')),
               children: [
                 Padding(
@@ -101,6 +111,8 @@ class JourneyUnitPanel extends ConsumerWidget {
               _JourneyRelated(related: unit.related, draft: isDraft),
             if (unit.activity.isNotEmpty)
               ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                leading: const Icon(Icons.edit_note_rounded),
                 title: Text(copy('نشاط اختياري', 'Optional activity')),
                 children: [
                   Padding(
@@ -111,6 +123,8 @@ class JourneyUnitPanel extends ConsumerWidget {
               ),
             if (unit.questionCount > 0)
               ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                leading: const Icon(Icons.quiz_outlined),
                 title: Text(copy('أسئلة الفهم', 'Knowledge checks')),
                 children: [
                   if (unit.questions.length < unit.questionCount)
@@ -233,6 +247,8 @@ class _JourneyRelatedState extends ConsumerState<_JourneyRelated> {
   Widget build(BuildContext context) {
     String copy(String ar, String en) => journeyText(context, ar, en);
     return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      leading: const Icon(Icons.link_rounded),
       title: Text(copy('مواد مرتبطة', 'Related materials')),
       onExpansionChanged: (open) => setState(() => _open = open),
       children: [if (_open) _publishedResources(context)],

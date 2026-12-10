@@ -3,6 +3,9 @@
 The private preview serves original units from the blocked package. It checks
 both block flags and payload checksums. Keep the package outside the web
 build. The loopback server sends no-store and accepts same-origin requests.
+The preview title index returns the Arabic and English editorial titles,
+without the lesson text. Learner cards use readable surah names and canonical
+ayah spans even when the title index is unavailable.
 
 Build Flutter web with MADAR_TAFSIR_JOURNEY_PREVIEW=true and
 MADAR_MANAGED_RELEASE=true. Disable the preview build service worker with

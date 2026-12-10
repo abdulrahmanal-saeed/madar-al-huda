@@ -10,7 +10,7 @@ import '../../quran/data/quran_services.dart';
 import '../../quran/data/verse_timings.dart';
 import '../../quran/presentation/recitation_player.dart';
 import '../data/journey_recitation.dart';
-import 'journey_unit_panel.dart';
+import 'journey_unit_label.dart';
 
 class JourneyRecitationControls extends ConsumerStatefulWidget {
   const JourneyRecitationControls({

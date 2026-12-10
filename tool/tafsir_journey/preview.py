@@ -142,6 +142,10 @@ def load_package(path, published_resources=None):
 
 
 def handler_for(web_root, units):
+    titles = {key: json.loads(unit)["title"] for key, unit in units.items()}
+    title_payload = json.dumps({"version": 1, "titles": titles}, ensure_ascii=False,
+                               separators=(",", ":")).encode("utf-8")
+
     class PreviewHandler(SimpleHTTPRequestHandler):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=web_root, **kwargs)
@@ -165,7 +169,8 @@ def handler_for(web_root, units):
                     self.send_error(403)
                     return
                 match = re.fullmatch(r"/__qtj_preview/units/([^/]+)\.json", path)
-                payload = units.get(match[1]) if match else None
+                payload = (title_payload if path == "/__qtj_preview/titles.json"
+                           else units.get(match[1]) if match else None)
                 if payload is None:
                     self.send_error(404)
                     return

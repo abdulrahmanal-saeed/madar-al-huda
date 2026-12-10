@@ -5,6 +5,7 @@ import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
+import 'package:madar_al_huda/features/tafsir_journey/data/journey_repository.dart';
 import 'package:madar_al_huda/features/tafsir_journey/domain/journey_progress.dart';
 import 'package:madar_al_huda/features/tafsir_journey/presentation/tafsir_journey_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +66,15 @@ void main() {
           overrides: [
             keyValueStoreProvider.overrideWithValue(store),
             mushafEditionProvider.overrideWith((_) => edition!),
+            journeyPreviewTitlesProvider.overrideWith(
+              (_) async => const {
+                1: (ar: 'الهداية والعبادة', en: 'Guidance and Worship'),
+                2: (
+                  ar: 'الإيمان والشكر والاستجابة',
+                  en: 'Faith, Gratitude and Obedience',
+                ),
+              },
+            ),
           ],
           child: const MaterialApp(
             localizationsDelegates: [
@@ -77,10 +87,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Start journey'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('30 days'));
       await tester.pumpAndSettle();
-      expect(find.text('1:1–2:43'), findsOneWidget);
-      await tester.tap(find.text('QTJ-001'));
+      final firstUnit = find.text('Guidance and Worship');
+      await tester.scrollUntilVisible(firstUnit, 180);
+      expect(
+        find.textContaining(RegExp(r'From .* 1 to .* 43')),
+        findsOneWidget,
+      );
+      expect(find.text('QTJ-001'), findsNothing);
+      await tester.tap(firstUnit);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Next verse'));
       await tester.pumpAndSettle();
@@ -91,9 +109,12 @@ void main() {
       );
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Continue last unit'));
+      final resume = find.text('Continue last unit');
+      await Scrollable.ensureVisible(tester.element(resume), alignment: .5);
       await tester.pumpAndSettle();
-      expect(find.textContaining('· 2'), findsOneWidget);
+      await tester.tap(resume);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('· verse 2'), findsOneWidget);
     },
   );
   testWidgets('Arabic preview uses RTL and exposes the same plans', (
@@ -118,15 +139,27 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('رحلة مع القرآن — ختمة التفسير'), findsOneWidget);
+    expect(find.text('رحلة مع القرآن'), findsOneWidget);
     expect(
       Directionality.of(tester.element(find.byType(TafsirJourneyScreen))),
       TextDirection.rtl,
     );
+    await tester.tap(find.text('ابدأ الرحلة'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('٦٠ يومًا'));
     await tester.pumpAndSettle();
-    expect(find.text('QTJ-001'), findsOneWidget);
-    expect(find.text('QTJ-002'), findsOneWidget);
-    expect(find.text('QTJ-003'), findsNothing);
+    await tester.scrollUntilVisible(find.text('الوحدة ٢'), 160);
+    expect(find.textContaining('من الآية ٤٤ إلى ٧٤'), findsOneWidget);
+    expect(find.text('QTJ-002'), findsNothing);
+    expect(find.text('الوحدة ٣'), findsNothing);
+
+    final index = find.text('كل الوحدات');
+    await tester.scrollUntilVisible(index, -200);
+    await tester.tap(index);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الجزء ١'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('من الآية ٤٤ إلى ٧٤'), findsOneWidget);
+    expect(find.text('QTJ-002'), findsNothing);
   });
 }

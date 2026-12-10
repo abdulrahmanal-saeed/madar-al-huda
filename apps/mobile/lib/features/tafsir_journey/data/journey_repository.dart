@@ -44,6 +44,11 @@ Uri? localJourneyOrigin(Uri origin) =>
     ? Uri(scheme: 'http', host: origin.host, port: origin.port)
     : null;
 
+final journeyPreviewTitlesProvider =
+    FutureProvider.autoDispose<Map<int, JourneyTitle>>((ref) {
+      return ref.watch(journeyRepositoryProvider).readPreviewTitles();
+    });
+
 class JourneyRepository {
   const JourneyRepository(this.client, {this.origin, required this.mode});
 
@@ -51,6 +56,34 @@ class JourneyRepository {
   final Uri? origin;
   final JourneyVisibility mode;
   bool get configured => origin != null;
+
+  Future<Map<int, JourneyTitle>> readPreviewTitles() async {
+    final local = origin;
+    if (mode != JourneyVisibility.privateStaging ||
+        local == null ||
+        localJourneyOrigin(local) == null) {
+      return const {};
+    }
+    final raw = await _readJson(local.resolve('/__qtj_preview/titles.json'));
+    if (raw == null) return const {};
+    final json = jsonDecode(raw);
+    if (json is! Map<String, dynamic> ||
+        json['version'] != 1 ||
+        json['titles'] is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected Journey title index');
+    }
+    final rows = json['titles'] as Map<String, dynamic>;
+    return Map.unmodifiable({
+      for (var order = 1; order <= journeyUnitCount; order++)
+        if (rows[journeyUnitId(order)]
+            case {'ar': final String ar, 'en': final String en}
+            when ar.trim().isNotEmpty &&
+                en.trim().isNotEmpty &&
+                ar.length <= 160 &&
+                en.length <= 160)
+          order: (ar: ar, en: en),
+    });
+  }
 
   Future<({JourneyUnitContent content, String json})?> read(
     JourneyQuery query,
@@ -61,6 +94,20 @@ class JourneyRepository {
     final uri = mode == JourneyVisibility.privateStaging
         ? base.resolve('/__qtj_preview/units/$id.json')
         : base.resolve('/tafsir-journey-data/units/$id.json');
+    final raw = await _readJson(uri);
+    if (raw == null) return null;
+    return (
+      content: JourneyUnitContent.decode(
+        raw,
+        order: query.order,
+        verses: query.verses,
+        expected: mode,
+      ),
+      json: raw,
+    );
+  }
+
+  Future<String?> _readJson(Uri uri) async {
     final request = http.Request('GET', uri)..followRedirects = false;
     final response = await client
         .send(request)
@@ -90,15 +137,6 @@ class JourneyRepository {
         );
       }
     }
-    final raw = utf8.decode(bytes);
-    return (
-      content: JourneyUnitContent.decode(
-        raw,
-        order: query.order,
-        verses: query.verses,
-        expected: mode,
-      ),
-      json: raw,
-    );
+    return utf8.decode(bytes);
   }
 }

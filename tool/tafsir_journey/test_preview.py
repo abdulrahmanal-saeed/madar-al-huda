@@ -2,9 +2,13 @@ import json
 import tempfile
 import unittest
 from hashlib import sha256
+from http.server import ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
-from tool.tafsir_journey.preview import question_projection
+from tool.tafsir_journey.preview import handler_for, question_projection
 from tool.tafsir_journey.stage_release import ROOT, mushaf_index, stage
 
 
@@ -21,6 +25,29 @@ class PreviewTests(unittest.TestCase):
         source = "Q1 | Question?\nA First\nA Repeated\nB Another\nKey B"
         self.assertIsNone(question_projection({"id": "Q1", "original": source,
                        "answerSource": "Key B", "answerOption": "B"}))
+
+
+    def test_title_index_is_limited_to_same_origin_and_omits_lesson_text(self):
+        with tempfile.TemporaryDirectory() as work:
+            title = {"ar": "الهداية والعبادة", "en": "Guidance and Worship"}
+            units = {"QTJ-001": json.dumps({"title": title, "lessons": "draft text"}).encode()}
+            handler = handler_for(Path(work), units)
+            with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+                origin = f"http://127.0.0.1:{server.server_port}"
+                route = f"{origin}/__qtj_preview/titles.json"
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    with urlopen(Request(route, headers={"Origin": origin})) as response:
+                        self.assertEqual(response.headers["Cache-Control"], "no-store")
+                        self.assertEqual(json.load(response), {"version": 1, "titles": {"QTJ-001": title}})
+                    with self.assertRaises(HTTPError) as failure:
+                        urlopen(Request(route, headers={"Origin": "https://example.test"}))
+                    self.assertEqual(failure.exception.code, 403)
+                    failure.exception.close()
+                finally:
+                    server.shutdown()
+                    thread.join()
 
 
 class ReleaseStagingTests(unittest.TestCase):

@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
-import '../domain/journey_progress.dart';
-import 'journey_unit_panel.dart';
+import 'journey_unit_label.dart';
 
 Future<void> showJourneyDownloads(
   BuildContext context, {
   required List<int> orders,
   required JourneyQuery Function(int) query,
+  required ({String title, String range}) Function(BuildContext, int) label,
   bool selectAll = false,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -23,6 +23,7 @@ Future<void> showJourneyDownloads(
       orders: orders,
       query: query,
       selectAll: selectAll,
+      label: label,
     ),
   ),
 );
@@ -32,11 +33,13 @@ class _JourneyDownloads extends ConsumerStatefulWidget {
     required this.orders,
     required this.query,
     required this.selectAll,
+    required this.label,
   });
 
   final List<int> orders;
   final JourneyQuery Function(int) query;
   final bool selectAll;
+  final ({String title, String range}) Function(BuildContext, int) label;
 
   @override
   ConsumerState<_JourneyDownloads> createState() => _JourneyDownloadsState();
@@ -137,10 +140,10 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
               children: [
                 for (final order in widget.orders)
                   CheckboxListTile(
-                    title: Text(journeyUnitId(order)),
+                    title: Text(widget.label(context, order).title),
                     subtitle: _saved.contains(order)
                         ? Text(_text('النص محفوظ', 'Text saved'))
-                        : null,
+                        : Text(widget.label(context, order).range),
                     value: _selected.contains(order),
                     onChanged: _busy
                         ? null
