@@ -7,6 +7,7 @@ require_once __DIR__.'/academy-agent.php';
 require_once __DIR__.'/academy-drive-agent.php';
 require_once __DIR__.'/agent-limits.php';
 require_once __DIR__.'/catalog-agent.php';
+require_once __DIR__.'/widget-content-agent.php';
 require_once __DIR__.'/episode-texts.php';
 
 /*
@@ -421,6 +422,7 @@ function agentTools(string $mode = 'chat'): array
         ...academyAgentTools(),
         ...academyDriveAgentTools(),
         ...catalogAgentTools(),
+        ...widgetContentAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -492,6 +494,7 @@ function agentTools(string $mode = 'chat'): array
 
 function agentCall(PDO $db, array $key, string $tool, array $args): array
 {
+    if (in_array($tool, ['widget_content_list', 'widget_content_add'], true)) return widgetContentAgentCall($db, $key, $tool, $args);
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'hadith_')) return hadithAgentCall($db,$key,$tool,$args);
@@ -549,6 +552,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
                 AGENT_SECTIONS, array_keys(AGENT_SECTIONS),
             ), 'duas_topics' => topics(), 'custom_library_tools' => array_column(agentLibraryTools(), 'name'),
                 'episode_text_tools' => array_column(agentEpisodeTextTools(), 'name'),
+                'widget_content_tools' => array_column(widgetContentAgentTools(), 'name'),
                 'daily_dua_audio_tool' => 'attach_dua_audio', 'structured_fiqh_tools'=>array_column(fiqhAgentTools(),'name'),'article_tools'=>array_column(articleAgentTools(),'name'),'hadith_tools'=>array_column(hadithAgentTools(),'name'),'academy_tools'=>array_column(academyAgentTools(),'name'),'academy_drive_tools'=>array_column(academyDriveAgentTools(),'name'),
                 'catalog_graph_tools'=>array_column(catalogAgentTools(),'name')];
         case 'list_library_sections':
@@ -800,6 +804,7 @@ function serveMcp(PDO $db, string $secret): never
                     . (agentPublishMode($db) === 'chat'
                         ? 'To put changes in the app, call draft_changes, show the owner the changes, ask whether to publish, and call publish only after an explicit yes. Every publish needs its own yes. '
                         : 'To put changes in the app, call request_publish: the owner approves it in the dashboard; you cannot publish yourself. ')
+                    . 'For the Android widget and in-app Home card, use widget_content_list, confirm the exact text and destination with the owner, then call widget_content_add with ownerConfirmed=true. Keep the supplied wording and attribution. It appends only to the draft. '
                     . 'Speak Egyptian Arabic unless the owner writes in English.',
             ]]);
         case 'notifications/initialized':
