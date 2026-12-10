@@ -43,14 +43,14 @@ blocked. The private corpus and editorial records are excluded from Git.
 | --- | --- | --- |
 | 1. Architecture and existing components | Main/PR audit, design references, private scope and dependency map | Review |
 | 2. Data model and Quran coverage | Actual Mushaf metadata parity, immutable canonical keys, validated actual index | Review |
-| 3. Source extraction and import | Original revisions and checksums, pilot then first juz then remaining units, replay and rollback tests | Pending |
-| 4. Plans and progress | Local plans preserve durable progress across pause and plan changes | Pending |
-| 5. Unit and Quran/Tafsir renderer | Bilingual original sources plus existing reader and tafsir integration | Pending |
-| 6. Shared relationships | Typed references, source checks, ordered placements without recursive embeddings | Pending |
-| 7. Web and admin | Protected preview, route and flag checks, editorial and import workflows | Pending |
-| 8. Flutter and media | Accessible renderer, existing players, source eligibility, playback checks | Pending |
-| 9. MCP, discovery, offline | Shared services, protected metadata and verified cache/withdrawal | Pending |
-| 10. Release verification | Regression, security, deployment and rollback evidence, draft PR | Pending |
+| 3. Source extraction and import | Original revisions and checksums, pilot then first juz then remaining units, replay and rollback tests | Review |
+| 4. Plans and progress | Local plans preserve progress across pause and plan changes | Preview |
+| 5. Unit and Quran/Tafsir renderer | Bilingual original sources plus existing reader and tafsir integration | Partial |
+| 6. Shared relationships | Typed references, source checks, ordered placements without recursive embeddings | Partial |
+| 7. Web and admin | Protected preview, route and flag checks, editorial and import workflows | Preview |
+| 8. Flutter and media | Accessible renderer, existing players, source eligibility, playback checks | Partial |
+| 9. MCP, discovery, offline | Shared services, protected metadata and verified cache/withdrawal | Partial |
+| 10. Release verification | Regression, security, deployment and rollback evidence, draft PR | Review |
 
 ## Publication dependencies
 
@@ -85,3 +85,68 @@ targets as published (50 articles, 35 fiqh issues, five Names of Allah).
 This verifies target visibility only. The Journey source records and edges
 remain gated. Full comparison of the graph's newer proposal packages and
 validation of scholarly references remain open.
+## 4–9. Preview integration and boundaries
+
+- **Plans and progress.** Four pace choices share the same 120 canonical
+  units. The local preview saves plan, pause state and verse cursor. It has
+  a progress model with unique completion and study-cycle history. The
+  preview cannot record educational completion while the original lessons
+  remain outside the learner's surface.
+- **Reader.** The web/Android Flutter preview runs beneath the existing
+  Quran navigation. It reads numbered ayat from the mounted Tanzil edition
+  and opens the existing tafsir component for a selected ayah. It inherits
+  language, appearance and text size. The existing recitation interface is
+  accessible through the Quran reader.
+- **Admin and MCP.** The owner workspace previews the uploaded original
+  teaching and assessment text, validates the package, and records gated
+  draft imports and rollbacks. The MCP work uses the same service, scoped
+  key access, and shared relationship reads. Existing catalog source data
+  and graph history were not modified.
+- **Complete private corpus.** All 840 originals from 120 units were
+  retrieved with revisions. The extractor reconciled both language
+  sequences, all 120 placement manifests and 599 explicitly keyed questions.
+  A full isolated preview reported 120 candidate creates, zero structural
+  errors and zero conflicts, and made no writes to the draft store. The
+  source warnings and unresolved counts remain in the report.
+- **Relationships.** The live graph reports 960 outgoing and 219 incoming
+  edges for the Journey unit type. The catalog resolved 90 distinct explicit
+  package targets as published. Connector limits interrupted the comparison
+  of all candidate tuples. Existing graph records were left in place and
+  no duplicate imports were attempted.
+- **Media.** The production manifest describes 12 audio episodes and four
+  accompanying videos. The 24 MP3 and eight MP4 Drive objects match the
+  manifest IDs and filenames. All ranges fit their specified units. The
+  current manifest has zero published episodes and no recorded per-file
+  checksums. Editorial clearance, rights confirmation, measured playback
+  and an operational media release remain outstanding.
+
+## Release scope and pending work
+
+Status is partial implementation. The public learning-content projection,
+in-page resource renderer and bounded recitation, media management/player
+integration, Academy activity and revision integration, and versioned
+Journey downloads and withdrawal are still pending. The private source
+reports track the unresolved identifiers, verification of source editions,
+human scholarly and bilingual review, and rights decisions. Both content
+gates remain false.
+
+[Draft PR #272](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/272)
+carries the implementation under review. See [PRIVATE_IMPORT.md](PRIVATE_IMPORT.md)
+for the schema, flags, CLI and safe rollout sequence.
+## Local verification
+
+- Flutter 3.50.0 analyzer passed on the preview code. The release-mode
+  Flutter Web preview and Android debug APK built locally with the explicit
+  preview define.
+- Playwright on the local web build opened the phased route, selected the
+  30-day plan, displayed the four units, opened QTJ-001, and advanced from
+  al-Fatihah 1:1 to 1:2. The remote library feed restricts loopback origins
+  via CORS. Browser playback of the live tafsir sources was outside that
+  local check.
+- PHP coverage, import, MCP permissions, admin boot, local tafsir, catalog,
+  catalog security, Academy import and agent, public web registry/catalog/
+  sitemap and hadith Quran validation checks passed. The existing Apache
+  fixture check passed against the committed LF files after the Windows
+  CRLF checkout affected its whitespace assertion.
+- Python extraction regression checks passed. Local pilot, first-juz and
+  full-package preview evidence is supplied in the private export.

@@ -67,7 +67,10 @@ void main() {
             mushafEditionProvider.overrideWith((_) => edition!),
           ],
           child: const MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
             supportedLocales: AppLocalizations.supportedLocales,
             home: TafsirJourneyScreen(),
           ),
@@ -93,4 +96,37 @@ void main() {
       expect(find.textContaining('· 2'), findsOneWidget);
     },
   );
+  testWidgets('Arabic preview uses RTL and exposes the same plans', (
+    tester,
+  ) async {
+    final edition = await tester.runAsync(() => MushafEdition.load(rootBundle));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
+          mushafEditionProvider.overrideWith((_) => edition!),
+        ],
+        child: const MaterialApp(
+          locale: Locale('ar'),
+          localizationsDelegates: [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: TafsirJourneyScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('رحلة مع القرآن — ختمة التفسير'), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(TafsirJourneyScreen))),
+      TextDirection.rtl,
+    );
+    await tester.tap(find.text('٦٠ يومًا'));
+    await tester.pumpAndSettle();
+    expect(find.text('QTJ-001'), findsOneWidget);
+    expect(find.text('QTJ-002'), findsOneWidget);
+    expect(find.text('QTJ-003'), findsNothing);
+  });
 }

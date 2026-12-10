@@ -70,3 +70,25 @@ Added canonical Mushaf coverage checks, private source extraction and
 checksummed draft previews, a gated owner import workspace, and an internal
 Flutter plan and Quran/tafsir preview for web and Android. Project text,
 religious review and rights remain in the private workflow.
+## Operator tools
+
+Use `php hosting/tools/tafsir-journey-preview.php <private-package>` for the
+same structural preview on an empty in-memory SQLite database. The manifest
+contract is in [import-manifest.schema.json](import-manifest.schema.json).
+
+The storage script accepts an explicitly named existing private database.
+Use the existing backup process before an operator migration or rollback.
+
+```shell
+php hosting/tools/tafsir-journey-storage.php migrate <private-database>
+php hosting/tools/tafsir-journey-storage.php rollback <private-database> <manifest-sha256> --confirm
+```
+
+To turn on the optional authenticated MCP tools, the owner sets
+`MADAR_TAFSIR_JOURNEY_MCP_KEY_IDS` to the numeric IDs of the dedicated
+approved connector keys. The tools support coverage, paginated unit reads,
+one original document per response, plans, shared relationship reads and
+preview/commit with an approved package. Revoking or removing a key revokes
+its access. Public connectors and the general public catalog do not receive
+private Journey content. The draft importer and dashboard share the same
+revision, gate and confirmation logic.
