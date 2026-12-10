@@ -23,7 +23,7 @@ merging.
 | 4 | Publish not atomic under concurrency | Exclusive `flock` around publish/unpublish/rebuild; temp+rename; identical-name check; failed manifest write restores the version row | PHP: concurrent publish refused; failed manifest write leaves status `review`, retry publishes |
 | 5 | Prebuilt deployment only copied files | `tafsir-register-cli.php` verifies the release, records it, creates `read.db`, publishes; docs no longer allow a bare copy | PHP: register a built tree, read it through the API, tampered artifact refused |
 | 6 | Web/site/dashboard data compatibility unverified | Contract tests on both sides: manifest fields the app parses, read-response keys the app parses | Python 18, PHP suite |
-| 7 | Regression tests + Linux CI | Suites listed in §4; branch pushed for CI | pending GitHub Actions run on the pushed SHA |
+| 7 | Regression tests + Linux CI | Suites listed in §4 | Linux CI run 48490717552 green on `da8a7dd` (all five jobs) |
 
 ## 1. Files
 
@@ -97,7 +97,7 @@ on the server. Private JSON imports are gzipped beside them and never public.
 | `flutter test` (whole app) | **884 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
 | Tafsir Flutter tests | **50 passed** |
 | `deno test` (Quran function) | **4 passed** |
-| Linux CI on `527525a` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) |
+| Linux CI on `da8a7dd` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) — run 48490717552 |
 | `flutter build web --release` | **built** |
 | `flutter build apk --debug` | **built** (464 s; Kotlin channel compiles) |
 | `python -m tool.tafsir verify` | manifest, sizes, SHA-256, gzip roundtrip, integrity all match |

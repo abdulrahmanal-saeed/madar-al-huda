@@ -11,12 +11,12 @@ not executed.
 ## 0. Review round for PR #269
 
 The review blockers were fixed and covered by regression tests (details in
-§1–§4 and `FINAL_REPORT.md`). Linux CI for the previous head (`527525a`) was
+§1–§4 and `FINAL_REPORT.md`). Linux CI for the review-fix head (`da8a7dd`) is
 green: all five jobs succeeded — **Secrets & policy**, **Quran Edge Function**,
-**Format, analyze & test**, **Android debug build**, **verify** (run
-<https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48483261809>).
-The run for the review-fix commit is recorded at the end of this section once
-it completes.
+**Format, analyze & test** (format, analyze, 884 tests, web build, the signed
+flag run), **Android debug build**, **verify** (run
+<https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48490717552>).
+The previous head (`527525a`) was also green (run 48483261809).
 
 ## 1. Python data pipeline
 
