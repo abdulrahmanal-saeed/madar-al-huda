@@ -29,6 +29,10 @@ step is only marked done when its output exists in this working tree.
 | 16 | Immutable published versions | done | hashed names; PHP + Python immutability tests |
 | 17 | Atomic/concurrent publish + rollback | done | lock test + failed-manifest rollback test |
 | 18 | Register prebuilt releases | done | `tafsir-register-cli.php` + PHP register tests |
+| 19 | Full release identity (DB + overrides) | done | Dart identity/needs-update tests |
+| 20 | Overrides path + strict failure | done | Downloader tests: final path, 500/404/hash/JSON/base failures |
+| 21 | Rollback all rows + metadata; published edits snapshot | done | PHP rollback/snapshot/search tests |
+| 22 | Deployment order | done | `DEPLOYMENT.md` rollout order |
 
 ## Source facts (verified)
 

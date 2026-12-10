@@ -18,6 +18,17 @@ flag run), **Android debug build**, **verify** (run
 <https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48490717552>).
 The previous head (`527525a`) was also green (run 48483261809).
 
+A second independent review (comment 7578510273) found four more cases; they
+are fixed and covered:
+
+| Case | Fix | Regression test |
+|---|---|---|
+| Edit-only publication not detected | Release identity = DB hash + overrides hash, stored and compared; open handle/cache keyed by it | Dart: identity, needs-update, edit-only visible, removal visible |
+| Overrides path pointed at staging | Persist `installed/<version>/edits.json`; `meta.json` points there | Dart: post-install file exists and the reader shows the edited text |
+| Overrides failures swallowed | Download requires and verifies the declared file (status, digest, base, shape); failure aborts the install | Dart: 500/404/wrong SHA/invalid JSON/wrong base each keep the old copy |
+| Publish rollback restored only one row | Snapshot every version row, manifest bytes and both metadata copies; restore all on failure | PHP: v1 published → v2 failure restores v1 + manifest; same-version failure too |
+| Read/search used live draft edits | Publish snapshots `edits.json` privately; read and search use that snapshot | PHP: draft edit/revert invisible; published edit visible to read/search |
+
 ## 1. Python data pipeline
 
 ```
@@ -58,9 +69,12 @@ php hosting/tests/release_required_test.php
   bulk ZIP import (plain and gzipped, unknown book reported), draft→review→
   publish, content-addressed artifact names, republishing never rewriting an
   existing artifact, new edit sets producing new immutable overrides files,
-  concurrent publish refused by the lock, a failed manifest write restoring the
-  previous version state, registering a prebuilt release tree (database row +
-  private `read.db` + readable API) and refusing a tampered one, manifest
+  draft edits/reverts invisible until publish (read and search), published
+  edit visible to both, concurrent publish refused by the lock, a failed
+  manifest write restoring every version row (the previously published one
+  included), the manifest bytes and metadata, the same for a same-version
+  republish, registering a prebuilt release tree (database row + private
+  `read.db` + readable API) and refusing a tampered one, manifest
   identity and hashes, every manifest path exists, metadata published,
   `.htaccess` rules, no private file in the public tree, read API contract for
   the app (all keys), shared passage, search, owner edit + revert, rollback,
@@ -68,15 +82,16 @@ php hosting/tests/release_required_test.php
   sanitiser, plain text.
 - The other five suites pass unchanged (admin boot, catalog admin, catalog
   security, public web core, release required).
-- **Whole CI PHP list** (the 94 `php`/`node` commands in `mobile-ci.yml`): 83
-  pass, 11 fail. All 11 fail identically on a clean `origin/main` worktree with
-  the same PHP on Windows (§5): `web_app_htaccess_test`,
-  `academy_feed_test`, `academy_media_test`, `academy_backup_test` (0600 mode),
-  `academy_drive_test`, `academy_drive_import_test`, `hadith_package_test`,
-  `agent_limits_test`, `cloud_migration_test`, `hadith_review_scale_test`,
-  `fiqh_stage_test`. They depend on symlinks, POSIX permissions, `/tmp`-style
-  paths or process isolation that Windows does not provide; CI runs them on
-  Linux.
+- **Whole CI PHP list** (the 94 `php`/`node` commands in `mobile-ci.yml`): 84
+  pass, 10 fail. The failing files are the Windows-dependent ones that also
+  fail on a clean `origin/main` worktree with the same PHP (§5):
+  `web_app_htaccess_test`, `academy_feed_test`, `academy_media_test`,
+  `academy_backup_test` (0600 mode), `academy_drive_test`,
+  `academy_drive_import_test`, `hadith_package_test`, `agent_limits_test`,
+  `cloud_migration_test`, `fiqh_stage_test`. (`hadith_review_scale_test`
+  failed in the earlier baseline run and passed this run.) They depend on
+  symlinks, POSIX permissions, `/tmp`-style paths or process isolation that
+  Windows does not provide; CI runs them on Linux.
 - Not exercised automatically: the multipart upload path itself
   (`$_FILES` → `move_uploaded_file`), because it needs a real HTTP POST; the
   functions it calls are covered, and the path is listed for manual QA.
@@ -95,27 +110,32 @@ flutter build apk --debug
 - `gen-l10n`: generated files updated and committed.
 - `dart format`: no changes.
 - `flutter analyze --fatal-infos`: **No issues found!**
-- `flutter test` (whole suite): **884 passed, 8 failed**; all 8 are
+- `flutter test` (whole suite): **892 passed, 8 failed**; all 8 are
   `academy_user_store_test.dart` failing in its own `tearDown` on Windows
   (`The process cannot access the file … errno = 32`). The same 8 fail on a
   clean `origin/main` checkout with the same toolchain (§5). Every other suite,
-  including the 50 new tafsir tests and the updated unified reader test, passes.
-- New tafsir tests: **50 passed**:
+  including the 58 new tafsir tests and the updated unified reader test, passes.
+- New tafsir tests: **58 passed**:
   - `tafsir_models_test.dart` — manifest parsing, HTTPS-only downloads,
     digest validation, unknown schema, ordering, overrides URL from the
-    manifest path (and refusal of a path that escapes the tree), verse keys,
-    versions, entry parsing.
+    manifest path (and refusal of a path that escapes the tree), release
+    identity and needs-update for edit-only/removal, verse keys, versions,
+    entry parsing.
   - `tafsir_text_test.dart` — paragraphs/headings, bold/italic, script and
     event handlers dropped, entities, RTL quotations, `dir`, `<br>`, plain
     text, unbalanced markup, empty input.
   - `tafsir_engine_test.dart` — installed read, shared passage, missing verse,
     owner overrides, update visible despite the cache, rollback visible,
-    delete closes the handle and empties the cache, reinstall reads fresh,
-    `invalidate()` for all books, no-source refusal.
+    edit-only release visible by identity, delete closes the handle and
+    empties the cache, reinstall reads fresh, `invalidate()` for all books,
+    no-source refusal.
   - `tafsir_downloader_test.dart` — install, checksum failure keeps the old
     version, no space, resume with `Range`, interrupted download + retry,
     cancel, update + prune, same version with new content replaces the local
-    copy and records the new hash, corrupt gzip, HTTP manifest refused.
+    copy, a declared overrides file lands at its final path and is read,
+    edit-only update, overrides removal, and 500/404/wrong-SHA/invalid-JSON/
+    wrong-base overrides failures keeping the previous copy, corrupt gzip,
+    HTTP manifest refused.
   - `tafsir_preference_test.dart` — language default, saved choice, restart,
     no books, clearing.
   - `tafsir_remote_test.dart` — the website engine against the PHP response

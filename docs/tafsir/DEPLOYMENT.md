@@ -1,5 +1,29 @@
 # Deployment
 
+## Rollout order (do not change it)
+
+The compatibility adapter and the new client both depend on published data, so
+the data must be live before either is switched on. Keep the current Quran
+function and the current app in service until every step below passes.
+
+1. **Deploy the dashboard code** (`hosting/admin/**`). The workflow runs
+   `tafsir_test.php` before touching the server.
+2. **Import or register the three datasets** (`ar-ibn-kathir`,
+   `ar-al-tabari`, `en-ibn-kathir`) and publish them.
+3. **Verify the published data and all three first-party feeds**:
+   `?feed=tafsir-manifest`, `?feed=tafsir` for each book and a known verse,
+   `?feed=tafsir-search`, the artifact URLs (size, SHA-256, gzip headers,
+   ranges), and one edited verse if overrides exist.
+4. **Deploy the new Quran edge function** (compatibility adapter) only after
+   step 3 passes. Until then the current function stays as it is and serves
+   whatever it served before; the adapter points at the data published in
+   step 2, so there is no window with an empty tafsir.
+5. **Release the app** after the Linux CI and the store checks pass. Older
+   builds keep reading through the adapter; new builds use the manifest.
+
+Confirm the QUL/publisher right to redistribute before any public release; the
+owner approval recorded in `DATA_SOURCES.md` is not a licence confirmation.
+
 ## What this branch deploys
 
 - Code: the new `hosting/admin/tafsir-*.php`, `index.php`, `governance.php`,

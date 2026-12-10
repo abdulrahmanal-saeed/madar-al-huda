@@ -134,6 +134,12 @@ its own digest in the manifest), but it only applies an edit to the ayah key it
 names. `base_sha256` and `base_text_sha256` make a stale edit visible to a
 future audit.
 
+Publishing also writes the exact same bytes to the private
+`.madar-admin/tafsir/builds/<id>/<version>/edits.json`. The website's read and
+search use that private snapshot, and the app downloads the public hashed file,
+so both serve the same published edits — a draft edit or revert is invisible
+until the next publish.
+
 ## 5. First-party read responses
 
 `GET /admin/?feed=tafsir&book=ar-ibn-kathir&ayah=2:255`

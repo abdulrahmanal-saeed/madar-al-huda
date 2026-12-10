@@ -1,5 +1,24 @@
 # Changelog — tafsir
 
+## 1.1.1 — second review fixes (PR #269)
+
+- **Release identity** is the database hash plus the overrides hash. The app
+  persists both (`sha256`, `overridesSha256`), compares the full identity for
+  updates, and ties the open SQLite handle and verse cache to it, so an
+  edit-only publication or a reverted edit is visible without a version bump.
+- **Overrides path** is stored as the final installed path, not the staging
+  path, and the installed `meta.json` points at the final file.
+- **Overrides are mandatory when declared**: HTTP errors, missing digest,
+  SHA-256 mismatch, invalid JSON, a different base database or an invalid edit
+  block the install and keep the previous version. No silent fallback.
+- **Publish rollback restores every affected row** (the archived previous
+  version included), the served manifest bytes and both metadata copies.
+- **Published edits snapshot**: `tafsirRead` and `tafsirSearch` read
+  `builds/<id>/<version>/edits.json`, not the live draft table. Draft edits and
+  draft reverts are not public until published.
+- **Deployment order** documented and enforced operationally: dashboard, data,
+  data verification, edge function, app.
+
 ## 1.1.0 — review fixes (PR #269)
 
 - **Compatibility adapter**: older app builds keep working from Madar's own

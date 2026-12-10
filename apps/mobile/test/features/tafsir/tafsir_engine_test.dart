@@ -94,6 +94,7 @@ void main() {
     String version = '1.0.0',
     String marker = 'one',
     String? sha,
+    String overridesSha = '',
     bool removePrevious = false,
     Map<String, Object?>? overrides,
   }) async {
@@ -105,6 +106,10 @@ void main() {
     final folder = Directory('${paths.installed.path}/ar-ibn-kathir/$version');
     await folder.create(recursive: true);
     final db = '${folder.path}/tafsir.db';
+    final existingDb = File(db);
+    if (await existingDb.exists()) {
+      await existingDb.delete();
+    }
     await File(source).copy(db);
     String? overridesPath;
     if (overrides != null) {
@@ -115,6 +120,7 @@ void main() {
       id: 'ar-ibn-kathir',
       version: version,
       sha256: sha ?? 'a' * 64,
+      overridesSha256: overridesSha,
       bytes: 4096,
       installedAt: DateTime.now(),
       path: folder.path,
@@ -284,6 +290,64 @@ void main() {
     );
     await engine.close();
   });
+
+  test(
+    'an edit-only release is visible without invalidating the engine',
+    () async {
+      await installFixture(
+        sha: '1' * 64,
+        overridesSha: 'o' * 64,
+        overrides: {
+          'schema_version': 1,
+          'book_id': 'ar-ibn-kathir',
+          'base_sha256': 'x',
+          'edits': [
+            {'ayah_key': '1:1', 'text': '<p>نسخة أولى</p>'},
+          ],
+        },
+      );
+      final engine = LocalTafsirEngine(paths);
+      expect(
+        (await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)))!.text,
+        contains('أولى'),
+      );
+      // Same version and database, new overrides file and hash (an edit-only
+      // publication). The release identity changes, so the engine reloads.
+      final installed = (await TafsirInstalledStore(paths)
+          .find('ar-ibn-kathir'))!;
+      await File(installed.overridesPath!).writeAsString(
+        jsonEncode({
+          'schema_version': 1,
+          'book_id': 'ar-ibn-kathir',
+          'base_sha256': 'x',
+          'edits': [
+            {'ayah_key': '1:1', 'text': '<p>نسخة ثانية</p>'},
+          ],
+        }),
+      );
+      await TafsirInstalledStore(paths).put(
+        InstalledTafsir(
+          id: installed.id,
+          version: installed.version,
+          sha256: installed.sha256,
+          overridesSha256: 'p' * 64,
+          bytes: installed.bytes,
+          installedAt: installed.installedAt,
+          path: installed.path,
+          databasePath: installed.databasePath,
+          textEntries: installed.textEntries,
+          overridesPath: installed.overridesPath,
+        ),
+      );
+      final second = await engine.entry(
+        'ar-ibn-kathir',
+        const TafsirAyah(1, 1),
+      );
+      expect(second!.text, contains('ثانية'));
+      expect(second.text, isNot(contains('أولى')));
+      await engine.close();
+    },
+  );
 
   test('the repository refuses to guess when nothing can serve the book', () {
     final repository = TafsirRepository(local: null, remote: null);

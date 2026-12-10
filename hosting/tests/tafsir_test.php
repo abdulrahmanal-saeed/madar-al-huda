@@ -265,9 +265,19 @@ try {
     $edit = tafsirEditSave($db, $owner, 'test-tafsir', '1:1',
         '<p>نص معدّل بيد المالك</p>', 'تصحيح إملائي');
     tcheck(str_contains($edit['original_text'], '1:1'), 'the original text is kept');
+    // A draft edit is not public: the website and the app still read the
+    // published snapshot until a publish writes a new one.
+    $beforePublish = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($beforePublish['edited'] === false && str_contains($beforePublish['text'], '1:1'),
+        'a draft edit is invisible to readers');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'معدّل')['total'] === 0,
+        'a draft edit is invisible to search');
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
     $edited = tafsirRead($db, 'test-tafsir', '1:1');
     tcheck($edited['edited'] === true && str_contains($edited['text'], 'معدّل'),
-        'the reader applies the owner edit');
+        'the reader applies the published owner edit');
+    tcheck(tafsirSearch($db, 'test-tafsir', 'معدّل')['total'] > 0,
+        'search reads the published edit, not the stored text');
     $headOnly = tafsirRead($db, 'test-tafsir', '1:2');
     tcheck(str_contains($headOnly['text'], 'معدّل'), 'a shared ayah sees the edited passage');
     tcheck(count($db->query('SELECT * FROM tafsir_edits')->fetchAll()) === 1, 'one edit row');
@@ -276,10 +286,14 @@ try {
     tafsirEditSave($db, $owner, 'test-tafsir', '1:1', '<p>نص ثانٍ</p>', 'ثانٍ');
     tcheck((int) $db->query('SELECT COUNT(*) FROM tafsir_edits WHERE reverted_at IS NULL')->fetchColumn() === 1,
         'only one active edit per ayah');
+    // Reverting is also a draft change until it is published.
     tafsirEditRevert($db, $owner, 'test-tafsir', '1:1');
+    $stillPublished = tafsirRead($db, 'test-tafsir', '1:1');
+    tcheck($stillPublished['edited'] === true, 'a draft revert does not change the published text');
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
     $reverted = tafsirRead($db, 'test-tafsir', '1:1');
     tcheck($reverted['edited'] === false && str_contains($reverted['text'], '1:1'),
-        'reverting restores the original text');
+        'publishing the revert restores the original text');
     tcheck(count($db->query('SELECT * FROM tafsir_edits')->fetchAll()) === 2,
         'the edit history is kept after revert');
 
@@ -326,27 +340,48 @@ try {
         'a refused concurrent publish changes nothing');
 
     // ------------------------------------------- failed manifest write rollback
-    $badPublic = ttemp('public-bad');
-    if (!is_dir($badPublic)) {
-        mkdir($badPublic, 0777, true);
-    }
+    $manifestBefore = (string) file_get_contents($manifestPath);
+    $v1Before = tafsirVersion($db, 'test-tafsir', '1.0.0');
     $second = "$work/rollback.db";
     tsynthetic($second, 'rollback');
     tafsirImport($db, $editor, 'test-tafsir', '2.0.0', $second, null, '', $root);
     tafsirSetState($db, $editor, 'test-tafsir', '2.0.0', 'review');
     tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'review', 'the new version is in review');
-    // A directory where the manifest file must go makes the final rename fail.
-    mkdir("$badPublic/manifest.json");
-    tcheck(is_dir("$badPublic/manifest.json"), 'the blocking manifest directory exists');
-    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $badPublic));
+    // A read-only manifest makes the final rename fail while leaving the
+    // previous file readable for the snapshot.
+    file_put_contents($manifestPath, $manifestBefore);
+    chmod($manifestPath, 0444);
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $public));
+    $v1After = tafsirVersion($db, 'test-tafsir', '1.0.0');
     tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'review',
-        'a failed publish restores the previous version state');
-    // Removing the directory lets the same publish succeed.
-    rmdir("$badPublic/manifest.json");
-    tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $badPublic);
+        'a failed publish restores the new version row');
+    tcheck($v1After['status'] === 'published'
+        && (int) $v1After['published_at'] === (int) $v1Before['published_at'],
+        'a failed publish restores the previously published version, not just the target row');
+    tcheck((string) file_get_contents($manifestPath) === $manifestBefore,
+        'the previous manifest is restored byte for byte');
+    tcheck(tafsirRead($db, 'test-tafsir', '1:1') !== null,
+        'the previous version is still readable through the API after a failed publish');
+    tcheck(is_file("$public/test-tafsir/1.0.0/metadata.json"),
+        'the previous metadata is present after a failed publish');
+    // The restored manifest is writable again, so the retry succeeds.
+    tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $public);
     tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'published',
         'the retry publishes normally');
-    // Publish 1.0.0 again on the main public root for the remaining checks.
+    // Publish 1.0.0 again for the remaining checks.
+    tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
+
+    // A failure while republishing the same version must restore its own row.
+    $sameBefore = tafsirVersion($db, 'test-tafsir', '1.0.0');
+    $manifestSame = (string) file_get_contents($manifestPath);
+    chmod($manifestPath, 0444);
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public));
+    $sameAfter = tafsirVersion($db, 'test-tafsir', '1.0.0');
+    tcheck($sameAfter['status'] === 'published'
+        && (int) $sameAfter['published_at'] === (int) $sameBefore['published_at'],
+        'a failed same-version republish keeps the published row');
+    tcheck((string) file_get_contents($manifestPath) === $manifestSame,
+        'a failed same-version republish restores the manifest');
     tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public);
 
     // ------------------------------------------------------------- rollback

@@ -154,10 +154,7 @@ class _BookCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final downloads = ref.read(tafsirDownloadsProvider.notifier);
     final have = installed;
-    final outdated =
-        have != null &&
-        (compareTafsirVersions(have.version, book.version) < 0 ||
-            have.sha256 != book.sha256);
+    final outdated = tafsirNeedsUpdate(have, book);
     final busy = status != null && status!.error == null;
     return Card(
       key: Key('tafsir-card-${book.id}'),

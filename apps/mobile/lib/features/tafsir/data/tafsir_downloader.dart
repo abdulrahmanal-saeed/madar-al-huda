@@ -247,30 +247,35 @@ final class TafsirDownloader {
           problem: TafsirProblem.checksum,
         );
       }
-      String? overridesPath;
+      // A declared overrides file is part of the release: if it cannot be
+      // fetched and verified, the install fails and the previous copy stays.
+      String? overridesInStaging;
       if (book.overridesUrl != null) {
-        try {
-          final overrides = await _fetchOverrides(book, staging.path);
-          if (overrides != null) overridesPath = overrides;
-        } on Object {
-          // The published text works without the owner's edits; retry later.
-        }
+        overridesInStaging = '${staging.path}/edits.json';
+        await _fetchOverrides(book, overridesInStaging);
       }
       await _verifyDatabase(db);
       final textEntries = await _countTexts(db.path);
+      final finalFolder = '${folder.path}/${book.version}';
+      final finalOverrides = overridesInStaging == null
+          ? null
+          : '$finalFolder/edits.json';
       final meta = <String, Object?>{
         'id': book.id,
         'version': book.version,
+        'sha256': book.sha256,
+        'overrides_sha256': book.overridesSha256 ?? '',
         'bytes': result.bytes,
         'installed_at': DateTime.now().toUtc().toIso8601String(),
         'path': folder.path,
-        'database': '${folder.path}/${book.version}/tafsir.db',
+        'database': '$finalFolder/tafsir.db',
         'text_entries': textEntries,
-        'overrides': ?overridesPath,
+        // The staging folder is renamed below, so persist the final path.
+        'overrides': ?finalOverrides,
       };
       await File('${staging.path}/meta.json')
           .writeAsString(jsonEncode(meta), flush: true);
-      final target = Directory('${folder.path}/${book.version}');
+      final target = Directory(finalFolder);
       final previous = Directory('${folder.path}/.${book.version}.old');
       if (await previous.exists()) await previous.delete(recursive: true);
       if (await target.exists()) await target.rename(previous.path);
@@ -292,12 +297,13 @@ final class TafsirDownloader {
         id: book.id,
         version: book.version,
         sha256: book.sha256,
+        overridesSha256: book.overridesSha256 ?? '',
         bytes: result.bytes,
         installedAt: DateTime.now(),
         path: target.path,
         databasePath: '${target.path}/tafsir.db',
         textEntries: textEntries,
-        overridesPath: overridesPath,
+        overridesPath: finalOverrides,
       );
       final store = TafsirInstalledStore(paths);
       await store.put(entry);
@@ -308,28 +314,67 @@ final class TafsirDownloader {
     }
   }
 
-  Future<String?> _fetchOverrides(TafsirBook book, String folder) async {
+  /// Fetches the declared overrides file and proves it belongs to this exact
+  /// release. Any failure is fatal: installing without the file the manifest
+  /// declares would show different text than the website.
+  Future<void> _fetchOverrides(TafsirBook book, String target) async {
+    final expected = book.overridesSha256;
+    if (expected == null || expected.isEmpty) {
+      throw const TafsirException(
+        'manifest declares overrides without a digest',
+        problem: TafsirProblem.server,
+      );
+    }
     final response = await client
         .get(book.overridesUrl!, headers: {'Accept': 'application/json'})
         .timeout(timeout);
-    if (response.statusCode == 404) return null;
     if (response.statusCode != 200) {
       throw TafsirException(
         'overrides status ${response.statusCode}',
         problem: TafsirProblem.server,
       );
     }
-    final expected = book.overridesSha256;
-    if (expected != null &&
-        sha256.convert(response.bodyBytes).toString() != expected) {
+    if (response.bodyBytes.length > 8 * 1024 * 1024) {
       throw const TafsirException(
-        'overrides checksum',
+        'overrides file is too large',
+        problem: TafsirProblem.server,
+      );
+    }
+    if (sha256.convert(response.bodyBytes).toString() != expected) {
+      throw const TafsirException(
+        'overrides checksum does not match the manifest',
         problem: TafsirProblem.checksum,
       );
     }
-    final path = '$folder/edits.json';
-    await File(path).writeAsBytes(response.bodyBytes, flush: true);
-    return path;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    } on FormatException {
+      throw const TafsirException(
+        'overrides file is not valid JSON',
+        problem: TafsirProblem.corrupt,
+      );
+    }
+    if (decoded is! Map ||
+        decoded['base_sha256'] != book.uncompressedSha256 ||
+        decoded['edits'] is! List) {
+      throw const TafsirException(
+        'overrides file does not belong to this database',
+        problem: TafsirProblem.mismatch,
+      );
+    }
+    for (final edit in decoded['edits'] as List) {
+      if (edit is! Map ||
+          edit['ayah_key'] is! String ||
+          edit['text'] is! String ||
+          TafsirAyah.tryParse(edit['ayah_key'] as String) == null) {
+        throw const TafsirException(
+          'overrides file has an invalid edit',
+          problem: TafsirProblem.corrupt,
+        );
+      }
+    }
+    await File(target).writeAsBytes(response.bodyBytes, flush: true);
   }
 
   Future<void> _verifyDatabase(File db) async {

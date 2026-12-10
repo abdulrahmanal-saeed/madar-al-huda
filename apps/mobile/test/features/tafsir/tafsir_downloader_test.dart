@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:madar_al_huda/features/tafsir/data/tafsir_downloader.dart';
+import 'package:madar_al_huda/features/tafsir/data/tafsir_repository.dart';
 import 'package:madar_al_huda/features/tafsir/data/tafsir_store.dart';
 import 'package:madar_al_huda/features/tafsir/domain/tafsir_models.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
@@ -100,6 +102,8 @@ TafsirBook bookFor(
   String version = '1.0.0',
   int? declaredBytes,
   String? sha,
+  Uri? overridesUrl,
+  String? overridesSha,
 }) => TafsirBook(
   id: id,
   nameAr: 'تفسير اختبار',
@@ -111,6 +115,8 @@ TafsirBook bookFor(
   sha256: sha ?? sha256.convert(compressed).toString(),
   uncompressedBytes: raw.length,
   uncompressedSha256: sha256.convert(raw).toString(),
+  overridesUrl: overridesUrl,
+  overridesSha256: overridesSha,
   coverage: const {'ayahs': 3},
 );
 
@@ -120,6 +126,45 @@ final class _FixedSpace implements TafsirSpace {
 
   @override
   Future<int?> freeBytes(String path) async => free;
+}
+
+Uint8List editsFor(
+  Uint8List raw,
+  String text, {
+  String bookId = 'ar-ibn-kathir',
+  String? baseSha,
+}) => Uint8List.fromList(
+  utf8.encode(
+    jsonEncode({
+      'schema_version': 1,
+      'book_id': bookId,
+      'base_sha256': baseSha ?? sha256.convert(raw).toString(),
+      'edits': [
+        {'ayah_key': '1:1', 'text': text, 'note': 'test'},
+      ],
+    }),
+  ),
+);
+
+Future<({Uri url, Future<void> Function() close})> startServer(
+  int status,
+  List<int> body,
+) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((request) async {
+    request.response.statusCode = status;
+    request.response.headers.contentType = ContentType(
+      'application',
+      'json',
+      charset: 'utf-8',
+    );
+    request.response.add(body);
+    await request.response.close();
+  });
+  return (
+    url: Uri.parse('http://127.0.0.1:${server.port}/edits.json'),
+    close: () => server.close(force: true),
+  );
 }
 
 void main() {
@@ -316,6 +361,180 @@ void main() {
     final installedBytes = await File(second.databasePath).readAsBytes();
     expect(installedBytes.length, secondBytes.length);
   });
+
+  test(
+    'a declared overrides file lands at its final path and is read',
+    () async {
+      final edits = editsFor(raw, '<p>نص معدل</p>');
+      final editsServer = await startServer(200, edits);
+      addTearDown(editsServer.close);
+      final book = bookFor(
+        url,
+        compressed,
+        raw,
+        overridesUrl: editsServer.url,
+        overridesSha: sha256.convert(edits).toString(),
+      );
+      final downloader = TafsirDownloader(
+        client: client,
+        paths: paths,
+        space: const _FixedSpace(1024 * 1024 * 1024),
+      );
+      final installed = await downloader.install(book);
+      // The persisted path must be the installed folder, not the staging one.
+      expect(installed.overridesPath, '${installed.path}/edits.json');
+      expect(await File(installed.overridesPath!).exists(), isTrue);
+      expect(installed.overridesSha256, sha256.convert(edits).toString());
+      final meta = jsonDecode(
+        await File('${installed.path}/meta.json').readAsString(),
+      ) as Map<String, dynamic>;
+      expect(meta['overrides'], '${installed.path}/edits.json');
+      // And the reader really sees the published edit.
+      final database = await TafsirDatabase.open(installed);
+      final entry = await database.entry(
+        'ar-ibn-kathir',
+        const TafsirAyah(1, 1),
+      );
+      expect(entry, isNotNull);
+      expect(entry!.edited, isTrue);
+      expect(entry.text, contains('نص معدل'));
+      await database.close();
+    },
+  );
+
+  test('an edit-only release updates the identity and the text', () async {
+    final downloader = TafsirDownloader(
+      client: client,
+      paths: paths,
+      space: const _FixedSpace(1024 * 1024 * 1024),
+    );
+    await downloader.install(bookFor(url, compressed, raw));
+    final first = (await TafsirInstalledStore(paths).list()).single;
+    expect(first.overridesSha256, '');
+
+    final edits = editsFor(raw, '<p>تعديل ثانٍ</p>');
+    final editsServer = await startServer(200, edits);
+    addTearDown(editsServer.close);
+    final updated = bookFor(
+      url,
+      compressed,
+      raw,
+      overridesUrl: editsServer.url,
+      overridesSha: sha256.convert(edits).toString(),
+    );
+    expect(updated.sha256, first.sha256, reason: 'the database did not change');
+    await downloader.install(updated);
+    final second = (await TafsirInstalledStore(paths).list()).single;
+    expect(second.sha256, first.sha256);
+    expect(second.overridesSha256, isNot(first.overridesSha256));
+
+    final engine = LocalTafsirEngine(paths);
+    // No invalidate call: the identity change must be detected.
+    final entry = await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1));
+    expect(entry!.text, contains('تعديل ثانٍ'));
+    await engine.close();
+  });
+
+  test('removing the overrides restores the original text', () async {
+    final downloader = TafsirDownloader(
+      client: client,
+      paths: paths,
+      space: const _FixedSpace(1024 * 1024 * 1024),
+    );
+    final edits = editsFor(raw, '<p>معدل</p>');
+    final editsServer = await startServer(200, edits);
+    addTearDown(editsServer.close);
+    await downloader.install(
+      bookFor(
+        url,
+        compressed,
+        raw,
+        overridesUrl: editsServer.url,
+        overridesSha: sha256.convert(edits).toString(),
+      ),
+    );
+    expect(
+      (await TafsirInstalledStore(paths).list()).single.overridesSha256,
+      isNotEmpty,
+    );
+    await downloader.install(bookFor(url, compressed, raw));
+    final plain = (await TafsirInstalledStore(paths).list()).single;
+    expect(plain.overridesSha256, '');
+    expect(plain.overridesPath, isNull);
+    expect(await File('${plain.path}/edits.json').exists(), isFalse);
+    final engine = LocalTafsirEngine(paths);
+    expect(
+      (await engine.entry('ar-ibn-kathir', const TafsirAyah(1, 1)))!.edited,
+      isFalse,
+    );
+    await engine.close();
+  });
+
+  test(
+    'a broken overrides file blocks the install and keeps the old copy',
+    () async {
+      final downloader = TafsirDownloader(
+        client: client,
+        paths: paths,
+        space: const _FixedSpace(1024 * 1024 * 1024),
+      );
+      await downloader.install(bookFor(url, compressed, raw));
+      final first = (await TafsirInstalledStore(paths).list()).single;
+
+      Future<void> expectBlocked(Uri editsUrl, String sha) async {
+        await expectLater(
+          downloader.install(
+            bookFor(
+              url,
+              compressed,
+              raw,
+              overridesUrl: editsUrl,
+              overridesSha: sha,
+            ),
+          ),
+          throwsA(isA<TafsirException>()),
+        );
+        final installed = (await TafsirInstalledStore(paths).list()).single;
+        expect(installed.sha256, first.sha256);
+        expect(installed.overridesSha256, '');
+        final database = await TafsirDatabase.open(installed);
+        final entry = await database.entry(
+          'ar-ibn-kathir',
+          const TafsirAyah(1, 1),
+        );
+        expect(entry!.edited, isFalse);
+        await database.close();
+      }
+
+      final server500 = await startServer(500, utf8.encode('down'));
+      addTearDown(server500.close);
+      await expectBlocked(server500.url, 'f' * 64);
+
+      final server404 = await startServer(404, utf8.encode('missing'));
+      addTearDown(server404.close);
+      await expectBlocked(server404.url, 'f' * 64);
+
+      final good = editsFor(raw, '<p>معدل</p>');
+      final wrongSha = await startServer(200, good);
+      addTearDown(wrongSha.close);
+      await expectBlocked(wrongSha.url, '0' * 64);
+
+      final notJson = await startServer(200, utf8.encode('not json'));
+      addTearDown(notJson.close);
+      await expectBlocked(
+        notJson.url,
+        sha256.convert(utf8.encode('not json')).toString(),
+      );
+
+      final wrongBase = editsFor(raw, '<p>معدل</p>', baseSha: '1' * 64);
+      final wrongBaseServer = await startServer(200, wrongBase);
+      addTearDown(wrongBaseServer.close);
+      await expectBlocked(
+        wrongBaseServer.url,
+        sha256.convert(wrongBase).toString(),
+      );
+    },
+  );
 
   test('an update replaces the version and prunes the old folder', () async {
     final downloader = TafsirDownloader(

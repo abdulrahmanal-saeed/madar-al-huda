@@ -78,6 +78,20 @@ final class TafsirAyah {
   String toString() => key;
 }
 
+/// The identity of a published release: the compressed database hash plus the
+/// overrides hash (or `none`). A text edit changes the identity even when the
+/// publisher keeps the same version number.
+String tafsirReleaseIdentity(TafsirBook book) =>
+    '${book.sha256}:${book.overridesSha256 ?? 'none'}';
+
+/// Whether an installed copy is older or from a different release identity.
+bool tafsirNeedsUpdate(InstalledTafsir? installed, TafsirBook book) {
+  if (installed == null) return true;
+  return compareTafsirVersions(installed.version, book.version) < 0 ||
+      installed.sha256 != book.sha256 ||
+      installed.overridesSha256 != (book.overridesSha256 ?? '');
+}
+
 /// One book in `tafsir-data/manifest.json`.
 final class TafsirBook {
   const TafsirBook({
@@ -405,6 +419,7 @@ final class InstalledTafsir {
     required this.databasePath,
     required this.textEntries,
     this.sha256 = '',
+    this.overridesSha256 = '',
     this.overridesPath,
   });
 
@@ -415,6 +430,11 @@ final class InstalledTafsir {
   /// may share a version string but never a hash, so an update is visible.
   final String sha256;
 
+  /// The SHA-256 of the published overrides file (`edits-<hash>.json`), or an
+  /// empty string when the release has none. An edit-only publication changes
+  /// this without changing [sha256].
+  final String overridesSha256;
+
   /// Uncompressed size on disk.
   final int bytes;
   final DateTime installedAt;
@@ -423,10 +443,15 @@ final class InstalledTafsir {
   final int textEntries;
   final String? overridesPath;
 
+  /// The full release identity (database + overrides) of this copy.
+  String get releaseIdentity =>
+      '$sha256:${overridesSha256.isEmpty ? 'none' : overridesSha256}';
+
   Map<String, Object?> toJson() => {
     'id': id,
     'version': version,
     'sha256': sha256,
+    'overrides_sha256': overridesSha256,
     'bytes': bytes,
     'installed_at': installedAt.toUtc().toIso8601String(),
     'path': path,
@@ -439,6 +464,7 @@ final class InstalledTafsir {
     id: json['id'] as String,
     version: json['version'] as String,
     sha256: json['sha256'] as String? ?? '',
+    overridesSha256: json['overrides_sha256'] as String? ?? '',
     bytes: json['bytes'] as int,
     installedAt: DateTime.parse(json['installed_at'] as String),
     path: json['path'] as String,

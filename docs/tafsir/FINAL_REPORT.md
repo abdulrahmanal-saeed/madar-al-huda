@@ -25,6 +25,16 @@ merging.
 | 6 | Web/site/dashboard data compatibility unverified | Contract tests on both sides: manifest fields the app parses, read-response keys the app parses | Python 18, PHP suite |
 | 7 | Regression tests + Linux CI | Suites listed in §4 | Linux CI run 48490717552 green on `da8a7dd` (all five jobs) |
 
+## Second review (comment 7578510273)
+
+| # | Finding | Resolution | Evidence |
+|---|---|---|---|
+| 1 | Manager/cache compared version + DB hash only | Release identity = artifact hash + overrides hash; persisted, compared, and used for the open handle and verse cache | Dart identity/update/edit-only/removal tests |
+| 2 | Overrides path persisted from staging | Final `installed/<version>/edits.json` stored in index and `meta.json`; post-install read test | Dart overrides install test |
+| 3 | Overrides failures swallowed | Declared file is mandatory and verified (HTTP status, digest, base SHA, JSON shape); failure aborts and keeps the previous copy | Dart 500/404/bad-hash/bad-JSON/bad-base tests |
+| 4 | Rollback restored only the target row; read used live edits | Snapshot/restore every row of the book, the manifest bytes and metadata; publish snapshots `edits.json`, read/search use it; drafts stay invisible | PHP v1→v2 failure, same-version failure, draft/published edit tests |
+| 5 | Deployment order | Documented order: dashboard → data → feed verification → edge function → app; old service stays until data is verified | `DEPLOYMENT.md` |
+
 ## 1. Files
 
 ### Created
@@ -94,8 +104,8 @@ on the server. Private JSON imports are gzipped beside them and never public.
 | `php hosting/tests/tafsir_test.php` | **passed** |
 | Whole CI PHP list (94 commands) | 83 passed; 11 fail only on Windows and fail identically on `origin/main` |
 | `flutter analyze --fatal-infos` | **No issues found** |
-| `flutter test` (whole app) | **884 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
-| Tafsir Flutter tests | **50 passed** |
+| `flutter test` (whole app) | **892 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
+| Tafsir Flutter tests | **58 passed** |
 | `deno test` (Quran function) | **4 passed** |
 | Linux CI on `da8a7dd` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) — run 48490717552 |
 | `flutter build web --release` | **built** |
@@ -167,17 +177,24 @@ mushaf pages are untouched, and `QuranApi.tafsir()` is gone from the app.
 
 ## 9. Merge, deploy and APK
 
-1. Open the PR from the link above; wait for Mobile CI (analyze, 876 tests, web
-   build, PHP list) and the Deno job.
+Strict order; keep the current Quran function and app in service until the
+data is verified.
+
+1. PR #269 is open as a draft; wait for Linux CI on the review-fix head
+   (analyze, full tests, web build, PHP list, Android debug, Deno).
 2. Merge to `main`. The admin workflow deploys `hosting/admin/**` over SSH
    (pinned host key) and runs `tafsir_test.php` before touching the server.
 3. Publish the data from the dashboard (three books) or register the prebuilt
    tree over SSH with `admin/tafsir-register-cli.php`; do not copy files into
    `public_html` without registering them.
-4. Verify `manifest.json`, a `206` range response, `application/gzip` without
-   `Content-Encoding`, and the three `?feed=tafsir` responses.
-5. Build the release APK/AAB from `main` with the existing signed workflow
-   (`dev-release.yml` / `play-aab.yml`); the tafsir data is downloaded on first
-   use, so the APK size is unchanged.
-6. Bump the app version, publish the dev APK, then the store build once the
-   licence question in §8.1 is settled.
+4. Verify all three books: `manifest.json`, artifact bytes/hash, `206` range
+   response, `application/gzip` without `Content-Encoding`, and
+   `?feed=tafsir` + `?feed=tafsir-search` for each book (including an edited
+   verse when overrides exist).
+5. Only now deploy the new Quran edge function (compatibility adapter) for
+   older builds. Until this point the previous function stays untouched.
+6. Release the app after Linux CI and store checks pass; the tafsir data is
+   downloaded on first use, so the APK size is unchanged.
+7. Bump the app version, publish the dev APK, then the store build once the
+   licence question in §8.1 is settled and the QUL/publisher right to
+   redistribute is confirmed.

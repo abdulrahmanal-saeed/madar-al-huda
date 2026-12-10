@@ -114,9 +114,11 @@ does not serve.
 
 The uploaded database is immutable. An owner edit is a row in `tafsir_edits`
 holding `original_text` and `text`; at publish the active edits are written to
-`edits.json` next to the artifact, with their SHA-256 and the base database
-hash. The app applies them when reading the passage head. Reverting keeps both
-rows, so the history is never destroyed.
+`edits-<hash>.json` next to the artifact and snapshotted privately in
+`builds/<id>/<version>/edits.json`, with their SHA-256 and the base database
+hash. The website's read/search and the app's installed copy both use that
+published snapshot; a draft edit or a draft revert is invisible until the next
+publish. Reverting keeps both rows, so the history is never destroyed.
 
 ### Flutter (`apps/mobile/lib/features/tafsir`)
 
@@ -150,14 +152,17 @@ new folder into place and only then deletes the old one; on any failure the
 previous folder is untouched.
 
 The engine re-reads `index.json` on every lookup (a few kilobytes) and keeps an
-open handle only while the installed version **and** content hash match. An
-update, rollback, removal or reinstall therefore closes the old SQLite handle
-and drops the verse cache before any read, even when the change did not come
-through the app's own download flow. The download notifier also invalidates
-explicitly before replacing or deleting the folder, which avoids a Windows
-file lock during the atomic swap. The installed row stores `sha256`, so a
-publisher that keeps the version string but replaces the dataset still shows
-as an update.
+open handle only while the installed **release identity** matches: version,
+database hash and overrides hash. An update, rollback, removal, reinstall or
+edit-only publication therefore closes the old SQLite handle and drops the
+verse cache before any read, even when the change did not come through the
+app's own download flow. The download notifier also invalidates explicitly
+before replacing or deleting the folder, which avoids a Windows file lock
+during the atomic swap. The installed row stores both hashes, so a publisher
+who keeps the version string but changes the database or the edits still shows
+as an update. A declared overrides file is mandatory: if it cannot be fetched
+and verified (status, SHA-256, base database, shape), the install fails and the
+previous copy stays.
 
 ### Website
 

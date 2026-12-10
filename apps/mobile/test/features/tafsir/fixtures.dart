@@ -61,7 +61,12 @@ TafsirBook book({
   String version = '1.0.0',
   String language = 'ar',
   int order = 1,
+  String? overridesSha,
 }) => TafsirBook.fromJson(
-  bookJson(id: id, version: version, language: language).cast<String, dynamic>()
-    ..['order'] = order,
+  bookJson(
+    id: id,
+    version: version,
+    language: language,
+    overridesSha: overridesSha,
+  ).cast<String, dynamic>()..['order'] = order,
 );

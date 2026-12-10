@@ -149,6 +149,51 @@ void main() {
     });
   });
 
+  group('release identity', () {
+    test('combines the database and overrides hashes', () {
+      final plain = book();
+      expect(tafsirReleaseIdentity(plain), '${'a' * 64}:none');
+      final edited = book(overridesSha: 'c' * 64);
+      expect(tafsirReleaseIdentity(edited), '${'a' * 64}:${'c' * 64}');
+    });
+
+    test('an edit-only change is an update even with the same version', () {
+      final plain = book(version: '1.0.0');
+      final edited = book(version: '1.0.0', overridesSha: 'c' * 64);
+      InstalledTafsir installed(TafsirBook from) => InstalledTafsir(
+        id: from.id,
+        version: from.version,
+        bytes: 1,
+        installedAt: DateTime(2026),
+        path: '/x',
+        databasePath: '/x/tafsir.db',
+        textEntries: 1,
+        sha256: from.sha256,
+        overridesSha256: from.overridesSha256 ?? '',
+      );
+      expect(tafsirNeedsUpdate(null, plain), isTrue);
+      expect(tafsirNeedsUpdate(installed(plain), plain), isFalse);
+      expect(tafsirNeedsUpdate(installed(plain), edited), isTrue);
+      expect(tafsirNeedsUpdate(installed(edited), plain), isTrue);
+    });
+
+    test('a higher version is an update', () {
+      final newer = book(version: '1.1.0');
+      final installed = InstalledTafsir(
+        id: newer.id,
+        version: '1.0.0',
+        bytes: 1,
+        installedAt: DateTime(2026),
+        path: '/x',
+        databasePath: '/x/tafsir.db',
+        textEntries: 1,
+        sha256: newer.sha256,
+        overridesSha256: newer.overridesSha256 ?? '',
+      );
+      expect(tafsirNeedsUpdate(installed, newer), isTrue);
+    });
+  });
+
   group('naming', () {
     test('falls back to Arabic when English is empty', () {
       final value = TafsirBook.fromJson(

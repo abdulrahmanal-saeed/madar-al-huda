@@ -50,6 +50,7 @@ final class LocalTafsirEngine implements TafsirEngine {
     if (open != null &&
         open.version == installed.version &&
         open.sha256 == installed.sha256 &&
+        open.overridesSha256 == installed.overridesSha256 &&
         open.databasePath == installed.databasePath) {
       return open.database;
     }
@@ -59,6 +60,7 @@ final class LocalTafsirEngine implements TafsirEngine {
       database: database,
       version: installed.version,
       sha256: installed.sha256,
+      overridesSha256: installed.overridesSha256,
       databasePath: installed.databasePath,
     );
     return database;
@@ -82,7 +84,8 @@ final class LocalTafsirEngine implements TafsirEngine {
     if (database == null) return null;
     final installed = _installed[bookId];
     final key =
-        '$bookId|${installed?.version}|${installed?.sha256}|${ayah.key}';
+        '$bookId|${installed?.version}|${installed?.sha256}|'
+        '${installed?.overridesSha256}|${ayah.key}';
     if (_cache.containsKey(key)) return _cache[key];
     final entry = await database.entry(bookId, ayah);
     if (_cache.length >= _cacheLimit) {
@@ -147,12 +150,14 @@ final class _OpenBook {
     required this.database,
     required this.version,
     required this.sha256,
+    required this.overridesSha256,
     required this.databasePath,
   });
 
   final TafsirDatabase database;
   final String version;
   final String sha256;
+  final String overridesSha256;
   final String databasePath;
 }
 

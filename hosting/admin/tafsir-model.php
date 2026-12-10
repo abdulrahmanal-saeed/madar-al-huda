@@ -877,6 +877,58 @@ function tafsirInstallImmutable(string $name, string $source, string $targetDire
     tafsirInstall($name, $source, $targetDirectory);
 }
 
+/** The bytes of a file, or null when it does not exist. */
+function tafsirFileSnapshot(string $path): ?string
+{
+    return is_file($path) ? (string) file_get_contents($path) : null;
+}
+
+/** Restores a file atomically, or removes it when the snapshot is null. */
+function tafsirRestoreFile(string $path, ?string $contents): void
+{
+    if ($contents === null) {
+        if (is_file($path)) {
+            @chmod($path, 0666);
+            @unlink($path);
+        }
+        return;
+    }
+    if (is_dir($path)) {
+        tafsirRemoveTree($path);
+    } elseif (is_file($path)) {
+        @chmod($path, 0666);
+    }
+    $staging = $path . '.restore-' . bin2hex(random_bytes(4));
+    file_put_contents($staging, $contents);
+    @chmod($staging, 0644);
+    if (!@rename($staging, $path)) {
+        @unlink($staging);
+    }
+}
+
+/** Every version row of a book, for a publish rollback. */
+function tafsirVersionSnapshot(PDO $db, string $bookId): array
+{
+    $query = $db->prepare('SELECT version, status, published_at, artifact_sha256,
+        artifact_bytes, uncompressed_sha256, uncompressed_bytes
+        FROM tafsir_versions WHERE book_id = ?');
+    $query->execute([$bookId]);
+    return $query->fetchAll();
+}
+
+function tafsirRestoreVersions(PDO $db, string $bookId, array $rows): void
+{
+    $update = $db->prepare('UPDATE tafsir_versions SET status = ?, published_at = ?,
+        artifact_sha256 = ?, artifact_bytes = ?, uncompressed_sha256 = ?, uncompressed_bytes = ?
+        WHERE book_id = ? AND version = ?');
+    foreach ($rows as $saved) {
+        $update->execute([$saved['status'], $saved['published_at'],
+            $saved['artifact_sha256'], $saved['artifact_bytes'],
+            $saved['uncompressed_sha256'], $saved['uncompressed_bytes'],
+            $bookId, $saved['version']]);
+    }
+}
+
 /** Publishes a validated version: builds, copies into the web root, rewrites the manifest. */
 function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
     ?string $root = null, ?string $publicRoot = null): array
@@ -902,22 +954,36 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
     $lock = tafsirLock($root);
     $storage = tafsirStorage($root);
     $staging = "$storage/builds/.$bookId-$version-" . bin2hex(random_bytes(4));
-    $previous = $row;
+    $public = tafsirPublicRoot($publicRoot) . '/' . $bookId . '/' . $version;
+    $installed = "$storage/builds/$bookId/$version";
+    $manifestPath = tafsirPublicRoot($publicRoot) . '/manifest.json';
+    // Everything a failure must put back: every version row of this book, the
+    // served manifest, and both copies of this version's metadata.
+    $rowsBefore = tafsirVersionSnapshot($db, $bookId);
+    $manifestBefore = tafsirFileSnapshot($manifestPath);
+    $publicMetadataBefore = tafsirFileSnapshot("$public/metadata.json");
+    $privateMetadataBefore = tafsirFileSnapshot("$installed/metadata.json");
     try {
         $built = tafsirBuildArtifacts($db, $row, $book, $staging);
-        $public = tafsirPublicRoot($publicRoot) . '/' . $bookId . '/' . $version;
         tafsirMakeDirectory($public);
         tafsirInstallImmutable($built['artifact_name'], $built['artifact'], $public);
         tafsirInstall('metadata.json', $built['metadata'], $public);
         if ($built['overrides'] !== null) {
             tafsirInstallImmutable($built['overrides_name'], $built['overrides'], $public);
         }
-        $installed = "$storage/builds/$bookId/$version";
         tafsirMakeDirectory($installed);
         if (!is_file("$installed/read.db")) {
             tafsirInstall('read.db', $built['reader'], $installed);
         }
         tafsirInstall('metadata.json', $built['metadata'], $installed);
+        // The exact overrides the reader and the website serve are snapshotted
+        // privately at publish time. Draft edits live only in tafsir_edits and
+        // are not visible until a publish writes this snapshot.
+        if ($built['overrides'] !== null) {
+            tafsirInstall('edits.json', $built['overrides'], $installed);
+        } else {
+            @unlink("$installed/edits.json");
+        }
 
         // Only one version of a book is public at a time; the older one stays on
         // disk and can be published again (a rollback).
@@ -939,15 +1005,12 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
         try {
             tafsirWriteManifest($db, $publicRoot, $root);
         } catch (Throwable $failure) {
-            // Put the record back so the database never claims a publication the
-            // manifest does not serve; the immutable files can stay.
-            $db->prepare('UPDATE tafsir_versions SET status = ?, published_at = ?,
-                artifact_sha256 = ?, artifact_bytes = ?, uncompressed_sha256 = ?, uncompressed_bytes = ?
-                WHERE book_id = ? AND version = ?')
-                ->execute([$previous['status'], $previous['published_at'],
-                    $previous['artifact_sha256'], $previous['artifact_bytes'],
-                    $previous['uncompressed_sha256'], $previous['uncompressed_bytes'],
-                    $bookId, $version]);
+            // Restore every affected row (the previous published version was
+            // archived above), the manifest, and the metadata snapshots.
+            tafsirRestoreVersions($db, $bookId, $rowsBefore);
+            tafsirRestoreFile($manifestPath, $manifestBefore);
+            tafsirRestoreFile("$public/metadata.json", $publicMetadataBefore);
+            tafsirRestoreFile("$installed/metadata.json", $privateMetadataBefore);
             throw $failure;
         }
         tafsirEvent($db, $user, 'tafsir_publish', $bookId, $version,
@@ -1183,6 +1246,52 @@ function tafsirArtifactPath(PDO $db, string $bookId, ?string $root = null): ?str
     return is_file($path) ? $path : null;
 }
 
+/**
+ * The owner edits that belong to the *published* version: the private snapshot
+ * written at publish time. Draft edits in `tafsir_edits` never appear here, so
+ * neither the website nor the app can show an unpublished edit.
+ */
+function tafsirPublishedEdits(array $version, ?string $root = null): array
+{
+    $folder = tafsirStorage($root) . '/builds/' . $version['book_id'] . '/'
+        . $version['version'];
+    $path = $folder . '/edits.json';
+    if (!is_file($path)) {
+        // The private snapshot is authoritative; if it is missing, fall back to
+        // the exact public file recorded in the published metadata, after
+        // checking its digest, so the site and the app never disagree.
+        $path = null;
+        $metadataPath = $folder . '/metadata.json';
+        if (is_file($metadataPath)) {
+            $metadata = json_decode((string) file_get_contents($metadataPath), true);
+            $relative = is_array($metadata) ? ($metadata['overrides']['path'] ?? null) : null;
+            $sha = is_array($metadata) ? ($metadata['overrides']['sha256'] ?? null) : null;
+            if (is_string($relative) && is_string($sha) && !str_contains($relative, '..')
+                && !str_starts_with($relative, '/')) {
+                $candidate = tafsirPublicRoot() . '/' . $relative;
+                if (is_file($candidate) && hash_file('sha256', $candidate) === $sha) {
+                    $path = $candidate;
+                }
+            }
+        }
+        if ($path === null) {
+            return [];
+        }
+    }
+    $decoded = json_decode((string) file_get_contents($path), true);
+    if (!is_array($decoded) || !is_array($decoded['edits'] ?? null)) {
+        return [];
+    }
+    $map = [];
+    foreach ($decoded['edits'] as $edit) {
+        if (is_array($edit) && is_string($edit['ayah_key'] ?? null)
+            && is_string($edit['text'] ?? null)) {
+            $map[$edit['ayah_key']] = $edit['text'];
+        }
+    }
+    return $map;
+}
+
 // --------------------------------------------------------------- read (web)
 
 /** One ayah's tafsir, resolving a shared passage and applying owner edits. */
@@ -1225,13 +1334,10 @@ function tafsirRead(PDO $db, string $bookId, string $ayahKey, ?string $root = nu
 
     $text = (string) $head['text'];
     $edited = false;
-    $edits = tafsirEdits($db, $bookId);
-    foreach ($edits as $edit) {
-        if ($edit['ayah_key'] === (string) $head['ayah_key']) {
-            $text = (string) $edit['text'];
-            $edited = true;
-            break;
-        }
+    $publishedEdits = tafsirPublishedEdits($current, $root);
+    if (isset($publishedEdits[(string) $head['ayah_key']])) {
+        $text = $publishedEdits[(string) $head['ayah_key']];
+        $edited = true;
     }
     $members = array_values(array_filter(array_map('trim',
         explode(',', (string) $head['ayah_keys']))));
@@ -1272,6 +1378,7 @@ function tafsirSearch(PDO $db, string $bookId, string $term, int $limit = 30, ?s
         return ['book' => $bookId, 'term' => $term, 'total' => 0, 'hits' => []];
     }
     $connection = tafsirOpen($path);
+    $edits = tafsirPublishedEdits($current, $root);
     try {
         $pattern = '%' . str_replace(['%', '_'], ['\%', '\_'], $term) . '%';
         $count = $connection->prepare("SELECT COUNT(*) FROM tafsir
@@ -1283,17 +1390,57 @@ function tafsirSearch(PDO $db, string $bookId, string $term, int $limit = 30, ?s
             ORDER BY ayah_key LIMIT $limit");
         $query->execute([$pattern]);
         $hits = [];
+        $seen = [];
         foreach ($query->fetchAll() as $row) {
+            $key = (string) $row['ayah_key'];
+            if (isset($edits[$key])) {
+                // The stored text is not what readers see; the published edit
+                // decides whether this passage matches at all.
+                continue;
+            }
             $plain = tafsirPlainText((string) $row['text']);
             $position = mb_stripos($plain, $term);
             $start = $position === false ? 0 : max(0, $position - 80);
             $hits[] = [
-                'ayah' => (string) $row['ayah_key'],
+                'ayah' => $key,
                 'from' => (string) $row['from_ayah'],
                 'to' => (string) $row['to_ayah'],
                 'ayahs' => (string) $row['ayah_keys'],
                 'excerpt' => mb_substr($plain, $start, 260),
             ];
+            $seen[$key] = true;
+        }
+        if ($edits !== []) {
+            $wasMatched = $connection->prepare("SELECT COUNT(*) FROM tafsir
+                WHERE ayah_key = ? AND trim(COALESCE(text, '')) <> ''
+                AND text LIKE ? ESCAPE '\\'");
+            $meta = $connection->prepare('SELECT from_ayah, to_ayah, ayah_keys FROM tafsir WHERE ayah_key = ?');
+            foreach ($edits as $key => $html) {
+                $wasMatched->execute([$key, $pattern]);
+                if ((int) $wasMatched->fetchColumn() > 0) {
+                    $total--;
+                }
+                $plain = tafsirPlainText($html);
+                $position = mb_stripos($plain, $term);
+                if ($position === false) {
+                    continue;
+                }
+                $total++;
+                if (count($hits) >= $limit || isset($seen[$key])) {
+                    continue;
+                }
+                $meta->execute([$key]);
+                $row = $meta->fetch() ?: ['from_ayah' => $key, 'to_ayah' => $key, 'ayah_keys' => $key];
+                $start = max(0, $position - 80);
+                $hits[] = [
+                    'ayah' => $key,
+                    'from' => (string) $row['from_ayah'],
+                    'to' => (string) $row['to_ayah'],
+                    'ayahs' => (string) $row['ayah_keys'],
+                    'excerpt' => mb_substr($plain, $start, 260),
+                ];
+            }
+            $total = max(0, $total);
         }
     } finally {
         $connection = null;
