@@ -24,7 +24,7 @@ dependencies:
   intl: 0.20.3
   adhan_dart: 2.0.1
   crypto: 3.0.8
-  geolocator: 14.1.2
+  geolocator: 14.2.0
   http: 1.6.0
   audio_service: 0.18.19
   just_audio: 0.10.6
