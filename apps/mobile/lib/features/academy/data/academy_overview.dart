@@ -1,5 +1,4 @@
-/// What the progress screen shows, computed from the catalog and this
-/// device's records, and the certificate issuing step.
+/// Local Academy records and certificate eligibility and issuance.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +84,27 @@ Future<AcademyOverview> loadAcademyOverview(
   for (final id in earnedAchievements(stats)) {
     await store.earn(id);
   }
+  final certificates = await _certificateShelf(store, exams);
+  return AcademyOverview(
+    stats: stats,
+    achievements: {
+      for (final e in (await store.achievements()).entries)
+        if (!e.key.startsWith(academyClearedTrackPrefix)) e.key: e.value,
+    },
+    offers: certificates.offers,
+    issued: certificates.issued,
+  );
+}
+
+typedef AcademyCertificateShelf = ({
+  List<AcademyCertificateOffer> offers,
+  List<AcademyCertificateRecord> issued,
+});
+
+Future<AcademyCertificateShelf> _certificateShelf(
+  AcademyUserStore store,
+  Map<String, AcademyAttempt> exams,
+) async {
   final issued = await store.certificates();
   final have = {for (final c in issued) '${c.kind}:${c.scope}'};
   final offers = [
@@ -93,27 +113,23 @@ Future<AcademyOverview> loadAcademyOverview(
     }))
       if (!have.contains('${o.kind.name}:${o.scope}')) o,
   ];
-  return AcademyOverview(
-    stats: stats,
-    achievements: {
-      for (final e in (await store.achievements()).entries)
-        if (!e.key.startsWith(academyClearedTrackPrefix)) e.key: e.value,
-    },
-    offers: offers,
-    issued: issued,
-  );
+  return (offers: offers, issued: issued);
 }
 
-final academyOverviewProvider = FutureProvider.autoDispose<AcademyOverview>((
-  ref,
-) async {
-  ref.watch(academyProgressVersionProvider);
-  final catalog = await ref.watch(academyCatalogProvider.future);
-  final store = await ref.watch(academyUserStoreProvider.future);
-  return loadAcademyOverview(store, catalog);
-});
+final academyCertificateShelfProvider =
+    FutureProvider.autoDispose<AcademyCertificateShelf>((ref) async {
+      ref.watch(academyProgressVersionProvider);
+      final store = await ref.watch(academyUserStoreProvider.future);
+      if (store == null) {
+        return (
+          offers: const <AcademyCertificateOffer>[],
+          issued: const <AcademyCertificateRecord>[],
+        );
+      }
+      return _certificateShelf(store, await store.bestAttempts('exam'));
+    });
 
-String _scopeName(
+String academyCertificateScope(
   AppLocalizations l10n,
   AcademyCertificateKind kind,
   String scope,
@@ -139,8 +155,8 @@ CertificateContent certificateContentFor(AcademyCertificateRecord record) {
   return CertificateContent(
     id: record.id,
     issuedOn: record.issuedAt.toLocal(),
-    scopeAr: _scopeName(AppLocalizationsAr(), kind, record.scope),
-    scopeEn: _scopeName(AppLocalizationsEn(), kind, record.scope),
+    scopeAr: academyCertificateScope(AppLocalizationsAr(), kind, record.scope),
+    scopeEn: academyCertificateScope(AppLocalizationsEn(), kind, record.scope),
     learnerName: name is String ? name : null,
     scoreLines: [if (lines is List) ...lines.whereType<String>()],
   );

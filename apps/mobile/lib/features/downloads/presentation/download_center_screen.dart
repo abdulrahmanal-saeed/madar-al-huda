@@ -25,11 +25,9 @@ import '../../quran/data/mushaf_source.dart';
 import '../../quran/data/offline_recitations.dart';
 import '../../tafsir/presentation/tafsir_manager.dart';
 
-/// One place to keep the app working without internet: what is always on
-/// the device, what can be downloaded, and what stays online for rights
-/// reasons.
 enum _DownloadsTab { recitations, stories, library }
 
+/// Shows what is installed and what can be downloaded for offline use.
 class DownloadCenterScreen extends ConsumerStatefulWidget {
   const DownloadCenterScreen({super.key});
 
@@ -265,14 +263,6 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                           ),
                         ),
                       ],
-                    heading(l10n.downloadsOnlineOnly),
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.cloud_outlined),
-                        title: Text(l10n.sectionTafsirTitle),
-                        subtitle: Text(l10n.downloadsOnlineOnlyBody),
-                      ),
-                    ),
                   ],
                 ],
               ),

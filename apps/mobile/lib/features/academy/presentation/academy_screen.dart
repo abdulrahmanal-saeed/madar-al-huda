@@ -17,10 +17,10 @@ import '../data/academy_user_store.dart';
 import '../domain/academy_models.dart';
 import '../domain/academy_path.dart';
 import 'academy_account_prompt.dart';
+import 'academy_certificates.dart';
 import 'academy_labels.dart';
 import 'academy_path_actions.dart';
 import 'academy_path_widgets.dart';
-import 'academy_review_screen.dart';
 import 'academy_widgets.dart';
 
 /// The Academy tab.
@@ -47,20 +47,30 @@ class AcademyScreen extends ConsumerWidget {
     final l10n = context.l10n;
     return KeyedSubtree(
       key: switchedOnKey,
-      child: AcademyAccountPrompt(
-        child: AcademyPage(
-          title: AppSection.academy.title(l10n),
-          builder: (context, ref, catalog) {
-            final path = ref.watch(academyPathProvider).asData?.value;
-            if (path == null) {
-              return const Padding(
-                padding: EdgeInsets.all(AppSpacing.xxl),
-                child: Center(child: MadarLoader()),
-              );
-            }
-            return AcademyLevelPathView(catalog: catalog, path: path);
-          },
-        ),
+      child: AcademyPage(
+        title: AppSection.academy.title(l10n),
+        showWhenEmpty: true,
+        builder: (context, ref, catalog) {
+          final path = catalog.isEmpty
+              ? null
+              : ref.watch(academyPathProvider).asData?.value;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AcademyAccountPrompt(),
+              const AcademyCertificates(),
+              if (catalog.isEmpty)
+                Text(l10n.academyNothingPublished)
+              else if (path == null)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.xxl),
+                  child: Center(child: MadarLoader()),
+                )
+              else
+                AcademyLevelPathView(catalog: catalog, path: path),
+            ],
+          );
+        },
       ),
     );
   }
@@ -126,7 +136,6 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
         const <String, AcademyLessonProgress>{};
     final resume = _resume(progress);
     final resumeLesson = resume == null ? null : catalog.lessons[resume];
-    final hasCards = catalog.lessons.values.any((l) => l.cards.isNotEmpty);
     final levelIndex = path.levels.indexOf(level);
     final nextLevel = levelIndex + 1 < path.levels.length
         ? path.levels[levelIndex + 1]
@@ -166,42 +175,6 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
             catalog: catalog,
             path: path,
             lesson: resumeLesson,
-          ),
-        ],
-        if (widget.fixedLevel == null) ...[
-          const SizedBox(height: AppSpacing.lg),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (hasCards) ...[
-                  Expanded(
-                    child: AcademyShortcut(
-                      icon: Icons.style_outlined,
-                      title: l10n.academyReviewTile,
-                      subtitle: l10n.academyReviewDue(
-                        ref
-                                .watch(academyDueCardsProvider)
-                                .asData
-                                ?.value
-                                .length ??
-                            0,
-                      ),
-                      route: AppRoutes.academyReview,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                ],
-                Expanded(
-                  child: AcademyShortcut(
-                    icon: Icons.emoji_events_outlined,
-                    title: l10n.academyViewProgress,
-                    subtitle: l10n.academyCertificatesHeading,
-                    route: AppRoutes.academyProgress,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
         const SizedBox(height: AppSpacing.md),
