@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/google_account.dart';
 import '../core/localization/l10n_extension.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/widgets/madar_loader.dart';
+import '../features/settings/application/settings_controller.dart';
+import 'startup_splash.dart';
 
 class FirstRunAccount extends ConsumerStatefulWidget {
   const FirstRunAccount({required this.onContinue, super.key});
@@ -180,36 +185,62 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
   }
 }
 
-class _WelcomeEmblem extends StatelessWidget {
+class _WelcomeEmblem extends ConsumerWidget {
   const _WelcomeEmblem();
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final reduceMotion = ref.watch(
+      settingsControllerProvider.select((settings) => settings.reduceMotion),
+    );
+    final animate =
+        !StartupSplash.isVisibleOf(context) &&
+        !reduceMotion &&
+        !MediaQuery.disableAnimationsOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: colors.outlineVariant),
         gradient: RadialGradient(
-          colors: [colors.primaryContainer, colors.surface],
+          colors: [colors.surfaceContainerHigh, colors.surface],
         ),
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.xlAll,
-            color: colors.primary,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Image.asset(
-              'assets/brand/loader-emblem.png',
-              width: 64,
-              height: 64,
-              color: colors.onPrimary,
-              excludeFromSemantics: true,
-            ),
+        child: SizedBox.square(
+          dimension: 112,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Image.asset(
+                MadarLoader.emblemAsset,
+                width: 96,
+                color: colors.onSurface,
+                excludeFromSemantics: true,
+              ),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: animate ? 1 : 0),
+                duration: animate ? const Duration(seconds: 3) : Duration.zero,
+                curve: Curves.easeInOutCubic,
+                builder: (context, turns, child) => Transform.rotate(
+                  key: const Key('first-run-orbit'),
+                  angle: turns * 2 * math.pi,
+                  // Centre the rotation on the orbit inside the logo artwork.
+                  alignment: const Alignment(.01, .22),
+                  child: child,
+                ),
+                child: Image.asset(
+                  MadarLoader.orbitAsset,
+                  width: 96,
+                  color: theme.brightness == Brightness.dark
+                      ? const Color(0xffff7f5f)
+                      : null,
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -7,6 +7,7 @@ import 'package:madar_al_huda/core/auth/google_account.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/core/widgets/madar_loader.dart';
 import 'package:madar_al_huda/features/reminders/application/reminder_settings_controller.dart';
 import 'package:madar_al_huda/features/reminders/data/reminder_scheduler.dart';
 import 'package:madar_al_huda/features/reminders/domain/reminder_plan.dart';
@@ -218,6 +219,48 @@ void main() {
     expect(find.byKey(const Key('first-run-account')), findsNothing);
     expect(find.byKey(const Key('first-run-arabic')), findsOneWidget);
   });
+
+  for (final reduceMotion in [false, true]) {
+    testWidgets(
+      'welcome logo keeps its orbit with reduce motion $reduceMotion',
+      (tester) async {
+        await pumpMadarApp(
+          tester,
+          initialLocation: AppRoutes.home,
+          showStartupSplash: true,
+          store: InMemoryKeyValueStore({
+            SettingsRepository.reduceMotionKey: reduceMotion,
+          }),
+        );
+        final orbit = find.byKey(const Key('first-run-orbit'));
+        final emblem = find.descendant(
+          of: find.byKey(const Key('first-run-account')),
+          matching: find.image(const AssetImage(MadarLoader.emblemAsset)),
+        );
+        double rotation() =>
+            tester.widget<Transform>(orbit).transform.entry(0, 1);
+        final emblemPosition = tester.getCenter(emblem);
+        expect(
+          find.descendant(
+            of: orbit,
+            matching: find.image(const AssetImage(MadarLoader.orbitAsset)),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.pump(const Duration(seconds: 1));
+        expect(rotation(), 0);
+        await tester.tap(find.byKey(const ValueKey('approved-startup-splash')));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(rotation().abs(), reduceMotion ? 0 : greaterThan(.1));
+        expect(tester.getCenter(emblem), emblemPosition);
+
+        await tester.pumpAndSettle();
+        expect(rotation(), closeTo(0, 1e-8));
+      },
+    );
+  }
 
   testWidgets('returning users go straight to the app', (tester) async {
     await pumpMadarApp(

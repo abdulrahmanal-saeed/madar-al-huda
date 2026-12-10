@@ -2,7 +2,7 @@
 
 ## 2026-12-10 — Sign-in during first-run setup (P05-09)
 
-Added a bilingual Google and guest screen after the splash, followed by language and appearance, location, and a combined notifications and reminders step. The account screen uses the existing Android OAuth callback. A restored session resumes at language and appearance. See the [feature registration](../docs/architecture/FIRST_RUN.md) and the pull request for validation results.
+Added a bilingual Google and guest screen after the splash, followed by language and appearance, location, and a combined notifications and reminders step. The welcome logo uses the app's two artwork layers, with a single turn of its orbit after the splash when motion is enabled. The account screen uses the existing Android OAuth callback. A restored session resumes at language and appearance. See the [feature registration](../docs/architecture/FIRST_RUN.md) and the pull request for validation results.
 
 ## 2026-12-07 — Academy tab and owner switch (ACA-00 to ACA-02)
 
