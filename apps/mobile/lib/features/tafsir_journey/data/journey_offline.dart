@@ -1,3 +1,5 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/journey_content.dart';
@@ -20,6 +22,16 @@ final journeyOfflineProvider = Provider<JourneyOffline>(
   platform.createJourneyOffline,
 );
 
+final _journeyConnectionProvider = StreamProvider.autoDispose<bool>((
+  ref,
+) async* {
+  final connectivity = Connectivity();
+  bool online(List<ConnectivityResult> networks) =>
+      networks.any((network) => network != ConnectivityResult.none);
+  yield online(await connectivity.checkConnectivity());
+  yield* connectivity.onConnectivityChanged.map(online).distinct();
+});
+
 final journeyContentProvider = FutureProvider.autoDispose
     .family<
       ({JourneyUnitContent content, String json, bool saved, bool offline})?,
@@ -38,6 +50,15 @@ final journeyContentProvider = FutureProvider.autoDispose
           saved: false,
           offline: false,
         );
+      }
+      if (storage.available) {
+        final lifecycle = AppLifecycleListener(onResume: ref.invalidateSelf);
+        ref.onDispose(lifecycle.dispose);
+        ref.listen(_journeyConnectionProvider, (previous, next) {
+          if (previous?.asData?.value == false && next.asData?.value == true) {
+            ref.invalidateSelf();
+          }
+        });
       }
       final previous = await storage.read(query.order);
       final loaded = await _checkRelease(repository, query, previous);

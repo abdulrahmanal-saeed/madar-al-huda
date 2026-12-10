@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
+import 'package:madar_al_huda/features/tafsir_journey/data/journey_downloads.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_offline.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_recitation.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_repository.dart';
@@ -64,6 +65,23 @@ Map<String, Object?> unitBody({bool published = false}) => {
   'revision': List.filled(64, 'f').join(),
   'offlineLicensed': true,
 };
+
+class _DownloadStorage extends Fake implements JourneyOffline {
+  final Map<int, String> snapshots = {};
+  bool failSecond = true;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<String?> read(int order) async => snapshots[order];
+
+  @override
+  Future<void> save(int order, String json) async {
+    if (order == 2 && failSecond) throw Exception('Interrupted write');
+    snapshots[order] = json;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -137,6 +155,62 @@ void main() {
       throwsA(isA<VerseTimingUnavailable>()),
     );
   });
+
+  test(
+    'download plans show exact size and retry only unfinished units',
+    () async {
+      final storage = _DownloadStorage();
+      final fixture = unitBody(published: true);
+      final one = jsonEncode(fixture);
+      final two = jsonEncode({...fixture, 'id': 'QTJ-002'});
+      final repository = JourneyRepository(
+        MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('QTJ-003.json')) return http.Response('', 404);
+          return http.Response(
+            path.endsWith('QTJ-001.json') ? one : two,
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+        origin: Uri.https('quran.abdulrahmanalsaeed.com'),
+        mode: JourneyVisibility.published,
+      );
+      final selected = [
+        scope,
+        (order: 2, verses: scope.verses),
+        (order: 3, verses: scope.verses),
+      ];
+      Future<JourneyDownloadPlan> prepare(JourneyRepository source) =>
+          JourneyDownloadPlan.prepare(
+            source,
+            storage,
+            selected,
+            language: 'en',
+            includeMedia: false,
+          );
+
+      final plan = await prepare(repository);
+      expect(plan.files, 2);
+      expect(plan.unavailable, 1);
+      expect(plan.bytes, utf8.encode(one).length + utf8.encode(two).length);
+      expect(await plan.save(storage), 1);
+      expect(storage.snapshots.keys, [1]);
+
+      storage.failSecond = false;
+      final remaining = await prepare(repository);
+      expect(remaining.text.keys, [2]);
+      expect(await remaining.save(storage), 0);
+      expect(storage.snapshots.keys, [1, 2]);
+
+      final private = JourneyRepository(
+        MockClient((_) => throw StateError('A draft must not be fetched')),
+        origin: Uri.http('127.0.0.1:8786'),
+        mode: JourneyVisibility.privateStaging,
+      );
+      await expectLater(prepare(private), throwsFormatException);
+    },
+  );
 
   testWidgets(
     'loads verbatim text, resolves related material and checks the source key inline',

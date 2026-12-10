@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +9,7 @@ import '../../academy/domain/academy_models.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../names/names_screen.dart';
+import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
 import '../domain/journey_content.dart';
@@ -204,7 +207,11 @@ class _UnitDownloadState extends ConsumerState<_UnitDownload> {
     label: Text(
       widget.saved
           ? journeyText(context, 'إزالة نسخة الوحدة', 'Remove offline unit')
-          : journeyText(context, 'تنزيل نص الوحدة', 'Download unit text'),
+          : journeyText(
+              context,
+              'تنزيل نص الوحدة · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
+              'Download unit text · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
+            ),
     ),
   );
 }

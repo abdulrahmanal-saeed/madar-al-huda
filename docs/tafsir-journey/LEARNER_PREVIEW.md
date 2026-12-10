@@ -32,6 +32,14 @@ local Mushaf range. Published media additionally require a first-party
 HTTPS media path, item approval, language, byte length and SHA-256. The
 current private package is ineligible.
 
+On native platforms, download a unit from its page, select a juz from the
+index, or choose individual units from Manage Journey downloads. Review the
+number of files and size before confirming a group. The optional media
+selection includes licensed audio and video in the current language.
+Successful files stay available if a transfer is interrupted. Review size
+again to retry only missing files. Manage Journey downloads removes saved unit
+texts, and the in-unit media controls remove individual media.
+
 Native licensed downloads are installed atomically. Media size and digest
 are checked before install and before offline use. On a connection error,
 an eligible text download may be read for seven days. Withdrawal, invalid

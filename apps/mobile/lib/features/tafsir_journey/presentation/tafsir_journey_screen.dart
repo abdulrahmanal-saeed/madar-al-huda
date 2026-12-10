@@ -10,8 +10,11 @@ import '../../quran/data/mushaf_edition.dart';
 import '../../quran/presentation/basmala_line.dart';
 import '../../quran/presentation/reading_settings_sheet.dart';
 import '../../tafsir/presentation/tafsir_reader.dart';
+import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
+import '../domain/journey_content.dart';
 import '../domain/journey_progress.dart';
+import 'journey_download_panel.dart';
 import 'journey_recitation_controls.dart';
 import 'journey_unit_panel.dart';
 
@@ -20,6 +23,19 @@ String journeyTitle(BuildContext context) =>
 
 String _label(BuildContext context, String ar, String en) =>
     Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+JourneyQuery _journeyQuery(
+  MushafEdition edition,
+  int order,
+  int start,
+  int end,
+) => (
+  order: order,
+  verses: [
+    for (final verse in edition.verses.getRange(start, end))
+      '${verse.ref.surah}:${verse.ref.ayah}',
+  ],
+);
 
 class TafsirJourneyScreen extends ConsumerStatefulWidget {
   const TafsirJourneyScreen({super.key});
@@ -90,6 +106,19 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     return '${start.surah}:${start.ayah}–${end.surah}:${end.ayah}';
   }
 
+  Future<void> _downloads(MushafEdition edition, {int? juz}) =>
+      showJourneyDownloads(
+        context,
+        orders: juz == null
+            ? List.generate(journeyUnitCount, (index) => index + 1)
+            : List.generate(4, (index) => (juz - 1) * 4 + index + 1),
+        query: (order) {
+          final range = _bounds(edition, order);
+          return _journeyQuery(edition, order, range.start, range.end);
+        },
+        selectAll: juz != null,
+      );
+
   Future<void> _open(MushafEdition edition, int order) async {
     await _save(_progress.openUnit(order));
     if (!mounted) return;
@@ -113,13 +142,33 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
   @override
   Widget build(BuildContext context) {
     final source = ref.watch(mushafEditionProvider);
+    final repository = ref.watch(journeyRepositoryProvider);
+    final canDownload =
+        repository.configured &&
+        repository.mode == JourneyVisibility.published &&
+        ref.watch(journeyOfflineProvider).available;
+    final downloadEdition = source.asData?.value;
     final today = DateTime.now();
     final finish = _progress.estimatedFinish(today);
     final date = finish == null
         ? null
         : MaterialLocalizations.of(context).formatMediumDate(finish);
     return Scaffold(
-      appBar: AppBar(title: Text(journeyTitle(context))),
+      appBar: AppBar(
+        title: Text(journeyTitle(context)),
+        actions: [
+          if (canDownload && downloadEdition != null)
+            IconButton(
+              tooltip: _label(
+                context,
+                'إدارة تنزيلات الرحلة',
+                'Manage Journey downloads',
+              ),
+              onPressed: () => _downloads(downloadEdition),
+              icon: const Icon(Icons.download_outlined),
+            ),
+        ],
+      ),
       body: source.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, _) => Center(
@@ -258,6 +307,18 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                   ExpansionTile(
                     title: Text(_label(context, 'الجزء $juz', 'Juz $juz')),
                     children: [
+                      if (canDownload)
+                        TextButton.icon(
+                          onPressed: () => _downloads(edition, juz: juz),
+                          icon: const Icon(Icons.download_outlined),
+                          label: Text(
+                            _label(
+                              context,
+                              'تنزيل الجزء $juz',
+                              'Download juz $juz',
+                            ),
+                          ),
+                        ),
                       for (var offset = 1; offset <= 4; offset++)
                         _unitTile(edition, (juz - 1) * 4 + offset),
                     ],
@@ -310,15 +371,11 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
   @override
   void initState() {
     super.initState();
-    _query = (
-      order: widget.order,
-      verses: [
-        for (final verse in widget.edition.verses.getRange(
-          widget.start,
-          widget.end,
-        ))
-          '${verse.ref.surah}:${verse.ref.ayah}',
-      ],
+    _query = _journeyQuery(
+      widget.edition,
+      widget.order,
+      widget.start,
+      widget.end,
     );
     _offset = (widget.savedOffset ?? widget.start).clamp(
       widget.start,

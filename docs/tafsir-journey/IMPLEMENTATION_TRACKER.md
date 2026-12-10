@@ -122,13 +122,11 @@ validation of scholarly references remain open.
 
 ## Release scope and pending work
 
-Status is partial implementation. The public learning-content projection,
-in-page resource renderer and bounded recitation, media management/player
-integration, Academy activity and revision integration, and versioned
-Journey downloads and withdrawal are still pending. The private source
-reports track the unresolved identifiers, verification of source editions,
-human scholarly and bilingual review, and rights decisions. Both content
-gates remain false.
+The learner flow is ready for protected editorial preview. Operational
+publication, measured playback of approved Journey episodes, and human
+approval remain pending. The private source reports track unresolved
+identifiers, verification of source editions, scholarly and bilingual
+review, and rights decisions. Both content gates remain false.
 
 [Draft PR #272](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/272)
 carries the implementation under review. See [PRIVATE_IMPORT.md](PRIVATE_IMPORT.md)
@@ -168,3 +166,9 @@ for the schema, flags, CLI and safe rollout sequence.
 - The separate release stager prepares public paths from a previously
   approved release envelope. It refuses private staging and changes no
   source flags. No production operation was performed.
+
+- Native downloads cover a unit, a juz or selected units and show the
+  transfer size before confirmation. Group retries reuse approved files
+  already stored on the device. Unit texts and individual media can be
+  removed from the Journey screens. Group controls are hidden in the
+  blocked preview and on the web.
