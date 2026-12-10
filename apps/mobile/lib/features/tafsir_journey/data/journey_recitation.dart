@@ -103,6 +103,23 @@ class JourneyRecitation {
         // Try the publisher with its own exact timing table.
       }
     }
+    final edition = reader.downloadBase == null ? reader.publisher : null;
+    if (edition != null) {
+      final chapter = await timings.publisherChapter(
+        edition,
+        range.surah,
+        range.chapterLength,
+      );
+      if (chapter != null) {
+        final clip = journeyClipBounds(range, chapter.timeline.verifiedStart);
+        return (
+          track: track,
+          url: chapter.url,
+          start: clip.start,
+          end: clip.end,
+        );
+      }
+    }
     if (publisher != null && folder != null) {
       final timed = await _publisherClip(
         folder,

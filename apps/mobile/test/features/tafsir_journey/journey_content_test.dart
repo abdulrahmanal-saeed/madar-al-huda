@@ -1,12 +1,15 @@
 import 'dart:convert';
 
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:madar_al_huda/features/quran/data/chapter_reciters.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
+import 'package:madar_al_huda/features/quran/data/verse_timings.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_downloads.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_offline.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_recitation.dart';
@@ -155,6 +158,82 @@ void main() {
       throwsA(isA<VerseTimingUnavailable>()),
     );
   });
+
+  test(
+    'publisher v4 clips the original recording and refuses swapped data',
+    () async {
+      const original = 'https://server12.mp3quran.net/maher/002.mp3';
+      var sourceSurah = 2;
+      var thirdStart = 4000;
+      final requests = <Uri>[];
+      final client = MockClient((request) async {
+        final uri = request.url;
+        requests.add(uri);
+        if (uri.host == 'www.mp3quran.net') {
+          // The old index has a different recording from the selected r1.
+          return http.Response(
+            '[{"folder_url":"https://cdn.mp3quran.net/audio/maher-muaiqly/r3/","id":133}]',
+            200,
+          );
+        }
+        final timings = uri.path.endsWith('/ayah-timings');
+        return http.Response(
+          jsonEncode({
+            'data': timings
+                ? {
+                    'surah': sourceSurah,
+                    'complete': true,
+                    'ayahs': [
+                      [0, 0, 600],
+                      [1, 700, 2000],
+                      [2, 2100, 3900],
+                      [3, thirdStart, 5900],
+                      [4, 6000, 9500],
+                      [-2, 9550, 9900],
+                    ],
+                  }
+                : {
+                    'surah': 2,
+                    'duration_ms': 10000,
+                    'files': {
+                      'original': {'url': original},
+                    },
+                  },
+          }),
+          200,
+        );
+      });
+      final quran = QuranApi(client, '', '');
+      final journey = JourneyRecitation(quran, VerseTimingApi(client, quran));
+      const track = MediaItem(id: 'qtj-test', title: '2:2–2:3');
+      const range = (surah: 2, first: 2, last: 3, chapterLength: 4);
+
+      final clip = await journey.clip(
+        publishedChapterReciters.first,
+        range,
+        track,
+      );
+      expect(clip.url, Uri.parse(original));
+      expect(clip.start, const Duration(milliseconds: 2100));
+      expect(clip.end, const Duration(milliseconds: 6000));
+      expect(requests.map((uri) => uri.path), [
+        '/v4/recitations/maher-muaiqly/r1/surahs/2',
+        '/v4/recitations/maher-muaiqly/r1/surahs/2/ayah-timings',
+      ]);
+
+      sourceSurah = 3;
+      await expectLater(
+        journey.clip(publishedChapterReciters.first, range, track),
+        throwsA(isA<VerseTimingUnavailable>()),
+      );
+      sourceSurah = 2;
+      thirdStart = 2100;
+      await expectLater(
+        journey.clip(publishedChapterReciters.first, range, track),
+        throwsA(isA<VerseTimingUnavailable>()),
+      );
+    },
+  );
 
   test(
     'download plans show exact size and retry only unfinished units',
