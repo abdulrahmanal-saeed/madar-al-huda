@@ -1,8 +1,9 @@
-/// The local-first tafsir engine.
+/// The tafsir engine.
 ///
-/// A book that is installed is read from its SQLite file on the device and
-/// needs no connection. A book that is not installed yet is read from the
-/// Madar server's own API, which serves the same published data. No external
+/// On the phone the app reads only from SQLite files installed on the device,
+/// so reading and search work with no connection and never call the server for
+/// text. The web build has no local database, so it reads the same published
+/// data from the Madar API (the only remaining online reader). No external
 /// tafsir provider is contacted in either case.
 library;
 
@@ -161,7 +162,8 @@ final class _OpenBook {
   final String databasePath;
 }
 
-/// Reads the published data from the Madar site when nothing is installed.
+/// Reads the published data from the Madar site. Used by the web build only:
+/// the phone app never reads tafsir text online.
 final class RemoteTafsirEngine implements TafsirEngine {
   RemoteTafsirEngine({
     required this.client,
@@ -228,7 +230,7 @@ final class RemoteTafsirEngine implements TafsirEngine {
   }
 }
 
-/// Chooses the installed copy first, the Madar API second.
+/// Chooses the installed copy on the phone; the Madar API on the web only.
 final class TafsirRepository implements TafsirEngine {
   TafsirRepository({required this.local, this.remote});
 
@@ -266,12 +268,14 @@ final class TafsirRepository implements TafsirEngine {
   }
 
   Future<TafsirEngine?> _engine(String bookId) async {
+    // The web build has no on-device database, so it is the only reader that
+    // uses the server. On a phone an uninstalled book is a hard "not
+    // downloaded" state: no text is fetched online, even as a fallback.
+    if (kIsWeb) return remote;
     final localEngine = local;
-    if (!kIsWeb &&
-        localEngine != null &&
-        await localEngine.isInstalled(bookId)) {
+    if (localEngine != null && await localEngine.isInstalled(bookId)) {
       return localEngine;
     }
-    return remote;
+    return null;
   }
 }

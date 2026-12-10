@@ -129,8 +129,9 @@ publish. Reverting keeps both rows, so the history is never destroyed.
 | domain | `tafsir_text.dart` | Allow-list HTML → runs and blocks; script/style content dropped. |
 | data | `tafsir_store.dart` | Paths, `index.json`, read-only SQLite access, search. |
 | data | `tafsir_downloader.dart` | Resumable download, SHA-256, gunzip in an isolate, atomic install, free space. |
-| data | `tafsir_repository.dart` | Installed copy first, Madar API second; never an external provider. |
-| application | `tafsir_providers.dart` | Manifest, installed list, preference, downloads, text size, last read. |
+| data | `tafsir_repository.dart` | On the phone: installed SQLite only, never the network for text. On the web: the Madar API (no local database). Never an external provider. |
+| application | `tafsir_providers.dart` | Manifest, installed list, preference, downloads, automatic sync, text size, last read. |
+| presentation | `tafsir_auto_download.dart` | After launch, on Wi-Fi only: downloads every missing/updated book without user action. |
 | presentation | `tafsir_reader.dart` | Book chips, compare, search, previous/next verse, size. |
 | presentation | `tafsir_manager.dart` | Download manager + Download Center card. |
 | presentation | `tafsir_search.dart` | Search sheet. |
@@ -157,6 +158,25 @@ pruned. If the index write fails, the new folder is deleted and the previous
 index and copy stay readable. At start-up `recover()` rewrites the index without
 rows whose files vanished and deletes unreferenced folders left by a killed
 install, leaving dot-prefixed staging folders to the next install.
+
+### Reading modes
+
+The phone app reads tafsir **only** from the installed SQLite file. If a book
+is not installed, the reader reports "not downloaded"; it never fetches text
+from the server, so a reading session can never mix local and online content or
+consume mobile data. The web build has no on-device database, so it is the only
+reader that uses the Madar API (`?feed=tafsir` / `?feed=tafsir-search`).
+
+### Automatic download
+
+After launch, on the phone only, the app prepares all published books without
+user action: it fetches the manifest, skips books already at the published
+release identity, and downloads the rest one at a time. It runs only on Wi-Fi
+(the moment Wi-Fi is lost the in-flight request is aborted and the partial file
+kept), retries after the next Wi-Fi connection or app resume, and never starts
+while the app is closed. A book the user deletes is remembered and is not
+re-downloaded until they install it again; installing it manually clears that
+mark. Progress and controls stay in the Download Center.
 
 The engine re-reads `index.json` on every lookup (a few kilobytes) and keeps an
 open handle only while the installed **release identity** matches: version,
