@@ -1577,7 +1577,11 @@ function tafsirRegisterRelease(PDO $db, array $user, string $releaseRoot,
             $metadata = is_file($metadataPath)
                 ? json_decode((string) file_get_contents($metadataPath), true)
                 : null;
-            if (is_array($metadata) && (($metadata['id'] ?? null) !== $id || ($metadata['version'] ?? null) !== $version)) {
+            // The generated release metadata names the book but not the
+            // version; a version, when present, must still agree with the
+            // manifest row.
+            if (is_array($metadata) && (($metadata['id'] ?? null) !== $id
+                || (isset($metadata['version']) && (string) $metadata['version'] !== $version))) {
                 throw new InvalidArgumentException('metadata لا تطابق الإصدار.');
             }
             $book = tafsirBook($db, $id);

@@ -543,7 +543,6 @@ try {
     $releaseMeta = [
         'schema_version' => TAFSIR_SCHEMA,
         'dataset_version' => '1.0.0',
-        'version' => '9.0.0',
         'id' => 'bundle-book',
         'name_ar' => 'تفسير الحزمة',
         'name_en' => 'Bundle Tafsir',
@@ -601,6 +600,16 @@ try {
     $registeredEntry = $manifestRegistered['books'][0];
     tcheck(is_file($registerPublic . '/' . $registeredEntry['artifact']['path']),
         'the registered artifact is in the public tree at the manifest path');
+
+    // The generated release metadata has no version; when a version is present
+    // it must still match the manifest row.
+    $releaseMeta['version'] = '8.0.0';
+    file_put_contents("$releaseTarget/metadata.json", json_encode($releaseMeta, JSON_UNESCAPED_UNICODE));
+    $mismatched = tafsirRegisterRelease($registerDb, $owner, $release, $root, $registerPublic);
+    tcheck(($mismatched[0]['error'] ?? null) !== null,
+        'metadata naming a different version is refused');
+    unset($releaseMeta['version']);
+    file_put_contents("$releaseTarget/metadata.json", json_encode($releaseMeta, JSON_UNESCAPED_UNICODE));
 
     // A tampered artifact is refused before it reaches the database.
     $tampered = ttemp('release-tampered');
