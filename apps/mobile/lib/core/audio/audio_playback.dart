@@ -38,6 +38,7 @@ class AudioPlayback extends Notifier<Playback> {
   StreamSubscription<ProcessingState>? _completion;
   List<QueuedAudio> _queue = const [];
   DeferredAudio? Function()? _nextDeferred;
+  bool _pauseAtEnd = false;
 
   /// Changes only when a new queue starts or playback stops, unlike
   /// [_request], which pausing also moves.
@@ -89,6 +90,7 @@ class AudioPlayback extends Notifier<Playback> {
             (track: clip.track, source: (url: clip.url, start: Duration.zero)),
         ];
       },
+      pauseAtEnd: true,
       sourcesFor: (_) => [
         for (final clip in clips)
           ClippingAudioSource(
@@ -125,6 +127,7 @@ class AudioPlayback extends Notifier<Playback> {
     MediaItem track,
     Future<List<QueuedAudio>> Function() resolve, {
     DeferredAudio? Function()? nextDeferred,
+    bool pauseAtEnd = false,
     List<AudioSource> Function(List<QueuedAudio>)? sourcesFor,
   }) async {
     if (state.pending != null) return;
@@ -147,16 +150,21 @@ class AudioPlayback extends Notifier<Playback> {
       if (queue.length > 1) {
         _positions ??= player.currentIndexStream.listen(_updateQueueTrack);
       }
-      if (nextDeferred != null) {
-        // The next track is normally queued ahead (see [_prefetch]); this
-        // only catches a queue that ran out before it was ready.
+      if (nextDeferred != null || pauseAtEnd) {
         _completion ??= player.processingStateStream.listen((processing) {
-          if (processing == ProcessingState.completed &&
-              ref.mounted &&
-              _nextDeferred != null &&
-              state.pending == null &&
-              state.failedId == null) {
+          if (processing != ProcessingState.completed ||
+              !ref.mounted ||
+              state.track == null ||
+              state.pending != null ||
+              state.failedId != null) {
+            return;
+          }
+          if (_nextDeferred != null) {
+            // A deferred queue may have ended before prefetch was ready.
             unawaited(_prefetch(_session));
+          } else if (_pauseAtEnd) {
+            // just_audio keeps play intent after the last clip is exhausted.
+            unawaited(player.pause().catchError((Object _) {}));
           }
         });
       }
@@ -188,6 +196,7 @@ class AudioPlayback extends Notifier<Playback> {
       if (!_isCurrent(request)) return;
       _queue = queue;
       _nextDeferred = nextDeferred;
+      _pauseAtEnd = pauseAtEnd;
       state = (track: track, pending: null, failedId: null);
       _play(track, player, request);
       // Queue the next surah now, so the player moves on by itself even
@@ -312,6 +321,7 @@ class AudioPlayback extends Notifier<Playback> {
     final request = ++_request;
     _session++;
     _nextDeferred = null;
+    _pauseAtEnd = false;
     try {
       if (state.track != null || state.pending != null) {
         await ref.read(audioPlayerProvider).stop();
