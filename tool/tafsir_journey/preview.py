@@ -28,10 +28,10 @@ def question_projection(question):
     ids = [marker[1] for marker in markers]
     if ids != list("ABCDE"[:len(ids)]) or len(ids) < 2 or question["answerOption"] not in ids:
         return None
-    prompt = prompt_options[:markers[0].start()].strip()
+    prompt = prompt_options[:markers[0].start(1)].strip()
     options = []
     for index, marker in enumerate(markers):
-        end = markers[index + 1].start() if index + 1 < len(markers) else len(prompt_options)
+        end = markers[index + 1].start(1) if index + 1 < len(markers) else len(prompt_options)
         text = prompt_options[marker.end():end].strip()
         if not text:
             return None

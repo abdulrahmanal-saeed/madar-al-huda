@@ -13,7 +13,7 @@ class PreviewTests(unittest.TestCase):
         question = {"id": "1", "original": "1. Question? A. First; B. Second. Answer B — reason.",
                     "answerSource": "Answer B — reason.", "answerOption": "B"}
         row = question_projection(question)
-        self.assertEqual(row["prompt"], "1. Question")
+        self.assertEqual(row["prompt"], "1. Question?")
         self.assertEqual(row["options"][1]["text"], "Second.")
         self.assertEqual(row["answerSource"], question["answerSource"])
 

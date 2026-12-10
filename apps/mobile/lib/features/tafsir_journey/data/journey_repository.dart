@@ -72,7 +72,10 @@ class JourneyRepository {
       await response.stream.listen(null).cancel();
       if (response.statusCode == 404 || response.statusCode == 410) return null;
       if (response.statusCode == 429 || response.statusCode >= 500) {
-        throw http.ClientException('Tafsir Journey is temporarily unavailable', uri);
+        throw http.ClientException(
+          'Tafsir Journey is temporarily unavailable',
+          uri,
+        );
       }
       throw const FormatException('Unexpected Tafsir Journey response');
     }
