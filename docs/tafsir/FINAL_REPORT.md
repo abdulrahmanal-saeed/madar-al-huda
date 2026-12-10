@@ -111,8 +111,8 @@ on the server. Private JSON imports are gzipped beside them and never public.
 | `php hosting/tests/tafsir_test.php` | **passed** |
 | Whole CI PHP list (94 commands) | 83–84 passed; the 10–11 Windows-dependent failures also fail on `origin/main` |
 | `flutter analyze --fatal-infos` | **No issues found** |
-| `flutter test` (whole app) | **895 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
-| Tafsir Flutter tests | **61 passed** |
+| `flutter test` (whole app) | **900 passed, 8 failed**; all 8 are the pre-existing Windows teardown failure in `academy_user_store_test.dart`, reproduced on `origin/main` |
+| Tafsir Flutter tests | **66 passed** |
 | `deno test` (Quran function) | **4 passed** |
 | Linux CI on `400c4e9` | all 5 jobs success (Secrets & policy, Quran Edge Function, Format/analyze/test, Android debug build, verify) — run 48513405957 |
 | `flutter build web --release` | **built** |
@@ -175,16 +175,26 @@ HTML to the plain text those builds display. `MADAR_TAFSIR_COMPAT=0` retires
 the adapter. The new app reads the manifest directly. Chapters, recitations and
 mushaf pages are untouched, and `QuranApi.tafsir()` is gone from the app.
 
+On the **phone**, tafsir is now offline-only: an uninstalled book is a hard
+"not downloaded" state, and the reader/search never call the server for text.
+After launch the app downloads all three books by itself on Wi-Fi, resuming
+after a dropped connection or the next launch, and remembers a deleted book so
+it is not restored behind the user's back. The **web** build, which cannot keep
+a SQLite database, remains the only online reader (manifest and verses from the
+same published data).
+
 ## 8. Remaining issues
 
 1. **Licence:** QUL marks all three resources «Licence not yet confirmed». The
    owner approved use and redistribution; the publisher/QUL confirmation is
    still open. Recorded in `DATA_SOURCES.md`, each `metadata.json` and
    `docs/CONTENT_SOURCES.md`.
-2. **Hostinger upload** not performed (credentials absent).
-3. **PR** is #269 and the branch is pushed; this session cannot post comments or
-   open reviews (no token). The new head's CI run is recorded in
-   `TEST_REPORT.md` once Linux finishes.
+2. **Edge function adapter** is not deployed: this machine has no Supabase
+   access token. The live function keeps serving as before; new builds do not
+   need it.
+3. **Play Store AAB** was not built: it needs the Play signing keys and a
+   version code. The dev channel is published (`v0.1.0-dev.245` at the time of
+   writing).
 4. **Manual device QA** not performed: install, pause across process death,
    Wi-Fi-only prompt, free-space refusal, TalkBack order.
 5. **iOS free-space** check is absent (Android only).

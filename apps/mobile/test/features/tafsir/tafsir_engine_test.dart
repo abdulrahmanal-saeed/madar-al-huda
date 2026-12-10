@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:madar_al_huda/features/tafsir/data/tafsir_repository.dart';
 import 'package:madar_al_huda/features/tafsir/data/tafsir_store.dart';
 import 'package:madar_al_huda/features/tafsir/domain/tafsir_models.dart';
@@ -355,5 +357,31 @@ void main() {
       () => repository.entry('ar-ibn-kathir', const TafsirAyah(1, 1)),
       throwsA(isA<TafsirException>()),
     );
+  });
+
+  test('the phone reader never fetches tafsir text online', () async {
+    final requested = <Uri>[];
+    final repository = TafsirRepository(
+      local: LocalTafsirEngine(paths),
+      remote: RemoteTafsirEngine(
+        client: MockClient((request) async {
+          requested.add(request.url);
+          return http.Response('{}', 200);
+        }),
+      ),
+    );
+    await expectLater(
+      repository.entry('ar-ibn-kathir', const TafsirAyah(1, 1)),
+      throwsA(
+        isA<TafsirException>().having(
+          (error) => error.problem,
+          'problem',
+          TafsirProblem.notInstalled,
+        ),
+      ),
+    );
+    final page = await repository.search('ar-ibn-kathir', 'الرحمن');
+    expect(page.total, 0);
+    expect(requested, isEmpty);
   });
 }

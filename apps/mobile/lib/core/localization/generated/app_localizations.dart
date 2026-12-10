@@ -1625,7 +1625,7 @@ abstract class AppLocalizations {
   /// Academy section title.
   ///
   /// In en, this message translates to:
-  /// **'Madar Al-Huda Islamic Academy'**
+  /// **'Academy'**
   String get sectionAcademyTitle;
 
   /// Academy section description.
@@ -5396,6 +5396,18 @@ abstract class AppLocalizations {
   /// **'Share or save PDF'**
   String get academyShareCertificate;
 
+  /// Opens an earned Academy certificate inside the app.
+  ///
+  /// In en, this message translates to:
+  /// **'View certificate'**
+  String get academyPreviewCertificate;
+
+  /// Shown when saving an earned Academy certificate fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not issue the certificate. Try again.'**
+  String get academyCertificateIssueFailed;
+
   /// Share sheet unavailable.
   ///
   /// In en, this message translates to:
@@ -6026,16 +6038,16 @@ abstract class AppLocalizations {
   /// **'Quran'**
   String get searchFilterQuran;
 
-  /// Title of the one-time Academy note that progress is kept on the device only.
+  /// Heading of the Academy guest account reminder.
   ///
   /// In en, this message translates to:
-  /// **'Your progress stays on this device'**
+  /// **'Sign in to your account'**
   String get academyAccountPromptTitle;
 
-  /// Body of the one-time Academy note. Must not claim that signing in saves or syncs progress.
+  /// Body of the Academy guest account reminder.
   ///
   /// In en, this message translates to:
-  /// **'Your lessons, quiz results and certificates are saved on this device only and are not uploaded anywhere, so deleting the app or changing phones can lose them. Saving progress to an account is not available yet; you can sign in with Google now so your account is ready when it is.'**
+  /// **'You can sign in with Google. Academy progress and certificates stay on this device.'**
   String get academyAccountPromptBody;
 
   /// Dismisses the one-time Academy account note.
@@ -6248,7 +6260,7 @@ abstract class AppLocalizations {
   /// **'Time to review'**
   String get reminderReviewTitle;
 
-  /// Notification body: number of hadith and Academy cards due today.
+  /// Notification body: number of hadith cards due today.
   ///
   /// In en, this message translates to:
   /// **'{cards} cards are due today'**
@@ -6314,7 +6326,7 @@ abstract class AppLocalizations {
   /// **'Learning'**
   String get remindersLearningSection;
 
-  /// Reminder setting for due hadith and Academy cards.
+  /// Reminder setting for due hadith cards.
   ///
   /// In en, this message translates to:
   /// **'Review cards'**
@@ -6541,6 +6553,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap to open the verse in the Mushaf'**
   String get widgetTapVerse;
+
+  /// Default heading for dashboard-selected content on Android and on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured today'**
+  String get widgetFeaturedContent;
+
+  /// Opens the full text of the featured content.
+  ///
+  /// In en, this message translates to:
+  /// **'View content'**
+  String get widgetOpenContent;
+
+  /// Opens an optional link provided with the featured content.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get widgetOpenLink;
+
+  /// Displayed when the widget’s previously featured item is no longer published.
+  ///
+  /// In en, this message translates to:
+  /// **'There’s no featured content right now.'**
+  String get widgetContentEmpty;
 
   /// Short label of the Mushaf shortcut on the large widget.
   ///

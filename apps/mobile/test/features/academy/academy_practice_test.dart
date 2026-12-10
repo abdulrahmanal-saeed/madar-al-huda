@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/features/academy/data/academy_user_store.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_models.dart';
 import 'package:madar_al_huda/features/academy/presentation/academy_activity_panel.dart';
-import 'package:madar_al_huda/features/academy/presentation/academy_review_screen.dart';
+import 'package:madar_al_huda/features/academy/presentation/academy_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/pump_app.dart';
@@ -360,39 +360,26 @@ void main() {
       expect(due.map((c) => c.cardId), isNot(contains('FND-AQD-01-R03')));
     });
 
-    testWidgets('the home offers it and counts what is due', (tester) async {
+    testWidgets('the Academy omits daily review even when cards are due', (
+      tester,
+    ) async {
       await open(tester, '/academy');
       await settle(tester);
-      expect(find.text('Daily review'), findsOneWidget);
-      expect(find.text('2 cards due today'), findsOneWidget);
+      expect(find.text('Daily review'), findsNothing);
+      expect(find.text('2 cards due today'), findsNothing);
     });
 
-    testWidgets('flip, recall and miss reschedule the cards', (tester) async {
-      await open(tester, '/academy/review');
-      await settle(tester);
-      expect(find.text('Card 1 of 2'), findsOneWidget);
-      expect(find.text('Front R01'), findsOneWidget);
-      expect(find.text('Back R01'), findsNothing);
-      await tester.tap(find.byKey(AcademyReviewScreen.flipKey));
-      await tester.pumpAndSettle();
-      expect(find.text('Back R01'), findsOneWidget);
-      await tester.tap(find.byKey(AcademyReviewScreen.rememberedKey));
-      await tester.pumpAndSettle();
-      expect(find.text('Card 2 of 2'), findsOneWidget);
-      await tester.tap(find.byKey(AcademyReviewScreen.flipKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(AcademyReviewScreen.forgotKey));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('Review finished'), findsOneWidget);
-      final first = await tester.runAsync(() => store.card('FND-AQD-01-R01'));
-      final second = await tester.runAsync(() => store.card('FND-AQD-01-R02'));
-      expect(first!.level, 1);
-      expect(first.lapses, 0);
-      expect(second!.level, 0);
-      expect(second.lapses, 1);
-      final due = await tester.runAsync(() => store.dueCards(DateTime.now()));
-      expect(due, isEmpty);
-    });
+    testWidgets(
+      'an old review link opens the Academy without discarding cards',
+      (tester) async {
+        await open(tester, '/academy/review');
+        await settle(tester);
+        expect(find.byType(AcademyScreen), findsOneWidget);
+        expect(find.text('Front R01'), findsNothing);
+        final due = await tester.runAsync(() => store.dueCards(DateTime.now()));
+        expect(due, hasLength(2));
+      },
+    );
 
     testWidgets('with nothing published there is no review tile', (
       tester,

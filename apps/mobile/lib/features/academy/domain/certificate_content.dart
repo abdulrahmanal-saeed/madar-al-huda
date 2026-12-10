@@ -8,6 +8,8 @@ library;
 
 import 'dart:math';
 
+typedef CertificateScore = ({String labelAr, String labelEn, String result});
+
 const certificateDisclaimerAr =
     'شهادة إتمام دراسة ذاتية صادرة محليًا من التطبيق على جهاز المتعلّم. '
     'ليست إجازة علمية، ولا شهادة معتمدة من جهة أكاديمية، ولا فتوى، '
@@ -39,8 +41,8 @@ final class CertificateContent {
   /// The name the learner typed, if any. Never sent anywhere.
   final String? learnerName;
 
-  /// e.g. `FND-FINAL: 70 / 80`.
-  final List<String> scoreLines;
+  /// The printed exam title in each language and its score.
+  final List<CertificateScore> scoreLines;
 
   String get dateText =>
       '${issuedOn.year}-${issuedOn.month.toString().padLeft(2, '0')}-'

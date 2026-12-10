@@ -1,5 +1,13 @@
 # Implementation log
 
+## 2026-12-10 — Dashboard widget content and certificate score labels
+
+Added separate owner-managed lists for the standalone Android reading widget and the Home daily card, with pinned or daily display. Publishing uses the existing library draft. Certificates read the saved scores and render bilingual exam and level names in place of internal IDs, including certificates issued earlier.
+
+## 2026-12-10 — Home shortcuts, Academy certificates and Downloads
+
+Moved Home shortcuts below the prayer card in a single horizontal row. Radio uses the existing live controls and the Companions shortcut follows its published library entry. The Academy shows a sign-in reminder to guests and shows certificate actions after an eligible result or an existing issuance. The PDF and in-app preview share the same bilingual certificate design. Legacy Academy review and progress links return to the Academy. The Download Center omits the former online-only Tafsir label.
+
 ## 2026-12-10 — Sign-in during first-run setup (P05-09)
 
 Added a bilingual Google and guest screen after the splash, followed by language and appearance, location, and a combined notifications and reminders step. The welcome logo uses the app's two artwork layers, with a single turn of its orbit after the splash when motion is enabled. The account screen uses the existing Android OAuth callback. A restored session resumes at language and appearance. See the [feature registration](../docs/architecture/FIRST_RUN.md) and the pull request for validation results.

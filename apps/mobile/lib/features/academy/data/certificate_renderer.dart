@@ -2,20 +2,26 @@
 /// correctly) and wraps it in a PDF.
 library;
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
+import '../../../core/widgets/madar_loader.dart';
 import '../domain/certificate_content.dart';
 import 'pdf_image_page.dart';
 
 const certificateWidth = 1403; // A4 landscape at about 120 dpi
 const certificateHeight = 992;
 
-const _ink = Color(0xFF1F2A2E);
-const _accent = Color(0xFF0F5C4D);
-const _muted = Color(0xFF5B6770);
+const _ink = Color(0xFF241849);
+const _accent = Color(0xFFB83F29);
+const _gold = Color(0xFFB5824D);
+const _muted = Color(0xFF5D5366);
+const _paper = Color(0xFFFCFCFC);
+const _soft = Color(0xFFF2E7D9);
 
 TextPainter _text(
   String text, {
@@ -25,6 +31,7 @@ TextPainter _text(
   FontWeight weight = FontWeight.w400,
   double maxWidth = certificateWidth - 240,
   String font = 'NotoNaskhArabic',
+  int? maxLines,
 }) => TextPainter(
   text: TextSpan(
     text: text,
@@ -33,47 +40,85 @@ TextPainter _text(
       fontSize: size,
       color: color,
       fontWeight: weight,
-      height: 1.5,
+      height: 1.3,
     ),
   ),
   textDirection: direction,
   textAlign: TextAlign.center,
+  maxLines: maxLines,
+  ellipsis: maxLines == null ? null : '…',
 )..layout(maxWidth: maxWidth);
+
+Future<ui.Image> _loadArtwork(String asset) async {
+  final data = await rootBundle.load(asset);
+  final codec = await ui.instantiateImageCodec(
+    data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+  );
+  try {
+    return (await codec.getNextFrame()).image;
+  } finally {
+    codec.dispose();
+  }
+}
 
 /// Draws [content] to an image.
 Future<ui.Image> renderCertificateImage(CertificateContent content) async {
+  final artwork = await Future.wait([
+    _loadArtwork(MadarLoader.emblemAsset),
+    _loadArtwork(MadarLoader.orbitAsset),
+  ], cleanUp: (image) => image.dispose());
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder);
   const size = Size(certificateWidth * 1.0, certificateHeight * 1.0);
-  canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFFFFFFF));
+  final page = Offset.zero & size;
+  canvas.drawRect(page, Paint()..color = _paper);
+  final edge = Paint()..color = _ink;
+  canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 16), edge);
+  canvas.drawRect(Rect.fromLTWH(0, size.height - 16, size.width, 16), edge);
   final border = Paint()
     ..style = PaintingStyle.stroke
-    ..color = _accent
-    ..strokeWidth = 6;
-  canvas.drawRect(
-    const Rect.fromLTWH(36, 36, certificateWidth - 72, certificateHeight - 72),
-    border,
-  );
-  canvas.drawRect(
-    const Rect.fromLTWH(
-      52,
-      52,
-      certificateWidth - 104,
-      certificateHeight - 104,
-    ),
-    border..strokeWidth = 2,
-  );
+    ..color = _gold
+    ..strokeWidth = 2.5;
+  canvas.drawRect(page.deflate(40), border);
+  canvas.drawRect(page.deflate(50), border..strokeWidth = 1);
+  for (final x in [66.0, size.width - 66]) {
+    for (final y in [66.0, size.height - 66]) {
+      final dx = x < size.width / 2 ? 42.0 : -42.0;
+      final dy = y < size.height / 2 ? 42.0 : -42.0;
+      final corner = Path()
+        ..moveTo(x, y + dy)
+        ..lineTo(x, y)
+        ..lineTo(x + dx, y);
+      canvas.drawPath(corner, border..strokeWidth = 3);
+    }
+  }
+  final center = size.width / 2;
+  canvas.drawCircle(Offset(center, 108), 48, Paint()..color = _soft);
+  final logo = Rect.fromLTWH(center - 36, 75, 72, 64.8);
+  for (final (index, image) in artwork.indexed) {
+    final paint = Paint();
+    if (index == 0) {
+      paint.colorFilter = const ColorFilter.mode(_ink, BlendMode.srcIn);
+    }
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      logo,
+      paint,
+    );
+  }
 
-  var y = 84.0;
+  var y = 158.0;
   void line(TextPainter p, {double gap = 10}) {
     p.paint(canvas, Offset((size.width - p.width) / 2, y));
     y += p.height + gap;
+    p.dispose();
   }
 
   line(
     _text(
-      'أكاديمية مدار الهدى للعلوم الشرعية',
-      size: 40,
+      'أكاديمية مدار الهدى',
+      size: 34,
       direction: TextDirection.rtl,
       color: _accent,
       weight: FontWeight.w700,
@@ -82,18 +127,26 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
   );
   line(
     _text(
-      'Madar Al-Huda Islamic Academy',
-      size: 26,
+      'MADAR AL-HUDA ACADEMY',
+      size: 18,
       direction: TextDirection.ltr,
       color: _accent,
       font: 'IBMPlexSansArabic',
     ),
-    gap: 28,
+    gap: 24,
   );
+  canvas.drawLine(
+    Offset(center - 72, y),
+    Offset(center + 72, y),
+    Paint()
+      ..color = _gold
+      ..strokeWidth = 2,
+  );
+  y += 15;
   line(
     _text(
       'شهادة إتمام دراسة ذاتية',
-      size: 46,
+      size: 48,
       direction: TextDirection.rtl,
       weight: FontWeight.w700,
     ),
@@ -102,11 +155,12 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
   line(
     _text(
       'Self-study Completion Certificate',
-      size: 28,
+      size: 27,
       direction: TextDirection.ltr,
+      color: _accent,
       font: 'IBMPlexSansArabic',
     ),
-    gap: 26,
+    gap: 18,
   );
   if (content.learnerName != null && content.learnerName!.trim().isNotEmpty) {
     line(
@@ -115,40 +169,67 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
         size: 40,
         direction: TextDirection.rtl,
         weight: FontWeight.w700,
+        maxLines: 2,
       ),
-      gap: 18,
+      gap: 9,
     );
   }
+  line(_text(content.scopeAr, size: 30, direction: TextDirection.rtl), gap: 0);
   line(
     _text(
-      'تُسجَّل هذه الشهادة إتمام: ${content.scopeAr}',
-      size: 30,
-      direction: TextDirection.rtl,
-    ),
-    gap: 0,
-  );
-  line(
-    _text(
-      'This certificate records completion of: ${content.scopeEn}',
+      content.scopeEn,
       size: 22,
       direction: TextDirection.ltr,
       font: 'IBMPlexSansArabic',
     ),
-    gap: 18,
+    gap: 12,
   );
   for (final score in content.scoreLines) {
-    line(
+    final labels = [
       _text(
-        score,
-        size: 22,
+        score.labelEn,
+        size: 19,
         direction: TextDirection.ltr,
+        maxWidth: 350,
+        maxLines: 2,
         color: _muted,
         font: 'IBMPlexSansArabic',
       ),
-      gap: 2,
-    );
+      _text(
+        score.result,
+        size: 20,
+        direction: TextDirection.ltr,
+        color: _ink,
+        font: 'IBMPlexSansArabic',
+      ),
+      _text(
+        score.labelAr,
+        size: 22,
+        direction: TextDirection.rtl,
+        maxWidth: 350,
+        maxLines: 2,
+        color: _muted,
+      ),
+    ];
+    final rowHeight = labels.map((label) => label.height).reduce(math.max);
+    for (final (i, label) in labels.indexed) {
+      final x = center + (i - 1) * 245;
+      label.paint(
+        canvas,
+        Offset(x - label.width / 2, y + (rowHeight - label.height) / 2),
+      );
+      label.dispose();
+    }
+    y += rowHeight + 2;
   }
-  y += 14;
+  y = math.max(750.0, y + 8);
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(260, y - 10, size.width - 520, 48),
+      const Radius.circular(9),
+    ),
+    Paint()..color = _soft,
+  );
   line(
     _text(
       '${content.dateText}  •  ${content.id}',
@@ -157,7 +238,7 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
       color: _muted,
       font: 'IBMPlexSansArabic',
     ),
-    gap: 22,
+    gap: 0,
   );
   // The disclaimer is always printed, at the foot of the page.
   final ar = _text(
@@ -173,14 +254,19 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
     color: _muted,
     font: 'IBMPlexSansArabic',
   );
-  y = certificateHeight - 76 - ar.height - en.height;
+  y = certificateHeight - 82 - ar.height - en.height;
   line(ar, gap: 4);
   line(en, gap: 0);
 
   final picture = recorder.endRecording();
-  final image = await picture.toImage(certificateWidth, certificateHeight);
-  picture.dispose();
-  return image;
+  try {
+    return await picture.toImage(certificateWidth, certificateHeight);
+  } finally {
+    picture.dispose();
+    for (final image in artwork) {
+      image.dispose();
+    }
+  }
 }
 
 /// Renders [content] to raw RGB pixels.

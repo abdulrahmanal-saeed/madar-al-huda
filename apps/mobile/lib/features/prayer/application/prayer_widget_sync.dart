@@ -7,6 +7,8 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/content/app_settings.dart';
+import '../../../core/content/widget_content.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
@@ -125,6 +127,7 @@ Map<String, Object?> homeWidgetData({
   required WidgetStyle style,
   IqamaOffsets? offsets,
   List<ReminderVerse> verses = const [],
+  WidgetContentPanel androidContent = const WidgetContentPanel.empty(),
 }) {
   final time = DateFormat.jm(language);
   final weekday = DateFormat('EEEE d MMMM', language);
@@ -189,18 +192,22 @@ Map<String, Object?> homeWidgetData({
     'place': place,
     'days': dayData,
     'timeline': timeline,
+    if (!androidContent.isEmpty) 'featured': androidContent.snapshot(language),
     'routes': {
       'times': AppRoutes.prayerTimes,
       'mushaf': AppRoutes.mushaf,
       'qibla': AppRoutes.qibla,
       'adhkar': AppRoutes.adhkar,
       'academy': AppRoutes.academy,
+      'featured': AppRoutes.widgetContent,
     },
     'labels': {
       'next': l10n.nextPrayer,
       'ofTime': l10n.widgetOfTime,
       'verse': l10n.widgetVerseOfDay,
       'tapVerse': l10n.widgetTapVerse,
+      'featured': l10n.widgetFeaturedContent,
+      'tapFeatured': l10n.widgetOpenContent,
       'share': l10n.readerShare,
       'mushaf': l10n.widgetShortcutMushaf,
       'qibla': l10n.widgetShortcutQibla,
@@ -293,6 +300,9 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
     final language = Localizations.localeOf(context).languageCode;
     final accent = Theme.of(context).colorScheme.primary.toARGB32();
     final style = ref.watch(widgetStyleProvider);
+    final androidContent = ref.watch(
+      appSettingsProvider.select((settings) => settings.androidWidgetContent),
+    );
     final edition = widgetTarget is HomePrayerWidget
         ? ref.watch(mushafEditionProvider).asData?.value
         : null;
@@ -312,6 +322,7 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
       style,
       edition != null,
       DateTime.now().day,
+      jsonEncode(androidContent.snapshot(language)),
     ].join('|');
     if (signature != _published) {
       _published = signature;
@@ -345,18 +356,21 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
             WidgetSnapshot(
               place: place,
               prayers: prayers,
-              data: prayerPlace == null
+              data: prayerPlace == null && androidContent.isEmpty
                   ? const {}
                   : homeWidgetData(
                       // Yesterday to a week ahead, so the widgets move on
                       // by themselves while the app stays closed.
-                      days: days.take(9).toList(),
+                      days: prayerPlace == null
+                          ? const []
+                          : days.take(9).toList(),
                       scheduleOn: scheduleOn,
                       l10n: l10n,
                       language: language,
                       place: place,
                       style: style,
                       offsets: offsets,
+                      androidContent: androidContent,
                       verses: edition == null
                           ? const <ReminderVerse>[]
                           : mushafVerses(edition, language, dailyVerseRefs),

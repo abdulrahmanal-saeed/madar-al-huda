@@ -1,5 +1,19 @@
 # Changelog — tafsir
 
+## 1.2.0 — offline-only reading on the phone (PR #269 follow-up)
+
+- **No online tafsir on the phone.** An uninstalled book is a hard "not
+  downloaded" state; the reader and search never call the server for text.
+  Only the web build, which has no local database, keeps the API reader.
+- **The three books download by themselves after launch**, on Wi-Fi only and
+  without the user opening the download screen. Losing Wi-Fi aborts the request
+  in flight and keeps the partial file; the next Wi-Fi connection or app resume
+  resumes it. Progress and manual controls remain in the Download Center.
+- **A deleted book stays deleted**: removal is remembered and the automatic
+  sync skips it until the user installs it again.
+- The automatic sync is enabled for managed phone releases, like the hadith
+  package sync.
+
 ## 1.1.2 — third review fixes (PR #269)
 
 - **A failed publish restores the private edits snapshot too**, not only the

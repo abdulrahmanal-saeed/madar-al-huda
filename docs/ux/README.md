@@ -47,3 +47,7 @@ flowchart LR
 - This folder contains 14 editable SVGs: 7 views × 2 languages.
 - Run `python3 docs/ux/check_wireframes.py` (also integrated in existing Secrets & policy CI job).
 - Manual review on a real device and 2× text size is **not claimed**. Compare with earlier [P00-06 CI screenshots](../screenshots/p00-06/) before implementing future screens.
+
+## Home shortcuts
+
+The bilingual Home shortcuts appear after the prayer card in a horizontal row. They link to existing in-app destinations and use the current published library visibility for Comparative Fiqh and Companions' Stories. Radio uses the existing player. The Academy retains its owner switch. The shortcut row has no new URL, source publication, SEO or GEO metadata, structured data, sitemap entry, or personal data. Withdrawing a dashboard section removes its shortcut on the next successful feed refresh.

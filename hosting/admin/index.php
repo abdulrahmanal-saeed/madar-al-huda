@@ -184,7 +184,7 @@ $sections = [
     'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'hadith_editor' => 'موسوعة الحديث النبوي', 'academy' => 'الأكاديمية', 'articles' => 'المقالات',
     'lessons' => 'الدروس والاختبارات', 'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
     'appearance' => 'الثيم والألوان', 'library_sections' => 'أقسام المكتبة',
-    'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'library_promo' => 'بطاقات المكتبة',
+    'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'widget_content' => 'محتوى الويدجت', 'library_promo' => 'بطاقات المكتبة',
     'story_titles' => 'عناوين القصص', 'episode_texts' => 'نصوص الحلقات', 'adhkar_groups' => 'مجموعات الأذكار',
     'reports' => 'البلاغات والاقتراحات', 'chatgpt' => 'ChatGPT و Claude',
     'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي', 'cloud' => 'التخزين السحابي',
@@ -744,7 +744,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -819,7 +819,7 @@ if ($active) {
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
           'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'lessons', 'names', 'reciters'],
           'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph', 'import_center', ...(qtjAdminEnabled() ? ['tafsir_journey'] : [])],
-          'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'library_promo', 'releases', 'history'],
+          'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'widget_content', 'library_promo', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account', 'cloud'],
       ];
     ?>
@@ -935,7 +935,7 @@ if ($active) {
     <?php if ($section === 'account'): ?>
       <?php require __DIR__ . '/account-view.php'; ?>
     <?php endif; ?>
-    <?php if (in_array($section, ['app_settings', 'library_promo', 'story_titles', 'adhkar_groups'], true)): ?>
+    <?php if (in_array($section, ['app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups'], true)): ?>
       <?php require __DIR__ . '/manage-view.php'; ?>
     <?php endif; ?>
     <?php if (in_array($section, ['users', 'audit'], true)): ?>
@@ -1052,7 +1052,7 @@ if ($active) {
       <?php require __DIR__ . '/episode-texts-view.php'; ?>
     <?php elseif (in_array($section, BOOK_SECTIONS, true) || $section === 'reciters'): ?>
       <?php require __DIR__ . '/advanced-view.php'; ?>
-    <?php elseif (in_array($section, ['account', 'app_settings', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
+    <?php elseif (in_array($section, ['account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
       <?php /* Drawn above. */ ?>
     <?php else: ?>
       <?php if ($section === 'duas'): ?>

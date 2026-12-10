@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -12,7 +13,8 @@ import 'package:madar_al_huda/features/academy/data/pdf_image_page.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_models.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_progress.dart';
 import 'package:madar_al_huda/features/academy/domain/certificate_content.dart';
-import 'package:madar_al_huda/features/academy/presentation/academy_progress_screen.dart';
+import 'package:madar_al_huda/features/academy/presentation/academy_certificates.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../helpers/pump_app.dart';
@@ -62,11 +64,13 @@ class _FakeSharer implements CertificateSharer {
   Uint8List? pdf;
   String? fileName;
   CertificateShareResult result = CertificateShareResult.shared;
+  late Completer<void> captured;
 
   @override
   Future<CertificateShareResult> share(Uint8List pdf, String fileName) async {
     this.pdf = pdf;
     this.fileName = fileName;
+    captured.complete();
     return result;
   }
 }
@@ -225,6 +229,24 @@ void main() {
       },
     );
 
+    test('restored certificate scores translate legacy and unknown codes', () {
+      final record = AcademyCertificateRecord(
+        id: 'MAH-AAAA-BBBB-CCCC',
+        kind: 'level',
+        scope: 'FND',
+        issuedAt: DateTime.utc(2026, 12, 8),
+        details: const {
+          'scores': ['FIN-FINAL: 70 / 80', 'ZZZ-FINAL: 55 / 60'],
+        },
+      );
+      final scores = certificateContentFor(record).scoreLines;
+      expect(scores.first.labelAr, 'المستوى التأسيسي');
+      expect(scores.first.labelEn, 'Level: Foundation');
+      expect(scores.first.result, '70 / 80');
+      expect(scores.last.labelEn, isNot(contains('ZZZ')));
+      expect(scores.last.result, '55 / 60');
+    });
+
     testWidgets('renders a non-blank page into a PDF', (tester) async {
       final content = CertificateContent(
         id: 'MAH-AAAA-BBBB-CCCC',
@@ -232,7 +254,13 @@ void main() {
         scopeAr: 'المستوى: التأسيسي',
         scopeEn: 'Level: Foundation',
         learnerName: 'Test Learner',
-        scoreLines: const ['FND-FINAL: 70 / 80'],
+        scoreLines: const [
+          (
+            labelAr: 'المستوى التأسيسي',
+            labelEn: 'Level: Foundation',
+            result: '70 / 80',
+          ),
+        ],
       );
       final pdf = await tester.runAsync(() => certificatePdf(content));
       expect(pdf!.length, greaterThan(1000));
@@ -304,7 +332,12 @@ void main() {
         final content = certificateContentFor(o.issued.single);
         expect(content.learnerName, 'Sample Name');
         expect(content.scopeEn, 'Level: Foundation');
-        expect(content.scopeAr, contains('التأسيسي'));
+        expect(content.scopeAr, 'المستوى التأسيسي');
+        expect(content.scoreLines.single, (
+          labelAr: 'المستوى التأسيسي',
+          labelEn: 'Level: Foundation',
+          result: '70 / 80',
+        ));
       },
     );
 
@@ -356,11 +389,30 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(AcademyProgressScreen.shareKey));
+      final preview = find.byKey(AcademyCertificates.previewKey);
+      await tester.tap(preview);
+      await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 500)),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(InteractiveViewer), findsOneWidget);
+      expect(find.byType(RawImage), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      Future<void> exportPdf() async {
+        final button = tester.widget<OutlinedButton>(
+          find.byKey(AcademyCertificates.shareKey),
+        );
+        await tester.runAsync(() async {
+          sharer.captured = Completer<void>();
+          button.onPressed!();
+          await sharer.captured.future.timeout(const Duration(seconds: 10));
+        });
+        await tester.pump();
+      }
+
+      await exportPdf();
       expect(sharer.fileName, 'Madar-Al-Huda-MAH-AAAA-BBBB-CCCC.pdf');
       expect(latin1.decode(sharer.pdf!.sublist(0, 5)), '%PDF-');
       expect(
@@ -369,18 +421,14 @@ void main() {
       );
 
       sharer.result = CertificateShareResult.unavailable;
-      await tester.tap(find.byKey(AcademyProgressScreen.shareKey));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 500)),
-      );
-      await tester.pump();
+      await exportPdf();
       expect(
         find.text('Could not share the certificate on this device.'),
         findsOneWidget,
       );
     });
 
-    testWidgets('the progress screen lets the learner issue it', (
+    testWidgets('the Academy lets an eligible learner issue a certificate', (
       tester,
     ) async {
       await tester.runAsync(() => passExam('FND-FINAL', 70, 80, 64));
@@ -400,7 +448,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Level: Foundation'), findsOneWidget);
-      await tester.tap(find.byKey(AcademyProgressScreen.issueKey));
+      await tester.tap(find.byKey(AcademyCertificates.issueKey));
       await tester.pumpAndSettle();
       expect(find.textContaining('not an ijazah'), findsWidgets);
       await tester.tap(find.text('Issue certificate').last);
@@ -414,6 +462,28 @@ void main() {
       await tester.pumpAndSettle();
       expect((await tester.runAsync(store.certificates))!, hasLength(1));
       expect(find.textContaining('Issued 20'), findsOneWidget);
+    });
+
+    testWidgets('the Academy hides certificates when nothing was earned', (
+      tester,
+    ) async {
+      await tester.runAsync(() => passExam('FND-FINAL', 60, 80, 64));
+      await pumpMadarApp(
+        tester,
+        initialLocation: '/academy',
+        managedLibrary: {
+          'app': {
+            'features': {'academy': true},
+          },
+        },
+        academyCatalog: catalog,
+        academyStore: store,
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(AcademyCertificates.sectionKey), findsNothing);
     });
   });
 }

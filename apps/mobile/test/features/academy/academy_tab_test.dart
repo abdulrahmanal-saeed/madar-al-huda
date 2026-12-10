@@ -75,7 +75,7 @@ void main() {
       await tester.tap(navTab('Academy'));
       await tester.pumpAndSettle();
       expect(find.byType(AcademyScreen), findsOneWidget);
-      expect(find.text('Madar Al-Huda Islamic Academy'), findsWidgets);
+      expect(find.text('Academy'), findsWidgets);
       // The gated page shows the review status, not any lesson content.
       expect(find.byType(ContentStatusPanel), findsOneWidget);
       expect(find.byKey(AcademyScreen.switchedOnKey), findsNothing);

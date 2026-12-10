@@ -51,7 +51,9 @@ final class DeviceTafsirSpace implements TafsirSpace {
   }
 }
 
-final class TafsirDownloader {
+/// Downloads, verifies and installs a book. Not `final` so tests can supply a
+/// fake through [TafsirDownloader] without a network or disk.
+class TafsirDownloader {
   TafsirDownloader({
     required this.client,
     required this.paths,

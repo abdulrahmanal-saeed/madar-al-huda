@@ -13,5 +13,5 @@
     <string name="widget_label_large">Madar Al-Huda</string>
     <string name="widget_large_description">The next prayer, the verse of the day and shortcuts</string>
     <string name="widget_label_ayah">Verse of the day</string>
-    <string name="widget_ayah_description">A verse from the Quran each day</string>
+    <string name="widget_ayah_description">The verse of the day or content selected by Madar Al-Huda</string>
 </resources>

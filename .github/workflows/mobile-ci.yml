@@ -111,6 +111,7 @@ jobs:
           php hosting/tests/release_required_test.php
           php hosting/tests/library_promo_test.php
           php hosting/tests/academy_settings_test.php
+          php hosting/tests/widget_content_test.php
           php hosting/tests/academy_storage_test.php
           php hosting/tests/academy_import_test.php
           php hosting/tests/academy_agent_test.php

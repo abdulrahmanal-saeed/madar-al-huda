@@ -854,7 +854,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navAcademy => 'Academy';
 
   @override
-  String get sectionAcademyTitle => 'Madar Al-Huda Islamic Academy';
+  String get sectionAcademyTitle => 'Academy';
 
   @override
   String get sectionAcademySubtitle =>
@@ -3105,6 +3105,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get academyShareCertificate => 'Share or save PDF';
 
   @override
+  String get academyPreviewCertificate => 'View certificate';
+
+  @override
+  String get academyCertificateIssueFailed =>
+      'Could not issue the certificate. Try again.';
+
+  @override
   String get academyShareFailed =>
       'Could not share the certificate on this device.';
 
@@ -3504,11 +3511,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchFilterQuran => 'Quran';
 
   @override
-  String get academyAccountPromptTitle => 'Your progress stays on this device';
+  String get academyAccountPromptTitle => 'Sign in to your account';
 
   @override
   String get academyAccountPromptBody =>
-      'Your lessons, quiz results and certificates are saved on this device only and are not uploaded anywhere, so deleting the app or changing phones can lose them. Saving progress to an account is not available yet; you can sign in with Google now so your account is ready when it is.';
+      'You can sign in with Google. Academy progress and certificates stay on this device.';
 
   @override
   String get academyAccountPromptLater => 'Not now';
@@ -3794,6 +3801,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetTapVerse => 'Tap to open the verse in the Mushaf';
+
+  @override
+  String get widgetFeaturedContent => 'Featured today';
+
+  @override
+  String get widgetOpenContent => 'View content';
+
+  @override
+  String get widgetOpenLink => 'Open link';
+
+  @override
+  String get widgetContentEmpty => 'There’s no featured content right now.';
 
   @override
   String get widgetShortcutMushaf => 'Mushaf';

@@ -7,9 +7,7 @@ import '../core/routing/app_routes.dart';
 import '../features/academy/presentation/academy_exam_screen.dart';
 import '../features/academy/presentation/academy_lesson_screen.dart';
 import '../features/academy/presentation/academy_level_screen.dart';
-import '../features/academy/presentation/academy_progress_screen.dart';
 import '../features/academy/presentation/academy_quiz_screen.dart';
-import '../features/academy/presentation/academy_review_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
@@ -20,6 +18,7 @@ import '../features/fiqh/presentation/fiqh_screen.dart';
 import '../features/hadith/presentation/hadith_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/listening_duas.dart';
+import '../features/home/presentation/widget_content_screen.dart';
 import '../features/learning/presentation/lessons_screen.dart';
 import '../features/learning/presentation/prophet_stories_screen.dart';
 import '../features/library/presentation/library_hub_screen.dart';
@@ -196,11 +195,11 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                 routes: [
                   GoRoute(
                     path: 'progress',
-                    builder: (_, _) => const AcademyProgressScreen(),
+                    redirect: (_, _) => AppRoutes.academy,
                   ),
                   GoRoute(
                     path: 'review',
-                    builder: (_, _) => const AcademyReviewScreen(),
+                    redirect: (_, _) => AppRoutes.academy,
                   ),
                   GoRoute(
                     path: 'level/:level',
@@ -320,6 +319,13 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
         path: AppRoutes.search,
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const GlobalSearchScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.widgetContent,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, state) => WidgetContentScreen(
+          fromHome: state.uri.queryParameters['surface'] == 'home',
+        ),
       ),
       GoRoute(
         path: AppRoutes.settings,

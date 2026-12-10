@@ -59,13 +59,38 @@ final tafsirManifestProvider = FutureProvider.autoDispose<TafsirManifest>((
   ref,
 ) async {
   final downloader = await ref.watch(tafsirDownloaderProvider.future);
-  if (downloader == null) return TafsirManifest.empty;
+  if (downloader == null) {
+    // The web build has no download store; it reads the same published
+    // manifest so its online reader lists the books.
+    return kIsWeb
+        ? _webManifest(ref.watch(_tafsirClientProvider))
+        : TafsirManifest.empty;
+  }
   try {
     return await downloader.fetchManifest();
   } on Object {
     return downloader.cachedManifest();
   }
 });
+
+/// The published manifest, for the web reader that has no local store.
+Future<TafsirManifest> _webManifest(http.Client client) async {
+  try {
+    final response = await client
+        .get(
+          Uri.https(
+            'quran.abdulrahmanalsaeed.com',
+            '/tafsir-data/manifest.json',
+          ),
+          headers: {'Accept': 'application/json'},
+        )
+        .timeout(const Duration(seconds: 20));
+    if (response.statusCode != 200) return TafsirManifest.empty;
+    return TafsirManifest.decode(response.bodyBytes);
+  } on Object {
+    return TafsirManifest.empty;
+  }
+}
 
 final tafsirInstalledProvider =
     FutureProvider.autoDispose<List<InstalledTafsir>>((ref) async {
@@ -138,7 +163,10 @@ final tafsirEngineProvider = FutureProvider<TafsirEngine>((ref) async {
   final local = await ref.watch(tafsirLocalEngineProvider.future);
   return TafsirRepository(
     local: local,
-    remote: RemoteTafsirEngine(client: ref.watch(_tafsirClientProvider)),
+    // Only the web build reads online; the phone passes no remote engine.
+    remote: kIsWeb
+        ? RemoteTafsirEngine(client: ref.watch(_tafsirClientProvider))
+        : null,
   );
 });
 
@@ -169,6 +197,8 @@ typedef TafsirDownloadStatus = ({
 });
 
 class TafsirDownloads extends Notifier<Map<String, TafsirDownloadStatus>> {
+  static const excludedKey = 'tafsir.autoDownloadExcluded.v1';
+
   final _running = <String, _DownloadHandle>{};
   final _paused = <String>{};
 
@@ -184,7 +214,55 @@ class TafsirDownloads extends Notifier<Map<String, TafsirDownloadStatus>> {
 
   void _refresh() => ref.read(tafsirContentVersionProvider.notifier).bump();
 
-  Future<void> install(TafsirBook book) async {
+  Set<String> get _excluded => {
+    ...(ref.read(keyValueStoreProvider).getString(excludedKey) ?? '').split(
+      ',',
+    ),
+  }..remove('');
+
+  Future<void> _setExcluded(String id, {required bool exclude}) async {
+    final ids = _excluded;
+    final changed = exclude ? ids.add(id) : ids.remove(id);
+    if (changed) {
+      await ref
+          .read(keyValueStoreProvider)
+          .setString(excludedKey, ids.join(','));
+    }
+  }
+
+  /// Downloads every published book that is missing or outdated, one at a
+  /// time, until [stop] completes (Wi-Fi lost, app backgrounded). A book the
+  /// user removed stays off the device until they install it again.
+  Future<void> syncAvailable(Completer<void> stop) async {
+    if (kIsWeb) return;
+    final downloader = await ref.read(tafsirDownloaderProvider.future);
+    if (downloader == null || stop.isCompleted) return;
+    TafsirManifest manifest;
+    try {
+      manifest = await downloader.fetchManifest(abortTrigger: stop.future);
+    } on Object {
+      manifest = await downloader.cachedManifest();
+    }
+    if (stop.isCompleted) return;
+    final installed = {
+      for (final entry in await TafsirInstalledStore(downloader.paths).list())
+        entry.id: entry,
+    };
+    final excluded = _excluded;
+    for (final book in manifest.ordered) {
+      if (stop.isCompleted) return;
+      if (excluded.contains(book.id)) continue;
+      if (!tafsirNeedsUpdate(installed[book.id], book)) continue;
+      // Bridge the shared stop signal to this book's own abort handle, so
+      // losing Wi-Fi cancels the request instead of finishing on cellular.
+      unawaited(stop.future.then((_) => pause(book.id)));
+      await _run(book, manual: false);
+    }
+  }
+
+  Future<void> install(TafsirBook book) => _run(book, manual: true);
+
+  Future<void> _run(TafsirBook book, {required bool manual}) async {
     if (_running.containsKey(book.id)) return;
     final handle = _DownloadHandle();
     _running[book.id] = handle;
@@ -220,6 +298,7 @@ class TafsirDownloads extends Notifier<Map<String, TafsirDownloadStatus>> {
         abortTrigger: handle.abort.future,
       );
       if (!ref.mounted) return;
+      if (manual) await _setExcluded(book.id, exclude: false);
       _refresh();
       _set(book.id, null);
     } on http.RequestAbortedException {
@@ -270,6 +349,9 @@ class TafsirDownloads extends Notifier<Map<String, TafsirDownloadStatus>> {
   }
 
   Future<void> remove(String id) async {
+    // A deliberate removal must survive the next automatic sync: keep the id
+    // excluded until the user installs the book again.
+    await _setExcluded(id, exclude: true);
     final engine = await ref.read(tafsirLocalEngineProvider.future);
     await engine?.invalidate(id);
     final downloader = await ref.read(tafsirDownloaderProvider.future);

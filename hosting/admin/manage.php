@@ -97,7 +97,88 @@ function changeAppSettings(array $content, array $ayahCounts): array
         'prayer_verses' => $verses,
         // Set on its own page («بطاقات المكتبة»).
         'promo' => is_array($content['app']['promo'] ?? null) ? $content['app']['promo'] : [],
+        'widget_content' => is_array($content['app']['widget_content'] ?? null) ? $content['app']['widget_content'] : [],
     ], static fn ($value) => $value !== '' && $value !== []);
+    return $content;
+}
+
+const WIDGET_CONTENT_SURFACES = [
+    'android' => 'ويدجت آية اليوم على أندرويد',
+    'home' => 'كارت حديث اليوم في الرئيسية',
+];
+const WIDGET_CONTENT_FIELDS = [
+    'title_ar' => 80, 'title_en' => 80, 'text_ar' => 1200, 'text_en' => 1200,
+    'source_ar' => 120, 'source_en' => 120, 'url' => 500,
+];
+
+function widgetContentSettings(array $draft, string $surface): array
+{
+    $panel = $draft['app']['widget_content'][$surface] ?? null;
+    $panel = is_array($panel) ? $panel : [];
+    return [
+        'mode' => ($panel['mode'] ?? null) === 'daily' ? 'daily' : 'fixed',
+        'items' => is_array($panel['items'] ?? null) ? $panel['items'] : [],
+    ];
+}
+
+function changeWidgetContent(array $content): array
+{
+    $surface = field('widget_surface');
+    $mode = field('widget_mode');
+    if (!isset(WIDGET_CONTENT_SURFACES[$surface]) || !in_array($mode, ['fixed', 'daily'], true)) {
+        throw new InvalidArgumentException('اختيار الويدجت أو طريقة العرض غير صالح.');
+    }
+    $columns = [];
+    foreach (WIDGET_CONTENT_FIELDS as $key => $_) {
+        $column = $_POST['widget_' . $key] ?? [];
+        if (!is_array($column) || !array_is_list($column) || count($column) > 25) {
+            throw new InvalidArgumentException('يمكن إضافة ما يصل إلى ٢٥ عنصرًا لكل ويدجت.');
+        }
+        $columns[$key] = $column;
+    }
+    $rows = count($columns['text_ar']);
+    foreach ($columns as $column) {
+        if (count($column) !== $rows) {
+            throw new InvalidArgumentException('حقول المحتوى غير مكتملة. أعد تحميل الصفحة.');
+        }
+    }
+    $items = [];
+    for ($index = 0; $index < $rows; $index++) {
+        $item = [];
+        foreach (WIDGET_CONTENT_FIELDS as $key => $limit) {
+            $value = $columns[$key][$index];
+            if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen(trim($value)) > $limit) {
+                throw new InvalidArgumentException("أحد حقول الويدجت غير صالح أو تجاوز {$limit} حرفًا.");
+            }
+            $item[$key] = trim($value);
+        }
+        if (array_filter($item, static fn ($value) => $value !== '') === []) continue;
+        if ($item['text_ar'] === '' && $item['text_en'] === '') {
+            throw new InvalidArgumentException('اكتب نصًا بالعربية أو الإنجليزية لكل عنصر.');
+        }
+        $link = $item['url'];
+        if ($link !== '') {
+            $parts = parse_url($link);
+            if (!filter_var($link, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https'
+                || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+                throw new InvalidArgumentException('استخدم رابطًا عامًا يبدأ بـ https://.');
+            }
+        }
+        $items[] = $item;
+    }
+    $app = is_array($content['app'] ?? null) ? $content['app'] : [];
+    $panels = is_array($app['widget_content'] ?? null) ? $app['widget_content'] : [];
+    if ($items === []) {
+        unset($panels[$surface]);
+    } else {
+        $panels[$surface] = ['mode' => $mode, 'items' => $items];
+    }
+    if ($panels === []) {
+        unset($app['widget_content']);
+    } else {
+        $app['widget_content'] = $panels;
+    }
+    $content['app'] = $app;
     return $content;
 }
 

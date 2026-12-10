@@ -45,3 +45,11 @@ Registration per [the feature template](../seo-geo/FEATURE_TEMPLATE.md). This se
   - A non-waking alarm redraws the widgets and the countdown notice each minute, but only while the screen is on.
   - Users choose the style in Settings: violet, or light and dark with the system.
 - **Evidence.** `apps/mobile/test/features/prayer/prayer_widget_test.dart` covers the day, timeline and verse data.
+
+## Dashboard content for the reading widget and Home
+
+- **Identity and access.** The owner manages «محتوى الويدجت» in the dashboard. The Android Verse of the Day widget and the Home Hadith of the Day placement have separate lists. Saving changes the revisioned draft. Publishing the library delivers the selected lists on the existing app feed.
+- **Display and fallback.** Each list takes Arabic and English copy, an optional title and source in each language, and an optional HTTPS link. The owner can pin the first row or rotate the ordered list by the device's local calendar date. An empty published list restores the original verse or hadith. Quoted material follows the existing editorial review and attribution rules.
+- **Privacy and discovery.** The feed carries the public editorial copy and its source label. It carries no widget instance, prayer location, or reader data. There is no public content adapter, canonical page, structured data, SEO or GEO entry, or sitemap entry. The app's text detail page is also the target for taps on the Android widget.
+- **Lifecycle.** Removing a row and publishing withdraws it after the app refreshes its library feed. Android keeps the last downloaded widget list locally. Open the app to fetch published edits. The countdown, larger prayer widget, and the source hadith and Quran records continue to use their existing data paths.
+- **Evidence.** `hosting/tests/widget_content_test.php` exercises owner access, draft saves and safe links. `apps/mobile/test/features/home/widget_content_test.dart` covers locale fallback, rotation, the native snapshot and both in-app entry points.

@@ -12,7 +12,6 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
-import '../../../core/localization/numbers.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
@@ -23,24 +22,21 @@ import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
-import '../../academy/data/academy_data.dart';
-import '../../academy/data/academy_path_data.dart';
-import '../../academy/domain/academy_path.dart';
-import '../../academy/presentation/academy_labels.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/presentation/hadith_learning.dart';
+import '../../library/domain/library_sections.dart';
 import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/iqama.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart';
 import '../../quran/data/mushaf_edition.dart';
-import '../../quran/data/quran_services.dart';
 import '../../ramadan/presentation/ramadan_screen.dart';
 import '../../settings/presentation/settings_updates.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../../worship/application/worship_location.dart';
 import '../data/daily_duas.dart';
+import 'widget_content_screen.dart';
 import 'worship_now_card.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -94,6 +90,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.watch(mushafEditionProvider).asData?.value
         : null;
     final settings = ref.watch(appSettingsProvider);
+    final featured = settings.homeWidgetContent.itemFor(
+      now,
+      locale.languageCode,
+    );
     bool shows(AppFeature feature) => settings.shows(feature);
     return Scaffold(
       body: DecoratedBox(
@@ -175,11 +175,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       )
                     else if (showPrayer)
                       const _PrayerSetupHero(),
-                    MadarSectionTitle(l10n.homeContinueTitle),
-                    _ContinueRow(
-                      edition: edition,
-                      showRadio: shows(AppFeature.radio),
-                    ),
+                    _QuickAccess(settings: settings),
                     const WebAppBanner(),
                     if (schedule != null &&
                         (!AppSection.adhkar.status.isGated ||
@@ -198,74 +194,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: AppSpacing.md),
                       _DuaOfDay(day: date),
                     ],
-                    if (shows(AppFeature.hadith) &&
+                    if (featured != null)
+                      HomeWidgetContentCard(
+                        key: const Key('home-featured-content'),
+                        item: featured,
+                      )
+                    else if (shows(AppFeature.hadith) &&
                         (!AppSection.hadith.status.isGated ||
                             managedReleaseEnabled))
                       const HadithDayCard(
                         key: Key('home-hadith-day-slot'),
                         showLearning: false,
                       ),
-                    MadarSectionTitle(l10n.homeQuickAccess),
-                    GridView.count(
-                      crossAxisCount: 4,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: AppSpacing.sm,
-                      crossAxisSpacing: AppSpacing.sm,
-                      childAspectRatio: 0.82,
-                      children: [
-                        _HomeShortcut(
-                          Icons.menu_book_outlined,
-                          l10n.homeWird,
-                          AppRoutes.dailyReading,
-                        ),
-                        if (shows(AppFeature.qibla))
-                          _HomeShortcut(
-                            Icons.explore_outlined,
-                            l10n.sectionQiblaTitle,
-                            AppRoutes.qibla,
-                            key: const ValueKey(
-                              'quick-access-AppSection.qibla',
-                            ),
-                          ),
-                        if (shows(AppFeature.tasbih))
-                          _HomeShortcut(
-                            Icons.touch_app_outlined,
-                            l10n.tasbihTitle,
-                            AppRoutes.tasbih,
-                            key: const ValueKey('quick-access-tasbih'),
-                          ),
-                        if (shows(AppFeature.memorize))
-                          _HomeShortcut(
-                            Icons.psychology_outlined,
-                            l10n.memorizeTitle,
-                            AppRoutes.memorize,
-                          ),
-                        _HomeShortcut(
-                          Icons.wb_twilight,
-                          l10n.homeMorning,
-                          AppRoutes.morningAdhkar,
-                        ),
-                        if (shows(AppFeature.hadith))
-                          _HomeShortcut(
-                            Icons.format_quote_outlined,
-                            l10n.sectionHadithTitle,
-                            AppRoutes.hadith,
-                          ),
-                        if (shows(AppFeature.stories))
-                          _HomeShortcut(
-                            Icons.auto_stories_outlined,
-                            l10n.sectionStoriesTitle,
-                            AppRoutes.stories,
-                          ),
-                        if (phoneOnlyFeatures)
-                          _HomeShortcut(
-                            Icons.notifications_none,
-                            l10n.remindersTitle,
-                            AppRoutes.reminders,
-                          ),
-                      ],
-                    ),
                     const SizedBox(height: AppSpacing.xl),
                   ],
                 ),
@@ -329,6 +269,109 @@ class _HomeHeader extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuickAccess extends ConsumerWidget {
+  const _QuickAccess({required this.settings});
+
+  final AppSettings settings;
+
+  /// Stable ID of the published Companions collection in the dashboard.
+  static const _companionsSectionId = 's-01a2e7096093';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final sections = ref.watch(librarySectionsProvider);
+    final companions = sections
+        .whereType<LinksEntry>()
+        .where((entry) => entry.id == _companionsSectionId)
+        .firstOrNull;
+    final tiles = [
+      _HomeShortcut(
+        Icons.menu_book_outlined,
+        l10n.homeWird,
+        AppRoutes.dailyReading,
+      ),
+      if (settings.shows(AppFeature.qibla))
+        _HomeShortcut(
+          Icons.explore_outlined,
+          l10n.sectionQiblaTitle,
+          AppRoutes.qibla,
+          key: const ValueKey('quick-access-AppSection.qibla'),
+        ),
+      if (settings.shows(AppFeature.radio)) const _RadioTile(),
+      _HomeShortcut(Icons.school_outlined, l10n.navAcademy, AppRoutes.academy),
+      if (sections.any((entry) => entry is BuiltinEntry && entry.id == 'fiqh'))
+        _HomeShortcut(
+          Icons.balance_outlined,
+          l10n.sectionFiqhTitle,
+          AppRoutes.fiqh,
+        ),
+      if (companions != null)
+        _HomeShortcut(
+          Icons.people_outline,
+          companions.title.inLanguage(language),
+          AppRoutes.librarySection(companions.id),
+        ),
+      if (settings.shows(AppFeature.tasbih))
+        _HomeShortcut(
+          Icons.touch_app_outlined,
+          l10n.tasbihTitle,
+          AppRoutes.tasbih,
+          key: const ValueKey('quick-access-tasbih'),
+        ),
+      if (settings.shows(AppFeature.memorize))
+        _HomeShortcut(
+          Icons.psychology_outlined,
+          l10n.memorizeTitle,
+          AppRoutes.memorize,
+        ),
+      _HomeShortcut(
+        Icons.wb_twilight,
+        l10n.homeMorning,
+        AppRoutes.morningAdhkar,
+      ),
+      if (settings.shows(AppFeature.hadith))
+        _HomeShortcut(
+          Icons.format_quote_outlined,
+          l10n.sectionHadithTitle,
+          AppRoutes.hadith,
+        ),
+      if (settings.shows(AppFeature.stories))
+        _HomeShortcut(
+          Icons.auto_stories_outlined,
+          l10n.sectionStoriesTitle,
+          AppRoutes.stories,
+        ),
+      if (phoneOnlyFeatures)
+        _HomeShortcut(
+          Icons.notifications_none,
+          l10n.remindersTitle,
+          AppRoutes.reminders,
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MadarSectionTitle(l10n.homeQuickAccess),
+        SingleChildScrollView(
+          key: const ValueKey('home-quick-access'),
+          scrollDirection: Axis.horizontal,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpacing.sm,
+              children: [
+                for (final tile in tiles) SizedBox(width: 80, child: tile),
+              ],
+            ),
           ),
         ),
       ],
@@ -430,93 +473,6 @@ class _PrayerSetupHero extends StatelessWidget {
   }
 }
 
-/// "Continue where you left off": the Mushaf, the Academy lesson and the
-/// radio, side by side.
-class _ContinueRow extends ConsumerWidget {
-  const _ContinueRow({required this.edition, required this.showRadio});
-
-  final MushafEdition? edition;
-  final bool showRadio;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).languageCode;
-    final number = decimalFormat(locale).format;
-    final book = edition;
-    final position = book == null
-        ? null
-        : ref.watch(lastReadingPositionProvider).asData?.value?.ref;
-    final verse = position != null && book!.contains(position)
-        ? position
-        : null;
-    final page = verse == null ? null : book!.pageOf(verse) + 1;
-    final academyOn = ref.watch(
-      appSettingsProvider.select((s) => s.academyEnabled),
-    );
-    final catalog = academyOn
-        ? ref.watch(academyCatalogProvider).asData?.value
-        : null;
-    final path = catalog == null || catalog.isEmpty
-        ? null
-        : ref.watch(academyPathProvider).asData?.value;
-    final lessonId = path?.currentLessonId;
-    final lesson = lessonId == null ? null : catalog!.lessons[lessonId];
-    final trackIds = lesson == null
-        ? const <String>[]
-        : catalog!.levels[lesson.level]?[lesson.track] ?? const <String>[];
-    final cards = <Widget>[
-      if (book != null)
-        MadarContinueCard(
-          key: const ValueKey('home-continue-mushaf'),
-          icon: Icons.menu_book_outlined,
-          kicker: l10n.homeContinueReading,
-          title: verse == null
-              ? l10n.homeReadQuran
-              : book.surahs[verse.surah - 1].name(locale),
-          subtitle: page == null ? null : l10n.homeOpenPage(number(page)),
-          progress: page == null ? null : page / book.pageStarts.length,
-          onTap: () => context.go(
-            verse == null
-                ? AppRoutes.quran
-                : AppRoutes.verse(verse.surah, verse.ayah),
-          ),
-        ),
-      if (lesson != null && path != null)
-        MadarContinueCard(
-          key: const ValueKey('home-continue-academy'),
-          icon: Icons.school_outlined,
-          tone: MadarTone.warm,
-          kicker: l10n.navAcademy,
-          title: lesson.title?.forLanguage(locale) ?? lesson.id,
-          subtitle: academyTrackTitle(l10n, lesson.track),
-          progress: trackIds.isEmpty
-              ? null
-              : trackIds.where((id) => path.lesson(id).isCleared).length /
-                    trackIds.length,
-          onTap: () => context.push(AppRoutes.academyLesson(lesson.id)),
-        ),
-      if (showRadio) const _RadioTile(),
-    ];
-    if (cards.isEmpty) return const SizedBox.shrink();
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      clipBehavior: Clip.none,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, card) in cards.indexed) ...[
-              if (i > 0) const SizedBox(width: AppSpacing.sm),
-              card,
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _RadioTile extends ConsumerWidget {
   const _RadioTile();
 
@@ -526,16 +482,16 @@ class _RadioTile extends ConsumerWidget {
     final playback = ref.watch(audioPlaybackProvider);
     final playing = cairoRadioOn(playback);
     return Semantics(
-      label: playing ? l10n.radioStop : l10n.radioPlay,
-      child: MadarContinueCard(
+      label: cairoRadioConnecting(playback)
+          ? l10n.radioConnecting
+          : playing
+          ? l10n.radioStop
+          : l10n.radioPlay,
+      child: MadarToolTile(
         key: const ValueKey('home-radio'),
         icon: playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
         tone: MadarTone.warm,
-        kicker: cairoRadioConnecting(playback)
-            ? l10n.radioConnecting
-            : l10n.radioLive,
-        title: l10n.homeRadio,
-        width: 150,
+        label: l10n.homeRadio,
         onTap: () => toggleCairoRadio(context, ref),
       ),
     );

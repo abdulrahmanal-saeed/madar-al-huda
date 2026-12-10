@@ -16,7 +16,6 @@ import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
-import '../../academy/data/academy_data.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/data/hadith_app_data.dart';
 import '../../hadith/data/hadith_repository.dart';
@@ -129,28 +128,20 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     }
   }
 
-  /// Cards due for review on each of the next [days] days: hadiths being
-  /// memorized and Academy flashcards. Cards stay due until reviewed, so a
-  /// day counts every card due on it or before.
-  Future<({List<int> counts, bool academy})> _reviewsDue(int days) async {
+  /// Hadith cards due on each of the next [days] days.
+  Future<List<int>> _reviewsDue(int days) async {
     final today = DateTime.now();
     final counts = List.filled(days, 0);
-    var academy = false;
     try {
       final hadith = await ref.read(hadithProgressStoreProvider.future);
-      final cards = await ref.read(academyUserStoreProvider.future);
       for (var day = 0; day < days; day++) {
         final at = DateTime(today.year, today.month, today.day + day, 12);
-        final hadiths = (await hadith?.dueForReview(at))?.length ?? 0;
-        final academyCards =
-            (await cards?.dueCards(at, limit: 99))?.length ?? 0;
-        if (academyCards > 0 && day == 0) academy = true;
-        counts[day] = hadiths + academyCards;
+        counts[day] = (await hadith?.dueForReview(at))?.length ?? 0;
       }
     } on Object {
       // Without the stores there is nothing to remind of.
     }
-    return (counts: counts, academy: academy);
+    return counts;
   }
 
   @override
@@ -199,9 +190,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         ? ref.watch(readingLogProvider)
         : const <String, int>{};
     final reviewVersion = settings.review
-        ? '${ref.watch(hadithProgressVersionProvider)}.'
-              '${ref.watch(academyProgressVersionProvider)}'
-        : '';
+        ? ref.watch(hadithProgressVersionProvider)
+        : null;
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final signature = [
@@ -243,9 +233,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         if (!mounted || signature != _planned) return;
         final hadithTitles = await _hadithTitles(hadithIds, language);
         if (!mounted || signature != _planned) return;
-        final reviews = settings.review
-            ? await _reviewsDue(7)
-            : (counts: const <int>[], academy: false);
+        final reviews = settings.review ? await _reviewsDue(7) : const <int>[];
         if (!mounted || signature != _planned) return;
         final today = DateTime.now();
         final reminders = planReminders(
@@ -280,10 +268,8 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
             khatma: khatma,
             log: readingLog,
             now: today,
-            reviewsDue: reviews.counts,
-            reviewRoute: reviews.academy
-                ? AppRoutes.academyReview
-                : AppRoutes.hadith,
+            reviewsDue: reviews,
+            reviewRoute: AppRoutes.hadith,
           ),
           dailyVerses: edition == null || !settings.ayahOfDay
               ? const []

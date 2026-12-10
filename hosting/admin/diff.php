@@ -10,6 +10,7 @@ const DIFF_LABELS = [
     'gratitude' => 'الشكر', 'worship' => 'العبادة', 'hereafter' => 'الآخرة', 'protection' => 'الحفظ',
     'reciters' => 'القراء', 'appearance' => 'الثيم والأقسام', 'theme' => 'الألوان', 'sections' => 'أقسام المكتبة',
     'library' => 'المكتبة', 'fiqh' => 'الفقه', 'articles' => 'المقالات', 'lessons' => 'الدروس',
+    'widget_content' => 'محتوى الويدجت', 'android' => 'ويدجت أندرويد', 'home' => 'كارت الرئيسية',
     'title' => 'العنوان', 'ar' => 'العربية', 'en' => 'الإنجليزية', 'enabled' => 'التفعيل', 'visible' => 'الظهور',
 ];
 

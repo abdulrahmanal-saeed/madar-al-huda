@@ -41,6 +41,7 @@ import 'features/reminders/data/reminder_scheduler.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'features/settings/presentation/app_update_widgets.dart';
 import 'features/tafsir/application/tafsir_providers.dart';
+import 'features/tafsir/presentation/tafsir_auto_download.dart';
 import 'features/tafsir_journey/domain/journey_progress.dart';
 import 'features/tasbih/application/tasbih_controller.dart';
 import 'features/worship/application/worship_location.dart';
@@ -102,6 +103,11 @@ Future<void> main() async {
                 defaultTargetPlatform == TargetPlatform.iOS) &&
             managedReleaseEnabled)
           hadithAutoDownloadProvider.overrideWithValue(true),
+        if (!kIsWeb &&
+            (defaultTargetPlatform == TargetPlatform.android ||
+                defaultTargetPlatform == TargetPlatform.iOS) &&
+            managedReleaseEnabled)
+          tafsirAutoDownloadProvider.overrideWithValue(true),
         if (!kIsWeb) libraryTextsSyncProvider.overrideWithValue(true),
       ],
       child: const MadarApp(),
@@ -156,6 +162,7 @@ final Set<String> storageAllowList = {
   TafsirWifiOnly.key,
   TafsirTextScale.key,
   TafsirLastRead.key,
+  TafsirDownloads.excludedKey,
   journeyProgressKey,
 };
 

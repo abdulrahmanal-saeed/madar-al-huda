@@ -45,6 +45,20 @@ Linux CI for the third-review head (`400c4e9`) is green: all five jobs succeeded
 (run
 <https://github.com/abdulrahmanal-saeed/madar-al-huda/actions/runs/48513405957>).
 
+### Offline-only reading on the phone
+
+After the live rollout the owner asked that tafsir never be read online in the
+app and that the three books download by themselves on Wi-Fi after launch.
+Implemented and covered:
+
+| Case | Behaviour | Test |
+|---|---|---|
+| Book not installed on the phone | Hard `notInstalled`; no server request for text | `tafsir_engine_test`: a remote whose client fails the test is never called |
+| Web build | Still online: remote reader plus the published manifest | existing `tafsir_remote_test`, manifest decode tests |
+| Launch on Wi-Fi | Missing/outdated books download one at a time, no user action | `tafsir_auto_download_test`: Wi-Fi gate, queue, up-to-date skip |
+| Wi-Fi lost | In-flight request aborts; partial file kept; resumes next time | unit test completing the shared stop signal |
+| User deletes a book | Remembered and skipped by the automatic sync | `tafsir_auto_download_test`: the excluded id is not reinstalled |
+
 ## 1. Python data pipeline
 
 ```
@@ -127,12 +141,12 @@ flutter build apk --debug
 - `gen-l10n`: generated files updated and committed.
 - `dart format`: no changes.
 - `flutter analyze --fatal-infos`: **No issues found!**
-- `flutter test` (whole suite): **895 passed, 8 failed**; all 8 are
+- `flutter test` (whole suite): **900 passed, 8 failed**; all 8 are
   `academy_user_store_test.dart` failing in its own `tearDown` on Windows
   (`The process cannot access the file … errno = 32`). The same 8 fail on a
   clean `origin/main` checkout with the same toolchain (§5). Every other suite,
-  including the 61 new tafsir tests and the updated unified reader test, passes.
-- New tafsir tests: **61 passed**:
+  including the 66 new tafsir tests and the updated unified reader test, passes.
+- New tafsir tests: **66 passed**:
   - `tafsir_models_test.dart` — manifest parsing, HTTPS-only downloads,
     digest validation, unknown schema, ordering, overrides URL from the
     manifest path (and refusal of a path that escapes the tree), release

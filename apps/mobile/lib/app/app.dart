@@ -21,6 +21,7 @@ import '../features/quran/presentation/mushaf_auto_download.dart';
 import '../features/reminders/application/reminder_sync.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/settings/presentation/app_update_widgets.dart';
+import '../features/tafsir/presentation/tafsir_auto_download.dart';
 import '../features/worship/application/worship_location.dart';
 import 'app_router.dart';
 import 'deep_links.dart';
@@ -90,8 +91,10 @@ class MadarApp extends ConsumerWidget {
               child: PrayerWidgetSync(
                 child: MushafAutoDownload(
                   child: HadithAutoDownload(
-                    child: LibraryTextsSync(
-                      child: RecitationMemory(child: content),
+                    child: TafsirAutoDownload(
+                      child: LibraryTextsSync(
+                        child: RecitationMemory(child: content),
+                      ),
                     ),
                   ),
                 ),

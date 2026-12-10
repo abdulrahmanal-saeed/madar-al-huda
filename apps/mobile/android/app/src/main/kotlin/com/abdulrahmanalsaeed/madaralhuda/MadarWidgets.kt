@@ -17,7 +17,10 @@ import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONObject
 import java.text.NumberFormat
+import java.util.Calendar
+import java.util.GregorianCalendar
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * What the app writes for the home-screen widgets (`homeWidgetData` in
@@ -39,6 +42,20 @@ internal class WidgetModel(private val json: JSONObject, val now: Long) {
     val prayers = prayerDay?.optJSONArray("prayers").objects()
     val highlight = next?.optInt("slot") ?: -1
     val verse: JSONObject? = today?.optJSONObject("verse")
+    val featured: JSONObject? = json.optJSONObject("featured")?.let { panel ->
+        val items = panel.optJSONArray("items").objects()
+        if (items.size < 2 || !panel.optBoolean("daily")) {
+            items.firstOrNull()
+        } else {
+            val local = GregorianCalendar().apply { timeInMillis = now }
+            val midnight = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+            }
+            val day = midnight.timeInMillis / 86_400_000L
+            items[((day % items.size + items.size) % items.size).toInt()]
+        }
+    }
 
     /** Time passed from the last prayer to the next, out of 1000. */
     val progress: Int = if (next == null || last == null) 0 else {
@@ -394,7 +411,7 @@ class MadarLargeWidget : MadarWidget() {
     }
 }
 
-/** 4×2: the verse of the day; a tap opens it in the Mushaf. */
+/** 4×2: dashboard content or the verse of the day. */
 class AyahWidget : MadarWidget() {
     override val layout = R.layout.ayah_widget
 
@@ -407,21 +424,26 @@ class AyahWidget : MadarWidget() {
             views.setInt(R.id.w_tag, "setBackgroundResource", R.drawable.widget_tag_violet)
             views.setTextColor(R.id.w_tag, context.getColor(R.color.widget_violet_tag_ink))
         }
-        val verse = model?.verse
-        if (model == null || verse == null) {
+        val featured = model?.featured
+        val item = featured ?: model?.verse
+        if (model == null || item == null) {
             views.setTextViewText(R.id.w_tag, model?.label("verse").orEmpty())
             views.setTextViewText(R.id.w_verse, context.getString(R.string.app_name))
             views.setViewVisibility(R.id.w_share, View.GONE)
             views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, ""))
             return
         }
-        val text = "«${verse.optString("text")}»"
-        views.setTextViewText(R.id.w_tag, line(model.label("verse"), verse.optString("source")))
+        val source = item.optString("source")
+        val text = if (featured == null) "«${item.optString("text")}»" else item.optString("text")
+        val title = if (featured == null) model.label("verse")
+            else featured.optString("title").ifBlank { model.label("featured") }
+        views.setTextViewText(R.id.w_tag, line(title, source))
         views.setTextViewText(R.id.w_verse, text)
-        views.setTextViewText(R.id.w_hint, model.label("tapVerse"))
-        views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, verse.optString("route")))
+        views.setTextViewText(R.id.w_hint, model.label(if (featured == null) "tapVerse" else "tapFeatured"))
+        val route = if (featured == null) item.optString("route") else model.route("featured")
+        views.setOnClickPendingIntent(R.id.w_root, MadarWidgets.open(context, route))
         val share = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "$text\n${verse.optString("source")}")
+            .putExtra(Intent.EXTRA_TEXT, listOf(text, source).filter { it.isNotBlank() }.joinToString("\n"))
         views.setContentDescription(R.id.w_share, model.label("share"))
         views.setOnClickPendingIntent(R.id.w_share, PendingIntent.getActivity(context, 5701,
             Intent.createChooser(share, model.label("share")),
