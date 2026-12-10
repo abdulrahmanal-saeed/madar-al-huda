@@ -347,11 +347,12 @@ try {
     tafsirImport($db, $editor, 'test-tafsir', '2.0.0', $second, null, '', $root);
     tafsirSetState($db, $editor, 'test-tafsir', '2.0.0', 'review');
     tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'review', 'the new version is in review');
-    // A read-only manifest makes the final rename fail while leaving the
-    // previous file readable for the snapshot.
-    file_put_contents($manifestPath, $manifestBefore);
-    chmod($manifestPath, 0444);
-    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $public));
+    // A failing manifest writer exercises the rollback path deterministically
+    // on every platform.
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '2.0.0', $root, $public,
+        function (): void {
+            throw new RuntimeException('injected manifest failure');
+        }));
     $v1After = tafsirVersion($db, 'test-tafsir', '1.0.0');
     tcheck(tafsirVersion($db, 'test-tafsir', '2.0.0')['status'] === 'review',
         'a failed publish restores the new version row');
@@ -374,8 +375,10 @@ try {
     // A failure while republishing the same version must restore its own row.
     $sameBefore = tafsirVersion($db, 'test-tafsir', '1.0.0');
     $manifestSame = (string) file_get_contents($manifestPath);
-    chmod($manifestPath, 0444);
-    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public));
+    treject(fn () => tafsirPublish($db, $owner, 'test-tafsir', '1.0.0', $root, $public,
+        function (): void {
+            throw new RuntimeException('injected manifest failure');
+        }));
     $sameAfter = tafsirVersion($db, 'test-tafsir', '1.0.0');
     tcheck($sameAfter['status'] === 'published'
         && (int) $sameAfter['published_at'] === (int) $sameBefore['published_at'],

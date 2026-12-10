@@ -931,7 +931,7 @@ function tafsirRestoreVersions(PDO $db, string $bookId, array $rows): void
 
 /** Publishes a validated version: builds, copies into the web root, rewrites the manifest. */
 function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
-    ?string $root = null, ?string $publicRoot = null): array
+    ?string $root = null, ?string $publicRoot = null, ?callable $manifestWriter = null): array
 {
     $book = tafsirBook($db, $bookId);
     $row = tafsirVersion($db, $bookId, $version);
@@ -1003,7 +1003,13 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
                 (int) $built['info']['artifact']['bytes'], $built['info']['artifact']['uncompressed_sha256'],
                 (int) $built['info']['artifact']['uncompressed_bytes'], $bookId, $version]);
         try {
-            tafsirWriteManifest($db, $publicRoot, $root);
+            // Tests inject a failing writer to exercise the rollback below;
+            // production always writes the real manifest.
+            if ($manifestWriter !== null) {
+                $manifestWriter();
+            } else {
+                tafsirWriteManifest($db, $publicRoot, $root);
+            }
         } catch (Throwable $failure) {
             // Restore every affected row (the previous published version was
             // archived above), the manifest, and the metadata snapshots.
