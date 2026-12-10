@@ -67,7 +67,13 @@ final class LocalTafsirEngine implements TafsirEngine {
   Future<void> _close(String bookId) async {
     final open = _open.remove(bookId);
     _cache.removeWhere((key, _) => key.startsWith('$bookId|'));
-    if (open != null) await open.database.close();
+    if (open != null) {
+      try {
+        await open.database.close();
+      } on Object {
+        // A handle already closed by a disposed engine is not an error.
+      }
+    }
   }
 
   @override
@@ -124,7 +130,11 @@ final class LocalTafsirEngine implements TafsirEngine {
 
   Future<void> close() async {
     for (final book in _open.values) {
-      await book.database.close();
+      try {
+        await book.database.close();
+      } on Object {
+        // Already closed; nothing to release.
+      }
     }
     _open.clear();
     _cache.clear();
