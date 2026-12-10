@@ -19,6 +19,10 @@ on:
         description: Build a signed APK for testing without publishing an update
         type: boolean
         default: false
+      tafsir_journey_preview:
+        description: Show Tafsir Journey in a signed test APK (requires verify_only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +59,12 @@ jobs:
     env:
       COMMIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
+      - name: Reject Journey preview on the update channel
+        if: inputs.tafsir_journey_preview && !inputs.verify_only
+        run: |
+          echo '::error::Tafsir Journey preview requires verify_only.'
+          exit 1
+
       - name: Require signing secrets
         working-directory: .
         env:
@@ -109,6 +119,7 @@ jobs:
       - name: Build signed dev APK
         env:
           MADAR_CHANNEL: dev
+          JOURNEY_PREVIEW: ${{ inputs.verify_only && inputs.tafsir_journey_preview }}
           MADAR_FIREBASE_APP_ID: ${{ vars.MADAR_DEV_FIREBASE_APP_ID }}
           MADAR_FIREBASE_API_KEY: ${{ vars.MADAR_DEV_FIREBASE_API_KEY }}
           MADAR_FIREBASE_SENDER_ID: ${{ vars.MADAR_DEV_FIREBASE_SENDER_ID }}
@@ -122,6 +133,9 @@ jobs:
           MADAR_SIGNING_KEY_PASSWORD: ${{ secrets.MADAR_DEV_KEYSTORE_PASSWORD }}
         run: |
           build_args=(--release --dart-define=MADAR_MANAGED_RELEASE=true "--dart-define=MADAR_BUILD=${{ steps.version.outputs.code }}" "--build-number=${{ steps.version.outputs.code }}")
+          if [[ "$JOURNEY_PREVIEW" == true ]]; then
+            build_args+=(--dart-define=MADAR_TAFSIR_JOURNEY_PREVIEW=true)
+          fi
           if [[ -n "$MADAR_QURAN_API_URL" || -n "$MADAR_SUPABASE_ANON_KEY" ]]; then
             config="$RUNNER_TEMP/madar-public-config.json"
             python3 tool/write_quran_config.py "$config"

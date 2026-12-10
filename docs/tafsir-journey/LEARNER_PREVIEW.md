@@ -40,6 +40,11 @@ local Mushaf range. Published media additionally require a first-party
 HTTPS media path, item approval, language, byte length and SHA-256. The
 current private package is ineligible.
 
+For a signed Android UI preview, dispatch the Dev release workflow with
+`verify_only` and `tafsir_journey_preview` enabled. Its downloadable APK
+shows the Journey from the Quran tab. This build can display canonical
+verse ranges and does not include the private package or its thematic titles.
+
 On native platforms, download a unit from its page, select a juz from the
 index, or choose individual units from Manage Journey downloads. Review the
 number of files and size before confirming a group. The optional media
