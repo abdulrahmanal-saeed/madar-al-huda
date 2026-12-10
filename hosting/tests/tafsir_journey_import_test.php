@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/../admin/tafsir-journey-import.php';
+require __DIR__ . '/../admin/catalog-agent.php';
+require __DIR__ . '/../admin/tafsir-journey-agent.php';
 
 function requireJourney(bool $ok, string $message): void
 {
@@ -81,4 +82,14 @@ requireJourney(qtjStoredHeads($db)['QTJ-001']['revision'] === 1, 'Previous draft
 requireJourney(qtjRollbackImport($db, $package['digest'], 'test') === 1, 'Restore empty head');
 requireJourney(qtjStoredHeads($db)['QTJ-001']['revision'] === 0, 'Removed only active pointer');
 requireJourney((int) $db->query('SELECT COUNT(*) FROM qtj_unit_revisions')->fetchColumn() === 2, 'Preserved audit history');
+putenv('MADAR_TAFSIR_JOURNEY_MCP_KEY_IDS');
+requireJourney(qtjAgentTools() === [], 'Journey connector tools are absent with the flag disabled');
+rejectJourney(fn () => qtjAgentCall($db, ['id' => 7], 'tafsir_journey_get_coverage', []), 'PERMISSION_DENIED');
+putenv('MADAR_TAFSIR_JOURNEY_MCP_KEY_IDS=7');
+rejectJourney(fn () => qtjAgentCall($db, ['id' => 8], 'tafsir_journey_get_unit', ['id' => 'QTJ-001']), 'PERMISSION_DENIED');
+$coverage = qtjAgentCall($db, ['id' => 7], 'tafsir_journey_get_coverage', []);
+requireJourney($coverage['coverage']['primaryVerses'] === 6236, 'Scoped connector reads canonical coverage');
+$active = qtjAgentCall($db, ['id' => 7], 'tafsir_journey_get_unit', ['id' => 'QTJ-001', 'originalKind' => 2]);
+requireJourney($active['draftRevision'] === 0 && !isset($active['original']), 'Rolled-back originals are isolated');
+putenv('MADAR_TAFSIR_JOURNEY_MCP_KEY_IDS');
 echo "tafsir_journey_import_test passed\n";

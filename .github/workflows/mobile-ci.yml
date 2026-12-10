@@ -68,6 +68,7 @@ jobs:
           python3 -m unittest tool.test_private_content tool.test_private_archive
           python3 -m unittest tool.academy.test_extract
           python3 -m unittest tool.tafsir.test_tafsir
+          python3 -m unittest tool.tafsir_journey.test_extract
 
       - name: Verify RLS architecture blueprint (static contract only)
         run: python3 docs/architecture/check_schema_contract.py

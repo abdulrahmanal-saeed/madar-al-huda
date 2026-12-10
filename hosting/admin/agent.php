@@ -7,6 +7,7 @@ require_once __DIR__.'/academy-agent.php';
 require_once __DIR__.'/academy-drive-agent.php';
 require_once __DIR__.'/agent-limits.php';
 require_once __DIR__.'/catalog-agent.php';
+require_once __DIR__.'/tafsir-journey-agent.php';
 require_once __DIR__.'/episode-texts.php';
 
 /*
@@ -421,6 +422,7 @@ function agentTools(string $mode = 'chat'): array
         ...academyAgentTools(),
         ...academyDriveAgentTools(),
         ...catalogAgentTools(),
+        ...qtjAgentTools(),
         [
             'name' => 'list_sections',
             'description' => 'The content sections you can edit, with the fields each one takes. Call this first.',
@@ -495,6 +497,7 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'hadith_')) return hadithAgentCall($db,$key,$tool,$args);
+    if (str_starts_with($tool, 'tafsir_journey_')) return qtjAgentCall($db, $key, $tool, $args);
     if (preg_match('/^(catalog|relationships|topics|knowledge_graph)_/', $tool) === 1) return catalogAgentCall($db, $key, $tool, $args);
     if (in_array($tool, array_column(academyDriveAgentTools(),'name'), true)) return academyDriveAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'academy_')) return academyAgentCall($db,$key,$tool,$args);

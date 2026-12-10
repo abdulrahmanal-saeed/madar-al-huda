@@ -13,9 +13,11 @@ FILES = {
     "unresolved": "unresolvedLookups", "review-status": "unitReviews", "media": "proposals",
 }
 GATES = {"visibility": "private_staging", "importAllowed": False, "publishAllowed": False}
-VERSE = re.compile(r"^\s*(\d{1,3}:\d{1,3})[ \t]+[—–-][ \t]+\S", re.MULTILINE)
-QUESTION = re.compile(r"^\s*(Q\d+)\s*\|", re.MULTILINE)
-ANSWER = re.compile(r"(?<!\w)(?:Key\s+|Answer\s*[:：]\s*|الإجابة\s*[:：]\s*)([A-E])(?=\s|[;؛.،—–-]|$)", re.IGNORECASE)
+VERSE = re.compile(r"^\s*(\d{1,3}:\d{1,3})[ \t]+[—–|\-][ \t]+\S", re.MULTILINE)
+QUESTION = re.compile(r"^[ \t]*(Q\d+|\d+)[ \t]*(?:\||\.(?=[ \t])|(?=\([0-9]))", re.MULTILINE)
+ANSWER = re.compile(r"(?<!\w)(?:Key[ \t]+|Answer(?:[ \t]*[:：])?[ \t]+|الإجابة[ \t]*[:：][ \t]*)([A-E])(?=\s|[;؛.،:：—–-]|$)", re.IGNORECASE)
+TRAILING_ANSWER = re.compile(r"\.[ \t]+(?:الإجابة[ \t]+)?([A-C]):[ \t]+\S")
+INLINE_CHOICES = re.compile(r"[?؟][ \t]+A[ \t]+\S.*?;[ \t]+B[ \t]+\S.*?;[ \t]+C[ \t]+\S")
 
 
 def load_json(path):
@@ -143,11 +145,17 @@ def audit_unit(unit, docs):
         for index, marker in enumerate(markers):
             end = markers[index + 1].start() if index + 1 < len(markers) else len(question_text)
             original = question_text[marker.start():end]
-            keys = ANSWER.findall(original)
-            if len(keys) != 1 or not re.search(rf"(?:^|[\n.!?])\s*{keys[0]}\s+\S", original, re.MULTILINE):
+            keys = list(ANSWER.finditer(original))
+            if not keys and INLINE_CHOICES.search(original):
+                keys = list(TRAILING_ANSWER.finditer(original))
+            if len(keys) != 1 or not re.search(
+                rf"(?:^|[\n.!?;؛؟])[ \t]*{keys[0][1]}(?:[.)])?[ \t]+\S",
+                original[:keys[0].start()], re.MULTILINE
+            ):
                 issues.append({"code": "ANSWER_KEY_REQUIRES_REVIEW", "kind": 5, "questionId": marker[1]})
                 continue
-            questions.append({"id": marker[1], "original": original, "answerOption": keys[0]})
+            questions.append({"id": marker[1], "original": original, "answerOption": keys[0][1],
+                              "answerSource": original[keys[0].start():].rstrip("\n")})
         docs[5]["questions"] = questions
     for kind, doc in docs.items():
         if doc["unsupported"]:
