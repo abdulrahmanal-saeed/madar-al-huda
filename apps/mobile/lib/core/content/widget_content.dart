@@ -7,9 +7,9 @@ typedef WidgetContentItem = ({
 
 /// A published content list for one placement. Old feeds have no list.
 class WidgetContentPanel {
-  const WidgetContentPanel.empty() : this._(false, const []);
+  const WidgetContentPanel.empty() : this._(0, const []);
 
-  const WidgetContentPanel._(this.daily, this._items);
+  const WidgetContentPanel._(this.intervalHours, this._items);
 
   factory WidgetContentPanel.fromJson(Object? data) {
     if (data is! Map || data['items'] is! List) {
@@ -22,13 +22,14 @@ class WidgetContentPanel {
                 _field(row, 'text_en').isNotEmpty))
           Map<Object?, Object?>.unmodifiable(row),
     ];
-    return WidgetContentPanel._(
-      data['mode'] == 'daily',
-      List.unmodifiable(rows),
-    );
+    final hours = data['interval_hours'];
+    final interval = data['mode'] != 'daily'
+        ? 0
+        : (hours is int && hours >= 1 && hours <= 24 ? hours : 24);
+    return WidgetContentPanel._(interval, List.unmodifiable(rows));
   }
 
-  final bool daily;
+  final int intervalHours;
   final List<Map<Object?, Object?>> _items;
 
   bool get isEmpty => _items.isEmpty;
@@ -64,16 +65,27 @@ class WidgetContentPanel {
     );
   }
 
-  WidgetContentItem? itemFor(DateTime today, String language) {
+  WidgetContentItem? itemFor(DateTime now, String language) {
     if (isEmpty) return null;
-    final localDay = DateTime.utc(today.year, today.month, today.day);
-    final dayNumber = localDay.difference(DateTime.utc(1970)).inDays;
-    return _localize(_items[daily ? dayNumber % _items.length : 0], language);
+    final slot = switch (intervalHours) {
+      0 => 0,
+      24 => DateTime.utc(
+        now.year,
+        now.month,
+        now.day,
+      ).difference(DateTime.utc(1970)).inDays,
+      _ =>
+        (now.millisecondsSinceEpoch /
+                (intervalHours * Duration.millisecondsPerHour))
+            .floor(),
+    };
+    return _localize(_items[slot % _items.length], language);
   }
 
   /// Payload for Android to rotate through the content while the app is closed.
   Map<String, Object?> snapshot(String language) => {
-    'daily': daily,
+    'daily': intervalHours > 0,
+    'interval_hours': intervalHours,
     'items': _items
         .map((row) {
           final item = _localize(row, language);

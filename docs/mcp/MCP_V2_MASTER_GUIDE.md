@@ -54,6 +54,14 @@ The machine-readable list is [`tool-manifest.json`](tool-manifest.json), generat
 php hosting/tools/mcp-v2-manifest.php docs/mcp/tool-manifest.json
 ```
 
+### Reading widget and Home card
+
+Use `widget_content_list` to read the two draft lists. After the owner confirms
+the exact wording and destination, `widget_content_add` appends one item to
+`android`, `home` or `both`. Provide Arabic text, English text or both, with
+optional titles, source labels and an HTTPS link. An identical item is kept once
+per list. The dashboard manages ordering, timing and publication.
+
 ## 4. Authentication and permissions
 
 The existing URL-secret key model is unchanged. MCP V2 adds a **key scope** column (`draft_write` default, `read_only` allowed). A read-only key is refused every tool whose annotation is not `readOnlyHint: true` with `READ_ONLY_KEY`. Owners can set it in the database/UI work described in `SECURITY_AND_PERMISSIONS.md`.

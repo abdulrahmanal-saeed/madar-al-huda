@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:madar_al_huda/app/deep_links.dart';
 import 'package:madar_al_huda/core/content/app_settings.dart';
+import 'package:madar_al_huda/core/content/widget_content.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/features/prayer/application/prayer_widget_sync.dart';
@@ -80,6 +81,7 @@ void main() {
     );
     expect(data['featured'], {
       'daily': true,
+      'interval_hours': 24,
       'items': [
         {'title': 'العنصر الأول', 'text': 'نص المثال الأول', 'source': ''},
         {'title': 'Second item', 'text': 'Second fixture', 'source': ''},
@@ -90,6 +92,42 @@ void main() {
       AppRoutes.widgetContent,
     );
   });
+
+  test(
+    'hourly intervals repeat across midnight and keep daily compatibility',
+    () {
+      WidgetContentPanel panel(Object hours) => WidgetContentPanel.fromJson({
+        'mode': 'daily',
+        'interval_hours': hours,
+        'items': [
+          {'text_en': 'First'},
+          {'text_en': 'Second'},
+        ],
+      });
+
+      for (final hours in [1, 2, 5, 23]) {
+        final content = panel(hours);
+        expect(
+          content.itemFor(DateTime.utc(1970, 1, 1, hours - 1, 59), 'en')?.text,
+          'First',
+        );
+        expect(
+          content.itemFor(DateTime.utc(1970, 1, 1, hours), 'en')?.text,
+          'Second',
+        );
+        expect(content.snapshot('en')['interval_hours'], hours);
+      }
+
+      final fiveHours = panel(5);
+      expect(fiveHours.itemFor(DateTime.utc(1970, 1, 2), 'en')?.text, 'First');
+      expect(
+        fiveHours.itemFor(DateTime.utc(1970, 1, 2, 1), 'en')?.text,
+        'Second',
+      );
+      expect(panel(24).itemFor(DateTime(1970, 1, 2), 'en')?.text, 'Second');
+      expect(panel(25).intervalHours, 24);
+    },
+  );
 
   testWidgets('Home opens its custom item with the source and link', (
     tester,

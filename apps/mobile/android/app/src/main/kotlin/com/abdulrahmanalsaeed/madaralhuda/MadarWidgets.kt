@@ -47,13 +47,18 @@ internal class WidgetModel(private val json: JSONObject, val now: Long) {
         if (items.size < 2 || !panel.optBoolean("daily")) {
             items.firstOrNull()
         } else {
-            val local = GregorianCalendar().apply { timeInMillis = now }
-            val midnight = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
-                clear()
-                set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+            val hours = panel.optInt("interval_hours").takeIf { it in 1..23 }
+            val slot = if (hours != null) {
+                Math.floorDiv(now, hours * 3_600_000L)
+            } else {
+                val local = GregorianCalendar().apply { timeInMillis = now }
+                val midnight = GregorianCalendar(TimeZone.getTimeZone("UTC")).apply {
+                    clear()
+                    set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
+                }
+                midnight.timeInMillis / 86_400_000L
             }
-            val day = midnight.timeInMillis / 86_400_000L
-            items[((day % items.size + items.size) % items.size).toInt()]
+            items[Math.floorMod(slot, items.size.toLong()).toInt()]
         }
     }
 
