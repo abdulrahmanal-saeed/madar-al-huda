@@ -844,7 +844,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get navAcademy => 'الأكاديمية';
 
   @override
-  String get sectionAcademyTitle => 'أكاديمية مدار الهدى للعلوم الشرعية';
+  String get sectionAcademyTitle => 'الأكاديمية';
 
   @override
   String get sectionAcademySubtitle =>
@@ -3056,7 +3056,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String academyCertificateLevel(String name) {
-    return 'المستوى: $name';
+    return 'المستوى $name';
   }
 
   @override
@@ -3082,6 +3082,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyShareCertificate => 'مشاركة أو حفظ PDF';
+
+  @override
+  String get academyPreviewCertificate => 'عرض الشهادة';
+
+  @override
+  String get academyCertificateIssueFailed =>
+      'تعذّر إصدار الشهادة. حاول مرة أخرى.';
 
   @override
   String get academyShareFailed => 'تعذّرت مشاركة الشهادة على هذا الجهاز.';
@@ -3482,11 +3489,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchFilterQuran => 'القرآن';
 
   @override
-  String get academyAccountPromptTitle => 'تقدّمك محفوظ على هذا الجهاز';
+  String get academyAccountPromptTitle => 'سجّل الدخول بحسابك';
 
   @override
   String get academyAccountPromptBody =>
-      'دروسك ونتائج اختباراتك وشهاداتك تُحفظ على هذا الجهاز فقط ولا تُرفع إلى أي خادم، فقد تفقدها إذا حذفت التطبيق أو غيّرت هاتفك. حفظ التقدّم في الحساب غير متاح بعد؛ يمكنك تسجيل الدخول بحساب Google الآن ليكون حسابك جاهزًا عند إتاحته.';
+      'يمكنك تسجيل الدخول بحساب Google. يبقى تقدّمك وشهاداتك في الأكاديمية على هذا الجهاز.';
 
   @override
   String get academyAccountPromptLater => 'ليس الآن';

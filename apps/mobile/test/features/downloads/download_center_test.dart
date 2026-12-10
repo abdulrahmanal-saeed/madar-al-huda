@@ -213,7 +213,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Library content and online-only items sit in their own tab.
+    // The Library tab only shows real downloadable content.
     expect(find.text(l10n.downloadsOnlineOnlyBody), findsNothing);
     await tester.tap(
       find.descendant(
@@ -222,7 +222,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(l10n.downloadsOnlineOnlyBody), findsOneWidget);
+    expect(find.text(l10n.downloadsOnlineOnly), findsNothing);
+    expect(find.text(l10n.downloadsOnlineOnlyBody), findsNothing);
     expect(find.byKey(const Key('hadith-book-downloads')), findsOneWidget);
     await tester.tap(find.text(l10n.downloadsRecitations).first);
     await tester.pumpAndSettle();
