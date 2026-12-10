@@ -67,3 +67,21 @@ tests use the same metadata and exercise invalid numbering, a missing verse,
 a repeated verse, changed boundaries, full Mushaf order, the four plans and
 the first juz. The model builds ranges from the source's numbered ayat. It
 stores neither Mushaf text nor a duplicate verse-count table.
+## 3. Original sources and private importer
+
+The pilot and first juz were tested with actual Drive sources. Each of the 28
+files had its original document ID and revision. Across both languages the
+verse markers equal the canonical 148 primary verses. The four original
+manifests match their corresponding unit ranges and their assessment documents
+contain explicit keys. The preview computed four creates, zero conflicts,
+and zero structural errors, returned the original warning counts, and
+issued no confirmation under the blocked import gate. The test database
+contained zero draft heads afterward. Test fixtures independently exercise
+trusted approval, stale revision, payload mismatch, idempotent retry,
+interrupted transactions and non-destructive rollback.
+
+A read-only production catalog batch found 90 distinct explicitly identified
+targets as published (50 articles, 35 fiqh issues, five Names of Allah).
+This verifies target visibility only. The Journey source records and edges
+remain gated. Full comparison of the graph's newer proposal packages and
+validation of scholarly references remain open.
