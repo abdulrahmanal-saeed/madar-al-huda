@@ -2085,6 +2085,22 @@ class AppLocalizationsAr extends AppLocalizations {
   String get downloadsLibraryTab => 'المكتبة';
 
   @override
+  String get firstRunAccountTitle => 'مرحبًا بك في مدار الهدى';
+
+  @override
+  String get firstRunAccountBody => 'رفيقك للقرآن والصلاة والأذكار اليومية.';
+
+  @override
+  String get firstRunContinueAsGuest => 'المتابعة كضيف';
+
+  @override
+  String get firstRunGoogleOpening => 'جارٍ فتح تسجيل الدخول باستخدام Google…';
+
+  @override
+  String get firstRunGoogleOpened =>
+      'أكمل تسجيل الدخول في المتصفح، ثم عُد إلى التطبيق.';
+
+  @override
   String get firstRunLookTitle => 'اختر اللغة والمظهر';
 
   @override
@@ -2095,18 +2111,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firstRunNotificationsBody =>
-      'يذكّرك «مدار الهدى» بمواقيت الصلاة وأذكار الصباح والمساء والأدعية التي تختارها. التنبيهات تُجهَّز على هاتفك ولا يُرسل منها شيء لأي جهة.';
+      'اختر تذكيرات الصلاة والأذكار وغيرها. تُضبط التذكيرات على هاتفك ويمكنك تغييرها في أي وقت من الإعدادات.';
 
   @override
-  String get firstRunNotificationsAllow => 'السماح بالتنبيهات';
+  String get firstRunNotificationsAllow => 'فعّل التذكيرات وابدأ';
 
   @override
   String get firstRunLocationBody =>
       'موقعك يعطيك مواقيت صلاة دقيقة واتجاه القبلة أينما كنت، ويبقى على هاتفك فقط. ويمكنك اختيار مدينة لاحقًا بدلًا منه.';
-
-  @override
-  String get firstRunRemindersBody =>
-      'اختر التذكيرات التي تريدها، ويمكنك تغييرها في أي وقت من الإعدادات.';
 
   @override
   String get firstRunSelectAll => 'تحديد الكل';

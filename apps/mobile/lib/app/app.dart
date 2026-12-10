@@ -123,8 +123,7 @@ class MadarApp extends ConsumerWidget {
               );
         // A required update blocks everything, the first run included.
         if (!showStartupSplash) return AppUpdateGate(child: decorated);
-        // First launch: the first-run steps (language, theme, permissions,
-        // reminders) wait under the splash. Later launches only refresh
+        // First-run setup waits under the splash. Later launches only refresh
         // the location.
         final returning = firstRunDone(ref.read(keyValueStoreProvider));
         return StartupSplash(
