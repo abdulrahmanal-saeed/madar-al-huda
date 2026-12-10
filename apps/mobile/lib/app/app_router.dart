@@ -36,6 +36,7 @@ import '../features/reminders/presentation/reminder_settings_screen.dart';
 import '../features/search/presentation/global_search_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/stats/presentation/stats_screen.dart';
+import '../features/tafsir_journey/data/journey_repository.dart';
 import '../features/tafsir_journey/domain/journey_progress.dart';
 import '../features/tafsir_journey/presentation/tafsir_journey_screen.dart';
 import '../features/tasbih/presentation/tasbih_screen.dart';
@@ -145,7 +146,7 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                   );
                 },
               ),
-              if (journeyPreviewEnabled)
+              if (journeyPreviewEnabled || journeyReleaseEnabled)
                 GoRoute(
                   path: AppRoutes.tafsirJourney,
                   builder: (_, _) => const TafsirJourneyScreen(),

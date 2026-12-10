@@ -1,0 +1,404 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_tokens.dart';
+import '../../academy/domain/academy_activity_engine.dart';
+import '../../academy/domain/academy_models.dart';
+import '../../articles/data/article_catalog.dart';
+import '../../fiqh/data/fiqh_catalog.dart';
+import '../../names/names_screen.dart';
+import '../data/journey_offline.dart';
+import '../data/journey_repository.dart';
+import '../domain/journey_content.dart';
+import 'journey_media_controls.dart';
+
+String journeyText(BuildContext context, String ar, String en) =>
+    Localizations.localeOf(context).languageCode == 'ar' ? ar : en;
+
+class JourneyUnitPanel extends ConsumerWidget {
+  const JourneyUnitPanel({
+    required this.query,
+    required this.ayah,
+    required this.onComplete,
+    required this.completed,
+    super.key,
+  });
+
+  final JourneyQuery query;
+  final String ayah;
+  final VoidCallback onComplete;
+  final bool completed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(journeyContentProvider(query));
+    String copy(String ar, String en) => journeyText(context, ar, en);
+    final language = Localizations.localeOf(context).languageCode == 'ar'
+        ? 'ar'
+        : 'en';
+    return state.when(
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: CircularProgressIndicator(),
+        ),
+      ),
+      error: (_, _) => TextButton(
+        onPressed: () => ref.invalidate(journeyContentProvider(query)),
+        child: Text(
+          copy(
+            'تعذّر تحميل الوحدة. أعد المحاولة',
+            'Could not load the unit. Retry',
+          ),
+        ),
+      ),
+      data: (loaded) {
+        if (loaded == null) {
+          return Text(
+            copy(
+              'المواد التعليمية للوحدة قيد المراجعة.',
+              'The unit’s learning materials are under review.',
+            ),
+          );
+        }
+        final unit = loaded.content;
+        final lesson = unit.lessons[language]!;
+        final paragraph = lesson.verses[ayah];
+        final isDraft = unit.visibility == JourneyVisibility.privateStaging;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isDraft)
+              Text(
+                copy('معاينة تحريرية خاصة', 'Private editorial preview'),
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            Text(
+              language == 'ar' ? unit.title.ar : unit.title.en,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            if (paragraph != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: SelectableText(
+                  paragraph,
+                  key: const ValueKey('journey-verse-explanation'),
+                ),
+              ),
+            ExpansionTile(
+              title: Text(copy('نص الدرس', 'Lesson text')),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: SelectableText(lesson.text),
+                ),
+              ],
+            ),
+            if (unit.related.isNotEmpty)
+              _JourneyRelated(related: unit.related, draft: isDraft),
+            if (unit.activity.isNotEmpty)
+              ExpansionTile(
+                title: Text(copy('نشاط اختياري', 'Optional activity')),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: SelectableText(unit.activity),
+                  ),
+                ],
+              ),
+            if (unit.questionCount > 0)
+              ExpansionTile(
+                title: Text(copy('أسئلة الفهم', 'Knowledge checks')),
+                children: [
+                  if (unit.questions.length < unit.questionCount)
+                    Text(
+                      copy(
+                        'بعض الأسئلة بانتظار تحقق الصيغة.',
+                        'Some questions await formatting review.',
+                      ),
+                    ),
+                  for (final question in unit.questions)
+                    _QuestionCard(
+                      key: ValueKey((unit.id, question.id, unit.revision)),
+                      question: question,
+                    ),
+                ],
+              ),
+            for (final media in unit.media.where(
+              (item) => item.language == language,
+            ))
+              JourneyMediaControls(key: ValueKey(media.digest), media: media),
+            if (!isDraft)
+              FilledButton.tonal(
+                onPressed: completed ? null : onComplete,
+                child: Text(
+                  completed
+                      ? copy('تمت الدراسة', 'Studied')
+                      : copy('أتممت دراسة الوحدة', 'Mark unit studied'),
+                ),
+              ),
+            if (loaded.offline) Text(copy('نسخة دون اتصال', 'Offline copy')),
+            if (unit.canDownload && ref.watch(journeyOfflineProvider).available)
+              _UnitDownload(
+                query: query,
+                saved: loaded.saved,
+                json: loaded.json,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _UnitDownload extends ConsumerStatefulWidget {
+  const _UnitDownload({
+    required this.query,
+    required this.saved,
+    required this.json,
+  });
+  final JourneyQuery query;
+  final bool saved;
+  final String json;
+
+  @override
+  ConsumerState<_UnitDownload> createState() => _UnitDownloadState();
+}
+
+class _UnitDownloadState extends ConsumerState<_UnitDownload> {
+  bool _busy = false;
+
+  Future<void> _toggle() async {
+    setState(() => _busy = true);
+    final store = ref.read(journeyOfflineProvider);
+    try {
+      if (widget.saved) {
+        await store.remove(widget.query.order);
+      } else {
+        await store.save(widget.query.order, widget.json);
+      }
+      if (mounted) ref.invalidate(journeyContentProvider(widget.query));
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              journeyText(
+                context,
+                'تعذّر تحديث التنزيل.',
+                'Could not update the download.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: _busy ? null : _toggle,
+    icon: Icon(widget.saved ? Icons.delete_outline : Icons.download_outlined),
+    label: Text(
+      widget.saved
+          ? journeyText(context, 'إزالة نسخة الوحدة', 'Remove offline unit')
+          : journeyText(context, 'تنزيل نص الوحدة', 'Download unit text'),
+    ),
+  );
+}
+
+class _JourneyRelated extends ConsumerStatefulWidget {
+  const _JourneyRelated({required this.related, required this.draft});
+
+  final List<JourneyRelated> related;
+  final bool draft;
+
+  @override
+  ConsumerState<_JourneyRelated> createState() => _JourneyRelatedState();
+}
+
+class _JourneyRelatedState extends ConsumerState<_JourneyRelated> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    String copy(String ar, String en) => journeyText(context, ar, en);
+    return ExpansionTile(
+      title: Text(copy('مواد مرتبطة', 'Related materials')),
+      onExpansionChanged: (open) => setState(() => _open = open),
+      children: [if (_open) _publishedResources(context)],
+    );
+  }
+
+  (String, String) _nameText(DivineName? name, bool ar) => name == null
+      ? ('', '')
+      : (
+          ar ? name.display : name.transliteration,
+          ar ? name.description.ar : name.description.en,
+        );
+
+  Widget _publishedResources(BuildContext context) {
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    final language = ar ? 'ar' : 'en';
+    final types = {
+      for (final link in widget.related)
+        if (!link.previewText.containsKey(language)) link.type,
+    };
+    final articles = types.contains('article')
+        ? ref.watch(articleCatalogProvider)
+        : null;
+    final fiqh = types.contains('fiqh_issue')
+        ? ref.watch(fiqhCatalogProvider)
+        : null;
+    final names = types.contains('name_of_allah')
+        ? ref.watch(divineNamesProvider)
+        : null;
+    final articleIndex = {
+      for (final row
+          in articles?.asData?.value?.articles ?? const <ArticleRecord>[])
+        if (row['status'] == 'published') row['id']: row,
+    };
+    final fiqhIndex = {
+      for (final row in fiqh?.asData?.value?.issues ?? const <FiqhRecord>[])
+        if (row['status'] == 'published') row['id']: row,
+    };
+    final nameIndex = {
+      for (final name in names?.asData?.value ?? const <DivineName>[])
+        name.id: name,
+    };
+    final cards = <Widget>[];
+    for (final candidate in widget.related) {
+      final preview = candidate.previewText[language];
+      final (title, body) = preview != null
+          ? (preview.title, preview.body)
+          : switch (candidate.type) {
+              'article' => (
+                articleText(articleIndex[candidate.id]?['title'], ar),
+                articleText(articleIndex[candidate.id]?['body'], ar),
+              ),
+              'fiqh_issue' => (
+                fiqhText(fiqhIndex[candidate.id]?['title'], ar),
+                fiqhText(fiqhIndex[candidate.id]?['summary'], ar),
+              ),
+              'name_of_allah' => _nameText(nameIndex[candidate.id], ar),
+              _ => ('', ''),
+            };
+      if (title.isEmpty || body.isEmpty) continue;
+      cards.add(
+        ExpansionTile(
+          title: Text(title),
+          subtitle: candidate.scope.isEmpty
+              ? null
+              : Text(candidate.scope, textDirection: TextDirection.ltr),
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: SelectableText(body),
+            ),
+          ],
+        ),
+      );
+    }
+    final loading =
+        articles?.isLoading == true ||
+        fiqh?.isLoading == true ||
+        names?.isLoading == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.draft)
+          Text(
+            journeyText(
+              context,
+              'علاقات مقترحة قيد المراجعة.',
+              'Proposed relationships under review.',
+            ),
+          ),
+        if (loading && cards.isEmpty)
+          const Center(child: CircularProgressIndicator()),
+        ...cards,
+        if (!loading && cards.isEmpty)
+          Text(
+            journeyText(
+              context,
+              'لا تتوفر مواد منشورة لهذه اللغة.',
+              'No published materials available in this language.',
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _QuestionCard extends StatefulWidget {
+  const _QuestionCard({required this.question, super.key});
+  final JourneyQuestion question;
+
+  @override
+  State<_QuestionCard> createState() => _QuestionCardState();
+}
+
+class _QuestionCardState extends State<_QuestionCard> {
+  String? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final question = widget.question;
+    final activity = AcademyActivity.parse({
+      'id': question.id,
+      'revision': 1,
+      'type': 'scenario',
+      'trackCompletion': false,
+      'items': [
+        {
+          'id': question.id,
+          'text': {'ar': question.prompt, 'en': question.prompt},
+          'options': [
+            for (final option in question.options)
+              {
+                'id': option.id,
+                'text': {'ar': option.text, 'en': option.text},
+              },
+          ],
+        },
+      ],
+      'key': {
+        question.id: [question.answer],
+      },
+    })!;
+    final selected = _picked;
+    final correct = selected == null
+        ? null
+        : academyActivityCheck(activity, {question.id: selected}).correct == 1;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SelectableText(question.prompt),
+          for (final option in question.options)
+            ChoiceChip(
+              label: Text('${option.id}. ${option.text}'),
+              selected: selected == option.id,
+              onSelected: (chosen) =>
+                  setState(() => _picked = chosen ? option.id : null),
+            ),
+          if (correct != null) ...[
+            Text(
+              correct
+                  ? journeyText(context, 'إجابة صحيحة', 'Correct')
+                  : journeyText(
+                      context,
+                      'راجع الإجابة من المصدر',
+                      'Review the source answer',
+                    ),
+            ),
+            SelectableText(question.answerSource),
+          ],
+        ],
+      ),
+    );
+  }
+}

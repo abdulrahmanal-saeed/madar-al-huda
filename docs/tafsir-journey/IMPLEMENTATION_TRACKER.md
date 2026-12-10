@@ -150,3 +150,21 @@ for the schema, flags, CLI and safe rollout sequence.
   CRLF checkout affected its whitespace assertion.
 - Python extraction regression checks passed. Local pilot, first-juz and
   full-package preview evidence is supplied in the private export.
+
+## Follow-up on the same draft PR
+
+- The protected loopback adapter reads the existing blocked package and projects
+  all 120 unit lessons and 599 explicitly keyed questions. Their original
+  ayah locators and source text are retained. All 411 explicit related placements
+  resolve to current published article, fiqh or Names of Allah texts in the
+  optional first-party snapshot. The relationship is still a draft proposal.
+- Unit-level Quran recitation uses the existing global audio session with
+  source clips whose boundaries come from that recording's timing table.
+  The in-page study questions use the Academy activity engine.
+- The media/download projection requires a separately approved publication
+  and item-level rights. Native downloads verify media length and SHA-256.
+  The current package serves only for protected private preview. It has no
+  downloadable unit or playable Journey media projection.
+- The separate release stager prepares public paths from a previously
+  approved release envelope. It refuses private staging and changes no
+  source flags. No production operation was performed.

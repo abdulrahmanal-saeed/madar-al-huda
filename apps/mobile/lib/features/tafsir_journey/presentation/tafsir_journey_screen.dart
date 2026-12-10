@@ -10,7 +10,10 @@ import '../../quran/data/mushaf_edition.dart';
 import '../../quran/presentation/basmala_line.dart';
 import '../../quran/presentation/reading_settings_sheet.dart';
 import '../../tafsir/presentation/tafsir_reader.dart';
+import '../data/journey_repository.dart';
 import '../domain/journey_progress.dart';
+import 'journey_recitation_controls.dart';
+import 'journey_unit_panel.dart';
 
 String journeyTitle(BuildContext context) =>
     _label(context, 'رحلة مع القرآن — ختمة التفسير', 'Quran Tafsir Journey');
@@ -100,6 +103,8 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           end: range.end,
           savedOffset: _progress.readingOffsets[order],
           onPosition: (offset) => _save(_progress.recordReading(order, offset)),
+          onComplete: () => _save(_progress.completeUnit(order)),
+          completed: _progress.completed.contains(order),
         ),
       ),
     );
@@ -280,6 +285,8 @@ class _JourneyReading extends ConsumerStatefulWidget {
     required this.end,
     required this.savedOffset,
     required this.onPosition,
+    required this.onComplete,
+    required this.completed,
   });
 
   final MushafEdition edition;
@@ -288,6 +295,8 @@ class _JourneyReading extends ConsumerStatefulWidget {
   final int end;
   final int? savedOffset;
   final ValueChanged<int> onPosition;
+  final VoidCallback onComplete;
+  final bool completed;
 
   @override
   ConsumerState<_JourneyReading> createState() => _JourneyReadingState();
@@ -295,10 +304,22 @@ class _JourneyReading extends ConsumerStatefulWidget {
 
 class _JourneyReadingState extends ConsumerState<_JourneyReading> {
   late int _offset;
+  late bool _completed = widget.completed;
+  late final JourneyQuery _query;
 
   @override
   void initState() {
     super.initState();
+    _query = (
+      order: widget.order,
+      verses: [
+        for (final verse in widget.edition.verses.getRange(
+          widget.start,
+          widget.end,
+        ))
+          '${verse.ref.surah}:${verse.ref.ayah}',
+      ],
+    );
     _offset = (widget.savedOffset ?? widget.start).clamp(
       widget.start,
       widget.end - 1,
@@ -403,12 +424,20 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Text(
-                _label(
-                  context,
-                  'المواد التعليمية للوحدة قيد المراجعة.',
-                  'The unit’s learning materials are under review.',
-                ),
+              JourneyRecitationControls(
+                edition: widget.edition,
+                start: widget.start,
+                end: widget.end,
+                unitId: journeyUnitId(widget.order),
+              ),
+              JourneyUnitPanel(
+                query: _query,
+                ayah: '${verse.ref.surah}:${verse.ref.ayah}',
+                completed: _completed,
+                onComplete: () {
+                  setState(() => _completed = true);
+                  widget.onComplete();
+                },
               ),
             ],
           ),

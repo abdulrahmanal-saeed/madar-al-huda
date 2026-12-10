@@ -58,6 +58,11 @@ class VerseTimeline {
     return current;
   }
 
+  /// Start from the verified complete timing table, never an estimate.
+  Duration? verifiedStart(int ayah) => _complete && _starts[ayah] != null
+      ? Duration(milliseconds: _starts[ayah]!)
+      : null;
+
   /// Starts finding times from the first verse played.
   Future<void> prime() => _findAhead(_next);
 

@@ -12,6 +12,12 @@ typedef DeferredAudio = ({
   MediaItem track,
   Future<PlaybackSource> Function() resolve,
 });
+typedef BoundedAudio = ({
+  MediaItem track,
+  Uri url,
+  Duration start,
+  Duration? end,
+});
 typedef Playback = ({MediaItem? track, MediaItem? pending, String? failedId});
 
 final audioPlayerProvider = Provider<AudioPlayer>((ref) {
@@ -61,6 +67,40 @@ class AudioPlayback extends Notifier<Playback> {
     Future<List<QueuedAudio>> Function() resolve,
   ) => _start(first, resolve);
 
+  /// Install source clips so advancing, seeking and background playback stay
+  /// inside the selected ranges on every platform.
+  Future<void> startBoundedQueue(
+    MediaItem first,
+    Future<List<BoundedAudio>> Function() resolve,
+  ) {
+    late List<BoundedAudio> clips;
+    return _start(
+      first,
+      () async {
+        clips = await resolve();
+        for (final clip in clips) {
+          if (clip.start.isNegative ||
+              (clip.end != null && clip.end! <= clip.start)) {
+            throw const FormatException('Invalid audio clip');
+          }
+        }
+        return [
+          for (final clip in clips)
+            (track: clip.track, source: (url: clip.url, start: Duration.zero)),
+        ];
+      },
+      sourcesFor: (_) => [
+        for (final clip in clips)
+          ClippingAudioSource(
+            child: AudioSource.uri(clip.url, tag: clip.track),
+            start: clip.start,
+            end: clip.end,
+            tag: clip.track,
+          ),
+      ],
+    );
+  }
+
   /// For catalogues that must resolve each streaming URL on demand.
   Future<void> startDeferredQueue(Iterable<DeferredAudio> queue) async {
     final items = queue.iterator;
@@ -85,6 +125,7 @@ class AudioPlayback extends Notifier<Playback> {
     MediaItem track,
     Future<List<QueuedAudio>> Function() resolve, {
     DeferredAudio? Function()? nextDeferred,
+    List<AudioSource> Function(List<QueuedAudio>)? sourcesFor,
   }) async {
     if (state.pending != null) return;
     final request = ++_request;
@@ -123,10 +164,12 @@ class AudioPlayback extends Notifier<Playback> {
       if (!_isCurrent(request)) return;
       state = (track: null, pending: track, failedId: null);
       try {
-        final sources = [
-          for (final item in queue)
-            AudioSource.uri(item.source.url, tag: item.track),
-        ];
+        final sources =
+            sourcesFor?.call(queue) ??
+            [
+              for (final item in queue)
+                AudioSource.uri(item.source.url, tag: item.track),
+            ];
         final load = sources.length == 1
             ? player.setAudioSource(
                 sources.single,
@@ -179,6 +222,7 @@ class AudioPlayback extends Notifier<Playback> {
       await player.addAudioSource(
         AudioSource.uri(source.url, tag: following.track),
       );
+      if (!ref.mounted || session != _session) return;
       _queue = [..._queue, (track: following.track, source: source)];
       if (ended && ref.mounted && session == _session) {
         await player.seek(
