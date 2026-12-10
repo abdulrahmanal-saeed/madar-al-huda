@@ -1,5 +1,13 @@
 # Implementation log
 
+## 2026-12-10 — Configurable widget rotation and Madar MCP content
+
+The owner can set a separate interval for each widget. Daily uses local midnight
+and hourly intervals use continuous elapsed time. The existing authenticated MCP
+can list or append to the same draft, preserving configured timing and publishing
+through the existing library workflow. See the feature registration in
+[Reminders](../docs/architecture/REMINDERS.md#dashboard-content-for-the-reading-widget-and-home).
+
 ## 2026-12-10 — Dashboard widget content and certificate score labels
 
 Added separate owner-managed lists for the standalone Android reading widget and the Home daily card, with pinned or daily display. Publishing uses the existing library draft. Certificates read the saved scores and render bilingual exam and level names in place of internal IDs, including certificates issued earlier.

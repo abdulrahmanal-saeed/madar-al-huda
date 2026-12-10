@@ -2,7 +2,7 @@
     "schemaVersion": 2,
     "generatedBy": "hosting/tools/mcp-v2-manifest.php",
     "server": "Madar Al-Huda MCP",
-    "toolCount": 206,
+    "toolCount": 208,
     "tools": [
         {
             "name": "list_library_sections",
@@ -7986,6 +7986,85 @@
                 "readOnlyHint": true
             },
             "write": false
+        },
+        {
+            "name": "widget_content_list",
+            "description": "Read the current draft lists and interval (0 pinned, 24 daily) for the Android home-screen widget and the in-app Home card.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {}
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "widget_content_add",
+            "description": "Append one item to the Android widget, the in-app Home card, or both. Use text_ar or text_en. Keep user-supplied wording and attribution. Confirm the exact text and destination with the owner first. Saves a draft using the existing list order and interval. An identical item already in the list is kept once. Publication follows the standard dashboard flow.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "surface": {
+                        "type": "string",
+                        "enum": [
+                            "android",
+                            "home",
+                            "both"
+                        ]
+                    },
+                    "item": {
+                        "type": "object",
+                        "properties": {
+                            "title_ar": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "title_en": {
+                                "type": "string",
+                                "maxLength": 80
+                            },
+                            "text_ar": {
+                                "type": "string",
+                                "maxLength": 1200
+                            },
+                            "text_en": {
+                                "type": "string",
+                                "maxLength": 1200
+                            },
+                            "source_ar": {
+                                "type": "string",
+                                "maxLength": 120
+                            },
+                            "source_en": {
+                                "type": "string",
+                                "maxLength": 120
+                            },
+                            "url": {
+                                "type": "string",
+                                "maxLength": 500,
+                                "description": "Optional HTTPS link to the resource."
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "ownerConfirmed": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "surface",
+                    "item",
+                    "ownerConfirmed"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true
+            },
+            "write": true
         },
         {
             "name": "list_sections",

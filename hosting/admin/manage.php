@@ -110,28 +110,82 @@ const WIDGET_CONTENT_FIELDS = [
     'title_ar' => 80, 'title_en' => 80, 'text_ar' => 1200, 'text_en' => 1200,
     'source_ar' => 120, 'source_en' => 120, 'url' => 500,
 ];
+const WIDGET_CONTENT_LIMIT = 25;
 
 function widgetContentSettings(array $draft, string $surface): array
 {
     $panel = $draft['app']['widget_content'][$surface] ?? null;
     $panel = is_array($panel) ? $panel : [];
+    $daily = ($panel['mode'] ?? null) === 'daily';
+    $hours = $panel['interval_hours'] ?? null;
     return [
-        'mode' => ($panel['mode'] ?? null) === 'daily' ? 'daily' : 'fixed',
+        'mode' => $daily ? 'daily' : 'fixed',
+        'interval_hours' => !$daily ? 0 : (is_int($hours) && $hours >= 1 && $hours <= 24 ? $hours : 24),
         'items' => is_array($panel['items'] ?? null) ? $panel['items'] : [],
     ];
+}
+
+/** The dashboard and MCP accept the same text and links. */
+function widgetContentItem(array $row): ?array
+{
+    $item = [];
+    foreach (WIDGET_CONTENT_FIELDS as $key => $limit) {
+        $value = array_key_exists($key, $row) ? $row[$key] : '';
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen(trim($value)) > $limit) {
+            throw new InvalidArgumentException("أحد حقول الويدجت غير صالح أو تجاوز {$limit} حرفًا.");
+        }
+        $item[$key] = trim($value);
+    }
+    if (array_filter($item, static fn ($value) => $value !== '') === []) return null;
+    if ($item['text_ar'] === '' && $item['text_en'] === '') {
+        throw new InvalidArgumentException('اكتب نصًا بالعربية أو الإنجليزية لكل عنصر.');
+    }
+    $link = $item['url'];
+    if ($link !== '') {
+        $parts = parse_url($link);
+        if (!filter_var($link, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+            throw new InvalidArgumentException('استخدم رابطًا عامًا يبدأ بـ https://.');
+        }
+    }
+    return $item;
+}
+
+function setWidgetContentPanel(array $content, string $surface, int $hours, array $items): array
+{
+    if (count($items) > WIDGET_CONTENT_LIMIT) {
+        throw new InvalidArgumentException('يمكن إضافة ما يصل إلى ٢٥ عنصرًا لكل ويدجت.');
+    }
+    $app = is_array($content['app'] ?? null) ? $content['app'] : [];
+    $panels = is_array($app['widget_content'] ?? null) ? $app['widget_content'] : [];
+    if ($items === [] && $hours === 0) {
+        unset($panels[$surface]);
+    } else {
+        $panels[$surface] = ['mode' => $hours === 0 ? 'fixed' : 'daily', 'interval_hours' => $hours, 'items' => $items];
+    }
+    if ($panels === []) {
+        unset($app['widget_content']);
+    } else {
+        $app['widget_content'] = $panels;
+    }
+    $content['app'] = $app;
+    return $content;
 }
 
 function changeWidgetContent(array $content): array
 {
     $surface = field('widget_surface');
-    $mode = field('widget_mode');
-    if (!isset(WIDGET_CONTENT_SURFACES[$surface]) || !in_array($mode, ['fixed', 'daily'], true)) {
+    $interval = field('widget_interval_hours');
+    if (!isset($_POST['widget_interval_hours'])) {
+        $interval = match (field('widget_mode')) { 'fixed' => '0', 'daily' => '24', default => '' };
+    }
+    if (!isset(WIDGET_CONTENT_SURFACES[$surface]) || !preg_match('/^(?:[0-9]|1[0-9]|2[0-4])$/D', $interval)) {
         throw new InvalidArgumentException('اختيار الويدجت أو طريقة العرض غير صالح.');
     }
     $columns = [];
     foreach (WIDGET_CONTENT_FIELDS as $key => $_) {
         $column = $_POST['widget_' . $key] ?? [];
-        if (!is_array($column) || !array_is_list($column) || count($column) > 25) {
+        if (!is_array($column) || !array_is_list($column) || count($column) > WIDGET_CONTENT_LIMIT) {
             throw new InvalidArgumentException('يمكن إضافة ما يصل إلى ٢٥ عنصرًا لكل ويدجت.');
         }
         $columns[$key] = $column;
@@ -144,42 +198,11 @@ function changeWidgetContent(array $content): array
     }
     $items = [];
     for ($index = 0; $index < $rows; $index++) {
-        $item = [];
-        foreach (WIDGET_CONTENT_FIELDS as $key => $limit) {
-            $value = $columns[$key][$index];
-            if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen(trim($value)) > $limit) {
-                throw new InvalidArgumentException("أحد حقول الويدجت غير صالح أو تجاوز {$limit} حرفًا.");
-            }
-            $item[$key] = trim($value);
-        }
-        if (array_filter($item, static fn ($value) => $value !== '') === []) continue;
-        if ($item['text_ar'] === '' && $item['text_en'] === '') {
-            throw new InvalidArgumentException('اكتب نصًا بالعربية أو الإنجليزية لكل عنصر.');
-        }
-        $link = $item['url'];
-        if ($link !== '') {
-            $parts = parse_url($link);
-            if (!filter_var($link, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https'
-                || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
-                throw new InvalidArgumentException('استخدم رابطًا عامًا يبدأ بـ https://.');
-            }
-        }
-        $items[] = $item;
+        $row = array_map(static fn (array $column) => $column[$index], $columns);
+        $item = widgetContentItem($row);
+        if ($item !== null) $items[] = $item;
     }
-    $app = is_array($content['app'] ?? null) ? $content['app'] : [];
-    $panels = is_array($app['widget_content'] ?? null) ? $app['widget_content'] : [];
-    if ($items === []) {
-        unset($panels[$surface]);
-    } else {
-        $panels[$surface] = ['mode' => $mode, 'items' => $items];
-    }
-    if ($panels === []) {
-        unset($app['widget_content']);
-    } else {
-        $app['widget_content'] = $panels;
-    }
-    $content['app'] = $app;
-    return $content;
+    return setWidgetContentPanel($content, $surface, (int) $interval, $items);
 }
 
 /** Library cards shown between remembrance times, in the app's default order. */

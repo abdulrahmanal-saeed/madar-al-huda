@@ -36,10 +36,19 @@ $widgetRow = static function (array $item): void {
     <form method="post" class="editor" data-repeat-editor>
       <?php controls('save', $revision); ?>
       <input type="hidden" name="widget_surface" value="<?= e($surface) ?>">
-      <label>طريقة العرض
-        <select name="widget_mode">
-          <option value="fixed" <?= $widgetPanel['mode'] === 'fixed' ? 'selected' : '' ?>>ثبّت أول عنصر في القائمة</option>
-          <option value="daily" <?= $widgetPanel['mode'] === 'daily' ? 'selected' : '' ?>>بدّل العنصر يوميًا حسب الترتيب</option>
+      <label>تبديل المحتوى
+        <select name="widget_interval_hours">
+          <?php for ($hours = 0; $hours <= 24; $hours++): ?>
+            <?php $frequency = match (true) {
+                $hours === 0 => 'ثبّت أول عنصر في القائمة',
+                $hours === 1 => 'كل ساعة',
+                $hours === 2 => 'كل ساعتين',
+                $hours === 24 => 'كل يوم',
+                $hours <= 10 => 'كل ' . $hours . ' ساعات',
+                default => 'كل ' . $hours . ' ساعة',
+            }; ?>
+            <option value="<?= $hours ?>" <?= $widgetPanel['interval_hours'] === $hours ? 'selected' : '' ?>><?= e($frequency) ?></option>
+          <?php endfor; ?>
         </select>
       </label>
       <div data-repeat-rows>
