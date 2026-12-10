@@ -966,7 +966,12 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
     $privateEditsBefore = tafsirFileSnapshot("$installed/edits.json");
     try {
         $built = tafsirBuildArtifacts($db, $row, $book, $staging);
-        tafsirMakeDirectory($public);
+        tafsirMakeDirectory($public, 0755);
+        // Intermediate folders created with the same umask need the public
+        // mode too, or the web server cannot traverse to the artifact.
+        @chmod($public, 0755);
+        @chmod(dirname($public), 0755);
+        @chmod(tafsirPublicRoot($publicRoot), 0755);
         tafsirInstallImmutable($built['artifact_name'], $built['artifact'], $public);
         tafsirInstall('metadata.json', $built['metadata'], $public);
         if ($built['overrides'] !== null) {
@@ -1032,13 +1037,18 @@ function tafsirPublish(PDO $db, array $user, string $bookId, string $version,
     return tafsirVersion($db, $bookId, $version) ?? [];
 }
 
-function tafsirMakeDirectory(string $path): void
+function tafsirMakeDirectory(string $path, int $mode = 0700): void
 {
     if (is_link($path) || (file_exists($path) && !is_dir($path))) {
         throw new RuntimeException('مسار النشر غير صالح: ' . $path);
     }
-    if (!is_dir($path) && !@mkdir($path, 0755, true) && !is_dir($path)) {
-        throw new RuntimeException('تعذّر إنشاء مجلد النشر.');
+    if (!is_dir($path)) {
+        // The server umask can be 077, which would hide a public folder from
+        // the web server, so set the intended mode explicitly.
+        if (!@mkdir($path, $mode, true) && !is_dir($path)) {
+            throw new RuntimeException('تعذّر إنشاء مجلد النشر.');
+        }
+        @chmod($path, $mode);
     }
 }
 
@@ -1146,7 +1156,7 @@ function tafsirWriteManifest(PDO $db, ?string $publicRoot = null, ?string $root 
 {
     $data = tafsirPublicRoot($publicRoot);
     $manifest = tafsirManifest($db, null, $root);
-    tafsirMakeDirectory($data);
+    tafsirMakeDirectory($data, 0755);
     $rules = $data . '/.htaccess';
     $staging = $rules . '.tmp-' . bin2hex(random_bytes(4));
     file_put_contents($staging, tafsirPublicHtaccess() . "\n");

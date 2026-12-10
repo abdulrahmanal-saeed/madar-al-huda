@@ -581,6 +581,8 @@ try {
     ];
     file_put_contents("$releaseData/manifest.json", json_encode($releaseManifest, JSON_UNESCAPED_UNICODE));
 
+    // Hostinger's CLI umask is 077; the public tree must still be readable.
+    $savedUmask = umask(0077);
     $registered = tafsirRegisterRelease($registerDb, $owner, $release, $root, $registerPublic);
     tcheck(count($registered) === 1 && $registered[0]['error'] === null,
         'a built release is registered: ' . json_encode($registered, JSON_UNESCAPED_UNICODE));
@@ -600,6 +602,13 @@ try {
     $registeredEntry = $manifestRegistered['books'][0];
     tcheck(is_file($registerPublic . '/' . $registeredEntry['artifact']['path']),
         'the registered artifact is in the public tree at the manifest path');
+    if (DIRECTORY_SEPARATOR === '/') {
+        $bookDir = dirname($registerPublic . '/' . $registeredEntry['artifact']['path']);
+        tcheck((fileperms($registerPublic) & 0777) === 0755
+            && (fileperms($bookDir) & 0777) === 0755,
+            'the public release folders are world-readable despite a 077 umask');
+    }
+    umask($savedUmask);
 
     // The generated release metadata has no version; when a version is present
     // it must still match the manifest row.

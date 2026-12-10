@@ -15,6 +15,13 @@
   copy readable. `recover()` runs at start-up and drops index rows whose files
   vanished plus unreferenced directories left by a killed install; index writes
   are serialised in process and guarded by a file lock across processes.
+- **Registration follows the generated release format**: the Python builder
+  writes the book id but no `version` in `metadata.json`, and the CLI no longer
+  refuses it (a version, when present, must still match). Public release
+  folders are created `0755` explicitly, because Hostinger's CLI umask is `077`
+  and previously produced folders Apache could not traverse; `/tafsir-data` is
+  a server-managed path in the root `.htaccess`, so a missing artifact is a
+  real `404` instead of the app shell.
 
 ## 1.1.1 — second review fixes (PR #269)
 

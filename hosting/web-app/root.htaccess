@@ -5,7 +5,7 @@
 RewriteEngine On
 # Server-managed folders stay exactly as they are. app/ is the page shared
 # links (/app/…) show when the Android app is not installed.
-RewriteRule ^(admin|app|Prophet\sStories|privacy|\.well-known|madar-web|download|web-app)(/|$) - [L]
+RewriteRule ^(admin|app|Prophet\sStories|privacy|\.well-known|madar-web|download|web-app|tafsir-data)(/|$) - [L]
 # The app's own files (main.dart.js, assets/, canvaskit/, icons/ …).
 RewriteCond %{DOCUMENT_ROOT}/web-app/$1 -f
 RewriteRule ^(.+)$ /web-app/$1 [L]
