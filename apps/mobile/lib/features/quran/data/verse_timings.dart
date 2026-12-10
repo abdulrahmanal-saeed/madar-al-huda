@@ -146,13 +146,15 @@ class VerseTimingApi {
         if (ayah <= 0) continue; // The publisher labels invocation separately.
         final start = row[1] as int;
         final end = row[2] as int;
-        if (ayah != starts.length + 1 ||
+        if (ayah < starts.length ||
+            ayah > starts.length + 1 ||
             start <= previous ||
             end <= start ||
             end > duration) {
           return null;
         }
-        starts[ayah] = start;
+        // The same verse can be recited again before advancing to the next.
+        starts.putIfAbsent(ayah, () => start);
         previous = start;
       }
       if (starts.length != verses) return null;
