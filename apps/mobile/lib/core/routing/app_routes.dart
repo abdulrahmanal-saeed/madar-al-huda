@@ -26,6 +26,7 @@ abstract final class AppRoutes {
   static const String mushaf = '$quran/read';
   static const String recitations = '$quran/recitations';
   static const String tafsir = '$quran/tafsir';
+  static const String tafsirJourney = '$quran/tafsir-journey';
 
   // Worship
   static const String prayerTimes = '$worship/prayer-times';

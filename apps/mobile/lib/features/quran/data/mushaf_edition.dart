@@ -32,6 +32,7 @@ class MushafEdition {
     this.pageStarts,
     this.juzStarts,
     this.hizbStarts,
+    this.hizbQuarterStarts,
   );
   static const id = 'tanzil-uthmani-1.1';
   static const textSha256 =
@@ -45,6 +46,7 @@ class MushafEdition {
   final List<int> pageStarts;
   final List<int> juzStarts;
   final List<int> hizbStarts;
+  final List<int> hizbQuarterStarts;
 
   /// Al-Fatihah counts the basmala as an ayah and At-Tawbah has no opening.
   String? openingBasmala(int surah, int firstAyah) =>
@@ -189,6 +191,7 @@ class MushafEdition {
       List.unmodifiable([
         for (var i = 0; i < quarters.length; i += 4) quarters[i],
       ]),
+      quarters,
     );
   }
 
