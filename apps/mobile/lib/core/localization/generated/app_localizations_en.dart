@@ -3803,6 +3803,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetTapVerse => 'Tap to open the verse in the Mushaf';
 
   @override
+  String get widgetFeaturedContent => 'Featured today';
+
+  @override
+  String get widgetOpenContent => 'View content';
+
+  @override
+  String get widgetOpenLink => 'Open link';
+
+  @override
+  String get widgetContentEmpty => 'There’s no featured content right now.';
+
+  @override
   String get widgetShortcutMushaf => 'Mushaf';
 
   @override

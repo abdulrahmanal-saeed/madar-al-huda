@@ -49,6 +49,8 @@ if (!defined('MADAR_ADMIN')) {
       <button class="primary">حفظ في المسودة</button>
     </form>
   </section>
+<?php elseif ($section === 'widget_content'): ?>
+  <?php require __DIR__ . '/widget-content-view.php'; ?>
 <?php elseif ($section === 'story_titles'): ?>
   <?php $stories = is_array($draft['stories'] ?? null) ? $draft['stories'] : []; ?>
   <section class="panel">

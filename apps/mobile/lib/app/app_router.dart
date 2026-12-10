@@ -18,6 +18,7 @@ import '../features/fiqh/presentation/fiqh_screen.dart';
 import '../features/hadith/presentation/hadith_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/listening_duas.dart';
+import '../features/home/presentation/widget_content_screen.dart';
 import '../features/learning/presentation/lessons_screen.dart';
 import '../features/learning/presentation/prophet_stories_screen.dart';
 import '../features/library/presentation/library_hub_screen.dart';
@@ -310,6 +311,13 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
         path: AppRoutes.search,
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) => const GlobalSearchScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.widgetContent,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, state) => WidgetContentScreen(
+          fromHome: state.uri.queryParameters['surface'] == 'home',
+        ),
       ),
       GoRoute(
         path: AppRoutes.settings,

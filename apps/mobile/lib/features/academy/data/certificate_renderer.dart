@@ -185,16 +185,42 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
     gap: 12,
   );
   for (final score in content.scoreLines) {
-    line(
+    final labels = [
       _text(
-        score,
-        size: 22,
+        score.labelEn,
+        size: 19,
         direction: TextDirection.ltr,
+        maxWidth: 350,
+        maxLines: 2,
         color: _muted,
         font: 'IBMPlexSansArabic',
       ),
-      gap: 2,
-    );
+      _text(
+        score.result,
+        size: 20,
+        direction: TextDirection.ltr,
+        color: _ink,
+        font: 'IBMPlexSansArabic',
+      ),
+      _text(
+        score.labelAr,
+        size: 22,
+        direction: TextDirection.rtl,
+        maxWidth: 350,
+        maxLines: 2,
+        color: _muted,
+      ),
+    ];
+    final rowHeight = labels.map((label) => label.height).reduce(math.max);
+    for (final (i, label) in labels.indexed) {
+      final x = center + (i - 1) * 245;
+      label.paint(
+        canvas,
+        Offset(x - label.width / 2, y + (rowHeight - label.height) / 2),
+      );
+      label.dispose();
+    }
+    y += rowHeight + 2;
   }
   y = math.max(750.0, y + 8);
   canvas.drawRRect(

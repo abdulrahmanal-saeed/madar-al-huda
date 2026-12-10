@@ -12,5 +12,5 @@
     <string name="widget_label_large">مدار الهدى</string>
     <string name="widget_large_description">الصلاة القادمة وآية اليوم والاختصارات</string>
     <string name="widget_label_ayah">آية اليوم</string>
-    <string name="widget_ayah_description">آية من القرآن كل يوم</string>
+    <string name="widget_ayah_description">آية اليوم أو محتوى تختاره إدارة مدار الهدى</string>
 </resources>

@@ -25,6 +25,7 @@ const _linkable = [
   AppRoutes.reminders,
   AppRoutes.downloads,
   AppRoutes.zakat,
+  AppRoutes.widgetContent,
 ];
 
 /// The in-app route for `https://quran.abdulrahmanalsaeed.com/app/…`, or

@@ -158,7 +158,38 @@ CertificateContent certificateContentFor(AcademyCertificateRecord record) {
     scopeAr: academyCertificateScope(AppLocalizationsAr(), kind, record.scope),
     scopeEn: academyCertificateScope(AppLocalizationsEn(), kind, record.scope),
     learnerName: name is String ? name : null,
-    scoreLines: [if (lines is List) ...lines.whereType<String>()],
+    scoreLines: [
+      if (lines is List)
+        for (final line in lines.whereType<String>()) ?_certificateScore(line),
+    ],
+  );
+}
+
+final _storedScore = RegExp(r'^([A-Z0-9-]+):\s*(\d+)\s*/\s*(\d+)$');
+final _levelFinal = RegExp(r'^(FND|FIN|INT|ADV)-FINAL$');
+final _trackExam = RegExp(r'^(FND|INT|ADV)-([A-Z]{3})-EXAM$');
+
+CertificateScore? _certificateScore(String line) {
+  final match = _storedScore.firstMatch(line.trim());
+  if (match == null) return null;
+  final id = match[1]!;
+  final storedLevel = _levelFinal.firstMatch(id)?[1];
+  final level = storedLevel == 'FIN' ? 'FND' : storedLevel;
+  final track = _trackExam.firstMatch(id)?[2];
+  String label(AppLocalizations l10n) {
+    if (level != null) {
+      return academyCertificateScope(l10n, AcademyCertificateKind.level, level);
+    }
+    if (id == 'ACADEMY-FINAL' || academyTrackOrder.contains(track)) {
+      return academyExamTitle(l10n, id);
+    }
+    return l10n.academyExamGenericName;
+  }
+
+  return (
+    labelAr: label(AppLocalizationsAr()),
+    labelEn: label(AppLocalizationsEn()),
+    result: '${match[2]} / ${match[3]}',
   );
 }
 

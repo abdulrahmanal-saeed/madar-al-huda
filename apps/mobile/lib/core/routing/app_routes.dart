@@ -64,6 +64,7 @@ abstract final class AppRoutes {
   static const String reminders = '$settings/reminders';
   static const String downloads = '$settings/downloads';
   static const String feedback = '$settings/feedback';
+  static const String widgetContent = '/widget-content';
 
   /// Tab roots in navigation order.
   static const List<String> tabs = [home, quran, adhkar, academy, library];

@@ -6554,6 +6554,30 @@ abstract class AppLocalizations {
   /// **'Tap to open the verse in the Mushaf'**
   String get widgetTapVerse;
 
+  /// Default heading for dashboard-selected content on Android and on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Featured today'**
+  String get widgetFeaturedContent;
+
+  /// Opens the full text of the featured content.
+  ///
+  /// In en, this message translates to:
+  /// **'View content'**
+  String get widgetOpenContent;
+
+  /// Opens an optional link provided with the featured content.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get widgetOpenLink;
+
+  /// Displayed when the widget’s previously featured item is no longer published.
+  ///
+  /// In en, this message translates to:
+  /// **'There’s no featured content right now.'**
+  String get widgetContentEmpty;
+
   /// Short label of the Mushaf shortcut on the large widget.
   ///
   /// In en, this message translates to:
