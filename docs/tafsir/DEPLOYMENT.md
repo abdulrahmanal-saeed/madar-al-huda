@@ -133,9 +133,9 @@ Republishing the same version with the same data reuses the same hashed file;
 a new dataset or edit set appears under a new name, so the old URL keeps
 serving the bytes it always served.
 
-**This environment had no SSH key or owner credentials**, so no upload was
-performed and no URL above is claimed to be live. The local tree is verified
-(`python -m tool.tafsir verify`) and ready for either option.
+The release was uploaded and registered with the `madar-admin-deploy` SSH key
+(3 books, 0 failed). Registration must set public folders to `0755`; the CLI
+runs under Hostinger's `077` umask, and the code now does that explicitly.
 
 ## Older app builds
 

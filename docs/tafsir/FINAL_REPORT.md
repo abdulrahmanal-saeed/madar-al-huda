@@ -123,16 +123,27 @@ Details and commands: `docs/tafsir/TEST_REPORT.md`.
 
 ## 5. Hostinger
 
-**Nothing was uploaded.** This environment has no SSH key and no owner
-password for `quran.abdulrahmanalsaeed.com`. No file URL is claimed live.
+**Live.** The ten-review head was merged to `main` (PR #269) and the admin
+and web-app deploy workflows succeeded. The three QUL datasets were uploaded
+to the private home directory and registered with
+`admin/tafsir-register-cli.php` (3 books, 0 failed). Verified live:
+`?feed=tafsir-manifest` lists the three books; `?feed=tafsir` returns text
+for each; search returns results; every artifact returns `206` with
+`Content-Type: application/gzip`, no `Content-Encoding`, and a SHA-256 that
+matches the manifest; `/tafsir-data/imports/...` is `404`; `tafsir-model.php`
+is `403`.
 
-Ready to publish:
+Two deployment defects were found and fixed on the way: the register CLI
+rejected the generated metadata format, and Hostinger's `077` umask made the
+public folders unreadable. Both have regression coverage and are deployed.
 
-- Local tree: `build/tafsir-release/public_html/tafsir-data/` (verified).
-- Dashboard path: sign in → «إدارة التفاسير» → upload → review → publish.
-- Register a prebuilt tree over SSH with `admin/tafsir-register-cli.php` (it
-  records the version and creates the private `read.db`); steps, headers,
-  Range and manifest checks in `docs/tafsir/DEPLOYMENT.md`.
+Still not automated here: the Supabase edge function adapter (needs a
+Supabase access token) and the Play Store AAB (needs the Play signing keys
+and a version code). The dev APK is published as `v0.1.0-dev.244`.
+
+The release tree stays at `build/tafsir-release/public_html/tafsir-data/`;
+publishing later is the dashboard path or the SSH registration command in
+`docs/tafsir/DEPLOYMENT.md`.
 
 ## 6. Dashboard, website and app
 
