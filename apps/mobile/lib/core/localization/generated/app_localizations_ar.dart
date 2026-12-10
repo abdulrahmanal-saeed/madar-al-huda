@@ -3056,7 +3056,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String academyCertificateLevel(String name) {
-    return 'المستوى: $name';
+    return 'المستوى $name';
   }
 
   @override

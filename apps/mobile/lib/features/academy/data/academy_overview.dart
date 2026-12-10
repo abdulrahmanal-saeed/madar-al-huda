@@ -139,7 +139,7 @@ String academyCertificateScope(
     '${academyTrackTitle(l10n, scope.split('-').last)}',
   ),
   AcademyCertificateKind.level => l10n.academyCertificateLevel(
-    academyLevelTitle(l10n, scope),
+    academyLevelShortTitle(l10n, scope),
   ),
   AcademyCertificateKind.academy => l10n.academyCertificateAcademy,
 };

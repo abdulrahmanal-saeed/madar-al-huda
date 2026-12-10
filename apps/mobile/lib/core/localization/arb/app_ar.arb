@@ -886,7 +886,7 @@
   "academyCertificatesHeading": "الشهادات",
   "academyNoCertificatesYet": "انجح في أحد الاختبارات لتتمكن من إصدار شهادة.",
   "academyCertificateTrack": "المسار: {name}",
-  "academyCertificateLevel": "المستوى: {name}",
+  "academyCertificateLevel": "المستوى {name}",
   "academyCertificateAcademy": "المنهج الكامل",
   "academyIssueCertificate": "إصدار الشهادة",
   "academyCertificateNameLabel": "الاسم على الشهادة (اختياري)",

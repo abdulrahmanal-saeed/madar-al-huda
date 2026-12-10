@@ -308,7 +308,7 @@ void main() {
         final content = certificateContentFor(o.issued.single);
         expect(content.learnerName, 'Sample Name');
         expect(content.scopeEn, 'Level: Foundation');
-        expect(content.scopeAr, contains('التأسيسي'));
+        expect(content.scopeAr, 'المستوى التأسيسي');
       },
     );
 
