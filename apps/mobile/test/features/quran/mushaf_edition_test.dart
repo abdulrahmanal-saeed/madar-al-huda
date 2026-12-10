@@ -14,6 +14,13 @@ void main() {
       expect(edition.pageStarts.length, 604);
       expect(edition.juzStarts.length, 30);
       expect(edition.hizbStarts.length, 60);
+      expect(edition.hizbQuarterStarts.length, 240);
+      expect(edition.hizbQuarterStarts[2], 50);
+      expect(edition.verses[edition.hizbQuarterStarts[238]].ref.surah, 94);
+      expect([
+        for (var i = 0; i < edition.hizbQuarterStarts.length; i += 8)
+          edition.hizbQuarterStarts[i],
+      ], edition.juzStarts);
       expect([
         for (var page = 0; page < edition.pageStarts.length; page++)
           ...edition.page(page),

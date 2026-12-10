@@ -42,6 +42,7 @@ import 'features/settings/data/settings_repository.dart';
 import 'features/settings/presentation/app_update_widgets.dart';
 import 'features/tafsir/application/tafsir_providers.dart';
 import 'features/tafsir/presentation/tafsir_auto_download.dart';
+import 'features/tafsir_journey/domain/journey_progress.dart';
 import 'features/tasbih/application/tasbih_controller.dart';
 import 'features/worship/application/worship_location.dart';
 import 'features/worship/data/daily_reading_plan.dart';
@@ -162,6 +163,7 @@ final Set<String> storageAllowList = {
   TafsirTextScale.key,
   TafsirLastRead.key,
   TafsirDownloads.excludedKey,
+  journeyProgressKey,
 };
 
 /// Opens on-device preferences. If the platform store is unavailable the app

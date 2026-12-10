@@ -58,6 +58,11 @@ class VerseTimeline {
     return current;
   }
 
+  /// Start from the verified complete timing table, never an estimate.
+  Duration? verifiedStart(int ayah) => _complete && _starts[ayah] != null
+      ? Duration(milliseconds: _starts[ayah]!)
+      : null;
+
   /// Starts finding times from the first verse played.
   Future<void> prime() => _findAhead(_next);
 
@@ -98,6 +103,65 @@ class VerseTimingApi {
     'www.mp3quran.net',
     '/api/v3/ayat_timing/reads',
   );
+
+  /// The publisher's v4 timings and the exact original audio they describe.
+  Future<({Uri url, VerseTimeline timeline, Map<int, int> ends})?>
+  publisherChapter(String publisher, int surah, int verses) async {
+    if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(publisher) ||
+        surah < 1 ||
+        surah > 114 ||
+        verses < 1) {
+      return null;
+    }
+    final path = '/v4/recitations/$publisher/r1/surahs/$surah';
+    try {
+      final responses = await Future.wait([
+        for (final endpoint in [path, '$path/ayah-timings'])
+          _client.get(Uri.https('api.mp3quran.net', endpoint)),
+      ]).timeout(const Duration(seconds: 15));
+      if (responses.any((response) => response.statusCode != 200)) return null;
+      final chapter = (jsonDecode(responses[0].body) as Map)['data'] as Map;
+      final timings = (jsonDecode(responses[1].body) as Map)['data'] as Map;
+      final original = (chapter['files'] as Map)['original'] as Map;
+      final url = Uri.parse(original['url'] as String);
+      if (chapter['surah'] != surah ||
+          timings['surah'] != surah ||
+          timings['complete'] != true ||
+          url.scheme != 'https' ||
+          !url.host.endsWith('.mp3quran.net') ||
+          url.userInfo.isNotEmpty ||
+          url.hasPort ||
+          !url.path.endsWith('/${surah.toString().padLeft(3, '0')}.mp3')) {
+        return null;
+      }
+      final duration = chapter['duration_ms'] as int;
+      final starts = <int, int>{};
+      final ends = <int, int>{};
+      var previous = -1;
+      for (final row
+          in (timings['ayahs'] as List<dynamic>).cast<List<dynamic>>()) {
+        final ayah = row[0] as int;
+        if (ayah <= 0) continue; // The publisher labels invocation separately.
+        final start = row[1] as int;
+        final end = row[2] as int;
+        if (ayah < starts.length ||
+            ayah > starts.length + 1 ||
+            start <= previous ||
+            end <= start ||
+            end > duration) {
+          return null;
+        }
+        // The same verse can be recited again before advancing to the next.
+        starts.putIfAbsent(ayah, () => start);
+        ends[ayah] = end;
+        previous = start;
+      }
+      if (starts.length != verses) return null;
+      return (url: url, timeline: VerseTimeline.complete(starts), ends: ends);
+    } on Object {
+      return null;
+    }
+  }
 
   /// The timeline for [surah] from [source], or null when it has none.
   Future<VerseTimeline?> timeline(

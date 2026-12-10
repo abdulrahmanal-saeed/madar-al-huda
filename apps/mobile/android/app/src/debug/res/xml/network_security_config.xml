@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the release policy and allow only loopback for the ADB-reversed Journey preview. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">radiojar.com</domain>
+        <domain>127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

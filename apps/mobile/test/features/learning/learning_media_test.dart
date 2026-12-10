@@ -123,6 +123,50 @@ void main() {
     },
   );
 
+  test(
+    'a completed bounded queue pauses and can replay from the start',
+    () async {
+      final player = _QueuePlayer();
+      final container = ProviderContainer(
+        overrides: [audioPlayerProvider.overrideWithValue(player)],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await player.positions.close();
+        await player.processing.close();
+      });
+      final tracks = [
+        for (final id in ['chapter-one', 'chapter-two'])
+          MediaItem(id: id, title: id),
+      ];
+      final playback = container.read(audioPlaybackProvider.notifier);
+      await playback.startBoundedQueue(
+        tracks.first,
+        () async => [
+          for (final track in tracks)
+            (
+              track: track,
+              url: Uri.https('media.example.test', '/${track.id}.mp3'),
+              start: const Duration(seconds: 4),
+              end: const Duration(seconds: 8),
+            ),
+        ],
+      );
+      expect(player.playing, isTrue);
+      player.positions.add(1);
+      expect(player.playing, isTrue);
+      player.state = ProcessingState.completed;
+      player.processing.add(player.state);
+      await pumpEventQueue();
+      expect(player.playing, isFalse);
+      expect(container.read(audioPlaybackProvider).track?.id, tracks.last.id);
+
+      await playback.resume();
+      expect(player.seekedTo, 0);
+      expect(player.playing, isTrue);
+    },
+  );
+
   test('a deferred queue keeps the next track queued ahead', () async {
     final player = _QueuePlayer();
     final container = ProviderContainer(

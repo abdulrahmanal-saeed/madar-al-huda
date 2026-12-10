@@ -20,12 +20,14 @@ class EpisodeVideoScreen extends StatefulWidget {
     required this.queue,
     required this.files,
     this.captions,
+    this.resolvePlayback,
     super.key,
   });
 
   final String title;
   final List<LessonEpisode> queue;
   final LearningFiles files;
+  final Future<Uri> Function(LessonMedia media)? resolvePlayback;
 
   /// WebVTT subtitles shown over the first video of [queue], if any.
   final LessonMedia? captions;
@@ -69,7 +71,9 @@ class _EpisodeVideoScreenState extends State<EpisodeVideoScreen> {
       previous?.removeListener(_onVideoChanged);
       await previous?.dispose();
       final media = widget.queue[index].media[LessonFormat.video]!;
-      final uri = await widget.files.playable(media);
+      final uri = await (widget.resolvePlayback ?? widget.files.playable)(
+        media,
+      );
       if (!mounted) return;
       // The sound keeps going when the app is in the background.
       final options = VideoPlayerOptions(allowBackgroundPlayback: true);
