@@ -10,6 +10,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/prayer_schedule.dart';
@@ -45,6 +46,26 @@ String _countdown(Duration left, String Function(num) number) {
 }
 
 /// Shown on the home screen during Ramadan: the next iftar or imsak.
+/// Ramadan's own night blue, used only in its sections.
+const _night = Color(0xFF16204A);
+
+/// The gold label the Ramadan sections carry, such as the day of the month.
+class _GoldPill extends StatelessWidget {
+  const _GoldPill(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return MadarPill(
+      label,
+      background: dark ? const Color(0xFF3A2E14) : const Color(0xFFF6EBD3),
+      foreground: dark ? const Color(0xFFE8CB8A) : const Color(0xFF6E5420),
+    );
+  }
+}
+
 class RamadanHomeCard extends ConsumerWidget {
   const RamadanHomeCard({required this.now, super.key});
 
@@ -61,12 +82,11 @@ class RamadanHomeCard extends ConsumerWidget {
     final number = decimalFormat(language).format;
     final time = DateFormat.jm(language);
     final left = state.at.difference(now);
-    final dark = theme.brightness == Brightness.dark;
     // The design's night-blue Ramadan card with its gold label.
     const ink = Colors.white;
     return Material(
       key: const ValueKey('ramadan-home-card'),
-      color: const Color(0xFF16204A),
+      color: _night,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -80,30 +100,7 @@ class RamadanHomeCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 6,
                   children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: dark
-                            ? const Color(0xFF3A2E14)
-                            : const Color(0xFFF6EBD3),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
-                        ),
-                        child: Text(
-                          l10n.ramadanDay(number(state.day)),
-                          style: TextStyle(
-                            color: dark
-                                ? const Color(0xFFE8CB8A)
-                                : const Color(0xFF6E5420),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
+                    _GoldPill(l10n.ramadanDay(number(state.day))),
                     Text(
                       state.target == RamadanCountdown.iftar
                           ? l10n.ramadanUntilIftar
@@ -175,6 +172,7 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
     final edition = ref.watch(mushafEditionProvider).asData?.value;
     final state = days == null ? null : ramadanNow(days, now);
     final upcoming = days == null ? ramadanDates(now, upcoming: true) : null;
+    final highlight = MadarCategory.now.colors(theme.brightness).background;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.ramadanTitle)),
@@ -186,16 +184,22 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpacing.md),
-                Text(
-                  l10n.ramadanGreeting,
-                  style: theme.textTheme.headlineMedium?.copyWith(
-                    color: theme.colorScheme.secondary,
-                  ),
-                ),
                 if (location.point == null) ...[
+                  Text(
+                    l10n.ramadanGreeting,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: theme.colorScheme.secondary,
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   Text(l10n.remindersNeedsLocation),
                 ] else if (days == null) ...[
+                  Text(
+                    l10n.ramadanGreeting,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: theme.colorScheme.secondary,
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   if (upcoming != null)
                     Text(
@@ -205,62 +209,58 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
                       style: theme.textTheme.bodyLarge,
                     ),
                 ] else ...[
-                  if (state != null) ...[
-                    Text(l10n.ramadanDay(number(state.day))),
-                    const SizedBox(height: AppSpacing.md),
-                    Card(
-                      color: theme.colorScheme.primary,
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              state.target == RamadanCountdown.iftar
-                                  ? l10n.ramadanUntilIftar
-                                  : l10n.ramadanUntilImsak,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: theme.colorScheme.onPrimary,
-                              ),
+                  if (state != null)
+                    // The design's night-blue countdown with the gold day.
+                    MadarHero(
+                      color: _night,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _GoldPill(l10n.ramadanDay(number(state.day))),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            state.target == RamadanCountdown.iftar
+                                ? l10n.ramadanUntilIftar
+                                : l10n.ramadanUntilImsak,
+                            style: const TextStyle(
+                              color: Color(0xDBFFFFFF),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
-                            Text(
-                              _countdown(state.at.difference(now), number),
-                              key: const ValueKey('ramadan-countdown'),
-                              style: theme.textTheme.displaySmall?.copyWith(
-                                color: theme.colorScheme.onPrimary,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                          ),
+                          Text(
+                            _countdown(state.at.difference(now), number),
+                            key: const ValueKey('ramadan-countdown'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 34,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
-                            Text(
-                              state.target == RamadanCountdown.iftar
-                                  ? l10n.ramadanMaghrib(time.format(state.at))
-                                  : l10n.ramadanImsak(time.format(state.at)),
-                              style: TextStyle(
-                                color: theme.colorScheme.onPrimary,
-                              ),
+                          ),
+                          Text(
+                            state.target == RamadanCountdown.iftar
+                                ? l10n.ramadanMaghrib(time.format(state.at))
+                                : l10n.ramadanImsak(time.format(state.at)),
+                            style: const TextStyle(
+                              color: Color(0xDBFFFFFF),
+                              fontSize: 12.5,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
                   if (edition != null && state != null) ...[
                     const SizedBox(height: AppSpacing.md),
                     _Khatma(day: state.day, edition: edition),
                     const SizedBox(height: AppSpacing.md),
                     _LastTen(day: state.day, edition: edition),
                   ],
-                  const SizedBox(height: AppSpacing.lg),
-                  Text(
-                    l10n.ramadanImsakiya,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
+                  MadarSectionTitle(l10n.ramadanImsakiya),
                   Text(l10n.ramadanImsakNote, style: theme.textTheme.bodySmall),
                   const SizedBox(height: AppSpacing.sm),
-                  Card(
+                  MadarCard(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Table(
                       key: const ValueKey('ramadan-imsakiya'),
                       columnWidths: const {0: FlexColumnWidth(1.4)},
@@ -279,9 +279,7 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
                         for (final day in days)
                           TableRow(
                             decoration: BoxDecoration(
-                              color: state?.day == day.day
-                                  ? theme.colorScheme.primaryContainer
-                                  : null,
+                              color: state?.day == day.day ? highlight : null,
                             ),
                             children: [
                               _cell(
@@ -337,15 +335,31 @@ class _Khatma extends StatelessWidget {
     final number = decimalFormat(language).format;
     final juz = day.clamp(1, edition.juzStarts.length);
     final start = edition.verses[edition.juzStarts[juz - 1]].ref;
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.menu_book_outlined),
-        title: Text(l10n.ramadanKhatma),
-        subtitle: Text(l10n.ramadanKhatmaToday(number(juz))),
-        trailing: TextButton(
-          onPressed: () => context.go(AppRoutes.verse(start.surah, start.ayah)),
-          child: Text(l10n.ramadanOpenJuz),
-        ),
+    final theme = Theme.of(context);
+    void open() => context.go(AppRoutes.verse(start.surah, start.ayah));
+    return MadarCard(
+      onTap: open,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.ramadanKhatma,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(onPressed: open, child: Text(l10n.ramadanOpenJuz)),
+            ],
+          ),
+          _GoldPill(l10n.ramadanKhatmaToday(number(juz))),
+          const SizedBox(height: AppSpacing.md),
+          MadarBar(value: juz / edition.juzStarts.length),
+        ],
       ),
     );
   }
@@ -365,33 +379,54 @@ class _LastTen extends StatelessWidget {
     final inLastTen = day >= 20;
     // Al-Qadr 97:3, from the verified bundled edition.
     final verse = edition.surahs[96].verses[2];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.ramadanLastTen,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            Text(
-              inLastTen
-                  ? l10n.ramadanLastTenNow
-                  : l10n.ramadanLastTenIn(number(20 - day)),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              verse,
-              textDirection: TextDirection.rtl,
-              style: const TextStyle(
-                fontFamily: AppTheme.quranFontFamily,
-                fontSize: 22,
-                height: 1.8,
+    final theme = Theme.of(context);
+    return MadarCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const MadarRowIcon(
+                Icons.nightlight_round,
+                category: MadarCategory.now,
               ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.ramadanLastTen,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      inLastTen
+                          ? l10n.ramadanLastTenNow
+                          : l10n.ramadanLastTenIn(number(20 - day)),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            verse,
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(
+              fontFamily: AppTheme.quranFontFamily,
+              fontSize: 22,
+              height: 1.8,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
