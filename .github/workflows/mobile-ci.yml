@@ -295,12 +295,12 @@ jobs:
           MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
         run: |
           if [[ -z "$MADAR_QURAN_API_URL" && -z "$MADAR_SUPABASE_ANON_KEY" ]]; then
-            flutter build apk --debug
+            flutter build apk --debug --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true
             exit
           fi
           config="$RUNNER_TEMP/madar-public-config.json"
           python3 tool/write_quran_config.py "$config"
-          MADAR_CHANNEL=preview flutter build apk --debug --dart-define-from-file="$config"
+          MADAR_CHANNEL=preview flutter build apk --debug --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true --dart-define-from-file="$config"
 
       - name: Record APK checksum
         run: sha256sum build/app/outputs/flutter-apk/app-debug.apk
