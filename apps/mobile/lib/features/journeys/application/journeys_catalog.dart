@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/content/app_settings.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../../../core/storage/storage_providers.dart';
@@ -91,12 +92,20 @@ final tafsirJourneyEntry = JourneyEntry(
 
 /// Journeys that are available in this build, in the order they are shown.
 /// Only journeys whose own screen is switched on are listed, so nothing
-/// unpublished (such as the Ramadan V2 draft) appears here.
+/// unpublished (such as the Ramadan V2 draft) appears here. The owner's
+/// switch in the dashboard («الرحلات الإيمانية» in app settings) hides them
+/// all: Home, the journeys pages and the reminder then list nothing.
 final journeyCatalogProvider = Provider<List<JourneyEntry>>(
   (ref) => [
-    if (journeyPreviewEnabled || journeyReleaseEnabled) tafsirJourneyEntry,
+    if (journeysShown(ref) && (journeyPreviewEnabled || journeyReleaseEnabled))
+      tafsirJourneyEntry,
   ],
 );
+
+/// Whether the owner's dashboard switch lets the journeys show. On until the
+/// published library says `false`, so an old or missing feed hides nothing.
+bool journeysShown(Ref ref) =>
+    ref.watch(appSettingsProvider).shows(AppFeature.journeys);
 
 /// What the journey list and pages show for one journey.
 class JourneySummary {
