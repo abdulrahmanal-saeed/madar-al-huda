@@ -6,59 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/startup_splash.dart';
 import '../theme/app_tokens.dart';
 
-/// The photographs bundled for the redesign.
+/// The photographs bundled for the redesign: only the location and the
+/// Kaaba are pictures; every other screen uses the design's own shapes.
 abstract final class MadarImages {
   static const kaaba = 'assets/images/kaaba.webp';
   static const locationMap = 'assets/images/location_map.webp';
   static const locationPin = 'assets/images/location_pin.webp';
-  static const todayBanner = 'assets/images/today_banner.webp';
-  static const crescent = 'assets/images/crescent.webp';
-  static const academyCover = 'assets/images/academy_cover.webp';
-  static const articleFeatured = 'assets/images/article_featured.webp';
-  static const articleDhikr = 'assets/images/article_dhikr.webp';
-  static const articleBirr = 'assets/images/article_birr.webp';
-  static const articleIlm = 'assets/images/article_ilm.webp';
-  static const journeySabr = 'assets/images/journey_sabr.webp';
-  static const journeyShukr = 'assets/images/journey_shukr.webp';
-  static const journeyTawba = 'assets/images/journey_tawba.webp';
-  static const journeyTalibIlm = 'assets/images/journey_talib_ilm.webp';
-  static const journeyEmpty = 'assets/images/journey_empty.webp';
-  static const namePageBackground = 'assets/images/name_page_bg.webp';
-  static const libraryCompanions = 'assets/images/library_companions.webp';
-  static const libraryProphetStories =
-      'assets/images/library_prophet_stories.webp';
-  static const libraryLessons = 'assets/images/library_lessons.webp';
-
-  static const nameMedallions = [
-    'assets/images/name_medallion_1.webp',
-    'assets/images/name_medallion_2.webp',
-    'assets/images/name_medallion_3.webp',
-    'assets/images/name_medallion_4.webp',
-    'assets/images/name_medallion_5.webp',
-  ];
-
-  /// The article pictures, picked by a stable key so an article keeps its
-  /// picture from one visit to the next.
-  static const _articles = [articleDhikr, articleBirr, articleIlm];
-
-  static String article(String key) => _articles[_stable(key) % 3];
-
-  /// The journey pictures, picked by the journey's id and title.
-  static String journey(String key) {
-    final text = key.toLowerCase();
-    if (text.contains('sabr') || key.contains('صبر')) return journeySabr;
-    if (text.contains('shukr') || key.contains('شكر')) return journeyShukr;
-    if (text.contains('tawb') || key.contains('توب')) return journeyTawba;
-    if (text.contains('ilm') || key.contains('علم')) return journeyTalibIlm;
-    const all = [journeySabr, journeyShukr, journeyTawba, journeyTalibIlm];
-    return all[_stable(key) % all.length];
-  }
-
-  static String nameMedallion(int index) =>
-      nameMedallions[index.abs() % nameMedallions.length];
-
-  static int _stable(String key) =>
-      key.codeUnits.fold(0, (sum, unit) => (sum * 31 + unit) & 0x3FFFFFFF);
 }
 
 /// A bundled photograph, cropped to fill its box with rounded corners.
@@ -336,76 +289,4 @@ class _PulsePainter extends CustomPainter {
   @override
   bool shouldRepaint(_PulsePainter oldDelegate) =>
       oldDelegate.progress != progress || oldDelegate.color != color;
-}
-
-/// The crescent from the Today design: it rises in, floats up and down a few
-/// times with a soft orange glow, then rests. Finite, so screens settle.
-class CrescentBob extends StatefulWidget {
-  const CrescentBob({super.key, this.size = 34});
-
-  final double size;
-
-  @override
-  State<CrescentBob> createState() => _CrescentBobState();
-}
-
-class _CrescentBobState extends State<CrescentBob>
-    with SingleTickerProviderStateMixin {
-  static const _cycles = 3;
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1600 * _cycles),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    // Behind the startup splash nothing is seen yet, so wait for it to go.
-    final hidden = StartupSplash.isVisibleOf(context);
-    if (still) {
-      _controller.value = 1;
-    } else if (!hidden && _controller.value == 0 && !_controller.isAnimating) {
-      unawaited(_controller.forward());
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = _controller.value;
-        final cycle = (t * _cycles) % 1;
-        final appear = Curves.easeOut.transform(
-          (t * _cycles * 2).clamp(0, 1).toDouble(),
-        );
-        final bob = t >= 1 ? 0.0 : math.sin(cycle * math.pi) * 12;
-        return Opacity(
-          opacity: appear,
-          child: Transform.translate(offset: Offset(0, -bob), child: child),
-        );
-      },
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: Color(0x99E8613C), blurRadius: 16)],
-        ),
-        child: Image.asset(
-          MadarImages.crescent,
-          width: widget.size,
-          height: widget.size,
-          excludeFromSemantics: true,
-          gaplessPlayback: true,
-        ),
-      ),
-    );
-  }
 }

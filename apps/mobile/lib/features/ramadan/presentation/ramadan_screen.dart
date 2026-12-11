@@ -61,41 +61,72 @@ class RamadanHomeCard extends ConsumerWidget {
     final number = decimalFormat(language).format;
     final time = DateFormat.jm(language);
     final left = state.at.difference(now);
-    final scheme = theme.colorScheme;
-    return Card(
+    final dark = theme.brightness == Brightness.dark;
+    // The design's night-blue Ramadan card with its gold label.
+    const ink = Colors.white;
+    return Material(
       key: const ValueKey('ramadan-home-card'),
-      color: scheme.secondaryContainer,
+      color: const Color(0xFF16204A),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(AppRoutes.ramadan),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Icon(Icons.nightlight_round, color: scheme.secondary, size: 32),
-              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
                   children: [
-                    Text(
-                      l10n.ramadanDay(number(state.day)),
-                      style: theme.textTheme.labelLarge,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: dark
+                            ? const Color(0xFF3A2E14)
+                            : const Color(0xFFF6EBD3),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        child: Text(
+                          l10n.ramadanDay(number(state.day)),
+                          style: TextStyle(
+                            color: dark
+                                ? const Color(0xFFE8CB8A)
+                                : const Color(0xFF6E5420),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ),
                     Text(
                       state.target == RamadanCountdown.iftar
                           ? l10n.ramadanUntilIftar
                           : l10n.ramadanUntilImsak,
-                      style: theme.textTheme.bodyMedium,
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
                       '${number(left.inHours)}:${number(left.inMinutes % 60).padLeft(2, number(0))}'
                       '${context.labelSeparator}${time.format(state.at)}',
-                      style: theme.textTheme.titleLarge,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right),
+              const Icon(Icons.nightlight_round, color: Color(0xFFE8CB8A)),
             ],
           ),
         ),

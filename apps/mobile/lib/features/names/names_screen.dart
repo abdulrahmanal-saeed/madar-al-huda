@@ -8,8 +8,8 @@ import '../../core/localization/search_text.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/madar_loader.dart';
-import '../../core/widgets/madar_media.dart';
 import '../../core/widgets/madar_panel.dart';
+import '../../core/widgets/orbit_motif.dart';
 import '../../core/widgets/responsive_content.dart';
 
 /// A text written on the dashboard in Arabic and, optionally, English.
@@ -262,67 +262,49 @@ class _NameCard extends StatelessWidget {
         MaterialPageRoute(builder: (_) => NameDetailScreen(name: name)),
       ),
       padding: const EdgeInsets.all(AppSpacing.md),
-      child: Stack(
+      child: Column(
         children: [
-          Positioned.fill(
-            child: Center(
-              child: Opacity(
-                opacity: theme.brightness == Brightness.dark ? .22 : .14,
-                child: Image.asset(
-                  MadarImages.nameMedallion(name.number),
-                  width: 118,
-                  height: 118,
-                  excludeFromSemantics: true,
-                  gaplessPlayback: true,
-                ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              _digits(name.number, language),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
-          Column(
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  _digits(name.number, language),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+          const Spacer(),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              name.display,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontFamily: AppTheme.quranFontFamily,
+                fontSize: 39,
+                height: 1.42,
+                color: scheme.onSurface,
               ),
-              const Spacer(),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  name.display,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: AppTheme.quranFontFamily,
-                    fontSize: 39,
-                    height: 1.42,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              if (name.transliteration.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  name.transliteration,
-                  textDirection: TextDirection.ltr,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ],
-              const Spacer(),
-              Text(
-                name.meaning(language),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+            ),
+          ),
+          if (name.transliteration.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              name.transliteration,
+              textDirection: TextDirection.ltr,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium,
+            ),
+          ],
+          const Spacer(),
+          Text(
+            name.meaning(language),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
           ),
         ],
       ),
@@ -381,16 +363,19 @@ class NameDetailScreen extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: AppRadii.xlAll,
-                  child: ColoredBox(
-                    color: const Color(0xFF1E1747),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          scheme.primaryContainer,
+                          scheme.surfaceContainerHigh,
+                        ],
+                      ),
+                    ),
                     child: Stack(
                       children: [
-                        const Positioned.fill(
-                          child: Image(
-                            image: AssetImage(MadarImages.namePageBackground),
-                            fit: BoxFit.cover,
-                            excludeFromSemantics: true,
-                          ),
+                        Positioned.fill(
+                          child: OrbitMotif(color: scheme.secondary),
                         ),
                         Container(
                           width: double.infinity,
@@ -402,20 +387,18 @@ class NameDetailScreen extends StatelessWidget {
                             children: [
                               Text(
                                 _digits(name.number, language),
-                                style: const TextStyle(
-                                  color: Color(0xFFF2C27B),
-                                ),
+                                style: TextStyle(color: scheme.primary),
                               ),
                               Text(
                                 name.display,
                                 key: const Key('name-detail-title'),
                                 textAlign: TextAlign.center,
                                 textDirection: TextDirection.rtl,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: AppTheme.quranFontFamily,
                                   fontSize: 52,
                                   height: 1.5,
-                                  color: Colors.white,
+                                  color: scheme.onPrimaryContainer,
                                 ),
                               ),
                               if (name.transliteration.isNotEmpty) ...[
@@ -423,8 +406,8 @@ class NameDetailScreen extends StatelessWidget {
                                 Text(
                                   name.transliteration,
                                   textDirection: TextDirection.ltr,
-                                  style: const TextStyle(
-                                    color: Color(0xFFE4DEF8),
+                                  style: TextStyle(
+                                    color: scheme.onPrimaryContainer,
                                     letterSpacing: 1,
                                   ),
                                 ),

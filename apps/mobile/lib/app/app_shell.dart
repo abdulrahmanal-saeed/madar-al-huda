@@ -133,29 +133,23 @@ class AppNavigationFrame extends StatelessWidget {
         children: [
           const OfflineBanner(),
           const AudioMiniPlayer(),
-          SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-            child: DecoratedBox(
-              key: AppShell.navigationBarKey,
-              decoration: BoxDecoration(
-                color: scheme.inverseSurface,
-                borderRadius: BorderRadius.circular(36),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: .27),
-                    blurRadius: 23,
-                    offset: const Offset(0, 9),
-                  ),
-                ],
-              ),
+          // The design's bar: a flat strip under a hairline, every tab with
+          // its label, and a soft pill behind the current tab's icon.
+          DecoratedBox(
+            key: AppShell.navigationBarKey,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              border: Border(top: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: SafeArea(
+              top: false,
+              minimum: const EdgeInsets.only(bottom: 10),
               child: Padding(
-                padding: const EdgeInsets.all(7),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                 child: Row(
                   children: [
                     for (final (position, destination) in _destinations.indexed)
                       Expanded(
-                        flex: position == index ? 2 : 1,
                         child: _DockTab(
                           label: destination.label(context),
                           icon: position == index
@@ -193,7 +187,7 @@ class _DockTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = current ? scheme.onPrimary : scheme.onInverseSurface;
+    final color = current ? scheme.primary : scheme.onSurfaceVariant;
     return Semantics(
       label: label,
       selected: current,
@@ -202,36 +196,37 @@ class _DockTab extends StatelessWidget {
       excludeSemantics: true,
       child: Tooltip(
         message: label,
-        child: Material(
-          color: current ? scheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(32),
-          child: InkWell(
-            onTap: select,
-            borderRadius: BorderRadius.circular(32),
-            child: SizedBox(
-              height: 44,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    children: [
-                      Icon(icon, size: 21, color: color),
-                      if (current) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          label,
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: color,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+        child: InkWell(
+          onTap: select,
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                width: 58,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: current
+                      ? scheme.primaryContainer
+                      : scheme.primaryContainer.withValues(alpha: 0),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Icon(icon, size: 22, color: color),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  fontSize: 12,
+                  color: color,
+                  fontWeight: current ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),

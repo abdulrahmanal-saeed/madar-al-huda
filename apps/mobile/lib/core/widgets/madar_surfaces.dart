@@ -6,7 +6,6 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../theme/brand_palette.dart';
 import 'madar_loader.dart';
@@ -32,6 +31,70 @@ extension MadarToneColors on MadarTone {
       : scheme.onPrimaryContainer;
 }
 
+/// The design's section tints: Quran indigo, remembrance amber, academy
+/// violet, library blue and the coral of "now".
+enum MadarCategory { quran, adhkar, academy, library, now }
+
+extension MadarCategoryColors on MadarCategory {
+  /// The soft tile background and the ink on it, for light or night.
+  ({Color background, Color foreground}) colors(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final (light, night) = switch (this) {
+      MadarCategory.quran => (
+        (0xFFECE9F8, 0xFF2B1F6B),
+        (0xFF2C2554, 0xFFBBA9FF),
+      ),
+      MadarCategory.adhkar => (
+        (0xFFFAEED7, 0xFF8F5405),
+        (0xFF3A2A10, 0xFFF1BE6A),
+      ),
+      MadarCategory.academy => (
+        (0xFFEEE9FC, 0xFF5537BD),
+        (0xFF2A2350, 0xFFC3B2FF),
+      ),
+      MadarCategory.library => (
+        (0xFFE2EDF5, 0xFF1C5C86),
+        (0xFF15293A, 0xFF8EC3EA),
+      ),
+      MadarCategory.now => ((0xFFFBE8E2, 0xFFC43F23), (0xFF3A1E18, 0xFFFF8A6A)),
+    };
+    final (background, foreground) = dark ? night : light;
+    return (background: Color(background), foreground: Color(foreground));
+  }
+}
+
+/// A small rounded label, such as «صحيح» or «رحلتك».
+class MadarPill extends StatelessWidget {
+  const MadarPill(this.label, {super.key, this.background, this.foreground});
+
+  final String label;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background ?? scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            color: foreground ?? scheme.primary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Colours of the night hero card.
 ({Color start, Color end, Color ink, Color glow}) madarHeroColors(
   BuildContext context,
@@ -53,8 +116,8 @@ class MadarHero extends StatelessWidget {
     required this.child,
     super.key,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
-    this.radius = 28,
+    this.padding = const EdgeInsets.all(18),
+    this.radius = 24,
   });
 
   final Widget child;
@@ -148,7 +211,7 @@ class MadarBar extends StatelessWidget {
     super.key,
     this.color,
     this.background,
-    this.height = 5,
+    this.height = 6,
   });
 
   final double value;
@@ -165,7 +228,7 @@ class MadarBar extends StatelessWidget {
         value: value.clamp(0.0, 1.0),
         minHeight: height,
         color: color ?? scheme.primary,
-        backgroundColor: background ?? scheme.surfaceContainerHighest,
+        backgroundColor: background ?? scheme.surfaceContainer,
       ),
     );
   }
@@ -190,8 +253,9 @@ class MadarSectionTitle extends StatelessWidget {
               header: true,
               child: Text(
                 text,
-                style: theme.textTheme.titleMedium?.merge(
-                  AppTheme.headingStyle(FontWeight.w700),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -209,9 +273,9 @@ class MadarCard extends StatelessWidget {
     required this.child,
     super.key,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.color,
-    this.radius = 22,
+    this.radius = 18,
     this.borderColor,
   });
 
@@ -227,12 +291,10 @@ class MadarCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final shape = BorderRadius.circular(radius);
     return Material(
-      color: color ?? scheme.surfaceContainerLowest,
+      color: color ?? scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: shape,
-        side: BorderSide(
-          color: borderColor ?? scheme.outlineVariant.withValues(alpha: .16),
-        ),
+        side: BorderSide(color: borderColor ?? scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -323,8 +385,7 @@ class MadarToolTile extends StatelessWidget {
     required this.onTap,
     super.key,
     this.tone = MadarTone.calm,
-    this.image,
-    this.artwork = false,
+    this.category,
   });
 
   final IconData icon;
@@ -332,29 +393,13 @@ class MadarToolTile extends StatelessWidget {
   final VoidCallback onTap;
   final MadarTone tone;
 
-  /// A bundled picture shown in place of the icon badge.
-  final String? image;
-
-  /// Draws the icon on a raised gradient tile, matching the pictures.
-  final bool artwork;
+  /// The design's section tint; without it the tile takes [tone].
+  final MadarCategory? category;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final Widget art;
-    if (image != null) {
-      art = Image.asset(
-        image!,
-        width: 60,
-        height: 60,
-        excludeFromSemantics: true,
-        gaplessPlayback: true,
-      );
-    } else if (artwork) {
-      art = MadarArtTile(icon: icon, tone: tone);
-    } else {
-      art = MadarBadge(icon: icon, tone: tone, size: 54);
-    }
+    final tint = category?.colors(theme.brightness);
     return Semantics(
       button: true,
       child: InkWell(
@@ -364,7 +409,13 @@ class MadarToolTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           child: Column(
             children: [
-              art,
+              MadarBadge(
+                icon: icon,
+                tone: tone,
+                size: 56,
+                background: tint?.background,
+                foreground: tint?.foreground,
+              ),
               const SizedBox(height: AppSpacing.xs),
               Flexible(
                 child: Text(
@@ -373,59 +424,14 @@ class MadarToolTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A raised, rounded tile with a soft gradient and a white icon, drawn in
-/// the style of the quick access pictures.
-class MadarArtTile extends StatelessWidget {
-  const MadarArtTile({
-    required this.icon,
-    super.key,
-    this.tone = MadarTone.calm,
-    this.size = 54,
-  });
-
-  final IconData icon;
-  final MadarTone tone;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final warm = tone == MadarTone.warm;
-    final colors = warm
-        ? const [Color(0xFFFF9A78), Color(0xFFE0542F)]
-        : const [Color(0xFFA996FF), Color(0xFF5B3FD0)];
-    return Padding(
-      padding: EdgeInsets.all(size * .06),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(size * .3),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: colors,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colors.last.withValues(alpha: .35),
-              blurRadius: 10,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: SizedBox.square(
-          dimension: size * .88,
-          child: Icon(icon, color: Colors.white, size: size * .42),
         ),
       ),
     );

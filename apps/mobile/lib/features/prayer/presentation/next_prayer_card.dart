@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../domain/prayer_schedule.dart';
@@ -244,9 +243,12 @@ class _PrayerLine extends StatelessWidget {
   }
 }
 
-/// The night card of the next prayer: where, which prayer, a live countdown
-/// and a ring over the wait; optionally the day's five prayers below it.
-/// Between an adhan and its iqama it counts down to the iqama instead.
+/// The night card of the next prayer, as on the Today board: which prayer
+/// and when, a coral pill with the live countdown, then the day's prayers
+/// with the next one lit, and an optional [footer] (the remembrance due
+/// now). With [showDay] off it is the prayer screen's compact card: the
+/// countdown large and a ring over the wait. Between an adhan and its iqama
+/// it counts down to the iqama instead.
 class PrayerHeroCard extends StatelessWidget {
   const PrayerHeroCard({
     required this.schedule,
@@ -257,6 +259,7 @@ class PrayerHeroCard extends StatelessWidget {
     this.previous,
     this.onTap,
     this.showDay = true,
+    this.footer,
   });
 
   final PrayerSchedule schedule;
@@ -270,6 +273,9 @@ class PrayerHeroCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool showDay;
 
+  /// Shown at the foot of the card, such as the remembrance due now.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -277,115 +283,209 @@ class PrayerHeroCard extends StatelessWidget {
     final colors = madarHeroColors(context);
     final locale = Localizations.localeOf(context);
     final clock = DateFormat.jm(locale.toLanguageTag());
+    final soft = colors.ink.withValues(alpha: .86);
     return MadarHero(
       key: const Key('prayer-hero'),
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       child: _Ticking(
         start: now,
         builder: (context, now) {
           final next = schedule.next;
           final iqama = this.iqama;
           final target = iqama?.iqama ?? next.time;
-          final passed = schedule.today.where((e) => !e.time.isAfter(now));
-          final from =
-              iqama?.event.time ??
-              previous ??
-              (passed.isEmpty
-                  ? target.subtract(const Duration(hours: 6))
-                  : passed.last.time);
-          final total = target.difference(from).inSeconds;
           final left = target.difference(now);
-          final progress = total <= 0
-              ? 0.0
-              : (1 - left.inSeconds / total).clamp(0.0, 1.0);
+          final name = iqama == null
+              ? prayerName(next.slot, l10n)
+              : l10n.iqamaOf(prayerName(iqama.event.slot, l10n));
+          final kicker = Text(
+            [?location, l10n.nextPrayer].join(context.labelSeparator),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: soft),
+          );
+          if (!showDay) {
+            final passed = schedule.today.where((e) => !e.time.isAfter(now));
+            final from =
+                iqama?.event.time ??
+                previous ??
+                (passed.isEmpty
+                    ? target.subtract(const Duration(hours: 6))
+                    : passed.last.time);
+            final total = target.difference(from).inSeconds;
+            final progress = total <= 0
+                ? 0.0
+                : (1 - left.inSeconds / total).clamp(0.0, 1.0);
+            return Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      kicker,
+                      Text(
+                        name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        clockDuration(left, locale.languageCode),
+                        key: const Key('next-prayer-countdown'),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color: colors.ink,
+                          fontSize: 34,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _WaitRing(progress: progress.toDouble()),
+              ],
+            );
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
-                children: [
-                  Icon(Icons.place_outlined, size: 16, color: colors.glow),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: Text(
-                      [?location, l10n.nextPrayer].join(context.labelSeparator),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.glow,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        kicker,
                         Text(
-                          iqama == null
-                              ? prayerName(next.slot, l10n)
-                              : l10n.iqamaOf(
-                                  prayerName(iqama.event.slot, l10n),
-                                ),
-                          style: theme.textTheme.headlineLarge
-                              ?.merge(AppTheme.headingStyle(FontWeight.w800))
-                              .copyWith(color: colors.ink),
-                        ),
-                        Text(
-                          l10n.prayerIn(
-                            clockDuration(left, locale.languageCode),
-                          ),
-                          key: const Key('next-prayer-countdown'),
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          '$name ${clock.format(target)}',
+                          style: TextStyle(
                             color: colors.ink,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                            fontSize: 30,
+                            height: 1.3,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  SizedBox.square(
-                    dimension: 60,
-                    child: CircularProgressIndicator(
-                      value: progress.toDouble(),
-                      strokeWidth: 6,
-                      strokeCap: StrokeCap.round,
-                      color: theme.colorScheme.primary,
-                      backgroundColor: colors.ink.withValues(alpha: .16),
+                  const SizedBox(width: AppSpacing.sm),
+                  _CountdownPill(
+                    text: l10n.prayerIn(
+                      clockDuration(left, locale.languageCode),
                     ),
                   ),
                 ],
               ),
-              if (showDay) ...[
-                const SizedBox(height: AppSpacing.md),
-                Divider(height: 1, color: colors.ink.withValues(alpha: .16)),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  children: [
-                    // Sunrise too: it ends the time of Fajr.
-                    for (final event in schedule.today)
-                      Expanded(
-                        child: _DayDot(
-                          key: ValueKey('hero-prayer-${event.slot.name}'),
-                          name: prayerName(event.slot, l10n),
-                          time: clock.format(event.time),
-                          next: iqama == null && event == next,
-                          passed: !event.time.isAfter(now),
-                        ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                spacing: 4,
+                children: [
+                  // Sunrise too: it ends the time of Fajr.
+                  for (final event in schedule.today)
+                    Expanded(
+                      child: _DayDot(
+                        key: ValueKey('hero-prayer-${event.slot.name}'),
+                        name: prayerName(event.slot, l10n),
+                        time: clock.format(event.time),
+                        next: iqama == null && event == next,
+                        passed: !event.time.isAfter(now),
                       ),
-                  ],
-                ),
-              ],
+                    ),
+                ],
+              ),
+              ?footer,
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// The coral pill with a live dot that carries the countdown.
+class _CountdownPill extends StatelessWidget {
+  const _CountdownPill({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // The night palette's coral is too light under white text.
+    final now = theme.brightness == Brightness.dark
+        ? const Color(0xFFC43F23)
+        : theme.colorScheme.secondary;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: now,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(dimension: 6),
+            ),
+            Text(
+              text,
+              key: const Key('next-prayer-countdown'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A thin white ring over the wait with its percentage inside.
+class _WaitRing extends StatelessWidget {
+  const _WaitRing({required this.progress});
+
+  final double progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = madarHeroColors(context);
+    final language = Localizations.localeOf(context).languageCode;
+    return SizedBox.square(
+      dimension: 64,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 3,
+              strokeCap: StrokeCap.round,
+              color: colors.ink,
+              backgroundColor: colors.ink.withValues(alpha: .3),
+            ),
+          ),
+          Text(
+            localizedDigits('${(progress * 100).round()}%', language),
+            style: TextStyle(
+              color: colors.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -407,63 +507,42 @@ class _DayDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = madarHeroColors(context);
-    final accent = theme.colorScheme.primary;
-    final faded = colors.ink.withValues(alpha: passed ? .55 : .85);
+    final faded = colors.ink.withValues(alpha: passed && !next ? .6 : .85);
     return Semantics(
       selected: next,
-      child: Column(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: next
-                  ? accent
-                  : passed
-                  ? colors.ink.withValues(alpha: .4)
-                  : Colors.transparent,
-              border: next || passed
-                  ? null
-                  : Border.all(
-                      color: colors.ink.withValues(alpha: .4),
-                      width: 2,
-                    ),
-              boxShadow: next
-                  ? [
-                      BoxShadow(
-                        color: accent.withValues(alpha: .35),
-                        spreadRadius: 4,
-                      ),
-                    ]
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              name,
-              maxLines: 1,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: next ? colors.glow : faded,
-                fontWeight: next ? FontWeight.w700 : FontWeight.w500,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        decoration: BoxDecoration(
+          color: next ? colors.ink.withValues(alpha: .16) : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                name,
+                maxLines: 1,
+                style: TextStyle(color: faded, fontSize: 12),
               ),
             ),
-          ),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              time,
-              maxLines: 1,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: next ? colors.ink : faded,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                time,
+                maxLines: 1,
+                style: TextStyle(
+                  color: colors.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

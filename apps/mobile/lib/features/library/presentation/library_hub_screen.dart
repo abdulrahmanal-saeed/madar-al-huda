@@ -13,7 +13,6 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
-import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -134,14 +133,13 @@ Widget? _tile(
 ) {
   final l10n = context.l10n;
   final language = Localizations.localeOf(context).languageCode;
-  Widget section(AppSection section, int tone, String image) => _LibraryTile(
+  Widget section(AppSection section, int tone) => _LibraryTile(
     key: ValueKey('section-card-$section'),
     route: section.path,
     icon: section.icon,
     title: section.title(l10n),
     subtitle: section.subtitle(l10n),
     tone: tone,
-    image: image,
   );
   return switch (entry) {
     LinksEntry(:final id, :final title, :final subtitle) => _LibraryTile(
@@ -151,7 +149,6 @@ Widget? _tile(
       title: title.inLanguage(language),
       subtitle: subtitle?.inLanguage(language) ?? '',
       tone: 1,
-      image: MadarImages.libraryLessons,
     ),
     BuiltinEntry(id: 'duas') => _LibraryTile(
       route: AppRoutes.quranDuas,
@@ -159,7 +156,6 @@ Widget? _tile(
       title: l10n.duaTitle,
       subtitle: l10n.sectionAdhkarTitle,
       tone: 0,
-      image: MadarImages.articleDhikr,
     ),
     // Shown once the dashboard publishes the names.
     BuiltinEntry(id: 'names') when divineNamesFrom(feed).isNotEmpty =>
@@ -170,24 +166,15 @@ Widget? _tile(
         title: l10n.namesTitle,
         subtitle: l10n.namesSubtitle,
         tone: 2,
-        image: MadarImages.namePageBackground,
       ),
-    BuiltinEntry(id: 'hadith') => section(
-      AppSection.hadith,
-      1,
-      MadarImages.libraryCompanions,
-    ),
+    BuiltinEntry(id: 'hadith') => section(AppSection.hadith, 1),
     BuiltinEntry(id: 'fiqh')
         when LibraryHubScreen._published(AppSection.fiqh, feed) =>
-      section(AppSection.fiqh, 2, MadarImages.articleIlm),
+      section(AppSection.fiqh, 2),
     BuiltinEntry(id: 'articles')
         when LibraryHubScreen._published(AppSection.articles, feed) =>
-      section(AppSection.articles, 0, MadarImages.articleFeatured),
-    BuiltinEntry(id: 'stories') => section(
-      AppSection.stories,
-      1,
-      MadarImages.libraryProphetStories,
-    ),
+      section(AppSection.articles, 0),
+    BuiltinEntry(id: 'stories') => section(AppSection.stories, 1),
     _ => null,
   };
 }
@@ -334,7 +321,6 @@ class _LibraryTile extends StatelessWidget {
     required this.subtitle,
     this.tone = 0,
     this.push = false,
-    this.image,
     super.key,
   });
 
@@ -345,9 +331,6 @@ class _LibraryTile extends StatelessWidget {
   final int tone;
   final bool push;
 
-  /// A photograph shown in place of the icon badge.
-  final String? image;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -357,14 +340,11 @@ class _LibraryTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (image case final image?)
-            MadarPhoto(image, width: double.infinity, height: 44, radius: 12)
-          else
-            MadarBadge(
-              icon: icon,
-              size: 42,
-              tone: tone.isEven ? MadarTone.warm : MadarTone.calm,
-            ),
+          MadarBadge(
+            icon: icon,
+            size: 42,
+            tone: tone.isEven ? MadarTone.warm : MadarTone.calm,
+          ),
           const Spacer(),
           Text(
             title,

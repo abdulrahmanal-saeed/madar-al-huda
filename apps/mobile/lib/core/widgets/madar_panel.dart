@@ -5,7 +5,7 @@ class MadarPanel extends StatelessWidget {
   const MadarPanel({
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.radius = const BorderRadius.all(Radius.circular(20)),
+    this.radius = const BorderRadius.all(Radius.circular(18)),
     this.color,
     this.gradient,
     this.onTap,
@@ -21,121 +21,38 @@ class MadarPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final border = BorderSide(
-      color: Colors.white.withValues(alpha: dark ? .07 : .78),
-    );
-    final shadow = dark ? scheme.shadow : scheme.secondary;
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    final scheme = Theme.of(context).colorScheme;
+    // The design's card: flat white (or the night surface) under a hairline,
+    // without shadows.
+    return Material(
+      type: MaterialType.transparency,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: shadow.withValues(alpha: dark ? .36 : .18),
-            blurRadius: 16,
-            spreadRadius: -5,
-            offset: const Offset(0, 10),
-          ),
-          BoxShadow(
-            color: shadow.withValues(alpha: dark ? .18 : .09),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: Material(
-        type: MaterialType.transparency,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: radius, side: border),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            color: color,
-            gradient:
-                gradient ??
-                (color == null
-                    ? LinearGradient(
-                        begin: AlignmentDirectional.topStart,
-                        end: AlignmentDirectional.bottomEnd,
-                        colors: [
-                          scheme.surfaceContainerLow,
-                          scheme.surfaceContainer,
-                        ],
-                      )
-                    : null),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(padding: padding, child: child),
-          ),
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          color: gradient == null ? color ?? scheme.surfaceContainerLow : null,
+          gradient: gradient,
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
         ),
       ),
     );
   }
 }
 
+/// The page background. The design keeps pages plain, so this only passes
+/// its child through; it stays so every screen keeps one place to change it.
 class MadarBackdrop extends StatelessWidget {
   const MadarBackdrop({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          child: CustomPaint(
-            painter: _BackdropPainter(
-              glow: scheme.secondary.withValues(alpha: dark ? .14 : .10),
-              stroke: scheme.onSurface.withValues(alpha: .085),
-              onLeft: Directionality.of(context) == TextDirection.rtl,
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
-class _BackdropPainter extends CustomPainter {
-  const _BackdropPainter({
-    required this.glow,
-    required this.stroke,
-    required this.onLeft,
-  });
-
-  final Color glow;
-  final Color stroke;
-  final bool onLeft;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final width = size.width.clamp(0.0, 600.0);
-    final center = Offset(onLeft ? width * .16 : size.width - width * .16, 30);
-    final radius = width * .51;
-    if (radius <= 0) return;
-    final fill = Paint()
-      ..shader = RadialGradient(colors: [glow, glow.withValues(alpha: 0)])
-          .createShader(Rect.fromCircle(center: center, radius: radius * 1.2));
-    canvas.drawCircle(center, radius * 1.2, fill);
-    final outline = Paint()
-      ..color = stroke
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    canvas.drawCircle(center, radius * .75, outline);
-    canvas.drawCircle(center, radius, outline);
-  }
-
-  @override
-  bool shouldRepaint(_BackdropPainter oldDelegate) =>
-      glow != oldDelegate.glow ||
-      stroke != oldDelegate.stroke ||
-      onLeft != oldDelegate.onLeft;
+  Widget build(BuildContext context) => child;
 }

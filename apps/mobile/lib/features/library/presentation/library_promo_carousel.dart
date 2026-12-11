@@ -13,7 +13,6 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/madar_media.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../articles/presentation/articles_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
@@ -314,8 +313,6 @@ class _Frame extends StatelessWidget {
     required this.icon,
     this.action,
     this.radius = 24,
-    this.photo,
-    this.art,
   });
 
   final String kicker;
@@ -326,115 +323,74 @@ class _Frame extends StatelessWidget {
   final String? action;
   final double radius;
 
-  /// A photograph behind the text, darkened so white text reads on it.
-  final String? photo;
-
-  /// A picture panel beside the text, at the card's far side.
-  final Widget? art;
-
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final photo = this.photo;
-    final body = Padding(
-      padding: const EdgeInsets.all(18),
-      child: DefaultTextStyle.merge(
-        style: TextStyle(color: foreground),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, size: 16, color: foreground),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    kicker,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelMedium?.copyWith(
-                      color: foreground.withValues(alpha: .85),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Expanded(child: child),
-            // Under the text, clear of the faint icon at the far corner.
-            if (action case final action?)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: foreground.withValues(alpha: .18),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    action,
-                    style: text.labelLarge?.copyWith(color: foreground),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: photo == null ? background : null,
-        color: photo == null ? null : const Color(0xFF1E1747),
+        gradient: background,
         borderRadius: BorderRadius.circular(radius),
       ),
       child: Stack(
         children: [
-          if (photo != null) ...[
-            Positioned.fill(child: MadarPhoto(photo, radius: radius)),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(radius),
-                  gradient: const LinearGradient(
-                    begin: AlignmentDirectional.centerEnd,
-                    end: AlignmentDirectional.centerStart,
-                    colors: [Color(0x40140F2E), Color(0xD9140F2E)],
+          // A large faint icon gives each kind its own silhouette.
+          PositionedDirectional(
+            end: -14,
+            bottom: -18,
+            child: Icon(
+              icon,
+              size: 120,
+              color: foreground.withValues(alpha: .1),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(18),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: foreground),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 16, color: foreground),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          kicker,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium?.copyWith(
+                            color: foreground.withValues(alpha: .85),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ),
-            ),
-          ] else
-            // A large faint icon gives each kind its own silhouette.
-            PositionedDirectional(
-              end: -14,
-              bottom: -18,
-              child: Icon(
-                icon,
-                size: 120,
-                color: foreground.withValues(alpha: .1),
-              ),
-            ),
-          if (art case final art?)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: body),
-                SizedBox(
-                  width: 110,
-                  child: ClipRRect(
-                    borderRadius: BorderRadiusDirectional.horizontal(
-                      end: Radius.circular(radius),
+                  const SizedBox(height: 8),
+                  Expanded(child: child),
+                  // Under the text, clear of the faint icon at the far corner.
+                  if (action case final action?)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: foreground.withValues(alpha: .18),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          action,
+                          style: text.labelLarge?.copyWith(color: foreground),
+                        ),
+                      ),
                     ),
-                    child: art,
-                  ),
-                ),
-              ],
-            )
-          else
-            body,
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -456,16 +412,7 @@ class _NameCard extends StatelessWidget {
     return _Frame(
       kicker: ar ? 'من أسماء الله الحسنى' : 'A Beautiful Name of Allah',
       icon: Icons.auto_awesome_outlined,
-      foreground: Colors.white,
-      // The Today design: a dark card with the evening banner beside the
-      // name and the crescent floating over it.
-      art: const Stack(
-        fit: StackFit.expand,
-        children: [
-          MadarPhoto(MadarImages.todayBanner, radius: 0),
-          PositionedDirectional(top: 12, end: 14, child: CrescentBob()),
-        ],
-      ),
+      foreground: scheme.onPrimary,
       background: LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,
@@ -482,18 +429,18 @@ class _NameCard extends StatelessWidget {
             name.vocalized.isNotEmpty ? name.vocalized : name.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: AppTheme.quranFontFamily,
               fontSize: 30,
               height: 1.3,
-              color: Colors.white,
+              color: scheme.onPrimary,
             ),
           ),
           Text(
             ar ? name.meaningAr : name.meaningEn,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xE6FFFFFF)),
+            style: TextStyle(color: scheme.onPrimary.withValues(alpha: .9)),
           ),
         ],
       ),
@@ -515,9 +462,8 @@ class _StoryCard extends StatelessWidget {
     return _Frame(
       kicker: ar ? 'قصص الأنبياء' : 'Stories of the prophets',
       icon: Icons.history_edu_outlined,
-      foreground: Colors.white,
+      foreground: scheme.onSecondaryContainer,
       radius: 32,
-      photo: MadarImages.libraryProphetStories,
       background: LinearGradient(
         colors: [
           scheme.secondaryContainer,
@@ -534,7 +480,7 @@ class _StoryCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
-              color: Colors.white,
+              color: scheme.onSecondaryContainer,
             ),
           ),
           Text(
@@ -627,9 +573,8 @@ class _ArticleCard extends StatelessWidget {
           ? 'مقالة، ${category.isEmpty ? 'المكتبة' : category}'
           : 'Article · ${category.isEmpty ? 'Library' : category}',
       icon: Icons.article_outlined,
-      foreground: Colors.white,
+      foreground: scheme.onTertiaryContainer,
       radius: 12,
-      photo: MadarImages.article('${article['id']}'),
       background: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -647,7 +592,7 @@ class _ArticleCard extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w800,
-          color: Colors.white,
+          color: scheme.onTertiaryContainer,
           height: 1.4,
         ),
       ),
@@ -677,7 +622,6 @@ class _SeriesCard extends StatelessWidget {
       icon: Icons.video_library_outlined,
       foreground: Colors.white,
       radius: 28,
-      photo: MadarImages.libraryLessons,
       background: const LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,

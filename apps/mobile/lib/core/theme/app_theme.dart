@@ -9,14 +9,19 @@ import 'remote_theme.dart';
 /// Builds the Madar Al-Huda light and dark themes.
 abstract final class AppTheme {
   /// Bundled UI font (Arabic + Latin). See pubspec.yaml for licensing.
-  static const String fontFamily = 'NotoSansArabic';
-  static const String headingFontFamily = 'NotoKufiArabic';
+  static const String fontFamily = 'IBMPlexSansArabic';
+
+  /// The design sets titles in the same face as the text, only heavier.
+  static const String headingFontFamily = 'IBMPlexSansArabic';
+
+  /// The Kufi face of the design's greetings and big display lines.
+  static const String displayFontFamily = 'ReemKufi';
   static const String quranFontFamily = 'AmiriQuran';
-  static const String readingFontFamily = 'NotoNaskhArabic';
+  static const String readingFontFamily = 'Amiri';
 
   static TextStyle headingStyle(FontWeight weight) => TextStyle(
     fontFamily: headingFontFamily,
-    fontFamilyFallback: const [fontFamily],
+    fontFamilyFallback: const ['NotoSansArabic'],
     fontWeight: weight,
     fontVariations: [FontVariation.weight(weight.value.toDouble())],
   );
@@ -173,7 +178,7 @@ abstract final class AppTheme {
         centerTitle: false,
         titleTextStyle: text.titleLarge?.copyWith(
           fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
       cardTheme: CardThemeData(
@@ -182,14 +187,7 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: radius == null
-              ? const BorderRadiusDirectional.only(
-                  topStart: Radius.circular(18),
-                  topEnd: Radius.circular(18),
-                  bottomStart: Radius.circular(18),
-                  bottomEnd: Radius.circular(5),
-                )
-              : BorderRadius.circular(radius),
+          borderRadius: BorderRadius.circular(radius ?? 18),
           side: BorderSide(color: scheme.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -203,17 +201,17 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => text.labelMedium?.copyWith(
             fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w600
-                : FontWeight.w400,
+                ? FontWeight.w700
+                : FontWeight.w500,
             color: states.contains(WidgetState.selected)
-                ? scheme.onSurface
+                ? scheme.primary
                 : scheme.onSurfaceVariant,
           ),
         ),
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? scheme.onPrimaryContainer
+                ? scheme.primary
                 : scheme.onSurfaceVariant,
           ),
         ),
@@ -236,8 +234,13 @@ abstract final class AppTheme {
           horizontal: AppSpacing.lg,
         ),
         iconColor: scheme.onSurfaceVariant,
-        titleTextStyle: text.bodyLarge?.copyWith(color: scheme.onSurface),
-        subtitleTextStyle: text.bodyMedium?.copyWith(
+        titleTextStyle: text.bodyLarge?.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+        ),
+        subtitleTextStyle: text.bodySmall?.copyWith(
+          fontSize: 12.5,
           color: scheme.onSurfaceVariant,
         ),
       ),
@@ -246,17 +249,141 @@ abstract final class AppTheme {
         thickness: 1,
         space: 1,
       ),
+      // The design's chips: white pills under a hairline; the chosen one is
+      // filled with the ink colour.
       chipTheme: ChipThemeData(
-        side: BorderSide.none,
+        side: BorderSide(color: scheme.outlineVariant),
         shape: const StadiumBorder(),
-        labelStyle: text.labelSmall?.copyWith(fontWeight: FontWeight.w600),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        backgroundColor: scheme.surfaceContainerLow,
+        selectedColor: scheme.onSurface,
+        checkmarkColor: scheme.surface,
+        showCheckmark: false,
+        labelStyle: text.labelMedium?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurfaceVariant,
+        ),
+        secondaryLabelStyle: text.labelMedium?.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: scheme.surface,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           textStyle: WidgetStatePropertyAll(text.labelLarge),
           visualDensity: VisualDensity.standard,
+          side: WidgetStatePropertyAll(
+            BorderSide(color: scheme.outlineVariant),
+          ),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.surfaceContainerLow
+                : scheme.surfaceContainer,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.onSurface
+                : scheme.onSurfaceVariant,
+          ),
         ),
+      ),
+      // Buttons: 48 high with 14 px corners, as in the design.
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
+          textStyle: text.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outlineVariant),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+          ),
+          textStyle: text.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
+          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.surfaceContainerLow,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.outlineVariant,
+        ),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: scheme.primary,
+        linearTrackColor: scheme.surfaceContainer,
+        linearMinHeight: 6,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerLow,
+        hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        border: OutlineInputBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: scheme.outlineVariant,
+        dragHandleSize: const Size(40, 4),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: scheme.primary,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        indicatorColor: scheme.primary,
+        dividerColor: scheme.outlineVariant,
+        labelStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+        unselectedLabelStyle: text.labelLarge,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
@@ -296,7 +423,7 @@ abstract final class AppTheme {
       titleMedium: heading(base.titleMedium, 1.45),
       titleSmall: heading(base.titleSmall, 1.45, FontWeight.w500),
       bodyLarge: tune(base.bodyLarge, height: 1.6),
-      bodyMedium: tune(base.bodyMedium, height: 1.6),
+      bodyMedium: tune(base.bodyMedium, height: 1.75),
       bodySmall: tune(base.bodySmall, height: 1.55),
       labelLarge: tune(base.labelLarge, height: 1.4, weight: FontWeight.w500),
       labelMedium: tune(base.labelMedium, height: 1.4),

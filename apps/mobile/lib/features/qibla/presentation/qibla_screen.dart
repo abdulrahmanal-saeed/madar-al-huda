@@ -305,8 +305,7 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
 }
 
 /// The compass: it sweeps in when it first shows, then turns smoothly to
-/// every new reading, with a picture of the Kaaba at the end of its needle
-/// that pulses when the phone faces the Qibla.
+/// every new reading.
 class _AnimatedDial extends StatelessWidget {
   const _AnimatedDial({
     required this.north,
@@ -329,63 +328,15 @@ class _AnimatedDial extends StatelessWidget {
       tween: Tween(begin: still ? north : north - 140, end: north),
       duration: Duration(milliseconds: still ? 0 : 700),
       curve: Curves.easeOutCubic,
-      builder: (context, angle, _) => LayoutBuilder(
-        builder: (context, constraints) {
-          final box = constraints.biggest;
-          final radius = box.shortestSide / 2 - 6;
-          final badge = radius * .3;
-          final radians = (qibla + angle) * math.pi / 180;
-          final reach = radius * .78;
-          final ring = aligned ? colors.secondary : colors.primary;
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  key: const Key('qibla-dial'),
-                  painter: _CompassDial(
-                    north: angle,
-                    qibla: qibla,
-                    aligned: aligned,
-                    colors: colors,
-                    northLabel: northLabel,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: box.width / 2 + math.sin(radians) * reach - badge / 2,
-                top: box.height / 2 - math.cos(radians) * reach - badge / 2,
-                width: badge,
-                height: badge,
-                child: AnimatedScale(
-                  scale: aligned ? 1.25 : 1,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutBack,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: ring, width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: ring.withValues(alpha: .35),
-                          blurRadius: aligned ? 16 : 8,
-                        ),
-                      ],
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        MadarImages.kaaba,
-                        fit: BoxFit.cover,
-                        alignment: const Alignment(0, .1),
-                        excludeFromSemantics: true,
-                        gaplessPlayback: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+      builder: (context, angle, _) => CustomPaint(
+        key: const Key('qibla-dial'),
+        painter: _CompassDial(
+          north: angle,
+          qibla: qibla,
+          aligned: aligned,
+          colors: colors,
+          northLabel: northLabel,
+        ),
       ),
     );
   }
@@ -489,6 +440,23 @@ class _CompassDial extends CustomPainter {
     canvas.drawLine(center, kaaba, paint);
     paint.style = PaintingStyle.fill;
     canvas.drawCircle(center, radius * .062, paint..color = colors.onSurface);
+    canvas.drawCircle(kaaba, radius * .12, paint..color = accent);
+    canvas
+      ..save()
+      ..translate(kaaba.dx, kaaba.dy)
+      ..rotate(-.2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: radius * .1,
+          height: radius * .1,
+        ),
+        const Radius.circular(1.5),
+      ),
+      paint..color = colors.onPrimary,
+    );
+    canvas.restore();
   }
 
   @override
