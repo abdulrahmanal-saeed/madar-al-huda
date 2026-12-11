@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:madar_al_huda/core/content/app_settings.dart';
 import 'package:madar_al_huda/features/journeys/application/journeys_catalog.dart';
 import 'package:madar_al_huda/features/journeys/data/journey_offline_files.dart';
 import 'package:madar_al_huda/features/reminders/domain/reminder_settings.dart';
@@ -74,6 +75,24 @@ void main() {
       // kDebugMode is false in release builds: the Home section can be
       // reviewed in debug builds and is off for everyone else.
       expect(found.values, everyElement(isIn(['false', 'kDebugMode'])));
+    });
+
+    test('the owner\'s dashboard switch shows or hides the journeys', () {
+      final shown = Provider(journeysShown);
+      final open = ProviderContainer();
+      addTearDown(open.dispose);
+      // No feed, or a feed without the key: shown, as in the first release.
+      expect(open.read(shown), isTrue);
+      final closed = ProviderContainer(
+        overrides: [
+          appSettingsProvider.overrideWithValue(
+            const AppSettings(hidden: {AppFeature.journeys}),
+          ),
+        ],
+      );
+      addTearDown(closed.dispose);
+      expect(closed.read(shown), isFalse);
+      expect(closed.read(journeyCatalogProvider), isEmpty);
     });
 
     test('journey reminders are off until the learner turns them on', () {

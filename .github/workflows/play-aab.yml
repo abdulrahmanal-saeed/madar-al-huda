@@ -82,7 +82,7 @@ jobs:
           test "$cert" != 6c7046d0f47791452da955c39b1710addd2fa042373c29782e692a08042f3ee3
           config="$RUNNER_TEMP/madar-play-config.json"
           python3 tool/write_quran_config.py "$config"
-          flutter build appbundle --release --dart-define=MADAR_MANAGED_RELEASE=true "--dart-define=MADAR_BUILD=$VERSION_CODE" "--build-number=$VERSION_CODE" --dart-define-from-file="$config"
+          flutter build appbundle --release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=$VERSION_CODE" "--build-number=$VERSION_CODE" --dart-define-from-file="$config"
       - name: Remove private signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/madar-play.p12" "$RUNNER_TEMP/madar-play-config.json"

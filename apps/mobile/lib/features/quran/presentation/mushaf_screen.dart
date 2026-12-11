@@ -695,7 +695,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                         ),
                       );
                       return [
-                        if (journeyPreviewEnabled || journeyReleaseEnabled)
+                        if ((journeyPreviewEnabled || journeyReleaseEnabled) &&
+                            ref
+                                .read(appSettingsProvider)
+                                .shows(AppFeature.journeys))
                           item(
                             'tafsirJourney',
                             Icons.menu_book_outlined,
