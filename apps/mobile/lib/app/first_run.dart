@@ -212,10 +212,8 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
 
   Widget _heading(BuildContext context, String title) => Text(
     title,
-    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-      fontSize: 22,
-      fontWeight: FontWeight.w700,
-    ),
+    style: Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
   );
 
   Widget _look(BuildContext context) {

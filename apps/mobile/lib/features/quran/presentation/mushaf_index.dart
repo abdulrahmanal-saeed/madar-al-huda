@@ -123,7 +123,9 @@ class _MushafIndexState extends State<MushafIndex> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final tint = MadarCategory.quran.colors(theme.brightness);
-    final currentSurah = edition.surahs[widget.current.surah - 1].name(language);
+    final currentSurah = edition.surahs[widget.current.surah - 1].name(
+      language,
+    );
     final options = {
       _Index.surahs: l10n.readerSurahs,
       _Index.juzs: l10n.readerJuzs,
