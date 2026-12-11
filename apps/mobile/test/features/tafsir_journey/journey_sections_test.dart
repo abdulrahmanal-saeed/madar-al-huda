@@ -127,6 +127,11 @@ void main() {
     await tester.ensureVisible(find.text('Vocabulary'));
     await tester.tap(find.text('Vocabulary'));
     await tester.pumpAndSettle();
+    // The opened card can reach below the fold; bring all of it into view.
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('journey-vocabulary')),
+    );
+    await tester.pumpAndSettle();
     // This verse's word comes first.
     final beta = tester.getTopLeft(
       find.bySemanticsLabel('Beta: Second placeholder'),
