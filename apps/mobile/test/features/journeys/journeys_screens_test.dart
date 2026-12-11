@@ -573,6 +573,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      // The button ends the page; bring all of it into view.
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text(forget), findsOneWidget);
