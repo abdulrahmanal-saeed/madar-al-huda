@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/startup_splash.dart';
 import '../theme/app_tokens.dart';
 
 /// The photographs bundled for the redesign.
@@ -169,9 +170,11 @@ class _RiseInState extends State<RiseIn> with SingleTickerProviderStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Behind the startup splash nothing is seen yet, so wait for it to go.
+    final hidden = StartupSplash.isVisibleOf(context);
     if (still) {
       _controller.value = 1;
-    } else if (_controller.value == 0 && !_controller.isAnimating) {
+    } else if (!hidden && _controller.value == 0 && !_controller.isAnimating) {
       unawaited(_controller.forward());
     }
   }
@@ -221,9 +224,11 @@ class _LocationHeroState extends State<LocationHero>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Behind the startup splash nothing is seen yet, so wait for it to go.
+    final hidden = StartupSplash.isVisibleOf(context);
     if (still) {
       _controller.value = 1;
-    } else if (_controller.value == 0 && !_controller.isAnimating) {
+    } else if (!hidden && _controller.value == 0 && !_controller.isAnimating) {
       unawaited(_controller.forward());
     }
   }
