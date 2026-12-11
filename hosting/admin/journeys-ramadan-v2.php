@@ -26,6 +26,12 @@ const RV2_CONDITIONS = [
     'confirmed_eid_al_fitr' => 'eid-date',
     'confirmed_eid_al_fitr_plus_day_index_minus_one' => 'eid-date',
 ];
+/**
+ * The owner's decisions on 2026-12-11. Eid comes straight after Ramadan, so
+ * the after-Eid days open on the expected date with no confirmation step.
+ * Where the package and the live site disagree on a record, the site wins.
+ */
+const RV2_DECISIONS = ['eidFollowsRamadan' => true, 'liveSiteWinsOverPackageFlags' => true];
 /** Package target types and the engine reference kind for each. */
 const RV2_KINDS = [
     'quran_verse' => 'quran-range', 'article' => 'article', 'fiqh_issue' => 'fiqh', 'hadith' => 'hadith',
@@ -343,6 +349,20 @@ function rv2Readiness(array $package, ?array $live): array
         }
     }
     ksort($references['byType']);
+    // The site wins: list where the package still calls a published record a draft.
+    $outdated = ['targets' => [], 'links' => 0];
+    if ($liveTargets !== null) {
+        foreach ($package['targets'] as $ref => $target) {
+            if (($liveTargets[$ref]['status'] ?? null) === 'published'
+                && str_starts_with((string) ($target['publication'] ?? ''), 'draft')) {
+                $outdated['targets'][] = $ref;
+            }
+        }
+        $stale = array_flip($outdated['targets']);
+        foreach ($package['relationships'] as $edge) {
+            if (isset($stale[$edge['targetType'] . '|' . $edge['targetId']])) $outdated['links']++;
+        }
+    }
     // Draft session targets are links inside this journey, not catalog records.
     $blockers['internalSessionLinks'] = array_values(array_filter($blockers['unpublished'],
         static fn (string $ref): bool => str_starts_with($ref, 'ramadan_session|')));
@@ -362,10 +382,6 @@ function rv2Readiness(array $package, ?array $live): array
     }
 
     $gaps = [];
-    if (($sessions['conditions']['confirmed_eid_al_fitr'] ?? 0) + ($sessions['conditions']['confirmed_eid_al_fitr_plus_day_index_minus_one'] ?? 0) > 0) {
-        $gaps[] = ['code' => 'eid_not_held_until_confirmed',
-            'detail' => 'After-Eid sessions are anchored to eid-al-fitr. The app marks that date as expected until the month length is confirmed, but does not hold the sessions closed until then.'];
-    }
     $singles = 0;
     foreach ($package['relationships'] as $edge) {
         if ($edge['targetType'] === 'quran_verse' && !str_contains($edge['targetId'], '-')) $singles++;
@@ -398,6 +414,7 @@ function rv2Readiness(array $package, ?array $live): array
         'definitionSessions' => $parsed === null ? 0 : count(jrnSessions($parsed)),
         'sessions' => $sessions, 'references' => $references, 'blockers' => $blockers,
         'removedRelationshipsAbsent' => $package['removed'], 'lookups' => $lookups, 'gaps' => $gaps,
+        'decisions' => RV2_DECISIONS, 'packageFlagsOutOfDate' => $outdated,
         'structurallyValid' => $structurallyValid,
         'readyToStage' => $structurallyValid && $liveSessions !== null && $sessions['missing'] === []
             && $blockers['missing'] === [],

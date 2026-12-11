@@ -52,7 +52,7 @@ function rv2Fixture(?callable $edit = null): array
         'relationships' => $head + ['relationships' => $edges, 'unresolvedLookups' => [[
             'lookupId' => 'RAM-HLOOK-01', 'sessionId' => 'RAM-DAY-30', 'bookId' => 'test-book',
             'referenceNumber' => '12', 'required' => false, 'publicationBlocked' => true]]],
-        'content-catalog' => $head + ['targets' => [['type' => 'quran_verse', 'id' => '1:1'],
+        'content-catalog' => $head + ['targets' => [['type' => 'quran_verse', 'id' => '1:1', 'publication' => 'draft_only_unverified_public'],
             ['type' => 'hisn', 'id' => 'test-hisn'], ['type' => 'ramadan_session', 'id' => 'RAM-BEF-60'],
             ['type' => 'quran_verse', 'id' => '2:1-3']]],
         'editorial-decisions' => $head + ['removedRelationships' => [['key' => 'RAM-BEF-60|episode|TEST-01']]],
@@ -114,7 +114,11 @@ rv2Check($report['blockers']['noScientificReview'] === ['hisn|test-hisn'], 'Miss
 rv2Check($report['lookups']['pending'] === 1 && $report['lookups']['convertedToBlocks'] === 0, 'Lookups stay pending');
 rv2Check($report['references']['notShownByApp'] === ['hisn' => 1, 'journey-session' => 1], 'Unshown kinds are counted');
 $codes = array_column($report['gaps'], 'code');
-rv2Check(in_array('eid_not_held_until_confirmed', $codes, true) && in_array('single_verse_as_range', $codes, true), 'Gaps are reported');
+rv2Check(in_array('single_verse_as_range', $codes, true), 'Gaps are reported');
+rv2Check(!in_array('eid_not_held_until_confirmed', $codes, true) && $report['decisions']['eidFollowsRamadan'] === true,
+    'Eid follows Ramadan: after-Eid days need no confirmation');
+rv2Check($report['packageFlagsOutOfDate'] === ['targets' => ['quran_verse|1:1'], 'links' => 1],
+    'A record the package calls a draft but the site publishes is listed');
 $encoded = json_encode($report, JSON_UNESCAPED_UNICODE);
 rv2Check(!str_contains($encoded, 'PLACEHOLDER-BODY') && !str_contains($encoded, 'عنوان تجريبي'), 'The report holds no session text');
 

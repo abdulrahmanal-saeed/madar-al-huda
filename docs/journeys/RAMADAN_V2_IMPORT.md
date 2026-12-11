@@ -68,7 +68,24 @@ Live checks were read-only Madar MCP calls (`catalog_list_items`,
 | Hadith lookups | 13, all pending; none became a block |
 
 The package listed the 27 fiqh issues as draft only. The live site shows
-them published and approved, so the package's own flag is out of date.
+them published and approved. The owner decided the site wins, so the
+report lists them under `packageFlagsOutOfDate` (27 targets, 37 links).
+
+## Owner decisions (2026-12-11)
+
+- **Eid follows Ramadan.** The after-Eid days open when Ramadan ends, on
+  day 29 or 30 by the month length, with no confirmation step. The engine
+  already works this way: `eid-al-fitr` is the day after the last day of
+  Ramadan, and the date stays marked as expected until the learner confirms
+  the length. A schedule test covers it.
+- **The site wins over the package's flags.** The package files live in
+  the owner's Drive and are not in this repo, so they are not edited here.
+  The fix belongs in two files there:
+  - `03 - V2 ramadan-content-catalog.json`: the 27 `fiqh_issue` targets,
+    `existence` `confirmed_draft_record` and `publication`
+    `draft_only_unverified_public`, to a published record.
+  - `02 - V2 ramadan-relationships.json`: the 37 links to those targets,
+    `resolutionStatus` and `publicationStatus` the same way.
 
 ### Hadith lookups
 
@@ -99,11 +116,6 @@ All 13 are optional in the package, so the sessions work without them.
 
 ## Open gaps
 
-- **Eid:** seven after-Eid sessions are anchored to `eid-al-fitr`. The app
-  marks that date as expected until the learner confirms the month's
-  length, but it does not hold those sessions closed until then. The
-  package asks for a confirmed Eid. Closing that gap needs an engine
-  condition, which this change does not add.
 - **Single verses:** 84 links point at one verse. They are written as a
   one-verse range because the app reads `quran-range` only; the catalog
   checks the single form as `quran_verse`.
@@ -119,7 +131,7 @@ All 13 are optional in the package, so the sessions work without them.
 ## Before anything is staged
 
 1. The owner reviews this report and the generated definition.
-2. The owner decides on the Eid gap and the lookups.
+2. The owner decides on the hadith lookups.
 3. A staging import, as its own change, writes drafts to the journey tables
    for the review queue. It stays a draft until the owner approves each
    session, and publishing stays with the owner in the dashboard.

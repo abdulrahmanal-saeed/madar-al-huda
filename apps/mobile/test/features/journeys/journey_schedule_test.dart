@@ -273,6 +273,24 @@ void main() {
       ]);
     });
 
+    test('Eid days open when Ramadan ends, with no confirmation', () {
+      // The owner's rule: Eid comes straight after Ramadan, so the days
+      // after Eid open on the expected date without waiting for anyone to
+      // confirm it. The date stays marked as expected.
+      JourneySlot slot(DateTime now) => JourneySchedule.build(
+        definition(),
+        enrolled(),
+        now: now,
+        maghribOn: sunset,
+      ).slot('EID-1')!;
+      final before = slot(DateTime.utc(2027, 3, 10, 9));
+      expect(before.day, DateTime.utc(2027, 3, 11));
+      expect(before.state, JourneySlotState.upcoming);
+      final on = slot(DateTime.utc(2027, 3, 11, 9));
+      expect(on.state, JourneySlotState.due);
+      expect(on.dateExpected, isTrue);
+    });
+
     test('a confirmed 29-day Ramadan skips day 30 and moves Eid', () {
       final calendar = const JourneyCalendar().correct(
         1448,
