@@ -601,6 +601,7 @@ class JourneyTile extends StatelessWidget {
         children: [
           MadarBadge(
             icon: journeyIcon(definition),
+            size: 40,
             foreground: tint,
             background: tint.withValues(alpha: .12),
           ),
@@ -612,7 +613,8 @@ class JourneyTile extends StatelessWidget {
                 Text(
                   definition.title.of(language),
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 if (definition.description case final description?)
@@ -621,6 +623,7 @@ class JourneyTile extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
@@ -649,6 +652,76 @@ class JourneyTile extends StatelessWidget {
   }
 }
 
+/// The journey under way, on the academy violet as on the board.
+class _CurrentJourneyHero extends StatelessWidget {
+  const _CurrentJourneyHero({required this.summary});
+
+  final JourneySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final definition = summary.definition;
+    const violet = Color(0xFF3C2795);
+    void open() => context.push(AppRoutes.journey(definition.id));
+    final soft = theme.textTheme.bodySmall?.copyWith(
+      color: Colors.white.withValues(alpha: .86),
+    );
+    return MadarHero(
+      key: const ValueKey('journeys-current'),
+      color: violet,
+      onTap: open,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            journeyCopy(context, 'رحلتك الحالية', 'Your current journey'),
+            style: soft,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            definition.title.of(_language(context)),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          MadarBar(
+            value: summary.fraction,
+            color: Colors.white,
+            background: Colors.white.withValues(alpha: .2),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  journeyProgressLabel(context, summary),
+                  style: soft,
+                ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: violet,
+                  minimumSize: const Size(64, 40),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                ),
+                onPressed: open,
+                child: Text(journeyCopy(context, 'أكمل', 'Continue')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Every journey available in this build.
 class JourneysScreen extends ConsumerWidget {
   const JourneysScreen({super.key});
@@ -657,6 +730,9 @@ class JourneysScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final summaries = readJourneySummaries(ref);
     final theme = Theme.of(context);
+    final current = summaries
+        .where((s) => s.state == JourneyEnrollmentState.active)
+        .firstOrNull;
     return Scaffold(
       appBar: AppBar(title: Text(journeysTitle(context))),
       body: ListView(
@@ -678,6 +754,10 @@ class JourneysScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
+                if (current != null) ...[
+                  _CurrentJourneyHero(summary: current),
+                  const SizedBox(height: AppSpacing.lg),
+                ],
                 if (summaries.isEmpty)
                   Text(
                     journeyCopy(
