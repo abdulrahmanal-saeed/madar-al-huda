@@ -954,3 +954,28 @@ for (const list of document.querySelectorAll('[data-promo-list]')) {
     });
   }
 })();
+
+// On a phone, tables read as cards: each cell takes its column's name, and the CSS lays the rows out
+// one under the other. Tables whose cells span columns keep their scrolling layout.
+for (const table of document.querySelectorAll('main table')) {
+  const heads = [...table.querySelectorAll(':scope > thead > tr:first-child > th')].map((th) => th.textContent.trim());
+  const rows = [...table.querySelectorAll(':scope > tbody > tr, :scope > tr')];
+  if (heads.length < 2) continue;
+  // A row of one cell across the whole table (an empty-list note) stays as it is.
+  const whole = (row) => row.cells.length === 1 && row.cells[0].colSpan >= heads.length;
+  const plain = rows.filter((row) => !whole(row));
+  if (plain.some((row) => [...row.cells].some((cell) => cell.colSpan > 1 || cell.rowSpan > 1) || row.cells.length !== heads.length)) continue;
+  for (const row of plain) [...row.cells].forEach((cell, index) => { if (heads[index]) cell.dataset.label = heads[index]; });
+  table.dataset.cards = '';
+}
+
+// On a phone the areas sit in a bar at the bottom of the screen; keep the current one in view.
+const currentArea = document.querySelector('.rail a[aria-current="true"]');
+if (currentArea && window.matchMedia('(max-width: 43rem)').matches) {
+  const rail = currentArea.closest('.rail');
+  const railBox = rail.getBoundingClientRect();
+  const areaBox = currentArea.getBoundingClientRect();
+  if (areaBox.left < railBox.left || areaBox.right > railBox.right) {
+    rail.scrollLeft += areaBox.left - railBox.left - (railBox.width - areaBox.width) / 2;
+  }
+}

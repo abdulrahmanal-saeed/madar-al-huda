@@ -482,3 +482,37 @@ a.home-card.hot:hover { background: var(--accent-dark); }
 .import-kind:hover, .import-kind:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); }
 .import-kind span { color: var(--muted); line-height: 1.6; }
 .import-kind small { color: var(--accent-ink); }
+
+/* Knowledge graph drawing, in the colours of the chosen mode. */
+.graph-edge-published { stroke: var(--ok-ink); }
+.graph-edge-draft { stroke: var(--warning); }
+.graph-node { fill: var(--muted); }
+.graph-node-center { fill: var(--accent); }
+.graph-label { fill: var(--ink); }
+
+/* Phone: the eight areas in a bar at the bottom, the area's own menu under «الأقسام», tables as cards. */
+@media (max-width: 43rem) {
+  body { padding-block-end: calc(4.4rem + env(safe-area-inset-bottom)); }
+  .layout { padding-block-end: 1rem; }
+  .sidebar[data-collapsed] { display: grid; padding: 0; border: 0; background: none; box-shadow: none; }
+  .sidebar[data-collapsed] .subnav { display: none; }
+  .rail { position: fixed; z-index: 30; inset-inline: 0; inset-block-end: 0; display: flex; gap: 0; margin: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding: .3rem .25rem calc(.3rem + env(safe-area-inset-bottom)); border-radius: 0; border-block-start: 1px solid #3a2d52; box-shadow: 0 -6px 18px #0003; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail li { flex: 1 0 4.4rem; }
+  .rail a { min-inline-size: 0; min-block-size: 3.4rem; align-content: center; font-size: .7rem; }
+  .rail a[aria-current="true"] { box-shadow: inset 0 2px 0 var(--coral); }
+  .rail-dot { inset-inline-end: 1rem; }
+  .admin-search-results { max-block-size: min(20rem, 55dvh); }
+
+  table[data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr, table[data-cards] > tr, table[data-cards] td { display: block; inline-size: 100%; }
+  table[data-cards] > thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  table[data-cards] > tbody > tr, table[data-cards] > tr { margin-block-end: .6rem; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--paper); }
+  table[data-cards] td { display: grid; grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr); gap: .6rem; padding: .4rem 0; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+  table[data-cards] td:last-child { border-block-end: 0; }
+  table[data-cards] td::before { content: attr(data-label); color: var(--muted); font-size: .82rem; font-weight: 600; }
+  table[data-cards] td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
+  table[data-cards] td:not([data-label])::before { content: none; }
+  table[data-cards] td:empty { display: none; }
+  .table-wrap:has(table[data-cards]), .table-scroll:has(table[data-cards]) { overflow: visible; }
+}

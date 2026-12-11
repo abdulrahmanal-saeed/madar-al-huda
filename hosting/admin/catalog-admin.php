@@ -389,12 +389,12 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
                 if (!isset($positions[$a], $positions[$b])) continue; ?>
                 <line x1="<?= e((string) round($positions[$a][0])) ?>" y1="<?= e((string) round($positions[$a][1])) ?>"
                       x2="<?= e((string) round($positions[$b][0])) ?>" y2="<?= e((string) round($positions[$b][1])) ?>"
-                      stroke="<?= $edge['publicationStatus'] === 'published' ? '#2f6f4e' : '#b8860b' ?>" stroke-width="1.5" opacity="0.6" />
+                      class="graph-edge graph-edge-<?= $edge['publicationStatus'] === 'published' ? 'published' : 'draft' ?>" stroke="<?= $edge['publicationStatus'] === 'published' ? '#2f6f4e' : '#b8860b' ?>" stroke-width="1.5" opacity="0.6" />
               <?php endforeach; ?>
               <?php foreach ($nodes as $index => $node): ?>
                 <?php $key = $node['type'] . ':' . $node['id']; [$x, $y] = $positions[$key] ?? [260, 220]; ?>
-                <circle cx="<?= e((string) round($x)) ?>" cy="<?= e((string) round($y)) ?>" r="<?= $index === 0 ? 9 : 5 ?>" fill="<?= $index === 0 ? '#1d4ed8' : '#334155' ?>" />
-                <text x="<?= e((string) round($x + 8)) ?>" y="<?= e((string) round($y + 4)) ?>" font-size="10" fill="#111827"><?= e(mb_substr($node['id'], 0, 28)) ?></text>
+                <circle cx="<?= e((string) round($x)) ?>" cy="<?= e((string) round($y)) ?>" r="<?= $index === 0 ? 9 : 5 ?>" class="graph-node<?= $index === 0 ? ' graph-node-center' : '' ?>" fill="<?= $index === 0 ? '#1d4ed8' : '#334155' ?>" />
+                <text x="<?= e((string) round($x + 8)) ?>" y="<?= e((string) round($y + 4)) ?>" font-size="10" class="graph-label" fill="#111827"><?= e(mb_substr($node['id'], 0, 28)) ?></text>
               <?php endforeach; ?>
             </svg>
             <p>عقد: <?= e(arabicDigits((string) count($nodes))) ?> · علاقات: <?= e(arabicDigits((string) count($graph['edges']))) ?><?= $graph['truncated'] ? ' · اقتُطع العرض عند الحد' : '' ?>. الأخضر منشور، والأصفر مسودة.</p>
