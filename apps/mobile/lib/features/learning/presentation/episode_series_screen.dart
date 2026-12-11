@@ -95,9 +95,8 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
 
   void _showError(String message) {
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -237,7 +236,10 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
       if (rows.isNotEmpty) rows.add(const Divider(height: 1, indent: 68));
       rows.add(_episodeRow(series, episode));
     }
-    return MadarCard(padding: EdgeInsets.zero, child: Column(children: rows));
+    return MadarCard(
+      padding: EdgeInsets.zero,
+      child: Column(children: rows),
+    );
   }
 
   Widget _episodeRow(LearningSeries series, LessonEpisode episode) {

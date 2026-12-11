@@ -47,14 +47,10 @@ class AudioProgress extends Notifier<Map<String, EpisodeProgress>> {
   @override
   Map<String, EpisodeProgress> build() {
     ref.onDispose(() => unawaited(_positions?.cancel()));
-    ref.listen(
-      audioPlaybackProvider,
-      (_, next) {
-        final id = next.track?.id;
-        if (id != null && followed(id)) _follow();
-      },
-      fireImmediately: true,
-    );
+    ref.listen(audioPlaybackProvider, (_, next) {
+      final id = next.track?.id;
+      if (id != null && followed(id)) _follow();
+    }, fireImmediately: true);
     return _read(ref.read(keyValueStoreProvider));
   }
 
