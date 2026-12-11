@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -231,6 +231,10 @@ function auditDetail(string $action): string
     // The Academy switch is a release decision, so every save of its form says which way it went.
     if (($_POST['academy_present'] ?? '') === '1') {
         $parts[] = 'academy=' . (($_POST['academy_enabled'] ?? '') === '1' ? 'on' : 'off');
+    }
+    // So is the faith journeys switch: the log says whether they were shown or hidden.
+    if (($_POST['journeys_present'] ?? '') === '1') {
+        $parts[] = 'journeys=' . (isset($_POST['feature']['journeys']) ? 'on' : 'off');
     }
     foreach (['selected', 'episodes'] as $name) {
         if (is_array($_POST[$name] ?? null) && $_POST[$name] !== []) $parts[] = $name . '=' . count($_POST[$name]);

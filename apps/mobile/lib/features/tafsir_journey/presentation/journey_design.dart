@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/madar_surfaces.dart';
 import '../domain/journey_progress.dart';
 import 'journey_unit_label.dart';
 
@@ -18,17 +19,15 @@ class JourneySurface extends StatelessWidget {
   final Widget child;
   final double padding;
 
+  // The app's shared card, so the Journey matches the other sections.
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: colors.surfaceContainerLow,
-        shape: _shape.copyWith(
-          side: BorderSide(color: colors.outlineVariant.withValues(alpha: .55)),
-        ),
-      ),
-      child: Padding(padding: EdgeInsets.all(padding), child: child),
+    return MadarCard(
+      padding: EdgeInsets.all(padding),
+      color: colors.surfaceContainerLow,
+      borderColor: colors.outlineVariant.withValues(alpha: .55),
+      child: child,
     );
   }
 }
@@ -155,10 +154,13 @@ class JourneySectionHeading extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Text(
-          title,
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(fontWeight: FontWeight.w800),
+        child: Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
         ),
       ),
       if (trailing != null) ...[const SizedBox(width: 8), trailing!],
@@ -172,6 +174,7 @@ class JourneyUnitCard extends StatelessWidget {
     required this.title,
     required this.range,
     required this.onOpen,
+    this.opening,
     this.completed = false,
     this.current = false,
     super.key,
@@ -180,6 +183,9 @@ class JourneyUnitCard extends StatelessWidget {
   final int order;
   final String title;
   final String range;
+
+  /// The opening words of the unit's first verse, from the Mushaf text.
+  final String? opening;
   final VoidCallback onOpen;
   final bool completed;
   final bool current;
@@ -234,7 +240,9 @@ class JourneyUnitCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      status == null ? number : '$number · $status',
+                      status == null
+                          ? number
+                          : journeyJoin(context, [number, status]),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: accent,
                       ),
@@ -246,6 +254,19 @@ class JourneyUnitCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (opening case final words? when words.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        '«$words»',
+                        textDirection: TextDirection.rtl,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontFamily: 'AmiriQuran',
+                          height: 1.6,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 3),
                     Text(
                       range,

@@ -1,5 +1,10 @@
 import 'dart:convert';
 
+import '../../journeys/domain/journey_pacing.dart';
+
+export '../../journeys/domain/journey_pacing.dart'
+    show JourneyPace, JourneyPaceState;
+
 const journeyUnitCount = 120;
 const journeyJuzCount = 30;
 const journeyVerseCount = 6236;
@@ -28,8 +33,10 @@ enum JourneyPlan {
   };
 }
 
-/// The parts of a unit that are tracked separately. None of them completes a
-/// unit by itself: completion stays the learner's explicit choice.
+/// The parts of a unit that are tracked separately. Reading to the unit's
+/// last verse, or answering every knowledge check, counts the unit as
+/// studied (see [JourneyProgress.completeIfStudied]); listening and the
+/// explanation alone do not.
 enum JourneyStep {
   read('read'),
   explanation('explanation'),
@@ -40,21 +47,9 @@ enum JourneyStep {
   final String id;
 }
 
-enum JourneyPaceState {
-  notStarted,
-  paused,
-  flexible,
-  onTrack,
-  behind,
-  ahead,
-  complete,
-}
-
-typedef JourneyPace = ({JourneyPaceState state, int units});
-
 String journeyUnitId(int order) => 'QTJ-${order.toString().padLeft(3, '0')}';
 bool _validOrder(int value) => value >= 1 && value <= journeyUnitCount;
-DateTime _day(DateTime date) => DateTime.utc(date.year, date.month, date.day);
+DateTime _day(DateTime date) => journeyDay(date);
 final _questionId = RegExp(r'^[A-Za-z0-9._:-]{1,64}$');
 
 class JourneyProgress {
@@ -100,10 +95,19 @@ class JourneyProgress {
       if (!completed.contains(i)) i,
   ];
 
-  int studyDay(DateTime today) => started == null
-      ? 0
-      : (_day(paused ?? today).difference(started!).inDays + 1 - pausedDays)
-            .clamp(1, 1 << 20);
+  /// The shared day-by-day pacing for this journey's plan.
+  JourneyPacing pacing(DateTime today) => JourneyPacing(
+    total: journeyUnitCount,
+    perDay: dailyTarget,
+    fixed: plan.fixedTarget != null,
+    completed: completed.length,
+    completedToday: completedToday(today).length,
+    started: started,
+    paused: paused,
+    pausedDays: pausedDays,
+  );
+
+  int studyDay(DateTime today) => pacing(today).studyDay(today);
 
   Set<int> completedToday(DateTime today) => {
     for (final entry in completedOn.entries)
@@ -116,15 +120,7 @@ class JourneyProgress {
   /// How many units today asks for. A fixed plan spreads units missed on
   /// earlier days over its remaining days, never more than double the usual
   /// pace. Past the planned end it keeps the usual pace and the finish moves.
-  int dailyQuota(DateTime today) {
-    final days = plan.days;
-    if (days == null) return flexibleTarget;
-    final left = journeyUnitCount - _completedBefore(today);
-    final daysLeft = days - studyDay(today) + 1;
-    if (daysLeft <= 0) return dailyTarget;
-    final spread = (left + daysLeft - 1) ~/ daysLeft;
-    return spread.clamp(dailyTarget, dailyTarget * 2);
-  }
+  int dailyQuota(DateTime today) => pacing(today).dailyQuota(today);
 
   /// Today's units: those finished today, then the next ones still open.
   /// Finishing today's units does not pull tomorrow's forward.
@@ -137,34 +133,30 @@ class JourneyProgress {
     return [...done, ...open];
   }
 
-  bool isDayDone(DateTime today) =>
-      started != null &&
-      paused == null &&
-      (isComplete || completedToday(today).length >= dailyQuota(today));
+  bool isDayDone(DateTime today) => pacing(today).isDayDone(today);
 
-  JourneyPace pace(DateTime today) {
-    if (isComplete) return (state: JourneyPaceState.complete, units: 0);
-    if (started == null) return (state: JourneyPaceState.notStarted, units: 0);
-    if (paused != null) return (state: JourneyPaceState.paused, units: 0);
-    final target = plan.fixedTarget;
-    if (target == null) return (state: JourneyPaceState.flexible, units: 0);
-    final day = studyDay(today);
-    final dueBefore = ((day - 1) * target).clamp(0, journeyUnitCount);
-    final behind = dueBefore - _completedBefore(today);
-    if (behind > 0) return (state: JourneyPaceState.behind, units: behind);
-    final ahead = completed.length - (day * target).clamp(0, journeyUnitCount);
-    if (ahead > 0) return (state: JourneyPaceState.ahead, units: ahead);
-    return (state: JourneyPaceState.onTrack, units: 0);
+  JourneyPace pace(DateTime today) => pacing(today).pace(today);
+
+  DateTime? estimatedFinish(DateTime today) =>
+      pacing(today).estimatedFinish(today);
+
+  /// The day a fixed plan is set to finish, counting the days spent paused
+  /// or postponed. Null for a flexible plan or before starting.
+  DateTime? get plannedFinish {
+    final days = plan.days;
+    final start = started;
+    if (days == null || start == null) return null;
+    return start.add(Duration(days: days - 1 + pausedDays));
   }
 
-  DateTime? estimatedFinish(DateTime today) {
-    if (started == null || paused != null || isComplete) return null;
-    final from = isDayDone(today)
-        ? _day(today).add(const Duration(days: 1))
-        : _day(today);
-    final left = journeyUnitCount - completed.length;
-    final remainingDays = (left + dailyTarget - 1) ~/ dailyTarget;
-    return from.add(Duration(days: remainingDays - 1));
+  /// Moves a fixed plan's finish later by the days the missed units need,
+  /// so the plan is no longer behind and each day keeps its usual amount.
+  /// Progress is kept. Does nothing when the plan is not behind.
+  JourneyProgress postponeFinish(DateTime today) {
+    final pace = this.pace(today);
+    if (pace.state != JourneyPaceState.behind) return this;
+    final days = (pace.units + dailyTarget - 1) ~/ dailyTarget;
+    return _copy(pausedDays: pausedDays + days);
   }
 
   /// Chooses a plan. Moving to a different scheduled plan re-anchors its
@@ -187,11 +179,14 @@ class JourneyProgress {
       );
     }
     final anchor = paused ?? _day(today);
-    final day = _completedBefore(anchor) ~/ fixed + 1;
     return _copy(
       plan: updated,
       flexibleTarget: target ?? flexibleTarget,
-      started: anchor.subtract(Duration(days: day - 1)),
+      started: JourneyPacing.reanchor(
+        anchor: anchor,
+        completedBefore: _completedBefore(anchor),
+        perDay: fixed,
+      ),
       pausedDays: 0,
     );
   }
@@ -268,6 +263,16 @@ class JourneyProgress {
           case final missed when missed.isNotEmpty)
         entry.key: missed..sort(),
   };
+
+  /// Counts a unit as studied once the learner has read to its last verse or
+  /// answered every knowledge check, so no "mark as studied" press is needed.
+  JourneyProgress completeIfStudied(int order, DateTime today) {
+    final done = steps[order] ?? const <JourneyStep>{};
+    return done.contains(JourneyStep.read) ||
+            done.contains(JourneyStep.questions)
+        ? completeUnit(order, today)
+        : this;
+  }
 
   JourneyProgress completeUnit(int order, DateTime today) {
     if (!_validOrder(order) || completed.contains(order)) return this;

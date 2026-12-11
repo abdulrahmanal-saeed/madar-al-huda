@@ -212,7 +212,7 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
         title:
             catalog.lessons[next]?.title?.forLanguage(l10n.localeName) ?? next,
         subtitle:
-            '${l10n.academyOpenedNow} · ${l10n.academyLessonNumber(number(i + 2))}',
+            '${l10n.academyOpenedNow}${context.labelSeparator}${l10n.academyLessonNumber(number(i + 2))}',
       ),
       const SizedBox(height: AppSpacing.sm),
       FilledButton.icon(

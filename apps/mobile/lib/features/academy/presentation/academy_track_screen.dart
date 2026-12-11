@@ -259,7 +259,7 @@ class _TrackHeader extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            facts.join(' · '),
+            facts.join(context.labelSeparator),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onPrimaryContainer,
             ),

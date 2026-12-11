@@ -405,9 +405,13 @@ class _Passage extends ConsumerWidget {
               Text(
                 l10n.tafsirSource(
                   [
-                    book.author(Localizations.localeOf(context).languageCode),
-                    book.name(Localizations.localeOf(context).languageCode),
-                  ].where((part) => part.isNotEmpty).join(' · '),
+                        book.author(
+                          Localizations.localeOf(context).languageCode,
+                        ),
+                        book.name(Localizations.localeOf(context).languageCode),
+                      ]
+                      .where((part) => part.isNotEmpty)
+                      .join(context.labelSeparator),
                 ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
