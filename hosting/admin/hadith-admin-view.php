@@ -357,6 +357,8 @@ $record = $selected === null ? $templates['source'] : hadithLatestBody($db, 'sou
 <?php elseif ($tab === 'import'): ?>
 <section class="panel">
   <h2>استيراد</h2>
+  <?php $hadithImportFailed = $hadithImportPreview !== null && ($hadithImportPreview['summary']['error'] > 0 || $hadithImportPreview['summary']['conflict'] > 0); ?>
+  <?= adminImportSteps($hadithImportPreview === null ? 1 : ($hadithImportFailed ? 2 : 3), $hadithImportFailed) ?>
   <p>المراحل: رفع ← تحليل ← تحقق ← معاينة ← كشف التكرار ← عرض التعارض ← مراجعة التغييرات ← حفظ كمسودة ← مراجعة شرعية ← نشر. الاستيراد قابل للتكرار دون تكرار السجلات، ولا ينشر تلقائيًا. صيغ الأعمدة والمغلّف في <code>docs/hadith/IMPORT_GUIDE.md</code>.</p>
   <form method="post" enctype="multipart/form-data"><?php controls('hadith_import_preview'); ?>
     <label>الصيغة <select name="import_format"><option value="json">JSON</option><option value="csv">CSV</option><option value="zip">ZIP</option></select></label>

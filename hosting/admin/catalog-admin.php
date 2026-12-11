@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/import-wizard.php';
 require_once __DIR__ . '/catalog.php';
 require_once __DIR__ . '/relationships-v2.php';
 require_once __DIR__ . '/topics.php';
@@ -432,6 +434,7 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
         ?>
         <section class="panel">
           <h2>مركز الاستيراد</h2>
+          <?= adminImportSteps($packagePreview === null ? 1 : ($packagePreview['valid'] ? 3 : 2), $packagePreview !== null && !$packagePreview['valid']) ?>
           <p>الصق حزمة JSON وفق العقد. المعاينة تفحص المخطط والمعرّفات؛ التأكيد يحفظ مسودات فقط، ويطابق العلاقات الموجودة بدل تكرارها.</p>
           <form method="post">
             <?php controls('catalog_import_preview_dashboard'); ?>

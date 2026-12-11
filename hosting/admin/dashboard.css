@@ -465,3 +465,20 @@ a.home-card.hot:hover { background: var(--accent-dark); }
 .sj-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .25rem 0 .75rem; }
 .sj-status { margin: 0; color: var(--warn-ink); font-size: .85rem; }
 .json-raw > summary { cursor: pointer; color: var(--muted); }
+
+/* Import wizard: one picker and the same four steps on every import. */
+.import-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; counter-reset: none; }
+.import-step { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--muted); font-size: .92rem; }
+.import-step-number { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: .85rem; }
+.import-step-done { color: var(--ok-ink); border-color: var(--ok-soft); background: var(--ok-soft); }
+.import-step-done .import-step-number { background: var(--paper); color: var(--ok-ink); }
+.import-step-current { color: var(--accent-ink); border-color: var(--accent-line); background: var(--accent-soft); font-weight: 700; }
+.import-step-current .import-step-number { background: var(--accent); color: #fff; }
+.import-step-failed { color: var(--red); border-color: var(--red); background: var(--red-soft); font-weight: 700; }
+.import-step-failed .import-step-number { background: var(--danger-fill); color: #fff; }
+.import-steps-back { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+.import-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; list-style: none; margin: 12px 0 0; padding: 0; }
+.import-kind { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.import-kind:hover, .import-kind:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); }
+.import-kind span { color: var(--muted); line-height: 1.6; }
+.import-kind small { color: var(--accent-ink); }
