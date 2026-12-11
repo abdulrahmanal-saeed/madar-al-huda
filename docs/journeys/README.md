@@ -15,7 +15,8 @@ Nothing in the engine writes, explains or chooses religious content.
 | --- | --- |
 | [Journey Engine](ENGINE.md) | Definition contract, progress storage and migration, Home and journey pages, offline files, reminder and privacy |
 | [Schedules](SCHEDULES.md) | The six strategies, Ramadan and Eid dates, sessions at Maghrib, content blocks |
-| [Journeys on the server](SERVER.md) | Draft storage, the owner's review queue, the 13 MCP tools, the media manifest |
+| [Journeys on the server](SERVER.md) | Draft storage, the owner's review queue, package imports with rollback, availability and release records, the 22 MCP tools, calendar editions, staging |
+| [Add a journey](ADD_A_JOURNEY.md) | The package format and the steps from a file to a released journey |
 | [Ramadan V2 dry run](RAMADAN_V2_IMPORT.md) | Reading the owner's Ramadan package and what stands before staging |
 
 ## The stack
@@ -76,11 +77,16 @@ it is a draft. The server reads the same file in
 3. Save it with `journeys_preview_definition_draft` and then
    `journeys_save_definition_draft`, with the preview's token and the
    owner's explicit confirmation. It is stored as `draft` or `in-review`.
-4. Import session drafts and media through the journey's own reviewed
-   import path, then have the owner review each session and media row in
-   the dashboard. `journeys_readiness_report` shows what is still open.
-5. Publishing, and listing the journey in `journeyCatalogProvider`, is a
-   separate step the owner takes. It is not part of this stack.
+4. Import session drafts as a package (see [Add a journey](ADD_A_JOURNEY.md)):
+   the dashboard's Import view or `journeys_preview_package_draft` and
+   `journeys_save_package_draft`. Every import is a draft, has a history
+   entry and can be rolled back. Then have the owner review each session
+   and media row in the dashboard. `journeys_readiness_report` shows what
+   is still open.
+5. Releasing is the owner's step in the dashboard's Manage view, and only
+   when every session is approved. A release record is not a deploy:
+   `hosting/tools/journeys-stage.php` builds the files to ship, and
+   shipping them stays a separate step.
 
 A journey with rules of its own (like the Tafsir units or Ramadan's dates)
 adds a small policy adapter beside its feature, as
@@ -110,8 +116,16 @@ of each session, which stays with people.
 
 - Session screens for calendar journeys, and moving the Tafsir Journey's
   own download screen onto the shared offline store.
+- The app still lists journeys from `journeyCatalogProvider` in code. It does
+  not yet read the staged `catalog.json`, so a released journey still needs
+  an app release to appear.
+- Countdown, phase and current session on the Home journey cards, and a
+  calendar view of the season.
+- Nine of the seventeen block types have no renderer yet, and blocks have no
+  inline or expandable display mode.
 - A session finished while the app stays open removes that day's reminder
   only when the app is opened again.
-- Staging the Ramadan V2 package: its 13 hadith lookups are still pending.
+- Staging the Ramadan V2 package: its 13 hadith lookups are still pending,
+  and the package is not imported into drafts.
 - On-device QA in Arabic and English.
 - No migration has been run on the live database, and nothing is published.

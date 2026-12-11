@@ -109,14 +109,14 @@ foreach ($db->query('SELECT body FROM journey_definition_revisions')->fetchAll(P
     js(in_array(json_decode($body, true)['publication'], JRN_DRAFT_STATES, true), 'every stored definition is a draft');
 }
 
-// Dashboard: off by default, owner-only, and its one action records a review.
+// Dashboard: off by default, owner-only, and only its listed actions exist.
 $_POST = ['owner_confirmed' => 'yes'];
 jsRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], 'jrn_review'), 'لمالك الموقع');
 putenv('MADAR_JOURNEYS_ADMIN=1');
 foreach (['editor', 'reviewer', 'admin', null] as $role) {
     jsRejects(fn () => jrnAdminAction($db, ['id' => 2, 'role' => $role], 'jrn_review'), 'لمالك الموقع');
 }
-foreach (['jrn_publish', 'jrn_import', 'jrn_delete', 'jrn_withdraw', 'jrn_edit'] as $action) {
+foreach (['jrn_publish', 'jrn_import', 'jrn_delete', 'jrn_deploy', 'jrn_edit', 'jrn_approve_all'] as $action) {
     jsRejects(fn () => jrnAdminAction($db, ['id' => 1, 'role' => 'owner'], $action), 'إجراء غير صالح');
 }
 $_POST = [];

@@ -4,7 +4,10 @@ declare(strict_types=1);
  * Dry run of the Ramadan V2 package. Reads files, prints a readiness report,
  * and writes nothing to any database. There is no import command.
  *
- *   php hosting/tools/journeys-ramadan-v2.php dry-run <package-dir> [--live=<checks.json>] [--report=<file>] [--definition=<file>]
+ *   php hosting/tools/journeys-ramadan-v2.php dry-run <package-dir> [--live=<checks.json>] [--report=<file>] [--definition=<file>] [--package=<file>]
+ *
+ * --package writes the same content as a generic journey package for the
+ * dashboard's import preview. Writing that file imports nothing.
  *
  * The package directory holds ramadan-sessions, ramadan-relationships,
  * ramadan-content-catalog and ramadan-editorial-decisions, as .json or .txt.
@@ -20,11 +23,11 @@ function rv2Fail(string $message, int $code = 1): never
 if (PHP_SAPI !== 'cli') rv2Fail('Command line only.', 2);
 $args = array_slice($argv, 1);
 if (($args[0] ?? null) !== 'dry-run' || !isset($args[1])) {
-    rv2Fail('Usage: php hosting/tools/journeys-ramadan-v2.php dry-run <package-dir> [--live=<checks.json>] [--report=<file>] [--definition=<file>]', 2);
+    rv2Fail('Usage: php hosting/tools/journeys-ramadan-v2.php dry-run <package-dir> [--live=<checks.json>] [--report=<file>] [--definition=<file>] [--package=<file>]', 2);
 }
 $options = [];
 foreach (array_slice($args, 2) as $arg) {
-    if (preg_match('/^--(live|report|definition)=(.+)$/D', $arg, $m) !== 1) rv2Fail("Unknown option: $arg", 2);
+    if (preg_match('/^--(live|report|definition|package)=(.+)$/D', $arg, $m) !== 1) rv2Fail("Unknown option: $arg", 2);
     $options[$m[1]] = $m[2];
 }
 $read = static function (string $path, int $limit): string {
@@ -52,6 +55,10 @@ try {
     if (isset($options['definition'])) {
         $definition = json_encode(rv2BuildDefinition($package), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         file_put_contents($options['definition'], $definition . PHP_EOL) !== false || rv2Fail('Cannot write the definition.');
+    }
+    if (isset($options['package'])) {
+        $generic = json_encode(rv2JourneyPackage($package), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        file_put_contents($options['package'], $generic . PHP_EOL) !== false || rv2Fail('Cannot write the package.');
     }
     exit($report['structurallyValid'] ? 0 : 1);
 } catch (Throwable $error) {

@@ -176,7 +176,7 @@ putenv('MADAR_JOURNEYS_MCP_KEY_IDS');
 jt(jrnAgentTools() === [], 'journey tools are hidden without a grant');
 putenv('MADAR_JOURNEYS_MCP_KEY_IDS=7');
 $tools = jrnAgentTools();
-jt(count($tools) === 13, 'thirteen journey tools');
+jt(count($tools) === 22, 'twenty-two journey tools');
 foreach ($tools as $tool) {
     jt(preg_match('/publish|approve|withdraw|import|delete/', $tool['name']) !== 1, "no publishing tool: {$tool['name']}");
     if (!$tool['annotations']['readOnlyHint'] && str_starts_with($tool['name'], 'journeys_save_')) {

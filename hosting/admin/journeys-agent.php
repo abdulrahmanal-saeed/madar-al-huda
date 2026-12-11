@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 /*
  * MCP tools for journeys: read, validate and save drafts. There is no tool
- * that approves, publishes, imports content as published or withdraws.
+ * that approves, releases, publishes, rolls back, changes availability,
+ * imports content as published or withdraws.
  * Approval is an owner's decision in the dashboard; publishing is a
  * separate release step outside MCP. A draft save needs a preview token
  * bound to the key and payload, and ownerConfirmed=true.
  */
 
-require_once __DIR__ . '/journeys-model.php';
+require_once __DIR__ . '/journeys-imports.php';
 
 /** Keys granted journey access, by id, from MADAR_JOURNEYS_MCP_KEY_IDS. */
 function jrnAgentKeys(): array
@@ -28,6 +29,7 @@ function jrnAgentTools(): array
     $base = ['type' => 'integer', 'minimum' => 0, 'description' => 'The definition revision you read; 0 for a new journey.'];
     $confirm = ['confirmation' => ['type' => 'string'], 'ownerConfirmed' => ['type' => 'boolean']];
     $media = ['type' => 'array', 'maxItems' => 200, 'items' => ['type' => 'object']];
+    $package = ['type' => 'string', 'description' => 'The journey package as UTF-8 JSON text (schemaVersion 1, kind madar-journey-package, publishAllowed false).'];
     $definitions = [
         ['list', 'List journeys: the built-in Tafsir Journey and saved definition drafts.', [], [], true],
         ['get_definition', 'Read the current definition draft of a journey and its revision.', ['journeyId' => $journey], ['journeyId'], true],
@@ -50,6 +52,27 @@ function jrnAgentTools(): array
             ['journeyId' => $journey, 'items' => $media], ['journeyId', 'items'], false],
         ['save_media_draft', 'Save the previewed media items as unreviewed drafts. Needs the token and the owner\'s explicit confirmation.',
             ['journeyId' => $journey, 'items' => $media] + $confirm, ['journeyId', 'items', 'confirmation', 'ownerConfirmed'], false],
+        ['validate_package', 'Check a journey package (definition and session drafts in one JSON file). Saves nothing.',
+            ['package' => $package], ['package'], true],
+        ['preview_package_draft', 'Preview importing a journey package as private drafts: created, updated, unchanged, conflicts, orphaned drafts and unresolved references. Returns a token when it can be saved.',
+            ['package' => $package], ['package'], false],
+        ['save_package_draft', 'Save the previewed package as private drafts in one transaction. Needs the preview token and the owner\'s explicit confirmation. Nothing is approved, released or published.',
+            ['package' => $package] + $confirm, ['package', 'confirmation', 'ownerConfirmed'], false],
+        ['package_history', 'Past package imports with their counts and rollback state. Rollback is an owner action in the dashboard.',
+            ['journeyId' => $journey], [], true],
+        ['missing_references', 'References of a journey that do not resolve to a published record, with their status.',
+            ['journeyId' => $journey], ['journeyId'], true],
+        ['search_references', 'Search the catalog for records a journey block could reference. Results are records, never text to copy.',
+            ['query' => ['type' => 'string', 'minLength' => 2, 'maxLength' => 200],
+                'kind' => ['type' => 'string', 'enum' => array_keys(array_filter(JRN_REFERENCE_TYPES))],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 50]], ['query'], true],
+        ['media_availability', 'Media of a journey by review and rights state. Every item is unpublished until a release.',
+            ['journeyId' => $journey], ['journeyId'], true],
+        ['preview_calendar_edition', 'The civil date of each session of a calendar journey in a Hijri year, with optional month corrections like {"1448-09": {"shift": 1, "length": 30}}. Saves nothing.',
+            ['journeyId' => $journey, 'hijriYear' => ['type' => 'integer', 'minimum' => 1400, 'maximum' => 1600],
+                'corrections' => ['type' => 'object']], ['journeyId', 'hijriYear'], true],
+        ['availability', 'Availability settings, the release in force and readiness of a journey. Read only: releasing is the owner\'s step in the dashboard.',
+            ['journeyId' => $journey], ['journeyId'], true],
     ];
     return array_map(static fn (array $row): array => [
         'name' => 'journeys_' . $row[0], 'description' => $row[1],
@@ -122,11 +145,66 @@ function jrnAgentCall(PDO $db, array $key, string $tool, array $args): array
             case 'journeys_save_media_draft':
                 return catalogAgentResult(jrnSaveMedia($db, jrnAgentString($args, 'journeyId'), $args['items'] ?? null, $keyId, $actor,
                     (string) ($args['confirmation'] ?? ''), ($args['ownerConfirmed'] ?? null) === true), 'draft');
+            case 'journeys_validate_package':
+                $package = jrnReadPackage((string) ($args['package'] ?? ''));
+                return catalogAgentResult(['valid' => $package['invalid'] === [], 'journeyId' => $package['journeyId'],
+                    'packageId' => $package['packageId'], 'digest' => $package['digest'], 'invalid' => $package['invalid'],
+                    'warnings' => $package['warnings'], 'sessions' => count(jrnSessions($package['definition'])),
+                    'drafts' => count($package['rows'])]);
+            case 'journeys_preview_package_draft':
+                return catalogAgentResult(jrnPreviewImport($db, jrnReadPackage((string) ($args['package'] ?? '')), $keyId), 'preview');
+            case 'journeys_save_package_draft':
+                return catalogAgentResult(jrnCommitImport($db, jrnReadPackage((string) ($args['package'] ?? '')), $keyId, $actor,
+                    (string) ($args['confirmation'] ?? ''), ($args['ownerConfirmed'] ?? null) === true), 'draft');
+            case 'journeys_package_history':
+                return catalogAgentResult(['imports' => jrnImportHistory($db, isset($args['journeyId']) ? jrnAgentString($args, 'journeyId') : null)]);
+            case 'journeys_missing_references':
+                return catalogAgentResult(['references' => array_values(array_filter(jrnReferences($db, jrnAgentString($args, 'journeyId')),
+                    static fn (array $ref): bool => !in_array($ref['status'], ['ok', 'draft'], true)))]);
+            case 'journeys_search_references':
+                $query = $args['query'] ?? null;
+                $kind = $args['kind'] ?? null;
+                $limit = $args['limit'] ?? 20;
+                if (!is_string($query) || mb_strlen(trim($query)) < 2 || mb_strlen($query) > 200) catalogAgentFail('INVALID_ARGUMENT: query');
+                if ($kind !== null && (!is_string($kind) || (JRN_REFERENCE_TYPES[$kind] ?? null) === null)) catalogAgentFail('INVALID_ARGUMENT: kind');
+                if (!is_int($limit) || $limit < 1 || $limit > 50) catalogAgentFail('INVALID_ARGUMENT: limit');
+                $filters = ['query' => $query] + ($kind === null ? [] : ['contentType' => JRN_REFERENCE_TYPES[$kind]]);
+                $found = catalogSearch($db, $filters, $limit);
+                return catalogAgentResult(['items' => $found['items'], 'total' => $found['total'],
+                    'note' => 'Use a record as a reference by kind and canonical id. An unpublished record does not resolve.']);
+            case 'journeys_media_availability':
+                $items = jrnMediaManifest($db, jrnAgentString($args, 'journeyId'))['items'];
+                $summary = ['approved' => 0, 'pending' => 0, 'rightsCleared' => 0, 'rightsPending' => 0];
+                foreach ($items as $item) {
+                    $summary[$item['editorial'] === 'approved' ? 'approved' : 'pending']++;
+                    $summary[$item['rights'] === 'cleared' ? 'rightsCleared' : 'rightsPending']++;
+                }
+                return catalogAgentResult(['summary' => $summary, 'items' => array_map(static fn (array $item): array =>
+                    array_intersect_key($item, array_flip(['mediaId', 'sessionId', 'title', 'format', 'language', 'bytes', 'rights', 'offlineLicensed',
+                        'editorial', 'review', 'publicationStatus'])), $items)]);
+            case 'journeys_preview_calendar_edition':
+                $entry = jrnDefinition($db, jrnAgentString($args, 'journeyId'));
+                if ($entry === null) catalogAgentFail('NOT_FOUND: Unknown journey.');
+                $year = $args['hijriYear'] ?? null;
+                $corrections = $args['corrections'] ?? [];
+                if (!is_int($year)) catalogAgentFail('INVALID_ARGUMENT: hijriYear');
+                if (!is_array($corrections) || ($corrections !== [] && array_is_list($corrections)) || count($corrections) > 24) {
+                    catalogAgentFail('INVALID_ARGUMENT: corrections');
+                }
+                return catalogAgentResult(jrnCalendarEdition($entry['definition'], $year, $corrections));
+            case 'journeys_availability':
+                $journeyId = jrnAgentString($args, 'journeyId');
+                $readiness = jrnReadiness($db, $journeyId);
+                $release = jrnCurrentRelease($db, $journeyId);
+                return catalogAgentResult(['journeyId' => $journeyId, 'settings' => jrnSettings($db, $journeyId),
+                    'release' => $release === null ? null : array_intersect_key($release, array_flip(['id', 'decidedAt', 'definitionRevision'])),
+                    'readyForRelease' => $readiness['readyForRelease'], 'reviews' => $readiness['reviews'],
+                    'note' => 'Releasing and availability are changed by the owner in the dashboard.']);
             default:
                 catalogAgentFail('NOT_FOUND: Unknown journeys tool.');
         }
     } catch (JsonException) {
-        catalogAgentFail('INVALID_ARGUMENT: The definition is not valid JSON.');
+        catalogAgentFail('INVALID_ARGUMENT: The definition or package is not valid JSON.');
     } catch (InvalidArgumentException $error) {
         catalogAgentFail($error->getMessage());
     }

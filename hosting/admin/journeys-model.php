@@ -22,7 +22,7 @@ const JRN_MAX_SESSIONS = 1000;
 const JRN_MAX_NOTE = 500;
 const JRN_MEDIA_HOST = 'quran.abdulrahmanalsaeed.com';
 const JRN_MEDIA_MAX_BYTES = 100 * 1024 * 1024;
-const JRN_TABLES = ['journey_reviews', 'journey_media', 'journey_session_heads', 'journey_session_revisions',
+const JRN_TABLES = ['journey_events', 'journey_releases', 'journey_settings', 'journey_imports', 'journey_reviews', 'journey_media', 'journey_session_heads', 'journey_session_revisions',
     'journey_definition_heads', 'journey_definition_revisions', 'journey_schema'];
 
 const JRN_STRATEGIES = ['sequential' => false, 'fixed-duration' => false, 'flexible' => false,
@@ -74,6 +74,22 @@ function jrnMigrate(PDO $db, string $actor = 'system'): void
         decision TEXT NOT NULL CHECK (decision IN ('approved', 'changes_requested')),
         note TEXT NOT NULL DEFAULT '', reviewer TEXT NOT NULL, decided_at INTEGER NOT NULL)");
     $db->exec('CREATE INDEX IF NOT EXISTS journey_reviews_target ON journey_reviews(journey_id, target, target_id, id)');
+    // Each package import, so it can be listed and rolled back as one batch.
+    $db->exec('CREATE TABLE IF NOT EXISTS journey_imports (
+        digest TEXT PRIMARY KEY, journey_id TEXT NOT NULL, package_id TEXT NOT NULL, actor TEXT NOT NULL,
+        committed_at INTEGER NOT NULL, result TEXT NOT NULL, rolled_back_at INTEGER, rolled_back_by TEXT)');
+    // How a journey is offered once released. Saving settings publishes nothing.
+    $db->exec('CREATE TABLE IF NOT EXISTS journey_settings (
+        journey_id TEXT PRIMARY KEY, body TEXT NOT NULL, actor TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+    // Owner release decisions: an exact snapshot of approved revisions. Appended, never edited.
+    $db->exec("CREATE TABLE IF NOT EXISTS journey_releases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id TEXT NOT NULL,
+        action TEXT NOT NULL CHECK (action IN ('release', 'withdraw')),
+        snapshot TEXT NOT NULL, actor TEXT NOT NULL, decided_at INTEGER NOT NULL)");
+    // An append-only history of owner and import actions on journeys.
+    $db->exec('CREATE TABLE IF NOT EXISTS journey_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, journey_id TEXT NOT NULL, action TEXT NOT NULL,
+        detail TEXT NOT NULL, actor TEXT NOT NULL, at INTEGER NOT NULL)');
     $db->prepare('INSERT OR IGNORE INTO journey_schema(version, applied_at, applied_by) VALUES (?, ?, ?)')
         ->execute([JRN_SCHEMA_VERSION, time(), $actor]);
 }

@@ -22,6 +22,8 @@ Project-level roadmap and statuses: [../plan/README.md](../plan/README.md) and [
 
 | TAF-001 | Local tafsir engine: QUL pipeline, dashboard, first-party API, Flutter offline reader | Coding agent | REVIEW | Branch `feature/local-tafsir-engine`; [docs/tafsir](../docs/tafsir/PROGRESS.md). Sources validated, release 1.0.0 built and verified locally, external tafsir API removed. Data not uploaded (no credentials here); QUL licence still «not yet confirmed» |
 
+| JRN-001 | Journeys server: package imports with rollback, owner configuration, release records, staging, 22 MCP tools | Coding agent (Claude Code) | REVIEW | Branch `claude/journey-imports-admin` (draft PR); all `hosting/tests/journeys*_test.php` pass; nothing imported, released or deployed; see [docs/journeys/SERVER.md](../docs/journeys/SERVER.md) |
+
 ## Execution rules
 - Explicit owner, branch, tests and reviewer comments for each task.
 - Never infer content reuse rights from public web availability.
