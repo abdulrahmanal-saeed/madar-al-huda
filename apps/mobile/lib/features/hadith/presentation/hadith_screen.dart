@@ -193,7 +193,8 @@ class _TopicsTabState extends ConsumerState<_TopicsTab> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       if (needle.isNotEmpty) ...[
-                        Card(
+                        MadarCard(
+                          padding: EdgeInsets.zero,
                           key: const Key('hadith-search-texts'),
                           child: ListTile(
                             leading: const MadarRowIcon(Icons.manage_search),
@@ -343,7 +344,8 @@ class _TopicTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasChildren = catalog.childrenOf(category.id).isNotEmpty;
-    return Card(
+    return MadarCard(
+      padding: EdgeInsets.zero,
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: ListTile(
         key: ValueKey('hadith-subtopic-${category.id}'),
@@ -383,10 +385,10 @@ class _TopicScreen extends StatelessWidget {
           SliverResponsiveContent(
             sliver: SliverList.list(
               children: [
-                Card(
+                MadarCard(
+                  padding: EdgeInsets.zero,
                   color: theme.colorScheme.primaryContainer,
                   margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
                   child: ListTile(
                     key: const Key('hadith-all-in-topic'),
                     contentPadding: const EdgeInsets.symmetric(
@@ -532,9 +534,9 @@ class _HadithListScreenState extends ConsumerState<HadithListScreen> {
               constraints: const BoxConstraints(
                 maxWidth: AppBreakpoints.maxContentWidth,
               ),
-              child: Card(
+              child: MadarCard(
+                padding: EdgeInsets.zero,
                 margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: ValueKey('hadith-${item.id}'),
                   onTap: () => _open(
@@ -753,7 +755,8 @@ class _HadithBody extends ConsumerWidget {
       height: 1.9,
     );
 
-    Widget section(String title, IconData icon, Widget child) => Card(
+    Widget section(String title, IconData icon, Widget child) => MadarCard(
+      padding: EdgeInsets.zero,
       margin: const EdgeInsets.only(top: AppSpacing.md),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -1036,9 +1039,9 @@ class _HadithBody extends ConsumerWidget {
                     ),
                   if (hadith.reference case final reference?
                       when reference.isNotEmpty)
-                    Card(
+                    MadarCard(
+                      padding: EdgeInsets.zero,
                       margin: const EdgeInsets.only(top: AppSpacing.md),
-                      clipBehavior: Clip.antiAlias,
                       child: ExpansionTile(
                         leading: Icon(
                           Icons.library_books_outlined,
@@ -1111,7 +1114,8 @@ class _HadithFavoritesScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
                 for (final (index, id) in ids.indexed)
-                  Card(
+                  MadarCard(
+                    padding: EdgeInsets.zero,
                     margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: ListTile(
                       leading: Icon(
@@ -1143,7 +1147,8 @@ class _HadithFavoritesScreen extends ConsumerWidget {
                     ),
                   ),
                 for (final item in local)
-                  Card(
+                  MadarCard(
+                    padding: EdgeInsets.zero,
                     margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: ListTile(
                       key: Key('hadith-local-favorite-${item.stableId}'),

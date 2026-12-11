@@ -306,6 +306,7 @@ class MadarCard extends StatelessWidget {
     this.color,
     this.radius = 18,
     this.borderColor,
+    this.margin,
   });
 
   final Widget child;
@@ -315,11 +316,14 @@ class MadarCard extends StatelessWidget {
   final double radius;
   final Color? borderColor;
 
+  /// Space kept around the card, as [Card.margin] does; none by default.
+  final EdgeInsetsGeometry? margin;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shape = BorderRadius.circular(radius);
-    return Material(
+    final card = Material(
       color: color ?? scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: shape,
@@ -331,6 +335,7 @@ class MadarCard extends StatelessWidget {
         child: Padding(padding: padding, child: child),
       ),
     );
+    return margin == null ? card : Padding(padding: margin!, child: card);
   }
 }
 
