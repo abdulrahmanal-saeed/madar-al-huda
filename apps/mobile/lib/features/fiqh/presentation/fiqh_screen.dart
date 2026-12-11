@@ -559,7 +559,8 @@ class FiqhIssueScreen extends ConsumerWidget {
                 Text(
                   title,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
                     height: 1.35,
                   ),
                 ),
@@ -584,30 +585,21 @@ class FiqhIssueScreen extends ConsumerWidget {
                   scale: scale,
                 ),
                 if (availableSchools.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ar ? 'أقوال المذاهب' : 'The schools',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      if (availableSchools.length > 1)
-                        FilledButton.tonalIcon(
-                          key: const Key('fiqh-compare'),
-                          onPressed: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute(
-                              builder: (_) => _ComparisonScreen(issue: issue),
+                  MadarSectionTitle(
+                    ar ? 'أقوال المذاهب' : 'The schools',
+                    trailing: availableSchools.length > 1
+                        ? FilledButton.tonalIcon(
+                            key: const Key('fiqh-compare'),
+                            onPressed: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => _ComparisonScreen(issue: issue),
+                              ),
                             ),
-                          ),
-                          icon: const Icon(Icons.compare_arrows),
-                          label: Text(ar ? 'قارن' : 'Compare'),
-                        ),
-                    ],
+                            icon: const Icon(Icons.compare_arrows),
+                            label: Text(ar ? 'قارن' : 'Compare'),
+                          )
+                        : null,
                   ),
-                  const SizedBox(height: AppSpacing.md),
                   for (final school in availableSchools)
                     _SchoolCard(
                       school: school,
@@ -618,13 +610,7 @@ class FiqhIssueScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.md),
                 ],
                 if (evidence.isNotEmpty) ...[
-                  Text(
-                    ar ? 'الأدلة' : 'Evidence',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
+                  MadarSectionTitle(ar ? 'الأدلة' : 'Evidence'),
                   for (final row in evidence)
                     _EvidenceCard(
                       evidence: row,
@@ -730,109 +716,85 @@ class _SchoolCard extends StatelessWidget {
             ' — ${fiqhText(ref['locator'], ar)}',
     ];
     final body = readingBodyStyle(context, scale: scale);
-    return Card(
+    // Every school gets the same card, as on the board; its colour only
+    // marks the name, so the rulings read side by side.
+    return Padding(
       key: ValueKey('fiqh-school-$school'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      clipBehavior: Clip.antiAlias,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: BorderDirectional(start: BorderSide(color: color, width: 5)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 15,
-                    backgroundColor: color.withValues(alpha: .15),
-                    child: Text(
-                      _schoolName(school, ar).characters.elementAt(ar ? 2 : 0),
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    ar
-                        ? 'المذهب ${_schoolName(school, ar)}'
-                        : _schoolName(school, ar),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MadarCard(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: MadarPill(
+                ar
+                    ? 'المذهب ${_schoolName(school, ar)}'
+                    : _schoolName(school, ar),
+                background: color.withValues(alpha: .12),
+                foreground: color,
               ),
-              if (ruling.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                SelectableText(
-                  ruling,
-                  style: body.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ],
-              if (explanation.isNotEmpty ||
-                  reasoning.isNotEmpty ||
-                  references.isNotEmpty)
-                Theme(
-                  data: theme.copyWith(dividerColor: Colors.transparent),
-                  child: ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(
-                      bottom: AppSpacing.sm,
-                    ),
-                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                    iconColor: color,
-                    title: Text(
-                      ar ? 'الشرح والتعليل' : 'Explanation and reasoning',
-                      style: theme.textTheme.labelLarge?.copyWith(color: color),
-                    ),
-                    children: [
-                      if (explanation.isNotEmpty)
-                        SelectableText(explanation, style: body),
-                      if (reasoning.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          ar ? 'التعليل' : 'Reasoning',
-                          style: theme.textTheme.labelLarge,
-                        ),
-                        SelectableText(reasoning, style: body),
-                      ],
-                      for (final reference in references)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.xs),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.bookmark_border,
-                                size: 16,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: AppSpacing.xs),
-                              Expanded(
-                                child: SelectableText(
-                                  reference,
-                                  style: theme.textTheme.bodySmall,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+            ),
+            if (ruling.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SelectableText(
+                ruling,
+                style: body.copyWith(fontWeight: FontWeight.w700),
+              ),
             ],
-          ),
+            if (explanation.isNotEmpty ||
+                reasoning.isNotEmpty ||
+                references.isNotEmpty)
+              Theme(
+                data: theme.copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                  iconColor: color,
+                  title: Text(
+                    ar ? 'الشرح والتعليل' : 'Explanation and reasoning',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  children: [
+                    if (explanation.isNotEmpty)
+                      SelectableText(explanation, style: body),
+                    if (reasoning.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        ar ? 'التعليل' : 'Reasoning',
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      SelectableText(reasoning, style: body),
+                    ],
+                    for (final reference in references)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.bookmark_border,
+                              size: 16,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Expanded(
+                              child: SelectableText(
+                                reference,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -856,24 +818,27 @@ class _EvidenceCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final type = '${evidence['type'] ?? ''}';
-    final (icon, label) = switch (type) {
-      'quran' => (Icons.menu_book, ar ? 'من القرآن' : 'Quran'),
-      'hadith' => (Icons.format_quote, ar ? 'من السنة' : 'Hadith'),
-      _ => (Icons.lightbulb_outline, ar ? 'دليل' : 'Evidence'),
+    final (category, label) = switch (type) {
+      'quran' => (MadarCategory.quran, ar ? 'من القرآن' : 'Quran'),
+      'hadith' => (MadarCategory.library, ar ? 'من السنة' : 'Hadith'),
+      _ => (MadarCategory.now, ar ? 'دليل' : 'Evidence'),
     };
+    final tint = category.colors(theme.brightness);
     final grading = fiqhText(evidence['grading'], ar);
     final explanation = fiqhText(evidence['explanation'], ar);
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      color: scheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MadarCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: MetaPill(label: label, icon: icon),
+              child: MadarPill(
+                label,
+                background: tint.background,
+                foreground: tint.foreground,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
             SelectableText(
@@ -955,7 +920,8 @@ class _ComparisonScreenState extends ConsumerState<_ComparisonScreen> {
                 Text(
                   fiqhText(issue['title'], ar),
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -1030,35 +996,27 @@ class _ComparisonScreenState extends ConsumerState<_ComparisonScreen> {
                   for (final school in fiqhSchools)
                     if (fiqhText(fiqhRecord(positions[school])[_aspect], ar)
                         case final text when text.isNotEmpty)
-                      Card(
+                      Padding(
                         key: ValueKey('fiqh-compare-$school'),
-                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                        clipBehavior: Clip.antiAlias,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: BorderDirectional(
-                              start: BorderSide(
-                                color: _schoolColor(school, scheme),
-                                width: 5,
-                              ),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: MadarCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: MadarPill(
                                   _schoolName(school, ar),
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    color: _schoolColor(school, scheme),
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                  background: _schoolColor(
+                                    school,
+                                    scheme,
+                                  ).withValues(alpha: .12),
+                                  foreground: _schoolColor(school, scheme),
                                 ),
-                                const SizedBox(height: AppSpacing.xs),
-                                SelectableText(text, style: body),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              SelectableText(text, style: body),
+                            ],
                           ),
                         ),
                       ),
