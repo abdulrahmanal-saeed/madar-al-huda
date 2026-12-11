@@ -200,6 +200,20 @@ still stands; anything else is held back and listed. Source ids stay
 private. It uploads nothing: serving the folder under `/journey-data/` is a
 deploy step the owner runs. It has not been run against the live database.
 
+## App feeds
+
+`/admin/?feed=journeys` lists the journeys that are released and switched
+on, each with its exact released definition and how the owner wants it
+shown on Home. `/admin/?feed=journey-session&journey=<id>&session=<id>`
+gives one session's released words. A journey is left out of both whole if
+any of its sessions is not approved at its released revision, so the app
+never sees unpublished text. Source ids stay private. Both answer GET and
+HEAD only, carry an ETag, and answer 503 rather than a half list when the
+store cannot be read. The app reads them only while the owner's
+«الرحلات الإيمانية» switch is on, so a standard journey needs no app
+release; a journey with a screen of its own, like the Tafsir Journey,
+still ships in the app.
+
 ## Not in this change
 
 Running any migration, import, release or staging on the live database;

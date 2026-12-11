@@ -8,12 +8,18 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../academy/data/academy_data.dart';
+import '../../academy/presentation/academy_activity_panel.dart';
+import '../../adhkar/data/adhkar_catalog.dart';
+import '../../adhkar/presentation/hisn_screen.dart';
+import '../../adhkar/presentation/merits_screen.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../articles/presentation/articles_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../fiqh/presentation/fiqh_screen.dart';
 import '../../hadith/data/hadith_app_data.dart';
 import '../../hadith/presentation/hadith_record_reader.dart';
+import '../../home/data/daily_duas.dart';
+import '../../library/domain/library_sections.dart' as sections;
 import '../../names/names_screen.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../domain/journey_definition.dart';
@@ -31,8 +37,19 @@ const journeyRenderedKinds = {
   'hadith',
   'names-of-allah',
   'academy-lesson',
+  'academy-activity',
+  'academy-assessment',
+  'adhkar',
+  'hisn',
+  'dua',
   'media',
   'quran-range',
+  'tafsir',
+  'recitation',
+  'story',
+  'seerah',
+  'companion-story',
+  'journey-session',
   'tafsir-journey-unit',
 };
 
@@ -41,12 +58,17 @@ const journeyRenderedKinds = {
 class JourneyBlockView extends StatelessWidget {
   const JourneyBlockView({
     required this.block,
+    this.definition,
     this.text,
     this.vocabulary = const [],
     super.key,
   });
 
   final JourneyContentBlock block;
+
+  /// The journey the block belongs to, for a link to another of its
+  /// sessions.
+  final JourneyDefinition? definition;
 
   /// The reviewed words for a text block, from the session's content.
   final String? text;
@@ -84,6 +106,20 @@ class JourneyBlockView extends StatelessWidget {
       'academy-lesson' => _AcademyLessonBlock(id: reference.id),
       'media' => _MediaBlock(id: reference.id),
       'quran-range' => _QuranRangeBlock(id: reference.id),
+      'tafsir' => _TafsirBlock(id: reference.id),
+      'recitation' => _RecitationBlock(id: reference.id),
+      'adhkar' => _DhikrBlock(id: reference.id),
+      'hisn' => _HisnBlock(id: reference.id),
+      'dua' => _DuaBlock(id: reference.id),
+      'academy-activity' => _AcademyActivityBlock(id: reference.id),
+      'academy-assessment' => _AcademyAssessmentBlock(id: reference.id),
+      'story' ||
+      'seerah' ||
+      'companion-story' => _LibraryEpisodeBlock(id: reference.id),
+      'journey-session' => _SessionLinkBlock(
+        definition: definition,
+        id: reference.id,
+      ),
       'tafsir-journey-unit' => _LinkCard(
         icon: Icons.menu_book_rounded,
         title: journeyCopy(context, 'رحلة مع القرآن', 'Quran Tafsir Journey'),
@@ -421,4 +457,420 @@ class _QuranRangeBlock extends ConsumerWidget {
       onTap: () => context.push(AppRoutes.verse(range.surah, range.from)),
     );
   }
+}
+
+/// `work:surah:ayah`, such as `muyassar:2:183`: the verse opens with its
+/// tafsir in the Mushaf.
+final _tafsirId = RegExp(
+  r'^[a-z0-9][a-z0-9_-]{0,63}:([0-9]{1,3}):([0-9]{1,3})$',
+);
+
+({int surah, int ayah})? parseTafsirId(String id) {
+  final match = _tafsirId.firstMatch(id);
+  if (match == null) return null;
+  final surah = int.parse(match[1]!);
+  final ayah = int.parse(match[2]!);
+  if (surah < 1 || surah > 114 || ayah < 1 || ayah > 286) return null;
+  return (surah: surah, ayah: ayah);
+}
+
+class _TafsirBlock extends ConsumerWidget {
+  const _TafsirBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final verse = parseTafsirId(id);
+    if (verse == null) return const JourneyPartUnavailable();
+    final language = Localizations.localeOf(context).languageCode;
+    final edition = ref.watch(mushafEditionProvider).value;
+    return _LinkCard(
+      icon: Icons.menu_book_outlined,
+      title: journeyCopy(context, 'تفسير الآية', 'Tafsir of the verse'),
+      subtitle: quranRangeLabel(language, (
+        surah: verse.surah,
+        from: verse.ayah,
+        to: verse.ayah,
+      ), surahName: edition?.surahs[verse.surah - 1].name(language)),
+      onTap: () => context.push(AppRoutes.verse(verse.surah, verse.ayah)),
+    );
+  }
+}
+
+/// A recitation is shown only when it names verses (`surah:from-to`): they
+/// open in the Mushaf, where the reader's own reciter plays them.
+class _RecitationBlock extends ConsumerWidget {
+  const _RecitationBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final range = parseQuranRange(id);
+    if (range == null) return const JourneyPartUnavailable();
+    final language = Localizations.localeOf(context).languageCode;
+    final edition = ref.watch(mushafEditionProvider).value;
+    return _LinkCard(
+      icon: Icons.headphones_rounded,
+      title: journeyCopy(context, 'استمع إلى الآيات', 'Listen to the verses'),
+      subtitle: quranRangeLabel(
+        language,
+        range,
+        surahName: edition?.surahs[range.surah - 1].name(language),
+      ),
+      onTap: () => context.push(AppRoutes.verse(range.surah, range.from)),
+    );
+  }
+}
+
+class _DhikrBlock extends ConsumerWidget {
+  const _DhikrBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = Localizations.localeOf(context).languageCode;
+    return ref
+        .watch(adhkarCatalogProvider)
+        .when(
+          loading: _loading,
+          error: (_, _) => const JourneyPartUnavailable(),
+          data: (catalog) {
+            final entry = catalog.groups
+                .expand((group) => group.entries)
+                .where((entry) => entry.id == id)
+                .firstOrNull;
+            final title = entry?.title.pick(language) ?? '';
+            if (entry == null || title.isEmpty) {
+              return const JourneyPartUnavailable();
+            }
+            return _LinkCard(
+              icon: Icons.spa_outlined,
+              title: title,
+              subtitle: journeyCopy(context, 'من الأذكار', 'Remembrance'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => DhikrEntryScreen(entry: entry),
+                ),
+              ),
+            );
+          },
+        );
+  }
+}
+
+class _HisnBlock extends ConsumerWidget {
+  const _HisnBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = Localizations.localeOf(context).languageCode;
+    return ref
+        .watch(adhkarCatalogProvider)
+        .when(
+          loading: _loading,
+          error: (_, _) => const JourneyPartUnavailable(),
+          data: (catalog) {
+            // By the topic's stable id, never its place in the list.
+            final topic = catalog.hisnTopics
+                .where((topic) => topic.id == id)
+                .firstOrNull;
+            final title = topic?.title.pick(language) ?? '';
+            if (topic == null || title.isEmpty) {
+              return const JourneyPartUnavailable();
+            }
+            return _LinkCard(
+              icon: Icons.shield_moon_outlined,
+              title: title,
+              subtitle: journeyCopy(context, 'من حصن المسلم', 'Hisn al-Muslim'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      HisnScreen(catalog: catalog, initialTopicId: id),
+                ),
+              ),
+            );
+          },
+        );
+  }
+}
+
+/// A published daily dua by its id, shown with its source; a dua that is
+/// a Quran verse range opens in the Mushaf.
+class _DuaBlock extends ConsumerWidget {
+  const _DuaBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (_verseDua(id) case final range?) {
+      return _QuranRangeBlock(id: '${range.surah}:${range.from}-${range.to}');
+    }
+    final ar = _ar(context);
+    return ref
+        .watch(dailyDuasProvider)
+        .when(
+          loading: _loading,
+          error: (_, _) => const JourneyPartUnavailable(),
+          data: (duas) {
+            final dua = duas.where((dua) => dua.id == id).firstOrNull;
+            if (dua == null || dua.ar.trim().isEmpty) {
+              return const JourneyPartUnavailable();
+            }
+            final source = ar ? dua.sourceAr : dua.sourceEn;
+            return JourneySection(
+              title: journeyCopy(context, 'دعاء', 'Dua'),
+              icon: Icons.volunteer_activism_outlined,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    dua.ar,
+                    textDirection: TextDirection.rtl,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(height: 1.9),
+                  ),
+                  if (!ar && dua.en.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(dua.en),
+                  ],
+                  if (source.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      source,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
+        );
+  }
+
+  static ({int surah, int from, int to})? _verseDua(String id) {
+    final single = RegExp(r'^([0-9]{1,3}):([0-9]{1,3})$').firstMatch(id);
+    if (single != null) return parseQuranRange('$id-${single[2]}');
+    return parseQuranRange(id);
+  }
+}
+
+class _AcademyActivityBlock extends ConsumerWidget {
+  const _AcademyActivityBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(academyCatalogProvider)
+        .when(
+          loading: _loading,
+          error: (_, _) => const JourneyPartUnavailable(),
+          data: (catalog) {
+            for (final lesson in catalog.lessons.values) {
+              final activity = lesson.activities
+                  .where((activity) => activity.id == id)
+                  .firstOrNull;
+              if (activity != null) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: AcademyActivityPanel(
+                    lessonId: lesson.id,
+                    activities: [activity],
+                  ),
+                );
+              }
+            }
+            return const JourneyPartUnavailable();
+          },
+        );
+  }
+}
+
+/// An academy exam by its id, or a lesson's quiz by the lesson's id
+/// (optionally written `quiz:<lesson>`).
+class _AcademyAssessmentBlock extends ConsumerWidget {
+  const _AcademyAssessmentBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = _ar(context) ? 'ar' : 'en';
+    return ref
+        .watch(academyCatalogProvider)
+        .when(
+          loading: _loading,
+          error: (_, _) => const JourneyPartUnavailable(),
+          data: (catalog) {
+            if (catalog.exams.containsKey(id)) {
+              return _LinkCard(
+                icon: Icons.fact_check_outlined,
+                title: journeyCopy(
+                  context,
+                  'اختبار الأكاديمية',
+                  'Academy exam',
+                ),
+                onTap: () => context.push(AppRoutes.academyExam(id)),
+              );
+            }
+            final lessonId = id.startsWith('quiz:') ? id.substring(5) : id;
+            final lesson = catalog.lessons[lessonId];
+            final title = lesson?.title?.forLanguage(language);
+            if (lesson?.quiz == null || title == null) {
+              return const JourneyPartUnavailable();
+            }
+            return _LinkCard(
+              icon: Icons.quiz_outlined,
+              title: journeyCopy(context, 'اختبار قصير', 'Short quiz'),
+              subtitle: title,
+              onTap: () => context.push(AppRoutes.academyQuiz(lessonId)),
+            );
+          },
+        );
+  }
+}
+
+/// Where a story, Seerah or companion reference points in the library: a
+/// published section and season, and an episode when the id names one.
+/// Ids are `section/season`, `section/episode` or `section/season/episode`.
+({String section, sections.LinksEntry entry, String seasonId, int? episode})?
+journeyLibraryTarget(
+  String id,
+  Map<String, Object?>? feed,
+  List<sections.LibraryEntry> library,
+) {
+  final parts = id.split('/');
+  if (parts.length < 2 || parts.length > 3) return null;
+  final section = parts.first;
+  final entry = library
+      .whereType<sections.LinksEntry>()
+      .where((entry) => entry.id == section)
+      .firstOrNull;
+  final appearance = feed?['appearance'];
+  final raw = appearance is Map ? appearance['sections'] : null;
+  if (entry == null || raw is! List) return null;
+  final rawSection = raw
+      .whereType<Map<Object?, Object?>>()
+      .where((item) => item['id'] == section)
+      .firstOrNull;
+  final seasons = rawSection?['seasons'];
+  if (seasons is! List) return null;
+  for (final season in seasons.whereType<Map<Object?, Object?>>()) {
+    final seasonId = season['id'];
+    if (seasonId is! String) continue;
+    final published = entry.seasons
+        .where((series) => series.id == '$section-$seasonId')
+        .firstOrNull;
+    if (published == null) continue;
+    if (parts.length == 3 && parts[1] != seasonId) continue;
+    if (parts.length == 2 && parts[1] == seasonId) {
+      return (
+        section: section,
+        entry: entry,
+        seasonId: seasonId,
+        episode: null,
+      );
+    }
+    final episodes = season['episodes'];
+    if (episodes is! List) continue;
+    for (final episode in episodes.whereType<Map<Object?, Object?>>()) {
+      final number = episode['number'];
+      if (episode['id'] != parts.last || number is! int) continue;
+      // Only an episode the library itself shows (with its media) opens.
+      if (!published.episodes.any((row) => row.number == number)) return null;
+      return (
+        section: section,
+        entry: entry,
+        seasonId: seasonId,
+        episode: number,
+      );
+    }
+  }
+  return null;
+}
+
+class _LibraryEpisodeBlock extends ConsumerWidget {
+  const _LibraryEpisodeBlock({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final parts = id.split('/').length;
+    if (parts < 2 || parts > 3) return const JourneyPartUnavailable();
+    final language = Localizations.localeOf(context).languageCode;
+    return ref
+        .watch(managedLibraryProvider)
+        .when(
+          loading: _loading,
+          error: (_, _) => const JourneyPartUnavailable(),
+          data: (feed) {
+            final target = journeyLibraryTarget(
+              id,
+              feed,
+              ref.watch(sections.librarySectionsProvider),
+            );
+            if (target == null) return const JourneyPartUnavailable();
+            final season = target.entry.seasons.firstWhere(
+              (series) => series.id == '${target.section}-${target.seasonId}',
+            );
+            final episode = target.episode == null
+                ? null
+                : season.episodes.firstWhere(
+                    (row) => row.number == target.episode,
+                  );
+            final episodeTitle = switch (episode?.title) {
+              final title? => language == 'ar' ? title.ar : title.en,
+              null => null,
+            };
+            final seasonTitle = season.title(language);
+            return _LinkCard(
+              icon: Icons.play_circle_outline_rounded,
+              title: episodeTitle?.isNotEmpty ?? false
+                  ? episodeTitle!
+                  : seasonTitle,
+              subtitle: episodeTitle?.isNotEmpty ?? false ? seasonTitle : null,
+              onTap: () => context.push(
+                Uri(
+                  path: AppRoutes.librarySection(target.section),
+                  queryParameters: {
+                    'season': '${target.section}-${target.seasonId}',
+                    if (target.episode != null) 'episode': '${target.episode}',
+                  },
+                ).toString(),
+              ),
+            );
+          },
+        );
+  }
+}
+
+/// A link to another session of the same journey, by its title.
+class _SessionLinkBlock extends StatelessWidget {
+  const _SessionLinkBlock({required this.definition, required this.id});
+  final JourneyDefinition? definition;
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    final session = definition?.sessions
+        .where((session) => session.id == id)
+        .firstOrNull;
+    final title = session?.title?.of(language);
+    if (definition == null || session == null || title == null) {
+      return const JourneyPartUnavailable();
+    }
+    return _LinkCard(
+      icon: Icons.bookmark_outline_rounded,
+      title: title,
+      subtitle: journeyCopy(context, 'جلسة من هذه الرحلة', 'From this journey'),
+      onTap: () => context.push(AppRoutes.journeySession(definition!.id, id)),
+    );
+  }
+}
+
+extension on ({String ar, String en}) {
+  String pick(String language) => language == 'ar' ? ar : en;
 }
