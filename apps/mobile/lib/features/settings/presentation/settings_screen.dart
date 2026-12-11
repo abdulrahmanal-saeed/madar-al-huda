@@ -14,7 +14,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
-import '../../prayer/application/prayer_widget_sync.dart';
 import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
 import 'settings_account.dart';
@@ -103,36 +102,6 @@ class SettingsScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          if (ref.watch(prayerWidgetProvider)
-                              is HomePrayerWidget) ...[
-                            const _Divider(),
-                            Padding(
-                              padding: const EdgeInsets.all(AppSpacing.lg),
-                              child: _SettingChoices(
-                                label: l10n.widgetStyleTitle,
-                                choices: [
-                                  for (final style in WidgetStyle.values)
-                                    ChoiceChip(
-                                      showCheckmark: false,
-                                      label: Text(switch (style) {
-                                        WidgetStyle.violet =>
-                                          l10n.widgetStyleViolet,
-                                        WidgetStyle.adaptive =>
-                                          l10n.widgetStyleAdaptive,
-                                      }),
-                                      selected:
-                                          ref.watch(widgetStyleProvider) ==
-                                          style,
-                                      onSelected: (_) => run(
-                                        () => ref
-                                            .read(widgetStyleProvider.notifier)
-                                            .select(style),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
                           const _Divider(),
                           SwitchListTile(
                             key: reduceMotionKey,
@@ -155,9 +124,9 @@ class SettingsScreen extends ConsumerWidget {
                           if (phoneOnlyFeatures) ...[
                             ListTile(
                               key: const ValueKey('settings-reminders'),
-                              leading: const MadarBadge(
-                                icon: Icons.notifications_none,
-                                size: 40,
+                              leading: const MadarRowIcon(
+                                Icons.notifications_none,
+                                category: MadarCategory.now,
                               ),
                               title: Text(l10n.remindersTitle),
                               subtitle: Text(l10n.remindersSettingsSubtitle),
@@ -167,9 +136,8 @@ class SettingsScreen extends ConsumerWidget {
                             const _Divider(),
                             ListTile(
                               key: const ValueKey('settings-downloads'),
-                              leading: const MadarBadge(
-                                icon: Icons.download_for_offline_outlined,
-                                size: 40,
+                              leading: const MadarRowIcon(
+                                Icons.download_for_offline_outlined,
                               ),
                               title: Text(l10n.downloadsTitle),
                               subtitle: Text(l10n.downloadsSettingsSubtitle),
@@ -198,10 +166,8 @@ class SettingsScreen extends ConsumerWidget {
                         children: [
                           ListTile(
                             key: const ValueKey('settings-feedback'),
-                            leading: const MadarBadge(
-                              icon: Icons.feedback_outlined,
-                              size: 40,
-                              tone: MadarTone.warm,
+                            leading: const MadarRowIcon(
+                              Icons.feedback_outlined,
                             ),
                             title: Text(l10n.feedbackTitle),
                             subtitle: Text(l10n.feedbackSettingsSubtitle),
@@ -211,6 +177,7 @@ class SettingsScreen extends ConsumerWidget {
                           const _Divider(),
                           const ErrorReportTile(),
                           ListTile(
+                            leading: const MadarRowIcon(Icons.info_outline),
                             title: Text(l10n.appTitle),
                             subtitle: Text(l10n.settingsAboutBody),
                           ),
@@ -242,7 +209,7 @@ class SettingsScreen extends ConsumerWidget {
       };
 }
 
-/// «My statistics», at the top of the settings.
+/// «My statistics», a plain card at the top of the settings.
 class _StatsHero extends StatelessWidget {
   const _StatsHero();
 
@@ -250,19 +217,18 @@ class _StatsHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final colors = madarHeroColors(context);
-    return MadarHero(
+    final scheme = theme.colorScheme;
+    return MadarCard(
       key: const ValueKey('settings-stats'),
-      radius: 24,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: () => context.push(AppRoutes.stats),
       child: Row(
         children: [
           MadarBadge(
             icon: Icons.insights_outlined,
             size: 48,
-            background: colors.ink.withValues(alpha: .12),
-            foreground: colors.ink,
+            background: scheme.primaryContainer,
+            foreground: scheme.onPrimaryContainer,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -271,15 +237,15 @@ class _StatsHero extends StatelessWidget {
               children: [
                 Text(
                   l10n.statsTitle,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w700,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   l10n.statsPrivate,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.ink.withValues(alpha: .8),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -289,7 +255,7 @@ class _StatsHero extends StatelessWidget {
             Directionality.of(context) == TextDirection.rtl
                 ? Icons.chevron_left
                 : Icons.chevron_right,
-            color: colors.ink,
+            color: scheme.onSurfaceVariant,
           ),
         ],
       ),
@@ -342,9 +308,10 @@ class _GroupHeader extends StatelessWidget {
         header: true,
         child: Text(
           text,
-          style: theme.textTheme.labelLarge?.copyWith(
+          style: theme.textTheme.labelMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -370,7 +337,7 @@ class PrivacyPolicyTile extends StatelessWidget {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
     return ListTile(
       key: const ValueKey('settings-privacy'),
-      leading: const Icon(Icons.privacy_tip_outlined),
+      leading: const MadarRowIcon(Icons.privacy_tip_outlined),
       title: Text(ar ? 'سياسة الخصوصية' : 'Privacy policy'),
       trailing: const Icon(Icons.open_in_new),
       onTap: () async {

@@ -212,6 +212,27 @@ class MadarBadge extends StatelessWidget {
   }
 }
 
+/// The 40px tinted square that leads a settings-style row: neutral unless
+/// the row belongs to a category.
+class MadarRowIcon extends StatelessWidget {
+  const MadarRowIcon(this.icon, {super.key, this.category});
+
+  final IconData icon;
+  final MadarCategory? category;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = category?.colors(theme.brightness);
+    return MadarBadge(
+      icon: icon,
+      size: 40,
+      background: tint?.background ?? theme.colorScheme.surfaceContainer,
+      foreground: tint?.foreground ?? theme.colorScheme.onSurfaceVariant,
+    );
+  }
+}
+
 /// A slim rounded progress bar.
 class MadarBar extends StatelessWidget {
   const MadarBar({

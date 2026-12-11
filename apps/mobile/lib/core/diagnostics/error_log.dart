@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../localization/l10n_extension.dart';
+import '../widgets/madar_surfaces.dart';
 
 /// Errors kept on the phone only. Nothing is sent anywhere: the user may
 /// read the report and choose to share it from Settings.
@@ -113,7 +114,7 @@ class ErrorReportTile extends ConsumerWidget {
     final entries = ref.watch(errorReportProvider).asData?.value ?? const [];
     return ListTile(
       key: const Key('error-report'),
-      leading: const Icon(Icons.bug_report_outlined),
+      leading: const MadarRowIcon(Icons.bug_report_outlined),
       title: Text(l10n.errorReportTitle),
       subtitle: Text(
         entries.isEmpty
