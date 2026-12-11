@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/features/articles/data/article_catalog.dart';
 import 'package:madar_al_huda/features/hadith/data/hadith_app_data.dart';
 import 'package:madar_al_huda/features/journeys/domain/journey_definition.dart';
 import 'package:madar_al_huda/features/journeys/presentation/journey_blocks.dart';
+import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Placeholder records only; there is no religious text.
@@ -36,6 +40,8 @@ Future<void> pump(
   WidgetTester tester,
   Widget child, {
   List<dynamic> overrides = const [],
+  Locale locale = const Locale('en'),
+  MushafEdition? mushaf,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -43,9 +49,18 @@ Future<void> pump(
         articleCatalogProvider.overrideWith((_) async => articles),
         hadithRecordProvider.overrideWith((_, _) async => null),
         ...overrides.cast(),
+        // The Mushaf data stays loading unless a test supplies it.
+        if (mushaf == null)
+          mushafEditionProvider.overrideWith(
+            (_) => Completer<MushafEdition>().future,
+          )
+        else
+          mushafEditionProvider.overrideWith((_) => mushaf),
       ],
       child: MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: Scaffold(body: SingleChildScrollView(child: child)),
       ),
     ),
@@ -141,7 +156,44 @@ void main() {
       ),
     );
     expect(find.text('Read in the Mushaf'), findsOneWidget);
-    expect(find.text('2:1–5'), findsOneWidget);
+    expect(find.text('Surah 2, verses 1–5'), findsOneWidget);
+  });
+
+  testWidgets('a Quran range names its surah in Arabic-Indic digits', (
+    tester,
+  ) async {
+    final edition = await tester.runAsync(() => MushafEdition.load(rootBundle));
+    await pump(
+      tester,
+      JourneyBlockView(
+        block: block('quran', kind: 'quran-range', id: '2:183-185'),
+      ),
+      locale: const Locale('ar'),
+      mushaf: edition,
+    );
+    final surah = edition!.surahs[1].name('ar');
+    expect(find.text('$surah ١٨٣–١٨٥'), findsOneWidget);
+    expect(find.textContaining(':'), findsNothing);
+    expect(find.textContaining('185'), findsNothing);
+  });
+
+  test('Quran range labels keep the surah before the verses', () {
+    const range = (surah: 2, from: 183, to: 185);
+    expect(quranRangeLabel('ar', range, surahName: 'البقرة'), 'البقرة ١٨٣–١٨٥');
+    expect(
+      quranRangeLabel('en', range, surahName: 'Al-Baqarah'),
+      'Al-Baqarah 183–185',
+    );
+    expect(quranRangeLabel('ar', range), 'سورة ٢، الآيات ١٨٣–١٨٥');
+    expect(quranRangeLabel('en', range), 'Surah 2, verses 183–185');
+    expect(
+      quranRangeLabel('ar', (surah: 1, from: 7, to: 7), surahName: 'الفاتحة'),
+      'الفاتحة ٧',
+    );
+    expect(
+      quranRangeLabel('ar', (surah: 1, from: 7, to: 7)),
+      'سورة ١، الآية ٧',
+    );
   });
 
   test('Quran ranges are bounded', () {

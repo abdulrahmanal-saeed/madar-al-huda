@@ -55,7 +55,9 @@ class TafsirManagerScreen extends ConsumerWidget {
               child: ListTile(
                 leading: const Icon(Icons.bookmark_added_outlined),
                 title: Text(l10n.tafsirContinue),
-                subtitle: Text('${lastRead.book} · ${lastRead.ayah}'),
+                subtitle: Text(
+                  '${lastRead.book}${context.labelSeparator}${lastRead.ayah}',
+                ),
                 onTap: () {
                   Navigator.of(context).pop();
                   context.go(AppRoutes.verse(lastAyah.surah, lastAyah.ayah));
@@ -183,9 +185,11 @@ class _BookCard extends ConsumerWidget {
                       ),
                       Text(
                         [
-                          book.author(language),
-                          book.language == 'ar' ? 'العربية' : 'English',
-                        ].where((part) => part.isNotEmpty).join(' · '),
+                              book.author(language),
+                              book.language == 'ar' ? 'العربية' : 'English',
+                            ]
+                            .where((part) => part.isNotEmpty)
+                            .join(context.labelSeparator),
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

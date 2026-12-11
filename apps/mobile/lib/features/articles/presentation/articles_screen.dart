@@ -184,7 +184,7 @@ class _ArticleListState extends ConsumerState<_ArticleList> {
                           if ((counts[category['id']] ?? 0) > 0)
                             (
                               category['id'] as String,
-                              '${articleText(category['title'], ar)} · ${number(counts[category['id']]!)}',
+                              '${articleText(category['title'], ar)}${context.labelSeparator}${number(counts[category['id']]!)}',
                             ),
                       ],
                       selected: _category,

@@ -268,7 +268,7 @@ void main() {
           arabic ? 'صحابي تجريبي' : 'Synthetic companion',
           arabic ? 'معنى تجريبي' : 'Synthetic meaning',
           arabic ? 'شرح مستقل تجريبي' : 'Synthetic independent explanation',
-          arabic ? 'حكم العالم على الرواية الموازية · fixture-parallel' : 'Scholarly grading of the parallel narration · fixture-parallel',
+          arabic ? 'حكم العالم على الرواية الموازية، fixture-parallel' : 'Scholarly grading of the parallel narration · fixture-parallel',
           arabic ? 'ملاحظة مستقلة' : 'Independent note',
         ]) {
           final text = find.text(label);

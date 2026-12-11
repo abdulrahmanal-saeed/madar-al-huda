@@ -58,7 +58,7 @@ class WorshipLocationPicker extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Text(
-              '$title · $subtitle',
+              '$title${context.labelSeparator}$subtitle',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

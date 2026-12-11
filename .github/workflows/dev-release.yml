@@ -132,7 +132,7 @@ jobs:
           MADAR_SIGNING_KEY_ALIAS: ${{ secrets.MADAR_DEV_KEY_ALIAS }}
           MADAR_SIGNING_KEY_PASSWORD: ${{ secrets.MADAR_DEV_KEYSTORE_PASSWORD }}
         run: |
-          build_args=(--release --dart-define=MADAR_MANAGED_RELEASE=true "--dart-define=MADAR_BUILD=${{ steps.version.outputs.code }}" "--build-number=${{ steps.version.outputs.code }}")
+          build_args=(--release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=${{ steps.version.outputs.code }}" "--build-number=${{ steps.version.outputs.code }}")
           if [[ "$JOURNEY_PREVIEW" == true ]]; then
             build_args+=(--dart-define=MADAR_TAFSIR_JOURNEY_PREVIEW=true)
           fi

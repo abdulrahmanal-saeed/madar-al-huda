@@ -1,0 +1,49 @@
+{
+  "id": "third-test-journey",
+  "version": 1,
+  "title": {"ar": "رحلة اختبار ثالثة", "en": "Third test journey"},
+  "description": {"ar": "رحلة للاختبار فقط، بلا محتوى ديني", "en": "For automated tests only, with no religious content"},
+  "category": "character",
+  "icon": "flag",
+  "publication": "draft",
+  "plans": [
+    {"id": "T3-STEP", "strategy": "sequential"},
+    {"id": "T3-SELF", "strategy": "flexible", "perDay": 2}
+  ],
+  "phases": [
+    {
+      "id": "t3-intro",
+      "title": {"ar": "البداية", "en": "Start"},
+      "sessions": [
+        {
+          "id": "T3-01",
+          "title": {"ar": "جلسة اختبار ١", "en": "Test session 1"},
+          "minutes": 5,
+          "blocks": [
+            {"id": "listen", "type": "media", "ref": {"kind": "media", "id": "T3-MEDIA-1", "revision": "r1"}},
+            {"id": "reflect", "type": "note", "required": false}
+          ]
+        },
+        {
+          "id": "T3-02",
+          "prerequisites": ["T3-01"],
+          "blocks": [{"id": "practice", "type": "activity", "ref": {"kind": "academy-activity", "id": "T3-ACTIVITY-1"}}]
+        }
+      ]
+    },
+    {
+      "id": "t3-middle",
+      "sessions": [
+        {"id": "T3-03", "optional": true, "blocks": [{"id": "extra", "type": "article", "ref": {"kind": "article", "id": "T3-ARTICLE-1"}}]},
+        {"id": "T3-04", "prerequisites": ["T3-02"]}
+      ]
+    },
+    {
+      "id": "t3-end",
+      "sessions": [
+        {"id": "T3-05"},
+        {"id": "T3-06", "blocks": [{"id": "check", "type": "assessment", "ref": {"kind": "academy-assessment", "id": "T3-ASSESSMENT-1"}}]}
+      ]
+    }
+  ]
+}

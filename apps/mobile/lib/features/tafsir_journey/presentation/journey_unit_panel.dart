@@ -22,7 +22,6 @@ class JourneyUnitPanel extends ConsumerWidget {
   const JourneyUnitPanel({
     required this.query,
     required this.ayah,
-    required this.onComplete,
     required this.completed,
     this.showTitle = true,
     this.onAnswer,
@@ -32,7 +31,9 @@ class JourneyUnitPanel extends ConsumerWidget {
 
   final JourneyQuery query;
   final String ayah;
-  final VoidCallback onComplete;
+
+  /// The unit counts as studied: it completes by itself once the learner
+  /// reaches its last verse or answers every knowledge check.
   final bool completed;
   final bool showTitle;
 
@@ -213,14 +214,17 @@ class JourneyUnitPanel extends ConsumerWidget {
               (item) => item.language == language,
             ))
               JourneyMediaControls(key: ValueKey(media.digest), media: media),
-            if (!isDraft)
-              FilledButton.tonal(
-                onPressed: completed ? null : onComplete,
-                child: Text(
-                  completed
-                      ? copy('تمت الدراسة', 'Studied')
-                      : copy('أتممت دراسة الوحدة', 'Mark unit studied'),
-                ),
+            if (!isDraft && completed)
+              Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(copy('تمت الدراسة', 'Studied')),
+                ],
               ),
             if (loaded.offline) Text(copy('نسخة دون اتصال', 'Offline copy')),
             if (unit.canDownload && ref.watch(journeyOfflineProvider).available)
@@ -291,7 +295,7 @@ class _UnitDownloadState extends ConsumerState<_UnitDownload> {
           ? journeyText(context, 'إزالة نسخة الوحدة', 'Remove offline unit')
           : journeyText(
               context,
-              'تنزيل نص الوحدة · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
+              'تنزيل نص الوحدة، ${journeyDownloadSize(utf8.encode(widget.json).length)}',
               'Download unit text · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
             ),
     ),

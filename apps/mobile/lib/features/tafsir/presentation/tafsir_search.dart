@@ -63,7 +63,7 @@ class _TafsirSearchSheetState extends ConsumerState<_TafsirSearchSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${l10n.tafsirSearch} · ${widget.book.name(language)}',
+            '${l10n.tafsirSearch}${context.labelSeparator}${widget.book.name(language)}',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           TextField(
