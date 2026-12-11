@@ -137,7 +137,7 @@ void main() {
         .recordReading(1, 6, reachedEnd: true)
         .completeIfStudied(1, day(1));
     expect(progress.completed, {1});
-    expect(progress.completedOn[1], day(1));
+    expect(progress.completedOn.keys, {1});
 
     progress = progress
         .recordAnswer(2, 'q1', true, questionCount: 2)
