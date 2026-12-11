@@ -125,8 +125,7 @@ does, instead of putting those rules in the engine.
 
 ## Not in this PR
 
-The knowledge graph resolver for block references, server and admin
-definitions, MCP tools, the Ramadan V2
-importer, the Home "Spiritual Journeys" section and journey screens,
-reminders and offline packages for other journeys. Each comes in its own
-draft PR.
+The Ramadan V2 importer, the Home "Spiritual Journeys" section and journey
+screens, reminders and offline packages for other journeys. Each comes in
+its own draft PR. Server storage, the owner's review queue and the MCP
+tools are described in [Journeys on the server](SERVER.md).

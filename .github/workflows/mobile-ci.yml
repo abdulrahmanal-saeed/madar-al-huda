@@ -177,6 +177,8 @@ jobs:
           php hosting/tests/tafsir_test.php
           php hosting/tests/tafsir_journey_model_test.php
           php hosting/tests/tafsir_journey_import_test.php
+          php -l hosting/tools/journeys-storage.php
+          php hosting/tests/journeys_test.php
           php -l hosting/fiqh-stage.php
           php hosting/tests/fiqh_stage_test.php
           php -l hosting/fiqh-production.php
