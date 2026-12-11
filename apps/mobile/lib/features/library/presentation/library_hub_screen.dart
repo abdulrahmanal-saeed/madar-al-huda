@@ -31,10 +31,7 @@ class LibraryHubScreen extends ConsumerWidget {
   ];
 
   /// Sections whose content comes only from the published library feed.
-  static const _managed = {
-    AppSection.fiqh,
-    AppSection.articles,
-  };
+  static const _managed = {AppSection.fiqh, AppSection.articles};
 
   /// Hides a managed section once the feed is known and has nothing
   /// published for it, so the library never opens onto an empty screen.
