@@ -111,9 +111,8 @@ class AudioFullPlayer extends ConsumerWidget {
                       StreamBuilder<PlayerState>(
                         stream: player.playerStateStream,
                         initialData: player.playerState,
-                        builder: (context, snapshot) => _SoundBars(
-                          playing: snapshot.data?.playing == true,
-                        ),
+                        builder: (context, snapshot) =>
+                            _SoundBars(playing: snapshot.data?.playing == true),
                       ),
                     ],
                   ),

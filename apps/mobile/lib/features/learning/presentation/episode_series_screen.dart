@@ -9,6 +9,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
@@ -353,22 +354,56 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
     );
   }
 
+  /// One episode row on the board: a soft card, tinted when it is the one
+  /// being played or the one the person came to.
+  Widget _row({required bool highlighted, required Widget child}) {
+    final tint = MadarCategory.library.colors(Theme.of(context).brightness);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: MadarCard(
+        padding: EdgeInsets.zero,
+        color: highlighted ? tint.background : null,
+        child: child,
+      ),
+    );
+  }
+
+  /// The episode's number in the library's tinted tile.
+  Widget _number(Widget child) {
+    final tint = MadarCategory.library.colors(Theme.of(context).brightness);
+    return Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tint.background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: IconTheme.merge(
+        data: IconThemeData(color: tint.foreground),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(
+            color: tint.foreground,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   Widget _readTile(LessonEpisode episode, List<LessonEpisode> readable) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final language = Localizations.localeOf(context).languageCode;
     final numbers = decimalFormat(language);
     final highlighted = episode.number == widget.highlightedEpisode;
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      color: highlighted ? scheme.primaryContainer : null,
+    return _row(
+      highlighted: highlighted,
       child: ListTile(
         key: ValueKey('read-${episode.number}'),
-        leading: CircleAvatar(
-          backgroundColor: scheme.secondaryContainer,
-          foregroundColor: scheme.onSecondaryContainer,
-          child: Text(numbers.format(episode.number)),
-        ),
+        leading: _number(Text(numbers.format(episode.number))),
         title: Text(
           episode.title == null
               ? l10n.learningEpisodeNumber(numbers.format(episode.number))
@@ -409,22 +444,17 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
     final playing =
         _format == LessonFormat.audio &&
         playback.track?.id == widget.series.trackId(episode);
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      color: playing || highlighted ? scheme.primaryContainer : null,
+    return _row(
+      highlighted: playing || highlighted,
       child: ListTile(
         key: ValueKey(episode.number),
         contentPadding: const EdgeInsetsDirectional.only(
           start: AppSpacing.md,
           end: AppSpacing.xs,
         ),
-        leading: CircleAvatar(
-          backgroundColor: playing ? scheme.primary : scheme.secondaryContainer,
-          foregroundColor: playing
-              ? scheme.onPrimary
-              : scheme.onSecondaryContainer,
-          child: playing
-              ? const Icon(Icons.graphic_eq)
+        leading: _number(
+          playing
+              ? const Icon(Icons.graphic_eq, size: 20)
               : Text(numbers.format(episode.number)),
         ),
         title: Text(
