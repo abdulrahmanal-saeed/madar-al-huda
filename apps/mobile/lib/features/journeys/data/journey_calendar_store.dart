@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/content/app_settings.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../prayer/application/prayer_preferences.dart';
@@ -43,7 +44,13 @@ final journeyCalendarStoreProvider = Provider<JourneyCalendarStore>(
 
 class JourneyCalendarNotifier extends Notifier<JourneyCalendar> {
   @override
-  JourneyCalendar build() => ref.watch(journeyCalendarStoreProvider).read();
+  JourneyCalendar build() {
+    final start = ref.watch(appSettingsProvider).ramadan.start;
+    return ref
+        .watch(journeyCalendarStoreProvider)
+        .read()
+        .withAnnounced(JourneyCalendar.announcedRamadan(start));
+  }
 
   /// Moves the start of [month] in [hijriYear] by one day either way, or
   /// records how many days it had.

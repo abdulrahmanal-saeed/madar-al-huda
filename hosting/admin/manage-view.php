@@ -23,6 +23,13 @@ if (!defined('MADAR_ADMIN')) {
         <p class="hint">يظهر قسم «الرحلات الإيمانية» في الرئيسية وصفحات الرحلات وختمة التفسير وتذكيرها. أزل العلامة لإخفائها كلها عن المستخدمين، وأعدها لإظهارها. يسري التغيير على الموبايل والويب بعد نشر المكتبة، ولا يُعرض إلا المحتوى المنشور والمعتمد.</p>
       </fieldset>
       <fieldset>
+        <legend>رحلة رمضان</legend>
+        <label>أول يوم في رمضان (اتركه فارغًا للحساب)<input name="ramadan_start" type="date" value="<?= e($settings['ramadan']['start']) ?>"></label>
+        <label>تظهر الرحلة من (فارغ = أول رجب)<input name="ramadan_show_from" type="date" value="<?= e($settings['ramadan']['show_from']) ?>"></label>
+        <label>تختفي الرحلة بعد (فارغ = أسبوع بعد العيد)<input name="ramadan_show_until" type="date" value="<?= e($settings['ramadan']['show_until']) ?>"></label>
+        <p class="hint">بعد إعلان رؤية الهلال اكتب أول يوم في رمضان لتتبعه جلسات الرحلة بدل الحساب. تاريخا الظهور والاختفاء يحددان متى تظهر رحلة رمضان في التطبيق؛ بدونهما تظهر من أول رجب وحتى أسبوع بعد عيد الفطر. يسري التغيير بعد نشر المكتبة.</p>
+      </fieldset>
+      <fieldset>
         <legend>الميزات الظاهرة</legend>
         <?php foreach (array_diff_key(APP_FEATURES, ['journeys' => true]) as $key => $label): ?>
           <label class="check"><input type="checkbox" name="feature[<?= e($key) ?>]" <?= $settings['features'][$key] ? 'checked' : '' ?>> <?= e($label) ?></label>

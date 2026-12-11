@@ -42,7 +42,45 @@ function appSettings(array $draft): array
             'link' => (string) ($announcement['link'] ?? ''),
             'until' => (string) ($announcement['until'] ?? ''),
         ],
+        'ramadan' => ramadanDates($app['ramadan'] ?? null),
     ];
+}
+
+/** The Ramadan journey's dates: an empty one keeps the app's own calculation. */
+const RAMADAN_DATE_FIELDS = [
+    'start' => 'أول يوم في رمضان',
+    'show_from' => 'تاريخ ظهور رحلة رمضان',
+    'show_until' => 'تاريخ اختفاء رحلة رمضان',
+];
+
+function ramadanDates(mixed $raw): array
+{
+    $dates = [];
+    foreach (RAMADAN_DATE_FIELDS as $key => $_) {
+        $value = is_array($raw) ? ($raw[$key] ?? '') : '';
+        $dates[$key] = is_string($value) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $value) ? $value : '';
+    }
+    return $dates;
+}
+
+/** Reads the three dates from the form; each is empty or a real day. */
+function postedRamadanDates(): array
+{
+    $dates = [];
+    foreach (RAMADAN_DATE_FIELDS as $key => $label) {
+        $value = field('ramadan_' . $key);
+        if ($value !== '') {
+            $parts = preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $m) ? $m : null;
+            if ($parts === null || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+                throw new InvalidArgumentException("اكتب {$label} بصيغة سنة-شهر-يوم.");
+            }
+        }
+        $dates[$key] = $value;
+    }
+    if ($dates['show_from'] !== '' && $dates['show_until'] !== '' && $dates['show_from'] > $dates['show_until']) {
+        throw new InvalidArgumentException('تاريخ ظهور رحلة رمضان يجب أن يسبق تاريخ اختفائها.');
+    }
+    return array_filter($dates, static fn ($value) => $value !== '');
 }
 
 function changeAppSettings(array $content, array $ayahCounts): array
@@ -85,6 +123,7 @@ function changeAppSettings(array $content, array $ayahCounts): array
     if (mb_strlen($ar) > 300 || mb_strlen($en) > 300) {
         throw new InvalidArgumentException('اختصر نص الإعلان إلى ٣٠٠ حرف.');
     }
+    $ramadan = postedRamadanDates();
     $minimum = field('min_app_version');
     if ($minimum !== '' && !preg_match('/\A[0-9]{1,9}\z/', $minimum)) {
         throw new InvalidArgumentException('أقل رقم بناء للتطبيق رقم صحيح.');
@@ -97,6 +136,8 @@ function changeAppSettings(array $content, array $ayahCounts): array
         // Empty values keep the app's own defaults.
         'radio_url' => $radio,
         'prayer_verses' => $verses,
+        // The Ramadan journey's dates; none set keeps the app's calculation.
+        'ramadan' => $ramadan,
         // Set on its own page («بطاقات المكتبة»).
         'promo' => is_array($content['app']['promo'] ?? null) ? $content['app']['promo'] : [],
         'widget_content' => is_array($content['app']['widget_content'] ?? null) ? $content['app']['widget_content'] : [],

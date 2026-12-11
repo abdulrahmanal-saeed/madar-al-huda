@@ -26,6 +26,37 @@ enum AppFeature {
 
 typedef Announcement = ({String ar, String en, Uri? link});
 
+/// The owner's Ramadan dates («رحلة رمضان» in app settings), each a
+/// Gregorian day or null to keep the app's own calculation: the first day of
+/// Ramadan, and the days the Ramadan journey starts and stops showing.
+typedef RamadanDates = ({
+  DateTime? start,
+  DateTime? showFrom,
+  DateTime? showUntil,
+});
+
+const RamadanDates noRamadanDates = (
+  start: null,
+  showFrom: null,
+  showUntil: null,
+);
+
+RamadanDates _ramadanDates(Object? raw) {
+  if (raw is! Map) return noRamadanDates;
+  return (
+    start: _day(raw['start']),
+    showFrom: _day(raw['show_from']),
+    showUntil: _day(raw['show_until']),
+  );
+}
+
+DateTime? _day(Object? raw) {
+  final text = '${raw ?? ''}'.trim();
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) return null;
+  final day = DateTime.tryParse(text);
+  return day == null ? null : DateTime.utc(day.year, day.month, day.day);
+}
+
 /// What the published library says about the app's features and the home
 /// announcement. Everything stays on until the dashboard says otherwise, so
 /// an old or missing feed never hides anything.
@@ -39,6 +70,7 @@ class AppSettings {
     this.academyEnabled = false,
     this.androidWidgetContent = const WidgetContentPanel.empty(),
     this.homeWidgetContent = const WidgetContentPanel.empty(),
+    this.ramadan = noRamadanDates,
   });
 
   factory AppSettings.fromFeed(Map<String, Object?>? feed, DateTime today) {
@@ -102,6 +134,7 @@ class AppSettings {
       homeWidgetContent: WidgetContentPanel.fromJson(
         widgetContent is Map ? widgetContent['home'] : null,
       ),
+      ramadan: _ramadanDates(app['ramadan']),
     );
   }
 
@@ -123,6 +156,9 @@ class AppSettings {
 
   final WidgetContentPanel androidWidgetContent;
   final WidgetContentPanel homeWidgetContent;
+
+  /// The owner's Ramadan dates; each null keeps the app's calculation.
+  final RamadanDates ramadan;
 
   bool shows(AppFeature feature) => !hidden.contains(feature);
 }

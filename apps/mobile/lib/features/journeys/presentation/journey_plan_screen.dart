@@ -58,6 +58,26 @@ JourneySchedule _schedule(
   maghribOn: ref.watch(journeyMaghribProvider),
 );
 
+/// Where a month's first day came from, under the date.
+String _datesNote(BuildContext context, JourneyDateSource s) => switch (s) {
+  JourneyDateSource.expected => journeyCopy(
+    context,
+    'هذا التاريخ بالحساب، وقد يتقدم أو يتأخر يومًا حسب رؤية الهلال في بلدك.',
+    'This date is calculated and may move by a day with the moon sighting '
+        'where you live.',
+  ),
+  JourneyDateSource.announced => journeyCopy(
+    context,
+    'هذا التاريخ كما أعلنه مدار الهدى.',
+    'This is the date Madar Al-Huda announced.',
+  ),
+  _ => journeyCopy(
+    context,
+    'عدّلته ليوافق بلدك.',
+    'You adjusted it to match where you live.',
+  ),
+};
+
 Widget _missing(BuildContext context) => Scaffold(
   appBar: AppBar(title: Text(journeysTitle(context))),
   body: Center(
@@ -364,9 +384,9 @@ class _DatesCard extends ConsumerWidget {
             journeyCopy(
               context,
               'أول $name: ${journeyDayLabel(context, dates.start)}. '
-                  '${dates.source == JourneyDateSource.expected ? 'هذا التاريخ بالحساب، وقد يتقدم أو يتأخر يومًا حسب رؤية الهلال في بلدك.' : 'عدّلته ليوافق بلدك.'}',
+                  '${_datesNote(context, dates.source)}',
               'First day of $name: ${journeyDayLabel(context, dates.start)}. '
-                  '${dates.source == JourneyDateSource.expected ? 'This date is calculated and may move by a day with the moon sighting where you live.' : 'You adjusted it to match where you live.'}',
+                  '${_datesNote(context, dates.source)}',
             ),
             style: theme.textTheme.bodyMedium,
           ),
