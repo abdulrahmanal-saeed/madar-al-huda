@@ -3725,7 +3725,7 @@ abstract class AppLocalizations {
   /// Short app introduction on the first-run account screen.
   ///
   /// In en, this message translates to:
-  /// **'Your companion for Quran, prayer, and daily remembrance.'**
+  /// **'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'**
   String get firstRunAccountBody;
 
   /// First run: proceed without signing in.

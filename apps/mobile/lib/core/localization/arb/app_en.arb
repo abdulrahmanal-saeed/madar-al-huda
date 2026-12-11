@@ -1721,7 +1721,7 @@
   "@downloadsLibraryTab": {"description":"Downloads tab."},
   "firstRunAccountTitle": "Welcome to Madar Al-Huda",
   "@firstRunAccountTitle": {"description":"Welcome heading on the first-run account screen."},
-  "firstRunAccountBody": "Your companion for Quran, prayer, and daily remembrance.",
+  "firstRunAccountBody": "Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.",
   "@firstRunAccountBody": {"description":"Short app introduction on the first-run account screen."},
   "firstRunContinueAsGuest": "Continue as a guest",
   "@firstRunContinueAsGuest": {"description":"First run: proceed without signing in."},

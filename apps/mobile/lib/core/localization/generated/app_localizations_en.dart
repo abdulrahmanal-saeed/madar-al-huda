@@ -2096,7 +2096,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunAccountBody =>
-      'Your companion for Quran, prayer, and daily remembrance.';
+      'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.';
 
   @override
   String get firstRunContinueAsGuest => 'Continue as a guest';

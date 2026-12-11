@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/google_account.dart';
 import '../core/localization/l10n_extension.dart';
+import '../core/theme/app_theme.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/widgets/madar_loader.dart';
 import '../features/settings/application/settings_controller.dart';
@@ -58,13 +59,17 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final opening = _status == _BrowserStatus.opening;
     final browserMessage = switch (_status) {
       _BrowserStatus.idle => null,
       _BrowserStatus.opening => l10n.firstRunGoogleOpening,
       _BrowserStatus.opened => l10n.firstRunGoogleOpened,
       _BrowserStatus.failed => l10n.settingsGoogleSignInError,
     };
+    final googleLabel = arabic
+        ? 'المتابعة بحساب Google'
+        : 'Continue with Google';
 
     return CustomScrollView(
       slivers: [
@@ -81,99 +86,78 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
                   AppSpacing.xl,
                 ),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Column(
-                      children: [
-                        const _WelcomeEmblem(),
-                        const SizedBox(height: AppSpacing.xl),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            l10n.firstRunAccountTitle,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          l10n.firstRunAccountBody,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                    const Spacer(),
+                    const Center(child: _WelcomeEmblem()),
                     const SizedBox(height: AppSpacing.xl),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (auth != null) ...[
-                          FilledButton.icon(
-                            key: const Key('first-run-google'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: dark
-                                  ? const Color(0xff131314)
-                                  : const Color(0xffffffff),
-                              foregroundColor: dark
-                                  ? const Color(0xffe3e3e3)
-                                  : const Color(0xff1f1f1f),
-                              side: BorderSide(
-                                color: dark
-                                    ? const Color(0xff8e918f)
-                                    : const Color(0xff747775),
-                              ),
-                              minimumSize: const Size(0, 52),
-                            ),
-                            onPressed: _status == _BrowserStatus.opening
-                                ? null
-                                : () => _signIn(() => signInWithGoogle(auth)),
-                            icon: Image.asset(
-                              'assets/brand/google-g.png',
-                              width: 18,
-                              height: 18,
-                              excludeFromSemantics: true,
-                            ),
-                            label: Text(
-                              l10n.settingsGoogleSignIn,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        OutlinedButton.icon(
-                          key: const Key('first-run-guest'),
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 52),
-                            side: BorderSide(color: colors.outlineVariant),
-                          ),
-                          onPressed: widget.onContinue,
-                          icon: const Icon(Icons.person_outline, size: 20),
-                          label: Text(
-                            l10n.firstRunContinueAsGuest,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.firstRunAccountTitle,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontFamily: AppTheme.displayFontFamily,
+                          fontSize: 26,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      l10n.firstRunAccountBody,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        height: 1.7,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const _PrivacyNote(),
+                    const Spacer(),
+                    const SizedBox(height: AppSpacing.xl),
+                    if (auth != null) ...[
+                      FilledButton.icon(
+                        key: const Key('first-run-google'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 52),
+                        ),
+                        onPressed: opening
+                            ? null
+                            : () => _signIn(() => signInWithGoogle(auth)),
+                        icon: const _GoogleMark(),
+                        label: Text(googleLabel, textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
+                    OutlinedButton(
+                      key: const Key('first-run-guest'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 52),
+                        side: BorderSide(color: colors.outline),
+                      ),
+                      onPressed: widget.onContinue,
+                      child: Text(
+                        l10n.firstRunContinueAsGuest,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    if (browserMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            browserMessage,
                             textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: _status == _BrowserStatus.failed
+                                  ? colors.error
+                                  : colors.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                        if (browserMessage != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.sm),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                browserMessage,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: _status == _BrowserStatus.failed
-                                      ? colors.error
-                                      : colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                      ),
                   ],
                 ),
               ),
@@ -183,6 +167,68 @@ class _FirstRunAccountState extends ConsumerState<FirstRunAccount> {
       ],
     );
   }
+}
+
+const _privacyAr = 'لا نعرض اسمك لأحد. أذكارك وقراءتك تبقى على جهازك.';
+const _privacyEn =
+    'We never show your name. Your adhkar and reading stay on your device.';
+
+/// The design's privacy promise under the welcome text.
+class _PrivacyNote extends StatelessWidget {
+  const _PrivacyNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final text = arabic ? _privacyAr : _privacyEn;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: AppRadii.lgAll,
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.verified_user_outlined, size: 22, color: colors.primary),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.6,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Google's mark on a white disc, so it reads on the indigo button.
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 26,
+    height: 26,
+    decoration: const BoxDecoration(
+      color: Color(0xffffffff),
+      shape: BoxShape.circle,
+    ),
+    alignment: Alignment.center,
+    child: Image.asset(
+      'assets/brand/google-g.png',
+      width: 16,
+      height: 16,
+      excludeFromSemantics: true,
+    ),
+  );
 }
 
 class _WelcomeEmblem extends ConsumerWidget {

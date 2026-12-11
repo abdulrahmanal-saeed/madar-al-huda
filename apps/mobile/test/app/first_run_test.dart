@@ -117,9 +117,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('first-run-notifications')), findsOneWidget);
 
-      // Reminders start off. Selecting them updates the action on this step.
-      expect(find.text(arabic.firstRunStart), findsOneWidget);
-      await tester.tap(find.byKey(const Key('first-run-select-all')));
+      // The balanced set is picked first; the light one keeps the adhan only.
+      expect(find.text(arabic.firstRunNotificationsAllow), findsOneWidget);
+      bool on(String key) =>
+          tester.widget<SwitchListTile>(find.byKey(Key(key))).value;
+      expect(on('first-run-adhkar') && on('first-run-wird'), isTrue);
+      expect(on('first-run-night'), isFalse);
+      await tester.tap(find.byKey(const Key('first-run-preset-light')));
+      await tester.pumpAndSettle();
+      expect(on('first-run-adhan'), isTrue);
+      expect(on('first-run-adhkar') || on('first-run-wird'), isFalse);
+      await tester.tap(find.byKey(const Key('first-run-preset-full')));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -127,8 +135,6 @@ void main() {
             .every((tile) => tile.value),
         isTrue,
       );
-      expect(find.text(arabic.firstRunClearAll), findsOneWidget);
-      expect(find.text(arabic.firstRunNotificationsAllow), findsOneWidget);
       expect(scheduler.notificationRequests, 0);
 
       await tester.tap(find.byKey(const Key('first-run-finish')));
@@ -142,6 +148,38 @@ void main() {
       expect(saved.adhan && saved.morning && saved.kahf, isTrue);
     },
   );
+
+  testWidgets('skipping reminders asks for nothing and turns none on', (
+    tester,
+  ) async {
+    final scheduler = _Scheduler();
+    final store = await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.home,
+      showStartupSplash: true,
+      additionalOverrides: [
+        reminderSchedulerProvider.overrideWithValue(scheduler),
+      ],
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('first-run-guest')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('first-run-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('first-run-later')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('first-run-skip')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('first-run-notifications')), findsNothing);
+    expect(scheduler.notificationRequests, 0);
+    expect(firstRunDone(store), isTrue);
+    final saved = ReminderSettings.decode(
+      store.getString(ReminderSettingsController.key),
+    );
+    expect(saved.adhan || saved.morning || saved.wird, isFalse);
+  });
 
   testWidgets('Google starts in the browser and proceeds after the session', (
     tester,

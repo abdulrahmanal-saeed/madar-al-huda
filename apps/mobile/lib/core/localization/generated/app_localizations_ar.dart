@@ -2088,7 +2088,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get firstRunAccountTitle => 'مرحبًا بك في مدار الهدى';
 
   @override
-  String get firstRunAccountBody => 'رفيقك للقرآن والصلاة والأذكار اليومية.';
+  String get firstRunAccountBody =>
+      'سجّل الدخول لتحفظ تقدّمك في الأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.';
 
   @override
   String get firstRunContinueAsGuest => 'المتابعة كضيف';
