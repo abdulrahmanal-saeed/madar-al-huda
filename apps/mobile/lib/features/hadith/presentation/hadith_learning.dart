@@ -138,7 +138,7 @@ class HadithDayCard extends ConsumerWidget {
                               source.book.pick(language),
                               if (source.number.isNotEmpty)
                                 localizedDigits(source.number, language),
-                            ].join(' · '),
+                            ].join(context.labelSeparator),
                             style: theme.textTheme.bodySmall,
                           ),
                         ),

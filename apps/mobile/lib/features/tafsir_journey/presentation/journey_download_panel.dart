@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
+import 'journey_design.dart';
 import 'journey_unit_label.dart';
 
 Future<void> showJourneyDownloads(
@@ -125,21 +126,66 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
   @override
   Widget build(BuildContext context) {
     final plan = _plan;
+    final theme = Theme.of(context);
+    final accent = journeyAccent(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _text('تنزيل وحدات الرحلة', 'Download Journey units'),
-            style: Theme.of(context).textTheme.titleLarge,
+            _text('بدون إنترنت', 'Offline'),
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
+          const SizedBox(height: 10),
+          JourneySurface(
+            padding: 14,
+            child: Row(
+              children: [
+                Icon(Icons.download_done_outlined, color: accent),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _text(
+                          'محفوظ ${journeyNumber(context, _saved.length)} من ${journeyNumber(context, widget.orders.length)}',
+                          '${_saved.length} of ${widget.orders.length} saved',
+                        ),
+                        key: const ValueKey('journey-downloads-saved'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        _text(
+                          'اختر الوحدات، وراجع الحجم قبل التنزيل.',
+                          'Pick units and review the size before downloading.',
+                        ),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
           if (_busy) const LinearProgressIndicator(),
           Expanded(
             child: ListView(
               children: [
                 for (final order in widget.orders)
                   CheckboxListTile(
+                    secondary: Icon(
+                      _saved.contains(order)
+                          ? Icons.check_circle
+                          : Icons.download_outlined,
+                      color: _saved.contains(order) ? accent : null,
+                    ),
                     title: Text(widget.label(context, order).title),
                     subtitle: _saved.contains(order)
                         ? Text(_text('النص محفوظ', 'Text saved'))
@@ -160,15 +206,17 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
               ],
             ),
           ),
-          CheckboxListTile(
+          SwitchListTile(
+            secondary: const Icon(Icons.headphones_outlined),
             title: Text(
               _text('تضمين الوسائط المرخّصة', 'Include licensed media'),
             ),
+            subtitle: Text(_text('تأخذ مساحة أكبر', 'Takes more space')),
             value: _includeMedia,
             onChanged: _busy
                 ? null
                 : (value) => setState(() {
-                    _includeMedia = value ?? false;
+                    _includeMedia = value;
                     _plan = null;
                     _message = null;
                   }),
@@ -180,7 +228,8 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
               liveRegion: true,
               child: Text(
                 _text(
-                  '${plan.files} من الملفات · ${journeyDownloadSize(plan.bytes)}',
+                  '${journeyNumber(context, plan.files)} من الملفات، '
+                      '${journeyDownloadSize(plan.bytes)}',
                   '${plan.files} files · ${journeyDownloadSize(plan.bytes)}',
                 ),
               ),

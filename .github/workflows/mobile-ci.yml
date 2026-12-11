@@ -111,6 +111,7 @@ jobs:
           php hosting/tests/release_required_test.php
           php hosting/tests/library_promo_test.php
           php hosting/tests/academy_settings_test.php
+          php hosting/tests/journeys_switch_test.php
           php hosting/tests/widget_content_test.php
           php hosting/tests/academy_storage_test.php
           php hosting/tests/academy_import_test.php
@@ -181,6 +182,7 @@ jobs:
           php hosting/tests/journeys_test.php
           php -l hosting/tools/journeys-ramadan-v2.php
           php hosting/tests/journeys_ramadan_v2_test.php
+          php hosting/tests/journeys_safety_test.php
           php -l hosting/fiqh-stage.php
           php hosting/tests/fiqh_stage_test.php
           php -l hosting/fiqh-production.php

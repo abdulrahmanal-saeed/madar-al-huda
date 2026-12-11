@@ -58,7 +58,7 @@ jobs:
           MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
-          build_args=(--release --base-href / --no-wasm-dry-run --dart-define=MADAR_MANAGED_RELEASE=true "--dart-define=MADAR_BUILD=${{ github.run_number }}")
+          build_args=(--release --base-href / --no-wasm-dry-run --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=${{ github.run_number }}")
           if [[ -n "$MADAR_QURAN_API_URL" || -n "$MADAR_SUPABASE_ANON_KEY" ]]; then
             config="$RUNNER_TEMP/madar-public-config.json"
             python3 tool/write_quran_config.py "$config"

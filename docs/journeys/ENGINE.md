@@ -122,12 +122,27 @@ Rollback: an older app reads `tafsir_journey.progress.v1`, which is always
 current, and ignores `journeys.v1`. The mirror can be dropped in a later
 release once no supported version needs it.
 
+## Offline, reminders and privacy
+
+| Part | File | Notes |
+| --- | --- | --- |
+| Offline files | `lib/features/journeys/data/journey_offline_files.dart`, `journey_offline_files_io.dart` | One store for every journey under `journeys-offline-v1/`: session text per journey, media in one shared folder named by its SHA-256, and a manifest of which sessions use which media. A session is saved only when it is published, editor-approved, rights-cleared, offline-licensed and about that journey and session; drafts never reach the disk. Text and media last 7 days unless confirmed again, as in the Tafsir Journey. Media is downloaded without redirects, with the declared type, size and checksum |
+| Reuse | same | Media the Tafsir Journey already saved in `tafsir-journey-v1/media` is found and used, not downloaded again. A file two journeys use is counted once and kept until no journey needs it |
+| Size first | `JourneyOfflinePlan`, `confirmJourneyDownload` | The plan works out what is missing and its size, and what is already on the device, before anything is downloaded. The dialog shows both and downloads only on the learner's yes |
+| Storage | `JourneyStorageSection` on `/journeys` | Each journey's saved size, the size of shared files, and a remove button with a confirm. Removing files leaves progress as it is. Removing the Tafsir Journey's files keeps media another journey uses |
+| Privacy | `JourneyPrivacyPanel` on `/journeys/:id` | Says progress stays on the device and needs no account, shows the offline size, and offers "Remove my progress" with a confirm. Progress keeps only completions, steps and right-or-not answers; no reflections or personal answers. Android backup is off, and nothing about journeys is synced |
+| Reminder | `ReminderSettings.journeys`, `ReminderKind.journey` | Off by default, offered only when a journey is listed. One reminder a day at the chosen time (20:00 by default) on days an active journey has a session due; paused, finished and unstarted journeys count nothing. Quiet hours skip it. The text is the same every day and names no session |
+
+The Tafsir Journey keeps its own download screen for now; the shared store
+reads its media so nothing is fetched twice. The next journey with offline
+content uses the shared store and the size dialog.
+
 ## Adding a future journey
 
 1. Write the definition as data (see the contract), pointing only to
    existing, reviewed content.
-2. Run `validate()` and the readiness check (coming with the admin and MCP
-   work) until both are clean.
+2. Run `validate()`, `journeys_validate_references` and
+   `journeys_readiness_report` until they are clean.
 3. Leave it as `draft` or `in-review`. Publishing stays with the owner in the
    dashboard; MCP tools and imports cannot publish.
 
@@ -135,11 +150,15 @@ A journey with its own rules (like the Tafsir units or Ramadan's dates) adds
 a small policy adapter next to its feature, as `tafsir_journey_policy.dart`
 does, instead of putting those rules in the engine.
 
+[Faith journeys](README.md#adding-a-journey) walks through these steps
+with the third test journey, which was added as data only.
+
 ## Not in this PR
 
-Reminders and offline packages for other journeys, and session screens for
-calendar journeys. Each comes in its own draft PR. The Home section and the
-journey pages are described above. The
+Session screens for calendar journeys, and moving the Tafsir Journey's own
+download screen onto the shared offline store. Each comes in its own draft
+PR. The Home section, the journey pages, offline files, the reminder and the
+privacy panel are described above. The
 Ramadan V2 package has a dry run only, described in
 [Ramadan V2 dry run](RAMADAN_V2_IMPORT.md). Server storage, the owner's review queue and the MCP
 tools are described in [Journeys on the server](SERVER.md).

@@ -249,7 +249,9 @@ class _HomeHeader extends StatelessWidget {
               Tooltip(
                 message: l10n.homeApproximateHijriDate,
                 child: Text(
-                  hijri == null ? gregorian : '$gregorian · $hijri',
+                  hijri == null
+                      ? gregorian
+                      : '$gregorian${context.labelSeparator}$hijri',
                   key: const ValueKey('home-today-date'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,

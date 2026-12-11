@@ -231,13 +231,13 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
     final done = ids.where((id) => path.lesson(id).isCleared).length;
     final caption = switch (status) {
       AcademyStepStatus.done =>
-        '${l10n.academyTrackStatusDone} · ${l10n.academyLessonCount(ids.length)}',
+        '${l10n.academyTrackStatusDone}${context.labelSeparator}${l10n.academyLessonCount(ids.length)}',
       AcademyStepStatus.passedByExam => l10n.academyTrackStatusByExam,
       AcademyStepStatus.current =>
-        '${l10n.academyTrackStatusCurrent} · ${l10n.academyLessonsProgress(done, ids.length)}',
+        '${l10n.academyTrackStatusCurrent}${context.labelSeparator}${l10n.academyLessonsProgress(done, ids.length)}',
       AcademyStepStatus.open => l10n.academyLessonsProgress(done, ids.length),
       AcademyStepStatus.locked =>
-        '${l10n.academyTrackStatusLocked} · ${l10n.academyLessonCount(ids.length)}',
+        '${l10n.academyTrackStatusLocked}${context.labelSeparator}${l10n.academyLessonCount(ids.length)}',
     };
     return AcademyPathStop(
       key: ValueKey('academy-track-$level-$track'),

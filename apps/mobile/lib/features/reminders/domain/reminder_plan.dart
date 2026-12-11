@@ -33,6 +33,7 @@ enum ReminderKind {
   qiyam,
   duha,
   season,
+  journey,
 }
 
 /// A day of the Hijri year with its own reminder.
@@ -85,7 +86,9 @@ extension ReminderKindStyle on ReminderKind {
     ReminderKind.kahf ||
     ReminderKind.wird ||
     ReminderKind.ayah => ReminderFamily.quran,
-    ReminderKind.review || ReminderKind.streak => ReminderFamily.learning,
+    ReminderKind.review ||
+    ReminderKind.streak ||
+    ReminderKind.journey => ReminderFamily.learning,
     ReminderKind.jumuah ||
     ReminderKind.qiyam ||
     ReminderKind.duha => ReminderFamily.prayer,
@@ -137,6 +140,7 @@ extension ReminderKindStyle on ReminderKind {
     ReminderKind.qiyam => 'reminder_moon',
     ReminderKind.duha => 'reminder_sun',
     ReminderKind.season => 'reminder_star',
+    ReminderKind.journey => 'reminder_book',
   };
 }
 
@@ -222,6 +226,10 @@ abstract interface class ReminderTexts {
   String fastingTitle(FastingDay day);
   String get fastingBody;
 
+  /// Joins a supplication and its source: an Arabic comma in Arabic, where a
+  /// middle dot next to digits reads as a zero.
+  String get separator;
+
   /// Button labels.
   String get prayerTimesAction;
   String get openMushafAction;
@@ -248,6 +256,16 @@ abstract interface class ReminderTexts {
   String seasonTitle(SeasonDay day);
   String seasonBody(SeasonDay day);
 }
+
+/// What the journey reminder needs: how many sessions are due on each day
+/// from today, and a generic text that names no session, so nothing about
+/// the learner's worship shows on the lock screen.
+typedef JourneyReminder = ({
+  List<int> dueByDay,
+  String title,
+  String body,
+  String route,
+});
 
 /// Why a day is a recommended day to fast.
 enum FastingDay { arafah, tasua, ashura, whiteDay, monday, thursday }
@@ -308,6 +326,7 @@ List<PlannedReminder> planReminders({
   ReminderProgress? progress,
   List<ReminderVerse> dailyVerses = const [],
   IqamaOffsets? iqama,
+  JourneyReminder? journey,
   int days = 7,
 }) {
   final planned = <PlannedReminder>[];
@@ -545,7 +564,7 @@ List<PlannedReminder> planReminders({
         clock(8 * 60),
         ReminderKind.dailyDua,
         texts.duaTitle,
-        '${dua.text} · ${dua.source}',
+        '${dua.text}${texts.separator}${dua.source}',
         duaRoute(selection),
         sound: duaSound(selection),
       );
@@ -593,7 +612,7 @@ List<PlannedReminder> planReminders({
           clock(minutes),
           ReminderKind.dua,
           texts.duaTitle,
-          '${dua.text} · ${dua.source}',
+          '${dua.text}${texts.separator}${dua.source}',
           duaRoute(selection),
           sound: duaSound(selection),
         );
@@ -717,6 +736,24 @@ List<PlannedReminder> planReminders({
           );
         }
       }
+    }
+    // Half an hour after Isha by default, or the learner's fixed time.
+    final journeyAt = settings.journeyAfterIsha && schedule != null
+        ? at(PrayerSlot.isha).add(const Duration(minutes: 30))
+        : clock(settings.journeyMinutes);
+    if (journey != null &&
+        settings.journeys &&
+        day < journey.dueByDay.length &&
+        journey.dueByDay[day] > 0 &&
+        !_quiet(journeyAt.hour * 60 + journeyAt.minute, settings)) {
+      add(
+        70,
+        journeyAt,
+        ReminderKind.journey,
+        journey.title,
+        journey.body,
+        journey.route,
+      );
     }
     if (settings.ayahOfDay &&
         dailyVerses.isNotEmpty &&

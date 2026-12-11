@@ -22,7 +22,9 @@ class PrayerMethodTile extends ConsumerWidget {
       contentPadding: EdgeInsets.zero,
       title: Text(l10n.prayerCalculationMethod),
       subtitle: Text(
-        chosen == null ? '$name · ${l10n.prayerMethodAuto}' : name,
+        chosen == null
+            ? '$name${context.labelSeparator}${l10n.prayerMethodAuto}'
+            : name,
       ),
       trailing: const Icon(Icons.expand_more),
       onTap: () => showModalBottomSheet<void>(
