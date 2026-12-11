@@ -60,10 +60,7 @@ void main() {
     expect(later.pace(day(5)).state, isNot(JourneyPaceState.behind));
     expect(later.dailyQuota(day(5)), 1);
     expect(later.completed, progress.completed);
-    expect(
-      later.plannedFinish!.difference(progress.plannedFinish!).inDays,
-      3,
-    );
+    expect(later.plannedFinish!.difference(progress.plannedFinish!).inDays, 3);
     // Nothing to postpone when on plan, and no fixed finish when flexible.
     expect(later.postponeFinish(day(5)).pausedDays, later.pausedDays);
     expect(

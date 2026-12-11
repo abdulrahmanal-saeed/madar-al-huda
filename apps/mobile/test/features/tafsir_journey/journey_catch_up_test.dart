@@ -33,9 +33,7 @@ void main() {
     );
   }
 
-  testWidgets('the suggested choice spreads the missed units', (
-    tester,
-  ) async {
+  testWidgets('the suggested choice spreads the missed units', (tester) async {
     final show = await open(tester, finish: DateTime(2027, 4, 3));
     final result = show();
     await tester.pumpAndSettle();

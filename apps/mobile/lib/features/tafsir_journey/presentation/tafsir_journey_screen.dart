@@ -405,8 +405,11 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
   Future<void> _catchUp(MushafEdition edition) async {
     final today = DateTime.now();
     final missed = _progress.pace(today).units;
-    final usual = (_progress.dailyTarget - _progress.completedToday(today).length)
-        .clamp(0, journeyUnitCount);
+    final usual =
+        (_progress.dailyTarget - _progress.completedToday(today).length).clamp(
+          0,
+          journeyUnitCount,
+        );
     final choice = await showJourneyCatchUp(
       context,
       missed: missed,

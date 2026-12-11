@@ -18,16 +18,12 @@ enum JourneyCatchUp {
 /// A count of units with the noun Arabic grammar asks for.
 String journeyUnitsLabel(BuildContext context, int count) {
   final number = journeyNumber(context, count);
-  return journeyText(
-    context,
-    switch (count) {
-      1 => 'وحدة واحدة',
-      2 => 'وحدتان',
-      >= 3 && <= 10 => '$number وحدات',
-      _ => '$number وحدة',
-    },
-    count == 1 ? '$number unit' : '$number units',
-  );
+  return journeyText(context, switch (count) {
+    1 => 'وحدة واحدة',
+    2 => 'وحدتان',
+    >= 3 && <= 10 => '$number وحدات',
+    _ => '$number وحدة',
+  }, count == 1 ? '$number unit' : '$number units');
 }
 
 /// Asks, without blame, how to catch up on missed units. Returns the
@@ -191,7 +187,10 @@ class _JourneyCatchUpSheetState extends State<JourneyCatchUpSheet> {
           _option(
             JourneyCatchUp.spread,
             Icons.layers_outlined,
-            _text('وزّعها على الأيام القادمة', 'Spread them over the coming days'),
+            _text(
+              'وزّعها على الأيام القادمة',
+              'Spread them over the coming days',
+            ),
             _text(
               'تزيد قليلًا كل يوم حتى تعود إلى الخطة، ولا تزيد عن ضعف اليوم المعتاد',
               'A little more each day until you are back on plan, never more than double a usual day',

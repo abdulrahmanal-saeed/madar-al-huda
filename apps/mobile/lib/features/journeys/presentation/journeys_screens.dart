@@ -396,40 +396,36 @@ class JourneyHomeCard extends StatelessWidget {
               SizedBox(
                 height: MediaQuery.textScalerOf(context).scale(28),
                 child: Row(
-                children: [
-                  if (badge != null)
-                    Flexible(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.button,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
+                  children: [
+                    if (badge != null)
+                      Flexible(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.button,
+                            borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
-                            badge,
-                            key: ValueKey('journey-badge-${definition.id}'),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onButton,
-                              fontWeight: FontWeight.w800,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              badge,
+                              key: ValueKey('journey-badge-${definition.id}'),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onButton,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  const Spacer(),
-                ],
-              ),
+                    const Spacer(),
+                  ],
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              Icon(
-                journeyIcon(definition),
-                size: 44,
-                color: colors.foreground,
-              ),
+              Icon(journeyIcon(definition), size: 44, color: colors.foreground),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 heading,

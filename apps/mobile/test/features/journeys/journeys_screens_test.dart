@@ -427,9 +427,9 @@ void main() {
     expect(first.top, second.top);
     expect(first.overlaps(second), isFalse);
     expect(
-      tester.widget<Text>(
-        find.byKey(const ValueKey('journey-badge-test-season')),
-      ).data,
+      tester
+          .widget<Text>(find.byKey(const ValueKey('journey-badge-test-season')))
+          .data,
       'Coming soon',
     );
   });
