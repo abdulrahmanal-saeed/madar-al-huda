@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
 import '../../academy/domain/academy_activity_engine.dart';
 import '../../academy/domain/academy_models.dart';
 import '../../articles/data/article_catalog.dart';
@@ -24,6 +25,7 @@ class JourneyUnitPanel extends ConsumerWidget {
     required this.completed,
     this.showTitle = true,
     this.onAnswer,
+    this.onExplanation,
     super.key,
   });
 
@@ -37,6 +39,9 @@ class JourneyUnitPanel extends ConsumerWidget {
   /// and how many questions the unit offers.
   final void Function(String id, bool correct, int count)? onAnswer;
 
+  /// Called when the learner opens the lesson's explanation text.
+  final VoidCallback? onExplanation;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(journeyContentProvider(query));
@@ -48,17 +53,28 @@ class JourneyUnitPanel extends ConsumerWidget {
       loading: () => const Center(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.md),
-          child: CircularProgressIndicator(),
+          child: MadarLoader(size: 36),
         ),
       ),
-      error: (_, _) => TextButton(
-        onPressed: () => ref.invalidate(journeyContentProvider(query)),
-        child: Text(
-          copy(
-            'تعذّر تحميل الوحدة. أعد المحاولة',
-            'Could not load the unit. Retry',
+      error: (_, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            copy(
+              'تعذّر تحميل مواد الوحدة. تحقق من الاتصال ثم أعد المحاولة.',
+              'Could not load the unit’s materials. Check your connection and try again.',
+            ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.tonalIcon(
+              onPressed: () => ref.invalidate(journeyContentProvider(query)),
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(copy('أعد المحاولة', 'Try again')),
+            ),
+          ),
+        ],
       ),
       data: (loaded) {
         if (loaded == null) {
@@ -105,6 +121,9 @@ class JourneyUnitPanel extends ConsumerWidget {
               tilePadding: EdgeInsets.zero,
               leading: const Icon(Icons.article_outlined),
               title: Text(copy('نص الدرس', 'Lesson text')),
+              onExpansionChanged: (open) {
+                if (open) onExplanation?.call();
+              },
               children: [
                 Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),

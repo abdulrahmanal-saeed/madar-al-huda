@@ -10,7 +10,7 @@ Future<void> showJourneyDownloads(
   BuildContext context, {
   required List<int> orders,
   required JourneyQuery Function(int) query,
-  required ({String title, String range}) Function(BuildContext, int) label,
+  required JourneyUnitLabel Function(BuildContext, int) label,
   bool selectAll = false,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -39,7 +39,7 @@ class _JourneyDownloads extends ConsumerStatefulWidget {
   final List<int> orders;
   final JourneyQuery Function(int) query;
   final bool selectAll;
-  final ({String title, String range}) Function(BuildContext, int) label;
+  final JourneyUnitLabel Function(BuildContext, int) label;
 
   @override
   ConsumerState<_JourneyDownloads> createState() => _JourneyDownloadsState();

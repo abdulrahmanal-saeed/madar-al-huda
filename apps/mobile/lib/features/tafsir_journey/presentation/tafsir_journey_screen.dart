@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../quran/application/reading_preferences.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../quran/presentation/basmala_line.dart';
@@ -202,7 +204,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     );
   }
 
-  ({String title, String range}) _unitLabel(
+  JourneyUnitLabel _unitLabel(
     BuildContext context,
     MushafEdition edition,
     int order,
@@ -236,16 +238,24 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
         selectAll: juz != null,
       );
 
-  Future<void> _open(
-    MushafEdition edition,
-    int order,
-    JourneyTitle? topic,
-  ) async {
+  /// The unit to offer after [order] is finished: the next open unit of
+  /// today, or none once today's units are done.
+  int? _nextUnit(int order) {
+    final today = DateTime.now();
+    if (_progress.isDayDone(today)) return null;
+    return _progress
+        .todaysUnits(today)
+        .where((unit) => unit != order && !_progress.completed.contains(unit))
+        .firstOrNull;
+  }
+
+  Future<void> _open(MushafEdition edition, int order) async {
     await _save(_progress.openUnit(order));
     if (!mounted) return;
     final range = _bounds(edition, order);
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final topic = ref.read(journeyPreviewTitlesProvider).asData?.value[order];
+    final next = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(
         builder: (_) => _JourneyReading(
           edition: edition,
           order: order,
@@ -253,6 +263,9 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           end: range.end,
           topic: topic,
           savedOffset: _progress.readingOffsets[order],
+          steps: () => _progress.steps[order] ?? const {},
+          onStep: (step) => _save(_progress.markStep(order, step)),
+          nextUnit: () => _nextUnit(order),
           onPosition: (offset) => _save(
             _progress.recordReading(
               order,
@@ -269,6 +282,8 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
         ),
       ),
     );
+    // "Next unit" closes this unit and opens the next one of today.
+    if (next != null && mounted) await _open(edition, next);
   }
 
   void _setIndex(bool value) {
@@ -287,9 +302,10 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
       order: order,
       title: label.title,
       range: label.range,
+      opening: label.opening,
       completed: _progress.completed.contains(order),
       current: _progress.currentUnit == order,
-      onOpen: () => _open(edition, order, titles[order]),
+      onOpen: () => _open(edition, order),
     );
   }
 
@@ -317,6 +333,103 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
       ),
       _ => null,
     };
+  }
+
+  Widget _flexibleTargets(DateTime today) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final count in {
+        1,
+        2,
+        3,
+        4,
+        6,
+        8,
+        _progress.flexibleTarget,
+      }.toList()..sort())
+        ChoiceChip(
+          label: Text(_pace(count)),
+          selected: count == _progress.flexibleTarget,
+          onSelected: (_) => _save(
+            _progress.select(JourneyPlan.flexible, today, target: count),
+          ),
+        ),
+    ],
+  );
+
+  Future<void> _confirmRestart() async {
+    final restart = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_label(context, 'بدء ختمة جديدة؟', 'Start a new journey?')),
+        content: Text(
+          _label(
+            context,
+            'ستبدأ من الوحدة الأولى، وتبقى ختمتك السابقة محفوظة في سجلك على هذا الجهاز.',
+            'You start again from unit 1. Your finished journey stays in your history on this device.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(_label(context, 'إلغاء', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_label(context, 'ابدأ من جديد', 'Start again')),
+          ),
+        ],
+      ),
+    );
+    if (restart == true && mounted) {
+      await _save(_progress.restart(DateTime.now()));
+    }
+  }
+
+  Widget _finishedCard() {
+    final theme = Theme.of(context);
+    final accent = journeyAccent(context);
+    final finishedBefore = _progress.history
+        .where((cycle) => cycle.completed.length == journeyUnitCount)
+        .length;
+    final rounds = journeyNumber(context, finishedBefore + 1);
+    return JourneySurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Icon(Icons.auto_awesome_rounded, color: accent, size: 32),
+          const SizedBox(height: 8),
+          Text(
+            _label(
+              context,
+              'أتممت ختمة التفسير',
+              'You finished the tafsir journey',
+            ),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _label(
+              context,
+              'هذه ختمتك رقم $rounds، ويمكنك أن تبدأ غيرها متى شئت.',
+              'This is journey number $rounds. You can start another whenever you like.',
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonal(
+            onPressed: _confirmRestart,
+            child: Text(
+              _label(context, 'ابدأ ختمة جديدة', 'Start a new journey'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _progressCard(MushafEdition edition, Map<int, JourneyTitle> titles) {
@@ -353,7 +466,10 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           Row(
             children: [
               SizedBox.square(
-                dimension: 80,
+                // Grows with the text size so the percentage never clips.
+                dimension: MediaQuery.textScalerOf(context)
+                    .scale(80)
+                    .clamp(80, 132),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -369,12 +485,15 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                         'Journey progress',
                       ),
                     ),
-                    Center(
-                      child: Text(
-                        _label(context, '$percent٪', '$percent%'),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w800,
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: FittedBox(
+                        child: Text(
+                          _label(context, '$percent٪', '$percent%'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: accent,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ),
@@ -448,7 +567,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                     backgroundColor: accent,
                     foregroundColor: foreground,
                   ),
-                  onPressed: () => _open(edition, resume, titles[resume]),
+                  onPressed: () => _open(edition, resume),
                   child: Text(
                     resume == last
                         ? _label(context, 'تابع آخر وحدة', 'Continue last unit')
@@ -472,32 +591,16 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                 ),
             ],
           ),
-          if (_progress.plan == JourneyPlan.flexible)
-            DropdownButton<int>(
-              value: _progress.flexibleTarget,
-              isExpanded: true,
-              items: [
-                for (final count in {
-                  1,
-                  2,
-                  3,
-                  4,
-                  _progress.flexibleTarget,
-                }.toList()..sort())
-                  DropdownMenuItem(value: count, child: Text(_pace(count))),
-              ],
-              onChanged: (count) {
-                if (count != null) {
-                  _save(
-                    _progress.select(
-                      JourneyPlan.flexible,
-                      today,
-                      target: count,
-                    ),
-                  );
-                }
-              },
+          if (_progress.plan == JourneyPlan.flexible &&
+              !_progress.isComplete) ...[
+            const SizedBox(height: 12),
+            Text(
+              _label(context, 'مقدارك اليومي', 'Your daily amount'),
+              style: theme.textTheme.labelLarge,
             ),
+            const SizedBox(height: 6),
+            _flexibleTargets(today),
+          ],
         ],
       ),
     );
@@ -507,8 +610,16 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     final started = _progress.started != null;
     final today = _progress.todaysUnits(DateTime.now());
     return [
-      JourneyHero(onStart: started ? null : _choosePlan),
-      const SizedBox(height: 18),
+      // The large hero introduces the journey; once started, the progress
+      // card takes its place at the top.
+      if (!started) ...[
+        JourneyHero(onStart: _choosePlan),
+        const SizedBox(height: 18),
+      ],
+      if (_progress.isComplete) ...[
+        _finishedCard(),
+        const SizedBox(height: 18),
+      ],
       if (started) ...[
         _progressCard(edition, titles),
         const SizedBox(height: 24),
@@ -532,6 +643,19 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     ];
   }
 
+  /// The juz the learner is in: that of the unit being read, or else of the
+  /// first unit not yet completed.
+  int get _currentJuz {
+    final current = _progress.currentUnit;
+    final order = current != null && !_progress.completed.contains(current)
+        ? current
+        : List.generate(journeyUnitCount, (index) => index + 1).firstWhere(
+            (unit) => !_progress.completed.contains(unit),
+            orElse: () => 1,
+          );
+    return (order - 1) ~/ 4 + 1;
+  }
+
   List<Widget> _index(
     MushafEdition edition,
     Map<int, JourneyTitle> titles,
@@ -542,41 +666,76 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     ),
     const SizedBox(height: 10),
     for (var juz = 1; juz <= 30; juz++) ...[
-      Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        clipBehavior: Clip.antiAlias,
-        child: ExpansionTile(
-          key: PageStorageKey('journey-juz-$juz'),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          leading: Icon(
-            Icons.auto_stories_outlined,
-            color: journeyAccent(context),
-          ),
-          title: Text(
-            _label(context, 'الجزء ${journeyNumber(context, juz)}', 'Juz $juz'),
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          children: [
-            if (canDownload)
-              TextButton.icon(
-                onPressed: () => _downloads(edition, juz: juz),
-                icon: const Icon(Icons.download_outlined),
-                label: Text(_label(context, 'تنزيل الجزء', 'Download juz')),
-              ),
-            for (var offset = 1; offset <= 4; offset++) ...[
-              _unitCard(edition, (juz - 1) * 4 + offset, titles),
-              if (offset < 4) const SizedBox(height: 7),
-            ],
-          ],
-        ),
-      ),
+      _juzTile(edition, titles, canDownload, juz),
       const SizedBox(height: 9),
     ],
   ];
+
+  Widget _juzTile(
+    MushafEdition edition,
+    Map<int, JourneyTitle> titles,
+    bool canDownload,
+    int juz,
+  ) {
+    final done = [
+      for (var offset = 1; offset <= 4; offset++)
+        if (_progress.completed.contains((juz - 1) * 4 + offset)) offset,
+    ].length;
+    final accent = journeyAccent(context);
+    final doneNumber = journeyNumber(context, done);
+    final four = journeyNumber(context, 4);
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: PageStorageKey('journey-juz-$juz'),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        initiallyExpanded: juz == _currentJuz,
+        leading: Icon(
+          done == 4 ? Icons.check_circle_rounded : Icons.auto_stories_outlined,
+          color: accent,
+        ),
+        title: Text(
+          _label(context, 'الجزء ${journeyNumber(context, juz)}', 'Juz $juz'),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _label(
+                context,
+                '$doneNumber من $four وحدات مكتملة',
+                '$doneNumber of $four units completed',
+              ),
+            ),
+            const SizedBox(height: 6),
+            MadarBar(
+              value: done / 4,
+              color: accent,
+              background: accent.withValues(alpha: .12),
+            ),
+          ],
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        children: [
+          if (canDownload)
+            TextButton.icon(
+              onPressed: () => _downloads(edition, juz: juz),
+              icon: const Icon(Icons.download_outlined),
+              label: Text(_label(context, 'تنزيل الجزء', 'Download juz')),
+            ),
+          for (var offset = 1; offset <= 4; offset++) ...[
+            _unitCard(edition, (juz - 1) * 4 + offset, titles),
+            if (offset < 4) const SizedBox(height: 7),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -607,12 +766,36 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
         ],
       ),
       body: source.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: MadarLoader()),
         error: (_, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(mushafEditionProvider),
-            child: Text(
-              _label(context, 'أعد تحميل المصحف', 'Reload the Mushaf'),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.menu_book_outlined,
+                  size: 40,
+                  color: journeyAccent(context),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _label(
+                    context,
+                    'تعذّر فتح نص المصحف على هذا الجهاز.',
+                    'Could not open the Mushaf text on this device.',
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: () => ref.invalidate(mushafEditionProvider),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(
+                    _label(context, 'أعد تحميل المصحف', 'Reload the Mushaf'),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -666,6 +849,9 @@ class _JourneyReading extends ConsumerStatefulWidget {
     required this.end,
     required this.savedOffset,
     required this.topic,
+    required this.steps,
+    required this.onStep,
+    required this.nextUnit,
     required this.onPosition,
     required this.onComplete,
     required this.onAnswer,
@@ -678,6 +864,13 @@ class _JourneyReading extends ConsumerStatefulWidget {
   final int end;
   final int? savedOffset;
   final JourneyTitle? topic;
+
+  /// The unit's steps as they stand now.
+  final Set<JourneyStep> Function() steps;
+  final ValueChanged<JourneyStep> onStep;
+
+  /// The unit to offer once this one is finished, if any.
+  final int? Function() nextUnit;
   final ValueChanged<int> onPosition;
   final VoidCallback onComplete;
   final void Function(String id, bool correct, int count) onAnswer;
@@ -691,6 +884,7 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
   late int _offset;
   late bool _completed = widget.completed;
   late final JourneyQuery _query;
+  bool _passage = false;
 
   @override
   void initState() {
@@ -708,8 +902,179 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
   }
 
   void _move(int offset) {
+    if (offset < widget.start || offset >= widget.end || offset == _offset) {
+      return;
+    }
     setState(() => _offset = offset);
     widget.onPosition(offset);
+  }
+
+  void _step(JourneyStep step) {
+    if (widget.steps().contains(step)) return;
+    widget.onStep(step);
+    setState(() {});
+  }
+
+  /// A horizontal swipe turns verses the way pages turn: towards the end of
+  /// the line of reading, so right in Arabic and left in English.
+  void _swipe(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 250) return;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final forward = rtl ? velocity > 0 : velocity < 0;
+    _move(_offset + (forward ? 1 : -1));
+  }
+
+  Widget _stepStrip(ThemeData theme, Color accent) {
+    final steps = widget.steps();
+    String name(JourneyStep step) => switch (step) {
+      JourneyStep.read => _label(context, 'القراءة', 'Reading'),
+      JourneyStep.listened => _label(context, 'الاستماع', 'Listening'),
+      JourneyStep.explanation => _label(context, 'الشرح', 'Explanation'),
+      JourneyStep.questions => _label(context, 'الأسئلة', 'Questions'),
+    };
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final step in const [
+          JourneyStep.read,
+          JourneyStep.listened,
+          JourneyStep.explanation,
+          JourneyStep.questions,
+        ])
+          Semantics(
+            label: steps.contains(step)
+                ? _label(context, '${name(step)}: تم', '${name(step)}: done')
+                : _label(
+                    context,
+                    '${name(step)}: لم يتم بعد',
+                    '${name(step)}: not yet',
+                  ),
+            excludeSemantics: true,
+            child: Chip(
+              visualDensity: VisualDensity.compact,
+              avatar: Icon(
+                steps.contains(step)
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 18,
+                color: accent,
+              ),
+              label: Text(name(step)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _verseText(
+    MushafVerse verse,
+    ReadingPreferences preferences,
+    Color ink, {
+    bool showNumber = false,
+  }) {
+    final basmala = widget.edition.openingBasmala(
+      verse.ref.surah,
+      verse.ref.ayah,
+    );
+    final style = Theme.of(context).textTheme.headlineMedium?.copyWith(
+      fontFamily: 'AmiriQuran',
+      color: ink,
+      fontSize: preferences.fontSize,
+      height: 1.85,
+    );
+    final text = MushafEdition.withoutOpeningBasmala(verse.text, basmala);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (basmala != null)
+          DefaultTextStyle.merge(
+            style: TextStyle(color: ink),
+            child: BasmalaLine(basmala),
+          ),
+        Text(
+          showNumber
+              ? '$text ﴿${journeyNumber(context, verse.ref.ayah)}﴾'
+              : text,
+          textDirection: TextDirection.rtl,
+          style: style,
+        ),
+      ],
+    );
+  }
+
+  Widget _passageView(ReadingPreferences preferences, PaperColors paper) {
+    final accent = journeyAccent(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var index = widget.start; index < widget.end; index++)
+          Material(
+            color: index == _offset
+                ? accent.withValues(alpha: .1)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _move(index),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 2,
+                ),
+                child: _verseText(
+                  widget.edition.verses[index],
+                  preferences,
+                  paper.ink,
+                  showNumber: true,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _nextStep(ThemeData theme) {
+    final next = widget.nextUnit();
+    final accent = journeyAccent(context);
+    return JourneySurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            next == null
+                ? _label(context, 'أتممت وحدات اليوم', 'Today’s units are done')
+                : _label(context, 'أحسنت، تابع رحلتك', 'Well done, keep going'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (next != null)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: accent),
+              onPressed: () => Navigator.of(context).pop(next),
+              icon: const Icon(Icons.arrow_forward_rounded),
+              label: Text(
+                _label(
+                  context,
+                  'ابدأ ${journeyUnitNumber(context, next)}',
+                  'Start ${journeyUnitNumber(context, next)}',
+                ),
+              ),
+            )
+          else
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(
+                _label(context, 'العودة إلى الرحلة', 'Back to the journey'),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -732,15 +1097,11 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
       widget.end,
       topic: unit?.title ?? widget.topic,
     );
-    final basmala = widget.edition.openingBasmala(
-      verse.ref.surah,
-      verse.ref.ayah,
-    );
-    final text = MushafEdition.withoutOpeningBasmala(verse.text, basmala);
     final ayah = journeyNumber(context, verse.ref.ayah);
     final position = journeyNumber(context, _offset - widget.start + 1);
     final total = journeyNumber(context, widget.end - widget.start);
     final accent = journeyAccent(context);
+    final last = _offset + 1 >= widget.end;
     return Scaffold(
       appBar: AppBar(
         title: Text(journeyUnitNumber(context, widget.order)),
@@ -778,6 +1139,149 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                     ),
                     const SizedBox(height: 6),
                     Text(label.range, style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: 12),
+                    _stepStrip(theme, accent),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              JourneySurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SegmentedButton<bool>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            label: Text(_label(context, 'آية آية', 'By verse')),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(
+                              _label(context, 'المقطع كاملًا', 'Whole passage'),
+                            ),
+                          ),
+                        ],
+                        selected: {_passage},
+                        onSelectionChanged: (selection) =>
+                            setState(() => _passage = selection.single),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _label(
+                              context,
+                              '${surah.name(language)}، الآية $ayah',
+                              '${surah.name(language)} · verse $ayah',
+                            ),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _label(
+                            context,
+                            '$position من $total',
+                            '$position of $total',
+                          ),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      key: const ValueKey('journey-verse-swipe'),
+                      behavior: HitTestBehavior.opaque,
+                      onHorizontalDragEnd: _passage ? null : _swipe,
+                      child: Container(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: paper.paper,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: _passage
+                            ? _passageView(preferences, paper)
+                            : _verseText(verse, preferences, paper.ink),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_passage)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FilledButton.tonal(
+                          onPressed: widget.steps().contains(JourneyStep.read)
+                              ? null
+                              : () => _step(JourneyStep.read),
+                          child: Text(
+                            widget.steps().contains(JourneyStep.read)
+                                ? _label(context, 'قرأت المقطع', 'Passage read')
+                                : _label(
+                                    context,
+                                    'أنهيت قراءة المقطع',
+                                    'I read the passage',
+                                  ),
+                          ),
+                        ),
+                      )
+                    else
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          OutlinedButton(
+                            onPressed: _offset > widget.start
+                                ? () => _move(_offset - 1)
+                                : null,
+                            child: Text(
+                              _label(
+                                context,
+                                'الآية السابقة',
+                                'Previous verse',
+                              ),
+                            ),
+                          ),
+                          FilledButton.tonal(
+                            onPressed: last ? null : () => _move(_offset + 1),
+                            child: Text(
+                              _label(context, 'الآية التالية', 'Next verse'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      children: [
+                        TextButton(
+                          onPressed: () => _showTafsir(verse, language),
+                          child: Text(
+                            _label(context, 'عرض تفسير الآية', 'Read tafsir'),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => GoRouter.of(context).go(
+                            AppRoutes.verse(verse.ref.surah, verse.ref.ayah),
+                          ),
+                          child: Text(
+                            _label(
+                              context,
+                              'فتح في المصحف',
+                              'Open in Quran reader',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -810,116 +1314,7 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                       start: widget.start,
                       end: widget.end,
                       unitId: journeyUnitId(widget.order),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              JourneySurface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _label(
-                              context,
-                              '${surah.name(language)}، الآية $ayah',
-                              '${surah.name(language)} · verse $ayah',
-                            ),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _label(
-                            context,
-                            '$position من $total',
-                            '$position of $total',
-                          ),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      decoration: BoxDecoration(
-                        color: paper.paper,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (basmala != null)
-                            DefaultTextStyle.merge(
-                              style: TextStyle(color: paper.ink),
-                              child: BasmalaLine(basmala),
-                            ),
-                          Text(
-                            text,
-                            textDirection: TextDirection.rtl,
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontFamily: 'AmiriQuran',
-                              color: paper.ink,
-                              fontSize: preferences.fontSize,
-                              height: 1.85,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.sm,
-                      children: [
-                        OutlinedButton(
-                          onPressed: _offset > widget.start
-                              ? () => _move(_offset - 1)
-                              : null,
-                          child: Text(
-                            _label(context, 'الآية السابقة', 'Previous verse'),
-                          ),
-                        ),
-                        FilledButton.tonal(
-                          onPressed: _offset + 1 < widget.end
-                              ? () => _move(_offset + 1)
-                              : null,
-                          child: Text(
-                            _label(context, 'الآية التالية', 'Next verse'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      children: [
-                        TextButton(
-                          onPressed: () => _showTafsir(verse, language),
-                          child: Text(
-                            _label(context, 'عرض تفسير الآية', 'Read tafsir'),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => GoRouter.of(context).go(
-                            AppRoutes.verse(verse.ref.surah, verse.ref.ayah),
-                          ),
-                          child: Text(
-                            _label(
-                              context,
-                              'فتح في المصحف',
-                              'Open in Quran reader',
-                            ),
-                          ),
-                        ),
-                      ],
+                      onStarted: () => _step(JourneyStep.listened),
                     ),
                   ],
                 ),
@@ -935,13 +1330,18 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                   ayah: '${verse.ref.surah}:${verse.ref.ayah}',
                   completed: _completed,
                   showTitle: false,
-                  onAnswer: widget.onAnswer,
+                  onAnswer: (id, correct, count) {
+                    widget.onAnswer(id, correct, count);
+                    setState(() {});
+                  },
+                  onExplanation: () => _step(JourneyStep.explanation),
                   onComplete: () {
                     setState(() => _completed = true);
                     widget.onComplete();
                   },
                 ),
               ),
+              if (_completed) ...[const SizedBox(height: 14), _nextStep(theme)],
             ],
           ),
         ),
@@ -950,6 +1350,7 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
   }
 
   void _showTafsir(MushafVerse verse, String language) {
+    _step(JourneyStep.explanation);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

@@ -104,6 +104,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('QTJ-001'), findsNothing);
+      // The unit's opening words, from the Mushaf, tell units of one surah
+      // apart.
+      expect(find.textContaining('«'), findsWidgets);
       await tester.tap(firstUnit);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Next verse'));
@@ -113,10 +116,41 @@ void main() {
             .readingOffsets,
         {1: 1},
       );
+      expect(find.text('Reading'), findsOneWidget);
+
+      // A swipe towards the end of the line turns to the next verse.
+      await tester.fling(
+        find.byKey(const ValueKey('journey-verse-swipe')),
+        const Offset(-300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('· verse 3'), findsOneWidget);
+      await tester.fling(
+        find.byKey(const ValueKey('journey-verse-swipe')),
+        const Offset(300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('· verse 2'), findsOneWidget);
+
+      // The whole passage lists every verse of the unit, numbered.
+      await tester.tap(find.text('Whole passage'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('﴿43﴾'), findsOneWidget);
+      await tester.ensureVisible(find.text('I read the passage'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I read the passage'));
+      await tester.pumpAndSettle();
+      expect(
+        JourneyProgress.decode(store.getString(journeyProgressKey)).steps[1],
+        {JourneyStep.read},
+      );
+
       await tester.pageBack();
       await tester.pumpAndSettle();
       final resume = find.text('Continue last unit');
-      await Scrollable.ensureVisible(tester.element(resume), alignment: .5);
+      await tester.scrollUntilVisible(resume, -180);
       await tester.pumpAndSettle();
       await tester.tap(resume);
       await tester.pumpAndSettle();
@@ -163,8 +197,8 @@ void main() {
     await tester.scrollUntilVisible(index, -200);
     await tester.tap(index);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('الجزء ١'));
-    await tester.pumpAndSettle();
+    // The juz being read opens by itself, with its progress.
+    expect(find.text('٠ من ٤ وحدات مكتملة'), findsWidgets);
     expect(find.textContaining('من الآية ٤٤ إلى ٧٤'), findsOneWidget);
     expect(find.text('QTJ-002'), findsNothing);
   });

@@ -18,6 +18,7 @@ class JourneyRecitationControls extends ConsumerStatefulWidget {
     required this.start,
     required this.end,
     required this.unitId,
+    this.onStarted,
     super.key,
   });
 
@@ -25,6 +26,9 @@ class JourneyRecitationControls extends ConsumerStatefulWidget {
   final int start;
   final int end;
   final String unitId;
+
+  /// Called once the unit's recitation has started playing.
+  final VoidCallback? onStarted;
 
   @override
   ConsumerState<JourneyRecitationControls> createState() =>
@@ -81,6 +85,7 @@ class _JourneyRecitationControlsState
             ),
         ]);
       });
+      widget.onStarted?.call();
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

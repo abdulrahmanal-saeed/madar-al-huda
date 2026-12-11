@@ -172,3 +172,20 @@ for the schema, flags, CLI and safe rollout sequence.
   already stored on the device. Unit texts and individual media can be
   removed from the Journey screens. Group controls are hidden in the
   blocked preview and on the web.
+
+## Stacked improvement PRs (December 2026)
+
+These draft PRs build on
+[#278](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/278)
+(Journey design). PR #272 has since been merged. Both content gates stay
+closed, and nothing in these PRs imports, approves or publishes content.
+
+| PR | Scope | Status |
+| --- | --- | --- |
+| [#279](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/279) | Progress v2: day each unit was finished, no refill after today's units, catch-up capped at twice the daily target, pace, plan change re-anchoring, read/listen/explanation/question steps, saved answers, verse and juz counters, version 1 migration on the same key. Offline copies renew their 7-day window on a matching server check, and verified media is not hashed again | Draft, CI passed |
+| Journey screens (this PR) | Daily session flow (step strip, next unit, "today's units are done"), whole-passage view and swipe between verses, opening words on unit cards, juz index with per-juz progress and the current juz open, flexible target chips, finished-journey card with restart, shared Madar card/loader/bar, progress ring that grows with text size, clearer load errors | Draft |
+
+Not yet done on the learner side: a surah index, a quick review of
+previously missed questions, a Journey entry outside the Mushaf menu, and
+on-device QA in Arabic and English. "Open in Mushaf" still uses `go`, as the
+other verse links in the app do, which leaves the Journey screen.
