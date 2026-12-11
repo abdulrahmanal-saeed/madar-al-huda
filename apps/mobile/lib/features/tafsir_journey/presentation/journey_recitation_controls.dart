@@ -11,6 +11,7 @@ import '../../quran/data/quran_services.dart';
 import '../../quran/data/verse_timings.dart';
 import '../../quran/presentation/recitation_player.dart';
 import '../data/journey_recitation.dart';
+import 'journey_design.dart';
 import 'journey_unit_label.dart';
 
 class JourneyRecitationControls extends ConsumerStatefulWidget {
@@ -126,20 +127,24 @@ class _JourneyRecitationControlsState
             .toList();
     if (readers.isEmpty) return const SizedBox.shrink();
     final busy = _preparing || ref.watch(audioPlaybackProvider).pending != null;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: OutlinedButton.icon(
-        // The reciter chosen in the Mushaf, read when the button is pressed so
-        // a change made there is followed; the first eligible reciter when the
-        // Mushaf has none or its reciter does not cover this range.
-        onPressed: busy
-            ? null
-            : () => _start(selectedReciter(ref, readers)!, language),
-        icon: const Icon(Icons.play_arrow),
-        label: Text(
-          journeyText(context, 'تلاوة نطاق الوحدة', 'Play unit recitation'),
-        ),
+    // A single play icon: the reciter chosen in the Mushaf, read when the
+    // button is pressed so a change made there is followed; the first
+    // eligible reciter when the Mushaf has none or its reciter does not cover
+    // this range.
+    return IconButton.filled(
+      tooltip: journeyText(
+        context,
+        'تلاوة آيات الوحدة',
+        'Play unit recitation',
       ),
+      style: IconButton.styleFrom(
+        backgroundColor: journeyAccent(context),
+        foregroundColor: Theme.of(context).colorScheme.surface,
+      ),
+      onPressed: busy
+          ? null
+          : () => _start(selectedReciter(ref, readers)!, language),
+      icon: const Icon(Icons.play_arrow_rounded),
     );
   }
 }

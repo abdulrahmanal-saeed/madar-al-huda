@@ -33,8 +33,10 @@ enum JourneyPlan {
   };
 }
 
-/// The parts of a unit that are tracked separately. None of them completes a
-/// unit by itself: completion stays the learner's explicit choice.
+/// The parts of a unit that are tracked separately. Reading to the unit's
+/// last verse, or answering every knowledge check, counts the unit as
+/// studied (see [JourneyProgress.completeIfStudied]); listening and the
+/// explanation alone do not.
 enum JourneyStep {
   read('read'),
   explanation('explanation'),
@@ -242,6 +244,16 @@ class JourneyProgress {
           case final missed when missed.isNotEmpty)
         entry.key: missed..sort(),
   };
+
+  /// Counts a unit as studied once the learner has read to its last verse or
+  /// answered every knowledge check, so no "mark as studied" press is needed.
+  JourneyProgress completeIfStudied(int order, DateTime today) {
+    final done = steps[order] ?? const <JourneyStep>{};
+    return done.contains(JourneyStep.read) ||
+            done.contains(JourneyStep.questions)
+        ? completeUnit(order, today)
+        : this;
+  }
 
   JourneyProgress completeUnit(int order, DateTime today) {
     if (!_validOrder(order) || completed.contains(order)) return this;

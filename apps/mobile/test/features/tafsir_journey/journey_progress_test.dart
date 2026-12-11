@@ -123,6 +123,38 @@ void main() {
     },
   );
 
+  test('reaching the last verse or every answer completes the unit', () {
+    var progress = const JourneyProgress().select(
+      JourneyPlan.flexible,
+      day(1),
+    );
+    // Listening and the explanation alone leave the unit open.
+    progress = progress
+        .markStep(1, JourneyStep.listened)
+        .markStep(1, JourneyStep.explanation)
+        .completeIfStudied(1, day(1));
+    expect(progress.completed, isEmpty);
+    progress = progress.recordReading(1, 5).completeIfStudied(1, day(1));
+    expect(progress.completed, isEmpty);
+    progress = progress
+        .recordReading(1, 6, reachedEnd: true)
+        .completeIfStudied(1, day(1));
+    expect(progress.completed, {1});
+    expect(progress.completedOn[1], day(1));
+
+    progress = progress
+        .recordAnswer(2, 'q1', true, questionCount: 2)
+        .completeIfStudied(2, day(2));
+    expect(progress.completed, {1});
+    progress = progress
+        .recordAnswer(2, 'q2', false, questionCount: 2)
+        .completeIfStudied(2, day(2));
+    expect(progress.completed, {1, 2});
+
+    // Completing again keeps the first day.
+    expect(progress.completeIfStudied(1, day(3)).completedOn[1], day(1));
+  });
+
   test('every new field survives a save and a restart keeps history', () {
     var progress = const JourneyProgress().select(JourneyPlan.sixty, day(1));
     progress = completeRange(progress, [1, 2, 3, 4], day(1))

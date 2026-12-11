@@ -108,7 +108,6 @@ void main() {
                 query: scope,
                 ayah: '1:2',
                 completed: false,
-                onComplete: () {},
               ),
             ),
           ),
