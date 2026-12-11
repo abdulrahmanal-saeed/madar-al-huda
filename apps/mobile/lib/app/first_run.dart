@@ -531,25 +531,28 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
           ),
         ),
         const SizedBox(height: AppSpacing.xl),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (index, item) in presets.indexed) ...[
-              if (index > 0) const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: _PresetCard(
-                  key: Key('first-run-preset-${item.preset.name}'),
-                  title: item.title,
-                  subtitle: item.subtitle,
-                  selected: _sameReminders(
-                    _choice,
-                    _withPreset(_choice, item.preset),
+        // Equal heights for the three cards in a scrolling list.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, item) in presets.indexed) ...[
+                if (index > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _PresetCard(
+                    key: Key('first-run-preset-${item.preset.name}'),
+                    title: item.title,
+                    subtitle: item.subtitle,
+                    selected: _sameReminders(
+                      _choice,
+                      _withPreset(_choice, item.preset),
+                    ),
+                    onTap: _busy ? null : () => _pick(item.preset),
                   ),
-                  onTap: _busy ? null : () => _pick(item.preset),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         MadarCard(

@@ -130,14 +130,19 @@ final journeyCatalogProvider = Provider<List<JourneyEntry>>((ref) {
   final remote = journeysHomeEnabled
       ? ref.watch(remoteJourneysProvider).value ?? const <RemoteJourney>[]
       : const <RemoteJourney>[];
-  final ramadan = ref.watch(appSettingsProvider).ramadan;
-  final calendar = ref.watch(journeyCalendarProvider);
-  final now = DateTime.now();
+  // The calendar is read only when a Ramadan journey is released.
+  var inSeason = false;
+  if (remote.any((journey) => ramadanJourney(journey.definition))) {
+    inSeason = ramadanSeasonShown(
+      DateTime.now(),
+      ref.watch(appSettingsProvider).ramadan,
+      ref.watch(journeyCalendarProvider),
+    );
+  }
   return [
     if (journeyPreviewEnabled || journeyReleaseEnabled) tafsirJourneyEntry,
     for (final journey in remote)
-      if (!ramadanJourney(journey.definition) ||
-          ramadanSeasonShown(now, ramadan, calendar))
+      if (inSeason || !ramadanJourney(journey.definition))
         remoteJourneyEntry(journey),
   ];
 });

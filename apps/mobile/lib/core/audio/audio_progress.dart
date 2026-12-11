@@ -51,7 +51,12 @@ class AudioProgress extends Notifier<Map<String, EpisodeProgress>> {
       final id = next.track?.id;
       if (id != null && followed(id)) _follow();
     }, fireImmediately: true);
-    return _read(ref.read(keyValueStoreProvider));
+    try {
+      return _read(ref.read(keyValueStoreProvider));
+    } on Object {
+      // No device storage (a preview or a test): progress lasts the session.
+      return const {};
+    }
   }
 
   void _follow() {
