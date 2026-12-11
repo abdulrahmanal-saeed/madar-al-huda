@@ -23,6 +23,18 @@ renderer.
 | Schedule | `lib/features/journeys/domain/journey_schedule.dart` | Places every session in time for all six strategies: due, open, upcoming, locked or skipped |
 | Block view | `lib/features/journeys/presentation/journey_blocks.dart` | Shows a session block with the app's own article, fiqh, hadith, names, Academy, audio and Mushaf widgets. Anything else shows as unavailable |
 
+## Home and journey pages
+
+| Part | File | Notes |
+| --- | --- | --- |
+| Catalog | `lib/features/journeys/application/journeys_catalog.dart` | `journeyCatalogProvider` lists the journeys available in this build. A journey is listed only when its own screen is switched on; the Tafsir Journey needs `MADAR_TAFSIR_JOURNEY_PREVIEW` or `MADAR_TAFSIR_JOURNEY_RELEASE`. Nothing unpublished, such as the Ramadan V2 draft, is listed. Progress is read from the device on each build: the Tafsir Journey through `loadTafsirProgress`, others from `journeys.v1` |
+| Screens | `lib/features/journeys/presentation/journeys_screens.dart` | `JourneysHomeSection` (Home, under the remembrance card, at most two journeys and "See all"), `JourneysScreen` (`/journeys`) and `JourneyScreen` (`/journeys/:id`): state, sessions done out of the required ones, stages and sessions, and a button into the journey's own screen |
+| Switch | `MADAR_JOURNEYS_HOME` | On in debug builds, off in release builds unless the dart-define is set. The section also hides itself when no journey is listed |
+
+The routes sit in the Home branch, like the prayer pages, so the five-item
+dock stays and no tab is added. The pages show titles, descriptions and
+counts only; they never show session text.
+
 ## Definition contract (version 1)
 
 ```json
@@ -125,8 +137,9 @@ does, instead of putting those rules in the engine.
 
 ## Not in this PR
 
-The Home "Spiritual Journeys" section and journey screens, reminders and
-offline packages for other journeys. Each comes in its own draft PR. The
+Reminders and offline packages for other journeys, and session screens for
+calendar journeys. Each comes in its own draft PR. The Home section and the
+journey pages are described above. The
 Ramadan V2 package has a dry run only, described in
 [Ramadan V2 dry run](RAMADAN_V2_IMPORT.md). Server storage, the owner's review queue and the MCP
 tools are described in [Journeys on the server](SERVER.md).

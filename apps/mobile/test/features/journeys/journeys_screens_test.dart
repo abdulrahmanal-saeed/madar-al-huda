@@ -1,0 +1,202 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:madar_al_huda/app/app_shell.dart';
+import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/features/journeys/application/journeys_catalog.dart';
+import 'package:madar_al_huda/features/journeys/data/journeys_store.dart';
+import 'package:madar_al_huda/features/journeys/domain/journey_definition.dart';
+import 'package:madar_al_huda/features/journeys/domain/journey_enrollment.dart';
+import 'package:madar_al_huda/features/journeys/presentation/journeys_screens.dart';
+import 'package:madar_al_huda/features/settings/presentation/settings_screen.dart';
+import 'package:madar_al_huda/features/tafsir_journey/domain/journey_progress.dart';
+import 'package:madar_al_huda/features/tafsir_journey/domain/tafsir_journey_policy.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers/pump_app.dart';
+
+/// A placeholder journey: titles only, no religious text.
+const testJourney = JourneyDefinition(
+  id: 'test-journey',
+  version: 1,
+  title: JourneyText(ar: 'رحلة اختبار', en: 'Test journey'),
+  description: JourneyText(ar: 'وصف اختبار', en: 'Placeholder summary'),
+  category: JourneyCategory.learning,
+  plans: [
+    JourneyPlanOption(
+      id: 'test-plan',
+      strategy: JourneyScheduleStrategy.sequential,
+    ),
+  ],
+  phases: [
+    JourneyPhase(
+      id: 'p1',
+      sessions: [
+        JourneySession(id: 's1'),
+        JourneySession(id: 's2'),
+        JourneySession(id: 's3'),
+        JourneySession(id: 's4', optional: true),
+      ],
+    ),
+  ],
+);
+
+const testEntry = JourneyEntry(
+  definition: testJourney,
+  route: AppRoutes.settings,
+);
+
+Future<InMemoryKeyValueStore> seeded({int completed = 0}) async {
+  final store = InMemoryKeyValueStore();
+  if (completed == 0) return store;
+  var enrollment = const JourneyEnrollment(journeyId: 'test-journey')
+      .start(DateTime(2026, 12, 1), planId: 'test-plan');
+  for (var i = 1; i <= completed; i++) {
+    enrollment = enrollment.completeSession('s$i', DateTime(2026, 12, i));
+  }
+  await JourneysStore(store).write(enrollment);
+  return store;
+}
+
+void main() {
+  group('summaries', () {
+    test('count required sessions only', () {
+      final none = summarizeJourney(testEntry, null);
+      expect(none.state, JourneyEnrollmentState.notStarted);
+      expect((none.completed, none.total), (0, 3));
+
+      final enrollment = const JourneyEnrollment(journeyId: 'test-journey')
+          .start(DateTime(2026, 12, 1))
+          .completeSession('s1', DateTime(2026, 12, 1))
+          .completeSession('s4', DateTime(2026, 12, 1));
+      final some = summarizeJourney(testEntry, enrollment);
+      expect(some.state, JourneyEnrollmentState.active);
+      expect((some.completed, some.total), (1, 3));
+      expect(some.fraction, closeTo(1 / 3, 1e-9));
+    });
+
+    test('the Tafsir Journey is read the way its own screen reads it', () {
+      final store = InMemoryKeyValueStore({
+        journeyProgressKey: JourneyProgress(
+          plan: JourneyPlan.flexible,
+          started: DateTime(2026, 12, 1),
+          completed: const {1, 2},
+        ).encode(),
+      });
+      final journeys = JourneysStore(store);
+      // Progress saved under the original key only, as older versions did.
+      expect(journeys.read(tafsirJourneyId), isNull);
+      final summary = summarizeJourney(
+        tafsirJourneyEntry,
+        tafsirJourneyEntry.enrollment(store, journeys),
+      );
+      expect(summary.state, JourneyEnrollmentState.active);
+      expect((summary.completed, summary.total), (2, 120));
+    });
+  });
+
+  for (final (locale, title, section, state, open) in const [
+    (
+      Locale('en'),
+      'Test journey',
+      'Faith journeys',
+      'In progress · 2 of 3',
+      'Continue the journey',
+    ),
+    (
+      Locale('ar'),
+      'رحلة اختبار',
+      'الرحلات الإيمانية',
+      'جارية · ٢ من ٣',
+      'تابع الرحلة',
+    ),
+  ]) {
+    testWidgets(
+      '[$locale] Home shows the journeys under the remembrance card',
+      (tester) async {
+        await pumpMadarApp(
+          tester,
+          store: await seeded(completed: 2),
+          deviceLocales: [locale],
+          additionalOverrides: [
+            journeyCatalogProvider.overrideWithValue([testEntry]),
+          ],
+        );
+        final home = find.byKey(const ValueKey('home-journeys'));
+        await tester.scrollUntilVisible(
+          home,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text(section), findsOneWidget);
+        expect(
+          find.descendant(of: home, matching: find.text(title)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: home, matching: find.text(state)),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('[$locale] the list and the journey page keep the dock', (
+      tester,
+    ) async {
+      await pumpMadarApp(
+        tester,
+        store: await seeded(completed: 2),
+        deviceLocales: [locale],
+        initialLocation: AppRoutes.journeys,
+        additionalOverrides: [
+          journeyCatalogProvider.overrideWithValue([testEntry]),
+        ],
+      );
+      expect(find.text(section), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('journey-tile-test-journey')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('journey-page-test-journey')),
+        findsOneWidget,
+      );
+      expect(find.text(open), findsOneWidget);
+      final bar = find.byKey(AppShell.navigationBarKey);
+      expect(
+        find.descendant(of: bar, matching: find.byType(Tooltip)),
+        findsNWidgets(5),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('journey-open')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('Home hides the section when no journey is available', (
+    tester,
+  ) async {
+    await pumpMadarApp(
+      tester,
+      additionalOverrides: [journeyCatalogProvider.overrideWithValue([])],
+    );
+    expect(
+      find.byKey(const ValueKey('home-journeys'), skipOffstage: false),
+      findsNothing,
+    );
+  });
+
+  testWidgets('the default catalog lists no unpublished journey', (
+    tester,
+  ) async {
+    await pumpMadarApp(tester, initialLocation: AppRoutes.journeys);
+    // Neither Tafsir Journey flag is set in tests, and the Ramadan draft
+    // is never in the app's catalog.
+    expect(find.byKey(const ValueKey('journeys-empty')), findsOneWidget);
+    expect(find.byType(JourneyTile), findsNothing);
+  });
+
+  testWidgets('an unknown journey id shows a plain message', (tester) async {
+    await pumpMadarApp(tester, initialLocation: AppRoutes.journey('nope'));
+    expect(find.byKey(const ValueKey('journey-missing')), findsOneWidget);
+  });
+}

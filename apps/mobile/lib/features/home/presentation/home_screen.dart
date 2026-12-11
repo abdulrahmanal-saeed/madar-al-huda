@@ -24,6 +24,7 @@ import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/presentation/hadith_learning.dart';
+import '../../journeys/presentation/journeys_screens.dart';
 import '../../library/domain/library_sections.dart';
 import '../../library/presentation/library_promo_carousel.dart';
 import '../../prayer/application/prayer_preferences.dart';
@@ -188,6 +189,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       const SizedBox(height: AppSpacing.sm),
                       const LibraryPromoCarousel(),
                     ],
+                    // Under the remembrance card; hides itself when no
+                    // journey is available in this build.
+                    const JourneysHomeSection(),
                     if (edition != null &&
                         (!AppSection.adhkar.status.isGated ||
                             managedReleaseEnabled)) ...[

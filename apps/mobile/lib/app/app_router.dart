@@ -19,6 +19,8 @@ import '../features/hadith/presentation/hadith_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/listening_duas.dart';
 import '../features/home/presentation/widget_content_screen.dart';
+import '../features/journeys/application/journeys_catalog.dart';
+import '../features/journeys/presentation/journeys_screens.dart';
 import '../features/learning/presentation/lessons_screen.dart';
 import '../features/learning/presentation/prophet_stories_screen.dart';
 import '../features/library/presentation/library_hub_screen.dart';
@@ -94,6 +96,20 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                 path: AppRoutes.home,
                 builder: (_, _) => const HomeScreen(),
               ),
+              // Faith journeys open from Home and keep the dock, like the
+              // prayer pages below.
+              if (journeysHomeEnabled)
+                GoRoute(
+                  path: AppRoutes.journeys,
+                  builder: (_, _) => const JourneysScreen(),
+                  routes: [
+                    GoRoute(
+                      path: ':id',
+                      builder: (_, state) =>
+                          JourneyScreen(journeyId: state.pathParameters['id']!),
+                    ),
+                  ],
+                ),
               // The prayer pages are no longer a tab. Home's next-prayer card
               // and the Qibla shortcut open them, under the same paths as
               // before (widgets, reminders and shared links use these), and
