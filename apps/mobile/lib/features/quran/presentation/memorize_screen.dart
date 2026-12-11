@@ -10,6 +10,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../application/memorization.dart';
 import '../data/mushaf_edition.dart';
 
@@ -40,6 +41,7 @@ class _MemorizeScreenState extends ConsumerState<MemorizeScreen> {
         body: const Center(child: MadarLoader()),
       );
     }
+    final tint = MadarCategory.quran.colors(theme.brightness);
     final total = edition.verses.length;
     final done = memorized.values.fold<int>(0, (sum, v) => sum + v.length);
     final needle = normalizeSearch(_query);
@@ -59,37 +61,37 @@ class _MemorizeScreenState extends ConsumerState<MemorizeScreen> {
             padding: const EdgeInsets.all(AppSpacing.lg),
             sliver: SliverList.list(
               children: [
-                Card(
-                  margin: EdgeInsets.zero,
-                  color: scheme.primaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.memorizeOverall(
-                            numbers.format(done),
-                            numbers.format(total),
-                          ),
-                          style: theme.textTheme.titleMedium,
+                MadarHero(
+                  color: const Color(0xFF2E2170),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.memorizeOverall(
+                          numbers.format(done),
+                          numbers.format(total),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        ClipRRect(
-                          borderRadius: AppRadii.smAll,
-                          child: LinearProgressIndicator(
-                            value: done / total,
-                            minHeight: 8,
-                            backgroundColor: scheme.surface,
-                          ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          l10n.memorizeIntro,
-                          style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 10),
+                      MadarBar(
+                        value: done / total,
+                        color: Colors.white,
+                        background: const Color(0x33FFFFFF),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        l10n.memorizeIntro,
+                        style: const TextStyle(
+                          color: Color(0xDBFFFFFF),
+                          fontSize: 12.5,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -115,29 +117,37 @@ class _MemorizeScreenState extends ConsumerState<MemorizeScreen> {
               final share = count / surah.verses.length;
               return ListTile(
                 key: ValueKey('memorize-surah-${surah.id}'),
-                leading: CircleAvatar(
-                  backgroundColor: share == 1
-                      ? scheme.primary
-                      : scheme.secondaryContainer,
-                  foregroundColor: share == 1
-                      ? scheme.onPrimary
-                      : scheme.onSecondaryContainer,
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: share == 1 ? tint.foreground : tint.background,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   child: share == 1
-                      ? const Icon(Icons.check)
-                      : Text(numbers.format(surah.id)),
+                      ? Icon(Icons.check, color: scheme.surface)
+                      : Text(
+                          numbers.format(surah.id),
+                          style: TextStyle(
+                            color: tint.foreground,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                 ),
-                title: Text(surah.name(language)),
+                title: Text(
+                  surah.name(language),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xs),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: LinearProgressIndicator(
-                          value: share,
-                          minHeight: 4,
-                          borderRadius: AppRadii.smAll,
-                        ),
-                      ),
+                      Expanded(child: MadarBar(value: share, height: 4)),
                       const SizedBox(width: AppSpacing.sm),
                       Text(
                         '${numbers.format(count)}/${numbers.format(surah.verses.length)}',
@@ -202,6 +212,7 @@ class _MemorizeSessionState extends ConsumerState<MemorizeSession> {
     final memorized = ref.watch(memorizedProvider)[widget.surah.id] ?? const {};
     final controller = ref.read(memorizedProvider.notifier);
     final verseCount = widget.surah.verses.length;
+    final tint = MadarCategory.quran.colors(theme.brightness);
     final all = [for (var a = _first; a <= _last; a++) a];
 
     DropdownButton<int> picker(
@@ -239,85 +250,82 @@ class _MemorizeSessionState extends ConsumerState<MemorizeSession> {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      Text(l10n.memorizeFrom),
-                      picker(
-                        _first,
-                        (v) => setState(() {
-                          _first = v;
-                          if (_last < v) _last = v;
-                        }),
-                        from: 1,
-                        to: verseCount,
-                      ),
-                      Text(l10n.memorizeTo),
-                      picker(
-                        _last,
-                        (v) => setState(() => _last = v),
-                        from: _first,
-                        to: verseCount,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  SegmentedButton<MemorizeView>(
-                    key: const Key('memorize-view'),
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: MemorizeView.full,
-                        label: Text(l10n.memorizeShow),
-                      ),
-                      ButtonSegment(
-                        value: MemorizeView.firstWord,
-                        label: Text(l10n.memorizeFirstWord),
-                      ),
-                      ButtonSegment(
-                        value: MemorizeView.hidden,
-                        label: Text(l10n.memorizeHide),
-                      ),
-                    ],
-                    selected: {_view},
-                    onSelectionChanged: (value) => setState(() {
-                      _view = value.single;
-                      _revealed.clear();
-                    }),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(child: Text(l10n.memorizeRepeatEach)),
-                      IconButton(
-                        onPressed: _target > 1
-                            ? () => setState(() => _target--)
-                            : null,
-                        icon: const Icon(Icons.remove_circle_outline),
-                      ),
-                      Text(
-                        numbers.format(_target),
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      IconButton(
-                        onPressed: _target < 50
-                            ? () => setState(() => _target++)
-                            : null,
-                        icon: const Icon(Icons.add_circle_outline),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+          MadarCard(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    Text(l10n.memorizeFrom),
+                    picker(
+                      _first,
+                      (v) => setState(() {
+                        _first = v;
+                        if (_last < v) _last = v;
+                      }),
+                      from: 1,
+                      to: verseCount,
+                    ),
+                    Text(l10n.memorizeTo),
+                    picker(
+                      _last,
+                      (v) => setState(() => _last = v),
+                      from: _first,
+                      to: verseCount,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SegmentedButton<MemorizeView>(
+                  key: const Key('memorize-view'),
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: MemorizeView.full,
+                      label: Text(l10n.memorizeShow),
+                    ),
+                    ButtonSegment(
+                      value: MemorizeView.firstWord,
+                      label: Text(l10n.memorizeFirstWord),
+                    ),
+                    ButtonSegment(
+                      value: MemorizeView.hidden,
+                      label: Text(l10n.memorizeHide),
+                    ),
+                  ],
+                  selected: {_view},
+                  onSelectionChanged: (value) => setState(() {
+                    _view = value.single;
+                    _revealed.clear();
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(child: Text(l10n.memorizeRepeatEach)),
+                    IconButton(
+                      onPressed: _target > 1
+                          ? () => setState(() => _target--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text(
+                      numbers.format(_target),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    IconButton(
+                      onPressed: _target < 50
+                          ? () => setState(() => _target++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -338,25 +346,21 @@ class _MemorizeSessionState extends ConsumerState<MemorizeSession> {
                 final count = _counts[ayah] ?? 0;
                 final shown =
                     _view == MemorizeView.full || _revealed.contains(ayah);
-                return Card(
+                return Padding(
                   key: ValueKey('memorize-verse-$ayah'),
-                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                  color: done ? scheme.primaryContainer : null,
-                  child: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: MadarCard(
                     padding: const EdgeInsets.all(AppSpacing.md),
+                    color: done ? tint.background : null,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              radius: 14,
-                              backgroundColor: scheme.secondaryContainer,
-                              foregroundColor: scheme.onSecondaryContainer,
-                              child: Text(
-                                numbers.format(ayah),
-                                style: theme.textTheme.labelSmall,
-                              ),
+                            MadarPill(
+                              numbers.format(ayah),
+                              background: tint.background,
+                              foreground: tint.foreground,
                             ),
                             const Spacer(),
                             FilterChip(
