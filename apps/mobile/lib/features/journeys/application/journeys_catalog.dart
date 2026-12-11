@@ -10,7 +10,6 @@ import '../../tafsir_journey/domain/tafsir_journey_policy.dart';
 import '../data/journeys_store.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
-import '../domain/journey_pacing.dart';
 
 /// Shows the Home "Faith journeys" section and its pages. Off in release
 /// builds until the owner turns it on with a dart-define; debug builds show

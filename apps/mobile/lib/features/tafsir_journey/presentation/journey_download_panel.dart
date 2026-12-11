@@ -216,7 +216,7 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
             onChanged: _busy
                 ? null
                 : (value) => setState(() {
-                    _includeMedia = value ?? false;
+                    _includeMedia = value;
                     _plan = null;
                     _message = null;
                   }),
