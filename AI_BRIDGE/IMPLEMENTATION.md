@@ -1,5 +1,9 @@
 # Implementation log
 
+## 2026-12-11 — Journeys in the app: server catalog, calendar sessions, Home countdown, all block types
+
+The app now reads journeys the owner released from two public admin feeds (`journeys`, `journey-session`) while the owner's switch is on, so a standard journey needs no app release; a journey is withheld whole unless every session is approved at its released revision. Calendar journeys such as Ramadan get a plan page (countdown or current day, today's sessions, catch-up, phases with dates, the learner's own first-day and month-length correction) and a session page that marks a session done. Home cards show a countdown before the season and the current day during it. The block view now shows adhkar, Hisn al-Muslim, duas, tafsir, recitation, Academy activities and assessments, library stories, Seerah, companions and links to other sessions with the app's own widgets. Tests run: full Flutter suite (1,089 passing), `flutter analyze --fatal-infos`, `dart format`, and the `hosting/tests/journeys_*` PHP suites. **Not done:** nothing merged, released, imported or published; no migration on the live database; on-device QA still open.
+
 ## 2026-12-10 — Configurable widget rotation and Madar MCP content
 
 The owner can set a separate interval for each widget. Daily uses local midnight

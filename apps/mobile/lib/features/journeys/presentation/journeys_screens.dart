@@ -9,8 +9,10 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../application/journeys_catalog.dart';
+import '../data/journeys_store.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
+import 'journey_calendar_labels.dart';
 import 'journey_device_section.dart';
 import 'journey_sections.dart';
 
@@ -212,7 +214,10 @@ class JourneysHomeSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!journeysHomeEnabled) return const SizedBox.shrink();
     final visible = readJourneySummaries(ref)
-        .where((s) => s.state != JourneyEnrollmentState.archived)
+        .where(
+          (s) =>
+              s.entry.homeVisible && s.state != JourneyEnrollmentState.archived,
+        )
         .toList();
     final summaries = orderJourneysForHome(visible, DateTime.now());
     if (summaries.isEmpty) return const SizedBox.shrink();
@@ -318,12 +323,21 @@ class JourneyHomeCard extends StatelessWidget {
     final started = summary.state != JourneyEnrollmentState.notStarted;
     final season = definition.category == JourneyCategory.season;
     final quran = definition.category == JourneyCategory.quran;
+    // A calendar journey counts down to its first day, then says where
+    // today falls (the phase, or the day of Ramadan) under its count.
+    final countdown = journeyCountdownBadge(context, summary);
+    final calendarLine = summary.calendar?.daysUntil == null
+        ? journeyCalendarLine(context, summary)
+        : null;
+    final beforeEvent =
+        summary.calendar == null ||
+        summary.calendar!.daysUntil != null ||
+        (summary.calendar!.dayOffset ?? 0) < 0;
     final badge = switch (summary.state) {
-      JourneyEnrollmentState.notStarted when season => journeyCopy(
-        context,
-        'قريبًا',
-        'Coming soon',
-      ),
+      JourneyEnrollmentState.notStarted when countdown != null => countdown,
+      JourneyEnrollmentState.notStarted
+          when season && summary.calendar == null =>
+        journeyCopy(context, 'قريبًا', 'Coming soon'),
       JourneyEnrollmentState.completed => journeyCopy(
         context,
         'أتممت الرحلة',
@@ -342,11 +356,8 @@ class JourneyHomeCard extends StatelessWidget {
       _ => null,
     };
     final action = switch (summary.state) {
-      JourneyEnrollmentState.notStarted when season => journeyCopy(
-        context,
-        'ابدأ الاستعداد',
-        'Start preparing',
-      ),
+      JourneyEnrollmentState.notStarted when season && beforeEvent =>
+        journeyCopy(context, 'ابدأ الاستعداد', 'Start preparing'),
       JourneyEnrollmentState.notStarted => journeyCopy(
         context,
         'ابدأ الرحلة',
@@ -412,6 +423,9 @@ class JourneyHomeCard extends StatelessWidget {
                             child: Text(
                               badge,
                               key: ValueKey('journey-badge-${definition.id}'),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: colors.onButton,
                                 fontWeight: FontWeight.w800,
@@ -420,7 +434,6 @@ class JourneyHomeCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    const Spacer(),
                   ],
                 ),
               ),
@@ -451,6 +464,16 @@ class JourneyHomeCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              if (calendarLine != null)
+                Text(
+                  calendarLine,
+                  key: ValueKey('journey-calendar-${definition.id}'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.foreground,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               if (started) ...[
                 const SizedBox(height: AppSpacing.xs),
                 MadarBar(
@@ -825,7 +848,24 @@ class JourneyScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton.icon(
                   key: const ValueKey('journey-open'),
-                  onPressed: () => context.push(summary.entry.route),
+                  onPressed: () async {
+                    // A journey from the dashboard keeps its progress in the
+                    // shared journeys store: starting it writes the plan
+                    // there, then its sessions open.
+                    final route = summary.entry.route;
+                    if (!started &&
+                        route == AppRoutes.journeyPlan(definition.id)) {
+                      final plan = definition.plans.firstOrNull;
+                      await ref
+                          .read(journeysStoreProvider)
+                          .write(
+                            JourneyEnrollment(journeyId: definition.id)
+                                .start(DateTime.now(), planId: plan?.id),
+                          );
+                      ref.read(journeyProgressVersionProvider.notifier).bump();
+                    }
+                    if (context.mounted) await context.push(route);
+                  },
                   icon: const Icon(Icons.arrow_forward),
                   label: Text(action),
                 ),

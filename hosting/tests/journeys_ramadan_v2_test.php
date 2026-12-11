@@ -112,8 +112,9 @@ rv2Check($report['readyToPublish'] === false && $report['imported'] === false &&
 rv2Check($report['blockers']['internalSessionLinks'] === ['ramadan_session|RAM-BEF-60'], 'Draft sessions are internal links');
 rv2Check($report['blockers']['noScientificReview'] === ['hisn|test-hisn'], 'Missing review is listed');
 rv2Check($report['lookups']['pending'] === 1 && $report['lookups']['convertedToBlocks'] === 0, 'Lookups stay pending');
-rv2Check($report['references']['notShownByApp'] === ['hisn' => 1, 'journey-session' => 1], 'Unshown kinds are counted');
+rv2Check($report['references']['notShownByApp'] === [], 'The app shows every kind Ramadan V2 uses');
 $codes = array_column($report['gaps'], 'code');
+rv2Check(!in_array('kinds_not_shown_by_app', $codes, true), 'No gap for kinds the app shows');
 rv2Check(in_array('single_verse_as_range', $codes, true), 'Gaps are reported');
 rv2Check(!in_array('eid_not_held_until_confirmed', $codes, true) && $report['decisions']['eidFollowsRamadan'] === true,
     'Eid follows Ramadan: after-Eid days need no confirmation');

@@ -114,15 +114,10 @@ of each session, which stays with people.
 
 ## Still open
 
-- Session screens for calendar journeys, and moving the Tafsir Journey's
-  own download screen onto the shared offline store.
-- The app still lists journeys from `journeyCatalogProvider` in code. It does
-  not yet read the staged `catalog.json`, so a released journey still needs
-  an app release to appear.
-- Countdown, phase and current session on the Home journey cards, and a
-  calendar view of the season.
-- Nine of the seventeen block types have no renderer yet, and blocks have no
-  inline or expandable display mode.
+- Moving the Tafsir Journey's own download screen onto the shared offline
+  store.
+- Blocks have no inline or expandable display mode chosen by the
+  definition; each block uses the app's own widget for its record.
 - A session finished while the app stays open removes that day's reminder
   only when the app is opened again.
 - Staging the Ramadan V2 package: its 13 hadith lookups are still pending,
