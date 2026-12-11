@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -198,9 +199,9 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
                   opacity: emblem,
                   child: ScaleTransition(
                     scale: Tween(begin: .8, end: 1.0).animate(emblem),
-                    child: _PulseRings(
-                      color: theme.colorScheme.secondary,
-                      child: const MadarLoader(size: 168),
+                    child: _SplashEmblem(
+                      progress: _controller,
+                      ringColor: theme.colorScheme.secondary,
                     ),
                   ),
                 ),
@@ -256,50 +257,75 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
   }
 }
 
-/// Two soft rings that grow out from behind the emblem and fade.
-class _PulseRings extends StatefulWidget {
-  const _PulseRings({required this.color, required this.child});
+/// The logo's emblem and its orbit. A light runs twice round the orbit
+/// while soft rings grow out behind it, and the whole orbit lights up at the
+/// end. It follows [progress], so it plays once and then rests.
+class _SplashEmblem extends StatelessWidget {
+  const _SplashEmblem({required this.progress, required this.ringColor});
 
-  final Color color;
-  final Widget child;
+  final Animation<double> progress;
+  final Color ringColor;
 
-  @override
-  State<_PulseRings> createState() => _PulseRingsState();
-}
-
-class _PulseRingsState extends State<_PulseRings>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
+  static const _width = 168.0;
+  static const _height = _width * 288 / 320;
+  static const _orbitCenter = Alignment(.01, .22);
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (still) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      unawaited(_controller.repeat());
-    }
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final emblem = dark ? const Color(0xFFF3F0FA) : const Color(0xFF2B1F6B);
+    Widget orbit(double opacity) => Image.asset(
+      MadarLoader.orbitAsset,
+      width: _width,
+      height: _height,
+      opacity: AlwaysStoppedAnimation(opacity),
+      excludeFromSemantics: true,
+      gaplessPlayback: true,
+    );
+    return AnimatedBuilder(
+      animation: progress,
+      builder: (context, _) {
+        final t = progress.value;
+        final lit = const Interval(.75, 1).transform(t);
+        return CustomPaint(
+          painter: _RingsPainter(t, ringColor),
+          child: SizedBox(
+            width: _width,
+            height: _height,
+            child: Stack(
+              children: [
+                Image.asset(
+                  MadarLoader.emblemAsset,
+                  width: _width,
+                  height: _height,
+                  color: emblem,
+                  colorBlendMode: BlendMode.srcIn,
+                  excludeFromSemantics: true,
+                  gaplessPlayback: true,
+                ),
+                orbit(.25 + .75 * lit),
+                if (t < 1)
+                  ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (rect) => SweepGradient(
+                      center: _orbitCenter,
+                      colors: const [
+                        Color(0x00FFFFFF),
+                        Color(0x00FFFFFF),
+                        Color(0xFFFFFFFF),
+                      ],
+                      stops: const [0, .35, 1],
+                      transform: GradientRotation(t * 4 * math.pi),
+                    ).createShader(rect),
+                    child: orbit(1),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    builder: (context, child) => CustomPaint(
-      painter: _RingsPainter(_controller.value, widget.color),
-      child: child,
-    ),
-    child: widget.child,
-  );
 }
 
 class _RingsPainter extends CustomPainter {
@@ -310,10 +336,11 @@ class _RingsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (t >= 1) return;
     final center = size.center(Offset.zero);
     final base = size.shortestSide / 2;
     for (final shift in const [0.0, .5]) {
-      final p = (t + shift) % 1;
+      final p = (t * 2 + shift) % 1;
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
