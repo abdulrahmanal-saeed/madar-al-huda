@@ -411,7 +411,7 @@ class NameDetailScreen extends StatelessWidget {
                                 key: const Key('name-detail-title'),
                                 textAlign: TextAlign.center,
                                 textDirection: TextDirection.rtl,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontFamily: AppTheme.quranFontFamily,
                                   fontSize: 52,
                                   height: 1.5,

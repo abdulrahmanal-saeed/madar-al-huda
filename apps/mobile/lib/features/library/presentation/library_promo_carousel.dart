@@ -452,7 +452,7 @@ class _NameCard extends StatelessWidget {
             name.vocalized.isNotEmpty ? name.vocalized : name.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: const TextStyle(
               fontFamily: AppTheme.quranFontFamily,
               fontSize: 30,
               height: 1.3,
