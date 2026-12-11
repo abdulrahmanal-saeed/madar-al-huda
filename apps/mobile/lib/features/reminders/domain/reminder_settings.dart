@@ -35,6 +35,9 @@ class ReminderSettings {
     this.qiyam = false,
     this.duha = false,
     this.seasons = false,
+    this.journeys = false,
+    this.journeyMinutes = defaultJourneyMinutes,
+    this.journeyAfterIsha = true,
     this.quietStartMinutes = 23 * 60,
     this.quietEndMinutes = 6 * 60,
   });
@@ -82,6 +85,9 @@ class ReminderSettings {
       qiyam: flag('qiyam'),
       duha: flag('duha'),
       seasons: flag('seasons'),
+      journeys: flag('journeys'),
+      journeyMinutes: number('journeyMinutes', defaultJourneyMinutes, 0, day),
+      journeyAfterIsha: data['journeyAfterIsha'] != false,
       quietStartMinutes: number('quietStartMinutes', 23 * 60, 0, day),
       quietEndMinutes: number('quietEndMinutes', 6 * 60, 0, day),
     );
@@ -165,6 +171,21 @@ class ReminderSettings {
   /// of the last ten of Ramadan and the days before Ramadan (civil Hijri).
   final bool seasons;
 
+  /// One reminder a day while a faith journey has a session due. Its text
+  /// names no session, so nothing about the learner shows on the lock
+  /// screen.
+  final bool journeys;
+
+  /// Minutes after midnight.
+  final int journeyMinutes;
+
+  /// The default journey reminder time: 20:00.
+  static const defaultJourneyMinutes = 20 * 60;
+
+  /// Whether the journey reminder comes 30 minutes after Isha rather than
+  /// at [journeyMinutes]. Isha is the default: it moves with the seasons.
+  final bool journeyAfterIsha;
+
   /// The default wird time: 21:00.
   static const defaultWirdMinutes = 21 * 60;
 
@@ -197,7 +218,8 @@ class ReminderSettings {
       friday ||
       qiyam ||
       duha ||
-      seasons;
+      seasons ||
+      journeys;
 
   Map<String, Object?> toJson() => {
     'adhan': adhan,
@@ -229,6 +251,9 @@ class ReminderSettings {
     'qiyam': qiyam,
     'duha': duha,
     'seasons': seasons,
+    'journeys': journeys,
+    'journeyMinutes': journeyMinutes,
+    'journeyAfterIsha': journeyAfterIsha,
     'quietStartMinutes': quietStartMinutes,
     'quietEndMinutes': quietEndMinutes,
   };
@@ -265,6 +290,9 @@ class ReminderSettings {
     bool? qiyam,
     bool? duha,
     bool? seasons,
+    bool? journeys,
+    int? journeyMinutes,
+    bool? journeyAfterIsha,
   }) => ReminderSettings(
     adhan: adhan ?? this.adhan,
     adhanVoice: adhanVoice ?? this.adhanVoice,
@@ -295,6 +323,9 @@ class ReminderSettings {
     qiyam: qiyam ?? this.qiyam,
     duha: duha ?? this.duha,
     seasons: seasons ?? this.seasons,
+    journeys: journeys ?? this.journeys,
+    journeyMinutes: journeyMinutes ?? this.journeyMinutes,
+    journeyAfterIsha: journeyAfterIsha ?? this.journeyAfterIsha,
     quietStartMinutes: quietStartMinutes,
     quietEndMinutes: quietEndMinutes,
   );

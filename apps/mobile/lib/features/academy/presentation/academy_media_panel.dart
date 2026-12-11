@@ -254,7 +254,7 @@ class _AcademyMediaPanelState extends ConsumerState<AcademyMediaPanel> {
                     if (details.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        details.join(' · '),
+                        details.join(context.labelSeparator),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

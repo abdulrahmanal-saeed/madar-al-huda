@@ -229,12 +229,16 @@ class _RelationTile extends ConsumerWidget {
       key: Key('hadith-relation-${relation.id}'),
       contentPadding: EdgeInsets.zero,
       enabled: readable,
-      title: Text(label.isNotEmpty ? label : '$kind · ${relation.targetId}'),
+      title: Text(
+        label.isNotEmpty
+            ? label
+            : '$kind${context.labelSeparator}${relation.targetId}',
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '$kind · ${hadithRelationLabel(l10n, relation.relationType)}',
+            '$kind${context.labelSeparator}${hadithRelationLabel(l10n, relation.relationType)}',
             style: theme.textTheme.labelMedium,
           ),
           if (relation.description.pick(language).isNotEmpty)

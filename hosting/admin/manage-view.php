@@ -17,8 +17,14 @@ if (!defined('MADAR_ADMIN')) {
         <p class="hint">مطفأة افتراضيًا: يبقى تبويب الأكاديمية على صفحة «قيد المراجعة العلمية». يسري التغيير بعد نشر المكتبة، ولا تُعرض إلا الدروس المنشورة والمعتمدة.</p>
       </fieldset>
       <fieldset>
+        <legend>الرحلات الإيمانية</legend>
+        <input type="hidden" name="journeys_present" value="1">
+        <label class="check"><input type="checkbox" name="feature[journeys]" value="1" <?= $settings['features']['journeys'] ? 'checked' : '' ?>> إظهار الرحلات الإيمانية في التطبيق</label>
+        <p class="hint">يظهر قسم «الرحلات الإيمانية» في الرئيسية وصفحات الرحلات وختمة التفسير وتذكيرها. أزل العلامة لإخفائها كلها عن المستخدمين، وأعدها لإظهارها. يسري التغيير على الموبايل والويب بعد نشر المكتبة، ولا يُعرض إلا المحتوى المنشور والمعتمد.</p>
+      </fieldset>
+      <fieldset>
         <legend>الميزات الظاهرة</legend>
-        <?php foreach (APP_FEATURES as $key => $label): ?>
+        <?php foreach (array_diff_key(APP_FEATURES, ['journeys' => true]) as $key => $label): ?>
           <label class="check"><input type="checkbox" name="feature[<?= e($key) ?>]" <?= $settings['features'][$key] ? 'checked' : '' ?>> <?= e($label) ?></label>
         <?php endforeach; ?>
       </fieldset>

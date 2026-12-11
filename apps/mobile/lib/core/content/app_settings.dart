@@ -18,6 +18,10 @@ enum AppFeature {
   hadith,
   stories,
   qibla,
+
+  /// The faith journeys: the Home section, the journeys pages, the Tafsir
+  /// Journey and their reminder. Shown until the dashboard hides them.
+  journeys,
 }
 
 typedef Announcement = ({String ar, String en, Uri? link});

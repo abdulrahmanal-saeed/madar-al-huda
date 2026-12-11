@@ -370,7 +370,10 @@ class _TopicTile extends StatelessWidget {
         ),
         title: Text(category.title),
         subtitle: Text(
-          [?parent?.title, _count(context, category.count)].join(' · '),
+          [
+            ?parent?.title,
+            _count(context, category.count),
+          ].join(context.labelSeparator),
         ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => _openTopic(context, category, catalog),
@@ -738,7 +741,10 @@ class _HadithBody extends ConsumerWidget {
   String _shareText(String translationCredit) => [
     hadith.arabicText ?? hadith.text,
     if (language != 'ar') hadith.text,
-    [hadith.attribution, hadith.grade].where((s) => s.isNotEmpty).join(' · '),
+    [
+      hadith.attribution,
+      hadith.grade,
+    ].where((s) => s.isNotEmpty).join(labelSeparator(language)),
     if (language != 'ar') translationCredit,
   ].where((part) => part.isNotEmpty).join('\n\n');
 
