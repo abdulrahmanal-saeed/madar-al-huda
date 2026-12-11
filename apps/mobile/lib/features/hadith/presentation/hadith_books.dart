@@ -673,12 +673,7 @@ class HadithBookScreen extends ConsumerWidget {
                                     title: Text(
                                       entry.chapter.title.pick(language),
                                     ),
-                                    trailing: Icon(
-                                      Directionality.of(context) ==
-                                              TextDirection.rtl
-                                          ? Icons.chevron_left
-                                          : Icons.chevron_right,
-                                    ),
+                                    trailing: const Icon(Icons.chevron_right),
                                     onTap: () => _push(
                                       context,
                                       _HadithChapterScreen(

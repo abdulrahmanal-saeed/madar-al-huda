@@ -155,9 +155,7 @@ class HadithDayCard extends ConsumerWidget {
                           ),
                         ),
                         Icon(
-                          Directionality.of(context) == TextDirection.rtl
-                              ? Icons.chevron_left
-                              : Icons.chevron_right,
+                          Icons.chevron_right,
                           color: theme.colorScheme.primary,
                         ),
                       ],
@@ -191,11 +189,7 @@ class HadithDayCard extends ConsumerWidget {
                       ),
                     )
                   : null,
-              trailing: Icon(
-                Directionality.of(context) == TextDirection.rtl
-                    ? Icons.chevron_left
-                    : Icons.chevron_right,
-              ),
+              trailing: const Icon(Icons.chevron_right),
               onTap: () => _push(context, const HadithLearningScreen()),
             ),
           ),

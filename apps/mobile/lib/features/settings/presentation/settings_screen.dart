@@ -254,12 +254,7 @@ class _StatsHero extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            Directionality.of(context) == TextDirection.rtl
-                ? Icons.chevron_left
-                : Icons.chevron_right,
-            color: scheme.onSurfaceVariant,
-          ),
+          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
         ],
       ),
     );
