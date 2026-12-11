@@ -102,7 +102,7 @@ nothing open. The release records exactly which approved revisions go out.
 
 `php hosting/tools/journeys-stage.php <db> <new-folder>` writes the public
 files for released journeys. Deploying them under `/journey-data/` is the
-owner's step.
+owner's step. Once released, a standard journey reaches the app through the `journeys` feed with no app release (see [Server](SERVER.md#app-feeds)).
 
 ## A third journey in the tests
 

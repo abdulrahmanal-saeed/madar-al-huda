@@ -47,6 +47,11 @@ abstract final class AppRoutes {
   static const String journeys = '/journeys';
   static String journey(String id) => '$journeys/$id';
 
+  /// The sessions of a journey the app shows with its shared screens.
+  static String journeyPlan(String id) => '$journeys/$id/plan';
+  static String journeySession(String id, String session) =>
+      '$journeys/$id/session/$session';
+
   // Library
   static const String hadith = '$library/hadith';
   static const String fiqh = '$library/fiqh';

@@ -21,14 +21,16 @@ renderer.
 | Tafsir adapter | `lib/features/tafsir_journey/domain/tafsir_journey_policy.dart` | The Tafsir definition (30 juz phases, 120 units, four plans) and the mapping between the Tafsir model and an enrollment |
 | Calendar | `lib/features/journeys/domain/journey_calendar.dart` | Hijri month dates from the civil calendar, the learner's one-day correction and confirmed month length, per Hijri year. See [Schedules](SCHEDULES.md) |
 | Schedule | `lib/features/journeys/domain/journey_schedule.dart` | Places every session in time for all six strategies: due, open, upcoming, locked or skipped |
-| Block view | `lib/features/journeys/presentation/journey_blocks.dart` | Shows a session block with the app's own article, fiqh, hadith, names, Academy, audio and Mushaf widgets. Anything else shows as unavailable |
+| Block view | `lib/features/journeys/presentation/journey_blocks.dart` | Shows a session block with the app's own widgets: article, fiqh, hadith, names, Academy lesson, activity and assessment, adhkar, Hisn al-Muslim, dua, Mushaf range, tafsir, recitation, library stories, Seerah and companions, and a link to another session. Anything else, or a record this build cannot find, shows as unavailable |
+| Released journeys | `lib/features/journeys/data/remote_journeys.dart` | Reads the server's `journeys` and `journey-session` feeds (see [Server](SERVER.md#app-feeds)). Drops any definition that is not published or does not validate |
 
 ## Home and journey pages
 
 | Part | File | Notes |
 | --- | --- | --- |
-| Catalog | `lib/features/journeys/application/journeys_catalog.dart` | `journeyCatalogProvider` lists the journeys available in this build. A journey is listed only when its own screen is switched on; the Tafsir Journey needs `MADAR_TAFSIR_JOURNEY_PREVIEW` or `MADAR_TAFSIR_JOURNEY_RELEASE`. Nothing unpublished, such as the Ramadan V2 draft, is listed. Progress is read from the device on each build: the Tafsir Journey through `loadTafsirProgress`, others from `journeys.v1` |
+| Catalog | `lib/features/journeys/application/journeys_catalog.dart` | `journeyCatalogProvider` lists the journeys available in this build, plus those the owner released on the server while the owner's switch is on. A journey is listed only when its own screen is switched on; the Tafsir Journey needs `MADAR_TAFSIR_JOURNEY_PREVIEW` or `MADAR_TAFSIR_JOURNEY_RELEASE`. Nothing unpublished, such as the Ramadan V2 draft, is listed. Progress is read from the device on each build: the Tafsir Journey through `loadTafsirProgress`, others from `journeys.v1` |
 | Screens | `lib/features/journeys/presentation/journeys_screens.dart` | `JourneysHomeSection` (Home, under the remembrance card, at most two journeys and "See all"), `JourneysScreen` (`/journeys`) and `JourneyScreen` (`/journeys/:id`): state, sessions done out of the required ones, stages and sessions, and a button into the journey's own screen |
+| Calendar journeys | `lib/features/journeys/presentation/journey_plan_screen.dart` | `/journeys/:id/plan` shows the season: a countdown or the current day, today's sessions, missed ones to catch up, each phase with its dates, and the learner's own correction of the first day and month length. `/journeys/:id/session/:s` shows one released session; a session not open yet only says when it opens |
 | Switch | `MADAR_JOURNEYS_HOME` | On in debug builds, off in release builds unless the dart-define is set. The section also hides itself when no journey is listed |
 
 The routes sit in the Home branch, like the prayer pages, so the five-item

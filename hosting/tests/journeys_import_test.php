@@ -15,6 +15,7 @@ function controls(string $action, ?int $revision = null): void { echo '<input ty
 function field(string $key): string { return is_string($_POST[$key] ?? null) ? $_POST[$key] : ''; }
 
 require __DIR__ . '/../admin/journeys-admin.php';
+require __DIR__ . '/../admin/journeys-public.php';
 
 function ji(bool $ok, string $message): void
 {
@@ -197,6 +198,18 @@ ji(json_decode($bundle['files']['synthetic-third/definition.json'], true)['publi
 ji(json_decode($bundle['files']['synthetic-third/sessions/S-02.json'], true)['documents'][1]['plainText'] === 'Placeholder b',
     'the staged session is the released text');
 ji(!isset(json_decode($bundle['files']['synthetic-third/sessions/S-02.json'], true)['source']), 'source ids stay private');
+// The public feeds the app reads serve exactly the staged release.
+$public = jrnPublicPayload($db, 'journeys', []);
+ji(count($public['journeys']) === 1 && $public['journeys'][0]['id'] === 'synthetic-third'
+    && $public['journeys'][0]['definition']['publication'] === 'published' && !isset($public['journeys'][0]['staged']),
+    'the public catalog carries the released definition');
+$one = jrnPublicPayload($db, 'journey-session', ['journey' => 'synthetic-third', 'session' => 'S-02']);
+ji($one['documents'][1]['plainText'] === 'Placeholder b' && !isset($one['source']), 'the public session is the released text');
+ji(jrnPublicPayload($db, 'journey-session', ['journey' => 'synthetic-third', 'session' => '../S-02']) === null
+    && jrnPublicPayload($db, 'journey-session', ['journey' => 'synthetic-third', 'session' => 'S-99']) === null
+    && jrnPublicPayload($db, 'journey-session', ['journey' => 'other', 'session' => 'S-02']) === null
+    && jrnPublicPayload($db, 'journey-session', ['journey' => ['x'], 'session' => 'S-02']) === null
+    && jrnPublicPayload($db, 'other', []) === null, 'unknown or malformed requests get nothing');
 // A newer draft does not reach the public files until it is reviewed and released again.
 jiImport($db, $fresh(['S-01' => 'a', 'S-02' => 'b-new', 'S-03' => 'c'], 'synthetic-v4'));
 $bundle = jrnStageBundle($db);
@@ -207,6 +220,9 @@ jrnRecordDecision($db, 'synthetic-third', 'session', 'S-02', $head['revision'], 
 $bundle = jrnStageBundle($db);
 ji(!isset($bundle['files']['synthetic-third/sessions/S-02.json']) && $bundle['held'][0]['sessionId'] === 'S-02',
     'a session without a standing approval is held back');
+ji(jrnPublicPayload($db, 'journeys', [])['journeys'] === []
+    && jrnPublicPayload($db, 'journey-session', ['journey' => 'synthetic-third', 'session' => 'S-01']) === null,
+    'a journey with a held session is withheld whole from the public feeds');
 $withdrawn = jrnWithdraw($db, 'synthetic-third', true, 'owner');
 ji($withdrawn['withdrawn'] && jrnCurrentRelease($db, 'synthetic-third') === null, 'the release is withdrawn');
 ji(json_decode(jrnStageBundle($db)['files']['catalog.json'], true)['journeys'] === [], 'a withdrawn journey leaves the catalog');

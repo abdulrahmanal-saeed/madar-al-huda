@@ -8,9 +8,14 @@ import '../../../core/storage/storage_providers.dart';
 import '../../tafsir_journey/data/journey_repository.dart';
 import '../../tafsir_journey/domain/journey_progress.dart';
 import '../../tafsir_journey/domain/tafsir_journey_policy.dart';
+import '../data/journey_calendar_store.dart';
 import '../data/journeys_store.dart';
+import '../data/remote_journeys.dart';
+import '../domain/journey_calendar.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
+import '../domain/journey_pacing.dart';
+import '../domain/journey_schedule.dart';
 
 /// Shows the Home "Faith journeys" section and its pages. Off in release
 /// builds until the owner turns it on with a dart-define; debug builds show
@@ -29,9 +34,14 @@ class JourneyEntry {
     required this.route,
     this.readEnrollment,
     this.forgetProgress,
+    this.homeVisible = true,
   });
 
   final JourneyDefinition definition;
+
+  /// Whether the journey may show on Home; it is always in the journeys
+  /// list.
+  final bool homeVisible;
 
   /// The journey's own screen.
   final String route;
@@ -90,22 +100,107 @@ final tafsirJourneyEntry = JourneyEntry(
   forgetProgress: _forgetTafsir,
 );
 
-/// Journeys that are available in this build, in the order they are shown.
-/// Only journeys whose own screen is switched on are listed, so nothing
-/// unpublished (such as the Ramadan V2 draft) appears here. The owner's
-/// switch in the dashboard («الرحلات الإيمانية» in app settings) hides them
-/// all: Home, the journeys pages and the reminder then list nothing.
-final journeyCatalogProvider = Provider<List<JourneyEntry>>(
-  (ref) => [
-    if (journeysShown(ref) && (journeyPreviewEnabled || journeyReleaseEnabled))
-      tafsirJourneyEntry,
-  ],
+/// A journey released from the dashboard, opened with the shared journey
+/// screens. Its progress is kept in the shared journeys store.
+JourneyEntry remoteJourneyEntry(RemoteJourney journey) => JourneyEntry(
+  definition: journey.definition,
+  route: AppRoutes.journeyPlan(journey.id),
+  homeVisible: journey.homeVisible,
 );
+
+/// Journeys that are available in this build, in the order they are shown:
+/// the Tafsir Journey when its own screen is switched on, then the journeys
+/// the owner released from the dashboard. Nothing unpublished appears here:
+/// the server lists only released journeys whose every session is approved,
+/// and the app checks each definition again. The owner's switch in the
+/// dashboard («الرحلات الإيمانية» in app settings) hides them all: Home, the
+/// journeys pages and the reminder then list nothing.
+final journeyCatalogProvider = Provider<List<JourneyEntry>>((ref) {
+  if (!journeysShown(ref)) return const [];
+  final remote = journeysHomeEnabled
+      ? ref.watch(remoteJourneysProvider).value ?? const <RemoteJourney>[]
+      : const <RemoteJourney>[];
+  return [
+    if (journeyPreviewEnabled || journeyReleaseEnabled) tafsirJourneyEntry,
+    for (final journey in remote) remoteJourneyEntry(journey),
+  ];
+});
 
 /// Whether the owner's dashboard switch lets the journeys show. On until the
 /// published library says `false`, so an old or missing feed hides nothing.
 bool journeysShown(Ref ref) =>
     ref.watch(appSettingsProvider).shows(AppFeature.journeys);
+
+/// Where a calendar journey stands today, for Home and the journey pages.
+class JourneyCalendarStatus {
+  const JourneyCalendarStatus({
+    this.daysUntil,
+    this.phase,
+    this.event,
+    this.dayOffset,
+    this.dateExpected = false,
+  });
+
+  /// Whole days until the first session's day, while it is still ahead.
+  final int? daysUntil;
+
+  /// The phase of the latest session whose day has come.
+  final JourneyPhase? phase;
+
+  /// The event today is counted from, with [dayOffset] days from its day:
+  /// day 0 is the first of Ramadan, -3 is three days before it.
+  final JourneyCalendarEvent? event;
+  final int? dayOffset;
+
+  /// The dates come from the civil calendar and moon sighting may move them.
+  final bool dateExpected;
+}
+
+/// Where [schedule] stands on [now]: the countdown before its first day,
+/// then the phase and the day counted from its event.
+JourneyCalendarStatus? journeyCalendarStatus(
+  JourneySchedule schedule,
+  DateTime now,
+  JourneyCalendar calendar,
+) {
+  final year = schedule.hijriYear;
+  final dated = [
+    for (final slot in schedule.slots)
+      if (slot.day != null && slot.state != JourneySlotState.skipped) slot,
+  ];
+  if (year == null || dated.isEmpty) return null;
+  final today = journeyDay(now);
+  final first = dated
+      .map((slot) => slot.day!)
+      .reduce((a, b) => a.isBefore(b) ? a : b);
+  if (today.isBefore(first)) {
+    final anchor = dated.first.session.anchor;
+    return JourneyCalendarStatus(
+      daysUntil: first.difference(today).inDays,
+      dateExpected: dated.first.dateExpected,
+      event: anchor?.event,
+    );
+  }
+  JourneySlot? current;
+  for (final slot in dated) {
+    if (slot.day!.isAfter(today)) continue;
+    if (current == null || !slot.day!.isBefore(current.day!)) current = slot;
+  }
+  final anchor = current?.session.anchor;
+  final eventDay = anchor == null
+      ? null
+      : calendar.eventDay(anchor.event, year);
+  return JourneyCalendarStatus(
+    phase: current == null
+        ? null
+        : schedule.definition.phases
+              .where((phase) => phase.id == current!.phaseId)
+              .firstOrNull,
+    event: anchor?.event,
+    dayOffset: eventDay == null ? null : today.difference(eventDay).inDays,
+    dateExpected: current?.dateExpected ?? false,
+  );
+}
 
 /// What the journey list and pages show for one journey.
 class JourneySummary {
@@ -117,6 +212,7 @@ class JourneySummary {
     this.dueToday = 0,
     this.doneToday = false,
     this.behind = 0,
+    this.calendar,
   });
 
   final JourneyEntry entry;
@@ -124,27 +220,86 @@ class JourneySummary {
   final int completed;
   final int total;
 
-  /// Sessions still asked for today; zero unless the journey is active.
+  /// Sessions still asked for today; zero unless the journey is active, or
+  /// for a calendar journey, until today has a dated session.
   final int dueToday;
 
   /// Whether today's sessions are done.
   final bool doneToday;
 
-  /// Sessions missed on earlier days of a fixed plan.
+  /// Sessions missed on earlier days of a fixed plan, or dated sessions
+  /// from earlier days still open in a calendar journey.
   final int behind;
+
+  /// Countdown and phase of a calendar journey; null for a self-paced one.
+  final JourneyCalendarStatus? calendar;
 
   JourneyDefinition get definition => entry.definition;
   double get fraction => total == 0 ? 0 : (completed / total).clamp(0, 1);
 }
 
 /// Sums up a journey. With [today], an active journey also says what today
-/// asks for and whether earlier days were missed.
+/// asks for and whether earlier days were missed. A calendar journey is
+/// placed on the Hijri calendar with [calendar] and [maghribOn], so its
+/// count follows this year's dates and Home can show its countdown.
 JourneySummary summarizeJourney(
   JourneyEntry entry,
   JourneyEnrollment? enrollment, {
   DateTime? today,
+  JourneyCalendar calendar = const JourneyCalendar(),
+  DateTime? Function(DateTime day)? maghribOn,
 }) {
   final definition = entry.definition;
+  final plan = definition.plan(enrollment?.planId) ?? definition.plans.first;
+  if (today != null && plan.strategy.usesCalendar) {
+    final schedule = JourneySchedule.build(
+      definition,
+      enrollment ?? JourneyEnrollment(journeyId: definition.id),
+      now: today,
+      calendar: calendar,
+      maghribOn: maghribOn,
+    );
+    final required = schedule.requiredIds.toSet();
+    final done = schedule.slots
+        .where(
+          (slot) =>
+              slot.state == JourneySlotState.done && required.contains(slot.id),
+        )
+        .length;
+    final state =
+        enrollment?.stateFor(definition) ?? JourneyEnrollmentState.notStarted;
+    final day = journeyDay(today);
+    final todays = [
+      for (final slot in schedule.slots)
+        if (slot.day == day &&
+            !slot.session.optional &&
+            slot.state != JourneySlotState.skipped)
+          slot,
+    ];
+    final active =
+        state == JourneyEnrollmentState.active ||
+        state == JourneyEnrollmentState.notStarted;
+    return JourneySummary(
+      entry: entry,
+      state:
+          required.isNotEmpty && done == required.length && enrollment != null
+          ? JourneyEnrollmentState.completed
+          : state,
+      completed: done,
+      total: required.length,
+      dueToday: active ? schedule.due.length : 0,
+      doneToday:
+          todays.isNotEmpty &&
+          todays.every((slot) => slot.state == JourneySlotState.done),
+      behind: state == JourneyEnrollmentState.active
+          ? schedule
+                .catchUp(today)
+                .where((slot) => !slot.session.optional)
+                .length
+          : 0,
+      calendar: journeyCalendarStatus(schedule, today, calendar),
+    );
+  }
   final required = definition.requiredSessionIds;
   final done = enrollment == null
       ? 0
@@ -201,6 +356,8 @@ List<JourneySummary> readJourneySummaries(WidgetRef ref) {
         entry,
         entry.enrollment(store, journeys),
         today: DateTime.now(),
+        calendar: ref.watch(journeyCalendarProvider),
+        maghribOn: ref.watch(journeyMaghribProvider),
       ),
   ];
 }
@@ -215,6 +372,7 @@ List<int> journeySessionsDue(
   JourneysStore journeys,
   DateTime today, {
   int days = 7,
+  JourneyCalendar calendar = const JourneyCalendar(),
 }) {
   final due = List.filled(days, 0);
   for (final entry in catalog) {
@@ -222,6 +380,32 @@ List<int> journeySessionsDue(
     if (enrollment == null ||
         enrollment.stateFor(entry.definition) !=
             JourneyEnrollmentState.active) {
+      continue;
+    }
+    final plan =
+        entry.definition.plan(enrollment.planId) ??
+        entry.definition.plans.first;
+    if (plan.strategy.usesCalendar) {
+      // Dated sessions count on their own day, as this year's calendar
+      // places them; done and skipped ones count nothing.
+      final schedule = JourneySchedule.build(
+        entry.definition,
+        enrollment,
+        now: today,
+        calendar: calendar,
+      );
+      final first = journeyDay(today);
+      for (final slot in schedule.slots) {
+        final day = slot.day;
+        if (day == null ||
+            slot.session.optional ||
+            slot.state == JourneySlotState.done ||
+            slot.state == JourneySlotState.skipped) {
+          continue;
+        }
+        final index = day.difference(first).inDays;
+        if (index >= 0 && index < days) due[index]++;
+      }
       continue;
     }
     final pacing = enrollment.pacing(entry.definition, today);

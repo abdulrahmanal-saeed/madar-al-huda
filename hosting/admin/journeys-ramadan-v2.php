@@ -39,7 +39,8 @@ const RV2_KINDS = [
     'ramadan_session' => 'journey-session',
 ];
 /** Kinds the app does not show yet; such a block reads "not available yet". */
-const RV2_APP_RENDERS = ['quran-range', 'article', 'fiqh', 'hadith', 'academy-lesson'];
+const RV2_APP_RENDERS = ['quran-range', 'article', 'fiqh', 'hadith', 'hisn', 'academy-lesson', 'academy-activity',
+    'journey-session'];
 const RV2_RELATION_TYPES = ['thematic', 'related_content', 'related_lesson', 'explanation', 'supporting_evidence'];
 
 function rv2Json(string $raw, string $name): array

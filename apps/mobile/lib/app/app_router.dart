@@ -20,6 +20,7 @@ import '../features/home/presentation/home_screen.dart';
 import '../features/home/presentation/listening_duas.dart';
 import '../features/home/presentation/widget_content_screen.dart';
 import '../features/journeys/application/journeys_catalog.dart';
+import '../features/journeys/presentation/journey_plan_screen.dart';
 import '../features/journeys/presentation/journeys_screens.dart';
 import '../features/learning/presentation/lessons_screen.dart';
 import '../features/learning/presentation/prophet_stories_screen.dart';
@@ -107,6 +108,21 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                       path: ':id',
                       builder: (_, state) =>
                           JourneyScreen(journeyId: state.pathParameters['id']!),
+                      routes: [
+                        GoRoute(
+                          path: 'plan',
+                          builder: (_, state) => JourneyPlanScreen(
+                            journeyId: state.pathParameters['id']!,
+                          ),
+                        ),
+                        GoRoute(
+                          path: 'session/:session',
+                          builder: (_, state) => JourneySessionScreen(
+                            journeyId: state.pathParameters['id']!,
+                            sessionId: state.pathParameters['session']!,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -37,6 +37,7 @@ require __DIR__ . '/cloud-admin.php';
 require __DIR__ . '/tafsir-admin.php';
 require_once __DIR__ . '/tafsir-journey-admin.php';
 require_once __DIR__ . '/journeys-admin.php';
+require_once __DIR__ . '/journeys-public.php';
 require_once __DIR__ . '/tafsir-public.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
@@ -60,6 +61,7 @@ try {
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
+    if (in_array($_GET['feed'] ?? '', ['journeys', 'journey-session'], true)) serveJourneysFeed($db, (string) $_GET['feed'], $_GET);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);
     if (($_GET['feed'] ?? '') === 'hadith-package') serveHadithPackage($db);
     if (in_array($_GET['feed'] ?? '', ['hadith-books', 'hadith-daily-ids', 'hadith-book', 'hadith-entries', 'hadith-record', 'hadith-position', 'hadith-search'], true)) {
