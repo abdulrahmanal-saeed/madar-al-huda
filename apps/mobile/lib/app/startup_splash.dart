@@ -138,8 +138,8 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    // Short enough to finish well inside the splash's 1.8 s.
-    duration: const Duration(milliseconds: 600),
+    // Short, so the logo is whole well before the splash closes at 1.8 s.
+    duration: const Duration(milliseconds: 450),
   );
 
   @override
