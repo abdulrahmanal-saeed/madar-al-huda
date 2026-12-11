@@ -143,8 +143,10 @@ class JourneyTile extends StatelessWidget {
                 const SizedBox(height: AppSpacing.xs),
                 Text(
                   started
-                      ? '${journeyStateLabel(context, summary.state)}'
-                            ' · ${journeyProgressLabel(context, summary)}'
+                      ? joinLabels(language, [
+                          journeyStateLabel(context, summary.state),
+                          journeyProgressLabel(context, summary),
+                        ])
                       : journeyStateLabel(context, summary.state),
                   style: theme.textTheme.labelMedium,
                 ),
@@ -316,13 +318,18 @@ class JourneyScreen extends ConsumerWidget {
                       MadarBar(value: started ? summary.fraction : 0),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        journeyCopy(
-                          context,
-                          'المراحل: ${number(phases)} · '
-                              'الجلسات: ${number(sessions)}',
-                          'Stages: ${number(phases)} · '
-                              'Sessions: ${number(sessions)}',
-                        ),
+                        joinLabels(language, [
+                          journeyCopy(
+                            context,
+                            'المراحل: ${number(phases)}',
+                            'Stages: ${number(phases)}',
+                          ),
+                          journeyCopy(
+                            context,
+                            'الجلسات: ${number(sessions)}',
+                            'Sessions: ${number(sessions)}',
+                          ),
+                        ]),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),

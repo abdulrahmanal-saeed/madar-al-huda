@@ -139,7 +139,8 @@ void main() {
       Locale('ar'),
       'رحلة اختبار',
       'الرحلات الإيمانية',
-      'جارية · ٢ من ٣',
+      // An Arabic comma, not a middle dot: "· ٢" reads as "٠٢".
+      'جارية، ٢ من ٣',
       'تابع الرحلة',
     ),
   ]) {
@@ -169,6 +170,12 @@ void main() {
           find.descendant(of: home, matching: find.text(state)),
           findsOneWidget,
         );
+        if (locale.languageCode == 'ar') {
+          expect(
+            find.descendant(of: home, matching: find.textContaining('·')),
+            findsNothing,
+          );
+        }
       },
     );
 

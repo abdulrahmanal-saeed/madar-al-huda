@@ -291,7 +291,7 @@ class _UnitDownloadState extends ConsumerState<_UnitDownload> {
           ? journeyText(context, 'إزالة نسخة الوحدة', 'Remove offline unit')
           : journeyText(
               context,
-              'تنزيل نص الوحدة · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
+              'تنزيل نص الوحدة، ${journeyDownloadSize(utf8.encode(widget.json).length)}',
               'Download unit text · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
             ),
     ),

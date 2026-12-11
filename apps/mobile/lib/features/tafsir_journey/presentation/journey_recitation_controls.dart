@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/audio_playback.dart';
+import '../../../core/localization/numbers.dart';
 import '../../quran/data/chapter_reciters.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../quran/data/offline_recitations.dart';
@@ -55,8 +56,11 @@ class _JourneyRecitationControlsState
       for (final range in _ranges)
         MediaItem(
           id: '${widget.unitId}:${reader.key}:${range.surah}',
-          title:
-              '${widget.edition.surahs[range.surah - 1].name(language)} · ${range.first}–${range.last}',
+          title: joinLabels(language, [
+            widget.edition.surahs[range.surah - 1].name(language),
+            '${decimalFormat(language).format(range.first)}–'
+                '${decimalFormat(language).format(range.last)}',
+          ]),
           artist: reader.name(language),
         ),
     ];

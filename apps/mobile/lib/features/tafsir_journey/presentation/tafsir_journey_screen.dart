@@ -525,7 +525,10 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '${_planName(_progress.plan)} · ${_pace(_progress.dailyTarget)}',
+                      journeyJoin(context, [
+                        _planName(_progress.plan),
+                        _pace(_progress.dailyTarget),
+                      ]),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: accent,
                       ),
@@ -539,7 +542,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           Text(
             _label(
               context,
-              '${journeyNumber(context, verses)} آية من ${journeyNumber(context, journeyVerseCount)} · ${journeyNumber(context, juz)} جزء من ${journeyNumber(context, journeyJuzCount)}',
+              '${journeyNumber(context, verses)} آية من ${journeyNumber(context, journeyVerseCount)}، ${journeyNumber(context, juz)} جزء من ${journeyNumber(context, journeyJuzCount)}',
               '${journeyNumber(context, verses)} of ${journeyNumber(context, journeyVerseCount)} verses · ${journeyNumber(context, juz)} of ${journeyNumber(context, journeyJuzCount)} juz',
             ),
             style: theme.textTheme.bodySmall,

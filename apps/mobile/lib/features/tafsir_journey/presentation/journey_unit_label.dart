@@ -10,6 +10,11 @@ String journeyText(BuildContext context, String ar, String en) =>
 String journeyNumber(BuildContext context, num value) =>
     decimalFormat(Localizations.localeOf(context).languageCode).format(value);
 
+/// Short labels shown on one line, joined so that no middle dot sits next
+/// to Arabic-Indic digits (see [joinLabels]).
+String journeyJoin(BuildContext context, Iterable<String> parts) =>
+    joinLabels(Localizations.localeOf(context).languageCode, parts);
+
 String journeyUnitNumber(BuildContext context, int order) {
   final number = journeyNumber(context, order);
   return journeyText(context, 'الوحدة $number', 'Unit $number');
