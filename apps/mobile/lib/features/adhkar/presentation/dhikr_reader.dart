@@ -126,7 +126,7 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  '${number(index + 1)} · ${entry.title.inLanguage(language)}',
+                  '${number(index + 1)}${context.labelSeparator}${entry.title.inLanguage(language)}',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
@@ -205,7 +205,7 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
             Text(
-              '${group.title.inLanguage(language)} · ${l10n.adhkarPosition(number(_index + 1), number(group.entries.length))}',
+              '${group.title.inLanguage(language)}${context.labelSeparator}${l10n.adhkarPosition(number(_index + 1), number(group.entries.length))}',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 14),
@@ -221,7 +221,7 @@ class _DhikrReaderState extends ConsumerState<DhikrReader> {
                         l10n.adhkarVariant(
                           entry.variants[i].steps
                               .map((step) => number(step.count))
-                              .join(' · '),
+                              .join(context.labelSeparator),
                         ),
                       ),
                     ),

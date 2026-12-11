@@ -1,0 +1,42 @@
+{
+  "id": "synthetic-test-journey",
+  "version": 1,
+  "title": {"ar": "رحلة اختبار", "en": "Test journey"},
+  "description": {"ar": "رحلة للاختبار فقط", "en": "For automated tests only"},
+  "category": "learning",
+  "icon": "flag",
+  "publication": "draft",
+  "plans": [
+    {"id": "TEST-7-DAY", "strategy": "fixed-duration", "perDay": 1},
+    {"id": "TEST-SELF", "strategy": "flexible"}
+  ],
+  "phases": [
+    {
+      "id": "phase-a",
+      "title": {"ar": "المرحلة أ", "en": "Phase A"},
+      "sessions": [
+        {
+          "id": "TEST-01",
+          "title": {"ar": "الجلسة ١", "en": "Session 1"},
+          "minutes": 10,
+          "blocks": [
+            {"id": "read", "type": "article", "ref": {"kind": "article", "id": "TEST-ARTICLE-1", "revision": "r1"}},
+            {"id": "check", "type": "quiz", "required": false}
+          ]
+        },
+        {"id": "TEST-02", "prerequisites": ["TEST-01"], "blocks": [{"id": "lesson", "type": "academy-lesson", "ref": {"kind": "academy-lesson", "id": "TEST-LESSON-1"}}]},
+        {"id": "TEST-03", "optional": true}
+      ]
+    },
+    {
+      "id": "phase-b",
+      "sessions": [
+        {"id": "TEST-04"},
+        {"id": "TEST-05"},
+        {"id": "TEST-06"},
+        {"id": "TEST-07"},
+        {"id": "TEST-08"}
+      ]
+    }
+  ]
+}

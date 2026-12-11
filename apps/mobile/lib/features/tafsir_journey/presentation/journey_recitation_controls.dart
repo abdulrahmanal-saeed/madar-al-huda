@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/audio_playback.dart';
+import '../../../core/localization/numbers.dart';
 import '../../quran/data/chapter_reciters.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../quran/data/offline_recitations.dart';
@@ -10,7 +11,8 @@ import '../../quran/data/quran_services.dart';
 import '../../quran/data/verse_timings.dart';
 import '../../quran/presentation/recitation_player.dart';
 import '../data/journey_recitation.dart';
-import 'journey_unit_panel.dart';
+import 'journey_design.dart';
+import 'journey_unit_label.dart';
 
 class JourneyRecitationControls extends ConsumerStatefulWidget {
   const JourneyRecitationControls({
@@ -18,6 +20,7 @@ class JourneyRecitationControls extends ConsumerStatefulWidget {
     required this.start,
     required this.end,
     required this.unitId,
+    this.onStarted,
     super.key,
   });
 
@@ -25,6 +28,9 @@ class JourneyRecitationControls extends ConsumerStatefulWidget {
   final int start;
   final int end;
   final String unitId;
+
+  /// Called once the unit's recitation has started playing.
+  final VoidCallback? onStarted;
 
   @override
   ConsumerState<JourneyRecitationControls> createState() =>
@@ -38,7 +44,6 @@ class _JourneyRecitationControlsState
     widget.start,
     widget.end,
   );
-  String? _readerId;
   bool _preparing = false;
 
   Future<void> _start(ChapterReciter reader, String language) async {
@@ -52,8 +57,11 @@ class _JourneyRecitationControlsState
       for (final range in _ranges)
         MediaItem(
           id: '${widget.unitId}:${reader.key}:${range.surah}',
-          title:
-              '${widget.edition.surahs[range.surah - 1].name(language)} · ${range.first}–${range.last}',
+          title: joinLabels(language, [
+            widget.edition.surahs[range.surah - 1].name(language),
+            '${decimalFormat(language).format(range.first)}–'
+                '${decimalFormat(language).format(range.last)}',
+          ]),
           artist: reader.name(language),
         ),
     ];
@@ -81,6 +89,7 @@ class _JourneyRecitationControlsState
             ),
         ]);
       });
+      widget.onStarted?.call();
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -117,32 +126,25 @@ class _JourneyRecitationControlsState
             )
             .toList();
     if (readers.isEmpty) return const SizedBox.shrink();
-    final reader =
-        readers.where((reader) => reader.key == _readerId).firstOrNull ??
-        selectedReciter(ref, readers)!;
     final busy = _preparing || ref.watch(audioPlaybackProvider).pending != null;
-    return Wrap(
-      spacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        DropdownButton<ChapterReciter>(
-          value: reader,
-          items: [
-            for (final item in readers)
-              DropdownMenuItem(value: item, child: Text(item.name(language))),
-          ],
-          onChanged: busy
-              ? null
-              : (item) => setState(() => _readerId = item?.key),
-        ),
-        OutlinedButton.icon(
-          onPressed: busy ? null : () => _start(reader, language),
-          icon: const Icon(Icons.play_arrow),
-          label: Text(
-            journeyText(context, 'تلاوة نطاق الوحدة', 'Play unit recitation'),
-          ),
-        ),
-      ],
+    // A single play icon: the reciter chosen in the Mushaf, read when the
+    // button is pressed so a change made there is followed; the first
+    // eligible reciter when the Mushaf has none or its reciter does not cover
+    // this range.
+    return IconButton.filled(
+      tooltip: journeyText(
+        context,
+        'تلاوة آيات الوحدة',
+        'Play unit recitation',
+      ),
+      style: IconButton.styleFrom(
+        backgroundColor: journeyAccent(context),
+        foregroundColor: Theme.of(context).colorScheme.surface,
+      ),
+      onPressed: busy
+          ? null
+          : () => _start(selectedReciter(ref, readers)!, language),
+      icon: const Icon(Icons.play_arrow_rounded),
     );
   }
 }

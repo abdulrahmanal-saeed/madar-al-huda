@@ -62,7 +62,9 @@ class QuranMeaningView extends ConsumerWidget {
               onPressed: () => launchUrl(
                 Uri.https('quranenc.com', '/en/browse/english_rwwad'),
               ),
-              child: Text('${l10n.duaTranslationSource} · ${chapter.version}'),
+              child: Text(
+                '${l10n.duaTranslationSource}${context.labelSeparator}${chapter.version}',
+              ),
             ),
           ],
         );

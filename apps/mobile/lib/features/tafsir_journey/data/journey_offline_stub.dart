@@ -19,6 +19,12 @@ class _Unavailable implements JourneyOffline {
   @override
   Future<void> remove(int order) async {}
   @override
+  Future<void> confirm(
+    int order,
+    String json,
+    Iterable<JourneyMedia> media,
+  ) async {}
+  @override
   Future<Uri?> mediaFile(JourneyMedia media) async => null;
   @override
   Future<void> saveMedia(JourneyMedia media) async =>

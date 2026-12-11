@@ -3,6 +3,9 @@
 The private preview serves original units from the blocked package. It checks
 both block flags and payload checksums. Keep the package outside the web
 build. The loopback server sends no-store and accepts same-origin requests.
+The preview title index returns the Arabic and English editorial titles,
+without the lesson text. Learner cards use readable surah names and canonical
+ayah spans even when the title index is unavailable.
 
 Build Flutter web with MADAR_TAFSIR_JOURNEY_PREVIEW=true and
 MADAR_MANAGED_RELEASE=true. Disable the preview build service worker with
@@ -36,6 +39,11 @@ requires published status, editorial and rights clearance, and the exact
 local Mushaf range. Published media additionally require a first-party
 HTTPS media path, item approval, language, byte length and SHA-256. The
 current private package is ineligible.
+
+For a signed Android UI preview, dispatch the Dev release workflow with
+`verify_only` and `tafsir_journey_preview` enabled. Its downloadable APK
+shows the Journey from the Quran tab. This build can display canonical
+verse ranges and does not include the private package or its thematic titles.
 
 On native platforms, download a unit from its page, select a juz from the
 index, or choose individual units from Manage Journey downloads. Review the

@@ -13,6 +13,10 @@ abstract interface class JourneyOffline {
   Future<String?> read(int order);
   Future<void> save(int order, String json);
   Future<void> remove(int order);
+
+  /// Restarts the offline window of a saved unit, and of its saved licensed
+  /// media, after the server has just confirmed the same approved revision.
+  Future<void> confirm(int order, String json, Iterable<JourneyMedia> media);
   Future<Uri?> mediaFile(JourneyMedia media);
   Future<void> saveMedia(JourneyMedia media);
   Future<void> removeMedia(JourneyMedia media);
@@ -66,7 +70,9 @@ final journeyContentProvider = FutureProvider.autoDispose
         if (previous != null) await storage.remove(query.order);
         return loaded;
       }
-      if (loaded.offline || previous == null || previous == loaded.json) {
+      if (loaded.offline || previous == null) return loaded;
+      if (previous == loaded.json) {
+        await storage.confirm(query.order, loaded.json, loaded.content.media);
         return loaded;
       }
       // A new licensed revision replaces any older snapshot with the user's existing download.

@@ -23,6 +23,66 @@ typedef JourneyQuestion = ({
 
 enum JourneyVisibility { privateStaging, published }
 
+/// A word in the unit and its meaning, from the reviewed lesson document.
+typedef JourneyVocabulary = ({String term, String meaning, String? verse});
+
+/// The optional parts of a lesson beyond the verse-by-verse explanation.
+/// Each is shown only when the reviewed lesson document has it; the app
+/// never fills one in.
+class JourneyLessonSections {
+  const JourneyLessonSections({
+    this.overview,
+    this.vocabulary = const [],
+    this.reflection,
+  });
+
+  static const maxVocabulary = 40;
+
+  /// The general meaning of the whole passage.
+  final String? overview;
+  final List<JourneyVocabulary> vocabulary;
+
+  /// A closing reflection.
+  final String? reflection;
+
+  bool get isEmpty =>
+      overview == null && vocabulary.isEmpty && reflection == null;
+
+  /// Reads `lessons.<language>.sections`. Absent is empty; present but
+  /// malformed throws, like the rest of the unit.
+  static JourneyLessonSections decode(Object? raw, List<String> verses) {
+    const malformed = FormatException('Invalid Tafsir Journey sections');
+    if (raw == null) return const JourneyLessonSections();
+    if (raw is! Map) throw malformed;
+    String? optional(Object? value) {
+      if (value == null) return null;
+      if (value is! String || value.trim().isEmpty) throw malformed;
+      return value;
+    }
+
+    final rows = raw['vocabulary'] ?? const <Object?>[];
+    if (rows is! List || rows.length > maxVocabulary) throw malformed;
+    final vocabulary = <JourneyVocabulary>[];
+    for (final row in rows) {
+      if (row is! Map) throw malformed;
+      final verse = row['verse'];
+      if (verse != null && (verse is! String || !verses.contains(verse))) {
+        throw malformed;
+      }
+      vocabulary.add((
+        term: _string(row['term']),
+        meaning: _string(row['meaning']),
+        verse: verse as String?,
+      ));
+    }
+    return JourneyLessonSections(
+      overview: optional(raw['overview']),
+      vocabulary: List.unmodifiable(vocabulary),
+      reflection: optional(raw['reflection']),
+    );
+  }
+}
+
 class JourneyUnitContent {
   const JourneyUnitContent({
     required this.id,
@@ -37,6 +97,7 @@ class JourneyUnitContent {
     this.media = const [],
     this.revision,
     this.offlineLicensed = false,
+    this.sections = const {},
   });
 
   static const maxBytes = 512 * 1024;
@@ -52,6 +113,12 @@ class JourneyUnitContent {
   final List<JourneyMedia> media;
   final String? revision;
   final bool offlineLicensed;
+
+  /// The lesson's optional parts per language, when the document has them.
+  final Map<String, JourneyLessonSections> sections;
+
+  JourneyLessonSections sectionsFor(String language) =>
+      sections[language] ?? const JourneyLessonSections();
 
   bool get canDownload =>
       visibility == JourneyVisibility.published &&
@@ -92,6 +159,7 @@ class JourneyUnitContent {
     final documents = data['lessons'];
     if (title is! Map || documents is! Map) throw malformed;
 
+    final sections = <String, JourneyLessonSections>{};
     JourneyLesson lesson(String language) {
       final entry = documents[language];
       if (entry is! Map ||
@@ -106,6 +174,8 @@ class JourneyUnitContent {
         if (paragraph is! String || paragraph.isEmpty) throw malformed;
         lines[verse] = paragraph;
       }
+      final parts = JourneyLessonSections.decode(entry['sections'], verses);
+      if (!parts.isEmpty) sections[language] = parts;
       return (text: entry['text'] as String, verses: Map.unmodifiable(lines));
     }
 
@@ -181,6 +251,7 @@ class JourneyUnitContent {
       visibility: expected,
       verses: List.unmodifiable(verses),
       lessons: {'ar': lesson('ar'), 'en': lesson('en')},
+      sections: Map.unmodifiable(sections),
       activity: activity,
       questions: List.unmodifiable(questions),
       questionCount: questionCount,
