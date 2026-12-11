@@ -95,9 +95,9 @@ void main() {
                 (content: content, json: '{}', saved: false, offline: false),
           ),
         ],
-        child: MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: const [
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: [
             AppLocalizations.delegate,
             ...GlobalMaterialLocalizations.delegates,
           ],
