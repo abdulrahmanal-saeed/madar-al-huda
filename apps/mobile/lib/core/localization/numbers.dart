@@ -16,7 +16,12 @@ NumberFormat decimalFormat(String language) =>
 /// Arabic-Indic digits reads as a zero (٠): "١٧ · ١٢٠" looks like "١٧٠١٢٠".
 /// Arabic text uses the Arabic comma instead; other languages keep the dot.
 String joinLabels(String language, Iterable<String> parts) =>
-    parts.join(numberLocale(language) == 'ar_EG' ? '، ' : ' · ');
+    parts.join(labelSeparator(language));
+
+/// The separator between short labels on one line: an Arabic comma in
+/// Arabic, a middle dot elsewhere. See [joinLabels].
+String labelSeparator(String language) =>
+    numberLocale(language) == 'ar_EG' ? '، ' : ' · ';
 
 /// Replaces Latin digits in [text] with Arabic-Indic ones for Arabic.
 String localizedDigits(String text, String language) =>

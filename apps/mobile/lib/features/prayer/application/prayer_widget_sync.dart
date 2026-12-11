@@ -12,6 +12,7 @@ import '../../../core/content/widget_content.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../quran/data/mushaf_edition.dart';
@@ -168,7 +169,10 @@ Map<String, Object?> homeWidgetData({
     final verse = verses.isEmpty ? null : verses[dayNumber % verses.length];
     dayData.add({
       'at': day.millisecondsSinceEpoch,
-      'date': [weekday.format(day), ?civilHijriDate(day, language)].join(' · '),
+      'date': [
+        weekday.format(day),
+        ?civilHijriDate(day, language),
+      ].join(labelSeparator(language)),
       'prayers': [
         for (final event in prayers)
           {

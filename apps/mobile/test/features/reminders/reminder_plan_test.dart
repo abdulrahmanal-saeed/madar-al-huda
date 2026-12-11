@@ -45,6 +45,8 @@ final class TestReminderTexts implements ReminderTexts {
   @override
   String get duaTitle => 'dua';
   @override
+  String get separator => ' · ';
+  @override
   String get hadithTitle => 'hadith';
   @override
   String get suhoorTitle => 'suhoor';

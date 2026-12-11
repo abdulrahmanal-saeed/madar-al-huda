@@ -317,7 +317,7 @@ class _BookCard extends ConsumerWidget {
           [
             if (author.isNotEmpty) author,
             l10n.hadithCount(digits.format(info.hadithCount), info.hadithCount),
-          ].join(' · '),
+          ].join(context.labelSeparator),
           key: Key('hadith-book-count-${book.id}'),
           style: theme.textTheme.bodyMedium,
         ),
@@ -582,7 +582,7 @@ class HadithBookScreen extends ConsumerWidget {
                                 digits.format(info.chapterCount),
                                 info.chapterCount,
                               ),
-                          ].join(' · '),
+                          ].join(context.labelSeparator),
                           key: const Key('hadith-book-counts'),
                           style: theme.textTheme.bodyMedium,
                         ),

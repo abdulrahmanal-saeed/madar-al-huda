@@ -118,7 +118,7 @@ class NextPrayerCard extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${l10n.nextPrayer} · $location'),
+                  Text('${l10n.nextPrayer}${context.labelSeparator}$location'),
                   const SizedBox(height: AppSpacing.xs),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -308,7 +308,7 @@ class PrayerHeroCard extends StatelessWidget {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
-                      [?location, l10n.nextPrayer].join(' · '),
+                      [?location, l10n.nextPrayer].join(context.labelSeparator),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(

@@ -226,6 +226,10 @@ abstract interface class ReminderTexts {
   String fastingTitle(FastingDay day);
   String get fastingBody;
 
+  /// Joins a supplication and its source: an Arabic comma in Arabic, where a
+  /// middle dot next to digits reads as a zero.
+  String get separator;
+
   /// Button labels.
   String get prayerTimesAction;
   String get openMushafAction;
@@ -560,7 +564,7 @@ List<PlannedReminder> planReminders({
         clock(8 * 60),
         ReminderKind.dailyDua,
         texts.duaTitle,
-        '${dua.text} · ${dua.source}',
+        '${dua.text}${texts.separator}${dua.source}',
         duaRoute(selection),
         sound: duaSound(selection),
       );
@@ -608,7 +612,7 @@ List<PlannedReminder> planReminders({
           clock(minutes),
           ReminderKind.dua,
           texts.duaTitle,
-          '${dua.text} · ${dua.source}',
+          '${dua.text}${texts.separator}${dua.source}',
           duaRoute(selection),
           sound: duaSound(selection),
         );

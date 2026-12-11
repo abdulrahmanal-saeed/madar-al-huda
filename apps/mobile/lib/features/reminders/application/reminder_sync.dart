@@ -590,10 +590,13 @@ List<ReminderDua> remindersDuas(
 
 class L10nReminderTexts implements ReminderTexts {
   L10nReminderTexts(this.l10n, String language)
-    : _number = decimalFormat(language).format;
+    : _number = decimalFormat(language).format,
+      separator = labelSeparator(language);
 
   final AppLocalizations l10n;
   final String Function(num) _number;
+  @override
+  final String separator;
 
   @override
   String prayerName(PrayerSlot slot) => prayer_card.prayerName(slot, l10n);
