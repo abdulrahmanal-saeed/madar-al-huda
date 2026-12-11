@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/status-ui.php';
+
 require_once __DIR__ . '/tafsir-model.php';
 
 /** Handles one posted tafsir action and returns the notice to show. */

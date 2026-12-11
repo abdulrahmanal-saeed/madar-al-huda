@@ -83,7 +83,7 @@ $stepForms = static function (string $kind, array $item) use ($canReview): void 
   <?php foreach ($cov['perBook'] as $book): ?>
     <div class="row">
       <span><a href="<?= e($hLink(['tab' => 'books', 'id' => $book['id']])) ?>"><?= e(hadithText($book['title'], 'ar') ?: $book['id']) ?></a>
-        <span class="badge <?= $book['isPublished'] ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($book['status'])) ?></span></span>
+        <?= hadithStateChip($book['status']) ?></span>
       <span>
         <bdi><?= e($book['hadiths']) ?><?= $book['expectedCount'] !== null ? ' / ' . e($book['expectedCount']) : '' ?></bdi> حديث
         · منشور <bdi><?= e($book['published']) ?></bdi>
@@ -121,7 +121,7 @@ $counts = array_column($cov['perBook'], null, 'id');
     <div class="row">
       <span><?php if ($canReview): ?><input type="checkbox" form="hadith-books-release" name="items[]" value="<?= e('book|' . $book['id'] . '|' . $book['revision']) ?>" aria-label="تحديد <?= e($title($body)) ?>"><?php endif; ?>
         <a href="<?= e($hLink(['tab' => 'books', 'id' => $book['id']])) ?>"><?= e($title($body) ?: $book['id']) ?></a>
-        <span class="badge <?= $book['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($book['status'])) ?></span>
+        <?= hadithStateChip($book['status']) ?>
         <?= ($body['visibility'] ?? 'visible') === 'hidden' ? ' · مخفي' : '' ?></span>
       <span><bdi><?= e($counts[$book['id']]['hadiths'] ?? 0) ?></bdi> حديث · ترتيب <bdi><?= e($body['sortOrder']) ?></bdi></span>
     </div>
@@ -161,7 +161,7 @@ $chapterRecord = $chapterId === null ? ['bookId' => $selected['id']] + $template
   <h2>الأبواب</h2>
   <?php foreach ($chapters as $chapter): $body = hadithLatestBody($db, 'chapter', $chapter['id']); ?>
     <div class="row"><span><a href="<?= e($hLink(['tab' => 'books', 'id' => $selected['id'], 'chapter' => $chapter['id']])) ?>"><?= e($title($body)) ?></a>
-      <span class="badge <?= $chapter['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($chapter['status'])) ?></span></span>
+      <?= hadithStateChip($chapter['status']) ?></span>
       <span><?php $stepForms('chapter', $chapter); ?></span></div>
   <?php endforeach; ?>
   <?php if ($chapterId !== null): ?>
@@ -220,7 +220,7 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
       <div class="row">
         <label><?php if ($canReview): ?><input type="checkbox" data-bulk-item form="hadith-bulk-form" name="items[]" aria-label="تحديد الحديث <?= e($row['id']) ?>" value="<?= e('hadith|' . $row['id'] . '|' . $row['revision']) ?>"><?php endif; ?>
           <a href="<?= e($hLink(['tab' => 'hadiths', 'id' => $row['id'], 'status' => $filter['status'], 'book' => $filter['bookId']])) ?>#hadith-record"><bdi><?= e($row['id']) ?></bdi> — <?= e($title($body)) ?></a></label>
-        <span><span class="badge <?= $row['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($row['status'])) ?></span>
+        <span><?= hadithStateChip($row['status']) ?>
           · <bdi>r<?= e($row['revision']) ?></bdi><?= $row['published_revision'] !== null && (int) $row['published_revision'] !== (int) $row['revision'] ? ' · المنشور r' . e($row['published_revision']) : '' ?></span>
       </div>
     <?php endforeach; ?>
@@ -321,7 +321,7 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
   <h2>التصنيفات</h2>
   <?php foreach (hadithList($db, 'topic', [], 200)['rows'] as $topic): ?>
     <div class="row"><span><bdi><?= e($topic['id']) ?></bdi> — <?= e($title(hadithLatestBody($db, 'topic', $topic['id']))) ?>
-      <span class="badge <?= $topic['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($topic['status'])) ?></span></span><span><?php $stepForms('topic', $topic); ?></span></div>
+      <?= hadithStateChip($topic['status']) ?></span><span><?php $stepForms('topic', $topic); ?></span></div>
   <?php endforeach; ?>
   <form method="post"><?php controls('hadith_save'); ?><input type="hidden" name="kind" value="topic"><input type="hidden" name="revision" value="0">
     <label>تصنيف جديد (JSON)<textarea name="record" rows="7" dir="ltr" spellcheck="false"><?= e($pretty($templates['topic'])) ?></textarea></label>
@@ -431,7 +431,7 @@ $relLookup = hadithLookup($db);
   <?php if ($relPage['rows'] === []): ?><p>لا علاقات بهذه المعايير.</p><?php endif; ?>
   <?php foreach ($relPage['rows'] as $relRow): $rb = $relRow['record']; $blockers = $relRow['status'] === 'published' ? [] : hadithPublishErrors('relationship', $rb, $relLookup); ?>
     <div class="row"><span><bdi><?= e($rb['sourceHadithId']) ?></bdi> → <strong><?= e($rb['targetType']) ?></strong> <bdi><?= e($rb['targetId']) ?></bdi> · <?= e($rb['relationType']) ?>
-      <span class="badge <?= $relRow['status'] === 'published' ? 'published' : 'warn' ?>"><?= e(hadithStatusLabel($relRow['status'])) ?></span>
+      <?= hadithStateChip($relRow['status']) ?>
       <br><small><?= e(hadithText($rb['description'], 'ar') ?: hadithText($rb['description'], 'en')) ?> · <bdi><?= e($relRow['id']) ?> · r<?= e((string) $relRow['revision']) ?></bdi></small>
       <?php foreach ($blockers as $blocker): ?><br><small class="hint">⚠ <?= e($blocker) ?></small><?php endforeach; ?></span>
       <span><?php $stepForms('relationship', ['id' => $relRow['id'], 'status' => $relRow['status'], 'revision' => $relRow['revision'], 'published_revision' => $relRow['publishedRevision']]); ?></span></div>

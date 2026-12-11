@@ -43,6 +43,7 @@ require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/academy-feed-v3.php';
 require_once __DIR__ . '/episode-texts.php';
 require_once __DIR__ . '/admin-nav.php';
+require_once __DIR__ . '/status-ui.php';
 
 try {
     $db = database();
@@ -180,7 +181,7 @@ function fieldValue(mixed $value): string
 }
 
 $sections = [
-    'home' => 'الرئيسية',
+    'home' => 'الرئيسية', 'review' => 'قائمة المراجعة',
     'daily' => 'أذكار اليوم', 'daily_duas' => 'دعاء اليوم', 'merits' => 'فضائل الذكر',
     'hisn' => 'حصن المسلم', 'duas' => 'الأدعية القرآنية',
     'stories' => 'قصص الأنبياء', 'history' => 'سجل النشر',
@@ -761,7 +762,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)
+        : (in_array($section, ['home', 'review', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -901,14 +902,14 @@ if ($active) {
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
+        <?php if (!in_array($section, ['review', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -994,6 +995,9 @@ if ($active) {
 
     <?php if ($section === 'home'): ?>
       <?php require __DIR__ . '/home-view.php'; ?>
+    <?php endif; ?>
+    <?php if ($section === 'review'): ?>
+      <?php require __DIR__ . '/review-view.php'; ?>
     <?php endif; ?>
     <?php if ($section === 'account'): ?>
       <?php require __DIR__ . '/account-view.php'; ?>
@@ -1117,7 +1121,7 @@ if ($active) {
       <?php require __DIR__ . '/episode-texts-view.php'; ?>
     <?php elseif (in_array($section, BOOK_SECTIONS, true) || $section === 'reciters'): ?>
       <?php require __DIR__ . '/advanced-view.php'; ?>
-    <?php elseif (in_array($section, ['home', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
+    <?php elseif (in_array($section, ['home', 'review', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
       <?php /* Drawn above. */ ?>
     <?php else: ?>
       <?php if ($section === 'duas'): ?>

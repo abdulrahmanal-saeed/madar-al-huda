@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/hadith-package.php';
 require_once __DIR__ . '/hadith-import.php';
 require_once __DIR__ . '/hadith-review-admin.php';
@@ -258,8 +260,18 @@ function hadithAdminCommit(PDO $db, array $user): string
 /** Arabic label for a status. */
 function hadithStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'pending_review' => 'مسودة', 'approved' => 'مسودة', 'published' => 'منشور',
-        'rejected' => 'مسودة', 'archived' => 'مسحوب'][$status] ?? $status;
+    return ADMIN_STATES[hadithShownState($status)];
+}
+
+/** Hadith content is a draft until it is published or withdrawn; review states belong to the review archive. */
+function hadithShownState(string $status): string
+{
+    return in_array($status, ['published', 'archived'], true) ? adminState($status) : 'draft';
+}
+
+function hadithStateChip(string $status): string
+{
+    return adminStateChip(hadithShownState($status) === 'withdrawn' ? 'archived' : hadithShownState($status));
 }
 
 

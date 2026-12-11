@@ -9,7 +9,7 @@ $tab = is_string($requestedTab) && isset($tabs[$requestedTab]) ? $requestedTab :
 $driveLink = static fn (string $fileId): string => 'https://drive.google.com/file/d/' . rawurlencode($fileId) . '/view';
 $aLink = static fn (array $query): string => './?' . http_build_query(['section' => 'academy'] + $query);
 $isOwner = $user['role'] === 'owner';
-$badge = static fn (string $status): string => '<span class="badge ' . ($status === 'published' ? 'published' : 'warn') . '">' . e(academyStatusLabel($status)) . '</span>';
+$badge = static fn (string $status): string => adminStateChip(in_array($status, ACADEMY_STATUSES, true) ? $status : 'draft');
 $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['level']]) ? $_GET['level'] : 'FND';
 ?>
 <section class="panel">
@@ -522,7 +522,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <section class="panel">
   <h2>الجاهزية</h2>
   <?php $readyCols = ['planned' => 'مخطط', 'imported' => 'مستورد', 'notImported' => 'لم يُستورد', 'complete' => 'مكتمل المكونات', 'incomplete' => 'ناقص مكونات',
-      'draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مؤرشف', 'completeDrafts' => 'مكتمل وما زال مسودة', 'publishedWithChanges' => 'منشور وله تعديلات غير منشورة',
+      'draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مسحوب', 'completeDrafts' => 'مكتمل وما زال مسودة', 'publishedWithChanges' => 'منشور وله تعديلات غير منشورة',
       'withBlockers' => 'أخطاء فنية', 'missingActivities' => 'بلا نشاط', 'missingMedia' => 'وسائط ناقصة', 'unresolvedReferences' => 'مراجع غير محسومة']; ?>
   <div class="table-scroll"><table><thead><tr><th>المستوى</th><?php foreach ($readyCols as $label): ?><th><?= e($label) ?></th><?php endforeach; ?></tr></thead><tbody>
   <?php foreach ($report['levels'] as $code => $row): ?>

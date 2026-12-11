@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/fiqh-review.php';
 require_once __DIR__ . '/fiqh-import.php';
 

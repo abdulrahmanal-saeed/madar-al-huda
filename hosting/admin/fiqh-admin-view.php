@@ -152,7 +152,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
           value="<?= e($state['id'] . '|' . $state['revision'] . '|' . $state['event']) ?>" <?= $ready ? '' : 'disabled' ?>>
       <?php endif; ?>
       <a href="<?= e($fiqhLink(['issue'=>$entry['issue']['id']])) ?>#fiqh-issue"><?= e($entry['issue']['title']['ar']) ?></a>
-      <span><bdi><?= e($entry['issue']['number']) ?> · v<?= e($entry['revision']) ?></bdi> · <?= count($entry['completenessErrors']) ?> حقول ناقصة<?php if ($state !== null): ?> · <strong><?= $state['published'] ? 'منشورة' : ($state['everPublished'] ? 'تعديل غير منشور' : 'مسودة') ?></strong><?php endif; ?></span>
+      <span><bdi><?= e($entry['issue']['number']) ?> · v<?= e($entry['revision']) ?></bdi> · <?= count($entry['completenessErrors']) ?> حقول ناقصة<?php if ($state !== null): ?> · <?= $state['published'] ? adminStateChip('published') : adminChip('draft', $state['everPublished'] ? 'تعديل غير منشور' : 'مسودة') ?><?php endif; ?></span>
     </div>
   <?php endforeach; ?>
   <?php if (!$rows): ?><p>لا توجد مسائل في هذه الصفحة.</p><?php endif; ?>
@@ -304,7 +304,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
 ?>
 <section class="panel" id="fiqh-review">
   <h2>نشر المسألة</h2>
-  <p>الحالة: <strong><?= $currentPublished ? 'منشورة' : 'مسودة' ?></strong> · v<?= e($selected['revision']) ?></p>
+  <p>الحالة: <?= adminStateChip($currentPublished ? 'published' : 'draft') ?> · v<?= e($selected['revision']) ?></p>
   <?php if ($published!==null): ?><p>الإصدار الظاهر للمستخدمين: v<?= e($published['revision']) ?></p><?php endif; ?>
   <?php if (!$currentPublished): ?>
     <?php if ($errors): ?>

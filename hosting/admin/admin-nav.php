@@ -100,7 +100,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
 
     $areas = [
         'home' => ['اليوم' => [$page('home')]],
-        'review' => ['المراجعة والنشر' => [$page('chatgpt'), $page('journeys'), $page('history')]],
+        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('history')]],
         'content' => [
             'الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas')],
             'أقسام المكتبة' => $library,
