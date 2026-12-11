@@ -7,6 +7,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_user_store.dart';
@@ -289,6 +290,7 @@ class HadithLearningScreen extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final language = _language(context);
+    final tint = MadarCategory.library.colors(theme.brightness);
     final data = ref.watch(hadithLearningProvider);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.hadithLearningTitle)),
@@ -338,45 +340,46 @@ class HadithLearningScreen extends ConsumerWidget {
                     ),
                   ),
                 if (learning.due.isEmpty)
-                  Card(
+                  MadarCard(
+                    padding: EdgeInsets.zero,
                     child: ListTile(
-                      leading: const Icon(Icons.check_circle_outline),
+                      leading: const MadarRowIcon(
+                        Icons.check_circle_outline,
+                        category: MadarCategory.library,
+                      ),
                       title: Text(l10n.hadithRecallDone),
                     ),
                   ),
                 if (learning.due.isNotEmpty)
-                  Card(
-                    color: theme.colorScheme.primaryContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            l10n.hadithDueToday(
-                              decimalFormat(language)
-                                  .format(learning.due.length),
-                              learning.due.length,
-                            ),
-                            key: const Key('hadith-due-count'),
-                            style: theme.textTheme.titleMedium,
+                  MadarCard(
+                    color: tint.background,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          l10n.hadithDueToday(
+                            decimalFormat(language).format(learning.due.length),
+                            learning.due.length,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          FilledButton.icon(
-                            key: const Key('hadith-review-start'),
-                            onPressed: () => _push(
-                              context,
-                              HadithRecallScreen(
-                                queue: [
-                                  for (final p in learning.due) p.stableId,
-                                ],
-                              ),
-                            ),
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text(l10n.hadithReviewStart),
+                          key: const Key('hadith-due-count'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                        FilledButton.icon(
+                          key: const Key('hadith-review-start'),
+                          onPressed: () => _push(
+                            context,
+                            HadithRecallScreen(
+                              queue: [for (final p in learning.due) p.stableId],
+                            ),
+                          ),
+                          icon: const Icon(Icons.play_arrow),
+                          label: Text(l10n.hadithReviewStart),
+                        ),
+                      ],
                     ),
                   ),
                 _Section(
@@ -412,71 +415,77 @@ class _DailyGoalCard extends ConsumerWidget {
     final language = _language(context);
     final goal = ref.watch(hadithGoalProvider);
     final count = ref.watch(hadithDailyGoalCountProvider);
+    final tint = MadarCategory.library.colors(theme.brightness);
     final digits = decimalFormat(language);
     final label = language == 'ar'
         ? 'هدف القراءة اليومي'
         : 'Daily reading goal';
     final edit = language == 'ar' ? 'تعديل الهدف' : 'Edit goal';
-    return Card(
+    return MadarCard(
       key: const Key('hadith-daily-goal'),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.flag_outlined, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(label, style: theme.textTheme.titleMedium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const MadarRowIcon(
+                Icons.flag_outlined,
+                category: MadarCategory.library,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                PopupMenuButton<int>(
-                  key: const Key('hadith-goal-edit'),
-                  tooltip: edit,
-                  initialValue: goal,
-                  onSelected: (value) async {
-                    try {
-                      await ref.read(hadithGoalProvider.notifier).set(value);
-                    } on Object {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(context.l10n.localSaveFailed)),
-                        );
-                      }
+              ),
+              PopupMenuButton<int>(
+                key: const Key('hadith-goal-edit'),
+                tooltip: edit,
+                initialValue: goal,
+                onSelected: (value) async {
+                  try {
+                    await ref.read(hadithGoalProvider.notifier).set(value);
+                  } on Object {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(context.l10n.localSaveFailed)),
+                      );
                     }
-                  },
-                  itemBuilder: (_) => [
-                    for (final value in HadithGoalPreference.options)
-                      PopupMenuItem(
-                        value: value,
-                        child: Text(digits.format(value)),
-                      ),
-                  ],
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-              ],
+                  }
+                },
+                itemBuilder: (_) => [
+                  for (final value in HadithGoalPreference.options)
+                    PopupMenuItem(
+                      value: value,
+                      child: Text(digits.format(value)),
+                    ),
+                ],
+                icon: const Icon(Icons.edit_outlined),
+              ),
+            ],
+          ),
+          if (count.asData case final data?) ...[
+            Text(
+              '${digits.format(data.value)} / ${digits.format(goal)}',
+              key: const Key('hadith-goal-progress'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
-            if (count.asData case final data?) ...[
-              Text(
-                '${digits.format(data.value)} / ${digits.format(goal)}',
-                key: const Key('hadith-goal-progress'),
-                style: theme.textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              LinearProgressIndicator(
-                value: data.value / goal,
-                minHeight: 6,
-                borderRadius: AppRadii.smAll,
-              ),
-              if (data.value >= goal)
-                Text(language == 'ar' ? 'اكتمل الهدف' : 'Goal completed'),
-            ] else if (count.hasError)
-              Text(context.l10n.hadithUnavailable)
-            else
-              const LinearProgressIndicator(),
-          ],
-        ),
+            const SizedBox(height: AppSpacing.sm),
+            MadarBar(
+              value: (data.value / goal).clamp(0, 1).toDouble(),
+              color: tint.foreground,
+            ),
+            if (data.value >= goal)
+              Text(language == 'ar' ? 'اكتمل الهدف' : 'Goal completed'),
+          ] else if (count.hasError)
+            Text(context.l10n.hadithUnavailable)
+          else
+            const LinearProgressIndicator(),
+        ],
       ),
     );
   }
@@ -496,7 +505,6 @@ class _Section extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (items.isEmpty) return const SizedBox.shrink();
-    final theme = Theme.of(context);
     final language = _language(context);
     final l10n = context.l10n;
     return Column(
@@ -504,44 +512,55 @@ class _Section extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(
-            top: AppSpacing.md,
-            bottom: AppSpacing.xs,
+            top: AppSpacing.lg,
+            bottom: AppSpacing.sm,
           ),
-          child: Text(title, style: theme.textTheme.titleMedium),
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
         ),
         for (final (index, item) in items.indexed)
-          Card(
-            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: ListTile(
-              key: Key('hadith-learning-${item.stableId}'),
-              title: Text(
-                _label(
-                      ref
-                          .watch(hadithRecordProvider(item.stableId))
-                          .asData
-                          ?.value,
-                      language,
-                    ) ??
-                    '…',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: showReview && item.reviewAt != null
-                  ? Text(
-                      l10n.hadithNextReview(
-                        MaterialLocalizations.of(context)
-                            .formatMediumDate(hadithShownDay(item.reviewAt!)),
-                      ),
-                    )
-                  : null,
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _push(
-                context,
-                HadithRecordReaderScreen(
-                  items: [
-                    for (final p in items) (stableId: p.stableId, number: null),
-                  ],
-                  initialIndex: index,
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: MadarCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                key: Key('hadith-learning-${item.stableId}'),
+                leading: const MadarRowIcon(
+                  Icons.format_quote_rounded,
+                  category: MadarCategory.library,
+                ),
+                title: Text(
+                  _label(
+                        ref
+                            .watch(hadithRecordProvider(item.stableId))
+                            .asData
+                            ?.value,
+                        language,
+                      ) ??
+                      '…',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: showReview && item.reviewAt != null
+                    ? Text(
+                        l10n.hadithNextReview(
+                          MaterialLocalizations.of(context)
+                              .formatMediumDate(hadithShownDay(item.reviewAt!)),
+                        ),
+                      )
+                    : null,
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _push(
+                  context,
+                  HadithRecordReaderScreen(
+                    items: [
+                      for (final p in items)
+                        (stableId: p.stableId, number: null),
+                    ],
+                    initialIndex: index,
+                  ),
                 ),
               ),
             ),
@@ -713,17 +732,33 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
         children: [
           Text(l10n.hadithRecallPrompt, style: theme.textTheme.bodyMedium),
           const SizedBox(height: AppSpacing.md),
-          if (title.isNotEmpty) Text(title, style: theme.textTheme.titleLarge),
-          if (record.text.ar.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(
-                l10n.hadithRecallHint(hadithFirstWords(record.text.ar)),
-                key: const Key('hadith-recall-hint'),
-                textDirection: TextDirection.rtl,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontFamily: AppTheme.readingFontFamily,
-                ),
+          if (title.isNotEmpty || record.text.ar.isNotEmpty)
+            MadarCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (title.isNotEmpty)
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  if (record.text.ar.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.sm),
+                      child: Text(
+                        l10n.hadithRecallHint(hadithFirstWords(record.text.ar)),
+                        key: const Key('hadith-recall-hint'),
+                        textDirection: TextDirection.rtl,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontFamily: AppTheme.readingFontFamily,
+                          height: 1.9,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           const SizedBox(height: AppSpacing.lg),
@@ -734,14 +769,16 @@ class _HadithRecallState extends ConsumerState<HadithRecallScreen> {
               child: Text(l10n.hadithRecallShow),
             )
           else ...[
-            SelectableText(
-              record.text.ar,
-              key: const Key('hadith-recall-text'),
-              textDirection: TextDirection.rtl,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontFamily: AppTheme.readingFontFamily,
-                fontSize: 27 * scale,
-                height: 1.9,
+            MadarCard(
+              child: SelectableText(
+                record.text.ar,
+                key: const Key('hadith-recall-text'),
+                textDirection: TextDirection.rtl,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontFamily: AppTheme.readingFontFamily,
+                  fontSize: 27 * scale,
+                  height: 1.9,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.lg),

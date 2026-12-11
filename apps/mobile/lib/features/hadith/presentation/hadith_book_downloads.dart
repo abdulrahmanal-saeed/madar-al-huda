@@ -5,6 +5,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../data/hadith_app_data.dart';
 import '../data/local/hadith_content_store.dart';
 import '../data/packages/hadith_package.dart';
@@ -43,37 +44,64 @@ class HadithBookDownloads extends ConsumerWidget {
           entry != null &&
           have != null &&
           compareHadithVersions(have.version, entry.version) < 0;
-      return Card(
-        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+      final tint = MadarCategory.library.colors(theme.brightness);
+      final ready = have != null && !outdated && status == null;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: MadarCard(
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(
+                  MadarRowIcon(
                     have == null
                         ? Icons.cloud_download_outlined
                         : Icons.offline_pin_outlined,
-                    color: theme.colorScheme.primary,
+                    category: MadarCategory.library,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(title, style: theme.textTheme.titleMedium),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                  if (ready)
+                    MadarPill(
+                      l10n.hadithBookOffline,
+                      background: tint.background,
+                      foreground: tint.foreground,
+                    ),
                 ],
               ),
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(subtitle, style: theme.textTheme.bodyMedium),
-              ],
               if (status != null && status.error == null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 LinearProgressIndicator(
                   value: status.total > 0
                       ? status.received / status.total
                       : null,
+                  color: tint.foreground,
+                  backgroundColor: tint.background,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(99),
                 ),
                 Text(
                   l10n.hadithDownloading(
