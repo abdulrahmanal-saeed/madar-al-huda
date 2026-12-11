@@ -52,6 +52,8 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
   final feed = ref.watch(hostedFeedProvider);
   final cache = ref.read(academyCacheProvider);
   final sync = ref.read(academyV3SyncProvider);
+  Timer? retry;
+  ref.onDispose(() => retry?.cancel());
   // Protocol 3 first: a small manifest, one page per track and one file per
   // lesson, so an update asks only for the lessons that changed. A server that
   // does not know protocol 3 still answers protocol 2 (the shipped clients),
@@ -69,16 +71,20 @@ final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
       fallback: () async => AcademyCatalog.empty,
     );
   }
-  // Lessons that were withdrawn stop being reviewed; their progress stays so
-  // a republished lesson resumes. An empty catalog may only mean "offline and
-  // nothing saved", so it never removes anything.
-  if (!catalog.isEmpty) {
+  // A partial response is not evidence that a lesson was withdrawn. Never
+  // delete learner review records based on a truncated or failed sync.
+  if (assembled?['complete'] == true && !catalog.isEmpty) {
     try {
       final store = await ref.read(academyUserStoreProvider.future);
       await store?.removeCardsOutside(catalog.lessons.keys.toSet());
     } on Object {
       // Housekeeping only.
     }
+  }
+  // Retry an incomplete initial or refreshed snapshot while the screen is
+  // open. Previously verified lesson files are reused on the next pass.
+  if (assembled?['complete'] != true && ref.mounted) {
+    retry = Timer(const Duration(seconds: 30), ref.invalidateSelf);
   }
   return catalog;
 });
