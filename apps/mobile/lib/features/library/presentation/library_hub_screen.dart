@@ -10,7 +10,6 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_panel.dart';
@@ -101,7 +100,10 @@ class LibraryHubScreen extends ConsumerWidget {
                     const _SearchField(),
                     const SizedBox(height: AppSpacing.md),
                   ],
-                  if (radio) const _RadioBanner(),
+                  if (radio) ...[
+                    const _RadioBanner(),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   MadarSectionTitle(l10n.libraryBrowse),
                 ],
               ),
@@ -110,9 +112,9 @@ class LibraryHubScreen extends ConsumerWidget {
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 220,
-                  mainAxisSpacing: AppSpacing.sm,
-                  crossAxisSpacing: AppSpacing.sm,
-                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(160),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(136),
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
@@ -194,19 +196,20 @@ class _SearchField extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         key: const ValueKey('library-search'),
-        color: scheme.surfaceContainerLowest,
-        shape: StadiumBorder(
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .4)),
+        color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: scheme.outlineVariant),
         ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          customBorder: const StadiumBorder(),
           onTap: () => context.push(AppRoutes.search),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: [
-                Icon(Icons.search, color: scheme.secondary),
-                const SizedBox(width: AppSpacing.sm),
+                Icon(Icons.search, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     l10n.searchHint,
@@ -226,7 +229,8 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-/// The live Quran radio as a night banner at the top of the library.
+/// The live Quran radio as one card row at the top of the library: a tinted
+/// tile, the name with a coral «live» label and a round play button.
 class _RadioBanner extends ConsumerWidget {
   const _RadioBanner();
 
@@ -236,76 +240,57 @@ class _RadioBanner extends ConsumerWidget {
     final on = cairoRadioOn(playback);
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final text = theme.textTheme;
     final scheme = theme.colorScheme;
-    final colors = madarHeroColors(context);
-    return MadarHero(
+    final tint = MadarCategory.adhkar.colors(theme.brightness);
+    final live = MadarCategory.now.colors(theme.brightness);
+    return MadarCard(
       key: const ValueKey('library-radio'),
-      radius: 24,
-      padding: const EdgeInsets.all(14),
       onTap: () => toggleCairoRadio(context, ref),
       child: Row(
         children: [
+          MadarBadge(
+            icon: Icons.radio_outlined,
+            size: 40,
+            background: tint.background,
+            foreground: tint.foreground,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.radioTitle, style: theme.textTheme.titleSmall),
+                MadarPill(
+                  l10n.libraryLive,
+                  background: live.background,
+                  foreground: live.foreground,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Container(
             key: const Key('library-radio-play'),
-            width: 56,
-            height: 56,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(
-                colors: [scheme.secondary, scheme.primary],
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-              ),
+              shape: BoxShape.circle,
+              color: on ? scheme.primary : scheme.surfaceContainerLow,
+              border: Border.all(color: scheme.outlineVariant),
             ),
             alignment: Alignment.center,
             child: cairoRadioConnecting(playback)
                 ? SizedBox.square(
-                    dimension: 22,
-                    child: MadarLoader(color: scheme.onPrimary),
+                    dimension: 20,
+                    child: MadarLoader(color: scheme.primary),
                   )
                 : Icon(
                     on ? Icons.stop_rounded : Icons.play_arrow_outlined,
-                    size: 28,
-                    color: scheme.onPrimary,
+                    color: on ? scheme.onPrimary : scheme.onSurface,
                     semanticLabel: on ? l10n.radioStop : l10n.radioPlay,
                   ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.glow,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      l10n.libraryLive,
-                      style: text.labelMedium?.copyWith(
-                        color: colors.glow,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.radioTitle,
-                  style: text.titleMedium?.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -335,26 +320,32 @@ class _LibraryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    // The board's tints: remembrance amber, reading blue, academy violet.
+    final tint = switch (tone) {
+      0 => MadarCategory.adhkar,
+      1 => MadarCategory.library,
+      _ => MadarCategory.academy,
+    }.colors(theme.brightness);
     return MadarCard(
       onTap: () => push ? context.push(route) : context.go(route),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           MadarBadge(
             icon: icon,
-            size: 42,
-            tone: tone.isEven ? MadarTone.warm : MadarTone.calm,
+            size: 40,
+            background: tint.background,
+            foreground: tint.foreground,
           ),
           const Spacer(),
           Text(
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.merge(
-              AppTheme.headingStyle(FontWeight.w700),
-            ),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: AppSpacing.xxs),
+          const SizedBox(height: 2),
           Text(
             subtitle,
             maxLines: 2,
