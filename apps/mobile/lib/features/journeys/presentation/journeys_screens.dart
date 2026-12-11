@@ -807,8 +807,7 @@ class JourneysScreen extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.lg),
                   JourneyPrivacyPanel(
                     entry: summary.entry,
-                    started:
-                        summary.state != JourneyEnrollmentState.notStarted,
+                    started: summary.state != JourneyEnrollmentState.notStarted,
                     onForgotten: () => ref
                         .read(journeyProgressVersionProvider.notifier)
                         .bump(),
