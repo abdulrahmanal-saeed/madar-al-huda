@@ -39,6 +39,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
 </section>
 <section class="panel" id="fiqh-import">
   <h2>الاستيراد والتصدير</h2>
+  <?= adminImportSteps($fiqhImportPreview === null ? 1 : 3) ?>
   <p>دفعة من 1 إلى 50 مسألة. JSON يدعم الإنشاء والتحديث بالإصدار المحدد؛ CSV ينشئ بيانات أساسية فقط ولا يستبدل مسألة موجودة. الحفظ في المسودات فقط.</p>
   <p><a href="<?= e($fiqhLink(['fiqh_export'=>'json','offset'=>($fiqhPage-1)*50])) ?>">تنزيل JSON (صفحة <?= e($fiqhPage) ?> من جميع المسودات)</a>
    · <a href="<?= e($fiqhLink(['fiqh_export'=>'csv','offset'=>($fiqhPage-1)*50])) ?>">تنزيل CSV للبيانات الأساسية</a></p>

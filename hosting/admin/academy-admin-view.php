@@ -432,6 +432,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <?php elseif ($tab === 'import'): ?>
 <section class="panel">
   <h2>استيراد حزمة كمسودات</h2>
+  <?= adminImportSteps(isset($academyPreview['report']) ? 3 : 1) ?>
   <p>الصق حزمة <bdi>academy-package/1</bdi> الناتجة عن أداة الاستخراج. المعاينة لا تحفظ شيئًا. الحفظ يضيف مسودات فقط ولا ينشر.</p>
   <form method="post">
     <?php controls('academy_import_preview'); ?>
@@ -573,6 +574,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 ?>
 <section class="panel">
   <h2>الاستيراد من Google Drive</h2>
+  <?= adminImportSteps($jobView !== null ? 3 : 1) ?>
   <p>القراءة من Drive فقط، وكل ما يُستورد مسودة. لا يُعاد صياغة أي نص علمي، ولا تُنقل ملاحظات المراجعين الداخلية إلى المحتوى العام، ولا يُنشر شيء من هنا.</p>
   <div class="stat-grid" role="list">
     <?php foreach ($cards as $key => [$label, $n]): ?><div class="stat" role="listitem" data-key="<?= e($key) ?>"><strong><bdi><?= e(number_format((int) $n)) ?></bdi></strong><span><?= e($label) ?></span></div><?php endforeach; ?>

@@ -46,7 +46,8 @@ $publishedArticles=array_column($publishedPayload['library']['articles']??[],nul
   <details><summary>تصدير المسودات والتصنيفات (JSON)</summary>
     <textarea readonly dir="ltr" rows="12"><?= e(json_encode(articleExport($draft,$revision),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) ?></textarea>
   </details>
-  <details class="json-raw"<?= field('article_operations') ? ' open' : '' ?>><summary>تعديل عدة مقالات أو تصنيفات دفعة واحدة</summary>
+  <details class="json-raw" id="article-import"<?= field('article_operations') || isset($_GET['import']) ? ' open' : '' ?>><summary>تعديل عدة مقالات أو تصنيفات دفعة واحدة</summary>
+  <?= adminImportSteps($articleImportPreview !== null && !$articleImportPreview['saved'] ? 3 : 1) ?>
   <form method="post"><?php controls('article_preview',$revision); ?>
     <label>العمليات<textarea name="article_operations" dir="ltr" rows="10" required data-structured
       data-structured-item='<?= e(json_encode(['kind'=>'article','operation'=>'update','record'=>['id'=>'','title'=>['ar'=>'','en'=>'']]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) ?>'><?= e(field('article_operations')?:'[]') ?></textarea></label>
