@@ -141,9 +141,8 @@ class JourneyUnitPanel extends ConsumerWidget {
                       SelectableText(
                         paragraph,
                         key: const ValueKey('journey-verse-explanation'),
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge?.copyWith(height: 1.7),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(height: 1.7),
                       ),
                     ],
                   ),
