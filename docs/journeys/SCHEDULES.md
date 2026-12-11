@@ -1,7 +1,8 @@
 # Journey schedules, dates and content blocks
 
 This builds on the [Journey Engine](ENGINE.md). Nothing here is reachable
-from a screen yet: the Home section and journey screens come later. No
+from a screen yet: the journey pages on Home show progress only, and session
+screens for calendar journeys come later. No
 content is imported, approved or published, and no religious text is
 written by the app.
 

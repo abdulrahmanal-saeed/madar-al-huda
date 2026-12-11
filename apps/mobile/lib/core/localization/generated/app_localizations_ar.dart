@@ -28,7 +28,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String adhkarVariant(String counts) {
-    return 'الرواية · $counts';
+    return 'الرواية، $counts';
   }
 
   @override
@@ -80,7 +80,7 @@ class AppLocalizationsAr extends AppLocalizations {
       two: 'مرتين',
       one: 'مرة واحدة',
     );
-    return '$phrase · $_temp0';
+    return '$phrase، $_temp0';
   }
 
   @override
@@ -112,7 +112,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String adhkarWirdToday(String day) {
-    return 'ورد اليوم · $day';
+    return 'ورد اليوم، $day';
   }
 
   @override
@@ -522,10 +522,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'مواقيت محسوبة للاختبار خلال التحقق من المراجع المحلية.';
 
   @override
-  String get prayerEgyptMethod => 'طريقة الحساب · مصر';
+  String get prayerEgyptMethod => 'طريقة الحساب، مصر';
 
   @override
-  String get prayerDubaiMethod => 'طريقة الحساب · دبي';
+  String get prayerDubaiMethod => 'طريقة الحساب، دبي';
 
   @override
   String get hanafiAsr => 'حساب العصر';
@@ -603,7 +603,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String readerTafsirFor(String verse) {
-    return 'التفسير · الآية $verse';
+    return 'التفسير، الآية $verse';
   }
 
   @override
@@ -740,7 +740,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get duaTranslationSource =>
-      'المعنى بالإنجليزية · مركز روّاد الترجمة عبر QuranEnc';
+      'المعنى بالإنجليزية، مركز روّاد الترجمة عبر QuranEnc';
 
   @override
   String get radioTitle => 'إذاعة القرآن الكريم من القاهرة';
@@ -768,7 +768,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String hadithProviderGrade(String grade) {
-    return 'الدرجة من موسوعة الحديث · $grade';
+    return 'الدرجة من موسوعة الحديث، $grade';
   }
 
   @override
@@ -875,12 +875,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String compassTurnRight(String angle) {
-    return 'لِف لليمين · $angle°';
+    return 'لِف لليمين، $angle°';
   }
 
   @override
   String compassTurnLeft(String angle) {
-    return 'لِف لليسار · $angle°';
+    return 'لِف لليسار، $angle°';
   }
 
   @override
@@ -893,12 +893,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String readerPosition(String surah, String verse, String page) {
-    return '$surah · الآية $verse · ص $page';
+    return '$surah، الآية $verse، ص $page';
   }
 
   @override
   String readerPageMeta(String juz, String hizb, String page, String total) {
-    return '$juz · $hizb · $page من $total';
+    return '$juz، $hizb، $page من $total';
   }
 
   @override
@@ -970,7 +970,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get radioLive => 'مباشر';
 
   @override
-  String get radioCairo => 'من القاهرة · بث مباشر';
+  String get radioCairo => 'من القاهرة، بث مباشر';
 
   @override
   String get hadithGradeTitle => 'الدرجة';
@@ -1007,7 +1007,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String dailyReadingNextPage(String page) {
-    return 'افتح الصفحة التالية · $page';
+    return 'افتح الصفحة التالية، $page';
   }
 
   @override
@@ -1084,13 +1084,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeNowLabel => 'الآن';
 
   @override
-  String get homeNowMorning => 'بعد الفجر · وقت أذكار الصباح';
+  String get homeNowMorning => 'بعد الفجر، وقت أذكار الصباح';
 
   @override
   String get homeNowAfterPrayer => 'بعد الصلاة مباشرة';
 
   @override
-  String get homeNowEvening => 'بعد العشاء · وقت أذكار المساء';
+  String get homeNowEvening => 'بعد العشاء، وقت أذكار المساء';
 
   @override
   String get homeNowBedtime => 'قبل النوم';
@@ -1793,7 +1793,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String khatmaToday(String target, String read) {
-    return 'ورد اليوم: $target صفحة · قرأت $read';
+    return 'ورد اليوم: $target صفحة، قرأت $read';
   }
 
   @override
@@ -2360,7 +2360,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String hadithInstalledVersion(String version) {
-    return 'مثبّت · الإصدار $version';
+    return 'مثبّت، الإصدار $version';
   }
 
   @override
@@ -3458,7 +3458,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String academyTrackPosition(String level, String index, String total) {
-    return '$level · المسار $index من $total';
+    return '$level، المسار $index من $total';
   }
 
   @override
@@ -3880,7 +3880,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String tafsirSize(String size, String unpacked) {
-    return 'التحميل $size · $unpacked بعد فك الضغط';
+    return 'التحميل $size، $unpacked بعد فك الضغط';
   }
 
   @override

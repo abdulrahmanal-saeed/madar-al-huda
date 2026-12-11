@@ -305,7 +305,7 @@ class _DayBar extends StatelessWidget {
                       if (offset == 0)
                         DateFormat.MMMEd(locale.toLanguageTag()).format(date),
                       ?hijri,
-                    ].join(' · '),
+                    ].join(context.labelSeparator),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,

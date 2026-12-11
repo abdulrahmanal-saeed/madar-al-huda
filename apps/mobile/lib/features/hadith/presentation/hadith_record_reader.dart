@@ -390,7 +390,7 @@ class _RecordBody extends ConsumerWidget {
             Text(sourceName(sourceId), style: theme.textTheme.bodySmall),
           for (final r in references)
             Text(
-              '${sourceName(r.sourceId)} · ${r.citation}',
+              '${sourceName(r.sourceId)}${context.labelSeparator}${r.citation}',
               style: theme.textTheme.bodySmall,
             ),
         ],
@@ -576,8 +576,8 @@ class _RecordBody extends ConsumerWidget {
                                     ? l10n.hadithNarratorCompanion
                                     : l10n.hadithNarratorTransmitter,
                                 if (n.variantId case final variant?)
-                                  '${l10n.hadithNarrationVariant} · $variant',
-                              ].join(' · '),
+                                  '${l10n.hadithNarrationVariant}${context.labelSeparator}$variant',
+                              ].join(context.labelSeparator),
                               n.references,
                             ),
                         ],
@@ -619,13 +619,13 @@ class _RecordBody extends ConsumerWidget {
                                 HadithEnrichmentType.benefit =>
                                   l10n.hadithEditorialBenefit,
                                 HadithEnrichmentType.parallelNarration =>
-                                  '${l10n.hadithEditorialParallel} · ${item.id}',
+                                  '${l10n.hadithEditorialParallel}${context.labelSeparator}${item.id}',
                                 HadithEnrichmentType.takhrij =>
                                   l10n.hadithEditorialTakhrij,
                                 HadithEnrichmentType.grading =>
                                   item.scope == 'collection_chain'
                                       ? l10n.hadithEditorialCollectionGrading
-                                      : '${l10n.hadithEditorialParallelGrading} · ${item.parallelId}',
+                                      : '${l10n.hadithEditorialParallelGrading}${context.labelSeparator}${item.parallelId}',
                                 HadithEnrichmentType.translationClarification =>
                                   l10n.hadithEditorialTranslationClarification,
                               },
@@ -633,7 +633,7 @@ class _RecordBody extends ConsumerWidget {
                                 if (item.scholar case final scholar?)
                                   scholar.pick(language),
                                 if (item.narrators.isNotEmpty)
-                                  '${l10n.hadithEditorialParallelNarrators} · ${item.narrators.map((n) => n.pick(language)).join(' / ')}',
+                                  '${l10n.hadithEditorialParallelNarrators}${context.labelSeparator}${item.narrators.map((n) => n.pick(language)).join(' / ')}',
                                 item.text.pick(language),
                               ].join('\n'),
                               item.references,
@@ -814,7 +814,7 @@ class _RecordBody extends ConsumerWidget {
                         children: [
                           for (final e in otherBooks)
                             Text(
-                              '${bookTitle[e.bookId]} · ${l10n.hadithRecordNumber(digits(e.number))}',
+                              '${bookTitle[e.bookId]}${context.labelSeparator}${l10n.hadithRecordNumber(digits(e.number))}',
                               style: theme.textTheme.bodyLarge,
                             ),
                         ],
@@ -918,7 +918,7 @@ String _referenceLine(HadithReference ref, String language) => [
   ref.number,
   if (ref.volume.isNotEmpty) ref.volume,
   if (ref.page.isNotEmpty) ref.page,
-].where((part) => part.isNotEmpty).join(' · ');
+].where((part) => part.isNotEmpty).join(labelSeparator(language));
 
 class _GradeRow extends StatelessWidget {
   const _GradeRow({required this.grading, required this.language});

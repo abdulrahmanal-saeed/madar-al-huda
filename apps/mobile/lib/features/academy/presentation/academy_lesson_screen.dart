@@ -160,7 +160,7 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                       ) ??
                       next,
                   subtitle:
-                      '${l10n.academyOpenedNow} · ${l10n.academyLessonNumber(number(index + 2))}',
+                      '${l10n.academyOpenedNow}${context.labelSeparator}${l10n.academyLessonNumber(number(index + 2))}',
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 FilledButton.icon(

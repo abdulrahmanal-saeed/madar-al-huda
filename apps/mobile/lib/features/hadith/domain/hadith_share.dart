@@ -1,3 +1,4 @@
+import '../../../core/localization/numbers.dart';
 import 'hadith_records.dart';
 
 /// The line naming where a hadith's explanation, benefits, words and
@@ -22,7 +23,7 @@ List<String> hadithCreditLines(
               ? source.credit.pick(language)
               : source.name.pick(language),
           if (source.version.isNotEmpty) versionLabel(source.version),
-        ].join(' · '),
+        ].join(labelSeparator(language)),
   ];
 }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/localization/l10n_extension.dart';
 import '../data/reminder_scheduler.dart';
 import '../domain/reminder_settings.dart';
 
@@ -69,7 +70,7 @@ class _AdhanVoicePickerState extends State<AdhanVoicePicker> {
             ),
           ),
         ListTile(
-          title: Text(ar ? 'الفجر · مسجد مالمو' : 'Fajr · Malmö Mosque'),
+          title: Text(ar ? 'الفجر، مسجد مالمو' : 'Fajr · Malmö Mosque'),
           trailing: IconButton(
             tooltip: ar ? 'معاينة الفجر' : 'Preview Fajr',
             icon: const Icon(Icons.play_circle_outline),
@@ -102,7 +103,7 @@ class _AdhanVoicePickerState extends State<AdhanVoicePicker> {
                   ])
                     ListTile(
                       title: Text(title),
-                      subtitle: Text('$license · MP3'),
+                      subtitle: Text('$license${context.labelSeparator}MP3'),
                       onTap: () => launchUrl(
                         Uri.https('commons.wikimedia.org', '/wiki/File:$path'),
                         mode: LaunchMode.externalApplication,
