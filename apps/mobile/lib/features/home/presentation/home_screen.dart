@@ -18,6 +18,7 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -304,12 +305,14 @@ class _QuickAccess extends ConsumerWidget {
         Icons.menu_book_outlined,
         l10n.homeWird,
         AppRoutes.dailyReading,
+        art: 'qa_1_book',
       ),
       if (settings.shows(AppFeature.qibla))
         _HomeShortcut(
           Icons.explore_outlined,
           l10n.sectionQiblaTitle,
           AppRoutes.qibla,
+          art: 'qa_2_compass',
           key: const ValueKey('quick-access-AppSection.qibla'),
         ),
       if (settings.shows(AppFeature.radio)) const _RadioTile(),
@@ -331,6 +334,7 @@ class _QuickAccess extends ConsumerWidget {
           Icons.touch_app_outlined,
           l10n.tasbihTitle,
           AppRoutes.tasbih,
+          art: 'qa_3_hand',
           key: const ValueKey('quick-access-tasbih'),
         ),
       if (settings.shows(AppFeature.memorize))
@@ -343,24 +347,28 @@ class _QuickAccess extends ConsumerWidget {
         Icons.wb_twilight,
         l10n.homeMorning,
         AppRoutes.morningAdhkar,
+        art: 'qa_5_sun',
       ),
       if (settings.shows(AppFeature.hadith))
         _HomeShortcut(
           Icons.format_quote_outlined,
           l10n.sectionHadithTitle,
           AppRoutes.hadith,
+          art: 'qa_6_quote',
         ),
       if (settings.shows(AppFeature.stories))
         _HomeShortcut(
           Icons.auto_stories_outlined,
           l10n.sectionStoriesTitle,
           AppRoutes.stories,
+          art: 'qa_7_story',
         ),
       if (phoneOnlyFeatures)
         _HomeShortcut(
           Icons.notifications_none,
           l10n.remindersTitle,
           AppRoutes.reminders,
+          art: 'qa_8_bell',
         ),
     ];
     return Column(
@@ -375,7 +383,11 @@ class _QuickAccess extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpacing.sm,
               children: [
-                for (final tile in tiles) SizedBox(width: 80, child: tile),
+                for (final (index, tile) in tiles.indexed)
+                  RiseIn.stagger(
+                    index: index,
+                    child: SizedBox(width: 80, child: tile),
+                  ),
               ],
             ),
           ),
@@ -386,11 +398,14 @@ class _QuickAccess extends ConsumerWidget {
 }
 
 class _HomeShortcut extends StatelessWidget {
-  const _HomeShortcut(this.icon, this.label, this.route, {super.key});
+  const _HomeShortcut(this.icon, this.label, this.route, {super.key, this.art});
 
   final IconData icon;
   final String label;
   final String route;
+
+  /// The name of the quick access picture, without its theme suffix.
+  final String? art;
 
   @override
   Widget build(BuildContext context) {
@@ -405,6 +420,8 @@ class _HomeShortcut extends StatelessWidget {
       icon: icon,
       label: label,
       tone: calm ? MadarTone.calm : MadarTone.warm,
+      image: art == null ? null : _shortcutArt(context, art!),
+      artwork: true,
       onTap: () {
         if (route == AppRoutes.dailyReading ||
             route == AppRoutes.qibla ||
@@ -497,11 +514,19 @@ class _RadioTile extends ConsumerWidget {
         key: const ValueKey('home-radio'),
         icon: playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
         tone: MadarTone.warm,
+        image: playing ? null : _shortcutArt(context, 'qa_4_radio'),
+        artwork: true,
         label: l10n.homeRadio,
         onTap: () => toggleCairoRadio(context, ref),
       ),
     );
   }
+}
+
+/// The quick access picture called [name] for the current theme.
+String _shortcutArt(BuildContext context, String name) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return 'assets/brand/shortcuts/${name}_${dark ? 'dark' : 'light'}.png';
 }
 
 /// Counts calendar days in UTC so a short or long local DST day still advances once.

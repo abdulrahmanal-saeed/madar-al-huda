@@ -570,7 +570,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
         ? last
         : remaining.firstOrNull;
     final foreground = theme.brightness == Brightness.dark
-        ? const Color(0xff14392e)
+        ? const Color(0xff1f1650)
         : Colors.white;
     return JourneySurface(
       child: Column(

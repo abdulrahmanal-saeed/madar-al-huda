@@ -6,6 +6,7 @@ import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../application/journeys_catalog.dart';
@@ -33,6 +34,16 @@ IconData journeyIcon(JourneyDefinition definition) => switch (definition.icon) {
     JourneyCategory.character => Icons.favorite_outline,
   },
 };
+
+/// The picture of a journey: the Quran journeys share the picture of the
+/// Quran journey's own page, the others get the picture of their theme.
+String journeyImage(JourneyDefinition definition) =>
+    definition.category == JourneyCategory.quran
+    ? 'assets/brand/tafsir-journey-hero.webp'
+    : MadarImages.journey(
+        '${definition.id} ${definition.title.of('en')} '
+        '${definition.title.of('ar')}',
+      );
 
 String journeyStateLabel(
   BuildContext context,
@@ -66,15 +77,15 @@ String journeyProgressLabel(BuildContext context, JourneySummary summary) {
   );
 }
 
-/// One tint per kind of journey, the same on every screen: green for the
-/// Quran, indigo for the seasons such as Ramadan.
+/// One tint per kind of journey, the same on every screen: indigo for the
+/// Quran, gold for the seasons such as Ramadan.
 Color journeyTint(BuildContext context, JourneyCategory category) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (category) {
     JourneyCategory.quran =>
-      dark ? const Color(0xffa8d8c5) : const Color(0xff125649),
+      dark ? const Color(0xffc9bcff) : const Color(0xff2b1f6b),
     JourneyCategory.season =>
-      dark ? const Color(0xffbcc4ff) : const Color(0xff3c4aa0),
+      dark ? const Color(0xffe7c37a) : const Color(0xff7a5718),
     _ => Theme.of(context).colorScheme.primary,
   };
 }
@@ -157,7 +168,7 @@ typedef _CardColors = ({
   Color onButton,
 });
 
-/// The Home card's colours: soft green for the Quran, deep indigo for the
+/// The Home card's colours: soft indigo for the Quran, deep indigo for the
 /// seasons, as in the Home design.
 _CardColors _cardColors(BuildContext context, JourneyCategory category) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -168,16 +179,16 @@ _CardColors _cardColors(BuildContext context, JourneyCategory category) {
     JourneyCategory.quran =>
       dark
           ? (
-              background: const Color(0xff173a30),
-              foreground: const Color(0xffa8d8c5),
-              muted: const Color(0xffcfe7dc),
-              button: const Color(0xff2f5c4e),
-              onButton: const Color(0xffe6f5ee),
+              background: const Color(0xff241c55),
+              foreground: const Color(0xffc9bcff),
+              muted: const Color(0xffdcd4fa),
+              button: const Color(0xffc43f23),
+              onButton: const Color(0xffffffff),
             )
           : (
-              background: const Color(0xffe4f0e8),
-              foreground: const Color(0xff125649),
-              muted: const Color(0xff3f5f55),
+              background: const Color(0xffece9f8),
+              foreground: const Color(0xff2b1f6b),
+              muted: const Color(0xff524e66),
               button: cream,
               onButton: ink,
             ),
@@ -425,7 +436,12 @@ class JourneyHomeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              Icon(journeyIcon(definition), size: 44, color: colors.foreground),
+              MadarPhoto(
+                journeyImage(definition),
+                width: double.infinity,
+                height: 84,
+                radius: 16,
+              ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 heading,
@@ -536,15 +552,12 @@ class JourneyTodayBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: .14),
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(9),
-                  child: Icon(journeyIcon(definition), color: tint, size: 20),
-                ),
+              MadarPhoto(
+                journeyImage(definition),
+                width: 40,
+                height: 40,
+                radius: 20,
+              ),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
@@ -593,17 +606,17 @@ class JourneyTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final definition = summary.definition;
     final language = _language(context);
-    final tint = journeyTint(context, definition.category);
     final started = summary.state != JourneyEnrollmentState.notStarted;
     return MadarCard(
       key: ValueKey('journey-tile-${definition.id}'),
       onTap: () => context.push(AppRoutes.journey(definition.id)),
       child: Row(
         children: [
-          MadarBadge(
-            icon: journeyIcon(definition),
-            foreground: tint,
-            background: tint.withValues(alpha: .12),
+          MadarPhoto(
+            journeyImage(definition),
+            width: 60,
+            height: 60,
+            radius: 16,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -761,19 +774,17 @@ class JourneyScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    MadarBadge(icon: journeyIcon(definition), size: 56),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        definition.title.of(language),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
+                MadarPhoto(
+                  journeyImage(definition),
+                  aspectRatio: 16 / 9,
+                  radius: 24,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  definition.title.of(language),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (definition.description case final description?) ...[
                   const SizedBox(height: AppSpacing.md),

@@ -228,9 +228,8 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
               liveRegion: true,
               child: Text(
                 _text(
-                  '${journeyNumber(context, plan.files)} من الملفات، '
-                      '${journeyDownloadSize(plan.bytes)}',
-                  '${plan.files} files · ${journeyDownloadSize(plan.bytes)}',
+                  '${journeyNumber(context, plan.files)} من الملفات',
+                  '${plan.files} files',
                 ),
               ),
             ),

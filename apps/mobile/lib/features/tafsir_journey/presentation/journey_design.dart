@@ -6,8 +6,8 @@ import 'journey_unit_label.dart';
 
 Color journeyAccent(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xffa8d8c5)
-    : const Color(0xff125649);
+    ? const Color(0xffc9bcff)
+    : const Color(0xff3b2c8f);
 
 const _shape = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(22)),
@@ -45,7 +45,7 @@ class JourneyHero extends StatelessWidget {
       borderRadius: const BorderRadius.all(Radius.circular(24)),
       child: Container(
         constraints: const BoxConstraints(minHeight: 214),
-        color: const Color(0xff112e2a),
+        color: const Color(0xff1e1747),
         child: Stack(
           alignment: Alignment.centerRight,
           children: [
@@ -63,9 +63,9 @@ class JourneyHero extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Color(0x00112e2a),
-                      Color(0x99112e2a),
-                      Color(0xff102d29),
+                      Color(0x001e1747),
+                      Color(0x991e1747),
+                      Color(0xff1e1747),
                     ],
                     stops: [0.20, 0.55, 0.89],
                   ),
@@ -111,7 +111,7 @@ class JourneyHero extends StatelessWidget {
                           'Read and reflect across $journeyUnitCount study units.',
                         ),
                         style: typography.bodyMedium?.copyWith(
-                          color: const Color(0xffdbe8df),
+                          color: const Color(0xffe4def8),
                           height: 1.5,
                         ),
                       ),
@@ -120,7 +120,7 @@ class JourneyHero extends StatelessWidget {
                         FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: glow,
-                            foregroundColor: const Color(0xff24291d),
+                            foregroundColor: const Color(0xff1f1650),
                           ),
                           onPressed: onStart,
                           child: Text(

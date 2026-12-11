@@ -9,6 +9,7 @@ import '../core/platform/web_app.dart';
 import '../core/storage/key_value_store.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/widgets/madar_media.dart';
 import '../features/reminders/application/reminder_settings_controller.dart';
 import '../features/reminders/data/reminder_scheduler.dart';
 import '../features/reminders/domain/reminder_settings.dart';
@@ -370,11 +371,13 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         ],
       ),
       children: [
-        const SizedBox(height: AppSpacing.xl),
-        _heading(
-          context,
-          Icons.my_location_outlined,
+        const SizedBox(height: AppSpacing.lg),
+        const LocationHero(),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
           l10n.startupLocationTitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(

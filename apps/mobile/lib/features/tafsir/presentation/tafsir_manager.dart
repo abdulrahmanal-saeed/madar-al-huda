@@ -7,10 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
-import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../downloads/data/download_usage.dart';
 import '../application/tafsir_providers.dart';
 import '../domain/tafsir_models.dart';
 import 'tafsir_view.dart';
@@ -22,7 +20,6 @@ class TafsirManagerScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
-    final number = decimalFormat(language).format;
     final manifest = ref.watch(tafsirManifestProvider).asData?.value;
     final installed =
         ref.watch(tafsirInstalledProvider).asData?.value ??
@@ -83,7 +80,6 @@ class TafsirManagerScreen extends ConsumerWidget {
               installed: installedById[book.id],
               status: downloads[book.id],
               language: language,
-              number: number,
             ),
           for (final entry in orphaned)
             Card(
@@ -141,14 +137,12 @@ class _BookCard extends ConsumerWidget {
     required this.installed,
     required this.status,
     required this.language,
-    required this.number,
   });
 
   final TafsirBook book;
   final InstalledTafsir? installed;
   final TafsirDownloadStatus? status;
   final String language;
-  final String Function(num) number;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -197,14 +191,6 @@ class _BookCard extends ConsumerWidget {
                 ),
                 Text('v${book.version}', style: theme.textTheme.labelMedium),
               ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              l10n.tafsirSize(
-                formatBytes(book.bytes, language, number),
-                formatBytes(book.uncompressedBytes, language, number),
-              ),
-              style: theme.textTheme.bodySmall,
             ),
             if (have != null) ...[
               const SizedBox(height: AppSpacing.xs),

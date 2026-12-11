@@ -18,7 +18,7 @@ enum MadarTone { warm, calm }
 
 extension MadarToneColors on MadarTone {
   Color accent(ColorScheme scheme) =>
-      this == MadarTone.warm ? scheme.primary : scheme.secondary;
+      this == MadarTone.warm ? scheme.secondary : scheme.primary;
 
   /// The soft background behind the accent: warm sits on the secondary
   /// container and calm on the primary one, which gives the peach and
@@ -323,6 +323,8 @@ class MadarToolTile extends StatelessWidget {
     required this.onTap,
     super.key,
     this.tone = MadarTone.calm,
+    this.image,
+    this.artwork = false,
   });
 
   final IconData icon;
@@ -330,9 +332,29 @@ class MadarToolTile extends StatelessWidget {
   final VoidCallback onTap;
   final MadarTone tone;
 
+  /// A bundled picture shown in place of the icon badge.
+  final String? image;
+
+  /// Draws the icon on a raised gradient tile, matching the pictures.
+  final bool artwork;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final Widget art;
+    if (image != null) {
+      art = Image.asset(
+        image!,
+        width: 60,
+        height: 60,
+        excludeFromSemantics: true,
+        gaplessPlayback: true,
+      );
+    } else if (artwork) {
+      art = MadarArtTile(icon: icon, tone: tone);
+    } else {
+      art = MadarBadge(icon: icon, tone: tone, size: 54);
+    }
     return Semantics(
       button: true,
       child: InkWell(
@@ -342,7 +364,7 @@ class MadarToolTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           child: Column(
             children: [
-              MadarBadge(icon: icon, tone: tone, size: 54),
+              art,
               const SizedBox(height: AppSpacing.xs),
               Flexible(
                 child: Text(
@@ -357,6 +379,53 @@ class MadarToolTile extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A raised, rounded tile with a soft gradient and a white icon, drawn in
+/// the style of the quick access pictures.
+class MadarArtTile extends StatelessWidget {
+  const MadarArtTile({
+    required this.icon,
+    super.key,
+    this.tone = MadarTone.calm,
+    this.size = 54,
+  });
+
+  final IconData icon;
+  final MadarTone tone;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final warm = tone == MadarTone.warm;
+    final colors = warm
+        ? const [Color(0xFFFF9A78), Color(0xFFE0542F)]
+        : const [Color(0xFFA996FF), Color(0xFF5B3FD0)];
+    return Padding(
+      padding: EdgeInsets.all(size * .06),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .3),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: colors,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: colors.last.withValues(alpha: .35),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: SizedBox.square(
+          dimension: size * .88,
+          child: Icon(icon, color: Colors.white, size: size * .42),
         ),
       ),
     );

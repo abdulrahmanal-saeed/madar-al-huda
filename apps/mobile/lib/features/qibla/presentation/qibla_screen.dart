@@ -11,6 +11,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -65,6 +66,16 @@ class QiblaScreen extends ConsumerStatefulWidget {
 
 class _QiblaScreenState extends ConsumerState<QiblaScreen> {
   bool _aligned = false;
+
+  /// The dial's angle without wrapping at 360, so it always turns the short
+  /// way round.
+  double? _dial;
+
+  double _dialAngle(double target) {
+    final last = _dial;
+    if (last == null) return _dial = target;
+    return _dial = last + ((target - last) % 360 + 540) % 360 - 180;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +164,15 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                   const WorshipLocationPicker(compact: true),
                   const SizedBox(height: AppSpacing.lg),
                   if (bearing != null && point != null) ...[
+                    const RiseIn(
+                      child: MadarPhoto(
+                        MadarImages.kaaba,
+                        aspectRatio: 21 / 9,
+                        radius: 24,
+                        alignment: Alignment(0, .2),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
                     Center(
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 250),
@@ -214,17 +234,14 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                           constraints: const BoxConstraints(maxWidth: 282),
                           child: AspectRatio(
                             aspectRatio: 1,
-                            child: CustomPaint(
-                              key: const Key('qibla-dial'),
-                              painter: _CompassDial(
-                                // The dial turns with the phone: north sits
-                                // where north is, the Kaaba where the Qibla is.
-                                north: -(trueHeading ?? 0),
-                                qibla: bearing,
-                                aligned: aligned,
-                                colors: scheme,
-                                northLabel: language == 'ar' ? 'ش' : 'N',
-                              ),
+                            child: _AnimatedDial(
+                              // The dial turns with the phone: north sits
+                              // where north is, the Kaaba where the Qibla is.
+                              north: _dialAngle(-(trueHeading ?? 0)),
+                              qibla: bearing,
+                              aligned: aligned,
+                              colors: scheme,
+                              northLabel: language == 'ar' ? 'ش' : 'N',
                             ),
                           ),
                         ),
@@ -282,6 +299,93 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The compass: it sweeps in when it first shows, then turns smoothly to
+/// every new reading, with a picture of the Kaaba at the end of its needle
+/// that pulses when the phone faces the Qibla.
+class _AnimatedDial extends StatelessWidget {
+  const _AnimatedDial({
+    required this.north,
+    required this.qibla,
+    required this.aligned,
+    required this.colors,
+    required this.northLabel,
+  });
+
+  final double north;
+  final double qibla;
+  final bool aligned;
+  final ColorScheme colors;
+  final String northLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: still ? north : north - 140, end: north),
+      duration: Duration(milliseconds: still ? 0 : 700),
+      curve: Curves.easeOutCubic,
+      builder: (context, angle, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest.shortestSide;
+          final radius = size / 2 - 6;
+          final badge = radius * .3;
+          final radians = (qibla + angle) * math.pi / 180;
+          final reach = radius * .78;
+          final ring = aligned ? colors.secondary : colors.primary;
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  key: const Key('qibla-dial'),
+                  painter: _CompassDial(
+                    north: angle,
+                    qibla: qibla,
+                    aligned: aligned,
+                    colors: colors,
+                    northLabel: northLabel,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: size / 2 + math.sin(radians) * reach - badge / 2,
+                top: size / 2 - math.cos(radians) * reach - badge / 2,
+                width: badge,
+                height: badge,
+                child: AnimatedScale(
+                  scale: aligned ? 1.25 : 1,
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutBack,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: ring, width: 3),
+                      boxShadow: [
+                        BoxShadow(
+                          color: ring.withValues(alpha: .35),
+                          blurRadius: aligned ? 16 : 8,
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        MadarImages.kaaba,
+                        fit: BoxFit.cover,
+                        alignment: const Alignment(0, .1),
+                        excludeFromSemantics: true,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -385,23 +489,6 @@ class _CompassDial extends CustomPainter {
     canvas.drawLine(center, kaaba, paint);
     paint.style = PaintingStyle.fill;
     canvas.drawCircle(center, radius * .062, paint..color = colors.onSurface);
-    canvas.drawCircle(kaaba, radius * .12, paint..color = accent);
-    canvas
-      ..save()
-      ..translate(kaaba.dx, kaaba.dy)
-      ..rotate(-.2);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset.zero,
-          width: radius * .1,
-          height: radius * .1,
-        ),
-        const Radius.circular(1.5),
-      ),
-      paint..color = colors.onPrimary,
-    );
-    canvas.restore();
   }
 
   @override

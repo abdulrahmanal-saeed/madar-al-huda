@@ -10,6 +10,7 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/text/reading_markdown.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -279,8 +280,10 @@ class _FeaturedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = _ar(context);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final cover = articleUrl(article['coverImage']);
+    // Articles without their own cover get one of the bundled photos.
+    final image = MadarImages.article('${article['id']}');
+    final photo = MadarPhoto(image, radius: 0);
     return SizedBox(
       width: 260,
       child: Card(
@@ -295,20 +298,16 @@ class _FeaturedCard extends StatelessWidget {
                 Image.network(
                   cover.toString(),
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) =>
-                      ColoredBox(color: scheme.primaryContainer),
+                  errorBuilder: (_, _, _) => photo,
                 )
               else
-                ColoredBox(color: scheme.primaryContainer),
-              DecoratedBox(
+                photo,
+              const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black.withValues(alpha: cover == null ? .05 : .7),
-                    ],
+                    colors: [Colors.transparent, Color(0xC7140F2E)],
                   ),
                 ),
               ),
@@ -324,9 +323,7 @@ class _FeaturedCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: cover == null
-                            ? scheme.onPrimaryContainer
-                            : Colors.white,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -426,6 +423,13 @@ class _ArticleTile extends ConsumerWidget {
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
+                    )
+                  else
+                    MadarPhoto(
+                      MadarImages.article(id),
+                      width: 72,
+                      height: 72,
+                      radius: 12,
                     ),
                   IconButton(
                     tooltip: ar ? 'حفظ' : 'Save',
@@ -594,6 +598,13 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
               height: 220,
               width: double.infinity,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            )
+          else
+            MadarPhoto(
+              MadarImages.article('${article['id']}'),
+              height: 220,
+              width: double.infinity,
+              radius: 0,
             ),
           ResponsiveContent(
             child: Column(

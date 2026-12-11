@@ -13,6 +13,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../articles/presentation/articles_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
@@ -313,6 +314,7 @@ class _Frame extends StatelessWidget {
     required this.icon,
     this.action,
     this.radius = 24,
+    this.photo,
   });
 
   final String kicker;
@@ -323,26 +325,46 @@ class _Frame extends StatelessWidget {
   final String? action;
   final double radius;
 
+  /// A photograph behind the text, darkened so white text reads on it.
+  final String? photo;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final photo = this.photo;
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: background,
+        gradient: photo == null ? background : null,
+        color: photo == null ? null : const Color(0xFF1E1747),
         borderRadius: BorderRadius.circular(radius),
       ),
       child: Stack(
         children: [
-          // A large faint icon gives each kind its own silhouette.
-          PositionedDirectional(
-            end: -14,
-            bottom: -18,
-            child: Icon(
-              icon,
-              size: 120,
-              color: foreground.withValues(alpha: .1),
+          if (photo != null) ...[
+            Positioned.fill(child: MadarPhoto(photo, radius: radius)),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(radius),
+                  gradient: const LinearGradient(
+                    begin: AlignmentDirectional.centerEnd,
+                    end: AlignmentDirectional.centerStart,
+                    colors: [Color(0x40140F2E), Color(0xD9140F2E)],
+                  ),
+                ),
+              ),
             ),
-          ),
+          ] else
+            // A large faint icon gives each kind its own silhouette.
+            PositionedDirectional(
+              end: -14,
+              bottom: -18,
+              child: Icon(
+                icon,
+                size: 120,
+                color: foreground.withValues(alpha: .1),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(18),
             child: DefaultTextStyle.merge(
@@ -412,7 +434,8 @@ class _NameCard extends StatelessWidget {
     return _Frame(
       kicker: ar ? 'من أسماء الله الحسنى' : 'A Beautiful Name of Allah',
       icon: Icons.auto_awesome_outlined,
-      foreground: scheme.onPrimary,
+      foreground: Colors.white,
+      photo: MadarImages.namePageBackground,
       background: LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,
@@ -433,14 +456,14 @@ class _NameCard extends StatelessWidget {
               fontFamily: AppTheme.quranFontFamily,
               fontSize: 30,
               height: 1.3,
-              color: scheme.onPrimary,
+              color: Colors.white,
             ),
           ),
           Text(
             ar ? name.meaningAr : name.meaningEn,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: scheme.onPrimary.withValues(alpha: .9)),
+            style: const TextStyle(color: Color(0xE6FFFFFF)),
           ),
         ],
       ),
@@ -462,8 +485,9 @@ class _StoryCard extends StatelessWidget {
     return _Frame(
       kicker: ar ? 'قصص الأنبياء' : 'Stories of the prophets',
       icon: Icons.history_edu_outlined,
-      foreground: scheme.onSecondaryContainer,
+      foreground: Colors.white,
       radius: 32,
+      photo: MadarImages.libraryProphetStories,
       background: LinearGradient(
         colors: [
           scheme.secondaryContainer,
@@ -480,7 +504,7 @@ class _StoryCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
-              color: scheme.onSecondaryContainer,
+              color: Colors.white,
             ),
           ),
           Text(
@@ -573,8 +597,9 @@ class _ArticleCard extends StatelessWidget {
           ? 'مقالة، ${category.isEmpty ? 'المكتبة' : category}'
           : 'Article · ${category.isEmpty ? 'Library' : category}',
       icon: Icons.article_outlined,
-      foreground: scheme.onTertiaryContainer,
+      foreground: Colors.white,
       radius: 12,
+      photo: MadarImages.article('${article['id']}'),
       background: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -592,7 +617,7 @@ class _ArticleCard extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w800,
-          color: scheme.onTertiaryContainer,
+          color: Colors.white,
           height: 1.4,
         ),
       ),
@@ -622,6 +647,7 @@ class _SeriesCard extends StatelessWidget {
       icon: Icons.video_library_outlined,
       foreground: Colors.white,
       radius: 28,
+      photo: MadarImages.libraryLessons,
       background: const LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,
