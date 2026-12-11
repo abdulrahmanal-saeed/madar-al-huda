@@ -258,8 +258,7 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
     final highlighted = playing || episode.number == widget.highlightedEpisode;
     final tint = MadarCategory.library.colors(theme.brightness);
     final media = [
-      for (final format in LessonFormat.values)
-        if (episode.media[format] case final item?) item,
+      for (final format in LessonFormat.values) ?episode.media[format],
     ];
     final saved = {
       for (final item in media)
