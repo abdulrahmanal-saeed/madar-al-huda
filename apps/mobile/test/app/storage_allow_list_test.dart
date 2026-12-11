@@ -4,6 +4,8 @@ import 'package:madar_al_huda/app/first_run.dart';
 import 'package:madar_al_huda/core/content/content_news.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/features/journeys/data/journeys_store.dart';
+import 'package:madar_al_huda/features/journeys/domain/journey_enrollment.dart';
 import 'package:madar_al_huda/features/prayer/application/prayer_preferences.dart';
 import 'package:madar_al_huda/features/prayer/application/prayer_widget_sync.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
@@ -43,6 +45,17 @@ void main() {
         .read(widgetStyleProvider.notifier)
         .select(WidgetStyle.adaptive);
     expect(container.read(widgetStyleProvider), WidgetStyle.adaptive);
+  });
+
+  test('the production store accepts journey progress', () async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    final store = await SharedPreferencesKeyValueStore.create(
+      allowList: storageAllowList,
+    );
+    final journeys = JourneysStore(store);
+    await journeys.write(const JourneyEnrollment(journeyId: 'quran-tafsir'));
+    expect(journeys.read('quran-tafsir'), isNotNull);
   });
 
   test('a store that cannot answer never blocks startup', () async {

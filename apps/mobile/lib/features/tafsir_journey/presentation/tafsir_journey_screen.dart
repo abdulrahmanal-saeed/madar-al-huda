@@ -7,6 +7,7 @@ import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
+import '../../journeys/data/journeys_store.dart';
 import '../../quran/application/reading_preferences.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../quran/presentation/basmala_line.dart';
@@ -16,6 +17,7 @@ import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
 import '../domain/journey_content.dart';
 import '../domain/journey_progress.dart';
+import '../domain/tafsir_journey_policy.dart';
 import 'journey_design.dart';
 import 'journey_download_panel.dart';
 import 'journey_recitation_controls.dart';
@@ -58,8 +60,9 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
   @override
   void initState() {
     super.initState();
-    _progress = JourneyProgress.decode(
-      ref.read(keyValueStoreProvider).getString(journeyProgressKey),
+    _progress = loadTafsirProgress(
+      ref.read(keyValueStoreProvider),
+      ref.read(journeysStoreProvider),
     );
   }
 
@@ -72,8 +75,9 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
   Future<void> _save(JourneyProgress updated) async {
     setState(() => _progress = updated);
     final store = ref.read(keyValueStoreProvider);
+    final journeys = ref.read(journeysStoreProvider);
     final write = _pendingWrite.then(
-      (_) => store.setString(journeyProgressKey, updated.encode()),
+      (_) => saveTafsirProgress(store, journeys, updated),
     );
     _pendingWrite = write.then<void>(
       (_) {},
