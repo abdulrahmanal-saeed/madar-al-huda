@@ -779,8 +779,9 @@ if ($active) {
 <html lang="ar" dir="rtl"<?= $adminTheme !== '' ? ' data-theme="' . e($adminTheme) . '"' : '' ?>>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#161123">
   <meta name="robots" content="noindex, nofollow">
   <title>إدارة المكتبة · مدار الهدى</title>
   <link rel="icon" href="/madar-web/mark.png" type="image/png">
