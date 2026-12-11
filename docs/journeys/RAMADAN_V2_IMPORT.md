@@ -8,7 +8,8 @@ everything this tool produces.
 
 ```
 php hosting/tools/journeys-ramadan-v2.php dry-run <package-dir> \
-  [--live=<checks.json>] [--report=<file>] [--definition=<file>]
+  [--live=<checks.json>] [--report=<file>] [--definition=<file>] \
+  [--package=<file>]
 ```
 
 - Reads the four package files (`ramadan-sessions`, `ramadan-relationships`,
@@ -25,6 +26,11 @@ php hosting/tools/journeys-ramadan-v2.php dry-run <package-dir> \
 - Reconciles the package with a live-checks file, when given one, and
   writes a readiness report of ids, counts and hashes. The report holds no
   session text.
+
+- With `--package`, writes the same journey as a generic journey package
+  (`madar-journey-package`, see [Add a journey](ADD_A_JOURNEY.md)) that the
+  dashboard's Import view can preview. Writing the file stores nothing;
+  importing it into drafts is the owner's step.
 
 It has no import or commit command. Session words are carried as the
 package holds them; nothing here writes or rewrites them.

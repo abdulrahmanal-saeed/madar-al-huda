@@ -357,6 +357,7 @@ $academyPreview = null;
 $articleImportPreview = null;
 $catalogPackagePreview = null;
 $qtjPreview = null;
+$jrnPreview = null;
 $confirming = null;
 $publishedNewsId = null;
 const CONFIRMATIONS = [
@@ -437,9 +438,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (str_starts_with($action, 'jrn_')) {
             if ($section !== 'journeys') throw new InvalidArgumentException('Invalid journeys section');
             $result = jrnAdminAction($db, $user, $action);
-            $_SESSION['notice'] = $result['decision'] === 'approved' ? 'اعتُمدت هذه النسخة. لم يُنشر شيء.' : 'سُجّل طلب التعديل.';
-            header('Location: ' . route($section, $topic) . '&journey=' . rawurlencode(field('journey')), true, 303);
-            exit;
+            if ($action === 'jrn_import_preview') {
+                $jrnPreview = $result;
+            } else {
+                audit($db, (string) $user['username'], $action, 'journeys', (string) ($result['journeyId'] ?? field('journey')));
+                $_SESSION['notice'] = jrnAdminNotice($action, $result);
+                header('Location: ' . route($section, $topic) . '&' . http_build_query(['journey' => $result['journeyId'] ?? field('journey'),
+                    'view' => jrnAdminViewAfter($action)]), true, 303);
+                exit;
+            }
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
@@ -691,7 +698,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $qtjPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -1051,7 +1058,7 @@ if ($active) {
     <?php elseif ($section === 'tafsir_journey'): ?>
       <?php qtjAdminView($db, $qtjPreview); ?>
     <?php elseif ($section === 'journeys'): ?>
-      <?php jrnAdminView($db); ?>
+      <?php jrnAdminView($db, $jrnPreview); ?>
     <?php elseif ($section === 'tafsir'): ?>
       <?php require __DIR__ . '/tafsir-admin-view.php'; ?>
     <?php elseif (in_array($section, ['catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>

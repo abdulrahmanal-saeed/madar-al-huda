@@ -420,3 +420,26 @@ function rv2Readiness(array $package, ?array $live): array
             && $blockers['missing'] === [],
         'readyToPublish' => false, 'imported' => false, 'published' => false];
 }
+
+/**
+ * The Ramadan V2 package as a generic journey package, for the shared
+ * import preview. It carries the package's own words and ids unchanged and
+ * says publishAllowed false. Building it saves nothing.
+ */
+function rv2JourneyPackage(array $package): array
+{
+    $sessions = [];
+    foreach ($package['sessions'] as $id => $session) {
+        $body = rv2SessionDraftBody($session);
+        $item = ['id' => $id];
+        if ($body['title'] !== null) $item['title'] = $body['title'];
+        $item['documents'] = array_values(array_map(static fn (array $doc): array => ['kind' => $doc['kind'],
+            'language' => $doc['language'], 'plainText' => $doc['plainText']],
+            array_filter($body['documents'], static fn (array $doc): bool => trim($doc['plainText']) !== '')));
+        $item['source'] = $body['source'];
+        $sessions[] = $item;
+    }
+    return ['schemaVersion' => 1, 'kind' => 'madar-journey-package', 'packageId' => RV2_PACKAGE_ID,
+        'journeyId' => RV2_JOURNEY_ID, 'publishAllowed' => false, 'definition' => rv2BuildDefinition($package),
+        'sessions' => $sessions];
+}

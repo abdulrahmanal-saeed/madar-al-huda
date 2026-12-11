@@ -535,3 +535,14 @@ Visual check: screens were rendered through a temporary golden test with the rea
 - Classification: no new public route or sitemap entry; the dashboard pages are private (owner/staff); the exam endpoints are the existing public `academy-exam`/`academy-grade` with the same no-key rule.
 - Evidence: all hosting PHP tests pass (new `academy_exam_runtime_test.php`, `academy_editor_test.php`); `flutter analyze --fatal-infos` clean; full `flutter test` 810 passing.
 - Not done: generic extraction fixes and the full Drive import as drafts (`docs/academy/EXECUTION_LOG.md` resume point); no browser check of the new dashboard pages.
+
+### 2026-12-11 — Journeys: package imports, owner configuration, release records, staging (branch `claude/journey-imports-admin`)
+
+- Spec gap work against main 2435044 (Universal Spiritual Journey Engine). Server only; no app change.
+- Generic journey package (`madar-journey-package`, `hosting/admin/journeys-imports.php`): read and validate, preview (created/updated/unchanged/conflict, blocked reasons), confirmed commit as drafts in one transaction, replay-safe, import history, rollback (refused while newer drafts exist). Nothing is imported as published.
+- Owner dashboard (switch `MADAR_JOURNEYS_ADMIN`, off): Manage view (availability on/off, home visibility and priority, offline, cover; details; session order; definition revisions and revert; release and withdraw records; event history) and Import view (upload, preview, confirm, history, rollback). Release needs every session approved and the owner's confirmation; a release record deploys nothing.
+- MCP: 22 journey tools (was 13). New: validate package, preview/save package draft (token + `ownerConfirmed`), package history, missing references, search references, media availability, calendar edition preview, availability. No tool approves, releases, publishes or rolls back.
+- Calendar edition preview with the app's tabular Hijri dates (PHP output matches the Dart code for 1440–1460) and owner corrections. Ramadan 1448 tabular: starts 2027-02-08, Eid 2027-03-10, the 60-day before phase from 2026-12-10.
+- `hosting/tools/journeys-stage.php` writes catalog and released session files from a private copy of the database; `journeys-ramadan-v2.php --package` writes the Ramadan V2 package in the generic format.
+- Evidence: all `hosting/tests/journeys*_test.php` pass (new `journeys_import_test.php` runs a synthetic third journey end to end); `php -l` clean. Ramadan package preview in an empty in-memory database: 97 sessions, no invalid rows, nothing blocked.
+- Not done: the app does not read the staged catalog yet; session screen for calendar journeys; card countdown/phase; 9 of 17 block renderers; no browser check of the new dashboard views; nothing imported or released on the live host.

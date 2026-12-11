@@ -1,15 +1,17 @@
 # Journeys on the server
 
 This covers the hosted admin side of the [Journey Engine](ENGINE.md):
-where journey drafts are kept, how the owner reviews them, what MCP may
-do, and how media is described. Nothing here publishes. Approval records
-a decision on one exact draft revision and stops there; publishing stays a
-separate, later step that this code does not offer.
+where journey drafts are kept, how packages are imported, how the owner
+reviews, configures and releases journeys, what MCP may do, and how media
+is described. Nothing here deploys or publishes by itself. Approval records
+a decision on one exact draft revision; a release records the owner's
+choice of exactly which approved revisions go out; the public files are
+built from that release by a separate command the owner runs.
 
-The app is unchanged by this work. It still reads published Tafsir units
-from the static `/tafsir-journey-data/units/<id>.json` files that
-`tool/tafsir_journey/stage_release.py` stages, and there is still no public
-PHP endpoint for journeys.
+There is still no public PHP endpoint for journeys. The Tafsir Journey keeps
+its own static `/tafsir-journey-data/units/<id>.json` files, staged by
+`tool/tafsir_journey/stage_release.py`. Other journeys are staged by
+`hosting/tools/journeys-stage.php` (see [Staging](#staging)).
 
 ## Storage
 
@@ -22,6 +24,10 @@ only adds tables; it never alters or fills an existing one.
 | `journey_session_heads` / `journey_session_revisions` | Session drafts for those journeys |
 | `journey_reviews` | Append-only owner decisions: approved or changes requested, on one revision and its body hash |
 | `journey_media` | Media manifest drafts: one row per media item |
+| `journey_imports` | One row per package import: its digest, counts and rollback state |
+| `journey_settings` | How a journey is offered once released: on or off, Home, order, offline, cover |
+| `journey_releases` | Append-only owner releases and withdrawals, each with an exact snapshot |
+| `journey_events` | Append-only history of imports, rollbacks, settings, edits and releases (ids and counts only) |
 | `journey_schema` | The schema version that was applied |
 
 The Tafsir Journey is read through an adapter. Its definition (four plans,
@@ -46,10 +52,68 @@ in one transaction. It refuses while those tables hold drafts or decisions,
 unless `--export` writes them to a new file first (readable by the owner
 only). Tafsir Journey tables and every other table are left as they were.
 
-## Review queue
+## Packages
+
+A journey package is one JSON file with the definition and the session
+drafts. [Adding a journey](ADD_A_JOURNEY.md) shows the format.
+
+- **Preview** reads the file as untrusted data, checks every field, and
+  shows what would be created, updated, left unchanged or held by a
+  conflict, drafts that are no longer in the definition (they are kept,
+  never deleted), and how every reference resolves. It saves nothing.
+- **Commit** needs the preview's token and the owner's confirmation. It
+  writes the definition and the drafts in one transaction. The token is
+  bound to the drafts as they stood at preview, so a draft saved in between
+  makes it invalid. Running the same commit again returns the first
+  result; importing the same file again finds nothing to save.
+- **Conflicts.** A package can name the revision it was prepared from
+  (`baseDefinitionRevision`, and `baseRevision` per session). When that is
+  not the current revision, the item is held as a conflict and nothing can
+  be saved until a new package is prepared.
+- **Rollback** restores the definition and every draft the import wrote to
+  their previous revisions. It is refused as a whole when a newer draft was
+  saved on top. The import's revisions stay in history, and a rolled-back
+  file cannot be imported again as is.
+- A package must say `publishAllowed: false`, and its definition must be
+  `draft` or `in-review`. Importing never approves, releases or publishes.
+
+The Ramadan V2 dry run can write its content as a package
+(`--package=<file>`). See [Ramadan V2](RAMADAN_V2_IMPORT.md).
+
+## Dashboard
 
 The dashboard section "مراجعة الرحلات" is owner only, and appears only when
-`MADAR_JOURNEYS_ADMIN=1` is set on the server.
+`MADAR_JOURNEYS_ADMIN=1` is set on the server. It has three views.
+
+### Manage and release
+
+- **Release.** Offered only when the readiness report has nothing open:
+  every session approved, every reference resolving, every media row
+  approved with rights cleared. The owner ticks a confirmation, and an
+  exact snapshot of the approved revisions is recorded. A release can be
+  withdrawn.
+- **Availability.** On or off, shown in «الرحلات الإيمانية» on Home, its
+  order there, whether it can be downloaded, and a cover under
+  `/journey-media/<id>/`. These take effect only for a released journey.
+- **Details.** The journey's own titles, description, category and icon.
+  Session text is never edited here.
+- **Order.** Move a session up or down in its phase. Prerequisites are
+  checked again. For calendar journeys the date decides, so the order is
+  for display.
+- **Definition history.** Every revision, and a way to bring an earlier one
+  back as a new revision.
+- **History.** Imports, rollbacks, setting changes, edits and releases.
+
+Every change here makes a new definition revision on top of the one that
+was opened; if someone saved in between, it is refused.
+
+### Import
+
+Upload a package, read the preview, then upload the same file again with
+the confirmation ticked. The import history lists every import with a
+rollback button.
+
+### Review
 
 - Pick a journey, then filter sessions by state: no draft, waiting for
   review, changes requested, changed after approval, approved. Twenty a
@@ -67,7 +131,7 @@ The dashboard section "مراجعة الرحلات" is owner only, and appears o
 
 ## MCP
 
-The 13 tools are named `journeys_*` and are offered only to the MCP keys
+The 22 tools are named `journeys_*` and are offered only to the MCP keys
 listed in `MADAR_JOURNEYS_MCP_KEY_IDS` (comma-separated key ids). Any other
 key gets `PERMISSION_DENIED`.
 
@@ -86,8 +150,18 @@ key gets `PERMISSION_DENIED`.
 | `journeys_get_media_manifest` | The media manifest, always `unpublished` |
 | `journeys_preview_media_draft` | Previews media rows and returns a confirmation token |
 | `journeys_save_media_draft` | Saves the previewed media rows as drafts; needs the token and the owner's confirmation |
+| `journeys_validate_package` | Checks a journey package; saves nothing |
+| `journeys_preview_package_draft` | Previews importing a package as drafts and returns a confirmation token |
+| `journeys_save_package_draft` | Saves the previewed package as drafts in one transaction; needs the token and the owner's confirmation |
+| `journeys_package_history` | Past imports with counts and rollback state |
+| `journeys_missing_references` | References that do not resolve to a published record |
+| `journeys_search_references` | Searches the catalog for records to reference |
+| `journeys_media_availability` | Media by review and rights state |
+| `journeys_preview_calendar_edition` | The civil date of every session of a calendar journey in a Hijri year, with optional corrections |
+| `journeys_availability` | Settings, the release in force and readiness; read only |
 
-There is no tool to approve, publish, withdraw, import or delete. A saved
+There is no tool to approve, release, publish, withdraw, roll back, change
+availability or delete. Those are the owner's steps in the dashboard. A saved
 definition must stay in `draft` or `in-review`. Definitions hold references
 only, never religious text.
 
@@ -103,8 +177,30 @@ are cleared and every row is approved. Every item in the
 manifest reads `publicationStatus: unpublished`, with editorial `approved`
 only once the owner approved that exact row.
 
+## Calendar editions
+
+`jrnCalendarEdition` (and the MCP tool) gives the civil date each session
+falls on in a Hijri year, from the same tabular calendar the app uses
+(checked against the app's code for 1440 to 1460 AH), with the app's
+corrections: shift the month start by one day, or confirm 29 or 30 days.
+It marks sessions that apply only in a 30-day month, sessions whose date
+waits on the month length, and sessions on the day of Eid. Real dates
+follow the moon sighting, and each learner can confirm them in the app.
+
+## Staging
+
+```sh
+php hosting/tools/journeys-stage.php <private-sqlite-file> <new-output-folder>
+```
+
+It writes `catalog.json`, and per journey `definition.json` and
+`sessions/<id>.json`, for journeys that are released and switched on. Each
+session file is the exact released revision, and only while its approval
+still stands; anything else is held back and listed. Source ids stay
+private. It uploads nothing: serving the folder under `/journey-data/` is a
+deploy step the owner runs. It has not been run against the live database.
+
 ## Not in this change
 
-Publishing, staging journey files for the app, importing the Ramadan V2
-package (it has a [dry run](RAMADAN_V2_IMPORT.md) only), the Home section and journey screens, reminders and offline packages for
-other journeys. No migration has been run on the live database.
+Running any migration, import, release or staging on the live database;
+deploying `/journey-data/`; importing the Ramadan V2 package into drafts.
