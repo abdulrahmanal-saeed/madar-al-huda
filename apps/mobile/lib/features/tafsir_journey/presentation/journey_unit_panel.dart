@@ -31,6 +31,7 @@ class JourneyUnitPanel extends ConsumerWidget {
 
   final JourneyQuery query;
   final String ayah;
+
   /// The unit counts as studied: it completes by itself once the learner
   /// reaches its last verse or answers every knowledge check.
   final bool completed;

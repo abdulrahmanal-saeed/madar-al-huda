@@ -127,13 +127,14 @@ void main() {
     });
   });
 
-  for (final (locale, title, section, state, open) in const [
+  for (final (locale, title, section, state, open, resume) in const [
     (
       Locale('en'),
       'Test journey',
       'Faith journeys',
       'In progress · 2 of 3',
       'Continue the journey',
+      'Continue your journey',
     ),
     (
       Locale('ar'),
@@ -142,6 +143,7 @@ void main() {
       // An Arabic comma, not a middle dot: "· ٢" reads as "٠٢".
       'جارية، ٢ من ٣',
       'تابع الرحلة',
+      'واصل رحلتك',
     ),
   ]) {
     testWidgets(
@@ -168,6 +170,14 @@ void main() {
         );
         expect(
           find.descendant(of: home, matching: find.text(state)),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('journey-home-test-journey')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: home, matching: find.text(resume)),
           findsOneWidget,
         );
         if (locale.languageCode == 'ar') {
@@ -211,6 +221,63 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
     });
   }
+
+  group('Home order', () {
+    JourneySummary summary(
+      String id,
+      JourneyCategory category,
+      JourneyEnrollmentState state,
+    ) => JourneySummary(
+      entry: JourneyEntry(
+        definition: JourneyDefinition(
+          id: id,
+          version: 1,
+          title: JourneyText(ar: id, en: id),
+          category: category,
+          plans: testJourney.plans,
+          phases: testJourney.phases,
+        ),
+        route: AppRoutes.settings,
+      ),
+      state: state,
+      completed: 0,
+      total: 3,
+    );
+
+    final journeys = [
+      summary(
+        'done',
+        JourneyCategory.learning,
+        JourneyEnrollmentState.completed,
+      ),
+      summary(
+        'new',
+        JourneyCategory.worship,
+        JourneyEnrollmentState.notStarted,
+      ),
+      summary(
+        'season',
+        JourneyCategory.season,
+        JourneyEnrollmentState.notStarted,
+      ),
+      summary('quran', JourneyCategory.quran, JourneyEnrollmentState.active),
+    ];
+    List<String> ids(DateTime today) => [
+      for (final item in orderJourneysForHome(journeys, today))
+        item.definition.id,
+    ];
+
+    test('the journey in progress comes first, finished ones last', () {
+      // 1 Rajab 1448 by the civil calendar: Ramadan is not near yet.
+      expect(ids(DateTime(2026, 12, 11)), ['quran', 'new', 'season', 'done']);
+    });
+
+    test('the seasonal journey leads in Shaban and Ramadan', () {
+      // 11 Shaban and 13 Ramadan 1448 by the civil calendar.
+      expect(ids(DateTime(2027, 1, 20)), ['season', 'quran', 'new', 'done']);
+      expect(ids(DateTime(2027, 2, 20)), ['season', 'quran', 'new', 'done']);
+    });
+  });
 
   testWidgets('Home hides the section when no journey is available', (
     tester,

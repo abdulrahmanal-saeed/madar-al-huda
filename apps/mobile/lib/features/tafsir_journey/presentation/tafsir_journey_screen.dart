@@ -571,42 +571,36 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
               style: theme.textTheme.bodySmall,
             ),
           ],
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (resume != null)
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: accent,
-                    foregroundColor: foreground,
-                  ),
-                  onPressed: () => _open(edition, resume),
-                  child: Text(
-                    resume == last
-                        ? _label(context, 'تابع آخر وحدة', 'Continue last unit')
-                        : _label(context, 'واصل الرحلة', 'Continue journey'),
-                  ),
-                ),
-              OutlinedButton(
-                onPressed: _choosePlan,
-                child: Text(_label(context, 'تغيير الخطة', 'Change plan')),
+          // One main action; changing or pausing the plan is in the menu
+          // at the top.
+          if (resume != null) ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: foreground,
+                minimumSize: const Size.fromHeight(52),
               ),
-              if (!_progress.isComplete)
-                TextButton(
-                  onPressed: () => _save(
-                    paused ? _progress.resume(today) : _progress.pause(today),
-                  ),
-                  child: Text(
-                    paused
-                        ? _label(context, 'استئناف الخطة', 'Resume plan')
-                        : _label(context, 'إيقاف الخطة مؤقتًا', 'Pause plan'),
-                  ),
-                ),
-            ],
-          ),
+              onPressed: () => _open(edition, resume),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(
+                resume == last
+                    ? _label(context, 'تابع آخر وحدة', 'Continue last unit')
+                    : _label(
+                        context,
+                        'ابدأ جلسة اليوم',
+                        'Start today’s session',
+                      ),
+              ),
+            ),
+          ],
+          if (paused) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => _save(_progress.resume(today)),
+              child: Text(_label(context, 'استئناف الخطة', 'Resume plan')),
+            ),
+          ],
           if (_progress.plan == JourneyPlan.flexible &&
               !_progress.isComplete) ...[
             const SizedBox(height: 12),
@@ -779,6 +773,39 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
               onPressed: () => _downloads(downloadEdition),
               icon: const Icon(Icons.download_outlined),
             ),
+          if (_progress.started != null)
+            PopupMenuButton<_PlanAction>(
+              tooltip: _label(context, 'خيارات الخطة', 'Plan options'),
+              onSelected: (action) => switch (action) {
+                _PlanAction.change => _choosePlan(),
+                _PlanAction.pause => _save(_progress.pause(DateTime.now())),
+                _PlanAction.resume => _save(_progress.resume(DateTime.now())),
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _PlanAction.change,
+                  child: Text(_label(context, 'تغيير الخطة', 'Change plan')),
+                ),
+                if (!_progress.isComplete)
+                  _progress.paused == null
+                      ? PopupMenuItem(
+                          value: _PlanAction.pause,
+                          child: Text(
+                            _label(
+                              context,
+                              'إيقاف الخطة مؤقتًا',
+                              'Pause plan',
+                            ),
+                          ),
+                        )
+                      : PopupMenuItem(
+                          value: _PlanAction.resume,
+                          child: Text(
+                            _label(context, 'استئناف الخطة', 'Resume plan'),
+                          ),
+                        ),
+              ],
+            ),
         ],
       ),
       body: source.when(
@@ -856,6 +883,8 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     );
   }
 }
+
+enum _PlanAction { change, pause, resume }
 
 class _JourneyReading extends ConsumerStatefulWidget {
   const _JourneyReading({

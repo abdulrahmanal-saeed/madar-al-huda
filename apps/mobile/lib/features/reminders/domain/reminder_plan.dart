@@ -737,14 +737,18 @@ List<PlannedReminder> planReminders({
         }
       }
     }
+    // Half an hour after Isha by default, or the learner's fixed time.
+    final journeyAt = settings.journeyAfterIsha && schedule != null
+        ? at(PrayerSlot.isha).add(const Duration(minutes: 30))
+        : clock(settings.journeyMinutes);
     if (journey != null &&
         settings.journeys &&
         day < journey.dueByDay.length &&
         journey.dueByDay[day] > 0 &&
-        !_quiet(settings.journeyMinutes, settings)) {
+        !_quiet(journeyAt.hour * 60 + journeyAt.minute, settings)) {
       add(
         70,
-        clock(settings.journeyMinutes),
+        journeyAt,
         ReminderKind.journey,
         journey.title,
         journey.body,

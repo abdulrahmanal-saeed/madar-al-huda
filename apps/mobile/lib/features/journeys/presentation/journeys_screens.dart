@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -65,6 +66,70 @@ String journeyProgressLabel(BuildContext context, JourneySummary summary) {
   );
 }
 
+/// One tint per kind of journey, the same on every screen: green for the
+/// Quran, indigo for the seasons such as Ramadan.
+Color journeyTint(BuildContext context, JourneyCategory category) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (category) {
+    JourneyCategory.quran =>
+      dark ? const Color(0xffa8d8c5) : const Color(0xff125649),
+    JourneyCategory.season =>
+      dark ? const Color(0xffbcc4ff) : const Color(0xff3c4aa0),
+    _ => Theme.of(context).colorScheme.primary,
+  };
+}
+
+String _kindLabel(
+  BuildContext context,
+  JourneyCategory category,
+) => switch (category) {
+  JourneyCategory.quran => journeyCopy(
+    context,
+    'رحلة مع القرآن',
+    'A journey with the Quran',
+  ),
+  JourneyCategory.season => journeyCopy(
+    context,
+    'رحلة موسمية',
+    'A seasonal journey',
+  ),
+  JourneyCategory.worship => journeyCopy(context, 'عبادة', 'Worship'),
+  JourneyCategory.learning => journeyCopy(context, 'تعلّم', 'Learning'),
+  JourneyCategory.character => journeyCopy(context, 'أخلاق', 'Character'),
+};
+
+/// Home's order. A seasonal journey comes first while its season is near
+/// (Sha'ban and Ramadan by the civil Hijri calendar); then journeys in
+/// progress, then those not started; finished ones come last. Ties keep the
+/// catalog's order.
+List<JourneySummary> orderJourneysForHome(
+  List<JourneySummary> summaries,
+  DateTime today,
+) {
+  final month = civilHijri(today)?.month;
+  final seasonNear = month == 8 || month == 9;
+  int rank(JourneySummary summary) {
+    if (seasonNear &&
+        summary.definition.category == JourneyCategory.season &&
+        summary.state != JourneyEnrollmentState.completed) {
+      return 0;
+    }
+    return switch (summary.state) {
+      JourneyEnrollmentState.active => 1,
+      JourneyEnrollmentState.paused => 2,
+      JourneyEnrollmentState.notStarted => 3,
+      _ => 4,
+    };
+  }
+
+  final indexed = summaries.indexed.toList()
+    ..sort((a, b) {
+      final byRank = rank(a.$2).compareTo(rank(b.$2));
+      return byRank != 0 ? byRank : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, summary) in indexed) summary];
+}
+
 /// The Home section under the remembrance card. It hides itself when the
 /// section is switched off or no journey is available in this build.
 class JourneysHomeSection extends ConsumerWidget {
@@ -76,9 +141,10 @@ class JourneysHomeSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!journeysHomeEnabled) return const SizedBox.shrink();
-    final summaries = readJourneySummaries(ref)
+    final visible = readJourneySummaries(ref)
         .where((s) => s.state != JourneyEnrollmentState.archived)
         .toList();
+    final summaries = orderJourneysForHome(visible, DateTime.now());
     if (summaries.isEmpty) return const SizedBox.shrink();
     return Column(
       key: const ValueKey('home-journeys'),
@@ -93,10 +159,122 @@ class JourneysHomeSection extends ConsumerWidget {
           ),
         ),
         for (final summary in summaries.take(limit)) ...[
-          JourneyTile(summary: summary),
+          JourneyHomeCard(summary: summary),
           const SizedBox(height: AppSpacing.sm),
         ],
       ],
+    );
+  }
+}
+
+/// A journey on Home, in its own tint. A journey in progress opens straight
+/// on its sessions; one not started opens its page first.
+class JourneyHomeCard extends StatelessWidget {
+  const JourneyHomeCard({required this.summary, super.key});
+
+  final JourneySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final definition = summary.definition;
+    final language = _language(context);
+    final tint = journeyTint(context, definition.category);
+    final started = summary.state != JourneyEnrollmentState.notStarted;
+    final action = switch (summary.state) {
+      JourneyEnrollmentState.notStarted => journeyCopy(
+        context,
+        'ابدأ الرحلة',
+        'Start the journey',
+      ),
+      JourneyEnrollmentState.completed => journeyCopy(
+        context,
+        'افتح الرحلة',
+        'Open the journey',
+      ),
+      _ => journeyCopy(context, 'واصل رحلتك', 'Continue your journey'),
+    };
+    return Material(
+      key: ValueKey('journey-home-${definition.id}'),
+      color: Color.alphaBlend(
+        tint.withValues(alpha: .08),
+        theme.colorScheme.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: tint.withValues(alpha: .22)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(
+          started ? summary.entry.route : AppRoutes.journey(definition.id),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tint.withValues(alpha: .14),
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(journeyIcon(definition), color: tint),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _kindLabel(context, definition.category),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: tint,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      definition.title.of(language),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      started
+                          ? joinLabels(language, [
+                              journeyStateLabel(context, summary.state),
+                              journeyProgressLabel(context, summary),
+                            ])
+                          : journeyStateLabel(context, summary.state),
+                      style: theme.textTheme.labelMedium,
+                    ),
+                    if (started) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      MadarBar(
+                        value: summary.fraction,
+                        color: tint,
+                        background: tint.withValues(alpha: .14),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      action,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: tint,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: tint),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -113,13 +291,18 @@ class JourneyTile extends StatelessWidget {
     final scheme = theme.colorScheme;
     final definition = summary.definition;
     final language = _language(context);
+    final tint = journeyTint(context, definition.category);
     final started = summary.state != JourneyEnrollmentState.notStarted;
     return MadarCard(
       key: ValueKey('journey-tile-${definition.id}'),
       onTap: () => context.push(AppRoutes.journey(definition.id)),
       child: Row(
         children: [
-          MadarBadge(icon: journeyIcon(definition)),
+          MadarBadge(
+            icon: journeyIcon(definition),
+            foreground: tint,
+            background: tint.withValues(alpha: .12),
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(

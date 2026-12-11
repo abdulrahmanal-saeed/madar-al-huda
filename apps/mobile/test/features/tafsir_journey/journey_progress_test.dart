@@ -124,10 +124,7 @@ void main() {
   );
 
   test('reaching the last verse or every answer completes the unit', () {
-    var progress = const JourneyProgress().select(
-      JourneyPlan.flexible,
-      day(1),
-    );
+    var progress = const JourneyProgress().select(JourneyPlan.flexible, day(1));
     // Listening and the explanation alone leave the unit open.
     progress = progress
         .markStep(1, JourneyStep.listened)
