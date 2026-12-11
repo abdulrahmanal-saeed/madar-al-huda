@@ -584,9 +584,9 @@ class _DuaOfDay extends ConsumerWidget {
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: shareText));
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.hadithCopied)),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(l10n.hadithCopied)));
                   }
                 },
                 icon: const Icon(Icons.copy_outlined, size: 20),

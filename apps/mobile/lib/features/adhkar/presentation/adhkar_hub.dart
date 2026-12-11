@@ -7,7 +7,6 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -58,10 +57,7 @@ class AdhkarHub extends ConsumerWidget {
             number(progress.completedInGroup(day, group)),
             number(progress.groupGoal(group)),
           ),
-          ratio: progress.groupGoal(group) == 0
-              ? 0.0
-              : progress.completedInGroup(day, group) /
-                    progress.groupGoal(group),
+          category: group.id == 'bedtime' ? null : MadarCategory.adhkar,
           active: group == current,
           open: () => _openGroup(context, group),
         ),
@@ -72,7 +68,7 @@ class AdhkarHub extends ConsumerWidget {
           number(done.length),
           number(selected.length),
         ),
-        ratio: selected.isEmpty ? 0.0 : done.length / selected.length,
+        category: MadarCategory.adhkar,
         active: false,
         open: () => openAdhkarPage(context, AdhkarRoutine(catalog: catalog)),
       ),
@@ -114,35 +110,40 @@ class AdhkarHub extends ConsumerWidget {
                           title: card.title,
                           icon: card.icon,
                           subtitle: card.progress,
-                          progress: card.ratio,
+                          category: card.category,
                           active: card.active,
                           onTap: card.open,
                         ),
-                      for (final (id, icon, screen) in [
+                      for (final (id, icon, category, screen) in [
                         (
                           'hisn',
                           Icons.shield_outlined,
+                          null,
                           HisnScreen(catalog: catalog) as Widget,
                         ),
                         (
                           'merits',
                           Icons.auto_awesome_outlined,
+                          MadarCategory.adhkar,
                           MeritsScreen(catalog: catalog),
                         ),
                         (
                           'quranDuas',
                           Icons.menu_book_outlined,
+                          MadarCategory.quran,
                           const QuranDuas(),
                         ),
                       ])
                         _HubCard(
                           title: catalog.sections[id]!.inLanguage(language),
                           icon: icon,
+                          category: category,
                           onTap: () => openAdhkarPage(context, screen),
                         ),
                       _HubCard(
                         title: l10n.listeningDuasTitle,
                         icon: Icons.headphones_outlined,
+                        category: MadarCategory.adhkar,
                         onTap: () => context.push(AppRoutes.listeningDuas),
                       ),
                     ],
@@ -163,7 +164,8 @@ class AdhkarHub extends ConsumerWidget {
   }
 }
 
-/// The remembrance of this time of day, with its progress and one button.
+/// The remembrance of this time of day on the board's amber card: what it
+/// is, a white bar of progress and one button.
 class _NowHero extends StatelessWidget {
   const _NowHero({
     required this.kicker,
@@ -179,64 +181,67 @@ class _NowHero extends StatelessWidget {
   final int goal;
   final VoidCallback onOpen;
 
+  /// The design's remembrance amber, deep enough for white text.
+  static const amber = Color(0xFF6B3E05);
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final colors = madarHeroColors(context);
+    const ink = Colors.white;
+    final soft = ink.withValues(alpha: .86);
     final number = decimalFormat(context.adhkarLanguage).format;
     return MadarHero(
       key: const Key('adhkar-now'),
+      color: amber,
       onTap: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
         children: [
-          Text(
-            kicker,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.glow,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
+          Text(kicker, style: theme.textTheme.bodySmall?.copyWith(color: soft)),
           Text(
             title,
-            style: theme.textTheme.headlineMedium
-                ?.merge(AppTheme.headingStyle(FontWeight.w800))
-                .copyWith(color: colors.ink),
+            style: const TextStyle(
+              color: ink,
+              fontSize: 22,
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           Text(
             l10n.adhkarResume,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: colors.ink.withValues(alpha: .8),
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: soft),
           ),
-          const SizedBox(height: AppSpacing.md),
+          MadarBar(
+            value: goal == 0 ? 0 : done / goal,
+            color: ink,
+            background: ink.withValues(alpha: .2),
+          ),
           Row(
             children: [
               Expanded(
-                child: MadarBar(
-                  value: goal == 0 ? 0 : done / goal,
-                  height: 6,
-                  background: colors.ink.withValues(alpha: .18),
+                child: Text(
+                  l10n.adhkarPosition(number(done), number(goal)),
+                  style: theme.textTheme.bodySmall?.copyWith(color: soft),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                l10n.adhkarPosition(number(done), number(goal)),
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colors.ink,
-                  fontWeight: FontWeight.w700,
+              FilledButton(
+                onPressed: onOpen,
+                style: FilledButton.styleFrom(
+                  backgroundColor: ink,
+                  foregroundColor: amber,
+                  minimumSize: const Size(64, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  done == 0 ? l10n.homeNowStart : l10n.homeNowContinue,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          FilledButton.icon(
-            onPressed: onOpen,
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-            icon: const Icon(Icons.arrow_forward),
-            label: Text(done == 0 ? l10n.homeNowStart : l10n.homeNowContinue),
           ),
         ],
       ),
@@ -244,7 +249,7 @@ class _NowHero extends StatelessWidget {
   }
 }
 
-/// Two equal columns that wrap.
+/// Three equal columns that wrap, as in the board's section grid.
 class _Grid extends StatelessWidget {
   const _Grid({required this.children});
 
@@ -253,26 +258,16 @@ class _Grid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, size) {
-      final width = (size.maxWidth - AppSpacing.sm) / 2;
-      final rows = <Widget>[];
-      for (var i = 0; i < children.length; i += 2) {
-        rows.add(
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(width: width, child: children[i]),
-                const SizedBox(width: AppSpacing.sm),
-                if (i + 1 < children.length)
-                  SizedBox(width: width, child: children[i + 1])
-                else
-                  SizedBox(width: width),
-              ],
-            ),
-          ),
-        );
-      }
-      return Column(spacing: AppSpacing.sm, children: rows);
+      const gap = 10.0;
+      final columns = size.maxWidth < 300 ? 2 : 3;
+      final width = (size.maxWidth - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: [
+          for (final child in children) SizedBox(width: width, child: child),
+        ],
+      );
     },
   );
 }
@@ -283,14 +278,16 @@ class _HubCard extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.subtitle,
-    this.progress,
+    this.category,
     this.active = false,
   });
 
   final String title;
   final IconData icon;
   final String? subtitle;
-  final double? progress;
+
+  /// The tile's tint; without one it is the board's neutral grey.
+  final MadarCategory? category;
   final bool active;
   final VoidCallback onTap;
 
@@ -298,42 +295,48 @@ class _HubCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final tone = active ? MadarTone.warm : MadarTone.calm;
+    final tint = category?.colors(theme.brightness);
     return MadarCard(
       onTap: onTap,
-      borderColor: active ? scheme.primary.withValues(alpha: .45) : null,
+      padding: const EdgeInsets.all(12),
+      borderColor: active ? scheme.primary : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
         children: [
-          MadarBadge(icon: icon, tone: tone, size: 42),
-          const SizedBox(height: AppSpacing.sm),
+          MadarBadge(
+            icon: icon,
+            size: 40,
+            background: tint?.background ?? scheme.surfaceContainer,
+            foreground: tint?.foreground ?? scheme.onSurfaceVariant,
+          ),
           Text(
             title,
-            style: theme.textTheme.titleSmall?.merge(
-              AppTheme.headingStyle(FontWeight.w700),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.4,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          if (subtitle != null) ...[
-            const SizedBox(height: AppSpacing.xxs),
+          if (subtitle case final subtitle?)
             Text(
-              subtitle!,
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 11.5,
                 color: scheme.onSurfaceVariant,
               ),
             ),
-          ],
-          const Spacer(),
-          if (progress != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            MadarBar(value: progress!, color: tone.accent(scheme)),
-          ],
         ],
       ),
     );
   }
 }
 
-/// The tasbih and today's count.
+/// The tasbih and today's count, as one plain row.
 class _TasbihCard extends ConsumerWidget {
   const _TasbihCard();
 
@@ -341,47 +344,34 @@ class _TasbihCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final number = decimalFormat(context.adhkarLanguage).format;
     final today = ref.watch(tasbihProvider.select((s) => s.today));
+    final tint = MadarCategory.adhkar.colors(theme.brightness);
     return MadarCard(
       key: const Key('adhkar-tasbih'),
-      color: scheme.secondaryContainer,
-      borderColor: Colors.transparent,
       onTap: () => context.push(AppRoutes.tasbih),
       child: Row(
         children: [
           MadarBadge(
             icon: Icons.touch_app_outlined,
-            size: 48,
-            background: scheme.surface,
-            foreground: scheme.primary,
+            size: 40,
+            background: tint.background,
+            foreground: tint.foreground,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  l10n.tasbihTitle,
-                  style: theme.textTheme.titleMedium
-                      ?.merge(AppTheme.headingStyle(FontWeight.w700))
-                      .copyWith(color: scheme.onSecondaryContainer),
-                ),
+                Text(l10n.tasbihTitle, style: theme.textTheme.titleSmall),
                 Text(
                   l10n.tasbihToday(number(today)),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSecondaryContainer,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
-          ),
-          Icon(
-            Directionality.of(context) == TextDirection.rtl
-                ? Icons.chevron_left
-                : Icons.chevron_right,
-            color: scheme.onSecondaryContainer,
           ),
         ],
       ),

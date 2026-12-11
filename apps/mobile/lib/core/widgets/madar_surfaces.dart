@@ -118,12 +118,17 @@ class MadarHero extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(18),
     this.radius = 24,
+    this.color,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final double radius;
+
+  /// A flat background in place of the palette's night gradient, such as
+  /// the amber of the remembrance card or the blue of Ramadan.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -135,11 +140,14 @@ class MadarHero extends StatelessWidget {
         type: MaterialType.transparency,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [colors.start, colors.end],
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-            ),
+            color: color,
+            gradient: color != null
+                ? null
+                : LinearGradient(
+                    colors: [colors.start, colors.end],
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                  ),
           ),
           child: InkWell(
             onTap: onTap,
