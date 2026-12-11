@@ -114,7 +114,7 @@ class LibraryHubScreen extends ConsumerWidget {
                   maxCrossAxisExtent: 220,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(136),
+                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(144),
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
@@ -341,7 +341,7 @@ class _LibraryTile extends StatelessWidget {
           const Spacer(),
           Text(
             title,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
