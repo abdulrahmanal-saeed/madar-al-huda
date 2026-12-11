@@ -37,6 +37,16 @@ void main() {
     expect(librarySectionsFrom(null).map((e) => e.id), defaultLibraryOrder);
   });
 
+  test('the old lessons book is no longer a library section', () {
+    expect(defaultLibraryOrder, isNot(contains('lessons')));
+    final ids = librarySectionsFrom(
+      feed([
+        {'id': 'lessons', 'kind': 'builtin', 'visible': true},
+      ]),
+    ).map((e) => e.id);
+    expect(ids, isNot(contains('lessons')));
+  });
+
   test('follows the dashboard order, hides and adds sections', () {
     final entries = librarySectionsFrom(
       feed([

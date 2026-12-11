@@ -133,25 +133,6 @@ if (!defined('MADAR_ADMIN')) {
         <label>النص بالعربية<textarea name="body_ar" required><?= e($current['body']['ar'] ?? '') ?></textarea></label>
         <label>النص بالإنجليزية<textarea name="body_en" dir="ltr" required><?= e($current['body']['en'] ?? '') ?></textarea></label>
         <label>رابط المصدر<input name="source" type="url" dir="ltr" value="<?= e($current['source'] ?? '') ?>" required></label>
-        <?php if ($section === 'lessons'): ?>
-          <?php $questions = $current['questions'] ?? []; $questions[] = []; ?>
-          <input type="hidden" name="questions_count" value="<?= count($questions) ?>">
-          <?php foreach ($questions as $i => $question): ?>
-            <details <?= $question !== [] ? 'open' : '' ?>>
-              <summary><?= $question === [] ? 'إضافة سؤال اختياري' : 'سؤال ' . ($i + 1) ?></summary>
-              <label>السؤال بالعربية<input name="question_ar_<?= $i ?>" value="<?= e($question['prompt']['ar'] ?? '') ?>"></label>
-              <label>السؤال بالإنجليزية<input dir="ltr" name="question_en_<?= $i ?>" value="<?= e($question['prompt']['en'] ?? '') ?>"></label>
-              <?php for ($choice = 0; $choice < 4; $choice++): ?>
-                <label>الاختيار <?= $choice + 1 ?> بالعربية<input name="choice_ar_<?= $i ?>_<?= $choice ?>" value="<?= e($question['choices'][$choice]['ar'] ?? '') ?>"></label>
-                <label>الاختيار <?= $choice + 1 ?> بالإنجليزية<input dir="ltr" name="choice_en_<?= $i ?>_<?= $choice ?>" value="<?= e($question['choices'][$choice]['en'] ?? '') ?>"></label>
-              <?php endfor; ?>
-              <label>الإجابة الصحيحة
-                <select name="answer_<?= $i ?>"><?php for ($choice = 0; $choice < 4; $choice++): ?><option value="<?= $choice ?>" <?= ($question['answer'] ?? 0) === $choice ? 'selected' : '' ?>><?= $choice + 1 ?></option><?php endfor; ?></select>
-              </label>
-              <?php if ($question !== []): ?><label class="check"><input name="skip_question_<?= $i ?>" type="checkbox" value="1">حذف السؤال</label><?php endif; ?>
-            </details>
-          <?php endforeach; ?>
-        <?php endif; ?>
       <?php endif; ?>
       <button class="primary">حفظ في المسودة</button>
     </form>

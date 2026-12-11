@@ -16,7 +16,6 @@ const BUILTIN_SECTIONS = [
     'fiqh' => 'الفقه المقارن',
     'articles' => 'المقالات',
     'stories' => 'قصص الأنبياء',
-    'lessons' => 'الأكاديمية (الدروس والاختبارات)',
     'radio' => 'إذاعة القرآن من القاهرة',
 ];
 
@@ -38,6 +37,11 @@ function currentSections(array $draft): array
     if (!is_array($sections)) {
         return defaultSections();
     }
+    // A built-in entry the dashboard no longer knows (the old lessons book) is dropped.
+    $sections = array_values(array_filter(
+        $sections,
+        static fn (mixed $s): bool => !is_array($s) || ($s['kind'] ?? null) !== 'builtin' || array_key_exists((string) ($s['id'] ?? ''), BUILTIN_SECTIONS),
+    ));
     $present = array_column($sections, 'id');
     foreach (array_keys(BUILTIN_SECTIONS) as $id) {
         if (!in_array($id, $present, true)) {

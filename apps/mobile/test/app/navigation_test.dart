@@ -61,12 +61,12 @@ void main() {
       );
       expect(find.byKey(SectionCard.keyFor(section)), findsOneWidget);
     }
-    for (final section in [AppSection.stories, AppSection.lessons]) {
-      await tester.scrollUntilVisible(
-        find.byKey(SectionCard.keyFor(section)),
-        160,
-      );
-    }
+    await tester.scrollUntilVisible(
+      find.byKey(SectionCard.keyFor(AppSection.stories)),
+      160,
+    );
+    // The old lessons book left the library; the Academy has the lessons.
+    expect(find.byKey(SectionCard.keyFor(AppSection.lessons)), findsNothing);
   });
 
   for (final locale in const [Locale('en'), Locale('ar')]) {

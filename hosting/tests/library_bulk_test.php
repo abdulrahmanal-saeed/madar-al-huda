@@ -77,7 +77,9 @@ $builtins = static fn (array $p): int => count(array_filter($p['appearance']['se
 $before = $payload;
 $_POST = ['op' => 'sections', 'selected' => ['s-b', 's-c']];
 $after = changeSections($payload, true);
-check($ids($after) === ['s-a'] && $builtins($after) === 8, 'two custom sections are deleted together');
+check($ids($after) === ['s-a'] && $builtins($after) === 7, 'two custom sections are deleted together');
+$legacy = currentSections(['appearance' => ['sections' => [['id' => 'lessons', 'kind' => 'builtin', 'visible' => true], ['id' => 'duas', 'kind' => 'builtin', 'visible' => true]]]]);
+check(!in_array('lessons', array_column($legacy, 'id'), true) && count($legacy) === 7, 'the old lessons book is dropped from a saved library order');
 $_POST = ['op' => 'sections', 'selected' => ['s-a', 'duas']];
 refused(fn () => changeSections($payload, true), 'الأساسية');
 check($payload === $before, 'a built-in section in the selection refuses it whole: nothing changed');
@@ -87,7 +89,7 @@ $_POST = ['op' => 'sections', 'selected' => []];
 refused(fn () => changeSections($payload, true), 'حدّد');
 $_POST = ['op' => 'sections', 'selected' => ['s-a', 's-b', 's-c']];
 $all = changeSections($payload, true);
-check($ids($all) === [] && $builtins($all) === 8, 'select all: every custom section goes, the built-in ones stay');
+check($ids($all) === [] && $builtins($all) === 7, 'select all: every custom section goes, the built-in ones stay');
 $_POST = ['id' => 's-b'];
 check($ids(changeSections($payload, true)) === ['s-a', 's-c'], 'the one-by-one delete still works');
 

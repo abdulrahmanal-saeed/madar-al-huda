@@ -17,8 +17,8 @@ sealed class LibraryEntry {
   final String id;
 }
 
-/// A section built into the app: `radio`, `duas`, `hadith`, `fiqh`,
-/// `articles`, `stories` or `lessons`.
+/// A section built into the app: `radio`, `duas`, `hadith`, `names`,
+/// `stories`, `fiqh` or `articles`.
 final class BuiltinEntry extends LibraryEntry {
   const BuiltinEntry(super.id);
 }
@@ -48,7 +48,6 @@ const defaultLibraryOrder = [
   'stories',
   'fiqh',
   'articles',
-  'lessons',
 ];
 
 /// Visible library entries in dashboard order. Hidden entries are left out;

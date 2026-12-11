@@ -34,7 +34,6 @@ class LibraryHubScreen extends ConsumerWidget {
   static const _managed = {
     AppSection.fiqh,
     AppSection.articles,
-    AppSection.lessons,
   };
 
   /// Hides a managed section once the feed is known and has nothing
@@ -179,9 +178,6 @@ Widget? _tile(
         when LibraryHubScreen._published(AppSection.articles, feed) =>
       section(AppSection.articles, 0),
     BuiltinEntry(id: 'stories') => section(AppSection.stories, 1),
-    BuiltinEntry(id: 'lessons')
-        when LibraryHubScreen._published(AppSection.lessons, feed) =>
-      section(AppSection.lessons, 2),
     _ => null,
   };
 }
