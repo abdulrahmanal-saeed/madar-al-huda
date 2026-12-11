@@ -331,8 +331,8 @@ class _AnimatedDial extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, angle, _) => LayoutBuilder(
         builder: (context, constraints) {
-          final size = constraints.biggest.shortestSide;
-          final radius = size / 2 - 6;
+          final box = constraints.biggest;
+          final radius = box.shortestSide / 2 - 6;
           final badge = radius * .3;
           final radians = (qibla + angle) * math.pi / 180;
           final reach = radius * .78;
@@ -352,8 +352,8 @@ class _AnimatedDial extends StatelessWidget {
                 ),
               ),
               Positioned(
-                left: size / 2 + math.sin(radians) * reach - badge / 2,
-                top: size / 2 - math.cos(radians) * reach - badge / 2,
+                left: box.width / 2 + math.sin(radians) * reach - badge / 2,
+                top: box.height / 2 - math.cos(radians) * reach - badge / 2,
                 width: badge,
                 height: badge,
                 child: AnimatedScale(

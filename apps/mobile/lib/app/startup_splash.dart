@@ -337,7 +337,7 @@ class _FadeIn extends StatelessWidget {
   Widget build(BuildContext context) {
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: still ? 1 : 0, end: 1),
+      tween: Tween(begin: still ? 1.0 : 0.0, end: 1),
       duration: const Duration(milliseconds: 600),
       curve: Curves.easeOut,
       builder: (context, value, child) => Opacity(

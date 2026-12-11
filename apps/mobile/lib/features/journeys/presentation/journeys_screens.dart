@@ -558,7 +558,6 @@ class JourneyTodayBar extends StatelessWidget {
                 height: 40,
                 radius: 20,
               ),
-              ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
