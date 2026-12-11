@@ -25,8 +25,8 @@ void main() {
 
   test('light scheme is built on the brand palette', () {
     const s = AppTheme.lightScheme;
-    expect(s.primary, const Color(0xFFC43F23));
-    expect(s.surface, const Color(0xFFF3F0FA));
+    expect(s.primary, const Color(0xFF3B2C8F));
+    expect(s.surface, const Color(0xFFF6F4EF));
     expect(s.brightness, Brightness.light);
     expect(AppTheme.darkScheme.brightness, Brightness.dark);
   });
