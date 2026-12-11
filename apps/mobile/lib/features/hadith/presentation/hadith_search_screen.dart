@@ -7,6 +7,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/hadith_app_data.dart';
 import '../domain/hadith_highlight.dart';
@@ -254,45 +255,41 @@ class _ResultTile extends StatelessWidget {
         ? hit.snippet.ar
         : english;
     final snippet = hadithSnippet(text, query);
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: MadarCard(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (title.isNotEmpty)
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    for (final segment in highlightSegments(snippet, query))
-                      TextSpan(
-                        text: segment.text,
-                        style: segment.match
-                            ? TextStyle(
-                                fontWeight: FontWeight.w700,
-                                backgroundColor:
-                                    theme.colorScheme.primaryContainer,
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-                textDirection: useEnglish
-                    ? TextDirection.ltr
-                    : TextDirection.rtl,
-                style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title.isNotEmpty)
+              Text(
+                title,
+                style: theme.textTheme.titleSmall,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
-          ),
+            Text.rich(
+              TextSpan(
+                children: [
+                  for (final segment in highlightSegments(snippet, query))
+                    TextSpan(
+                      text: segment.text,
+                      style: segment.match
+                          ? TextStyle(
+                              fontWeight: FontWeight.w700,
+                              backgroundColor:
+                                  theme.colorScheme.primaryContainer,
+                            )
+                          : null,
+                    ),
+                ],
+              ),
+              textDirection: useEnglish ? TextDirection.ltr : TextDirection.rtl,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+            ),
+          ],
         ),
       ),
     );
