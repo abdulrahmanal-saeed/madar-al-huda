@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/core/storage/storage_providers.dart';
+import 'package:madar_al_huda/features/quran/data/chapter_reciters.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
+import 'package:madar_al_huda/features/quran/data/quran_services.dart';
+import 'package:madar_al_huda/features/quran/presentation/recitation_player.dart';
 import 'package:madar_al_huda/features/tafsir_journey/domain/journey_progress.dart';
+import 'package:madar_al_huda/features/tafsir_journey/presentation/journey_recitation_controls.dart';
 import 'package:madar_al_huda/features/tafsir_journey/presentation/tafsir_journey_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -97,5 +103,55 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('تقدّم رحلتك'), findsOneWidget);
+  });
+
+  testWidgets('recitation uses the Mushaf reciter with no picker or name', (
+    tester,
+  ) async {
+    final edition = await tester.runAsync(() => MushafEdition.load(rootBundle));
+    final store = InMemoryKeyValueStore({reciterPreferenceKey: 'mp3quran-121'});
+    ChapterReciter? chosen;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          keyValueStoreProvider.overrideWithValue(store),
+          quranCatalogProvider.overrideWith(
+            (ref, language) => Completer<QuranCatalog>().future,
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Column(
+              children: [
+                JourneyRecitationControls(
+                  edition: edition!,
+                  start: 1,
+                  end: 7,
+                  unitId: 'QTJ-TEST',
+                ),
+                Consumer(
+                  builder: (context, ref, _) {
+                    chosen = selectedReciter(ref, publishedChapterReciters);
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Play unit recitation'), findsOneWidget);
+    expect(find.byType(DropdownButton<ChapterReciter>), findsNothing);
+    for (final reader in publishedChapterReciters) {
+      expect(find.text(reader.englishName), findsNothing);
+    }
+    expect(chosen?.key, 'mp3quran-121');
   });
 }

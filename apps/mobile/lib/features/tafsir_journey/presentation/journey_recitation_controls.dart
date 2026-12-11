@@ -42,7 +42,6 @@ class _JourneyRecitationControlsState
     widget.start,
     widget.end,
   );
-  String? _readerId;
   bool _preparing = false;
 
   Future<void> _start(ChapterReciter reader, String language) async {
@@ -122,32 +121,21 @@ class _JourneyRecitationControlsState
             )
             .toList();
     if (readers.isEmpty) return const SizedBox.shrink();
-    final reader =
-        readers.where((reader) => reader.key == _readerId).firstOrNull ??
-        selectedReciter(ref, readers)!;
     final busy = _preparing || ref.watch(audioPlaybackProvider).pending != null;
-    return Wrap(
-      spacing: 12,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        DropdownButton<ChapterReciter>(
-          value: reader,
-          items: [
-            for (final item in readers)
-              DropdownMenuItem(value: item, child: Text(item.name(language))),
-          ],
-          onChanged: busy
-              ? null
-              : (item) => setState(() => _readerId = item?.key),
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: OutlinedButton.icon(
+        // The reciter chosen in the Mushaf, read when the button is pressed so
+        // a change made there is followed; the first eligible reciter when the
+        // Mushaf has none or its reciter does not cover this range.
+        onPressed: busy
+            ? null
+            : () => _start(selectedReciter(ref, readers)!, language),
+        icon: const Icon(Icons.play_arrow),
+        label: Text(
+          journeyText(context, 'تلاوة نطاق الوحدة', 'Play unit recitation'),
         ),
-        OutlinedButton.icon(
-          onPressed: busy ? null : () => _start(reader, language),
-          icon: const Icon(Icons.play_arrow),
-          label: Text(
-            journeyText(context, 'تلاوة نطاق الوحدة', 'Play unit recitation'),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
