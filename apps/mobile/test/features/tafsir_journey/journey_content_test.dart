@@ -84,6 +84,15 @@ class _DownloadStorage extends Fake implements JourneyOffline {
     if (order == 2 && failSecond) throw Exception('Interrupted write');
     snapshots[order] = json;
   }
+
+  final confirmed = <int>[];
+
+  @override
+  Future<void> confirm(
+    int order,
+    String json,
+    Iterable<JourneyMedia> media,
+  ) async => confirmed.add(order);
 }
 
 void main() {
@@ -294,6 +303,8 @@ void main() {
       storage.failSecond = false;
       final remaining = await prepare(repository);
       expect(remaining.text.keys, [2]);
+      // The unit saved earlier is confirmed, not downloaded again.
+      expect(storage.confirmed, [1]);
       expect(await remaining.save(storage), 0);
       expect(storage.snapshots.keys, [1, 2]);
 

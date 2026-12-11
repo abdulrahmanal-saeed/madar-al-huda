@@ -48,6 +48,9 @@ class JourneyDownloadPlan {
         }
         if (await storage.read(query.order) != unit.json) {
           text[query.order] = unit.json;
+        } else {
+          // Already saved and just confirmed by the server.
+          await storage.confirm(query.order, unit.json, unit.content.media);
         }
         if (includeMedia) {
           for (final item in unit.content.media) {

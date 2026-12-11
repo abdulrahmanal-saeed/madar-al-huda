@@ -23,6 +23,7 @@ class JourneyUnitPanel extends ConsumerWidget {
     required this.onComplete,
     required this.completed,
     this.showTitle = true,
+    this.onAnswer,
     super.key,
   });
 
@@ -31,6 +32,10 @@ class JourneyUnitPanel extends ConsumerWidget {
   final VoidCallback onComplete;
   final bool completed;
   final bool showTitle;
+
+  /// Called with a question id, whether the choice matched the source key,
+  /// and how many questions the unit offers.
+  final void Function(String id, bool correct, int count)? onAnswer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,6 +143,13 @@ class JourneyUnitPanel extends ConsumerWidget {
                     _QuestionCard(
                       key: ValueKey((unit.id, question.id, unit.revision)),
                       question: question,
+                      onAnswer: onAnswer == null
+                          ? null
+                          : (correct) => onAnswer!(
+                              question.id,
+                              correct,
+                              unit.questions.length,
+                            ),
                     ),
                 ],
               ),
@@ -356,8 +368,9 @@ class _JourneyRelatedState extends ConsumerState<_JourneyRelated> {
 }
 
 class _QuestionCard extends StatefulWidget {
-  const _QuestionCard({required this.question, super.key});
+  const _QuestionCard({required this.question, this.onAnswer, super.key});
   final JourneyQuestion question;
+  final ValueChanged<bool>? onAnswer;
 
   @override
   State<_QuestionCard> createState() => _QuestionCardState();
@@ -405,8 +418,17 @@ class _QuestionCardState extends State<_QuestionCard> {
             ChoiceChip(
               label: Text('${option.id}. ${option.text}'),
               selected: selected == option.id,
-              onSelected: (chosen) =>
-                  setState(() => _picked = chosen ? option.id : null),
+              onSelected: (chosen) {
+                setState(() => _picked = chosen ? option.id : null);
+                if (chosen) {
+                  widget.onAnswer?.call(
+                    academyActivityCheck(activity, {
+                          question.id: option.id,
+                        }).correct ==
+                        1,
+                  );
+                }
+              },
             ),
           if (correct != null) ...[
             Text(

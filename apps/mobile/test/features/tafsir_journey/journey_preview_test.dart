@@ -18,24 +18,30 @@ void main() {
     final tuesday = DateTime(2026, 12, 8);
     final friday = DateTime(2026, 12, 11);
     final initial = const JourneyProgress().select(JourneyPlan.thirty, monday);
-    expect(initial.todaysUnits, [1, 2, 3, 4]);
+    expect(initial.todaysUnits(monday), [1, 2, 3, 4]);
     final studied = initial
-        .completeUnit(1)
-        .completeUnit(1)
+        .completeUnit(1, monday)
+        .completeUnit(1, monday)
         .recordReading(2, 54);
     final switched = studied.select(JourneyPlan.sixty, tuesday);
-    expect(switched.todaysUnits, [2, 3]);
+    expect(switched.todaysUnits(tuesday), [2, 3]);
     expect(switched.completed, {1});
     expect(switched.currentUnit, 2);
     expect(switched.readingOffsets, {2: 54});
     final paused = switched.pause(tuesday);
-    expect(paused.todaysUnits, isEmpty);
+    expect(paused.todaysUnits(tuesday), isEmpty);
     final resumed = JourneyProgress.decode(paused.encode()).resume(friday);
-    expect(resumed.studyDay(friday), 2);
-    expect(resumed.todaysUnits, [2, 3]);
-    expect(resumed.select(JourneyPlan.oneTwenty, friday).todaysUnits, [2]);
+    // The 60-day plan was re-anchored on Tuesday, and the paused days
+    // do not count against it.
+    expect(resumed.studyDay(friday), 1);
+    expect(resumed.todaysUnits(friday), [2, 3]);
+    expect(resumed.select(JourneyPlan.oneTwenty, friday).todaysUnits(friday), [
+      2,
+    ]);
     expect(
-      resumed.select(JourneyPlan.flexible, friday, target: 3).todaysUnits,
+      resumed
+          .select(JourneyPlan.flexible, friday, target: 3)
+          .todaysUnits(friday),
       [2, 3, 4],
     );
     final next = resumed.restart(friday);

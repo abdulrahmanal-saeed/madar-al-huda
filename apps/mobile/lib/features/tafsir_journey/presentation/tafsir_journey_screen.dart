@@ -253,8 +253,18 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           end: range.end,
           topic: topic,
           savedOffset: _progress.readingOffsets[order],
-          onPosition: (offset) => _save(_progress.recordReading(order, offset)),
-          onComplete: () => _save(_progress.completeUnit(order)),
+          onPosition: (offset) => _save(
+            _progress.recordReading(
+              order,
+              offset,
+              reachedEnd: offset >= range.end - 1,
+            ),
+          ),
+          onComplete: () =>
+              _save(_progress.completeUnit(order, DateTime.now())),
+          onAnswer: (id, correct, count) => _save(
+            _progress.recordAnswer(order, id, correct, questionCount: count),
+          ),
           completed: _progress.completed.contains(order),
         ),
       ),
@@ -283,6 +293,32 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     );
   }
 
+  String? _paceText(DateTime today) {
+    if (_progress.isDayDone(today) && !_progress.isComplete) {
+      return _label(context, 'أتممت وحدات اليوم', 'Today’s units are done');
+    }
+    final pace = _progress.pace(today);
+    final units = journeyNumber(context, pace.units);
+    return switch (pace.state) {
+      JourneyPaceState.onTrack => _label(
+        context,
+        'أنت على الخطة',
+        'You are on track',
+      ),
+      JourneyPaceState.behind => _label(
+        context,
+        'فاتتك $units من الوحدات، وستتوزع على الأيام القادمة',
+        '$units units to catch up, spread over the coming days',
+      ),
+      JourneyPaceState.ahead => _label(
+        context,
+        'أنت متقدم على الخطة بـ$units من الوحدات',
+        '$units units ahead of the plan',
+      ),
+      _ => null,
+    };
+  }
+
   Widget _progressCard(MushafEdition edition, Map<int, JourneyTitle> titles) {
     final theme = Theme.of(context);
     final accent = journeyAccent(context);
@@ -295,7 +331,15 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     final percent = journeyNumber(context, (fraction * 100).floor());
     final last = _progress.currentUnit;
     final finish = _progress.estimatedFinish(today);
-    final remaining = _progress.todaysUnits;
+    final verses = _progress.versesCovered((order) {
+      final range = _bounds(edition, order);
+      return range.end - range.start;
+    });
+    final juz = _progress.completedJuz.length;
+    final remaining = _progress
+        .todaysUnits(today)
+        .where((order) => !_progress.completed.contains(order))
+        .toList();
     final resume = last != null && !_progress.completed.contains(last)
         ? last
         : remaining.firstOrNull;
@@ -368,8 +412,21 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          Text(
+            _label(
+              context,
+              '${journeyNumber(context, verses)} آية من ${journeyNumber(context, journeyVerseCount)} · ${journeyNumber(context, juz)} جزء من ${journeyNumber(context, journeyJuzCount)}',
+              '${journeyNumber(context, verses)} of ${journeyNumber(context, journeyVerseCount)} verses · ${journeyNumber(context, juz)} of ${journeyNumber(context, journeyJuzCount)} juz',
+            ),
+            style: theme.textTheme.bodySmall,
+          ),
+          if (_paceText(today) case final pace?) ...[
+            const SizedBox(height: 4),
+            Text(pace, style: theme.textTheme.bodySmall),
+          ],
           if (finish != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 4),
             Text(
               _label(
                 context,
@@ -448,7 +505,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
 
   List<Widget> _overview(MushafEdition edition, Map<int, JourneyTitle> titles) {
     final started = _progress.started != null;
-    final today = _progress.todaysUnits;
+    final today = _progress.todaysUnits(DateTime.now());
     return [
       JourneyHero(onStart: started ? null : _choosePlan),
       const SizedBox(height: 18),
@@ -611,6 +668,7 @@ class _JourneyReading extends ConsumerStatefulWidget {
     required this.topic,
     required this.onPosition,
     required this.onComplete,
+    required this.onAnswer,
     required this.completed,
   });
 
@@ -622,6 +680,7 @@ class _JourneyReading extends ConsumerStatefulWidget {
   final JourneyTitle? topic;
   final ValueChanged<int> onPosition;
   final VoidCallback onComplete;
+  final void Function(String id, bool correct, int count) onAnswer;
   final bool completed;
 
   @override
@@ -876,6 +935,7 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                   ayah: '${verse.ref.surah}:${verse.ref.ayah}',
                   completed: _completed,
                   showTitle: false,
+                  onAnswer: widget.onAnswer,
                   onComplete: () {
                     setState(() => _completed = true);
                     widget.onComplete();
