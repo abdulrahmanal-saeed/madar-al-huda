@@ -8,6 +8,8 @@ import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../tafsir_journey/domain/tafsir_journey_policy.dart';
+import '../../tafsir_journey/presentation/journey_design.dart';
 import '../application/journeys_catalog.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
@@ -224,9 +226,14 @@ class JourneysHomeSection extends ConsumerWidget {
     // Side by side as in the design; stacked when the text is large.
     final sideBySide =
         shown.length > 1 && MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+    // The Tafsir Journey shows as its own hero card, the one on its screen.
+    final hero = shown.any((s) => s.entry.id == tafsirJourneyId);
     final cards = [
       for (final summary in shown)
-        JourneyHomeCard(summary: summary, fill: sideBySide),
+        if (summary.entry.id == tafsirJourneyId)
+          _TafsirJourneyHomeHero(summary: summary)
+        else
+          JourneyHomeCard(summary: summary, fill: sideBySide && !hero),
     ];
     return DecoratedBox(
       key: const ValueKey('home-journeys'),
@@ -267,7 +274,7 @@ class JourneysHomeSection extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            if (sideBySide)
+            if (sideBySide && !hero)
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,9 +391,7 @@ class JourneyHomeCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => context.push(
-          started ? summary.entry.route : AppRoutes.journey(definition.id),
-        ),
+        onTap: () => context.push(summary.entry.route),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
@@ -596,7 +601,7 @@ class JourneyTile extends StatelessWidget {
     final started = summary.state != JourneyEnrollmentState.notStarted;
     return MadarCard(
       key: ValueKey('journey-tile-${definition.id}'),
-      onTap: () => context.push(AppRoutes.journey(definition.id)),
+      onTap: () => context.push(summary.entry.route),
       child: Row(
         children: [
           MadarBadge(
@@ -663,7 +668,7 @@ class _CurrentJourneyHero extends StatelessWidget {
     final theme = Theme.of(context);
     final definition = summary.definition;
     const violet = Color(0xFF3C2795);
-    void open() => context.push(AppRoutes.journey(definition.id));
+    void open() => context.push(summary.entry.route);
     final soft = theme.textTheme.bodySmall?.copyWith(
       color: Colors.white.withValues(alpha: .86),
     );
@@ -774,6 +779,19 @@ class JourneysScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.sm),
                   ],
                 const JourneyStorageSection(),
+                // Where progress is kept, and a way to remove it: each
+                // journey's tile opens the journey itself.
+                for (final summary in summaries) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  JourneyPrivacyPanel(
+                    entry: summary.entry,
+                    started:
+                        summary.state != JourneyEnrollmentState.notStarted,
+                    onForgotten: () => ref
+                        .read(journeyProgressVersionProvider.notifier)
+                        .bump(),
+                  ),
+                ],
               ],
             ),
           ),
@@ -783,143 +801,48 @@ class JourneysScreen extends ConsumerWidget {
   }
 }
 
-/// One journey's page: what it is, where the learner stands, and the way
-/// into the journey itself.
-class JourneyScreen extends ConsumerWidget {
+/// The address of a journey that is not available. A journey that is
+/// available never shows this page: its address opens the journey itself.
+class JourneyScreen extends StatelessWidget {
   const JourneyScreen({required this.journeyId, super.key});
 
   final String journeyId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final summary = readJourneySummaries(ref)
-        .where((s) => s.definition.id == journeyId)
-        .firstOrNull;
-    final theme = Theme.of(context);
-    if (summary == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(journeysTitle(context))),
-        body: Center(
-          child: Text(
-            journeyCopy(
-              context,
-              'هذه الرحلة غير متاحة.',
-              'This journey is not available.',
-            ),
-            key: const ValueKey('journey-missing'),
-          ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(journeysTitle(context))),
+    body: Center(
+      child: Text(
+        journeyCopy(
+          context,
+          'هذه الرحلة غير متاحة.',
+          'This journey is not available.',
         ),
-      );
-    }
-    final definition = summary.definition;
-    final language = _language(context);
-    final number = decimalFormat(language).format;
-    final sessions = definition.sessions.length;
-    final phases = definition.phases.length;
-    final started = summary.state != JourneyEnrollmentState.notStarted;
-    final action = switch (summary.state) {
-      JourneyEnrollmentState.notStarted => journeyCopy(
-        context,
-        'ابدأ الرحلة',
-        'Start the journey',
+        key: const ValueKey('journey-missing'),
       ),
+    ),
+  );
+}
+
+/// The Tafsir Journey on Home: the hero card from its own screen, opening
+/// the journey directly.
+class _TafsirJourneyHomeHero extends StatelessWidget {
+  const _TafsirJourneyHomeHero({required this.summary});
+
+  final JourneySummary summary;
+
+  @override
+  Widget build(BuildContext context) => JourneyHero(
+    key: ValueKey('journey-home-${summary.entry.id}'),
+    onStart: () => context.push(summary.entry.route),
+    actionLabel: switch (summary.state) {
+      JourneyEnrollmentState.notStarted => null,
       JourneyEnrollmentState.completed => journeyCopy(
         context,
         'افتح الرحلة',
         'Open the journey',
       ),
       _ => journeyCopy(context, 'تابع الرحلة', 'Continue the journey'),
-    };
-    return Scaffold(
-      appBar: AppBar(title: Text(definition.title.of(language))),
-      body: ListView(
-        key: ValueKey('journey-page-${definition.id}'),
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        children: [
-          ResponsiveContent(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    MadarBadge(icon: journeyIcon(definition), size: 56),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        definition.title.of(language),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (definition.description case final description?) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    description.of(language),
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.lg),
-                MadarCard(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        journeyStateLabel(context, summary.state),
-                        key: const ValueKey('journey-state'),
-                        style: theme.textTheme.labelLarge,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        journeyProgressLabel(context, summary),
-                        key: const ValueKey('journey-progress'),
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      MadarBar(value: started ? summary.fraction : 0),
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        joinLabels(language, [
-                          journeyCopy(
-                            context,
-                            'المراحل: ${number(phases)}',
-                            'Stages: ${number(phases)}',
-                          ),
-                          journeyCopy(
-                            context,
-                            'الجلسات: ${number(sessions)}',
-                            'Sessions: ${number(sessions)}',
-                          ),
-                        ]),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                FilledButton.icon(
-                  key: const ValueKey('journey-open'),
-                  onPressed: () => context.push(summary.entry.route),
-                  icon: const Icon(Icons.arrow_forward),
-                  label: Text(action),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                JourneyPrivacyPanel(
-                  entry: summary.entry,
-                  started: started,
-                  onForgotten: () =>
-                      ref.read(journeyProgressVersionProvider.notifier).bump(),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+    },
+  );
 }

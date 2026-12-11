@@ -103,8 +103,20 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                   path: AppRoutes.journeys,
                   builder: (_, _) => const JourneysScreen(),
                   routes: [
+                    // A journey's address opens the journey itself; only
+                    // an unknown one stays here, to say it isn't available.
                     GoRoute(
                       path: ':id',
+                      redirect: (context, state) {
+                        final container = ProviderScope.containerOf(
+                          context,
+                          listen: false,
+                        );
+                        return journeyEntryRoute(
+                          container.read(journeyCatalogProvider),
+                          state.pathParameters['id'],
+                        );
+                      },
                       builder: (_, state) =>
                           JourneyScreen(journeyId: state.pathParameters['id']!),
                     ),

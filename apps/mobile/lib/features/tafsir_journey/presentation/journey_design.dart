@@ -29,9 +29,12 @@ class JourneySurface extends StatelessWidget {
 }
 
 class JourneyHero extends StatelessWidget {
-  const JourneyHero({this.onStart, super.key});
+  const JourneyHero({this.onStart, this.actionLabel, super.key});
 
   final VoidCallback? onStart;
+
+  /// The button's words; «Start journey» when left out.
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -120,11 +123,12 @@ class JourneyHero extends StatelessWidget {
                           ),
                           onPressed: onStart,
                           child: Text(
-                            journeyText(
-                              context,
-                              'ابدأ الرحلة',
-                              'Start journey',
-                            ),
+                            actionLabel ??
+                                journeyText(
+                                  context,
+                                  'ابدأ الرحلة',
+                                  'Start journey',
+                                ),
                           ),
                         ),
                       ],

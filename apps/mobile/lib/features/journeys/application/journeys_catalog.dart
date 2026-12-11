@@ -90,6 +90,15 @@ final tafsirJourneyEntry = JourneyEntry(
   forgetProgress: _forgetTafsir,
 );
 
+/// Where a journey's address leads: the journey itself, when it is
+/// available in this build.
+String? journeyEntryRoute(List<JourneyEntry> catalog, String? id) {
+  for (final entry in catalog) {
+    if (entry.id == id) return entry.route;
+  }
+  return null;
+}
+
 /// Journeys that are available in this build, in the order they are shown.
 /// Only journeys whose own screen is switched on are listed, so nothing
 /// unpublished (such as the Ramadan V2 draft) appears here. The owner's
