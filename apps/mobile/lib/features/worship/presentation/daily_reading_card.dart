@@ -11,6 +11,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../quran/domain/quran_search_text.dart';
@@ -122,7 +123,16 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
     final pace = plan.pagesPerSession;
     final next = plan.pagesRead + 1;
     final end = plan.endPage(total);
+    final last = math.min(end, next + 6);
     final theme = Theme.of(context);
+    final titleStyle = theme.textTheme.titleMedium?.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w600,
+    );
+    final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.dailyReadingTitle),
@@ -140,19 +150,39 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Card(
-              color: theme.colorScheme.primaryContainer,
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: SizedBox.square(
-                  dimension: 42,
-                  child: CircularProgressIndicator(
-                    value: plan.pagesRead / total,
-                    semanticsLabel: progress,
+            // The board's indigo hero: the whole plan at a glance.
+            MadarHero(
+              color: const Color(0xFF2E2170),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.dailyReadingCurrentPlan,
+                    style: const TextStyle(
+                      color: Color(0xDBFFFFFF),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                title: Text(l10n.dailyReadingCurrentPlan),
-                subtitle: Text(progress),
+                  const SizedBox(height: 4),
+                  Text(
+                    progress,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Semantics(
+                    label: progress,
+                    child: MadarBar(
+                      value: plan.pagesRead / total,
+                      color: Colors.white,
+                      background: const Color(0x33FFFFFF),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -160,52 +190,47 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
               const KhatmaCard(),
               const SizedBox(height: 12),
             ],
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            MadarCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.dailyReadingPaceLabel, style: titleStyle),
+                  if (!completed)
                     Text(
-                      l10n.dailyReadingPaceLabel,
-                      style: theme.textTheme.titleMedium,
+                      l10n.dailyReadingRemaining(
+                        numbers.format(plan.remainingSessions(total)),
+                      ),
+                      style: subtitleStyle,
                     ),
-                    if (!completed)
-                      Text(
-                        l10n.dailyReadingRemaining(
-                          numbers.format(plan.remainingSessions(total)),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      IconButton(
+                        tooltip: l10n.decreaseReadingPace,
+                        onPressed: _saving || pace == 1
+                            ? null
+                            : () => _save(() => controller.setPace(pace - 1)),
+                        icon: const Icon(Icons.remove_circle_outline),
+                      ),
+                      TextButton(
+                        onPressed: _saving
+                            ? null
+                            : () => _editPace(pace, numbers),
+                        child: Text(
+                          numbers.format(pace),
+                          style: theme.textTheme.titleLarge,
                         ),
                       ),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        IconButton(
-                          tooltip: l10n.decreaseReadingPace,
-                          onPressed: _saving || pace == 1
-                              ? null
-                              : () => _save(() => controller.setPace(pace - 1)),
-                          icon: const Icon(Icons.remove_circle_outline),
-                        ),
-                        TextButton(
-                          onPressed: _saving
-                              ? null
-                              : () => _editPace(pace, numbers),
-                          child: Text(
-                            numbers.format(pace),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: l10n.increaseReadingPace,
-                          onPressed: _saving || pace == total
-                              ? null
-                              : () => _save(() => controller.setPace(pace + 1)),
-                          icon: const Icon(Icons.add_circle_outline),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      IconButton(
+                        tooltip: l10n.increaseReadingPace,
+                        onPressed: _saving || pace == total
+                            ? null
+                            : () => _save(() => controller.setPace(pace + 1)),
+                        icon: const Icon(Icons.add_circle_outline),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -216,41 +241,58 @@ class _DailyReadingScreenState extends ConsumerState<DailyReadingScreen> {
                 onPressed: _saving ? null : () => _save(controller.startAgain),
                 child: Text(l10n.dailyReadingRestart),
               ),
-            ] else ...[
-              Text(
-                l10n.dailyReadingTodaysWird,
-                style: theme.textTheme.titleMedium,
-              ),
-              Text(
-                l10n.dailyReadingRange(
-                  numbers.format(next),
-                  numbers.format(end),
+            ] else
+              // The board's "today's wird" card: the range, the pages and
+              // the one button that opens the Mushaf where the wird starts.
+              MadarCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(l10n.dailyReadingTodaysWird, style: titleStyle),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.dailyReadingRange(
+                        numbers.format(next),
+                        numbers.format(end),
+                      ),
+                      style: subtitleStyle,
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var page = next; page <= last; page++)
+                          ActionChip(
+                            label: Text(
+                              l10n.readerPageLabel(numbers.format(page)),
+                            ),
+                            onPressed: edition == null
+                                ? null
+                                : () => openPage(page),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: edition == null || _saving
+                          ? null
+                          : () => openPage(next),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      label: Text(
+                        l10n.dailyReadingNextPage(numbers.format(next)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _saving
+                          ? null
+                          : () => _save(controller.completeSession),
+                      child: Text(l10n.dailyReadingMarkRead),
+                    ),
+                  ],
                 ),
               ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (var page = next; page <= math.min(end, next + 6); page++)
-                    ActionChip(
-                      label: Text(l10n.readerPageLabel(numbers.format(page))),
-                      onPressed: edition == null ? null : () => openPage(page),
-                    ),
-                ],
-              ),
-              FilledButton.icon(
-                onPressed: edition == null || _saving
-                    ? null
-                    : () => openPage(next),
-                icon: const Icon(Icons.menu_book_outlined),
-                label: Text(l10n.dailyReadingNextPage(numbers.format(next))),
-              ),
-              OutlinedButton(
-                onPressed: _saving
-                    ? null
-                    : () => _save(controller.completeSession),
-                child: Text(l10n.dailyReadingMarkRead),
-              ),
-            ],
           ],
         ),
       ),
@@ -296,152 +338,145 @@ class KhatmaCard extends ConsumerWidget {
       readToday: today,
       now: now,
     );
-    return Card(
+    final tint = MadarCategory.quran.colors(theme.brightness);
+    return MadarCard(
       key: const Key('khatma-card'),
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.flag_outlined, color: scheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    l10n.khatmaGoalTitle,
-                    style: theme.textTheme.titleMedium,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const MadarRowIcon(
+                Icons.flag_outlined,
+                category: MadarCategory.quran,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  l10n.khatmaGoalTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (goal != null)
-                  TextButton(
-                    onPressed: () async {
-                      try {
-                        await ref.read(khatmaGoalProvider.notifier).clear();
-                      } on Object {
-                        // Keeps the goal; nothing to undo.
-                      }
-                    },
-                    child: Text(l10n.khatmaCancel),
+              ),
+              if (goal != null)
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      await ref.read(khatmaGoalProvider.notifier).clear();
+                    } on Object {
+                      // Keeps the goal; nothing to undo.
+                    }
+                  },
+                  child: Text(l10n.khatmaCancel),
+                ),
+            ],
+          ),
+          if (goal == null) ...[
+            Text(l10n.khatmaGoalHint),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final days in KhatmaGoalController.choices)
+                  ActionChip(
+                    key: ValueKey('khatma-$days'),
+                    label: Text(l10n.khatmaDays(numbers.format(days), days)),
+                    onPressed: () => choose(days),
                   ),
               ],
             ),
-            if (goal == null) ...[
-              Text(l10n.khatmaGoalHint),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final days in KhatmaGoalController.choices)
-                    ActionChip(
-                      key: ValueKey('khatma-$days'),
-                      label: Text(l10n.khatmaDays(numbers.format(days), days)),
-                      onPressed: () => choose(days),
-                    ),
-                ],
+          ] else ...[
+            Text(
+              l10n.khatmaEndsOn(
+                DateFormat.yMMMMEEEEd(locale.toLanguageTag()).format(goal.end),
               ),
-            ] else ...[
-              Text(
-                l10n.khatmaEndsOn(
-                  DateFormat.yMMMMEEEEd(locale.toLanguageTag())
-                      .format(goal.end),
-                ),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 12),
-              if (target == 0 || (target != null && today >= target))
-                Row(
-                  children: [
-                    Icon(Icons.check_circle, color: scheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(l10n.khatmaTodayDone)),
-                  ],
-                )
-              else if (target != null) ...[
-                Text(
-                  l10n.khatmaToday(
-                    numbers.format(target),
-                    numbers.format(today),
-                  ),
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: target == 0 ? 1 : today / target,
-                    minHeight: 8,
-                  ),
-                ),
-              ],
-            ],
-            const Divider(height: 28),
-            Row(
-              children: [
-                Icon(
-                  Icons.local_fire_department,
-                  color: streak > 0 ? Colors.deepOrange : scheme.outline,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    streak == 0
-                        ? l10n.khatmaNoStreak
-                        : l10n.khatmaStreak(numbers.format(streak), streak),
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 104,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            if (target == 0 || (target != null && today >= target))
+              Row(
                 children: [
-                  for (final (index, pages) in week.indexed)
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (pages > 0)
-                            Text(
-                              numbers.format(pages),
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          const SizedBox(height: 2),
-                          Container(
-                            height: 4 + 44 * pages / highest,
-                            margin: const EdgeInsets.symmetric(horizontal: 6),
-                            decoration: BoxDecoration(
-                              color: index == 6
-                                  ? scheme.primary
-                                  : scheme.primary.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            DateFormat(
-                              'EEEEE',
-                              locale.toLanguageTag(),
-                            ).format(now.subtract(Duration(days: 6 - index))),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  Icon(Icons.check_circle, color: tint.foreground),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(l10n.khatmaTodayDone)),
                 ],
+              )
+            else if (target != null) ...[
+              Text(
+                l10n.khatmaToday(numbers.format(target), numbers.format(today)),
+                style: theme.textTheme.titleSmall,
               ),
-            ),
+              const SizedBox(height: 6),
+              MadarBar(value: target == 0 ? 1 : today / target),
+            ],
           ],
-        ),
+          const Divider(height: 28),
+          Row(
+            children: [
+              Icon(
+                Icons.local_fire_department,
+                color: streak > 0 ? Colors.deepOrange : scheme.outline,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  streak == 0
+                      ? l10n.khatmaNoStreak
+                      : l10n.khatmaStreak(numbers.format(streak), streak),
+                  style: theme.textTheme.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 104,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final (index, pages) in week.indexed)
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (pages > 0)
+                          Text(
+                            numbers.format(pages),
+                            style: theme.textTheme.labelSmall,
+                          ),
+                        const SizedBox(height: 2),
+                        Container(
+                          height: 4 + 44 * pages / highest,
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          decoration: BoxDecoration(
+                            color: index == 6
+                                ? tint.foreground
+                                : tint.foreground.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          DateFormat(
+                            'EEEEE',
+                            locale.toLanguageTag(),
+                          ).format(now.subtract(Duration(days: 6 - index))),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
