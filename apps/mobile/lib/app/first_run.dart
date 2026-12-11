@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,10 +10,11 @@ import '../core/platform/web_app.dart';
 import '../core/storage/key_value_store.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_tokens.dart';
+import '../core/widgets/madar_media.dart';
+import '../core/widgets/madar_surfaces.dart';
 import '../features/reminders/application/reminder_settings_controller.dart';
 import '../features/reminders/data/reminder_scheduler.dart';
 import '../features/reminders/domain/reminder_settings.dart';
-import '../features/reminders/presentation/reminder_settings_sections.dart';
 import '../features/settings/application/settings_controller.dart';
 import '../features/settings/domain/app_settings.dart';
 import '../features/worship/application/worship_location.dart';
@@ -94,7 +96,14 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
       ? _Step.account
       : _Step.look;
   bool _busy = false;
-  late ReminderSettings _choice = ref.read(reminderSettingsProvider);
+  late final ReminderSettings _saved = ref.read(reminderSettingsProvider);
+
+  /// The design opens on the balanced set unless reminders are already on.
+  late ReminderSettings _choice = _startingChoice(_saved);
+
+  void _set(ReminderSettings next) => setState(() => _choice = next);
+
+  void _pick(_Preset preset) => _set(_withPreset(_choice, preset));
 
   /// The website skips mobile account setup and background notifications.
   static final _steps = phoneOnlyFeatures
@@ -128,13 +137,19 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
     _next();
   }
 
-  Future<void> _finish() async {
+  /// «Skip for now»: keeps the reminders as they were and asks for nothing.
+  void _skipReminders() {
+    setState(() => _choice = _saved);
+    unawaited(_finish(ask: false));
+  }
+
+  Future<void> _finish({bool ask = true}) async {
     if (_busy) return;
     setState(() => _busy = true);
     final choice = _choice;
     try {
       await ref.read(reminderSettingsProvider.notifier).update(choice);
-      if (choice.anyEnabled && phoneOnlyFeatures) {
+      if (ask && choice.anyEnabled && phoneOnlyFeatures) {
         final scheduler = ref.read(reminderSchedulerProvider);
         if (!(await scheduler.permissions()).notifications) {
           await scheduler.requestNotifications();
@@ -166,37 +181,43 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
       _Step.location => _location(context),
       _Step.notifications => _notifications(context),
     };
+    final bars = [
+      for (final step in _steps)
+        if (step != _Step.account) step,
+    ];
     return Material(
       color: scheme.surface,
       child: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                0,
-              ),
-              child: Row(
-                children: [
-                  for (final step in _steps)
-                    Expanded(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        height: 4,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: _steps.indexOf(step) <= _steps.indexOf(_step)
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                          borderRadius: AppRadii.xlAll,
+            // The welcome screen has no bar; the setup steps count from it.
+            if (_step != _Step.account)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  0,
+                ),
+                child: Row(
+                  children: [
+                    for (final step in bars)
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          decoration: BoxDecoration(
+                            color: bars.indexOf(step) <= bars.indexOf(_step)
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            borderRadius: AppRadii.xlAll,
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
@@ -209,38 +230,22 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
     );
   }
 
-  Widget _heading(BuildContext context, IconData icon, String title) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [scheme.primaryContainer, scheme.surfaceContainerHigh],
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Icon(icon, size: 40, color: scheme.onPrimaryContainer),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall,
-        ),
-      ],
-    );
-  }
+  Widget _heading(BuildContext context, String title) => Text(
+    title,
+    style: Theme.of(context).textTheme.headlineSmall
+        ?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
+  );
 
   Widget _look(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final settings = ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
+    final kicker = theme.textTheme.labelMedium?.copyWith(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final arabic =
         settings.language == AppLanguage.arabic ||
         (settings.language == AppLanguage.system &&
@@ -257,7 +262,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         clipBehavior: Clip.antiAlias,
         color: selected ? theme.colorScheme.primaryContainer : null,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.xlAll,
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected
                 ? theme.colorScheme.primary
@@ -280,6 +285,37 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         ),
       ),
     );
+    Widget segment({
+      required Key key,
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) => Expanded(
+      child: Material(
+        color: selected
+            ? theme.colorScheme.surfaceContainerLow
+            : Colors.transparent,
+        elevation: selected ? 1 : 0,
+        shadowColor: const Color(0x1F000000),
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     final dark =
         settings.theme == AppThemePreference.dark ||
         (settings.theme == AppThemePreference.system &&
@@ -291,30 +327,38 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         child: Text(l10n.firstRunNext),
       ),
       children: [
-        _heading(context, Icons.tune, l10n.firstRunLookTitle),
+        _heading(context, l10n.firstRunLookTitle),
         const SizedBox(height: AppSpacing.xl),
-        Text(l10n.settingsLanguage, style: theme.textTheme.titleSmall),
+        Text(l10n.settingsLanguage, style: kicker),
         const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            option(
-              key: const Key('first-run-arabic'),
-              label: l10n.languageArabic,
-              icon: Icons.translate,
-              selected: arabic,
-              onTap: () => controller.setLanguage(AppLanguage.arabic),
+        // The board's segmented control for the language.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                segment(
+                  key: const Key('first-run-arabic'),
+                  label: l10n.languageArabic,
+                  selected: arabic,
+                  onTap: () => controller.setLanguage(AppLanguage.arabic),
+                ),
+                segment(
+                  key: const Key('first-run-english'),
+                  label: l10n.languageEnglish,
+                  selected: !arabic,
+                  onTap: () => controller.setLanguage(AppLanguage.english),
+                ),
+              ],
             ),
-            option(
-              key: const Key('first-run-english'),
-              label: l10n.languageEnglish,
-              icon: Icons.language,
-              selected: !arabic,
-              onTap: () => controller.setLanguage(AppLanguage.english),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(l10n.settingsAppearance, style: theme.textTheme.titleSmall),
+        Text(l10n.settingsAppearance, style: kicker),
         const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
@@ -370,11 +414,13 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         ],
       ),
       children: [
-        const SizedBox(height: AppSpacing.xl),
-        _heading(
-          context,
-          Icons.my_location_outlined,
+        const SizedBox(height: AppSpacing.lg),
+        const LocationHero(),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
           l10n.startupLocationTitle,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: AppSpacing.lg),
         Text(
@@ -389,57 +435,278 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
   Widget _notifications(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final all = _reminders.every((r) => r.value(_choice));
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final wird = TimeOfDay(
+      hour: _choice.wirdMinutes ~/ 60,
+      minute: _choice.wirdMinutes % 60,
+    );
+    final rows = [
+      (
+        key: 'first-run-adhan',
+        icon: Icons.mosque_outlined,
+        category: MadarCategory.now,
+        title: arabic ? 'أذان الصلوات الخمس' : 'Adhan for the five prayers',
+        subtitle: arabic ? 'مع صوت الأذان' : 'With the adhan sound',
+        value: _choice.adhan,
+        apply: (bool on) => _choice.copyWith(adhan: on),
+      ),
+      (
+        key: 'first-run-adhkar',
+        icon: Icons.wb_twilight_outlined,
+        category: MadarCategory.adhkar,
+        title: arabic ? 'أذكار الصباح والمساء' : 'Morning and evening adhkar',
+        subtitle: arabic ? 'بعد الفجر وبعد العصر' : 'After Fajr and after Asr',
+        value: _choice.morning && _choice.evening,
+        apply: (bool on) => _choice.copyWith(morning: on, evening: on),
+      ),
+      (
+        key: 'first-run-wird',
+        icon: Icons.menu_book_outlined,
+        category: MadarCategory.quran,
+        title: arabic ? 'الورد اليومي' : 'Daily wird',
+        subtitle: MaterialLocalizations.of(context).formatTimeOfDay(wird),
+        value: _choice.wird,
+        apply: (bool on) => _choice.copyWith(wird: on),
+      ),
+      (
+        key: 'first-run-night',
+        icon: Icons.nights_stay_outlined,
+        category: MadarCategory.academy,
+        title: arabic ? 'قيام الليل والضحى' : 'Night prayer and Duha',
+        subtitle: null,
+        value: _choice.qiyam && _choice.duha,
+        apply: (bool on) => _choice.copyWith(qiyam: on, duha: on),
+      ),
+    ];
+    final presets = [
+      (
+        preset: _Preset.light,
+        title: arabic ? 'خفيف' : 'Light',
+        subtitle: arabic ? 'الأذان فقط' : 'Adhan only',
+      ),
+      (
+        preset: _Preset.balanced,
+        title: arabic ? 'متوازن' : 'Balanced',
+        subtitle: arabic ? 'الأذان والأذكار والورد' : 'Adhan, adhkar, wird',
+      ),
+      (
+        preset: _Preset.full,
+        title: arabic ? 'كامل' : 'Full',
+        subtitle: arabic ? 'كل التذكيرات' : 'Every reminder',
+      ),
+    ];
+    final finishLabel = _choice.anyEnabled
+        ? l10n.firstRunNotificationsAllow
+        : l10n.firstRunStart;
     return _Page(
       key: const Key('first-run-notifications'),
-      action: FilledButton(
-        key: const Key('first-run-finish'),
-        onPressed: _busy ? null : _next,
-        child: Text(
-          _choice.anyEnabled
-              ? l10n.firstRunNotificationsAllow
-              : l10n.firstRunStart,
-          textAlign: TextAlign.center,
-        ),
+      action: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            key: const Key('first-run-finish'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            onPressed: _busy ? null : _next,
+            child: Text(finishLabel, textAlign: TextAlign.center),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          TextButton(
+            key: const Key('first-run-skip'),
+            onPressed: _busy ? null : _skipReminders,
+            child: Text(arabic ? 'تخطَّ الآن' : 'Skip for now'),
+          ),
+        ],
       ),
       children: [
-        _heading(
-          context,
-          Icons.notifications_outlined,
-          l10n.firstRunNotificationsTitle,
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          l10n.firstRunNotificationsBody,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium,
-        ),
         const SizedBox(height: AppSpacing.md),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: OutlinedButton.icon(
-            key: const Key('first-run-select-all'),
-            onPressed: _busy
-                ? null
-                : () => setState(() {
-                    for (final reminder in _reminders) {
-                      _choice = reminder.apply(_choice, !all);
-                    }
-                  }),
-            icon: Icon(all ? Icons.remove_done : Icons.done_all),
-            label: Text(all ? l10n.firstRunClearAll : l10n.firstRunSelectAll),
+        const Center(child: _RingingBell()),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          arabic ? 'ما الذي نذكّرك به؟' : 'What should we remind you of?',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        IgnorePointer(
-          ignoring: _busy,
-          child: ReminderSettingsSections(
-            settings: _choice,
-            onChanged: (next) async {
-              if (!_busy) setState(() => _choice = next);
-            },
+        const SizedBox(height: AppSpacing.xl),
+        // Equal heights for the three cards in a scrolling list.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (index, item) in presets.indexed) ...[
+                if (index > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _PresetCard(
+                    key: Key('first-run-preset-${item.preset.name}'),
+                    title: item.title,
+                    subtitle: item.subtitle,
+                    selected: _sameReminders(
+                      _choice,
+                      _withPreset(_choice, item.preset),
+                    ),
+                    onTap: _busy ? null : () => _pick(item.preset),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        MadarCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (final row in rows)
+                SwitchListTile(
+                  key: Key(row.key),
+                  secondary: MadarRowIcon(row.icon, category: row.category),
+                  title: Text(row.title),
+                  subtitle: row.subtitle == null ? null : Text(row.subtitle!),
+                  value: row.value,
+                  onChanged: _busy ? null : (on) => _set(row.apply(on)),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          arabic
+              ? 'يمكنك تغيير التذكيرات في أي وقت من الإعدادات.'
+              : 'You can change reminders any time in Settings.',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The design's three ready-made reminder sets.
+enum _Preset { light, balanced, full }
+
+/// [settings] with only the reminders of [preset] on.
+ReminderSettings _withPreset(ReminderSettings settings, _Preset preset) {
+  var next = settings;
+  for (final reminder in _reminders) {
+    next = reminder.apply(next, preset == _Preset.full);
+  }
+  return switch (preset) {
+    _Preset.full => next,
+    _Preset.light => next.copyWith(adhan: true),
+    _Preset.balanced => next.copyWith(
+      adhan: true,
+      morning: true,
+      evening: true,
+      wird: true,
+    ),
+  };
+}
+
+ReminderSettings _startingChoice(ReminderSettings saved) {
+  if (_reminders.any((reminder) => reminder.value(saved))) return saved;
+  return _withPreset(saved, _Preset.balanced);
+}
+
+bool _sameReminders(ReminderSettings a, ReminderSettings b) =>
+    _reminders.every((reminder) => reminder.value(a) == reminder.value(b));
+
+/// One of the three preset cards above the reminder switches.
+class _PresetCard extends StatelessWidget {
+  const _PresetCard({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.lgAll,
+          side: BorderSide(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: AppRadii.lgAll,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: selected ? scheme.onPrimaryContainer : null,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The orange bell tile of the reminders step; it rings once on entry.
+class _RingingBell extends ConsumerWidget {
+  const _RingingBell();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reduceMotion = ref.watch(
+      settingsControllerProvider.select((settings) => settings.reduceMotion),
+    );
+    final animate = !reduceMotion && !MediaQuery.disableAnimationsOf(context);
+    final tint = MadarCategory.now.colors(Theme.of(context).brightness);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: animate ? 1 : 0),
+      duration: animate ? const Duration(milliseconds: 1400) : Duration.zero,
+      builder: (context, t, child) => Transform.rotate(
+        angle: math.sin(t * math.pi * 6) * (1 - t) * .3,
+        alignment: Alignment.topCenter,
+        child: child,
+      ),
+      child: MadarBadge(
+        icon: Icons.notifications_active_outlined,
+        size: 72,
+        background: tint.background,
+        foreground: tint.foreground,
+      ),
     );
   }
 }

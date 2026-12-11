@@ -18,6 +18,7 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../tafsir/domain/tafsir_models.dart';
 import '../../tafsir/domain/tafsir_text.dart';
@@ -1084,56 +1085,112 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
                     onEntryChanged: (entry) => _entry = entry,
                   ),
           ),
-          Wrap(
-            spacing: 4,
-            children: [
-              IconButton(
-                tooltip: bookmark == null
-                    ? l10n.readerAddBookmark
-                    : l10n.readerRemoveBookmark,
-                onPressed: () => _toggleBookmark(bookmark),
-                icon: Icon(
-                  bookmark == null ? Icons.bookmark_border : Icons.bookmark,
+          // The board's verse actions: tinted tiles with their names.
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (reciter != null)
+                  _VerseAction(
+                    label: reciter.foundationId != null
+                        ? l10n.readerListenFromVerse
+                        : l10n.readerListenChapter,
+                    icon: Icons.play_arrow_rounded,
+                    onPressed: () => playRecitation(
+                      context,
+                      ref,
+                      edition: widget.edition,
+                      surah: widget.surah,
+                      reader: reciter,
+                      verse: reciter.foundationId == null ? null : verse,
+                    ),
+                  ),
+                _VerseAction(
+                  label: bookmark == null
+                      ? l10n.readerAddBookmark
+                      : l10n.readerRemoveBookmark,
+                  icon: bookmark == null
+                      ? Icons.bookmark_border
+                      : Icons.bookmark,
+                  onPressed: () => _toggleBookmark(bookmark),
                 ),
-              ),
-              if (reciter != null)
-                IconButton(
-                  tooltip: reciter.foundationId != null
-                      ? l10n.readerListenFromVerse
-                      : l10n.readerListenChapter,
-                  icon: const Icon(Icons.play_circle_outline),
-                  onPressed: () => playRecitation(
+                _VerseAction(
+                  label: l10n.readerCopy,
+                  icon: Icons.copy_outlined,
+                  onPressed: _copy,
+                ),
+                _VerseAction(
+                  label: l10n.readerShare,
+                  icon: Icons.share_outlined,
+                  onPressed: _share,
+                ),
+                _VerseAction(
+                  key: const ValueKey('verse-share-image'),
+                  label: l10n.readerShareImage,
+                  icon: Icons.image_outlined,
+                  onPressed: () => shareVerseImage(
                     context,
-                    ref,
-                    edition: widget.edition,
-                    surah: widget.surah,
-                    reader: reciter,
-                    verse: reciter.foundationId == null ? null : verse,
+                    verseText: widget.verseText,
+                    surahName: widget.surahName,
+                    surah: widget.verse.surah,
+                    ayah: widget.verse.ayah,
                   ),
                 ),
-              IconButton(
-                tooltip: l10n.readerCopy,
-                onPressed: _copy,
-                icon: const Icon(Icons.copy_outlined),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One verse action: a tinted tile with its name under it.
+class _VerseAction extends StatelessWidget {
+  const _VerseAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = MadarCategory.quran.colors(theme.brightness);
+    return Expanded(
+      child: Column(
+        children: [
+          IconButton(
+            tooltip: label,
+            onPressed: onPressed,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              backgroundColor: tint.background,
+              foregroundColor: tint.foreground,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
-              IconButton(
-                tooltip: l10n.readerShare,
-                onPressed: _share,
-                icon: const Icon(Icons.share_outlined),
+            ),
+            icon: Icon(icon),
+          ),
+          const SizedBox(height: 4),
+          ExcludeSemantics(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 11.5,
               ),
-              IconButton(
-                key: const ValueKey('verse-share-image'),
-                tooltip: l10n.readerShareImage,
-                onPressed: () => shareVerseImage(
-                  context,
-                  verseText: widget.verseText,
-                  surahName: widget.surahName,
-                  surah: widget.verse.surah,
-                  ayah: widget.verse.ayah,
-                ),
-                icon: const Icon(Icons.image_outlined),
-              ),
-            ],
+            ),
           ),
         ],
       ),

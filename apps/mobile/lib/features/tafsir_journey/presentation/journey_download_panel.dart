@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/madar_surfaces.dart';
 import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
-import 'journey_design.dart';
 import 'journey_unit_label.dart';
 
 Future<void> showJourneyDownloads(
@@ -49,7 +49,6 @@ class _JourneyDownloads extends ConsumerStatefulWidget {
 class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
   late final _selected = widget.selectAll ? widget.orders.toSet() : <int>{};
   final _saved = <int>{};
-  JourneyDownloadPlan? _plan;
   bool _busy = true;
   bool _includeMedia = false;
   String? _message;
@@ -92,7 +91,8 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
     }
   }
 
-  Future<void> _prepare() async {
+  /// One press downloads what is selected: no sizes to review first.
+  Future<void> _download() async {
     final plan = await JourneyDownloadPlan.prepare(
       ref.read(journeyRepositoryProvider),
       _storage,
@@ -100,19 +100,26 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
       language: Localizations.localeOf(context).languageCode,
       includeMedia: _includeMedia,
     );
-    if (mounted) _plan = plan;
-  }
-
-  Future<void> _save(JourneyDownloadPlan plan) async {
-    final failures = await plan.save(_storage);
     if (!mounted) return;
-    _plan = null;
-    _message = failures == 0
-        ? _text('تم تنزيل الملفات المحددة.', 'Selected files downloaded.')
-        : _text(
-            'تعذّر تنزيل $failures من الملفات. اختر مراجعة الحجم لإعادة محاولة تنزيلها.',
-            '$failures files could not be downloaded. Review the size to retry them.',
-          );
+    final failures = plan.files == 0 ? 0 : await plan.save(_storage);
+    if (!mounted) return;
+    final notes = [
+      if (failures > 0)
+        _text(
+          'تعذّر تنزيل ${journeyNumber(context, failures)} من الملفات، اضغط تنزيل لإعادة المحاولة.',
+          '$failures files could not be downloaded. Press Download to retry.',
+        )
+      else if (plan.files > 0)
+        _text('تم التنزيل.', 'Downloaded.')
+      else if (plan.unavailable == 0)
+        _text('المحدد محفوظ بالفعل.', 'Already saved.'),
+      if (plan.unavailable > 0)
+        _text(
+          '${journeyNumber(context, plan.unavailable)} من الوحدات غير متاحة للتنزيل الآن.',
+          '${plan.unavailable} units are currently unavailable to download.',
+        ),
+    ];
+    _message = notes.join(' ');
   }
 
   Future<void> _remove() async {
@@ -120,71 +127,90 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
     for (final order in _selected.intersection(_saved)) {
       await storage.remove(order);
     }
-    if (mounted) _plan = null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final plan = _plan;
     final theme = Theme.of(context);
-    final accent = journeyAccent(context);
+    final tint = MadarCategory.quran.colors(theme.brightness);
+    final all = _selected.length == widget.orders.length;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _text('بدون إنترنت', 'Offline'),
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
+            widget.orders.length > 4
+                ? _text('حمّل الختمة', 'Download the journey')
+                : _text('حمّل الجزء', 'Download this juz'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _text(
+              'النص والتفسير للوحدات التي تختارها، لتقرأ بلا إنترنت.',
+              'The text and tafsir of the units you pick, to read offline.',
+            ),
+            style: TextStyle(
+              fontSize: 13,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 10),
-          JourneySurface(
-            padding: 14,
-            child: Row(
-              children: [
-                Icon(Icons.download_done_outlined, color: accent),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _text(
-                          'محفوظ ${journeyNumber(context, _saved.length)} من ${journeyNumber(context, widget.orders.length)}',
-                          '${_saved.length} of ${widget.orders.length} saved',
-                        ),
-                        key: const ValueKey('journey-downloads-saved'),
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      Text(
-                        _text(
-                          'اختر الوحدات، وراجع الحجم قبل التنزيل.',
-                          'Pick units and review the size before downloading.',
-                        ),
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _text(
+                    'محفوظ ${journeyNumber(context, _saved.length)} من ${journeyNumber(context, widget.orders.length)}',
+                    '${_saved.length} of ${widget.orders.length} saved',
+                  ),
+                  key: const ValueKey('journey-downloads-saved'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
-            ),
+              ),
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => setState(() {
+                        _message = null;
+                        if (all) {
+                          _selected.clear();
+                        } else {
+                          _selected.addAll(widget.orders);
+                        }
+                      }),
+                child: Text(
+                  all
+                      ? _text('إلغاء التحديد', 'Clear')
+                      : _text('تحديد الكل', 'Select all'),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          if (_busy) const LinearProgressIndicator(),
+          if (_busy)
+            LinearProgressIndicator(
+              minHeight: 4,
+              borderRadius: BorderRadius.circular(2),
+              color: tint.foreground,
+              backgroundColor: tint.background,
+            ),
           Expanded(
             child: ListView(
               children: [
                 for (final order in widget.orders)
                   CheckboxListTile(
-                    secondary: Icon(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: MadarRowIcon(
                       _saved.contains(order)
-                          ? Icons.check_circle
-                          : Icons.download_outlined,
-                      color: _saved.contains(order) ? accent : null,
+                          ? Icons.check_rounded
+                          : Icons.menu_book_rounded,
+                      category: _saved.contains(order)
+                          ? MadarCategory.quran
+                          : null,
                     ),
                     title: Text(widget.label(context, order).title),
                     subtitle: _saved.contains(order)
@@ -194,7 +220,6 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
                     onChanged: _busy
                         ? null
                         : (selected) => setState(() {
-                            _plan = null;
                             _message = null;
                             if (selected == true) {
                               _selected.add(order);
@@ -207,69 +232,40 @@ class _JourneyDownloadsState extends ConsumerState<_JourneyDownloads> {
             ),
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.headphones_outlined),
+            contentPadding: EdgeInsets.zero,
             title: Text(
-              _text('تضمين الوسائط المرخّصة', 'Include licensed media'),
+              _text('مع التلاوة والوسائط', 'With recitation and media'),
             ),
-            subtitle: Text(_text('تأخذ مساحة أكبر', 'Takes more space')),
+            subtitle: Text(
+              _text('اتركه مغلقًا للنصوص فقط', 'Leave off for text only'),
+            ),
             value: _includeMedia,
             onChanged: _busy
                 ? null
                 : (value) => setState(() {
                     _includeMedia = value;
-                    _plan = null;
                     _message = null;
                   }),
           ),
           if (_message case final String message)
             Semantics(liveRegion: true, child: Text(message)),
-          if (plan != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _text(
-                  '${journeyNumber(context, plan.files)} من الملفات، '
-                      '${journeyDownloadSize(plan.bytes)}',
-                  '${plan.files} files · ${journeyDownloadSize(plan.bytes)}',
-                ),
-              ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
             ),
-          if (plan != null && plan.unavailable > 0)
-            Text(
-              _text(
-                '${plan.unavailable} من الوحدات غير متاحة للتنزيل الآن.',
-                '${plan.unavailable} units are currently unavailable to download.',
-              ),
-            ),
-          Wrap(
-            spacing: 8,
-            children: [
-              if (plan == null)
-                FilledButton.tonal(
-                  onPressed: _busy || _selected.isEmpty
-                      ? null
-                      : () => _run(_prepare),
-                  child: Text(_text('مراجعة الحجم', 'Review size')),
-                )
-              else if (plan.files > 0)
-                FilledButton(
-                  onPressed: _busy ? null : () => _run(() => _save(plan)),
-                  child: Text(_text('تنزيل', 'Download')),
-                ),
-              if (plan != null)
-                TextButton(
-                  onPressed: _busy ? null : () => setState(() => _plan = null),
-                  child: Text(_text('تعديل الاختيار', 'Edit selection')),
-                ),
-              if (plan == null && _selected.intersection(_saved).isNotEmpty)
-                TextButton(
-                  onPressed: _busy ? null : () => _run(_remove),
-                  child: Text(
-                    _text('إزالة النصوص المحفوظة', 'Remove saved text'),
-                  ),
-                ),
-            ],
+            onPressed: _busy || _selected.isEmpty
+                ? null
+                : () => _run(_download),
+            icon: const Icon(Icons.download_rounded),
+            label: Text(_text('تنزيل', 'Download')),
           ),
+          if (_selected.intersection(_saved).isNotEmpty)
+            TextButton(
+              onPressed: _busy ? null : () => _run(_remove),
+              child: Text(_text('إزالة النصوص المحفوظة', 'Remove saved text')),
+            ),
+          const SizedBox(height: 12),
         ],
       ),
     );

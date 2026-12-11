@@ -1,17 +1,15 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../academy/domain/academy_activity_engine.dart';
 import '../../academy/domain/academy_models.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../journeys/presentation/journey_sections.dart';
 import '../../names/names_screen.dart';
-import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
 import '../domain/journey_content.dart';
@@ -114,21 +112,42 @@ class JourneyUnitPanel extends ConsumerWidget {
                 icon: Icons.lightbulb_outline_rounded,
                 child: JourneyProse(overview),
               ),
-            if (paragraph != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                copy('شرح الآية', 'Verse explanation'),
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
+            if (paragraph != null)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                child: SelectableText(
-                  paragraph,
-                  key: const ValueKey('journey-verse-explanation'),
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: MadarCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const MadarRowIcon(
+                            Icons.menu_book_rounded,
+                            category: MadarCategory.quran,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              copy('شرح الآية', 'Verse explanation'),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      SelectableText(
+                        paragraph,
+                        key: const ValueKey('journey-verse-explanation'),
+                        style: Theme.of(context).textTheme.bodyLarge
+                            ?.copyWith(height: 1.7),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
             if (sections.vocabulary.isNotEmpty)
               JourneySection(
                 key: const ValueKey('journey-vocabulary'),
@@ -147,19 +166,12 @@ class JourneyUnitPanel extends ConsumerWidget {
                   ],
                 ),
               ),
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              leading: const Icon(Icons.article_outlined),
-              title: Text(copy('نص الدرس', 'Lesson text')),
-              onExpansionChanged: (open) {
-                if (open) onExplanation?.call();
-              },
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  child: SelectableText(lesson.text),
-                ),
-              ],
+            JourneySection(
+              title: copy('نص الدرس', 'Lesson text'),
+              icon: Icons.article_outlined,
+              initiallyExpanded: false,
+              onOpen: onExplanation,
+              child: SelectableText(lesson.text),
             ),
             if (sections.reflection case final reflection?)
               JourneySection(
@@ -172,43 +184,41 @@ class JourneyUnitPanel extends ConsumerWidget {
             if (unit.related.isNotEmpty)
               _JourneyRelated(related: unit.related, draft: isDraft),
             if (unit.activity.isNotEmpty)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                leading: const Icon(Icons.edit_note_rounded),
-                title: Text(copy('نشاط اختياري', 'Optional activity')),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: SelectableText(unit.activity),
-                  ),
-                ],
+              JourneySection(
+                title: copy('نشاط اختياري', 'Optional activity'),
+                icon: Icons.edit_note_rounded,
+                initiallyExpanded: false,
+                child: SelectableText(unit.activity),
               ),
             if (unit.questionCount > 0)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                leading: const Icon(Icons.quiz_outlined),
-                title: Text(copy('أسئلة الفهم', 'Knowledge checks')),
-                children: [
-                  if (unit.questions.length < unit.questionCount)
-                    Text(
-                      copy(
-                        'بعض الأسئلة بانتظار تحقق الصيغة.',
-                        'Some questions await formatting review.',
+              JourneySection(
+                title: copy('أسئلة الفهم', 'Knowledge checks'),
+                icon: Icons.quiz_outlined,
+                initiallyExpanded: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (unit.questions.length < unit.questionCount)
+                      Text(
+                        copy(
+                          'بعض الأسئلة بانتظار تحقق الصيغة.',
+                          'Some questions await formatting review.',
+                        ),
                       ),
-                    ),
-                  for (final question in unit.questions)
-                    _QuestionCard(
-                      key: ValueKey((unit.id, question.id, unit.revision)),
-                      question: question,
-                      onAnswer: onAnswer == null
-                          ? null
-                          : (correct) => onAnswer!(
-                              question.id,
-                              correct,
-                              unit.questions.length,
-                            ),
-                    ),
-                ],
+                    for (final question in unit.questions)
+                      _QuestionCard(
+                        key: ValueKey((unit.id, question.id, unit.revision)),
+                        question: question,
+                        onAnswer: onAnswer == null
+                            ? null
+                            : (correct) => onAnswer!(
+                                question.id,
+                                correct,
+                                unit.questions.length,
+                              ),
+                      ),
+                  ],
+                ),
               ),
             for (final media in unit.media.where(
               (item) => item.language == language,
@@ -293,11 +303,7 @@ class _UnitDownloadState extends ConsumerState<_UnitDownload> {
     label: Text(
       widget.saved
           ? journeyText(context, 'إزالة نسخة الوحدة', 'Remove offline unit')
-          : journeyText(
-              context,
-              'تنزيل نص الوحدة، ${journeyDownloadSize(utf8.encode(widget.json).length)}',
-              'Download unit text · ${journeyDownloadSize(utf8.encode(widget.json).length)}',
-            ),
+          : journeyText(context, 'تنزيل نص الوحدة', 'Download unit text'),
     ),
   );
 }
@@ -318,12 +324,12 @@ class _JourneyRelatedState extends ConsumerState<_JourneyRelated> {
   @override
   Widget build(BuildContext context) {
     String copy(String ar, String en) => journeyText(context, ar, en);
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      leading: const Icon(Icons.link_rounded),
-      title: Text(copy('مواد مرتبطة', 'Related materials')),
-      onExpansionChanged: (open) => setState(() => _open = open),
-      children: [if (_open) _publishedResources(context)],
+    return JourneySection(
+      title: copy('مواد مرتبطة', 'Related materials'),
+      icon: Icons.link_rounded,
+      initiallyExpanded: false,
+      onOpen: () => setState(() => _open = true),
+      child: _open ? _publishedResources(context) : const SizedBox.shrink(),
     );
   }
 
@@ -468,40 +474,71 @@ class _QuestionCardState extends State<_QuestionCard> {
     final correct = selected == null
         ? null
         : academyActivityCheck(activity, {question.id: selected}).correct == 1;
+    final scheme = Theme.of(context).colorScheme;
+    final tint = MadarCategory.quran.colors(Theme.of(context).brightness);
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SelectableText(question.prompt),
+          SelectableText(
+            question.prompt,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           for (final option in question.options)
-            ChoiceChip(
-              label: Text('${option.id}. ${option.text}'),
-              selected: selected == option.id,
-              onSelected: (chosen) {
-                setState(() => _picked = chosen ? option.id : null);
-                if (chosen) {
-                  widget.onAnswer?.call(
-                    academyActivityCheck(activity, {
-                          question.id: option.id,
-                        }).correct ==
-                        1,
-                  );
-                }
-              },
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Semantics(
+                button: true,
+                selected: selected == option.id,
+                child: MadarCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  color: selected == option.id ? tint.background : null,
+                  borderColor: selected == option.id ? tint.foreground : null,
+                  onTap: () {
+                    final chosen = selected != option.id;
+                    setState(() => _picked = chosen ? option.id : null);
+                    if (chosen) {
+                      widget.onAnswer?.call(
+                        academyActivityCheck(activity, {
+                              question.id: option.id,
+                            }).correct ==
+                            1,
+                      );
+                    }
+                  },
+                  child: Text('${option.id}. ${option.text}'),
+                ),
+              ),
             ),
-          if (correct != null) ...[
-            Text(
-              correct
-                  ? journeyText(context, 'إجابة صحيحة', 'Correct')
-                  : journeyText(
-                      context,
-                      'راجع الإجابة من المصدر',
-                      'Review the source answer',
+          if (correct != null)
+            MadarCard(
+              color: correct ? tint.background : scheme.surfaceContainer,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    correct
+                        ? journeyText(context, 'إجابة صحيحة', 'Correct')
+                        : journeyText(
+                            context,
+                            'راجع الإجابة من المصدر',
+                            'Review the source answer',
+                          ),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(question.answerSource),
+                ],
+              ),
             ),
-            SelectableText(question.answerSource),
-          ],
         ],
       ),
     );

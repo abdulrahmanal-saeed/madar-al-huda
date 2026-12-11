@@ -20,6 +20,7 @@ import 'core/storage/storage_providers.dart';
 import 'core/theme/remote_theme.dart';
 import 'features/academy/data/academy_exam_drafts.dart';
 import 'features/academy/data/academy_reading.dart';
+import 'features/academy/presentation/academy_warm_up.dart';
 import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
@@ -111,6 +112,7 @@ Future<void> main() async {
             managedReleaseEnabled)
           tafsirAutoDownloadProvider.overrideWithValue(true),
         if (!kIsWeb) libraryTextsSyncProvider.overrideWithValue(true),
+        if (!kIsWeb) academyWarmUpProvider.overrideWithValue(true),
       ],
       child: const MadarApp(),
     ),

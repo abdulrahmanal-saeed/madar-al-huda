@@ -729,8 +729,6 @@ JourneyReminder? journeyReminder(
     body: arabic
         ? 'جلسة اليوم في انتظارك متى تيسّر لك.'
         : 'Today’s session is ready whenever you are.',
-    route: catalog.length == 1
-        ? AppRoutes.journey(catalog.single.id)
-        : AppRoutes.journeys,
+    route: catalog.length == 1 ? catalog.single.route : AppRoutes.journeys,
   );
 }

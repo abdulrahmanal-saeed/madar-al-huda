@@ -7,6 +7,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../data/hadith_app_data.dart';
@@ -325,63 +326,60 @@ class _BookCard extends ConsumerWidget {
         _StatusLine(book: book),
       ],
     );
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: InkWell(
+    final tint = MadarCategory.library.colors(theme.brightness);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: MadarCard(
         key: Key('hadith-book-${book.id}'),
-        borderRadius: BorderRadius.circular(12),
         onTap: () => _push(context, HadithBookScreen(bookId: book.id)),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (grid)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(child: cover),
-                    const SizedBox(height: AppSpacing.sm),
-                    details,
-                  ],
-                )
-              else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    cover,
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(child: details),
-                    const Icon(Icons.chevron_right),
-                  ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (grid)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: cover),
+                  const SizedBox(height: AppSpacing.sm),
+                  details,
+                ],
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  cover,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(child: details),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            if (progress != null && progress.total > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              MadarBar(
+                value: progress.read / progress.total,
+                color: tint.foreground,
+                background: tint.background,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                l10n.hadithReadProgress(
+                  digits.format(progress.read),
+                  digits.format(progress.total),
                 ),
-              if (progress != null && progress.total > 0) ...[
-                const SizedBox(height: AppSpacing.sm),
-                LinearProgressIndicator(
-                  value: progress.read / progress.total,
-                  minHeight: 6,
-                  borderRadius: AppRadii.smAll,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  l10n.hadithReadProgress(
-                    digits.format(progress.read),
-                    digits.format(progress.total),
-                  ),
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (position?.entryId case final number? when number.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(
+                  l10n.hadithLastRead(localizedDigits(number, language)),
+                  key: Key('hadith-book-last-read-${book.id}'),
                   style: theme.textTheme.bodySmall,
                 ),
-              ],
-              if (position?.entryId case final number? when number.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xs),
-                  child: Text(
-                    l10n.hadithLastRead(localizedDigits(number, language)),
-                    key: Key('hadith-book-last-read-${book.id}'),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -553,6 +551,7 @@ class HadithBookScreen extends ConsumerWidget {
               const <HadithChapterInfo>[];
           final author = info.author.pick(language);
           final description = info.description.pick(language);
+          final tint = MadarCategory.library.colors(theme.brightness);
           return CustomScrollView(
             key: const Key('hadith-entries-list'),
             slivers: [
@@ -565,44 +564,61 @@ class HadithBookScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (author.isNotEmpty)
-                          Text(author, style: theme.textTheme.titleMedium),
-                        if (description.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(description, style: theme.textTheme.bodyMedium),
-                        ],
-                        Text(
-                          [
-                            l10n.hadithCount(
-                              digits.format(info.hadithCount),
-                              info.hadithCount,
-                            ),
-                            if (info.chapterCount > 0)
-                              l10n.hadithChapterCount(
-                                digits.format(info.chapterCount),
-                                info.chapterCount,
+                        MadarCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (author.isNotEmpty)
+                                Text(
+                                  author,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              if (description.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  description,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ],
+                              Text(
+                                [
+                                  l10n.hadithCount(
+                                    digits.format(info.hadithCount),
+                                    info.hadithCount,
+                                  ),
+                                  if (info.chapterCount > 0)
+                                    l10n.hadithChapterCount(
+                                      digits.format(info.chapterCount),
+                                      info.chapterCount,
+                                    ),
+                                ].join(context.labelSeparator),
+                                key: const Key('hadith-book-counts'),
+                                style: theme.textTheme.bodyMedium,
                               ),
-                          ].join(context.labelSeparator),
-                          key: const Key('hadith-book-counts'),
-                          style: theme.textTheme.bodyMedium,
+                              if (progress.asData?.value case final p?
+                                  when p.total > 0) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                MadarBar(
+                                  value: p.read / p.total,
+                                  color: tint.foreground,
+                                  background: tint.background,
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  l10n.hadithReadProgress(
+                                    digits.format(p.read),
+                                    digits.format(p.total),
+                                  ),
+                                  key: const Key('hadith-book-progress'),
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
-                        if (progress.asData?.value case final p?
-                            when p.total > 0) ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          LinearProgressIndicator(
-                            value: p.read / p.total,
-                            borderRadius: AppRadii.smAll,
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            l10n.hadithReadProgress(
-                              digits.format(p.read),
-                              digits.format(p.total),
-                            ),
-                            key: const Key('hadith-book-progress'),
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
                         const SizedBox(height: AppSpacing.md),
                         TextField(
                           key: const Key('hadith-book-search'),
@@ -612,7 +628,7 @@ class HadithBookScreen extends ConsumerWidget {
                             hintText: l10n.hadithBookSearchHint,
                             border: const OutlineInputBorder(
                               borderRadius: BorderRadius.all(
-                                Radius.circular(28),
+                                Radius.circular(14),
                               ),
                             ),
                             isDense: true,
@@ -623,39 +639,52 @@ class HadithBookScreen extends ConsumerWidget {
                             bookId: bookId,
                           ),
                         ),
-                        if (chapters.isNotEmpty)
-                          ExpansionTile(
-                            key: const Key('hadith-book-chapters'),
-                            title: Text(l10n.hadithChaptersTitle),
-                            tilePadding: EdgeInsets.zero,
-                            shape: const Border(),
-                            children: [
-                              for (final entry in _inOrder(chapters))
-                                ListTile(
-                                  key: Key(
-                                    'hadith-chapter-${entry.chapter.id}',
-                                  ),
-                                  contentPadding: EdgeInsetsDirectional.only(
-                                    start: AppSpacing.md * (1 + entry.depth),
-                                  ),
-                                  title: Text(
-                                    entry.chapter.title.pick(language),
-                                  ),
-                                  trailing: Icon(
-                                    Directionality.of(context) ==
-                                            TextDirection.rtl
-                                        ? Icons.chevron_left
-                                        : Icons.chevron_right,
-                                  ),
-                                  onTap: () => _push(
-                                    context,
-                                    _HadithChapterScreen(
-                                      chapter: entry.chapter,
+                        if (chapters.isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          MadarCard(
+                            padding: EdgeInsets.zero,
+                            child: ExpansionTile(
+                              key: const Key('hadith-book-chapters'),
+                              leading: const MadarRowIcon(
+                                Icons.format_list_bulleted_rounded,
+                                category: MadarCategory.library,
+                              ),
+                              title: Text(
+                                l10n.hadithChaptersTitle,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              tilePadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              shape: const Border(),
+                              collapsedShape: const Border(),
+                              children: [
+                                for (final entry in _inOrder(chapters))
+                                  ListTile(
+                                    key: Key(
+                                      'hadith-chapter-${entry.chapter.id}',
+                                    ),
+                                    contentPadding: EdgeInsetsDirectional.only(
+                                      start: AppSpacing.md * (1 + entry.depth),
+                                    ),
+                                    title: Text(
+                                      entry.chapter.title.pick(language),
+                                    ),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => _push(
+                                      context,
+                                      _HadithChapterScreen(
+                                        chapter: entry.chapter,
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
+                        ],
                         if (position.asData?.value case final saved?) ...[
                           const SizedBox(height: AppSpacing.sm),
                           FilledButton.icon(
@@ -796,32 +825,66 @@ class _EntryRow extends StatelessWidget {
       builder: (context, snapshot) {
         final entry = snapshot.data;
         if (entry == null) {
-          return Card(
-            margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: ListTile(
-              title: snapshot.connectionState == ConnectionState.done
-                  ? Text(context.l10n.hadithUnavailable)
-                  : const LinearProgressIndicator(),
+          return Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: MadarCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                title: snapshot.connectionState == ConnectionState.done
+                    ? Text(context.l10n.hadithUnavailable)
+                    : const LinearProgressIndicator(),
+              ),
             ),
           );
         }
         final label = entry.title.pick(language).isNotEmpty
             ? entry.title.pick(language)
             : entry.preview.pick(language);
-        return Card(
-          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: ListTile(
-            key: Key('hadith-entry-${entry.number}'),
-            leading: CircleAvatar(
-              child: Text(localizedDigits(entry.number, language)),
-            ),
-            title: Text(label, maxLines: 3, overflow: TextOverflow.ellipsis),
-            onTap: () => _push(
-              context,
-              HadithRecordReaderScreen(
-                source: HadithEntryListSource(list),
-                initialIndex: index,
-                bookId: bookId,
+        final tint = MadarCategory.library.colors(Theme.of(context).brightness);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: MadarCard(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              key: Key('hadith-entry-${entry.number}'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+              leading: Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: tint.background,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: FittedBox(
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text(
+                      localizedDigits(entry.number, language),
+                      style: TextStyle(
+                        color: tint.foreground,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              title: Text(
+                label,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14.5, height: 1.6),
+              ),
+              onTap: () => _push(
+                context,
+                HadithRecordReaderScreen(
+                  source: HadithEntryListSource(list),
+                  initialIndex: index,
+                  bookId: bookId,
+                ),
               ),
             ),
           ),
@@ -848,10 +911,10 @@ class _ChapterHeader extends ConsumerWidget {
     }
     final edition = ref.watch(mushafEditionProvider).asData?.value;
     final digits = decimalFormat(language);
-    return Card(
-      key: const Key('hadith-chapter-header'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: MadarCard(
+        key: const Key('hadith-chapter-header'),
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

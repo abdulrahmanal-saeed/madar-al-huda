@@ -6,12 +6,8 @@ import 'journey_unit_label.dart';
 
 Color journeyAccent(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-    ? const Color(0xffa8d8c5)
-    : const Color(0xff125649);
-
-const _shape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.all(Radius.circular(22)),
-);
+    ? const Color(0xffc9bcff)
+    : const Color(0xff3b2c8f);
 
 class JourneySurface extends StatelessWidget {
   const JourneySurface({required this.child, this.padding = 20, super.key});
@@ -33,9 +29,12 @@ class JourneySurface extends StatelessWidget {
 }
 
 class JourneyHero extends StatelessWidget {
-  const JourneyHero({this.onStart, super.key});
+  const JourneyHero({this.onStart, this.actionLabel, super.key});
 
   final VoidCallback? onStart;
+
+  /// The button's words; «Start journey» when left out.
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +44,7 @@ class JourneyHero extends StatelessWidget {
       borderRadius: const BorderRadius.all(Radius.circular(24)),
       child: Container(
         constraints: const BoxConstraints(minHeight: 214),
-        color: const Color(0xff112e2a),
+        color: const Color(0xff1e1747),
         child: Stack(
           alignment: Alignment.centerRight,
           children: [
@@ -63,9 +62,9 @@ class JourneyHero extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Color(0x00112e2a),
-                      Color(0x99112e2a),
-                      Color(0xff102d29),
+                      Color(0x001e1747),
+                      Color(0x991e1747),
+                      Color(0xff1e1747),
                     ],
                     stops: [0.20, 0.55, 0.89],
                   ),
@@ -111,7 +110,7 @@ class JourneyHero extends StatelessWidget {
                           'Read and reflect across $journeyUnitCount study units.',
                         ),
                         style: typography.bodyMedium?.copyWith(
-                          color: const Color(0xffdbe8df),
+                          color: const Color(0xffe4def8),
                           height: 1.5,
                         ),
                       ),
@@ -120,15 +119,16 @@ class JourneyHero extends StatelessWidget {
                         FilledButton(
                           style: FilledButton.styleFrom(
                             backgroundColor: glow,
-                            foregroundColor: const Color(0xff24291d),
+                            foregroundColor: const Color(0xff1f1650),
                           ),
                           onPressed: onStart,
                           child: Text(
-                            journeyText(
-                              context,
-                              'ابدأ الرحلة',
-                              'Start journey',
-                            ),
+                            actionLabel ??
+                                journeyText(
+                                  context,
+                                  'ابدأ الرحلة',
+                                  'Start journey',
+                                ),
                           ),
                         ),
                       ],
@@ -158,8 +158,7 @@ class JourneySectionHeading extends StatelessWidget {
           header: true,
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
         ),
       ),
@@ -194,95 +193,79 @@ class JourneyUnitCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final accent = journeyAccent(context);
-    final number = journeyUnitNumber(context, order);
+    final tint = MadarCategory.quran.colors(theme.brightness);
+    final lit = completed || current;
     final status = completed
         ? journeyText(context, 'مكتملة', 'Completed')
         : current
         ? journeyText(context, 'قيد القراءة', 'In progress')
         : null;
-    return Material(
-      color: current
-          ? Color.alphaBlend(accent.withValues(alpha: .07), colors.surface)
-          : colors.surfaceContainerLow,
-      shape: _shape.copyWith(
-        side: BorderSide(
-          color: current
-              ? accent.withValues(alpha: .45)
-              : colors.outlineVariant,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-          child: Row(
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: SizedBox(
-                  width: 45,
-                  height: 48,
-                  child: Icon(
-                    completed ? Icons.check_rounded : Icons.menu_book_rounded,
-                    color: accent,
-                    size: 22,
+    return MadarCard(
+      onTap: onOpen,
+      color: current ? tint.background.withValues(alpha: .55) : null,
+      borderColor: current ? tint.foreground.withValues(alpha: .35) : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Row(
+        children: [
+          MadarBadge(
+            icon: completed ? Icons.check_rounded : Icons.menu_book_rounded,
+            size: 40,
+            background: lit ? tint.background : colors.surfaceContainer,
+            foreground: lit ? tint.foreground : colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  journeyUnitNumber(context, order),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      status == null
-                          ? number
-                          : journeyJoin(context, [number, status]),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: accent,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (opening case final words? when words.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        '«$words»',
-                        textDirection: TextDirection.rtl,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontFamily: 'AmiriQuran',
-                          height: 1.6,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 3),
-                    Text(
-                      range,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, color: accent),
-            ],
+                if (opening case final words? when words.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    '«$words»',
+                    textDirection: TextDirection.rtl,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontFamily: 'AmiriQuran',
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 2),
+                Text(
+                  range,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: colors.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          if (status != null) ...[
+            const SizedBox(width: 8),
+            MadarPill(
+              status,
+              background: tint.background,
+              foreground: tint.foreground,
+            ),
+          ],
+        ],
       ),
     );
   }

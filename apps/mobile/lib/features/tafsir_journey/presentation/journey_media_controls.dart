@@ -6,7 +6,6 @@ import '../../../core/audio/audio_playback.dart';
 import '../../learning/data/learning_catalog.dart';
 import '../../learning/data/learning_files.dart';
 import '../../learning/presentation/episode_video_screen.dart';
-import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
 import '../domain/journey_content.dart';
 
@@ -83,9 +82,6 @@ class _JourneyMediaControlsState extends ConsumerState<JourneyMediaControls> {
     final playback = ref.read(audioPlaybackProvider.notifier);
     return ListTile(
       title: Text(item.title),
-      subtitle: item.offlineLicensed && offline.available
-          ? Text(journeyDownloadSize(item.bytes))
-          : null,
       contentPadding: EdgeInsets.zero,
       leading: IconButton(
         tooltip: _text('تشغيل', 'Play'),

@@ -25,7 +25,7 @@ Map<String, dynamic> _raw() =>
 final _definition = JourneyDefinition.parse(_raw())!;
 final _entry = JourneyEntry(
   definition: _definition,
-  route: AppRoutes.journey(_definition.id),
+  route: AppRoutes.journeyPlan(_definition.id),
 );
 
 List<JourneySlotState> _states(JourneySchedule schedule) => [
@@ -164,7 +164,7 @@ void main() {
         0,
       ]);
       final reminder = journeyReminder([_entry], kv, journeys, day1, 'en')!;
-      expect(reminder.route, AppRoutes.journey('third-test-journey'));
+      expect(reminder.route, AppRoutes.journeyPlan('third-test-journey'));
       // The reminder names no session and carries none of its content.
       expect(reminder.body, isNot(contains('T3-')));
 
@@ -202,7 +202,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.byKey(const ValueKey('journey-page-third-test-journey')),
+      find.byKey(const ValueKey('journey-plan-third-test-journey')),
       findsOneWidget,
     );
   });

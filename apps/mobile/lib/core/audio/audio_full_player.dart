@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../localization/l10n_extension.dart';
 import '../localization/numbers.dart';
 import '../theme/app_tokens.dart';
+import '../widgets/madar_surfaces.dart';
 import 'audio_playback.dart';
 import 'playback_speeds.dart';
 
@@ -88,51 +89,93 @@ class AudioFullPlayer extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              track.title,
-              style: theme.textTheme.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            if (track.artist case final artist?)
-              Text(
-                artist,
-                style: theme.textTheme.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-            const SizedBox(height: AppSpacing.lg),
-            if (!live)
-              StreamBuilder<Duration>(
-                stream: player.positionStream,
-                initialData: player.position,
-                builder: (context, snapshot) {
-                  final total = player.duration ?? Duration.zero;
-                  final position = snapshot.data ?? Duration.zero;
-                  final max = total.inMilliseconds.toDouble();
-                  return Column(
+            // The board's indigo hero: what is playing, a few sound bars
+            // that move while it plays, and the position.
+            MadarHero(
+              color: const Color(0xFF2E2170),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Slider(
-                        key: const ValueKey('player-seek'),
-                        max: max <= 0 ? 1 : max,
-                        value: max <= 0
-                            ? 0
-                            : position.inMilliseconds.clamp(0, max).toDouble(),
-                        onChanged: max <= 0
-                            ? null
-                            : (value) => player.seek(
-                                Duration(milliseconds: value.round()),
-                              ),
+                      Expanded(
+                        child: Text(
+                          track.title,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(_clock(position, number)),
-                          Text(_clock(total, number)),
-                        ],
+                      StreamBuilder<PlayerState>(
+                        stream: player.playerStateStream,
+                        initialData: player.playerState,
+                        builder: (context, snapshot) =>
+                            SoundBars(playing: snapshot.data?.playing == true),
                       ),
                     ],
-                  );
-                },
+                  ),
+                  if (track.artist case final artist?)
+                    Text(
+                      artist,
+                      style: const TextStyle(
+                        color: Color(0xDBFFFFFF),
+                        fontSize: 13,
+                      ),
+                    ),
+                  if (!live)
+                    StreamBuilder<Duration>(
+                      stream: player.positionStream,
+                      initialData: player.position,
+                      builder: (context, snapshot) {
+                        final total = player.duration ?? Duration.zero;
+                        final position = snapshot.data ?? Duration.zero;
+                        final max = total.inMilliseconds.toDouble();
+                        final at = position.inMilliseconds.toDouble();
+                        return Column(
+                          children: [
+                            SliderTheme(
+                              data: SliderTheme.of(context).copyWith(
+                                activeTrackColor: Colors.white,
+                                inactiveTrackColor: const Color(0x33FFFFFF),
+                                thumbColor: Colors.white,
+                                overlayColor: const Color(0x1FFFFFFF),
+                              ),
+                              child: Slider(
+                                key: const ValueKey('player-seek'),
+                                max: max <= 0 ? 1 : max,
+                                value: max <= 0 ? 0 : at.clamp(0, max),
+                                onChanged: max <= 0
+                                    ? null
+                                    : (value) => player.seek(
+                                        Duration(milliseconds: value.round()),
+                                      ),
+                              ),
+                            ),
+                            DefaultTextStyle.merge(
+                              style: const TextStyle(
+                                color: Color(0xDBFFFFFF),
+                                fontSize: 12,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(_clock(position, number)),
+                                  Text(_clock(total, number)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                ],
               ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             StreamBuilder<PlayerState>(
               stream: player.playerStateStream,
               initialData: player.playerState,
@@ -233,4 +276,83 @@ class AudioFullPlayer extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Four bars that rise and fall while something plays, and rest otherwise.
+class SoundBars extends StatefulWidget {
+  const SoundBars({
+    required this.playing,
+    this.color = const Color(0xFFF2994A),
+    super.key,
+  });
+
+  final bool playing;
+  final Color color;
+
+  @override
+  State<SoundBars> createState() => _SoundBarsState();
+}
+
+class _SoundBarsState extends State<SoundBars>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(SoundBars oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final still = MediaQuery.disableAnimationsOf(context);
+    if (widget.playing && !still) {
+      if (!_controller.isAnimating) _controller.repeat(reverse: true);
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  double _level(int index, double rest) {
+    if (!widget.playing) return rest * .5;
+    final swing = index.isEven ? .5 : -.3;
+    return (rest + _controller.value * swing).clamp(.2, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final (index, rest) in const [.5, .8, .35, .65].indexed)
+            Container(
+              width: 4,
+              height: 6 + 16 * _level(index, rest),
+              margin: const EdgeInsetsDirectional.only(start: 3),
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

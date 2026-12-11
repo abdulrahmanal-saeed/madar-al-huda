@@ -128,7 +128,7 @@ void main() {
     });
   });
 
-  for (final (locale, title, section, state, open, resume) in const [
+  for (final (locale, title, section, state, _, resume) in const [
     (
       Locale('en'),
       'Test journey',
@@ -198,7 +198,7 @@ void main() {
       },
     );
 
-    testWidgets('[$locale] the list and the journey page keep the dock', (
+    testWidgets('[$locale] the list keeps the dock; a tile opens the journey', (
       tester,
     ) async {
       await pumpMadarApp(
@@ -211,22 +211,29 @@ void main() {
         ],
       );
       expect(find.text(section), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('journey-tile-test-journey')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey('journey-page-test-journey')),
-        findsOneWidget,
-      );
-      expect(find.text(open), findsOneWidget);
       final bar = find.byKey(AppShell.navigationBarKey);
       expect(
         find.descendant(of: bar, matching: find.byType(Tooltip)),
         findsNWidgets(5),
       );
-
-      await tester.tap(find.byKey(const ValueKey('journey-open')));
+      await tester.tap(find.byKey(const ValueKey('journey-tile-test-journey')));
       await tester.pumpAndSettle();
+      // No page of its own in between: the journey itself opens.
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets('[$locale] a journey address opens the journey itself', (
+      tester,
+    ) async {
+      await pumpMadarApp(
+        tester,
+        store: await seeded(completed: 2),
+        deviceLocales: [locale],
+        initialLocation: AppRoutes.journey('test-journey'),
+        additionalOverrides: [
+          journeyCatalogProvider.overrideWithValue([testEntry]),
+        ],
+      );
       expect(find.byType(SettingsScreen), findsOneWidget);
     });
   }
@@ -528,7 +535,7 @@ void main() {
       )!;
       expect(reminder.title, 'رحلتك الإيمانية');
       expect(reminder.body, isNot(contains('رحلة اختبار')));
-      expect(reminder.route, AppRoutes.journey('test-journey'));
+      expect(reminder.route, testEntry.route);
       expect(
         journeyReminder(
           [testEntry],
@@ -560,7 +567,7 @@ void main() {
         tester,
         store: store,
         deviceLocales: [locale],
-        initialLocation: AppRoutes.journey('test-journey'),
+        initialLocation: AppRoutes.journeys,
         additionalOverrides: [
           journeyCatalogProvider.overrideWithValue([testEntry]),
           journeyOfflineFilesProvider.overrideWithValue(FakeOfflineFiles({})),

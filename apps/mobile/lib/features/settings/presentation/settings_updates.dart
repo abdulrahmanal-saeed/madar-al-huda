@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/madar_surfaces.dart';
 import '../application/app_updates.dart';
 import 'app_update_widgets.dart';
 
@@ -83,7 +84,7 @@ class _SettingsUpdatesState extends State<SettingsUpdates> {
       return Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.system_update_outlined),
+            leading: const MadarRowIcon(Icons.system_update_outlined),
             title: Text(ar ? 'تحديث التطبيق' : 'App update'),
             subtitle: Text(
               update != null

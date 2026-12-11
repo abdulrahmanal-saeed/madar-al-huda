@@ -104,8 +104,27 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                   path: AppRoutes.journeys,
                   builder: (_, _) => const JourneysScreen(),
                   routes: [
+                    // A journey's address opens the journey itself; only
+                    // an unknown one stays here, to say it isn't available.
                     GoRoute(
                       path: ':id',
+                      redirect: (context, state) {
+                        final id = state.pathParameters['id']!;
+                        // Only the journey's own address; its plan and
+                        // session pages below stay where they are.
+                        if (state.uri.path != AppRoutes.journey(id)) {
+                          return null;
+                        }
+                        final container = ProviderScope.containerOf(
+                          context,
+                          listen: false,
+                        );
+                        final route = journeyEntryRoute(
+                          container.read(journeyCatalogProvider),
+                          id,
+                        );
+                        return route == state.uri.path ? null : route;
+                      },
                       builder: (_, state) =>
                           JourneyScreen(journeyId: state.pathParameters['id']!),
                       routes: [

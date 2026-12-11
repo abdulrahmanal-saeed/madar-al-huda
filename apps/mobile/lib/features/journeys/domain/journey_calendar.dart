@@ -114,6 +114,9 @@ enum JourneyDateSource {
   /// The learner moved the start to match where they live.
   adjusted,
 
+  /// The owner set the start in the dashboard, as announced.
+  announced,
+
   /// The learner, or a later server feed, confirmed the start and length.
   confirmed,
 }
@@ -183,9 +186,31 @@ class JourneyMonthCorrection {
 /// Month dates with the learner's corrections. A month has the key
 /// `yyyy-mm` of its Hijri year and month.
 class JourneyCalendar {
-  const JourneyCalendar({this.corrections = const {}});
+  const JourneyCalendar({
+    this.corrections = const {},
+    this.announced = const {},
+  });
 
   final Map<String, JourneyMonthCorrection> corrections;
+
+  /// Month starts the owner set in the dashboard, by month key, as UTC
+  /// dates. A learner's own move of the start comes before them.
+  final Map<String, DateTime> announced;
+
+  /// The same corrections over the owner's month starts.
+  JourneyCalendar withAnnounced(Map<String, DateTime> starts) =>
+      JourneyCalendar(corrections: corrections, announced: starts);
+
+  /// The owner's Ramadan start as a month start: [start] is the Gregorian
+  /// day Ramadan begins. A day that is not near the civil Ramadan gives
+  /// nothing.
+  static Map<String, DateTime> announcedRamadan(DateTime? start) {
+    if (start == null) return const {};
+    final day = DateTime.utc(start.year, start.month, start.day);
+    final hijri = civilHijri(day.add(const Duration(days: 10)));
+    if (hijri == null || hijri.month != 9) return const {};
+    return {key(hijri.year, 9): day};
+  }
 
   static String key(int hijriYear, int month) =>
       '$hijriYear-${month.toString().padLeft(2, '0')}';
@@ -202,15 +227,18 @@ class JourneyCalendar {
     final correction = corrections[key(hijriYear, month)];
     final shift = correction?.shiftDays ?? 0;
     final length = correction?.length;
+    final owner = shift == 0 ? announced[key(hijriYear, month)] : null;
     return HijriMonthDates(
       hijriYear: hijriYear,
       month: month,
-      start: civil.add(Duration(days: shift)),
+      start: owner ?? civil.add(Duration(days: shift)),
       length: length ?? civilLength,
       source: length != null
           ? JourneyDateSource.confirmed
           : shift != 0
           ? JourneyDateSource.adjusted
+          : owner != null
+          ? JourneyDateSource.announced
           : JourneyDateSource.expected,
       lengthConfirmed: length != null,
     );
@@ -237,6 +265,7 @@ class JourneyCalendar {
         if (entry.key != key(hijriYear, month)) entry.key: entry.value,
       if (!correction.isEmpty) key(hijriYear, month): correction,
     },
+    announced: announced,
   );
 
   static JourneyCalendar parse(Object? raw) {

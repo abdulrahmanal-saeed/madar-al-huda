@@ -74,66 +74,50 @@ class AcademyV3Sync {
 
     var complete = true;
     final levelList = (data['levels'] as List? ?? const []);
+    // Every track's listing is asked for at once (a few at a time), not one
+    // after another, and then applied in the manifest's order.
+    final wanted = <(String, String)>[];
     for (final level in levelList.whereType<Map<Object?, Object?>>()) {
       final code = level['code'];
       if (code is! String) continue;
-      final perTrack = <String, List<String>>{};
-      trackIds[code] = perTrack;
+      trackIds[code] = <String, List<String>>{};
       for (final track
           in (level['tracks'] as List<Object?>? ?? const [])
               .whereType<Map<Object?, Object?>>()) {
         final trackCode = track['code'];
-        if (trackCode is! String) continue;
-        final ids = <String>[];
-        final revisions = <String, int>{};
-        var page = 0;
-        var pages = 1;
-        var served = true;
-        while (page < pages && page < 1000) {
-          final response = await _fetch(base, 'academy-track', {
-            'level': code,
-            'track': trackCode,
-            'page': '$page',
-            'size': '$pageSize',
-          }, null);
-          final body = response?['data'];
-          if (body is! Map) {
-            served = false;
-            break;
-          }
-          pages = body['pages'] is int ? body['pages'] as int : 1;
-          for (final item
-              in (body['items'] as List<Object?>? ?? const [])
-                  .whereType<Map<Object?, Object?>>()) {
-            final id = item['id'];
-            if (id is! String) continue;
-            ids.add(id);
-            final revision = item['revision'];
-            if (revision is int) {
-              revisions[id] = revision;
-            }
-          }
-          page++;
-        }
-        if (!served) {
-          complete = false;
-          final cached = (savedTracks is Map<Object?, Object?>
-              ? savedTracks[code]
-              : null);
-          final cachedIds = (cached is Map<Object?, Object?>
-              ? cached[trackCode]
-              : null);
-          if (cachedIds is List) {
-            perTrack[trackCode] = [
-              for (final id in cachedIds)
-                if (id is String) id,
-            ];
-          }
-          continue;
-        }
-        perTrack[trackCode] = ids;
-        expected.addAll(revisions);
+        if (trackCode is String) wanted.add((code, trackCode));
       }
+    }
+    final listings = <_TrackListing?>[];
+    for (var start = 0; start < wanted.length; start += _concurrency) {
+      final batch = await Future.wait([
+        for (final (level, track) in wanted.skip(start).take(_concurrency))
+          _fetchTrack(base, level, track),
+      ]);
+      listings.addAll(batch);
+    }
+    for (var i = 0; i < wanted.length; i++) {
+      final (code, trackCode) = wanted[i];
+      final perTrack = trackIds[code]!;
+      final listing = listings[i];
+      if (listing == null) {
+        complete = false;
+        final cached = (savedTracks is Map<Object?, Object?>
+            ? savedTracks[code]
+            : null);
+        final cachedIds = (cached is Map<Object?, Object?>
+            ? cached[trackCode]
+            : null);
+        if (cachedIds is List) {
+          perTrack[trackCode] = [
+            for (final id in cachedIds)
+              if (id is String) id,
+          ];
+        }
+        continue;
+      }
+      perTrack[trackCode] = listing.ids;
+      expected.addAll(listing.revisions);
     }
     if (trackIds.values.every((tracks) => tracks.isEmpty)) return null;
 
@@ -349,6 +333,41 @@ class AcademyV3Sync {
     }
   }
 
+  /// Every page of one track's lesson listing, or null when the server did
+  /// not serve it.
+  Future<_TrackListing?> _fetchTrack(
+    Uri base,
+    String level,
+    String track,
+  ) async {
+    final ids = <String>[];
+    final revisions = <String, int>{};
+    var page = 0;
+    var pages = 1;
+    while (page < pages && page < 1000) {
+      final response = await _fetch(base, 'academy-track', {
+        'level': level,
+        'track': track,
+        'page': '$page',
+        'size': '$pageSize',
+      }, null);
+      final body = response?['data'];
+      if (body is! Map) return null;
+      pages = body['pages'] is int ? body['pages'] as int : 1;
+      for (final item
+          in (body['items'] as List<Object?>? ?? const [])
+              .whereType<Map<Object?, Object?>>()) {
+        final id = item['id'];
+        if (id is! String) continue;
+        ids.add(id);
+        final revision = item['revision'];
+        if (revision is int) revisions[id] = revision;
+      }
+      page++;
+    }
+    return (ids: ids, revisions: revisions);
+  }
+
   Future<Map<String, Object?>?> _fetchLesson(Uri base, String id) async {
     for (var attempt = 0; attempt < _attempts; attempt++) {
       final response = await _fetch(base, 'academy-lesson', {'id': id}, null);
@@ -416,3 +435,5 @@ class AcademyV3Sync {
     }
   }
 }
+
+typedef _TrackListing = ({List<String> ids, Map<String, int> revisions});

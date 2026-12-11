@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,45 +44,80 @@ PartitionedLibrary academyFeedFor(
 /// The published Academy. Not requested at all while the dashboard switch is
 /// off; empty when nothing is published or the server cannot be reached and
 /// nothing was saved. Never throws.
+///
+/// The copy saved on the device opens at once and is brought up to date in
+/// the background; the screens refresh only when that update changed
+/// something. Once loaded it stays for the session, so going back to the tab
+/// does not ask the server again.
 final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
   ref,
 ) async {
   if (!ref.watch(appSettingsProvider.select((s) => s.academyEnabled))) {
     return AcademyCatalog.empty;
   }
+  ref.keepAlive();
   final feed = ref.watch(hostedFeedProvider);
   final cache = ref.read(academyCacheProvider);
   final sync = ref.read(academyV3SyncProvider);
-  // Protocol 3 first: a small manifest, one page per track and one file per
-  // lesson, so an update asks only for the lessons that changed. A server that
-  // does not know protocol 3 still answers protocol 2 (the shipped clients),
-  // and the saved copy is used when there is no network at all.
+  final saved = await sync.saved(libraryFeedUrl);
+  if (saved != null) {
+    final catalog = AcademyCatalog.fromFeed(saved);
+    if (!catalog.isEmpty) {
+      unawaited(_updateInBackground(ref, sync, saved));
+      return catalog;
+    }
+  }
+  // Nothing saved yet. Protocol 3 first: a small manifest, one page per track
+  // and one file per lesson, so an update asks only for the lessons that
+  // changed. A server that does not know protocol 3 still answers protocol 2
+  // (the shipped clients).
   var catalog = AcademyCatalog.empty;
   final assembled = await sync.assemble(libraryFeedUrl);
   if (assembled != null) catalog = AcademyCatalog.fromFeed(assembled);
-  if (catalog.isEmpty && assembled == null) {
-    final saved = await sync.saved(libraryFeedUrl);
-    if (saved != null) catalog = AcademyCatalog.fromFeed(saved);
-  }
   if (catalog.isEmpty) {
     catalog = await academyFeedFor(feed, cache: cache).load<AcademyCatalog>(
       decode: AcademyCatalog.fromFeed,
       fallback: () async => AcademyCatalog.empty,
     );
   }
-  // Lessons that were withdrawn stop being reviewed; their progress stays so
-  // a republished lesson resumes. An empty catalog may only mean "offline and
-  // nothing saved", so it never removes anything.
-  if (!catalog.isEmpty) {
-    try {
-      final store = await ref.read(academyUserStoreProvider.future);
-      await store?.removeCardsOutside(catalog.lessons.keys.toSet());
-    } on Object {
-      // Housekeeping only.
-    }
-  }
+  if (ref.mounted) await _dropWithdrawnCards(ref, catalog);
   return catalog;
 });
+
+/// Brings the saved Academy up to date and reloads the screens only when the
+/// update saved a different copy than the one [shown]. An interrupted update
+/// saves nothing, so it never reloads in a loop.
+Future<void> _updateInBackground(
+  Ref ref,
+  AcademyV3Sync sync,
+  Map<String, Object?> shown,
+) async {
+  try {
+    await sync.assemble(libraryFeedUrl);
+    final now = await sync.saved(libraryFeedUrl);
+    if (!ref.mounted || now == null) return;
+    if (jsonEncode(now) == jsonEncode(shown)) {
+      await _dropWithdrawnCards(ref, AcademyCatalog.fromFeed(now));
+      return;
+    }
+    ref.invalidateSelf();
+  } on Object {
+    // The saved copy stays on screen.
+  }
+}
+
+/// Lessons that were withdrawn stop being reviewed; their progress stays so a
+/// republished lesson resumes. An empty catalog may only mean "offline and
+/// nothing saved", so it never removes anything.
+Future<void> _dropWithdrawnCards(Ref ref, AcademyCatalog catalog) async {
+  if (catalog.isEmpty) return;
+  try {
+    final store = await ref.read(academyUserStoreProvider.future);
+    await store?.removeCardsOutside(catalog.lessons.keys.toSet());
+  } on Object {
+    // Housekeeping only.
+  }
+}
 
 final academyExamServiceProvider = Provider<AcademyExamService>((ref) {
   final client = http.Client();

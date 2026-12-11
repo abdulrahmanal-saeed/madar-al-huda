@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../quran/domain/quran_search_text.dart';
 import '../domain/zakat.dart';
 
@@ -92,25 +93,29 @@ class _ZakatScreenState extends State<ZakatScreen> {
               labelText: label,
               helperText: hint,
               prefixIcon: icon == null ? null : Icon(icon),
-              border: const OutlineInputBorder(),
+              border: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
               isDense: true,
             ),
           ),
         );
 
-    Widget group(String title, List<Widget> children) => Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.xs,
-        ),
+    Widget group(String title, List<Widget> children) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: MadarCard(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Text(
+              title,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: AppSpacing.md),
             ...children,
           ],
@@ -132,35 +137,34 @@ class _ZakatScreenState extends State<ZakatScreen> {
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
-          Card(
-            key: const Key('zakat-result'),
-            margin: const EdgeInsets.only(bottom: AppSpacing.md),
-            color: result.reachesNisab
-                ? scheme.primary
-                : scheme.surfaceContainerHighest,
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+          // The board's result hero; it stays on top so the amount
+          // changes in view as the fields fill in.
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: MadarHero(
+              key: const Key('zakat-result'),
+              color: const Color(0xFF2E2170),
               child: DefaultTextStyle.merge(
-                style: TextStyle(
-                  color: result.reachesNisab
-                      ? scheme.onPrimary
-                      : scheme.onSurface,
-                ),
+                style: const TextStyle(color: Color(0xDBFFFFFF), fontSize: 13),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       verdict,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: result.reachesNisab ? scheme.onPrimary : null,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       money.format(result.due),
-                      style: theme.textTheme.displaySmall?.copyWith(
-                        color: result.reachesNisab ? scheme.onPrimary : null,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 34,
                         fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -228,18 +232,11 @@ class _ZakatScreenState extends State<ZakatScreen> {
               icon: Icons.call_made,
             ),
           ]),
-          Card(
-            margin: EdgeInsets.zero,
-            color: scheme.tertiaryContainer,
-            child: ListTile(
-              leading: Icon(
-                Icons.info_outline,
-                color: scheme.onTertiaryContainer,
-              ),
-              title: Text(
-                l10n.zakatDisclaimer,
-                style: TextStyle(color: scheme.onTertiaryContainer),
-              ),
+          Text(
+            l10n.zakatDisclaimer,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: AppSpacing.xl),

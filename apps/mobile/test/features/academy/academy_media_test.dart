@@ -197,6 +197,32 @@ void main() {
       expect(find.text('العربية'), findsOneWidget);
     });
 
+    testWidgets('a video is offered without its subtitle file', (tester) async {
+      await open(tester, [
+        {
+          'id': 'FND-AQD-01-EN.mp4',
+          'language': 'en',
+          'type': 'video',
+          'bytes': 4,
+        },
+        {
+          'id': 'FND-AQD-01-EN.vtt',
+          'language': 'en',
+          'type': 'subtitle',
+          'bytes': 4,
+        },
+      ]);
+      expect(
+        find.byKey(AcademyMediaPanel.playKey('FND-AQD-01-EN.mp4')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(AcademyMediaPanel.playKey('FND-AQD-01-EN.vtt')),
+        findsNothing,
+      );
+      expect(find.text('Subtitles'), findsNothing);
+    });
+
     testWidgets('saving and removing a copy goes through size checks', (
       tester,
     ) async {

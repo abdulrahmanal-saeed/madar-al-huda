@@ -11,8 +11,11 @@ import '../core/localization/l10n_extension.dart';
 import '../core/routing/app_sections.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/app_tokens.dart';
 import '../core/theme/brand_season.dart';
 import '../core/theme/remote_theme.dart';
+import '../core/widgets/madar_media.dart';
+import '../features/academy/presentation/academy_warm_up.dart';
 import '../features/hadith/presentation/hadith_auto_download.dart';
 import '../features/library/application/library_texts_sync.dart';
 import '../features/prayer/application/prayer_widget_sync.dart';
@@ -93,7 +96,9 @@ class MadarApp extends ConsumerWidget {
                   child: HadithAutoDownload(
                     child: TafsirAutoDownload(
                       child: LibraryTextsSync(
-                        child: RecitationMemory(child: content),
+                        child: AcademyWarmUp(
+                          child: RecitationMemory(child: content),
+                        ),
                       ),
                     ),
                   ),
@@ -164,7 +169,14 @@ class MadarApp extends ConsumerWidget {
         final l10n = context.l10n;
         return AlertDialog(
           title: Text(l10n.startupLocationTitle),
-          content: Text(l10n.startupLocationExplanation),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const LocationHero(height: 150),
+              const SizedBox(height: AppSpacing.lg),
+              Text(l10n.startupLocationExplanation),
+            ],
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),

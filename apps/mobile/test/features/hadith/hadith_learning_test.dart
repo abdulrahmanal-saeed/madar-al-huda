@@ -171,7 +171,12 @@ void main() {
       final progress = FakeProgressStore();
       await pumpHadith(tester, progress: progress, location: AppRoutes.home);
       final button = find.byKey(const Key('hadith-day-bookmark'));
+      // The cards above it settle their real heights once built, so reveal
+      // it again after they do.
       await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect((await progress.progress(todaysId())).bookmarked, isTrue);
@@ -312,12 +317,38 @@ void main() {
       await tester.tap(find.byKey(const Key('hadith-open-learning')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-learning-summary')), findsOneWidget);
-      expect(find.text('I want to memorize'), findsOneWidget);
-      expect(find.text('Memorizing now'), findsOneWidget);
-      expect(find.text('Memorized'), findsOneWidget);
-      expect(find.text('Recently read'), findsOneWidget);
       expect(find.byKey(const Key('hadith-due-count')), findsOneWidget);
+      expect(find.text('I want to memorize'), findsOneWidget);
       expect(find.textContaining('Next review:'), findsWidgets);
+      // The sections are cards now, so the later ones sit further down.
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Memorizing now'),
+        200,
+        scrollable: list,
+      );
+      expect(find.text('Memorizing now'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Memorized'),
+        200,
+        scrollable: list,
+      );
+      expect(find.text('Memorized'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Recently read'),
+        200,
+        scrollable: list,
+      );
+      expect(find.text('Recently read'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('hadith-learning-mh:sparse')),
+        -200,
+        scrollable: list,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('hadith-learning-mh:sparse')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('hadith-learning-mh:sparse')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('hadith-arabic')), findsOneWidget);

@@ -11,7 +11,9 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../worship/application/worship_location.dart';
@@ -66,6 +68,16 @@ class QiblaScreen extends ConsumerStatefulWidget {
 class _QiblaScreenState extends ConsumerState<QiblaScreen> {
   bool _aligned = false;
 
+  /// The dial's angle without wrapping at 360, so it always turns the short
+  /// way round.
+  double? _dial;
+
+  double _dialAngle(double target) {
+    final last = _dial;
+    if (last == null) return _dial = target;
+    return _dial = last + ((target - last) % 360 + 540) % 360 - 180;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (AppSection.qibla.status.isGated && !managedReleaseEnabled) {
@@ -117,30 +129,36 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
       _ => l10n.compassUnavailable,
     };
 
-    Widget stat(String label, String value, {Color? accent}) => Expanded(
-      child: MadarPanel(
-        radius: BorderRadius.circular(18),
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+    Widget stat(String label, String value) => Expanded(
+      child: MadarCard(
+        color: scheme.surfaceContainer,
+        borderColor: Colors.transparent,
+        padding: const EdgeInsets.all(14),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              value,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: accent ?? scheme.onSurface,
-                fontWeight: FontWeight.w800,
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 2),
             Text(
-              label,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
+              value,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ],
         ),
       ),
     );
+    final ok = theme.brightness == Brightness.dark
+        ? const Color(0xFF8FE0B4)
+        : const Color(0xFF155C3A);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.sectionQiblaTitle)),
@@ -153,58 +171,12 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                   const WorshipLocationPicker(compact: true),
                   const SizedBox(height: AppSpacing.lg),
                   if (bearing != null && point != null) ...[
-                    Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: aligned
-                              ? scheme.primary
-                              : scheme.surfaceContainerHighest,
-                          borderRadius: AppRadii.xlAll,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              aligned
-                                  ? Icons.check_circle
-                                  : turn == null
-                                  ? Icons.explore_outlined
-                                  : turn > 0
-                                  ? Icons.turn_right
-                                  : Icons.turn_left,
-                              size: 20,
-                              color: aligned
-                                  ? scheme.onPrimary
-                                  : scheme.primary,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Flexible(
-                              child: Text(
-                                aligned
-                                    ? l10n.compassAligned
-                                    : turn == null
-                                    ? l10n.trueBearing(
-                                        numbers.format(bearing.round() % 360),
-                                      )
-                                    : turn > 0
-                                    ? l10n.compassTurnRight(
-                                        numbers.format(turn.round()),
-                                      )
-                                    : l10n.compassTurnLeft(
-                                        numbers.format(turn.abs().round()),
-                                      ),
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: aligned ? scheme.onPrimary : null,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                    const RiseIn(
+                      child: MadarPhoto(
+                        MadarImages.kaaba,
+                        aspectRatio: 21 / 9,
+                        radius: 24,
+                        alignment: Alignment(0, .2),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
@@ -214,59 +186,90 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                           constraints: const BoxConstraints(maxWidth: 282),
                           child: AspectRatio(
                             aspectRatio: 1,
-                            child: CustomPaint(
-                              key: const Key('qibla-dial'),
-                              painter: _CompassDial(
-                                // The dial turns with the phone: north sits
-                                // where north is, the Kaaba where the Qibla is.
-                                north: -(trueHeading ?? 0),
-                                qibla: bearing,
-                                aligned: aligned,
-                                colors: scheme,
-                                northLabel: language == 'ar' ? 'ش' : 'N',
-                              ),
+                            child: _AnimatedDial(
+                              // The dial turns with the phone: north sits
+                              // where north is, the Kaaba where the Qibla is.
+                              north: _dialAngle(-(trueHeading ?? 0)),
+                              qibla: bearing,
+                              aligned: aligned,
+                              colors: scheme,
+                              northLabel: language == 'ar' ? 'ش' : 'N',
                             ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: Text(
+                        aligned
+                            ? l10n.compassAligned
+                            : turn == null
+                            ? l10n.trueBearing(
+                                numbers.format(bearing.round() % 360),
+                              )
+                            : turn > 0
+                            ? l10n.compassTurnRight(
+                                numbers.format(turn.round()),
+                              )
+                            : l10n.compassTurnLeft(
+                                numbers.format(turn.abs().round()),
+                              ),
+                        key: ValueKey(
+                          aligned
+                              ? 'aligned'
+                              : turn == null
+                              ? 'bearing'
+                              : turn > 0
+                              ? 'right'
+                              : 'left',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: aligned ? ok : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${l10n.qiblaAngle} '
+                      '${numbers.format(bearing.round() % 360)}°',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
                     Row(
                       children: [
-                        stat(
-                          l10n.qiblaAngle,
-                          '${numbers.format(bearing.round() % 360)}°',
-                          accent: scheme.primary,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
                         stat(
                           l10n.qiblaDistanceLabel,
                           l10n.qiblaKilometres(
                             numbers.format(distanceToKaaba(point).round()),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: 10),
                         stat(
                           l10n.qiblaPhoneLabel,
                           trueHeading == null
                               ? '—'
                               : '${numbers.format(trueHeading.round() % 360)}°',
-                          accent: scheme.secondary,
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    MadarPanel(
-                      color: scheme.surfaceContainerHighest,
+                    const SizedBox(height: 10),
+                    MadarCard(
                       padding: EdgeInsets.zero,
                       child: ListTile(
-                        leading: Icon(
+                        leading: MadarRowIcon(
                           heading?.reliable == false
                               ? Icons.screen_rotation_alt
                               : turn == null
                               ? Icons.info_outline
                               : Icons.stay_current_portrait,
-                          color: scheme.primary,
                         ),
                         title: Text(message),
                         subtitle: location.fromDevice
@@ -281,6 +284,44 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The compass: it sweeps in when it first shows, then turns smoothly to
+/// every new reading.
+class _AnimatedDial extends StatelessWidget {
+  const _AnimatedDial({
+    required this.north,
+    required this.qibla,
+    required this.aligned,
+    required this.colors,
+    required this.northLabel,
+  });
+
+  final double north;
+  final double qibla;
+  final bool aligned;
+  final ColorScheme colors;
+  final String northLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: still ? north : north - 140, end: north),
+      duration: Duration(milliseconds: still ? 0 : 700),
+      curve: Curves.easeOutCubic,
+      builder: (context, angle, _) => CustomPaint(
+        key: const Key('qibla-dial'),
+        painter: _CompassDial(
+          north: angle,
+          qibla: qibla,
+          aligned: aligned,
+          colors: colors,
+          northLabel: northLabel,
         ),
       ),
     );

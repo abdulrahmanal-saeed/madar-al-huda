@@ -17,10 +17,19 @@ import '../../worship/domain/worship_moment.dart';
 /// Suggests the remembrance that fits the time of day — morning, after the
 /// prayer, evening or before sleep — and opens it in one tap.
 class WorshipNowCard extends ConsumerWidget {
-  const WorshipNowCard({required this.schedule, required this.now, super.key});
+  const WorshipNowCard({
+    required this.schedule,
+    required this.now,
+    super.key,
+    this.inHero = false,
+  });
 
   final PrayerSchedule schedule;
   final DateTime now;
+
+  /// As the foot of the prayer card on Today: a hairline, then one row in
+  /// the card's own white ink. Shows nothing between remembrance times.
+  final bool inHero;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +40,9 @@ class WorshipNowCard extends ConsumerWidget {
       bedtimeMinutes: settings.bedtimeMinutes,
     );
     // Between remembrance times the library fills the card.
-    if (moment == null) return const LibraryPromoCarousel();
+    if (moment == null) {
+      return inHero ? const SizedBox.shrink() : const LibraryPromoCarousel();
+    }
     final catalog = ref.watch(adhkarCatalogProvider).asData?.value;
     final group = catalog?.groups
         .where((group) => group.id == moment.groupId)
@@ -53,6 +64,70 @@ class WorshipNowCard extends ConsumerWidget {
       WorshipMoment.bedtime => l10n.homeNowBedtime,
     };
     void open() => context.go(AppRoutes.adhkarGroup(group.id));
+    final action = done == 0 ? l10n.homeNowStart : l10n.homeNowContinue;
+    if (inHero) {
+      final colors = madarHeroColors(context);
+      return Column(
+        key: ValueKey('worship-now-${moment.name}'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.md),
+          Divider(height: 1, color: colors.ink.withValues(alpha: .16)),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Tooltip(
+                message: kicker,
+                child: MadarBadge(
+                  icon: moment == WorshipMoment.morning
+                      ? Icons.wb_twilight
+                      : Icons.nights_stay_outlined,
+                  size: 44,
+                  background: colors.ink.withValues(alpha: .14),
+                  foreground: colors.ink,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      group.title.inLanguage(language),
+                      style: TextStyle(
+                        color: colors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      l10n.adhkarPosition(number(done), number(goal)),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.ink.withValues(alpha: .86),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              FilledButton(
+                onPressed: open,
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.ink,
+                  foregroundColor: colors.end,
+                  minimumSize: const Size(64, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(action),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
     return MadarCard(
       key: ValueKey('worship-now-${moment.name}'),
       onTap: open,
@@ -92,10 +167,7 @@ class WorshipNowCard extends ConsumerWidget {
               minimumSize: const Size(68, 42),
               padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
-            child: Text(
-              done == 0 ? l10n.homeNowStart : l10n.homeNowContinue,
-              textAlign: TextAlign.center,
-            ),
+            child: Text(action, textAlign: TextAlign.center),
           ),
         ],
       ),

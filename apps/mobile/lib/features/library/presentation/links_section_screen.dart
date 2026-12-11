@@ -35,9 +35,11 @@ class LinksSectionScreen extends ConsumerWidget {
     final requested = entry?.seasons
         .where((season) => season.id == seasonId)
         .firstOrNull;
-    if (requested != null) {
+    if (entry != null && requested != null) {
       return EpisodeSeriesScreen(
         series: requested,
+        seasons: entry.seasons,
+        title: entry.title.inLanguage(language),
         highlightedEpisode: episodeNumber,
       );
     }
@@ -83,8 +85,11 @@ class LinksSectionScreen extends ConsumerWidget {
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () => Navigator.of(context).push<void>(
                               MaterialPageRoute(
-                                builder: (_) =>
-                                    EpisodeSeriesScreen(series: season),
+                                builder: (_) => EpisodeSeriesScreen(
+                                  series: season,
+                                  seasons: entry.seasons,
+                                  title: entry.title.inLanguage(language),
+                                ),
                               ),
                             ),
                           ),

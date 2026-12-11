@@ -108,6 +108,7 @@ jobs:
           php hosting/tests/hadith_paging_test.php
           php hosting/tests/hadith_recovery_test.php
           php hosting/tests/hisn_ids_test.php
+          php hosting/tests/ramadan_dates_test.php
           php hosting/tests/admin_boot_test.php
           php hosting/tests/cloud_oauth_test.php
           php hosting/tests/cloud_migration_test.php

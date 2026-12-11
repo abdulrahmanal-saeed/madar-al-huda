@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -18,6 +19,7 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
+import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
@@ -33,9 +35,11 @@ import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../../ramadan/presentation/ramadan_screen.dart';
+import '../../reminders/application/reminder_settings_controller.dart';
 import '../../settings/presentation/settings_updates.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../../worship/application/worship_location.dart';
+import '../../worship/domain/worship_moment.dart';
 import '../data/daily_duas.dart';
 import 'widget_content_screen.dart';
 import 'worship_now_card.dart';
@@ -96,6 +100,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       locale.languageCode,
     );
     bool shows(AppFeature feature) => settings.shows(feature);
+    final adhkarOpen =
+        !AppSection.adhkar.status.isGated || managedReleaseEnabled;
+    final city = ref
+        .watch(worshipLocationProvider)
+        .place
+        ?.label(locale.languageCode);
+    // The remembrance due now rides at the foot of the prayer card; between
+    // remembrance times the library cards take its place below.
+    final moment = schedule == null || !adhkarOpen
+        ? null
+        : worshipMomentAt(
+            schedule,
+            now,
+            bedtimeMinutes: ref.watch(reminderSettingsProvider).bedtimeMinutes,
+          );
+    final dateLabel =
+        hijri ?? DateFormat.yMMMMEEEEd(locale.toLanguageTag()).format(date);
+    var order = 0;
+    Widget rise(Widget child) => RiseIn.stagger(index: order++, child: child);
+    const gap = SizedBox(height: AppSpacing.lg);
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -115,103 +139,96 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: MadarBackdrop(
           child: CustomScrollView(
             slivers: [
-              SliverAppBar(
-                pinned: true,
-                toolbarHeight: 47,
-                title: Image.asset(
-                  season.asset(
-                    'logo',
-                    dark: theme.brightness == Brightness.dark,
-                  ),
-                  width: 34,
-                  height: 34,
-                  semanticLabel: l10n.appTitle,
-                ),
-                actions: [
-                  if (shows(AppFeature.stats))
-                    IconButton(
-                      tooltip: l10n.statsTitle,
-                      onPressed: () => context.push(AppRoutes.stats),
-                      icon: const Icon(Icons.insights_outlined),
-                    ),
-                  if (shows(AppFeature.search))
-                    IconButton(
-                      key: const ValueKey('home-search'),
-                      tooltip: l10n.searchTitle,
-                      onPressed: () => context.push(AppRoutes.search),
-                      icon: const Icon(Icons.search),
-                    ),
-                  const SettingsButton(),
-                ],
-              ),
-              SliverResponsiveContent(
-                sliver: SliverList.list(
-                  children: [
-                    _HomeHeader(
-                      season: season,
-                      gregorian: DateFormat.yMMMMEEEEd(locale.toLanguageTag())
-                          .format(date),
-                      hijri: hijri,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    const HomeUpdateBanner(),
-                    if (settings.announcement case final announcement?) ...[
-                      _AnnouncementCard(announcement: announcement),
-                      const SizedBox(height: AppSpacing.md),
-                    ],
-                    if (schedule != null)
-                      PrayerHeroCard(
-                        schedule: schedule,
-                        now: now,
-                        location: ref
-                            .watch(worshipLocationProvider)
-                            .place
-                            ?.label(locale.languageCode),
-                        iqama: pendingIqama(
-                          schedule,
-                          now,
-                          ref.watch(iqamaOffsetsProvider),
-                        ),
-                        onTap: () => context.push(AppRoutes.prayerTimes),
-                      )
-                    else if (showPrayer)
-                      const _PrayerSetupHero(),
-                    _QuickAccess(settings: settings),
-                    const WebAppBanner(),
-                    if (schedule != null &&
-                        (!AppSection.adhkar.status.isGated ||
-                            managedReleaseEnabled)) ...[
+              SliverSafeArea(
+                bottom: false,
+                sliver: SliverResponsiveContent(
+                  sliver: SliverList.list(
+                    children: [
                       const SizedBox(height: AppSpacing.sm),
-                      WorshipNowCard(schedule: schedule, now: now),
-                      if (shows(AppFeature.ramadan)) RamadanHomeCard(now: now),
-                    ] else ...[
-                      // No city yet (or the website): the library cards.
-                      const SizedBox(height: AppSpacing.sm),
-                      const LibraryPromoCarousel(),
-                    ],
-                    // Under the remembrance card; hides itself when no
-                    // journey is available in this build.
-                    const JourneysHomeSection(),
-                    if (edition != null &&
-                        (!AppSection.adhkar.status.isGated ||
-                            managedReleaseEnabled)) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _DuaOfDay(day: date),
-                    ],
-                    if (featured != null)
-                      HomeWidgetContentCard(
-                        key: const Key('home-featured-content'),
-                        item: featured,
-                      )
-                    else if (shows(AppFeature.hadith) &&
-                        (!AppSection.hadith.status.isGated ||
-                            managedReleaseEnabled))
-                      const HadithDayCard(
-                        key: Key('home-hadith-day-slot'),
-                        showLearning: false,
+                      _HomeHeader(
+                        season: season,
+                        date: dateLabel,
+                        city: city,
+                        actions: [
+                          if (shows(AppFeature.stats))
+                            IconButton(
+                              tooltip: l10n.statsTitle,
+                              onPressed: () => context.push(AppRoutes.stats),
+                              icon: const Icon(Icons.insights_outlined),
+                            ),
+                          if (shows(AppFeature.search))
+                            IconButton(
+                              key: const ValueKey('home-search'),
+                              tooltip: l10n.searchTitle,
+                              onPressed: () => context.push(AppRoutes.search),
+                              icon: const Icon(Icons.search),
+                            ),
+                          const SettingsButton(),
+                        ],
                       ),
-                    const SizedBox(height: AppSpacing.xl),
-                  ],
+                      gap,
+                      const HomeUpdateBanner(),
+                      if (settings.announcement case final announcement?) ...[
+                        _AnnouncementCard(announcement: announcement),
+                        gap,
+                      ],
+                      if (schedule != null)
+                        rise(
+                          PrayerHeroCard(
+                            schedule: schedule,
+                            now: now,
+                            iqama: pendingIqama(
+                              schedule,
+                              now,
+                              ref.watch(iqamaOffsetsProvider),
+                            ),
+                            onTap: () => context.push(AppRoutes.prayerTimes),
+                            footer: moment == null
+                                ? null
+                                : WorshipNowCard(
+                                    schedule: schedule,
+                                    now: now,
+                                    inHero: true,
+                                  ),
+                          ),
+                        )
+                      else if (showPrayer)
+                        rise(const _PrayerSetupHero()),
+                      if (schedule != null && shows(AppFeature.ramadan)) ...[
+                        gap,
+                        rise(RamadanHomeCard(now: now)),
+                      ],
+                      // Hides itself when no journey is open in this build.
+                      const JourneysHomeSection(),
+                      gap,
+                      rise(_QuickAccess(settings: settings)),
+                      const WebAppBanner(),
+                      if (moment == null) ...[
+                        gap,
+                        rise(const LibraryPromoCarousel()),
+                      ],
+                      if (edition != null && adhkarOpen) ...[
+                        gap,
+                        rise(_DuaOfDay(day: date)),
+                      ],
+                      if (featured != null) ...[
+                        gap,
+                        HomeWidgetContentCard(
+                          key: const Key('home-featured-content'),
+                          item: featured,
+                        ),
+                      ] else if (shows(AppFeature.hadith) &&
+                          (!AppSection.hadith.status.isGated ||
+                              managedReleaseEnabled)) ...[
+                        gap,
+                        const HadithDayCard(
+                          key: Key('home-hadith-day-slot'),
+                          showLearning: false,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xl),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -222,25 +239,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+/// The top of Today as on the board: the Hijri date and city over a Kufi
+/// greeting, with round outlined buttons beside it.
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
-    required this.gregorian,
+    required this.date,
     required this.season,
-    this.hijri,
+    required this.actions,
+    this.city,
   });
 
   final BrandSeason season;
-
-  final String gregorian;
-  final String? hijri;
+  final String date;
+  final String? city;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
@@ -249,11 +269,12 @@ class _HomeHeader extends StatelessWidget {
               Tooltip(
                 message: l10n.homeApproximateHijriDate,
                 child: Text(
-                  hijri == null
-                      ? gregorian
-                      : '$gregorian${context.labelSeparator}$hijri',
+                  [date, ?city].join(' · '),
                   key: const ValueKey('home-today-date'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 13,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
@@ -261,21 +282,32 @@ class _HomeHeader extends StatelessWidget {
               Text(
                 switch (season) {
                   BrandSeason.regular => l10n.homeGreeting,
-                  BrandSeason.ramadan =>
-                    Localizations.localeOf(context).languageCode == 'ar'
-                        ? 'رمضان كريم'
-                        : 'Ramadan Kareem',
-                  BrandSeason.eid =>
-                    Localizations.localeOf(context).languageCode == 'ar'
-                        ? 'عيد مبارك'
-                        : 'Eid Mubarak',
+                  BrandSeason.ramadan => ar ? 'رمضان كريم' : 'Ramadan Kareem',
+                  BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
                 },
-                style: theme.textTheme.headlineLarge?.merge(
-                  AppTheme.headingStyle(FontWeight.w800),
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFontFamily,
+                  fontFamilyFallback: const [AppTheme.fontFamily],
+                  fontSize: 26,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
                 ),
               ),
             ],
           ),
+        ),
+        IconButtonTheme(
+          data: IconButtonThemeData(
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              minimumSize: const Size.square(44),
+              backgroundColor: scheme.surfaceContainerLow,
+              foregroundColor: scheme.onSurface,
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
+          child: Row(spacing: AppSpacing.sm, children: actions),
         ),
       ],
     );
@@ -373,9 +405,9 @@ class _QuickAccess extends ConsumerWidget {
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpacing.sm,
+              spacing: 6,
               children: [
-                for (final tile in tiles) SizedBox(width: 80, child: tile),
+                for (final tile in tiles) SizedBox(width: 72, child: tile),
               ],
             ),
           ),
@@ -394,17 +426,19 @@ class _HomeShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final calm = switch (route) {
-      AppRoutes.qibla ||
-      AppRoutes.memorize ||
-      AppRoutes.morningAdhkar ||
-      AppRoutes.stories => false,
-      _ => true,
+    // The design's section tints: Quran and memorising indigo, remembrance
+    // amber, the academy violet, reading blue and reminders coral.
+    final category = switch (route) {
+      AppRoutes.dailyReading || AppRoutes.memorize => MadarCategory.quran,
+      AppRoutes.morningAdhkar || AppRoutes.tasbih => MadarCategory.adhkar,
+      AppRoutes.academy || AppRoutes.qibla => MadarCategory.academy,
+      AppRoutes.reminders => MadarCategory.now,
+      _ => MadarCategory.library,
     };
     return MadarToolTile(
       icon: icon,
       label: label,
-      tone: calm ? MadarTone.calm : MadarTone.warm,
+      category: category,
       onTap: () {
         if (route == AppRoutes.dailyReading ||
             route == AppRoutes.qibla ||
@@ -432,46 +466,41 @@ class _PrayerSetupHero extends StatelessWidget {
     return MadarHero(
       key: const Key('prayer-setup-hero'),
       onTap: () => context.push(AppRoutes.prayerTimes),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
         children: [
           MadarBadge(
-            icon: Icons.mosque_outlined,
-            size: 52,
-            background: colors.ink.withValues(alpha: .12),
+            icon: Icons.explore_outlined,
+            size: 56,
+            background: colors.ink.withValues(alpha: .14),
             foreground: colors.ink,
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.sectionPrayerTimesTitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.glow,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  l10n.locationChooseTitle,
-                  style: theme.textTheme.titleMedium
-                      ?.merge(AppTheme.headingStyle(FontWeight.w700))
-                      .copyWith(color: colors.ink),
-                ),
-                Text(
-                  l10n.locationChooseHint,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.ink.withValues(alpha: .8),
-                  ),
-                ),
-              ],
+          Text(
+            l10n.locationChooseTitle,
+            style: TextStyle(
+              color: colors.ink,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          Icon(
-            Directionality.of(context) == TextDirection.rtl
-                ? Icons.chevron_left
-                : Icons.chevron_right,
-            color: colors.ink,
+          Text(
+            l10n.locationChooseHint,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.ink.withValues(alpha: .86),
+            ),
+          ),
+          FilledButton(
+            onPressed: () => context.push(AppRoutes.prayerTimes),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.ink,
+              foregroundColor: colors.end,
+              minimumSize: const Size(64, 40),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(l10n.sectionPrayerTimesTitle),
           ),
         ],
       ),
@@ -496,7 +525,7 @@ class _RadioTile extends ConsumerWidget {
       child: MadarToolTile(
         key: const ValueKey('home-radio'),
         icon: playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
-        tone: MadarTone.warm,
+        category: MadarCategory.adhkar,
         label: l10n.homeRadio,
         onTap: () => toggleCairoRadio(context, ref),
       ),
@@ -523,32 +552,85 @@ class _DuaOfDay extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final list = ref.watch(dailyDuasProvider).asData?.value ?? bundledDailyDuas;
     final dua = dailyDuaForCivilDay(day, list);
     final recording = ref.watch(dailyDuaRecordingsProvider)[dua.id];
     final ar = Localizations.localeOf(context).languageCode == 'ar';
+    final source = ar ? dua.sourceAr : dua.sourceEn;
+    final shareText = '${dua.ar}\n$source';
     return Card(
+      key: const ValueKey('home-dua-of-day'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              context.l10n.homeDuaOfDay,
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.homeDuaOfDay,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.hadithCopy,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: shareText));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.hadithCopied)),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy_outlined, size: 20),
+                ),
+                IconButton(
+                  tooltip: l10n.hadithShare,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    try {
+                      await const MethodChannel('madar/share')
+                          .invokeMethod<void>('shareText', shareText);
+                    } on Exception {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.readerShareFailed)),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.share_outlined, size: 20),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               dua.ar,
               textDirection: TextDirection.rtl,
-              style: const TextStyle(
-                fontFamily: AppTheme.quranFontFamily,
-                fontSize: 22,
-                height: 1.65,
+              style: TextStyle(
+                fontFamily: AppTheme.readingFontFamily,
+                fontSize: 20,
+                height: 1.9,
+                color: scheme.onSurface,
               ),
             ),
-            if (!ar) Text(dua.en),
-            Text(ar ? dua.sourceAr : dua.sourceEn),
+            if (!ar) Text(dua.en, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              source,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
             if (recording != null)
               DevotionalAudioButton(
                 recording: recording,

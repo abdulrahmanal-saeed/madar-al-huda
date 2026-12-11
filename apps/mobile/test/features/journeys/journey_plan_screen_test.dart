@@ -8,7 +8,6 @@ import 'package:madar_al_huda/features/journeys/data/journey_calendar_store.dart
 import 'package:madar_al_huda/features/journeys/data/journeys_store.dart';
 import 'package:madar_al_huda/features/journeys/data/remote_journeys.dart';
 import 'package:madar_al_huda/features/journeys/domain/journey_definition.dart';
-import 'package:madar_al_huda/features/journeys/domain/journey_enrollment.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
@@ -135,21 +134,13 @@ void main() {
     });
   }
 
-  testWidgets('starting a dashboard journey saves it, then opens the plan', (
-    tester,
-  ) async {
-    final store = await pumpMadarApp(
+  testWidgets('a dashboard journey address opens its plan', (tester) async {
+    await pumpMadarApp(
       tester,
       initialLocation: AppRoutes.journey('test-remote'),
       additionalOverrides: [
         journeyCatalogProvider.overrideWithValue([sequential]),
       ],
-    );
-    await tester.tap(find.byKey(const ValueKey('journey-open')));
-    await tester.pumpAndSettle();
-    expect(
-      JourneysStore(store).read('test-remote')?.stateFor(sequential.definition),
-      JourneyEnrollmentState.active,
     );
     expect(
       find.byKey(const ValueKey('journey-plan-test-remote')),

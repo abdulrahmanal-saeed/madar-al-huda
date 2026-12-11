@@ -14,7 +14,6 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
-import '../../prayer/application/prayer_widget_sync.dart';
 import '../application/settings_controller.dart';
 import '../domain/app_settings.dart';
 import 'settings_account.dart';
@@ -57,85 +56,58 @@ class SettingsScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const SizedBox(height: AppSpacing.sm),
+                    const MadarCard(
+                      padding: EdgeInsets.zero,
+                      child: SettingsAccount(),
+                    ),
                     if (ref
                         .watch(appSettingsProvider)
                         .shows(AppFeature.stats)) ...[
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: AppSpacing.md),
                       const _StatsHero(),
                     ],
-                    _GroupHeader(l10n.settingsLanguage),
-                    MadarCard(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: _SettingChoices(
-                        label: arabic ? 'لغة الواجهة' : 'Interface language',
-                        choices: [
-                          for (final language in AppLanguage.values)
-                            ChoiceChip(
-                              key: languageOptionKey(language),
-                              showCheckmark: false,
-                              label: Text(_languageLabel(context, language)),
-                              selected: settings.language == language,
-                              onSelected: (_) =>
-                                  run(() => controller.setLanguage(language)),
-                            ),
-                        ],
-                      ),
-                    ),
-                    _GroupHeader(l10n.settingsAppearance),
+                    _GroupHeader(arabic ? 'التطبيق' : 'App'),
                     MadarCard(
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.all(AppSpacing.lg),
-                            child: _SettingChoices(
-                              label: arabic ? 'نمط التطبيق' : 'App theme',
-                              choices: [
-                                for (final theme in AppThemePreference.values)
-                                  ChoiceChip(
-                                    key: themeOptionKey(theme),
-                                    showCheckmark: false,
-                                    label: Text(_themeLabel(context, theme)),
-                                    selected: settings.theme == theme,
-                                    onSelected: (_) =>
-                                        run(() => controller.setTheme(theme)),
+                          _ChoiceRow(
+                            icon: Icons.translate,
+                            title: l10n.settingsLanguage,
+                            segments: [
+                              for (final language in AppLanguage.values)
+                                _Segment(
+                                  key: languageOptionKey(language),
+                                  label: _languageLabel(context, language),
+                                  selected: settings.language == language,
+                                  onTap: () => run(
+                                    () => controller.setLanguage(language),
                                   ),
-                              ],
-                            ),
+                                ),
+                            ],
                           ),
-                          if (ref.watch(prayerWidgetProvider)
-                              is HomePrayerWidget) ...[
-                            const _Divider(),
-                            Padding(
-                              padding: const EdgeInsets.all(AppSpacing.lg),
-                              child: _SettingChoices(
-                                label: l10n.widgetStyleTitle,
-                                choices: [
-                                  for (final style in WidgetStyle.values)
-                                    ChoiceChip(
-                                      showCheckmark: false,
-                                      label: Text(switch (style) {
-                                        WidgetStyle.violet =>
-                                          l10n.widgetStyleViolet,
-                                        WidgetStyle.adaptive =>
-                                          l10n.widgetStyleAdaptive,
-                                      }),
-                                      selected:
-                                          ref.watch(widgetStyleProvider) ==
-                                          style,
-                                      onSelected: (_) => run(
-                                        () => ref
-                                            .read(widgetStyleProvider.notifier)
-                                            .select(style),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          const _Divider(),
+                          _ChoiceRow(
+                            icon: Icons.palette_outlined,
+                            title: l10n.settingsAppearance,
+                            segments: [
+                              for (final theme in AppThemePreference.values)
+                                _Segment(
+                                  key: themeOptionKey(theme),
+                                  label: _themeLabel(context, theme),
+                                  selected: settings.theme == theme,
+                                  onTap: () =>
+                                      run(() => controller.setTheme(theme)),
+                                ),
+                            ],
+                          ),
                           const _Divider(),
                           SwitchListTile(
                             key: reduceMotionKey,
+                            secondary: const MadarRowIcon(
+                              Icons.motion_photos_off_outlined,
+                            ),
                             title: Text(l10n.settingsReduceMotion),
                             subtitle: Text(l10n.settingsReduceMotionSubtitle),
                             value: settings.reduceMotion,
@@ -147,17 +119,21 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    _GroupHeader(arabic ? 'التطبيق' : 'App'),
-                    MadarCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          if (phoneOnlyFeatures) ...[
+                    if (phoneOnlyFeatures) ...[
+                      _GroupHeader(
+                        arabic
+                            ? 'التذكيرات والتحميلات'
+                            : 'Reminders and downloads',
+                      ),
+                      MadarCard(
+                        padding: EdgeInsets.zero,
+                        child: Column(
+                          children: [
                             ListTile(
                               key: const ValueKey('settings-reminders'),
-                              leading: const MadarBadge(
-                                icon: Icons.notifications_none,
-                                size: 40,
+                              leading: const MadarRowIcon(
+                                Icons.notifications_none,
+                                category: MadarCategory.now,
                               ),
                               title: Text(l10n.remindersTitle),
                               subtitle: Text(l10n.remindersSettingsSubtitle),
@@ -167,30 +143,18 @@ class SettingsScreen extends ConsumerWidget {
                             const _Divider(),
                             ListTile(
                               key: const ValueKey('settings-downloads'),
-                              leading: const MadarBadge(
-                                icon: Icons.download_for_offline_outlined,
-                                size: 40,
+                              leading: const MadarRowIcon(
+                                Icons.download_for_offline_outlined,
                               ),
                               title: Text(l10n.downloadsTitle),
                               subtitle: Text(l10n.downloadsSettingsSubtitle),
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () => context.push(AppRoutes.downloads),
                             ),
-                            const _Divider(),
                           ],
-                          const SettingsUpdates(),
-                          const _Divider(),
-                          const ContentNewsTile(),
-                          const _Divider(),
-                          const PrivacyPolicyTile(),
-                        ],
+                        ),
                       ),
-                    ),
-                    _GroupHeader(l10n.settingsAccount),
-                    const MadarCard(
-                      padding: EdgeInsets.zero,
-                      child: SettingsAccount(),
-                    ),
+                    ],
                     _GroupHeader(l10n.settingsAbout),
                     MadarCard(
                       padding: EdgeInsets.zero,
@@ -198,10 +162,8 @@ class SettingsScreen extends ConsumerWidget {
                         children: [
                           ListTile(
                             key: const ValueKey('settings-feedback'),
-                            leading: const MadarBadge(
-                              icon: Icons.feedback_outlined,
-                              size: 40,
-                              tone: MadarTone.warm,
+                            leading: const MadarRowIcon(
+                              Icons.feedback_outlined,
                             ),
                             title: Text(l10n.feedbackTitle),
                             subtitle: Text(l10n.feedbackSettingsSubtitle),
@@ -210,13 +172,21 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                           const _Divider(),
                           const ErrorReportTile(),
+                          const SettingsUpdates(),
+                          const _Divider(),
+                          const ContentNewsTile(),
+                          const _Divider(),
+                          const PrivacyPolicyTile(),
+                          const _Divider(),
                           ListTile(
+                            leading: const MadarRowIcon(Icons.info_outline),
                             title: Text(l10n.appTitle),
                             subtitle: Text(l10n.settingsAboutBody),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                 ),
               ),
@@ -242,7 +212,7 @@ class SettingsScreen extends ConsumerWidget {
       };
 }
 
-/// «My statistics», at the top of the settings.
+/// «My statistics», a plain card at the top of the settings.
 class _StatsHero extends StatelessWidget {
   const _StatsHero();
 
@@ -250,19 +220,18 @@ class _StatsHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final colors = madarHeroColors(context);
-    return MadarHero(
+    final scheme = theme.colorScheme;
+    return MadarCard(
       key: const ValueKey('settings-stats'),
-      radius: 24,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: () => context.push(AppRoutes.stats),
       child: Row(
         children: [
           MadarBadge(
             icon: Icons.insights_outlined,
             size: 48,
-            background: colors.ink.withValues(alpha: .12),
-            foreground: colors.ink,
+            background: scheme.primaryContainer,
+            foreground: scheme.onPrimaryContainer,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -271,25 +240,78 @@ class _StatsHero extends StatelessWidget {
               children: [
                 Text(
                   l10n.statsTitle,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colors.ink,
-                    fontWeight: FontWeight.w700,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   l10n.statsPrivate,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.ink.withValues(alpha: .8),
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ),
-          Icon(
-            Directionality.of(context) == TextDirection.rtl
-                ? Icons.chevron_left
-                : Icons.chevron_right,
-            color: colors.ink,
+          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+        ],
+      ),
+    );
+  }
+}
+
+/// A setting row: its icon and title, then its choices as a segmented control
+/// that shares the row's width equally, so no choice drops to a second line
+/// in either language.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.icon,
+    required this.title,
+    required this.segments,
+  });
+
+  final IconData icon;
+  final String title;
+  final List<Widget> segments;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              MadarRowIcon(icon),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  for (final segment in segments) Expanded(child: segment),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -297,30 +319,53 @@ class _StatsHero extends StatelessWidget {
   }
 }
 
-class _SettingChoices extends StatelessWidget {
-  const _SettingChoices({required this.label, required this.choices});
+class _Segment extends StatelessWidget {
+  const _Segment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
 
   final String label;
-  final List<Widget> choices;
+  final bool selected;
+  final VoidCallback onTap;
 
-  // The label sits above its choices so neither is squeezed, whatever the
-  // language or text size.
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.xs,
-          children: choices,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? scheme.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: 10,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? scheme.onPrimary : scheme.onSurface,
+                ),
+              ),
+            ),
+          ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _GroupHeader extends StatelessWidget {
@@ -342,9 +387,10 @@ class _GroupHeader extends StatelessWidget {
         header: true,
         child: Text(
           text,
-          style: theme.textTheme.labelLarge?.copyWith(
+          style: theme.textTheme.labelMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w700,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),
@@ -370,7 +416,7 @@ class PrivacyPolicyTile extends StatelessWidget {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
     return ListTile(
       key: const ValueKey('settings-privacy'),
-      leading: const Icon(Icons.privacy_tip_outlined),
+      leading: const MadarRowIcon(Icons.privacy_tip_outlined),
       title: Text(ar ? 'سياسة الخصوصية' : 'Privacy policy'),
       trailing: const Icon(Icons.open_in_new),
       onTap: () async {

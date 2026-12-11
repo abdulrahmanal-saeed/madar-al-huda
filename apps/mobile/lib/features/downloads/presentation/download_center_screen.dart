@@ -12,6 +12,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_panel.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../academy/presentation/academy_offline_card.dart';
 import '../../adhkar/data/adhkar_catalog.dart';
@@ -43,7 +44,6 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
     final language = Localizations.localeOf(context).languageCode;
     final number = decimalFormat(language).format;
     final busy = ref.watch(collectionDownloadsProvider)?.running == true;
@@ -90,9 +90,7 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
       ),
       child: Text(
         text,
-        style: theme.textTheme.titleSmall?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
     );
 
@@ -154,7 +152,8 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                       ),
                     ],
                     heading(l10n.downloadsRecitations),
-                    Card(
+                    MadarCard(
+                      padding: EdgeInsets.zero,
                       child: Column(
                         children: [
                           if (readers.isEmpty)
@@ -174,7 +173,8 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                       stories != null &&
                       stories.isNotEmpty) ...[
                     heading(l10n.downloadsStories),
-                    Card(
+                    MadarCard(
+                      padding: EdgeInsets.zero,
                       child: Column(
                         children: [
                           for (final series in stories)
@@ -190,15 +190,14 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                   if (_tab == _DownloadsTab.library) ...[
                     heading(l10n.downloadsLibrary),
                     const TafsirDownloadCard(),
-                    Card(
+                    MadarCard(
+                      padding: EdgeInsets.zero,
                       child: ListTile(
-                        leading: Icon(
+                        leading: MadarRowIcon(
                           libraryFeed != null
                               ? Icons.offline_pin
                               : Icons.cloud_download_outlined,
-                          color: libraryFeed != null
-                              ? theme.colorScheme.primary
-                              : null,
+                          category: MadarCategory.library,
                         ),
                         title: Text(l10n.downloadsLibraryBody),
                         subtitle: Text(
@@ -249,7 +248,8 @@ class _DownloadCenterScreenState extends ConsumerState<DownloadCenterScreen> {
                               ? section.title.ar
                               : section.title.en,
                         ),
-                        Card(
+                        MadarCard(
+                          padding: EdgeInsets.zero,
                           child: Column(
                             children: [
                               for (final series in section.seasons)
@@ -586,16 +586,19 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
     final theme = Theme.of(context);
     final state = ref.watch(mushafDownloadProvider);
     final downloads = ref.read(mushafDownloadProvider.notifier);
-    return Card(
+    return MadarCard(
       key: const Key('mushaf-downloads'),
-      margin: EdgeInsets.zero,
+      padding: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ListTile(
-              leading: const Icon(Icons.menu_book_outlined),
+              leading: const MadarRowIcon(
+                Icons.menu_book_outlined,
+                category: MadarCategory.quran,
+              ),
               title: Text(arabic ? 'المصحف بدون إنترنت' : 'Mushaf offline'),
               subtitle: Text(
                 arabic

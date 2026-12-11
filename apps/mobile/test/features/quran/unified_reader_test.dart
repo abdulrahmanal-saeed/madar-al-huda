@@ -93,7 +93,10 @@ void main() {
     );
     await tester.tap(find.byTooltip(l10n.readerIndex));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, l10n.readerPages));
+    final pages = find.widgetWithText(ChoiceChip, l10n.readerPages);
+    await tester.ensureVisible(pages);
+    await tester.pumpAndSettle();
+    await tester.tap(pages);
     await tester.pumpAndSettle();
     final number = find.widgetWithText(TextField, l10n.readerPageInput);
     await tester.enterText(number, '٦٠٥');

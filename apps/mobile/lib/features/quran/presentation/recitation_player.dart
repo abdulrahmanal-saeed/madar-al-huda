@@ -13,6 +13,7 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../data/chapter_reciters.dart';
 import '../data/mushaf_edition.dart';
 import '../data/offline_recitations.dart';
@@ -305,8 +306,8 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
         elevation: 3,
         shadowColor: scheme.shadow.withValues(alpha: .25),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .3)),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .5)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.sm),
@@ -357,13 +358,9 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                         padding: const EdgeInsets.all(AppSpacing.xs),
                         child: Row(
                           children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: scheme.primaryContainer,
-                              foregroundColor: scheme.onPrimaryContainer,
-                              child: const Icon(
-                                Icons.record_voice_over_outlined,
-                              ),
+                            const MadarRowIcon(
+                              Icons.record_voice_over_outlined,
+                              category: MadarCategory.quran,
                             ),
                             const SizedBox(width: AppSpacing.sm),
                             Expanded(
@@ -375,7 +372,10 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
                                     selected.name(language),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleSmall,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                   Row(
                                     children: [
@@ -503,6 +503,7 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).languageCode;
+    final tint = MadarCategory.quran.colors(theme.brightness);
     final needle = normalizeSearch(_query);
     final matches = needle.isEmpty
         ? widget.reciters
@@ -522,7 +523,13 @@ class _ReciterSheetState extends State<_ReciterSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(l10n.recitationReciter, style: theme.textTheme.titleLarge),
+                Text(
+                  l10n.recitationReciter,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 if (widget.reciters.length > 6)
                   TextField(
@@ -549,14 +556,20 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 final selected = reader.key == widget.selected.key;
                 return ListTile(
                   key: ValueKey('reciter-${reader.key}'),
-                  leading: Icon(
-                    selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: selected ? theme.colorScheme.primary : null,
+                  leading: const MadarRowIcon(
+                    Icons.record_voice_over_outlined,
+                    category: MadarCategory.quran,
                   ),
-                  title: Text(reader.name(language)),
-                  trailing: reader.hasOfflineAudio && phoneOnlyFeatures
+                  title: Text(
+                    reader.name(language),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  trailing: selected
+                      ? Icon(Icons.check_circle, color: tint.foreground)
+                      : reader.hasOfflineAudio && phoneOnlyFeatures
                       ? Icon(
                           Icons.download_for_offline_outlined,
                           size: 18,

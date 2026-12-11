@@ -16,7 +16,6 @@ import 'package:madar_al_huda/features/learning/data/episode_texts.dart';
 import 'package:madar_al_huda/features/learning/data/learning_catalog.dart';
 import 'package:madar_al_huda/features/learning/data/learning_files.dart';
 import 'package:madar_al_huda/features/learning/data/prophet_stories.dart';
-import 'package:madar_al_huda/features/learning/presentation/episode_series_screen.dart';
 import 'package:madar_al_huda/features/library/presentation/library_hub_screen.dart';
 import 'package:madar_al_huda/features/prayer/presentation/prayer_times_screen.dart';
 import 'package:madar_al_huda/features/qibla/presentation/qibla_screen.dart';
@@ -144,20 +143,16 @@ void main() {
     expect(find.text('Idris, peace be upon him'), findsOneWidget);
     await tester.tap(find.text('Adam, peace be upon him'));
     await tester.pumpAndSettle();
-    final formats = find.byKey(const Key('episode-format'));
-    expect(
-      find.descendant(of: formats, matching: find.text('Audio')),
-      findsOneWidget,
-    );
-    await tester.tap(
-      find.descendant(of: formats, matching: find.text('Video')),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.widget<SegmentedButton<EpisodeView>>(formats).selected, {
-      EpisodeView.watch,
-    });
-    expect(find.text('Episode 1'), findsOneWidget);
+    expect(find.byKey(const Key('series-resume')), findsOneWidget);
+    expect(find.text('Start listening'), findsOneWidget);
     expect(find.text('Episode 6'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey(1)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('episode-play')), findsOneWidget);
+    expect(find.byKey(const Key('episode-tab-listen')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('episode-tab-watch')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('episode-video-play')), findsOneWidget);
   });
 
   testWidgets('an episode with a text can be read, then the next one', (
@@ -187,12 +182,16 @@ void main() {
     );
     await tester.tap(find.text('Adam, peace be upon him'));
     await tester.pumpAndSettle();
-    final formats = find.byKey(const Key('episode-format'));
-    await tester.tap(find.descendant(of: formats, matching: find.text('Read')));
+    await tester.tap(find.byKey(const ValueKey(1)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('read-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('read-3')), findsNothing);
-    await tester.tap(find.byKey(const Key('episode-read-series')));
+    await tester.tap(find.byKey(const Key('episode-tab-read')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('episode-text')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('episode-menu-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Text of episode 1', findRichText: true),

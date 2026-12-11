@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
+import 'package:madar_al_huda/features/journeys/presentation/journey_sections.dart';
 import 'package:madar_al_huda/features/tafsir_journey/data/journey_offline.dart';
 import 'package:madar_al_huda/features/tafsir_journey/domain/journey_content.dart';
 import 'package:madar_al_huda/features/tafsir_journey/presentation/journey_unit_panel.dart';
@@ -127,12 +128,13 @@ void main() {
     await tester.ensureVisible(find.text('Vocabulary'));
     await tester.tap(find.text('Vocabulary'));
     await tester.pumpAndSettle();
+    expect(find.byType(JourneyVocabularyList), findsOneWidget);
     // This verse's word comes first.
     final beta = tester.getTopLeft(
-      find.bySemanticsLabel('Beta: Second placeholder'),
+      find.textContaining('Second placeholder', findRichText: true),
     );
     final alpha = tester.getTopLeft(
-      find.bySemanticsLabel('Alpha: First placeholder'),
+      find.textContaining('First placeholder', findRichText: true),
     );
     expect(beta.dy, lessThan(alpha.dy));
     await tester.ensureVisible(find.text('Reflection'));

@@ -7,6 +7,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../feedback/feedback_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../fiqh/presentation/fiqh_screen.dart';
@@ -332,20 +333,25 @@ class _RecordBody extends ConsumerWidget {
     IconData icon,
     Widget child,
   ) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(top: AppSpacing.md),
-      child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: MadarCard(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, size: 20, color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
+                MadarRowIcon(icon, category: MadarCategory.library),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -521,43 +527,62 @@ class _RecordBody extends ConsumerWidget {
                       ),
                     ),
                   const SizedBox(height: AppSpacing.md),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
-                      borderRadius: AppRadii.xlAll,
-                      border: Border.all(color: scheme.outlineVariant),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (record.text.ar.isNotEmpty)
-                            SelectableText(
-                              record.text.ar,
-                              key: const Key('hadith-arabic'),
-                              textDirection: TextDirection.rtl,
-                              style: reading,
+                  MadarCard(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (record.text.ar.isNotEmpty)
+                          SelectableText(
+                            record.text.ar,
+                            key: const Key('hadith-arabic'),
+                            textDirection: TextDirection.rtl,
+                            style: reading,
+                          ),
+                        if (translation.isNotEmpty) ...[
+                          const Divider(height: AppSpacing.xl),
+                          Text(
+                            l10n.hadithTranslation,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.primary,
                             ),
-                          if (translation.isNotEmpty) ...[
-                            const Divider(height: AppSpacing.xl),
-                            Text(
-                              l10n.hadithTranslation,
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: scheme.primary,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          SelectableText(
+                            translation,
+                            key: const Key('hadith-translation'),
+                            style: bodyStyle,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (record.gradings.isNotEmpty)
+                    _section(
+                      context,
+                      l10n.hadithGradesTitle,
+                      Icons.verified_outlined,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final grading in record.gradings)
+                            _GradeRow(grading: grading, language: language),
+                          if (tones.length > 1)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.xs,
+                              ),
+                              child: Text(
+                                l10n.hadithGradesDiffer,
+                                key: const Key('hadith-grades-differ'),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.xs),
-                            SelectableText(
-                              translation,
-                              key: const Key('hadith-translation'),
-                              style: bodyStyle,
-                            ),
-                          ],
                         ],
                       ),
                     ),
-                  ),
                   _Actions(record: record, number: number, credits: credits),
                   if (record.editorial.narrators.isNotEmpty)
                     _section(
@@ -637,32 +662,6 @@ class _RecordBody extends ConsumerWidget {
                                 item.text.pick(language),
                               ].join('\n'),
                               item.references,
-                            ),
-                        ],
-                      ),
-                    ),
-                  if (record.gradings.isNotEmpty)
-                    _section(
-                      context,
-                      l10n.hadithGradesTitle,
-                      Icons.verified_outlined,
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final grading in record.gradings)
-                            _GradeRow(grading: grading, language: language),
-                          if (tones.length > 1)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.xs,
-                              ),
-                              child: Text(
-                                l10n.hadithGradesDiffer,
-                                key: const Key('hadith-grades-differ'),
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
                             ),
                         ],
                       ),
@@ -944,18 +943,11 @@ class _GradeRow extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: AppSpacing.sm,
         children: [
-          Chip(
+          MadarPill(
+            text,
             key: const Key('hadith-grade'),
-            avatar: Icon(
-              switch (reading.tone) {
-                HadithGradeTone.authentic => Icons.verified,
-                HadithGradeTone.weak => Icons.error_outline,
-                _ => Icons.info_outline,
-              },
-              size: 18,
-              color: color,
-            ),
-            label: Text(text),
+            background: color.withValues(alpha: .12),
+            foreground: color,
           ),
           if (scholar.isNotEmpty)
             Text(

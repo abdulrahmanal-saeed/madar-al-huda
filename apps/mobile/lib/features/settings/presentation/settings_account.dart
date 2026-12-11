@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/auth/google_account.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 
 class SettingsAccount extends ConsumerStatefulWidget {
   const SettingsAccount({super.key});
@@ -49,7 +50,7 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
       return Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.account_circle_outlined),
+            leading: const MadarRowIcon(Icons.account_circle_outlined),
             title: Text(l10n.settingsGoogleAccount),
             subtitle: switch (user.email) {
               final email? => Text(email, textDirection: TextDirection.ltr),
@@ -58,7 +59,7 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
           ),
           const _DeleteAccountTile(),
           ListTile(
-            leading: const Icon(Icons.logout),
+            leading: const MadarRowIcon(Icons.logout),
             title: Text(l10n.settingsGoogleSignOut),
             enabled: !_working,
             onTap: () => _run(
@@ -73,13 +74,13 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
     return Column(
       children: [
         ListTile(
-          leading: const Icon(Icons.person_outline),
+          leading: const MadarRowIcon(Icons.person_outline),
           title: Text(l10n.settingsGuestMode),
           subtitle: Text(l10n.settingsGuestModeBody),
         ),
         if (auth != null)
           ListTile(
-            leading: const Icon(Icons.login),
+            leading: const MadarRowIcon(Icons.login),
             title: Text(l10n.settingsGoogleSignIn),
             enabled: !_working,
             onTap: () => _run(() async {
@@ -101,7 +102,7 @@ class _DeleteAccountTile extends StatelessWidget {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
     return ListTile(
       key: const ValueKey('request-account-deletion'),
-      leading: const Icon(Icons.person_remove_outlined),
+      leading: const MadarRowIcon(Icons.person_remove_outlined),
       title: Text(ar ? 'طلب حذف الحساب والبيانات' : 'Request account deletion'),
       onTap: () async {
         final uri = Uri(

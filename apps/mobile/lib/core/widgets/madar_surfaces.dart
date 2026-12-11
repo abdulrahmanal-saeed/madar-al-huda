@@ -6,7 +6,6 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../theme/brand_palette.dart';
 import 'madar_loader.dart';
@@ -18,7 +17,7 @@ enum MadarTone { warm, calm }
 
 extension MadarToneColors on MadarTone {
   Color accent(ColorScheme scheme) =>
-      this == MadarTone.warm ? scheme.primary : scheme.secondary;
+      this == MadarTone.warm ? scheme.secondary : scheme.primary;
 
   /// The soft background behind the accent: warm sits on the secondary
   /// container and calm on the primary one, which gives the peach and
@@ -30,6 +29,70 @@ extension MadarToneColors on MadarTone {
   Color onContainer(ColorScheme scheme) => this == MadarTone.warm
       ? scheme.onSecondaryContainer
       : scheme.onPrimaryContainer;
+}
+
+/// The design's section tints: Quran indigo, remembrance amber, academy
+/// violet, library blue and the coral of "now".
+enum MadarCategory { quran, adhkar, academy, library, now }
+
+extension MadarCategoryColors on MadarCategory {
+  /// The soft tile background and the ink on it, for light or night.
+  ({Color background, Color foreground}) colors(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final (light, night) = switch (this) {
+      MadarCategory.quran => (
+        (0xFFECE9F8, 0xFF2B1F6B),
+        (0xFF2C2554, 0xFFBBA9FF),
+      ),
+      MadarCategory.adhkar => (
+        (0xFFFAEED7, 0xFF8F5405),
+        (0xFF3A2A10, 0xFFF1BE6A),
+      ),
+      MadarCategory.academy => (
+        (0xFFEEE9FC, 0xFF5537BD),
+        (0xFF2A2350, 0xFFC3B2FF),
+      ),
+      MadarCategory.library => (
+        (0xFFE2EDF5, 0xFF1C5C86),
+        (0xFF15293A, 0xFF8EC3EA),
+      ),
+      MadarCategory.now => ((0xFFFBE8E2, 0xFFC43F23), (0xFF3A1E18, 0xFFFF8A6A)),
+    };
+    final (background, foreground) = dark ? night : light;
+    return (background: Color(background), foreground: Color(foreground));
+  }
+}
+
+/// A small rounded label, such as «صحيح» or «رحلتك».
+class MadarPill extends StatelessWidget {
+  const MadarPill(this.label, {super.key, this.background, this.foreground});
+
+  final String label;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background ?? scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        child: Text(
+          label,
+          maxLines: 1,
+          style: TextStyle(
+            color: foreground ?? scheme.primary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Colours of the night hero card.
@@ -53,14 +116,19 @@ class MadarHero extends StatelessWidget {
     required this.child,
     super.key,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.lg),
-    this.radius = 28,
+    this.padding = const EdgeInsets.all(18),
+    this.radius = 24,
+    this.color,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
   final double radius;
+
+  /// A flat background in place of the palette's night gradient, such as
+  /// the amber of the remembrance card or the blue of Ramadan.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -72,11 +140,14 @@ class MadarHero extends StatelessWidget {
         type: MaterialType.transparency,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [colors.start, colors.end],
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-            ),
+            color: color,
+            gradient: color != null
+                ? null
+                : LinearGradient(
+                    colors: [colors.start, colors.end],
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                  ),
           ),
           child: InkWell(
             onTap: onTap,
@@ -141,6 +212,27 @@ class MadarBadge extends StatelessWidget {
   }
 }
 
+/// The 40px tinted square that leads a settings-style row: neutral unless
+/// the row belongs to a category.
+class MadarRowIcon extends StatelessWidget {
+  const MadarRowIcon(this.icon, {super.key, this.category});
+
+  final IconData icon;
+  final MadarCategory? category;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = category?.colors(theme.brightness);
+    return MadarBadge(
+      icon: icon,
+      size: 40,
+      background: tint?.background ?? theme.colorScheme.surfaceContainer,
+      foreground: tint?.foreground ?? theme.colorScheme.onSurfaceVariant,
+    );
+  }
+}
+
 /// A slim rounded progress bar.
 class MadarBar extends StatelessWidget {
   const MadarBar({
@@ -148,7 +240,7 @@ class MadarBar extends StatelessWidget {
     super.key,
     this.color,
     this.background,
-    this.height = 5,
+    this.height = 6,
   });
 
   final double value;
@@ -165,7 +257,7 @@ class MadarBar extends StatelessWidget {
         value: value.clamp(0.0, 1.0),
         minHeight: height,
         color: color ?? scheme.primary,
-        backgroundColor: background ?? scheme.surfaceContainerHighest,
+        backgroundColor: background ?? scheme.surfaceContainer,
       ),
     );
   }
@@ -190,8 +282,9 @@ class MadarSectionTitle extends StatelessWidget {
               header: true,
               child: Text(
                 text,
-                style: theme.textTheme.titleMedium?.merge(
-                  AppTheme.headingStyle(FontWeight.w700),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -209,10 +302,11 @@ class MadarCard extends StatelessWidget {
     required this.child,
     super.key,
     this.onTap,
-    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.color,
-    this.radius = 22,
+    this.radius = 18,
     this.borderColor,
+    this.margin,
   });
 
   final Widget child;
@@ -222,17 +316,18 @@ class MadarCard extends StatelessWidget {
   final double radius;
   final Color? borderColor;
 
+  /// Space kept around the card, as [Card.margin] does; none by default.
+  final EdgeInsetsGeometry? margin;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final shape = BorderRadius.circular(radius);
-    return Material(
-      color: color ?? scheme.surfaceContainerLowest,
+    final card = Material(
+      color: color ?? scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: shape,
-        side: BorderSide(
-          color: borderColor ?? scheme.outlineVariant.withValues(alpha: .16),
-        ),
+        side: BorderSide(color: borderColor ?? scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -240,6 +335,7 @@ class MadarCard extends StatelessWidget {
         child: Padding(padding: padding, child: child),
       ),
     );
+    return margin == null ? card : Padding(padding: margin!, child: card);
   }
 }
 
@@ -323,6 +419,7 @@ class MadarToolTile extends StatelessWidget {
     required this.onTap,
     super.key,
     this.tone = MadarTone.calm,
+    this.category,
   });
 
   final IconData icon;
@@ -330,9 +427,13 @@ class MadarToolTile extends StatelessWidget {
   final VoidCallback onTap;
   final MadarTone tone;
 
+  /// The design's section tint; without it the tile takes [tone].
+  final MadarCategory? category;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tint = category?.colors(theme.brightness);
     return Semantics(
       button: true,
       child: InkWell(
@@ -342,7 +443,13 @@ class MadarToolTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           child: Column(
             children: [
-              MadarBadge(icon: icon, tone: tone, size: 54),
+              MadarBadge(
+                icon: icon,
+                tone: tone,
+                size: 56,
+                background: tint?.background,
+                foreground: tint?.foreground,
+              ),
               const SizedBox(height: AppSpacing.xs),
               Flexible(
                 child: Text(
@@ -351,7 +458,9 @@ class MadarToolTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ),

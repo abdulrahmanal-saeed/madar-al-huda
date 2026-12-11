@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/content/app_settings.dart';
+import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../../../core/storage/storage_providers.dart';
@@ -100,6 +101,15 @@ final tafsirJourneyEntry = JourneyEntry(
   forgetProgress: _forgetTafsir,
 );
 
+/// Where a journey's address leads: the journey itself, when it is
+/// available in this build.
+String? journeyEntryRoute(List<JourneyEntry> catalog, String? id) {
+  for (final entry in catalog) {
+    if (entry.id == id) return entry.route;
+  }
+  return null;
+}
+
 /// A journey released from the dashboard, opened with the shared journey
 /// screens. Its progress is kept in the shared journeys store.
 JourneyEntry remoteJourneyEntry(RemoteJourney journey) => JourneyEntry(
@@ -120,11 +130,51 @@ final journeyCatalogProvider = Provider<List<JourneyEntry>>((ref) {
   final remote = journeysHomeEnabled
       ? ref.watch(remoteJourneysProvider).value ?? const <RemoteJourney>[]
       : const <RemoteJourney>[];
+  // The calendar is read only when a Ramadan journey is released.
+  var inSeason = false;
+  if (remote.any((journey) => ramadanJourney(journey.definition))) {
+    inSeason = ramadanSeasonShown(
+      DateTime.now(),
+      ref.watch(appSettingsProvider).ramadan,
+      ref.watch(journeyCalendarProvider),
+    );
+  }
   return [
     if (journeyPreviewEnabled || journeyReleaseEnabled) tafsirJourneyEntry,
-    for (final journey in remote) remoteJourneyEntry(journey),
+    for (final journey in remote)
+      if (inSeason || !ramadanJourney(journey.definition))
+        remoteJourneyEntry(journey),
   ];
 });
+
+/// Whether [definition] is dated by Ramadan: one of its sessions sits on
+/// the start of Ramadan or on Eid al-Fitr.
+bool ramadanJourney(JourneyDefinition definition) => definition.sessions.any(
+  (session) => switch (session.anchor?.event) {
+    JourneyCalendarEvent.ramadanStart || JourneyCalendarEvent.eidAlFitr => true,
+    _ => false,
+  },
+);
+
+/// Whether a Ramadan journey shows on [now]: between the owner's dates when
+/// set in the dashboard, otherwise from 1 Rajab, when the preparation
+/// begins, to a week after Eid al-Fitr.
+bool ramadanSeasonShown(
+  DateTime now,
+  RamadanDates dates,
+  JourneyCalendar calendar,
+) {
+  final today = journeyDay(now);
+  final year = civilHijri(today)?.year;
+  final from =
+      dates.showFrom ?? (year == null ? null : calendar.month(year, 7)?.start);
+  final eid = year == null
+      ? null
+      : calendar.eventDay(JourneyCalendarEvent.eidAlFitr, year);
+  final until = dates.showUntil ?? eid?.add(const Duration(days: 6));
+  if (from == null || until == null) return true;
+  return !today.isBefore(from) && !today.isAfter(until);
+}
 
 /// Whether the owner's dashboard switch lets the journeys show. On until the
 /// published library says `false`, so an old or missing feed hides nothing.

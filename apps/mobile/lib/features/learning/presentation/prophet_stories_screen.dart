@@ -10,6 +10,7 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/learning_catalog.dart';
@@ -104,18 +105,17 @@ class ProphetStoriesScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Card(
-                        color: theme.colorScheme.primary,
-                        margin: const EdgeInsets.only(top: AppSpacing.sm),
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: MadarHero(
+                          color: const Color(0xFF2E2170),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 l10n.learningStoriesIntro,
                                 style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: theme.colorScheme.onPrimary,
+                                  color: Colors.white,
                                   height: 1.6,
                                 ),
                               ),
@@ -129,9 +129,7 @@ class ProphetStoriesScreen extends ConsumerWidget {
                                   episodes,
                                 ),
                                 style: theme.textTheme.labelLarge?.copyWith(
-                                  color: theme.colorScheme.onPrimary.withValues(
-                                    alpha: 0.8,
-                                  ),
+                                  color: const Color(0xDBFFFFFF),
                                 ),
                               ),
                               if (episodes > 0 && phoneOnlyFeatures) ...[
@@ -154,6 +152,15 @@ class ProphetStoriesScreen extends ConsumerWidget {
                       ),
                       const CollectionDownloadStatus(),
                       const SizedBox(height: AppSpacing.md),
+                      SeriesResumeHero(
+                        seasons: series,
+                        onlyOnceStarted: true,
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        onPlay: (story, episode, start) =>
+                            playEpisode(context, ref, story, episode, start),
+                        onOpen: (story, episode) =>
+                            openEpisode(context, story, episode),
+                      ),
                       for (final story in series) _StoryCard(story: story),
                       const SizedBox(height: AppSpacing.xl),
                     ],
@@ -182,72 +189,71 @@ class _StoryCard extends StatelessWidget {
     final numbers = decimalFormat(language);
     final title = story.title(language);
     final empty = story.episodes.isEmpty;
+    final tint = MadarCategory.library.colors(theme.brightness);
     final formats = [
       for (final format in LessonFormat.values)
         if (story.queue(format, 1).isNotEmpty) format,
     ];
-    return Card(
+    return Padding(
       key: ValueKey('story-${story.id}'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MadarCard(
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(builder: (_) => EpisodeSeriesScreen(series: story)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              ProphetBadge(title: title, size: 64, muted: empty),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            ProphetBadge(title: title, size: 48, muted: empty),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            empty
-                                ? l10n.learningSoon
-                                : l10n.learningEpisodeCount(
-                                    numbers.format(story.episodes.length),
-                                    story.episodes.length,
-                                  ),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        for (final format in formats) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Icon(
-                            format == LessonFormat.audio
-                                ? Icons.headphones_outlined
-                                : Icons.videocam_outlined,
-                            size: 16,
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          empty
+                              ? l10n.learningSoon
+                              : l10n.learningEpisodeCount(
+                                  numbers.format(story.episodes.length),
+                                  story.episodes.length,
+                                ),
+                          style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
-                        ],
+                        ),
+                      ),
+                      for (final format in formats) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Icon(
+                          format == LessonFormat.audio
+                              ? Icons.headphones_outlined
+                              : Icons.videocam_outlined,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-              Icon(
-                empty ? Icons.schedule : Icons.play_circle_fill,
-                size: empty ? 24 : 40,
-                color: empty ? scheme.outline : scheme.primary,
-              ),
-            ],
-          ),
+            ),
+            Icon(
+              empty ? Icons.schedule : Icons.play_circle_fill,
+              size: empty ? 24 : 34,
+              color: empty ? scheme.outline : tint.foreground,
+            ),
+          ],
         ),
       ),
     );
