@@ -242,7 +242,8 @@ class _MushafIndexState extends State<MushafIndex> {
                       _Index.juzs => l10n.readerJuzLabel(number),
                       _Index.hizbs => l10n.readerHizbLabel(number),
                       _Index.pages => l10n.readerPageLabel(number),
-                      _ => '$surah · ${numbers.format(ref.ayah)}',
+                      _ =>
+                        '$surah${context.labelSeparator}${numbers.format(ref.ayah)}',
                     };
                     final subtitle = switch (_index) {
                       _Index.search || _Index.bookmarks => Text(
@@ -258,7 +259,9 @@ class _MushafIndexState extends State<MushafIndex> {
                           ),
                         ),
                       ),
-                      _ => Text('$surah · ${numbers.format(ref.ayah)}'),
+                      _ => Text(
+                        '$surah${context.labelSeparator}${numbers.format(ref.ayah)}',
+                      ),
                     };
                     return ListTile(
                       title: Text(title),

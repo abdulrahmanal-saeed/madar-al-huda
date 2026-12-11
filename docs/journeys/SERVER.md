@@ -105,6 +105,6 @@ only once the owner approved that exact row.
 
 ## Not in this change
 
-Publishing, staging journey files for the app, the Ramadan V2 importer,
-the Home section and journey screens, reminders and offline packages for
+Publishing, staging journey files for the app, importing the Ramadan V2
+package (it has a [dry run](RAMADAN_V2_IMPORT.md) only), the Home section and journey screens, reminders and offline packages for
 other journeys. No migration has been run on the live database.

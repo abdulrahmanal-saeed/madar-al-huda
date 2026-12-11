@@ -624,7 +624,7 @@ class _MushafDownloadsState extends ConsumerState<MushafDownloads> {
                         subtitle: Text(
                           entry?.failed == true
                               ? (arabic
-                                    ? '$status · توقف التحميل، تحقق من الاتصال'
+                                    ? '$status، توقف التحميل، تحقق من الاتصال'
                                     : '$status · Stopped, check your connection')
                               : status,
                         ),

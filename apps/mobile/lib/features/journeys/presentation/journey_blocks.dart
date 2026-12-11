@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/content/managed_library.dart';
+import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../academy/data/academy_data.dart';
@@ -15,6 +15,7 @@ import '../../fiqh/presentation/fiqh_screen.dart';
 import '../../hadith/data/hadith_app_data.dart';
 import '../../hadith/presentation/hadith_record_reader.dart';
 import '../../names/names_screen.dart';
+import '../../quran/data/mushaf_edition.dart';
 import '../domain/journey_definition.dart';
 import 'journey_sections.dart';
 
@@ -371,16 +372,40 @@ final _quranRange = RegExp(r'^([0-9]{1,3}):([0-9]{1,3})-([0-9]{1,3})$');
   return (surah: surah, from: from, to: to);
 }
 
-class _QuranRangeBlock extends StatelessWidget {
+/// The subtitle of a Quran range: the surah's name and the verse range in
+/// the reader's own digits, as "البقرة ١٨٣–١٨٥" or "Al-Baqarah 183–185".
+/// Without the surah's name (the Mushaf data is still loading) it reads
+/// "سورة ٢، الآيات ١٨٣–١٨٥". No colon: "2:183" next to a dash is reordered
+/// in right-to-left text and reads as "185-2:183".
+String quranRangeLabel(
+  String language,
+  ({int surah, int from, int to}) range, {
+  String? surahName,
+}) {
+  final ar = language == 'ar';
+  final number = decimalFormat(language).format;
+  final single = range.from == range.to;
+  final verses = single
+      ? number(range.from)
+      : '${number(range.from)}–${number(range.to)}';
+  if (surahName != null && surahName.isNotEmpty) return '$surahName $verses';
+  final surah = number(range.surah);
+  if (ar) {
+    return 'سورة $surah، ${single ? 'الآية' : 'الآيات'} $verses';
+  }
+  return 'Surah $surah, ${single ? 'verse' : 'verses'} $verses';
+}
+
+class _QuranRangeBlock extends ConsumerWidget {
   const _QuranRangeBlock({required this.id});
   final String id;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final range = parseQuranRange(id);
     if (range == null) return const JourneyPartUnavailable();
-    final language = Localizations.localeOf(context).toLanguageTag();
-    String n(int value) => NumberFormat.decimalPattern(language).format(value);
+    final language = Localizations.localeOf(context).languageCode;
+    final edition = ref.watch(mushafEditionProvider).value;
     return _LinkCard(
       icon: Icons.chrome_reader_mode_outlined,
       title: journeyCopy(
@@ -388,7 +413,11 @@ class _QuranRangeBlock extends StatelessWidget {
         'اقرأ الآيات في المصحف',
         'Read in the Mushaf',
       ),
-      subtitle: '${n(range.surah)}:${n(range.from)}–${n(range.to)}',
+      subtitle: quranRangeLabel(
+        language,
+        range,
+        surahName: edition?.surahs[range.surah - 1].name(language),
+      ),
       onTap: () => context.push(AppRoutes.verse(range.surah, range.from)),
     );
   }

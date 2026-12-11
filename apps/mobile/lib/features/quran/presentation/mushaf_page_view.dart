@@ -246,7 +246,7 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
                   children: [
                     Expanded(
                       child: Text(
-                        '$pageSurah · ${context.l10n.readerJuzLabel(juz == lastJuz ? juz : '$juz–$lastJuz')}',
+                        '$pageSurah${context.labelSeparator}${context.l10n.readerJuzLabel(juz == lastJuz ? juz : '$juz–$lastJuz')}',
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: ink.withValues(alpha: .85),
                         ),
@@ -263,7 +263,7 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
                 if (requested != null && qcf == null && !requested.isLoading)
                   Text(
                     locale == 'ar'
-                        ? 'هذه الصفحة لم تُحمَّل بعد · تظهر بخط بديل حتى يتوفر الاتصال'
+                        ? 'هذه الصفحة لم تُحمَّل بعد، تظهر بخط بديل حتى يتوفر الاتصال'
                         : 'Page not downloaded yet · shown in a fallback script until online',
                     style: theme.textTheme.bodySmall,
                   ),
@@ -327,7 +327,7 @@ class MushafPageViewState extends ConsumerState<MushafPageView> {
                         mode: LaunchMode.externalApplication,
                       ),
                       child: Text(
-                        locale == 'ar' ? 'النص · Tanzil' : 'Text · Tanzil',
+                        locale == 'ar' ? 'النص، Tanzil' : 'Text · Tanzil',
                       ),
                     ),
                   ),
