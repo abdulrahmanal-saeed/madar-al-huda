@@ -278,10 +278,16 @@ class _DayBar extends StatelessWidget {
     final title = offset == 0
         ? l10n.prayerToday
         : DateFormat.MMMEd(locale.toLanguageTag()).format(date);
+    final round = IconButton.styleFrom(
+      fixedSize: const Size.square(44),
+      backgroundColor: theme.colorScheme.surfaceContainerLow,
+      side: BorderSide(color: theme.colorScheme.outlineVariant),
+    );
     return Row(
       key: const Key('prayer-day-bar'),
       children: [
         IconButton(
+          style: round,
           tooltip: l10n.prayerPreviousDay,
           onPressed: offset > -30 ? () => onChange(offset - 1) : null,
           icon: const Icon(Icons.chevron_left),
@@ -317,6 +323,7 @@ class _DayBar extends StatelessWidget {
           ),
         ),
         IconButton(
+          style: round,
           tooltip: l10n.prayerNextDay,
           onPressed: offset < 30 ? () => onChange(offset + 1) : null,
           icon: const Icon(Icons.chevron_right),
@@ -342,18 +349,20 @@ class _Timetable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final language = Localizations.localeOf(context).languageCode;
     final clock = DateFormat.jm(
       Localizations.localeOf(context).toLanguageTag(),
     );
+    final line = Theme.of(context).colorScheme.outlineVariant;
+    final rows = schedule.today.toList();
     return MadarCard(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
         children: [
-          for (final entry in schedule.today)
+          for (final (index, entry) in rows.indexed) ...[
+            if (index > 0)
+              Divider(height: 1, indent: 12, endIndent: 12, color: line),
             _PrayerTimeRow(
               key: ValueKey('prayer-row-${entry.slot.name}'),
-              icon: prayerIcon(entry.slot),
               title: prayerName(entry.slot, l10n),
               time: clock.format(entry.time),
               iqama: switch (iqamaTime(entry, offsets)) {
@@ -362,35 +371,26 @@ class _Timetable extends StatelessWidget {
               },
               active: today && entry == schedule.next,
               passed: today && !entry.time.isAfter(now),
-              left: today && entry == schedule.next
-                  ? l10n.prayerIn(
-                      clockDuration(
-                        entry.time.difference(now),
-                        language,
-                        seconds: false,
-                      ),
-                    )
-                  : null,
             ),
+          ],
         ],
       ),
     );
   }
 }
 
+/// One prayer: its name and iqama under it, the time at the end; the next
+/// prayer sits on a soft coral band with a «Next» pill, as on the board.
 class _PrayerTimeRow extends StatelessWidget {
   const _PrayerTimeRow({
-    required this.icon,
     required this.title,
     required this.time,
     required this.active,
     required this.passed,
     this.iqama,
-    this.left,
     super.key,
   });
 
-  final IconData icon;
   final String title;
   final String time;
 
@@ -399,65 +399,67 @@ class _PrayerTimeRow extends StatelessWidget {
   final bool active;
   final bool passed;
 
-  /// «in 1:24», on the next prayer.
-  final String? left;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final ink = active ? scheme.onPrimaryContainer : scheme.onSurface;
-    final style = theme.textTheme.titleMedium?.copyWith(
-      color: ink,
-      fontWeight: active ? FontWeight.w800 : FontWeight.w500,
-    );
+    final now = MadarCategory.now.colors(theme.brightness);
     return Semantics(
       selected: active,
       child: Opacity(
         opacity: passed && !active ? .55 : 1,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
           decoration: active
               ? BoxDecoration(
-                  color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: scheme.primary.withValues(alpha: .3),
-                    width: 1.5,
-                  ),
+                  color: now.background,
+                  borderRadius: BorderRadius.circular(14),
                 )
               : null,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: active ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(child: Text(title, style: style)),
-              if (left != null) ...[
-                Text(
-                  left!,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(time, style: style),
-                  if (iqama case final iqama?)
-                    Text(
-                      iqama,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (active)
+                          MadarPill(
+                            context.l10n.prayerNextBadge,
+                            background: now.foreground,
+                            foreground: Colors.white,
+                          ),
+                      ],
                     ),
-                ],
+                    if (iqama case final iqama?)
+                      Text(
+                        iqama,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Text(
+                time,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
