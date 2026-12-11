@@ -19,6 +19,9 @@ renderer.
 | Pacing | `lib/features/journeys/domain/journey_pacing.dart` | Daily amount, catch-up (at most twice the daily amount), pace, estimated finish, re-anchoring when the plan changes. Used by the Tafsir Journey |
 | Store | `lib/features/journeys/data/journeys_store.dart` | Key `journeys.v1`, one document for every journey |
 | Tafsir adapter | `lib/features/tafsir_journey/domain/tafsir_journey_policy.dart` | The Tafsir definition (30 juz phases, 120 units, four plans) and the mapping between the Tafsir model and an enrollment |
+| Calendar | `lib/features/journeys/domain/journey_calendar.dart` | Hijri month dates from the civil calendar, the learner's one-day correction and confirmed month length, per Hijri year. See [Schedules](SCHEDULES.md) |
+| Schedule | `lib/features/journeys/domain/journey_schedule.dart` | Places every session in time for all six strategies: due, open, upcoming, locked or skipped |
+| Block view | `lib/features/journeys/presentation/journey_blocks.dart` | Shows a session block with the app's own article, fiqh, hadith, names, Academy, audio and Mushaf widgets. Anything else shows as unavailable |
 
 ## Definition contract (version 1)
 
@@ -122,8 +125,8 @@ does, instead of putting those rules in the engine.
 
 ## Not in this PR
 
-Calendar dates and Ramadan rules, content block renderers and the knowledge
-graph resolver, server and admin definitions, MCP tools, the Ramadan V2
+The knowledge graph resolver for block references, server and admin
+definitions, MCP tools, the Ramadan V2
 importer, the Home "Spiritual Journeys" section and journey screens,
 reminders and offline packages for other journeys. Each comes in its own
 draft PR.

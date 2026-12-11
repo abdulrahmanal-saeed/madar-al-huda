@@ -27,6 +27,7 @@ import 'features/fiqh/data/fiqh_reading.dart';
 import 'features/hadith/data/hadith_app_data.dart';
 import 'features/hadith/data/hadith_favorites.dart';
 import 'features/hadith/presentation/hadith_auto_download.dart';
+import 'features/journeys/data/journey_calendar_store.dart';
 import 'features/journeys/data/journeys_store.dart';
 import 'features/library/application/library_texts_sync.dart';
 import 'features/prayer/application/prayer_preferences.dart';
@@ -166,6 +167,7 @@ final Set<String> storageAllowList = {
   TafsirDownloads.excludedKey,
   journeyProgressKey,
   journeysStorageKey,
+  journeyCalendarStorageKey,
 };
 
 /// Opens on-device preferences. If the platform store is unavailable the app

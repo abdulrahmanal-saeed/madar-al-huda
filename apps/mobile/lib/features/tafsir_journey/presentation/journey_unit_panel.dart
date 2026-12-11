@@ -9,6 +9,7 @@ import '../../academy/domain/academy_activity_engine.dart';
 import '../../academy/domain/academy_models.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
+import '../../journeys/presentation/journey_sections.dart';
 import '../../names/names_screen.dart';
 import '../data/journey_downloads.dart';
 import '../data/journey_offline.dart';
@@ -88,6 +89,7 @@ class JourneyUnitPanel extends ConsumerWidget {
         final unit = loaded.content;
         final lesson = unit.lessons[language]!;
         final paragraph = lesson.verses[ayah];
+        final sections = unit.sectionsFor(language);
         final isDraft = unit.visibility == JourneyVisibility.privateStaging;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,6 +103,15 @@ class JourneyUnitPanel extends ConsumerWidget {
               Text(
                 language == 'ar' ? unit.title.ar : unit.title.en,
                 style: Theme.of(context).textTheme.titleLarge,
+              ),
+            // Optional lesson parts, shown only when the reviewed document
+            // has them.
+            if (sections.overview case final overview?)
+              JourneySection(
+                key: const ValueKey('journey-overview'),
+                title: copy('المعنى الإجمالي', 'Overview'),
+                icon: Icons.lightbulb_outline_rounded,
+                child: JourneyProse(overview),
               ),
             if (paragraph != null) ...[
               const SizedBox(height: AppSpacing.md),
@@ -117,6 +128,24 @@ class JourneyUnitPanel extends ConsumerWidget {
                 ),
               ),
             ],
+            if (sections.vocabulary.isNotEmpty)
+              JourneySection(
+                key: const ValueKey('journey-vocabulary'),
+                title: copy('المفردات', 'Vocabulary'),
+                icon: Icons.translate_rounded,
+                initiallyExpanded: false,
+                child: JourneyVocabularyList(
+                  items: [
+                    // This verse's words first, then the rest of the unit.
+                    for (final word in sections.vocabulary)
+                      if (word.verse == ayah)
+                        (term: word.term, meaning: word.meaning),
+                    for (final word in sections.vocabulary)
+                      if (word.verse != ayah)
+                        (term: word.term, meaning: word.meaning),
+                  ],
+                ),
+              ),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               leading: const Icon(Icons.article_outlined),
@@ -131,6 +160,14 @@ class JourneyUnitPanel extends ConsumerWidget {
                 ),
               ],
             ),
+            if (sections.reflection case final reflection?)
+              JourneySection(
+                key: const ValueKey('journey-reflection'),
+                title: copy('وقفة تأمل', 'Reflection'),
+                icon: Icons.self_improvement_rounded,
+                initiallyExpanded: false,
+                child: JourneyProse(reflection),
+              ),
             if (unit.related.isNotEmpty)
               _JourneyRelated(related: unit.related, draft: isDraft),
             if (unit.activity.isNotEmpty)
