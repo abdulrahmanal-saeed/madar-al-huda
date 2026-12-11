@@ -8,6 +8,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
@@ -329,67 +330,74 @@ class _IssueCard extends StatelessWidget {
       for (final school in fiqhSchools)
         if (_hasFiqhContent(positions[school])) school,
     ];
-    return Card(
+    final tints = {
+      for (final school in schools) school: _schoolColor(school, scheme),
+    };
+    return Padding(
       key: ValueKey('fiqh-issue-${issue['id']}'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MadarCard(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (category.isNotEmpty || saved)
               Row(
                 children: [
-                  if (category.isNotEmpty)
-                    Flexible(
-                      child: MetaPill(
-                        label: category,
-                        icon: Icons.folder_outlined,
+                  Expanded(
+                    child: Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  const Spacer(),
+                  ),
                   if (saved)
                     Icon(Icons.bookmark, size: 18, color: scheme.primary),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 4),
+            Text(
+              fiqhText(issue['title'], ar),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+            if (summary.isNotEmpty) ...[
+              const SizedBox(height: 2),
               Text(
-                fiqhText(issue['title'], ar),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  height: 1.4,
+                summary,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                  height: 1.5,
                 ),
               ),
-              if (summary.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  summary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    height: 1.55,
-                  ),
-                ),
-              ],
-              if (schools.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    for (final school in schools)
-                      MetaPill(
-                        label: _schoolName(school, ar),
-                        color: _schoolColor(school, scheme),
-                      ),
-                  ],
-                ),
-              ],
             ],
-          ),
+            if (schools.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final school in schools)
+                    MadarPill(
+                      _schoolName(school, ar),
+                      background: tints[school]!.withValues(alpha: .12),
+                      foreground: tints[school],
+                    ),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
     );

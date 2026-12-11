@@ -210,38 +210,24 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
     );
   }
 
-  Widget _heading(BuildContext context, IconData icon, String title) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Column(
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [scheme.primaryContainer, scheme.surfaceContainerHigh],
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Icon(icon, size: 40, color: scheme.onPrimaryContainer),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall,
-        ),
-      ],
-    );
-  }
+  Widget _heading(BuildContext context, String title) => Text(
+    title,
+    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+    ),
+  );
 
   Widget _look(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final settings = ref.watch(settingsControllerProvider);
     final controller = ref.read(settingsControllerProvider.notifier);
+    final kicker = theme.textTheme.labelMedium?.copyWith(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     final arabic =
         settings.language == AppLanguage.arabic ||
         (settings.language == AppLanguage.system &&
@@ -258,7 +244,7 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         clipBehavior: Clip.antiAlias,
         color: selected ? theme.colorScheme.primaryContainer : null,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.xlAll,
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected
                 ? theme.colorScheme.primary
@@ -281,6 +267,37 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         ),
       ),
     );
+    Widget segment({
+      required Key key,
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) => Expanded(
+      child: Material(
+        color: selected
+            ? theme.colorScheme.surfaceContainerLow
+            : Colors.transparent,
+        elevation: selected ? 1 : 0,
+        shadowColor: const Color(0x1F000000),
+        borderRadius: BorderRadius.circular(9),
+        child: InkWell(
+          key: key,
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     final dark =
         settings.theme == AppThemePreference.dark ||
         (settings.theme == AppThemePreference.system &&
@@ -292,30 +309,38 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         child: Text(l10n.firstRunNext),
       ),
       children: [
-        _heading(context, Icons.tune, l10n.firstRunLookTitle),
+        _heading(context, l10n.firstRunLookTitle),
         const SizedBox(height: AppSpacing.xl),
-        Text(l10n.settingsLanguage, style: theme.textTheme.titleSmall),
+        Text(l10n.settingsLanguage, style: kicker),
         const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            option(
-              key: const Key('first-run-arabic'),
-              label: l10n.languageArabic,
-              icon: Icons.translate,
-              selected: arabic,
-              onTap: () => controller.setLanguage(AppLanguage.arabic),
+        // The board's segmented control for the language.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                segment(
+                  key: const Key('first-run-arabic'),
+                  label: l10n.languageArabic,
+                  selected: arabic,
+                  onTap: () => controller.setLanguage(AppLanguage.arabic),
+                ),
+                segment(
+                  key: const Key('first-run-english'),
+                  label: l10n.languageEnglish,
+                  selected: !arabic,
+                  onTap: () => controller.setLanguage(AppLanguage.english),
+                ),
+              ],
             ),
-            option(
-              key: const Key('first-run-english'),
-              label: l10n.languageEnglish,
-              icon: Icons.language,
-              selected: !arabic,
-              onTap: () => controller.setLanguage(AppLanguage.english),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        Text(l10n.settingsAppearance, style: theme.textTheme.titleSmall),
+        Text(l10n.settingsAppearance, style: kicker),
         const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
@@ -406,16 +431,13 @@ class _FirstRunFlowState extends ConsumerState<FirstRunFlow> {
         ),
       ),
       children: [
-        _heading(
-          context,
-          Icons.notifications_outlined,
-          l10n.firstRunNotificationsTitle,
-        ),
+        _heading(context, l10n.firstRunNotificationsTitle),
         const SizedBox(height: AppSpacing.sm),
         Text(
           l10n.firstRunNotificationsBody,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         Align(

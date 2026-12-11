@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../data/mushaf_edition.dart';
 import '../domain/quran_search_text.dart';
 import '../domain/quran_storage_contracts.dart';
@@ -119,6 +120,10 @@ class _MushafIndexState extends State<MushafIndex> {
     final language = Localizations.localeOf(context).languageCode;
     final numbers = decimalFormat(language);
     final edition = widget.edition;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final tint = MadarCategory.quran.colors(theme.brightness);
+    final currentSurah = edition.surahs[widget.current.surah - 1].name(language);
     final options = {
       _Index.surahs: l10n.readerSurahs,
       _Index.juzs: l10n.readerJuzs,
@@ -157,20 +162,46 @@ class _MushafIndexState extends State<MushafIndex> {
             onChanged: _scheduleSearch,
           ),
         ),
-        Card(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: ListTile(
-            leading: const Icon(Icons.history),
-            title: Text(l10n.readerLastPosition),
-            subtitle: Text(
-              l10n.readerPosition(
-                edition.surahs[widget.current.surah - 1].name(language),
-                numbers.format(widget.current.ayah),
-                numbers.format(edition.pageOf(widget.current) + 1),
-              ),
-            ),
-            trailing: const Icon(Icons.chevron_right),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+          child: MadarCard(
             onTap: () => Navigator.pop(context, widget.current),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                const MadarRowIcon(
+                  Icons.bookmark_outline,
+                  category: MadarCategory.quran,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.readerLastPosition,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        l10n.readerPosition(
+                          currentSurah,
+                          numbers.format(widget.current.ayah),
+                          numbers.format(edition.pageOf(widget.current) + 1),
+                        ),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              ],
+            ),
           ),
         ),
         SingleChildScrollView(
@@ -237,8 +268,12 @@ class _MushafIndexState extends State<MushafIndex> {
                     final ref = verse.ref;
                     final number = numbers.format(index + 1);
                     final surah = edition.surahs[ref.surah - 1].name(language);
+                    final numbered = switch (_index) {
+                      _Index.surahs || _Index.juzs || _Index.hizbs => true,
+                      _ => false,
+                    };
                     final title = switch (_index) {
-                      _Index.surahs => '$number. $surah',
+                      _Index.surahs => surah,
                       _Index.juzs => l10n.readerJuzLabel(number),
                       _Index.hizbs => l10n.readerHizbLabel(number),
                       _Index.pages => l10n.readerPageLabel(number),
@@ -246,34 +281,90 @@ class _MushafIndexState extends State<MushafIndex> {
                         '$surah${context.labelSeparator}${numbers.format(ref.ayah)}',
                     };
                     final subtitle = switch (_index) {
-                      _Index.search || _Index.bookmarks => Text(
-                        verse.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textDirection: TextDirection.rtl,
+                      _Index.search || _Index.bookmarks => verse.text,
+                      _Index.surahs => l10n.readerIndexVerseCount(
+                        numbers.format(
+                          edition.surahs[ref.surah - 1].verses.length,
+                        ),
                       ),
-                      _Index.surahs => Text(
-                        l10n.readerIndexVerseCount(
-                          numbers.format(
-                            edition.surahs[ref.surah - 1].verses.length,
+                      _ =>
+                        '$surah${context.labelSeparator}${numbers.format(ref.ayah)}',
+                    };
+                    final quoted =
+                        _index == _Index.search || _index == _Index.bookmarks;
+                    return InkWell(
+                      onTap: () => Navigator.pop(context, ref),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              if (numbered) ...[
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: tint.background,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    number,
+                                    style: TextStyle(
+                                      color: tint.foreground,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      title,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      subtitle,
+                                      maxLines: quoted ? 2 : 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textDirection: quoted
+                                          ? TextDirection.rtl
+                                          : null,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (_index != _Index.pages) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  l10n.readerPageLabel(
+                                    numbers.format(edition.pageOf(ref) + 1),
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       ),
-                      _ => Text(
-                        '$surah${context.labelSeparator}${numbers.format(ref.ayah)}',
-                      ),
-                    };
-                    return ListTile(
-                      title: Text(title),
-                      subtitle: subtitle,
-                      trailing: _index == _Index.pages
-                          ? null
-                          : Text(
-                              l10n.readerPageLabel(
-                                numbers.format(edition.pageOf(ref) + 1),
-                              ),
-                            ),
-                      onTap: () => Navigator.pop(context, ref),
                     );
                   },
                 ),
