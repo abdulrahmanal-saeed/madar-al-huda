@@ -27,6 +27,7 @@ class JourneyEntry {
     required this.definition,
     required this.route,
     this.readEnrollment,
+    this.forgetProgress,
   });
 
   final JourneyDefinition definition;
@@ -42,7 +43,17 @@ class JourneyEntry {
   )?
   readEnrollment;
 
+  /// Removes this journey's progress from the device. Journeys that keep
+  /// progress only in the shared journeys store leave this out.
+  final Future<void> Function(KeyValueStore store, JourneysStore journeys)?
+  forgetProgress;
+
   String get id => definition.id;
+
+  Future<void> forget(KeyValueStore store, JourneysStore journeys) =>
+      forgetProgress == null
+      ? journeys.forget(id)
+      : forgetProgress!(store, journeys);
 
   JourneyEnrollment? enrollment(KeyValueStore store, JourneysStore journeys) =>
       readEnrollment == null
@@ -63,10 +74,19 @@ JourneyEnrollment? _tafsirEnrollment(
   return tafsirEnrollment(progress, previous: journeys.read(tafsirJourneyId));
 }
 
+/// The Tafsir Journey's progress is in the shared store and mirrored to its
+/// original key, so both are removed; otherwise the original key would
+/// bring it back.
+Future<void> _forgetTafsir(KeyValueStore store, JourneysStore journeys) async {
+  await store.remove(journeyProgressKey);
+  await journeys.forget(tafsirJourneyId);
+}
+
 final tafsirJourneyEntry = JourneyEntry(
   definition: tafsirJourneyDefinition,
   route: AppRoutes.tafsirJourney,
   readEnrollment: _tafsirEnrollment,
+  forgetProgress: _forgetTafsir,
 );
 
 /// Journeys that are available in this build, in the order they are shown.
@@ -116,11 +136,58 @@ JourneySummary summarizeJourney(
 
 /// Reads the summaries now. Progress lives in local storage, so this is
 /// read on each build rather than cached.
+/// Bumped when journey progress changes outside a journey's own screen,
+/// such as when the learner removes it, so pages and reminders read it
+/// again.
+final journeyProgressVersionProvider =
+    NotifierProvider<JourneyProgressVersion, int>(JourneyProgressVersion.new);
+
+class JourneyProgressVersion extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
 List<JourneySummary> readJourneySummaries(WidgetRef ref) {
+  ref.watch(journeyProgressVersionProvider);
   final store = ref.read(keyValueStoreProvider);
   final journeys = ref.read(journeysStoreProvider);
   return [
     for (final entry in ref.watch(journeyCatalogProvider))
       summarizeJourney(entry, entry.enrollment(store, journeys)),
   ];
+}
+
+/// How many journey sessions are due on each of the next [days] days,
+/// summed over the learner's active journeys. Paused, archived, finished
+/// and unstarted journeys count nothing. Later days assume today's
+/// sessions get done, so the count stays a gentle estimate.
+List<int> journeySessionsDue(
+  List<JourneyEntry> catalog,
+  KeyValueStore store,
+  JourneysStore journeys,
+  DateTime today, {
+  int days = 7,
+}) {
+  final due = List.filled(days, 0);
+  for (final entry in catalog) {
+    final enrollment = entry.enrollment(store, journeys);
+    if (enrollment == null ||
+        enrollment.stateFor(entry.definition) !=
+            JourneyEnrollmentState.active) {
+      continue;
+    }
+    final pacing = enrollment.pacing(entry.definition, today);
+    var left = pacing.total - pacing.completed;
+    final quota = pacing.dailyQuota(today) - pacing.completedToday;
+    final now = pacing.isDayDone(today) ? 0 : quota.clamp(0, left);
+    if (days > 0) due[0] += now;
+    left -= now;
+    for (var day = 1; day < days && left > 0; day++) {
+      final next = pacing.perDay.clamp(1, left);
+      due[day] += next;
+      left -= next;
+    }
+  }
+  return due;
 }

@@ -15,11 +15,16 @@ class ReminderSettingsSections extends StatelessWidget {
   const ReminderSettingsSections({
     required this.settings,
     required this.onChanged,
+    this.showJourneys = false,
     super.key,
   });
 
   final ReminderSettings settings;
   final Future<void> Function(ReminderSettings next) onChanged;
+
+  /// Offers the faith journey reminder. Only when journeys are on in this
+  /// build and at least one is available.
+  final bool showJourneys;
 
   String _clock(BuildContext context, int minutes) =>
       TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60).format(context);
@@ -215,6 +220,48 @@ class ReminderSettingsSections extends StatelessWidget {
             value: settings.streak,
             apply: (on) => settings.copyWith(streak: on),
           ),
+          if (showJourneys) ...[
+            toggle(
+              key: const ValueKey('reminder-journeys'),
+              title: language == 'ar'
+                  ? 'جلسة الرحلة الإيمانية'
+                  : 'Faith journey session',
+              subtitle: language == 'ar'
+                  ? 'تذكير هادئ ${_clock(context, settings.journeyMinutes)} '
+                        'في الأيام التي فيها جلسة لرحلة بدأتها. لا يظهر فيه '
+                        'اسم الجلسة.'
+                  : 'A quiet reminder at '
+                        '${_clock(context, settings.journeyMinutes)} on days '
+                        'a journey you started has a session. It does not '
+                        'name the session.',
+              value: settings.journeys,
+              apply: (on) => settings.copyWith(journeys: on),
+            ),
+            if (settings.journeys)
+              ListTile(
+                key: const ValueKey('reminder-journeys-time'),
+                leading: const Icon(Icons.schedule_outlined),
+                title: Text(
+                  language == 'ar' ? 'تغيير وقت التذكير' : 'Change the time',
+                ),
+                trailing: Text(_clock(context, settings.journeyMinutes)),
+                onTap: () async {
+                  final picked = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                      hour: settings.journeyMinutes ~/ 60,
+                      minute: settings.journeyMinutes % 60,
+                    ),
+                  );
+                  if (picked == null) return;
+                  await onChanged(
+                    settings.copyWith(
+                      journeyMinutes: picked.hour * 60 + picked.minute,
+                    ),
+                  );
+                },
+              ),
+          ],
         ]),
         section(l10n.remindersWorshipSection, [
           toggle(

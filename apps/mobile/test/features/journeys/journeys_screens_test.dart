@@ -3,16 +3,49 @@ import 'package:madar_al_huda/app/app_shell.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/journeys/application/journeys_catalog.dart';
+import 'package:madar_al_huda/features/journeys/data/journey_offline_files.dart';
 import 'package:madar_al_huda/features/journeys/data/journeys_store.dart';
 import 'package:madar_al_huda/features/journeys/domain/journey_definition.dart';
 import 'package:madar_al_huda/features/journeys/domain/journey_enrollment.dart';
 import 'package:madar_al_huda/features/journeys/presentation/journeys_screens.dart';
+import 'package:madar_al_huda/features/reminders/application/reminder_sync.dart';
 import 'package:madar_al_huda/features/settings/presentation/settings_screen.dart';
 import 'package:madar_al_huda/features/tafsir_journey/domain/journey_progress.dart';
 import 'package:madar_al_huda/features/tafsir_journey/domain/tafsir_journey_policy.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
+
+/// Offline files that only report their size; nothing touches the disk.
+class FakeOfflineFiles implements JourneyOfflineFiles {
+  FakeOfflineFiles(this.journeys, {this.sharedBytes = 0});
+
+  Map<String, JourneyOfflineUse> journeys;
+  final int sharedBytes;
+  final removed = <String>[];
+
+  @override
+  bool get available => true;
+  @override
+  Future<JourneyOfflineUsage> usage() async =>
+      JourneyOfflineUsage(journeys: journeys, sharedBytes: sharedBytes);
+  @override
+  Future<void> removeJourney(String journeyId) async {
+    removed.add(journeyId);
+    journeys = {...journeys}..remove(journeyId);
+  }
+
+  @override
+  Future<String?> readSession(String journeyId, String sessionId) async => null;
+  @override
+  Future<void> saveSession(JourneyOfflineSession session) async {}
+  @override
+  Future<void> confirm(JourneyOfflineSession session) async {}
+  @override
+  Future<Uri?> mediaFile(JourneyOfflineMedia media) async => null;
+  @override
+  Future<void> saveMedia(JourneyOfflineMedia media) async {}
+}
 
 /// A placeholder journey: titles only, no religious text.
 const testJourney = JourneyDefinition(
@@ -198,5 +231,189 @@ void main() {
   testWidgets('an unknown journey id shows a plain message', (tester) async {
     await pumpMadarApp(tester, initialLocation: AppRoutes.journey('nope'));
     expect(find.byKey(const ValueKey('journey-missing')), findsOneWidget);
+  });
+
+  group('reminders', () {
+    test('count today and later sessions of active journeys only', () async {
+      final store = await seeded(completed: 1);
+      final journeys = JourneysStore(store);
+      final due = journeySessionsDue(
+        [testEntry],
+        store,
+        journeys,
+        DateTime(2026, 12, 11),
+        days: 4,
+      );
+      expect(due, [1, 1, 0, 0]);
+
+      final paused = journeys
+          .read('test-journey')!
+          .pause(DateTime(2026, 12, 5));
+      await journeys.write(paused);
+      expect(
+        journeySessionsDue(
+          [testEntry],
+          store,
+          journeys,
+          DateTime(2026, 12, 11),
+        ),
+        everyElement(0),
+      );
+    });
+
+    test('the text names no session and only appears when due', () async {
+      final store = await seeded(completed: 1);
+      final journeys = JourneysStore(store);
+      final reminder = journeyReminder(
+        [testEntry],
+        store,
+        journeys,
+        DateTime(2026, 12, 11),
+        'ar',
+      )!;
+      expect(reminder.title, 'رحلتك الإيمانية');
+      expect(reminder.body, isNot(contains('رحلة اختبار')));
+      expect(reminder.route, AppRoutes.journey('test-journey'));
+      expect(
+        journeyReminder(
+          [testEntry],
+          InMemoryKeyValueStore(),
+          JourneysStore(InMemoryKeyValueStore()),
+          DateTime(2026, 12, 11),
+          'en',
+        ),
+        isNull,
+      );
+    });
+  });
+
+  for (final (locale, privacy, forget, confirm, storage) in const [
+    (
+      Locale('en'),
+      'Your privacy',
+      'Remove my progress',
+      'Remove',
+      'Saved on this device',
+    ),
+    (Locale('ar'), 'خصوصيتك', 'حذف تقدمي', 'حذف التقدم', 'المحفوظ على الجهاز'),
+  ]) {
+    testWidgets('[$locale] progress can be removed after a confirm', (
+      tester,
+    ) async {
+      final store = await seeded(completed: 2);
+      await pumpMadarApp(
+        tester,
+        store: store,
+        deviceLocales: [locale],
+        initialLocation: AppRoutes.journey('test-journey'),
+        additionalOverrides: [
+          journeyCatalogProvider.overrideWithValue([testEntry]),
+          journeyOfflineFilesProvider.overrideWithValue(FakeOfflineFiles({})),
+        ],
+      );
+      expect(find.text(privacy), findsOneWidget);
+      final button = find.byKey(const ValueKey('journey-forget'));
+      await tester.scrollUntilVisible(
+        button,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text(forget), findsOneWidget);
+      expect(find.text(confirm), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('journey-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(JourneysStore(store).read('test-journey'), isNull);
+      expect(find.byKey(const ValueKey('journey-forget')), findsNothing);
+    });
+
+    testWidgets('[$locale] the journeys page lists what is saved offline', (
+      tester,
+    ) async {
+      final files = FakeOfflineFiles({
+        'test-journey': (sessions: 2, bytes: 3 * 1024 * 1024),
+      }, sharedBytes: 1024);
+      final store = await seeded(completed: 2);
+      await pumpMadarApp(
+        tester,
+        store: store,
+        deviceLocales: [locale],
+        initialLocation: AppRoutes.journeys,
+        additionalOverrides: [
+          journeyCatalogProvider.overrideWithValue([testEntry]),
+          journeyOfflineFilesProvider.overrideWithValue(files),
+        ],
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(storage), findsOneWidget);
+      final remove = find.byKey(
+        const ValueKey('journey-storage-remove-test-journey'),
+      );
+      await tester.scrollUntilVisible(
+        remove,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('journey-confirm')));
+      await tester.pumpAndSettle();
+      expect(files.removed, ['test-journey']);
+      // Progress is untouched by removing files.
+      expect(JourneysStore(store).read('test-journey'), isNotNull);
+    });
+  }
+
+  testWidgets('the storage list hides when nothing is saved', (tester) async {
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.journeys,
+      additionalOverrides: [
+        journeyCatalogProvider.overrideWithValue([testEntry]),
+        journeyOfflineFilesProvider.overrideWithValue(FakeOfflineFiles({})),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('journey-storage')), findsNothing);
+  });
+
+  testWidgets('the journey reminder is offered off, only with a journey', (
+    tester,
+  ) async {
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.reminders,
+      additionalOverrides: [
+        journeyCatalogProvider.overrideWithValue([testEntry]),
+      ],
+    );
+    final toggle = find.byKey(
+      const ValueKey('reminder-journeys'),
+      skipOffstage: false,
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('reminder-journeys')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(
+      find.byKey(const ValueKey('reminder-journeys-time'), skipOffstage: false),
+      findsNothing,
+    );
+  });
+
+  testWidgets('no journey reminder without a journey', (tester) async {
+    await pumpMadarApp(
+      tester,
+      initialLocation: AppRoutes.reminders,
+      additionalOverrides: [journeyCatalogProvider.overrideWithValue([])],
+    );
+    expect(
+      find.byKey(const ValueKey('reminder-journeys'), skipOffstage: false),
+      findsNothing,
+    );
   });
 }

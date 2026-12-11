@@ -765,4 +765,68 @@ void main() {
       );
     });
   });
+
+  group('journey reminder', () {
+    const journey = (
+      dueByDay: [1, 0, 2],
+      title: 'journey title',
+      body: 'journey body',
+      route: '/journeys',
+    );
+
+    test('is off by default', () {
+      expect(const ReminderSettings().journeys, isFalse);
+      expect(
+        planReminders(
+          settings: const ReminderSettings(adhan: true),
+          scheduleOn: _dubai,
+          now: now,
+          texts: TestReminderTexts(),
+          journey: journey,
+          days: 3,
+        ).where((r) => r.kind == ReminderKind.journey),
+        isEmpty,
+      );
+    });
+
+    test('comes only on days with a session due', () {
+      final reminders = planReminders(
+        settings: const ReminderSettings(journeys: true),
+        scheduleOn: _dubai,
+        now: now,
+        texts: TestReminderTexts(),
+        journey: journey,
+        days: 3,
+      );
+      expect(reminders, hasLength(2));
+      expect(reminders.map((r) => r.time.day), [23, 25]);
+      expect(reminders.map((r) => r.time.hour), everyElement(20));
+      expect(reminders.first.title, 'journey title');
+      expect(reminders.first.body, 'journey body');
+      expect(reminders.first.kind.family, ReminderFamily.learning);
+    });
+
+    test('respects quiet hours', () {
+      final reminders = planReminders(
+        settings: const ReminderSettings(
+          journeys: true,
+          journeyMinutes: 23 * 60 + 30,
+        ),
+        scheduleOn: _dubai,
+        now: now,
+        texts: TestReminderTexts(),
+        journey: journey,
+        days: 3,
+      );
+      expect(reminders, isEmpty);
+    });
+
+    test('keeps its time through a save', () {
+      const settings = ReminderSettings(journeys: true, journeyMinutes: 600);
+      final decoded = ReminderSettings.decode(settings.encode());
+      expect(decoded.journeys, isTrue);
+      expect(decoded.journeyMinutes, 600);
+      expect(decoded.anyEnabled, isTrue);
+    });
+  });
 }

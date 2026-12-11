@@ -16,11 +16,15 @@ import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
+import '../../../core/storage/key_value_store.dart';
+import '../../../core/storage/storage_providers.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/data/hadith_app_data.dart';
 import '../../hadith/data/hadith_repository.dart';
 import '../../hadith/domain/hadith_day.dart';
 import '../../home/data/daily_duas.dart';
+import '../../journeys/application/journeys_catalog.dart';
+import '../../journeys/data/journeys_store.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart' as prayer_card;
@@ -73,6 +77,10 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
             )) {
           _planned = null;
           if (mounted) setState(() {});
+        } else if (mounted && ref.read(reminderSettingsProvider).journeys) {
+          // Journey progress is not watched; read it again so a session
+          // finished today drops today's reminder.
+          setState(() {});
         }
       },
     );
@@ -194,6 +202,18 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
         : null;
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
+    final journeyVersion = settings.journeys
+        ? ref.watch(journeyProgressVersionProvider)
+        : null;
+    final journey = settings.journeys && journeysHomeEnabled
+        ? journeyReminder(
+            ref.watch(journeyCatalogProvider),
+            ref.read(keyValueStoreProvider),
+            ref.read(journeysStoreProvider),
+            DateTime.now(),
+            language,
+          )
+        : null;
     final signature = [
       settings.encode(),
       '$verseRefs',
@@ -215,6 +235,9 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
       readingLog.pagesOn(DateTime.now()),
       readingLog.streak(DateTime.now()),
       reviewVersion,
+      journeyVersion,
+      journey?.dueByDay.join(','),
+      journey?.route,
     ].join('|');
     if (signature != _planned) {
       _planned = signature;
@@ -259,6 +282,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
           ],
           days: 32,
           iqama: iqama,
+          journey: journey,
           duaIds: dailyDuas.map((dua) => dua.id).toList(),
           hadithIds: hadithIds,
           hadithTitles: hadithTitles,
@@ -680,4 +704,30 @@ class L10nReminderTexts implements ReminderTexts {
     SeasonDay.lastTenNight => l10n.reminderSeasonLastTenBody,
     SeasonDay.ramadanSoon => l10n.reminderSeasonRamadanBody,
   };
+}
+
+/// The journey reminder for the learner's active journeys, or null when
+/// none has a session due in the next month. The text is the same every
+/// day and names no session.
+@visibleForTesting
+JourneyReminder? journeyReminder(
+  List<JourneyEntry> catalog,
+  KeyValueStore store,
+  JourneysStore journeys,
+  DateTime today,
+  String language,
+) {
+  final due = journeySessionsDue(catalog, store, journeys, today, days: 32);
+  if (!due.any((count) => count > 0)) return null;
+  final arabic = language == 'ar';
+  return (
+    dueByDay: due,
+    title: arabic ? 'رحلتك الإيمانية' : 'Your faith journey',
+    body: arabic
+        ? 'جلسة اليوم في انتظارك متى تيسّر لك.'
+        : 'Today’s session is ready whenever you are.',
+    route: catalog.length == 1
+        ? AppRoutes.journey(catalog.single.id)
+        : AppRoutes.journeys,
+  );
 }

@@ -10,6 +10,7 @@ import '../../../core/widgets/responsive_content.dart';
 import '../application/journeys_catalog.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
+import 'journey_device_section.dart';
 import 'journey_sections.dart';
 
 String journeysTitle(BuildContext context) =>
@@ -206,6 +207,7 @@ class JourneysScreen extends ConsumerWidget {
                     JourneyTile(summary: summary),
                     const SizedBox(height: AppSpacing.sm),
                   ],
+                const JourneyStorageSection(),
               ],
             ),
           ),
@@ -334,6 +336,13 @@ class JourneyScreen extends ConsumerWidget {
                   onPressed: () => context.push(summary.entry.route),
                   icon: const Icon(Icons.arrow_forward),
                   label: Text(action),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                JourneyPrivacyPanel(
+                  entry: summary.entry,
+                  started: started,
+                  onForgotten: () =>
+                      ref.read(journeyProgressVersionProvider.notifier).bump(),
                 ),
               ],
             ),
