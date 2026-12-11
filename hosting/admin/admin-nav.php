@@ -107,7 +107,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         ],
         'academy' => array_map(static fn (array $keys): array => array_map($tab, $keys), ADMIN_ACADEMY_GROUPS),
         'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
-        'import' => ['الاستيراد' => [$page('import_center'), $tab('import'), $tab('drive')]],
+        'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
         'app' => ['التطبيق' => [$page('appearance'), $page('library_sections'), $page('library_promo'), $page('app_settings'), $page('widget_content'), $page('releases')]],
         'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/import-wizard.php';
+
 require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/hadith-package.php';
 require_once __DIR__ . '/hadith-import.php';
