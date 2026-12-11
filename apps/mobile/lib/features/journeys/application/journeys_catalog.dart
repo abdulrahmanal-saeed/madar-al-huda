@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/content/app_settings.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../../../core/storage/storage_providers.dart';
@@ -91,12 +92,20 @@ final tafsirJourneyEntry = JourneyEntry(
 
 /// Journeys that are available in this build, in the order they are shown.
 /// Only journeys whose own screen is switched on are listed, so nothing
-/// unpublished (such as the Ramadan V2 draft) appears here.
+/// unpublished (such as the Ramadan V2 draft) appears here. The owner's
+/// switch in the dashboard («الرحلات الإيمانية» in app settings) hides them
+/// all: Home, the journeys pages and the reminder then list nothing.
 final journeyCatalogProvider = Provider<List<JourneyEntry>>(
   (ref) => [
-    if (journeyPreviewEnabled || journeyReleaseEnabled) tafsirJourneyEntry,
+    if (journeysShown(ref) && (journeyPreviewEnabled || journeyReleaseEnabled))
+      tafsirJourneyEntry,
   ],
 );
+
+/// Whether the owner's dashboard switch lets the journeys show. On until the
+/// published library says `false`, so an old or missing feed hides nothing.
+bool journeysShown(Ref ref) =>
+    ref.watch(appSettingsProvider).shows(AppFeature.journeys);
 
 /// What the journey list and pages show for one journey.
 class JourneySummary {
@@ -105,6 +114,9 @@ class JourneySummary {
     required this.state,
     required this.completed,
     required this.total,
+    this.dueToday = 0,
+    this.doneToday = false,
+    this.behind = 0,
   });
 
   final JourneyEntry entry;
@@ -112,25 +124,56 @@ class JourneySummary {
   final int completed;
   final int total;
 
+  /// Sessions still asked for today; zero unless the journey is active.
+  final int dueToday;
+
+  /// Whether today's sessions are done.
+  final bool doneToday;
+
+  /// Sessions missed on earlier days of a fixed plan.
+  final int behind;
+
   JourneyDefinition get definition => entry.definition;
   double get fraction => total == 0 ? 0 : (completed / total).clamp(0, 1);
 }
 
+/// Sums up a journey. With [today], an active journey also says what today
+/// asks for and whether earlier days were missed.
 JourneySummary summarizeJourney(
   JourneyEntry entry,
-  JourneyEnrollment? enrollment,
-) {
+  JourneyEnrollment? enrollment, {
+  DateTime? today,
+}) {
   final definition = entry.definition;
   final required = definition.requiredSessionIds;
   final done = enrollment == null
       ? 0
       : required.where(enrollment.completedSessions.contains).length;
+  final state =
+      enrollment?.stateFor(definition) ?? JourneyEnrollmentState.notStarted;
+  var dueToday = 0;
+  var doneToday = false;
+  var behind = 0;
+  if (enrollment != null &&
+      today != null &&
+      state == JourneyEnrollmentState.active) {
+    final pacing = enrollment.pacing(definition, today);
+    doneToday = pacing.isDayDone(today);
+    final left = pacing.total - pacing.completed;
+    dueToday = doneToday
+        ? 0
+        : (pacing.dailyQuota(today) - pacing.completedToday).clamp(0, left);
+    final pace = pacing.pace(today);
+    if (pace.state == JourneyPaceState.behind) behind = pace.units;
+  }
   return JourneySummary(
     entry: entry,
-    state:
-        enrollment?.stateFor(definition) ?? JourneyEnrollmentState.notStarted,
+    state: state,
     completed: done,
     total: required.length,
+    dueToday: dueToday,
+    doneToday: doneToday,
+    behind: behind,
   );
 }
 
@@ -154,7 +197,11 @@ List<JourneySummary> readJourneySummaries(WidgetRef ref) {
   final journeys = ref.read(journeysStoreProvider);
   return [
     for (final entry in ref.watch(journeyCatalogProvider))
-      summarizeJourney(entry, entry.enrollment(store, journeys)),
+      summarizeJourney(
+        entry,
+        entry.enrollment(store, journeys),
+        today: DateTime.now(),
+      ),
   ];
 }
 

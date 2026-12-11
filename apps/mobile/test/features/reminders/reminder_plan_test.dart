@@ -791,9 +791,34 @@ void main() {
       );
     });
 
-    test('comes only on days with a session due', () {
+    test('comes half an hour after Isha by default', () {
       final reminders = planReminders(
         settings: const ReminderSettings(journeys: true),
+        scheduleOn: _dubai,
+        now: now,
+        texts: TestReminderTexts(),
+        journey: journey,
+        days: 3,
+      );
+      expect(reminders, hasLength(2));
+      for (final reminder in reminders) {
+        final schedule = _dubai(reminder.time).today;
+        final isha = schedule.firstWhere((e) => e.slot == PrayerSlot.isha);
+        expect(
+          reminder.time.isAtSameMomentAs(
+            isha.time.add(const Duration(minutes: 30)),
+          ),
+          isTrue,
+        );
+      }
+    });
+
+    test('comes only on days with a session due', () {
+      final reminders = planReminders(
+        settings: const ReminderSettings(
+          journeys: true,
+          journeyAfterIsha: false,
+        ),
         scheduleOn: _dubai,
         now: now,
         texts: TestReminderTexts(),
@@ -813,6 +838,7 @@ void main() {
         settings: const ReminderSettings(
           journeys: true,
           journeyMinutes: 23 * 60 + 30,
+          journeyAfterIsha: false,
         ),
         scheduleOn: _dubai,
         now: now,
@@ -824,11 +850,18 @@ void main() {
     });
 
     test('keeps its time through a save', () {
-      const settings = ReminderSettings(journeys: true, journeyMinutes: 600);
+      const settings = ReminderSettings(
+        journeys: true,
+        journeyMinutes: 600,
+        journeyAfterIsha: false,
+      );
       final decoded = ReminderSettings.decode(settings.encode());
       expect(decoded.journeys, isTrue);
       expect(decoded.journeyMinutes, 600);
+      expect(decoded.journeyAfterIsha, isFalse);
       expect(decoded.anyEnabled, isTrue);
+      // Settings saved before the choice existed follow Isha.
+      expect(const ReminderSettings().journeyAfterIsha, isTrue);
     });
   });
 }

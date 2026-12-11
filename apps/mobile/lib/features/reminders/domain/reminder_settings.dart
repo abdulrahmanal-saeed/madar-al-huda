@@ -37,6 +37,7 @@ class ReminderSettings {
     this.seasons = false,
     this.journeys = false,
     this.journeyMinutes = defaultJourneyMinutes,
+    this.journeyAfterIsha = true,
     this.quietStartMinutes = 23 * 60,
     this.quietEndMinutes = 6 * 60,
   });
@@ -86,6 +87,7 @@ class ReminderSettings {
       seasons: flag('seasons'),
       journeys: flag('journeys'),
       journeyMinutes: number('journeyMinutes', defaultJourneyMinutes, 0, day),
+      journeyAfterIsha: data['journeyAfterIsha'] != false,
       quietStartMinutes: number('quietStartMinutes', 23 * 60, 0, day),
       quietEndMinutes: number('quietEndMinutes', 6 * 60, 0, day),
     );
@@ -180,6 +182,10 @@ class ReminderSettings {
   /// The default journey reminder time: 20:00.
   static const defaultJourneyMinutes = 20 * 60;
 
+  /// Whether the journey reminder comes 30 minutes after Isha rather than
+  /// at [journeyMinutes]. Isha is the default: it moves with the seasons.
+  final bool journeyAfterIsha;
+
   /// The default wird time: 21:00.
   static const defaultWirdMinutes = 21 * 60;
 
@@ -247,6 +253,7 @@ class ReminderSettings {
     'seasons': seasons,
     'journeys': journeys,
     'journeyMinutes': journeyMinutes,
+    'journeyAfterIsha': journeyAfterIsha,
     'quietStartMinutes': quietStartMinutes,
     'quietEndMinutes': quietEndMinutes,
   };
@@ -285,6 +292,7 @@ class ReminderSettings {
     bool? seasons,
     bool? journeys,
     int? journeyMinutes,
+    bool? journeyAfterIsha,
   }) => ReminderSettings(
     adhan: adhan ?? this.adhan,
     adhanVoice: adhanVoice ?? this.adhanVoice,
@@ -317,6 +325,7 @@ class ReminderSettings {
     seasons: seasons ?? this.seasons,
     journeys: journeys ?? this.journeys,
     journeyMinutes: journeyMinutes ?? this.journeyMinutes,
+    journeyAfterIsha: journeyAfterIsha ?? this.journeyAfterIsha,
     quietStartMinutes: quietStartMinutes,
     quietEndMinutes: quietEndMinutes,
   );

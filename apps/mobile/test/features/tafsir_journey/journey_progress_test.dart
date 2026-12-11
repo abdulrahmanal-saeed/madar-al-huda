@@ -50,6 +50,27 @@ void main() {
     expect(progress.isDayDone(day(2)), isFalse);
   });
 
+  test('postponing the finish keeps the usual amount and progress', () {
+    final progress = const JourneyProgress()
+        .select(JourneyPlan.oneTwenty, day(1))
+        .completeUnit(1, day(1));
+    // Units 2 to 4 were missed on days 2 to 4.
+    expect(progress.pace(day(5)), (state: JourneyPaceState.behind, units: 3));
+    final later = progress.postponeFinish(day(5));
+    expect(later.pace(day(5)).state, isNot(JourneyPaceState.behind));
+    expect(later.dailyQuota(day(5)), 1);
+    expect(later.completed, progress.completed);
+    expect(later.plannedFinish!.difference(progress.plannedFinish!).inDays, 3);
+    // Nothing to postpone when on plan, and no fixed finish when flexible.
+    expect(later.postponeFinish(day(5)).pausedDays, later.pausedDays);
+    expect(
+      const JourneyProgress()
+          .select(JourneyPlan.flexible, day(1))
+          .plannedFinish,
+      isNull,
+    );
+  });
+
   test('missed days are spread gently over the remaining days', () {
     final progress = const JourneyProgress().select(
       JourneyPlan.oneTwenty,
@@ -122,6 +143,36 @@ void main() {
       expect(progress.completed, isEmpty);
     },
   );
+
+  test('reaching the last verse or every answer completes the unit', () {
+    var progress = const JourneyProgress().select(JourneyPlan.flexible, day(1));
+    // Listening and the explanation alone leave the unit open.
+    progress = progress
+        .markStep(1, JourneyStep.listened)
+        .markStep(1, JourneyStep.explanation)
+        .completeIfStudied(1, day(1));
+    expect(progress.completed, isEmpty);
+    progress = progress.recordReading(1, 5).completeIfStudied(1, day(1));
+    expect(progress.completed, isEmpty);
+    progress = progress
+        .recordReading(1, 6, reachedEnd: true)
+        .completeIfStudied(1, day(1));
+    expect(progress.completed, {1});
+    expect(progress.completedOn.keys, {1});
+
+    progress = progress
+        .recordAnswer(2, 'q1', true, questionCount: 2)
+        .completeIfStudied(2, day(2));
+    expect(progress.completed, {1});
+    progress = progress
+        .recordAnswer(2, 'q2', false, questionCount: 2)
+        .completeIfStudied(2, day(2));
+    expect(progress.completed, {1, 2});
+
+    // Completing again keeps the first day.
+    final first = DateTime.utc(day(1).year, day(1).month, day(1).day);
+    expect(progress.completeIfStudied(1, day(3)).completedOn[1], first);
+  });
 
   test('every new field survives a save and a restart keeps history', () {
     var progress = const JourneyProgress().select(JourneyPlan.sixty, day(1));

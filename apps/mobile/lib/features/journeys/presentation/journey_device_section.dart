@@ -166,9 +166,21 @@ class JourneyPrivacyPanel extends ConsumerWidget {
   final bool started;
   final VoidCallback onForgotten;
 
+  Widget _kept(BuildContext context, IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.sm),
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(child: Text(text)),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final saved = ref
         .watch(journeyOfflineUsageProvider)
         .asData
@@ -180,45 +192,153 @@ class JourneyPrivacyPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            journeyCopy(context, 'خصوصيتك', 'Your privacy'),
+            style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.lock_outline, color: theme.colorScheme.primary),
-              const SizedBox(width: AppSpacing.sm),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: .12),
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(Icons.shield_outlined, color: scheme.primary),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
-                child: Text(
-                  journeyCopy(context, 'خصوصيتك', 'Your privacy'),
-                  style: theme.textTheme.titleSmall,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      journeyCopy(
+                        context,
+                        'تقدمك على جهازك فقط',
+                        'Your progress stays on this device',
+                      ),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      journeyCopy(
+                        context,
+                        'تقدمك في الرحلة محفوظ على جهازك فقط، ولا يحتاج حسابًا. لا نسألك عن أي شيء شخصي، ولا تُحفظ إجاباتك إلا صحيحة أو غير صحيحة.',
+                        'Your progress in this journey is kept on this device only and '
+                            'needs no account. Nothing personal is asked, and answers '
+                            'are kept only as right or not yet.',
+                      ),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
           Text(
+            journeyCopy(context, 'ما يُحفظ على جهازك', 'Kept on this device'),
+            style: theme.textTheme.titleSmall,
+          ),
+          _kept(
+            context,
+            Icons.check_circle_outline,
             journeyCopy(
               context,
-              'تقدمك في الرحلة محفوظ على جهازك فقط، ولا يحتاج حسابًا. لا نسألك عن أي شيء شخصي، ولا تُحفظ إجاباتك إلا صحيحة أو غير صحيحة.',
-              'Your progress in this journey is kept on this device only and '
-                  'needs no account. Nothing personal is asked, and answers '
-                  'are kept only as right or not yet.',
+              'ما أتممته من الرحلة ومكانك فيها',
+              'What you finished and where you are',
             ),
-            style: theme.textTheme.bodyMedium,
           ),
-          if (saved != null) ...[
-            const SizedBox(height: AppSpacing.sm),
+          _kept(
+            context,
+            Icons.quiz_outlined,
+            journeyCopy(context, 'إجاباتك على الأسئلة', 'Your answers'),
+          ),
+          _kept(
+            context,
+            Icons.event_note_outlined,
+            journeyCopy(context, 'خطتك', 'Your plan'),
+          ),
+          if (saved != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.download_done_outlined,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      journeyCopy(
+                        context,
+                        'محفوظ للاستخدام دون إنترنت: ${_size(context, saved.bytes)}',
+                        'Saved for offline use: ${_size(context, saved.bytes)}',
+                      ),
+                      key: const ValueKey('journey-offline-size'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest.withValues(alpha: .6),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      journeyCopy(
+                        context,
+                        'إذا غيّرت هاتفك أو حذفت التطبيق، لا ينتقل تقدمك معك.',
+                        'If you change phones or remove the app, your progress does not move with you.',
+                      ),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (started) ...[
+            const SizedBox(height: AppSpacing.md),
             Text(
               journeyCopy(
                 context,
-                'محفوظ للاستخدام دون إنترنت: ${_size(context, saved.bytes)}',
-                'Saved for offline use: ${_size(context, saved.bytes)}',
+                'يُحذف تقدمك في هذه الرحلة، وتبقى الملفات المنزّلة. سنسألك مرة أخرى قبل الحذف.',
+                'This removes your progress in this journey; downloaded files stay. '
+                    'You are asked again before anything is removed.',
               ),
-              key: const ValueKey('journey-offline-size'),
               style: theme.textTheme.bodySmall,
             ),
-          ],
-          if (started) ...[
-            const SizedBox(height: AppSpacing.sm),
-            TextButton.icon(
+            const SizedBox(height: AppSpacing.xs),
+            OutlinedButton.icon(
               key: const ValueKey('journey-forget'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: scheme.error,
+                side: BorderSide(color: scheme.error.withValues(alpha: .5)),
+                minimumSize: const Size.fromHeight(46),
+              ),
               onPressed: () async {
                 final ok = await _confirm(
                   context,

@@ -361,7 +361,6 @@ void main() {
                   query: scope,
                   ayah: '1:1',
                   completed: false,
-                  onComplete: () => fail('Draft cannot mark a unit studied'),
                   onAnswer: (id, correct, count) =>
                       answers.add((id, correct, count)),
                   onExplanation: () => explanations++,

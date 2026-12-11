@@ -36,13 +36,19 @@ Each draft PR builds on the one before it. None is merged.
 
 ## Switches
 
-Every switch is off unless the owner turns it on.
+The owner shows or hides the journeys for users from the dashboard: app
+settings («إعدادات التطبيق»), box «الرحلات الإيمانية», then publish the
+library. Release builds (update channel, Play bundle and website) are built
+with `MADAR_JOURNEYS_HOME` and `MADAR_TAFSIR_JOURNEY_RELEASE` on, so this
+switch alone decides what users see. It is on in the first release.
+Every other switch is off unless the owner turns it on.
 
 | Switch | Where | Default | Turns on |
 | --- | --- | --- | --- |
-| `MADAR_JOURNEYS_HOME` | App dart-define | On in debug builds, off in release | The Home section and `/journeys` pages. They still show nothing while no journey is listed |
+| `MADAR_JOURNEYS_HOME` | App dart-define | On in debug builds; set on in the release workflows | The Home section and `/journeys` pages. They still show nothing while no journey is listed |
 | `MADAR_TAFSIR_JOURNEY_PREVIEW` | App dart-define | Off | The Tafsir Journey preview from the owner workspace. The Dev release workflow sets it only for a signed test APK that is not sent to the update channel (`tafsir_journey_preview` with `verify_only`) |
-| `MADAR_TAFSIR_JOURNEY_RELEASE` | App dart-define | Off | The Tafsir Journey's public release path |
+| `MADAR_TAFSIR_JOURNEY_RELEASE` | App dart-define | Off in code; set on in the release workflows | The Tafsir Journey's public release path. It shows only published, approved units; others read as under review |
+| «الرحلات الإيمانية» | Dashboard, app settings (owner only) | Shown | Shows the Home section, the journeys pages, the Tafsir Journey's entry in the Mushaf menu and the journey reminder. Cleared and published, the app lists no journey. Read from `app.features.journeys` in the published library; a missing key shows them. Each save is audited as `journeys=on` or `journeys=off` |
 | Journey reminder | Reminder settings, on the device | Off | One daily reminder on days a session is due. Offered only when a journey is listed |
 | `MADAR_JOURNEYS_ADMIN` | Server environment | Off | The owner-only review queue in the dashboard |
 | `MADAR_JOURNEYS_MCP_KEY_IDS` | Server environment | Empty | The `journeys_*` MCP tools, for the listed key ids only |

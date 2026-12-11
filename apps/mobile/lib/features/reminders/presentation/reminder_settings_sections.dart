@@ -34,6 +34,12 @@ class ReminderSettingsSections extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).languageCode;
+    final journeyWhenAr = settings.journeyAfterIsha
+        ? 'بعد العشاء بنصف ساعة'
+        : _clock(context, settings.journeyMinutes);
+    final journeyWhenEn = settings.journeyAfterIsha
+        ? 'half an hour after Isha'
+        : 'at ${_clock(context, settings.journeyMinutes)}';
     final number = decimalFormat(language).format;
 
     Widget toggle({
@@ -227,17 +233,26 @@ class ReminderSettingsSections extends StatelessWidget {
                   ? 'جلسة الرحلة الإيمانية'
                   : 'Faith journey session',
               subtitle: language == 'ar'
-                  ? 'تذكير هادئ ${_clock(context, settings.journeyMinutes)} '
-                        'في الأيام التي فيها جلسة لرحلة بدأتها. لا يظهر فيه '
-                        'اسم الجلسة.'
-                  : 'A quiet reminder at '
-                        '${_clock(context, settings.journeyMinutes)} on days '
-                        'a journey you started has a session. It does not '
-                        'name the session.',
+                  ? 'تذكير هادئ $journeyWhenAr في الأيام التي فيها جلسة '
+                        'لرحلة بدأتها. لا يظهر فيه اسم الجلسة.'
+                  : 'A quiet reminder $journeyWhenEn on days a journey you '
+                        'started has a session. It does not name the session.',
               value: settings.journeys,
               apply: (on) => settings.copyWith(journeys: on),
             ),
             if (settings.journeys)
+              toggle(
+                key: const ValueKey('reminder-journeys-isha'),
+                title: language == 'ar'
+                    ? 'بعد العشاء بنصف ساعة'
+                    : 'Half an hour after Isha',
+                subtitle: language == 'ar'
+                    ? 'أوقف هذا لتختار وقتًا ثابتًا.'
+                    : 'Turn this off to choose a fixed time.',
+                value: settings.journeyAfterIsha,
+                apply: (on) => settings.copyWith(journeyAfterIsha: on),
+              ),
+            if (settings.journeys && !settings.journeyAfterIsha)
               ListTile(
                 key: const ValueKey('reminder-journeys-time'),
                 leading: const Icon(Icons.schedule_outlined),
