@@ -42,6 +42,9 @@ require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/academy-feed-v3.php';
 require_once __DIR__ . '/episode-texts.php';
+require_once __DIR__ . '/admin-nav.php';
+require_once __DIR__ . '/status-ui.php';
+require_once __DIR__ . '/import-wizard.php';
 
 try {
     $db = database();
@@ -179,6 +182,7 @@ function fieldValue(mixed $value): string
 }
 
 $sections = [
+    'home' => 'الرئيسية', 'review' => 'قائمة المراجعة', 'import_wizard' => 'معالج الاستيراد',
     'daily' => 'أذكار اليوم', 'daily_duas' => 'دعاء اليوم', 'merits' => 'فضائل الذكر',
     'hisn' => 'حصن المسلم', 'duas' => 'الأدعية القرآنية',
     'stories' => 'قصص الأنبياء', 'history' => 'سجل النشر',
@@ -195,9 +199,9 @@ $sections = [
 ];
 if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
 if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
-$section = $_GET['section'] ?? 'daily';
+$section = $_GET['section'] ?? 'home';
 if (!is_string($section) || !isset($sections[$section])) {
-    $section = 'daily';
+    $section = 'home';
 }
 $topic = $_GET['topic'] ?? 'forgiveness';
 if (!is_string($topic) || !isset(topics()[$topic])) {
@@ -274,7 +278,7 @@ if (isset($_GET['report_image'])) {
     serveReportImage($db, $_GET['report_image']);
 }
 if ($user !== null && !canSee($user, $section)) {
-    $section = 'daily';
+    $section = 'home';
 }
 if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh_export'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !fiqhAdminReady($db)) {
@@ -759,7 +763,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -771,10 +775,13 @@ if ($active) {
     }
 }
 ?><!doctype html>
-<html lang="ar" dir="rtl">
+<?php $adminTheme = adminTheme($_COOKIE); ?>
+<html lang="ar" dir="rtl"<?= $adminTheme !== '' ? ' data-theme="' . e($adminTheme) . '"' : '' ?>>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#161123">
   <meta name="robots" content="noindex, nofollow">
   <title>إدارة المكتبة · مدار الهدى</title>
   <link rel="icon" href="/madar-web/mark.png" type="image/png">
@@ -809,61 +816,102 @@ if ($active) {
 </main>
 <?php else: ?>
 <a class="skip-link" href="#admin-content">انتقل إلى المحتوى</a>
+<?php
+  $adminNav = adminNavigation(
+      $sections,
+      currentSections($draft),
+      static fn (string $key): bool => canSee($user, $key),
+      ACADEMY_ADMIN_TABS,
+  );
+  $adminLinks = adminNavLinks($adminNav);
+  $adminCurrent = adminCurrentId($section, $_GET);
+  $adminArea = adminCurrentArea($adminNav, $adminCurrent, $section) ?? 'home';
+  $adminPending = canSee($user, 'chatgpt') ? agentPendingCount($db) : 0;
+  $navIsCurrent = static fn (array $link): bool => $link['id'] === $adminCurrent;
+?>
 <header class="top">
   <div class="top-inner">
     <div class="top-identity">
-      <img src="/madar-web/mark.png" width="44" height="44" alt="">
-      <div>
-        <strong class="brand">مدار الهدى</strong>
-        <p><bdi><?= e($user['username']) ?></bdi> · <?= e(ROLES[$user['role']] ?? $user['role']) ?></p>
-      </div>
+      <img src="/madar-web/mark.png" width="40" height="40" alt="">
+      <strong class="brand">مدار الهدى</strong>
     </div>
+    <form class="admin-search" role="search" method="get" action="./" data-admin-search>
+      <input type="hidden" name="section" value="home">
+      <label class="visually-hidden" for="admin-search-input">ابحث في أقسام لوحة الإدارة</label>
+      <input id="admin-search-input" type="search" name="q" autocomplete="off" placeholder="ابحث في الأقسام…"
+        value="<?= e(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="admin-search-results" aria-describedby="admin-search-hint">
+      <kbd id="admin-search-hint" aria-label="اختصار البحث Ctrl K">Ctrl K</kbd>
+      <ul id="admin-search-results" class="admin-search-results" role="listbox" aria-label="نتائج البحث" hidden></ul>
+    </form>
     <div class="top-actions">
       <button class="quiet menu-toggle" type="button" aria-expanded="false" aria-controls="admin-sidebar" hidden>
         <span class="menu-glyph" aria-hidden="true"></span>الأقسام
       </button>
+      <div class="theme-switch" role="group" aria-label="وضع العرض" data-theme-switch hidden>
+        <button type="button" data-theme-choice="light" aria-pressed="false">فاتح</button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false">داكن</button>
+        <button type="button" data-theme-choice="" aria-pressed="false">تلقائي</button>
+      </div>
+      <a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="حسابي"><bdi><?= e($user['username']) ?></bdi> · <?= e(ROLES[$user['role']] ?? $user['role']) ?></a>
       <a class="site-link" href="/">الموقع</a>
       <form method="post"><?php controls('logout'); ?><button class="quiet">خروج</button></form>
     </div>
   </div>
 </header>
+<ul id="admin-search-index" hidden>
+  <?php foreach ($adminLinks as $link): ?>
+    <li><a href="<?= e($link['href']) ?>" data-area="<?= e($link['area_label']) ?>" data-group="<?= e($link['group']) ?>"><?= e($link['label']) ?></a></li>
+  <?php endforeach; ?>
+</ul>
 <div class="layout">
   <nav class="sidebar" id="admin-sidebar" aria-label="أقسام الإدارة">
-    <?php
-      $navigation = [
-          'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
-          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'names', 'reciters'],
-          'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph', 'import_center', ...(qtjAdminEnabled() ? ['tafsir_journey'] : []), ...(jrnAdminEnabled() ? ['journeys'] : [])],
-          'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'widget_content', 'library_promo', 'releases', 'history'],
-          'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account', 'cloud'],
-      ];
-    ?>
-    <?php foreach ($navigation as $label => $keys): ?>
-      <?php $visible = array_filter($keys, static fn (string $key): bool => canSee($user, $key)); ?>
-      <?php if (!$visible) continue; ?>
-      <div class="nav-group">
-        <p><?= e($label) ?></p>
-        <ul>
-          <?php foreach ($visible as $key): ?>
-            <li><a href="<?= e(route($key)) ?>" <?= $section === $key ? 'aria-current="page"' : '' ?>>
-              <?= e($sections[$key]) ?><?php if ($key === 'chatgpt' && agentPendingCount($db) > 0): ?> <span class="badge warn">طلب نشر</span><?php endif; ?>
-            </a></li>
-          <?php endforeach; ?>
-        </ul>
-      </div>
-    <?php endforeach; ?>
+    <ul class="rail">
+      <?php foreach ($adminNav as $areaKey => $area): ?>
+        <li><a href="<?= e($area['href']) ?>" <?= $adminArea === $areaKey ? 'aria-current="true"' : '' ?>>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="<?= e($area['icon']) ?>"/></svg>
+          <span><?= e($area['label']) ?></span>
+          <?php if ($areaKey === 'review' && $adminPending > 0): ?><span class="rail-dot"><span class="visually-hidden">طلبات تنتظر</span></span><?php endif; ?>
+        </a></li>
+      <?php endforeach; ?>
+    </ul>
+    <div class="subnav">
+      <?php foreach ($adminNav[$adminArea]['groups'] ?? [] as $label => $items): ?>
+        <div class="nav-group">
+          <p><?= e($label) ?></p>
+          <ul>
+            <?php foreach ($items as $item): ?>
+              <li>
+                <a href="<?= e($item['href']) ?>"<?= $item['extra'] ? ' class="nav-add"' : '' ?><?= !$item['extra'] && $navIsCurrent($item) ? ' aria-current="page"' : '' ?>>
+                  <?= e($item['label']) ?>
+                  <?php if ($item['hidden']): ?><span class="badge muted">مخفي</span><?php endif; ?>
+                  <?php if ($item['section'] === 'chatgpt' && $adminPending > 0): ?><span class="badge warn">طلب نشر</span><?php endif; ?>
+                </a>
+                <?php if ($item['children'] !== []): ?>
+                  <ul class="nav-children">
+                    <?php foreach ($item['children'] as $child): ?>
+                      <li><a href="<?= e($child['href']) ?>" <?= $navIsCurrent($child) ? 'aria-current="page"' : '' ?>><?= e($child['label']) ?></a></li>
+                    <?php endforeach; ?>
+                  </ul>
+                <?php endif; ?>
+              </li>
+            <?php endforeach; ?>
+          </ul>
+        </div>
+      <?php endforeach; ?>
+    </div>
   </nav>
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -947,6 +995,15 @@ if ($active) {
       </section>
     <?php endif; ?>
 
+    <?php if ($section === 'home'): ?>
+      <?php require __DIR__ . '/home-view.php'; ?>
+    <?php endif; ?>
+    <?php if ($section === 'review'): ?>
+      <?php require __DIR__ . '/review-view.php'; ?>
+    <?php endif; ?>
+    <?php if ($section === 'import_wizard'): ?>
+      <?php require __DIR__ . '/import-wizard-view.php'; ?>
+    <?php endif; ?>
     <?php if ($section === 'account'): ?>
       <?php require __DIR__ . '/account-view.php'; ?>
     <?php endif; ?>
@@ -1069,7 +1126,7 @@ if ($active) {
       <?php require __DIR__ . '/episode-texts-view.php'; ?>
     <?php elseif (in_array($section, BOOK_SECTIONS, true) || $section === 'reciters'): ?>
       <?php require __DIR__ . '/advanced-view.php'; ?>
-    <?php elseif (in_array($section, ['account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
+    <?php elseif (in_array($section, ['home', 'review', 'import_wizard', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt'], true)): ?>
       <?php /* Drawn above. */ ?>
     <?php else: ?>
       <?php if ($section === 'duas'): ?>

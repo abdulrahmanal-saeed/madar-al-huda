@@ -21,7 +21,7 @@ $rows = $archiveRows->fetchAll(PDO::FETCH_ASSOC);
   <?php if (!$rows): ?><p>لا توجد سجلات في هذه الصفحة.</p><?php endif; ?>
   <?php foreach ($rows as $row): ?>
     <details id="<?= e($row['id']) ?>"><summary><bdi><?= e($row['id']) ?></bdi> · <bdi><?= e($row['hadith_id'] . ' · ' . $row['field_path']) ?></bdi>
-      · <?= e(hadithReviewStatusLabel($row['status'])) ?></summary>
+      · <?= adminStateChip((string) $row['status'], hadithReviewStatusLabel((string) $row['status'])) ?></summary>
       <pre dir="auto"><?= e(hadithJson(hadithReviewAuthored($row), true)) ?></pre>
       <?php foreach (hadithReviewHistory($db, $row['id']) as $event): ?>
         <details><summary><?= e($event['event']) ?> · r<?= e($event['revision']) ?> · <?= e($event['actor']) ?></summary>

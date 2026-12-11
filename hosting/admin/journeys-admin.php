@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/status-ui.php';
+
 /*
  * Dashboard section for journeys, owner only, behind MADAR_JOURNEYS_ADMIN.
  *
@@ -22,8 +24,8 @@ const JRN_PAGE_SIZE = 20;
 /** Every dashboard action. None of them publishes or deploys. */
 const JRN_ADMIN_ACTIONS = ['jrn_review', 'jrn_import_preview', 'jrn_import_commit', 'jrn_import_rollback', 'jrn_settings',
     'jrn_details', 'jrn_move', 'jrn_revert', 'jrn_release', 'jrn_withdraw'];
-const JRN_REVIEW_LABELS = ['no_draft' => 'بلا مسودة', 'pending' => 'بانتظار المراجعة', 'changes_requested' => 'مطلوب تعديل',
-    'stale' => 'تغيّرت بعد الاعتماد', 'approved' => 'معتمدة'];
+const JRN_REVIEW_LABELS = ['no_draft' => 'بلا مسودة', 'pending' => 'قيد المراجعة', 'changes_requested' => 'تحتاج تعديلًا',
+    'stale' => 'تغيّرت بعد الاعتماد', 'approved' => 'معتمد'];
 
 function jrnAdminEnabled(): bool
 {
@@ -224,7 +226,7 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
       <article class="journey-session">
         <h4><bdi><?= e($row['id']) ?></bdi>
           <?php if (isset($draft['title'])): ?> · <?= e($draft['title']['ar']) ?><?php endif ?>
-          · <?= e(JRN_REVIEW_LABELS[$row['review']]) ?></h4>
+          · <?= adminStateChip($row['review'], JRN_REVIEW_LABELS[$row['review']]) ?></h4>
         <?php if (isset($draft['decision']['note']) && $draft['decision']['note'] !== ''): ?>
           <p>آخر ملاحظة: <?= e($draft['decision']['note']) ?></p>
         <?php endif ?>
@@ -249,7 +251,7 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
       <?php foreach ($media as $id => $row): ?>
         <?php $state = jrnReviewState($decisions[$id] ?? null, $row['hash']); ?>
         <article class="journey-media">
-          <h4><bdi><?= e($id) ?></bdi> · <?= e($row['item']['title']) ?> · <?= e(JRN_REVIEW_LABELS[$state]) ?></h4>
+          <h4><bdi><?= e($id) ?></bdi> · <?= e($row['item']['title']) ?> · <?= adminStateChip($state, JRN_REVIEW_LABELS[$state]) ?></h4>
           <p><bdi><?= e($row['sessionId']) ?></bdi> · <?= e($row['item']['format']) ?> · <?= e($row['item']['language']) ?>
             · <?= number_format($row['item']['bytes']) ?> بايت · الحقوق: <?= e($row['item']['rights']) ?></p>
           <p><bdi dir="ltr"><?= e($row['item']['url']) ?></bdi></p>

@@ -21,6 +21,121 @@ if (menu && sidebar) {
   });
 }
 
+// Colour mode: light, dark or the system's. Kept in a cookie so the server draws the page in it.
+const themeSwitch = document.querySelector('[data-theme-switch]');
+if (themeSwitch) {
+  const root = document.documentElement;
+  const buttons = [...themeSwitch.querySelectorAll('[data-theme-choice]')];
+  const mark = () => {
+    const chosen = root.dataset.theme ?? '';
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.themeChoice === chosen));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const choice = button.dataset.themeChoice;
+      if (choice) root.dataset.theme = choice; else delete root.dataset.theme;
+      try {
+        document.cookie = 'madar_admin_theme=' + choice + '; path=/admin/; max-age=' + (choice ? 31536000 : 0) + '; samesite=lax; secure';
+      } catch {
+        // Without cookies the choice lasts until the page is left.
+      }
+      mark();
+    });
+  }
+  mark();
+  themeSwitch.hidden = false;
+}
+
+// Search every page of the dashboard by name (Ctrl K). Without this script the form opens the results on the home page.
+const searchForm = document.querySelector('[data-admin-search]');
+const searchInput = searchForm?.querySelector('input[type="search"]');
+const searchList = document.querySelector('#admin-search-results');
+if (searchForm && searchInput && searchList) {
+  const fold = (value) => value.toLowerCase()
+    .replace(/[ؐ-ؚـً-ٰٟ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ').trim();
+  const pages = [...document.querySelectorAll('#admin-search-index a')].map((link) => ({
+    href: link.getAttribute('href'),
+    label: link.textContent.trim(),
+    where: link.dataset.area + ' ← ' + link.dataset.group,
+    name: fold(link.textContent),
+    text: fold(link.textContent + ' ' + link.dataset.group + ' ' + link.dataset.area),
+  }));
+  let shown = [];
+  let active = -1;
+  const close = () => {
+    searchList.hidden = true;
+    searchInput.setAttribute('aria-expanded', 'false');
+    searchInput.removeAttribute('aria-activedescendant');
+    active = -1;
+  };
+  const select = (index) => {
+    const options = [...searchList.querySelectorAll('[role="option"]')];
+    active = options.length ? (index + options.length) % options.length : -1;
+    options.forEach((option, i) => option.setAttribute('aria-selected', String(i === active)));
+    if (active >= 0) {
+      searchInput.setAttribute('aria-activedescendant', options[active].id);
+      options[active].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  const render = () => {
+    const words = fold(searchInput.value).split(' ').filter(Boolean);
+    searchList.replaceChildren();
+    if (!words.length) { close(); return; }
+    const seen = new Set();
+    shown = pages
+      .filter((page) => words.every((word) => page.text.includes(word)) && !seen.has(page.href) && seen.add(page.href))
+      .sort((a, b) => Number(!a.name.includes(words[0])) - Number(!b.name.includes(words[0])))
+      .slice(0, 10);
+    if (!shown.length) {
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = 'لا يوجد قسم بهذا الاسم.';
+      searchList.append(empty);
+    }
+    shown.forEach((page, i) => {
+      const option = document.createElement('li');
+      option.id = 'admin-search-option-' + i;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const title = document.createElement('strong');
+      title.textContent = page.label;
+      const where = document.createElement('span');
+      where.textContent = page.where;
+      option.append(title, where);
+      option.addEventListener('mousedown', (event) => event.preventDefault());
+      option.addEventListener('click', () => { window.location.assign(page.href); });
+      searchList.append(option);
+    });
+    searchList.hidden = false;
+    searchInput.setAttribute('aria-expanded', 'true');
+    select(0);
+  };
+  searchInput.addEventListener('input', render);
+  searchInput.addEventListener('focus', () => { if (searchInput.value.trim()) render(); });
+  searchInput.addEventListener('blur', close);
+  searchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (searchList.hidden) render();
+      select(active + (event.key === 'ArrowDown' ? 1 : -1));
+      event.preventDefault();
+    } else if (event.key === 'Escape') {
+      if (!searchList.hidden) { close(); event.preventDefault(); } else searchInput.blur();
+    } else if (event.key === 'Enter' && !searchList.hidden && active >= 0 && shown[active]) {
+      event.preventDefault();
+      window.location.assign(shown[active].href);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === 'KeyK' || event.key.toLowerCase() === 'k')) {
+      event.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    }
+  });
+}
+
 const contentItems = document.querySelector('[data-content-items]');
 const entryFilter = contentItems?.querySelector('[data-entry-filter]');
 if (entryFilter) {
@@ -469,6 +584,7 @@ for (const fields of document.querySelectorAll('.content-news-fields')) {
       }
       details.sourceReferences = [...refs, { sourceId: source.value, locator: { ar, en } }];
       target.value = JSON.stringify(details, null, 2);
+      target.dispatchEvent(new Event('structured:refresh'));
       markDirty();
       message.textContent = 'أُضيف المرجع إلى النموذج فقط. احفظ المسودة لتسجيل التغيير.';
     } catch {
@@ -595,6 +711,7 @@ for (const fields of document.querySelectorAll('.content-news-fields')) {
         if (source) entry.hadithLocator.collectionSourceId=source;
       }
       target.value = JSON.stringify([...list,entry],null,2);
+      target.dispatchEvent(new Event('structured:refresh'));
       target.dispatchEvent(new Event('input',{bubbles:true}));
       status.textContent = 'أُضيف إلى النموذج. راجع النص والمصدر قبل الحفظ.';
     } catch {
@@ -666,4 +783,199 @@ for (const list of document.querySelectorAll('[data-promo-list]')) {
     renumber();
     button.focus();
   });
+}
+
+
+// Structured editors: a JSON field marked data-structured is shown as a form of labelled fields.
+// The JSON stays one press away, and the form only rewrites the field after an edit, so an
+// untouched record is sent exactly as the server gave it. Nothing here saves or sends anything.
+(() => {
+  const LABELS = {
+    ar: 'العربية', en: 'English', id: 'المعرّف', title: 'العنوان', name: 'الاسم', text: 'النص', description: 'الوصف',
+    summary: 'الملخص', note: 'ملاحظة', notes: 'ملاحظات', explanation: 'الشرح', meaning: 'المعنى', word: 'الكلمة',
+    words: 'معاني الكلمات', benefits: 'الفوائد', topics: 'الموضوعات', topic: 'الموضوع', gradings: 'أحكام العلماء',
+    grading: 'الحكم', grade: 'الحكم', grader: 'صاحب الحكم', gradingAttribution: 'صاحب الحكم', references: 'المراجع',
+    reference: 'المرجع', sourceReferences: 'مراجع المصادر', source: 'المصدر', sources: 'المصادر', sourceId: 'معرّف المصدر',
+    locator: 'الموضع', page: 'الصفحة', volume: 'الجزء', number: 'الرقم', book: 'الكتاب', bookId: 'معرّف الكتاب',
+    chapter: 'الباب', chapterId: 'معرّف الباب', edition: 'الطبعة', editionLocator: 'الطبعة والموضع', url: 'الرابط',
+    type: 'النوع', kind: 'النوع', order: 'الترتيب', displayOrder: 'الترتيب', language: 'اللغة', narrator: 'الراوي',
+    narrators: 'الرواة', entries: 'المواضع', isnad: 'الإسناد', takhrij: 'التخريج', intro: 'مقدمة', editorNote: 'ملاحظة تحريرية',
+    conditions: 'الشروط', exceptions: 'الاستثناءات', otherOpinions: 'الأقوال الأخرى', opinions: 'الأقوال', evidence: 'الأدلة',
+    ruling: 'القول', reasoning: 'التعليل', keywords: 'الكلمات المفتاحية', relatedIssueIds: 'مسائل ذات صلة',
+    relatedCategoryIds: 'تصنيفات ذات صلة', targetType: 'نوع الهدف', targetId: 'معرّف الهدف', sourceHadithId: 'الحديث',
+    sourceType: 'نوع المصدر', relationType: 'نوع العلاقة', relation: 'العلاقة', status: 'الحالة', slug: 'الرابط المختصر',
+    author: 'المؤلف', publisher: 'الناشر', year: 'السنة', license: 'الترخيص', licence: 'الترخيص', rights: 'الحقوق',
+    surah: 'السورة', ayah: 'الآية', firstAyah: 'أول آية', lastAyah: 'آخر آية', parentId: 'الأب', aliases: 'أسماء أخرى',
+    warning: 'التنبيه', warnings: 'التنبيهات', category: 'التصنيف', categoryId: 'التصنيف', tags: 'الوسوم',
+    operation: 'العملية', record: 'السجل', body: 'المحتوى', icon: 'الأيقونة', visible: 'ظاهر', visibility: 'الظهور',
+    sortOrder: 'الترتيب', coverUrl: 'رابط الغلاف', plannedIssueCount: 'عدد المسائل المخطط', difficulty: 'المستوى',
+  };
+  const RTL_KEYS = new Set(['ar']);
+  const LTR_KEYS = new Set(['en', 'id', 'url', 'slug', 'sourceId', 'targetId', 'bookId', 'chapterId', 'parentId', 'sourceHadithId']);
+  // Integers past what a browser can hold exactly would change on the first edit: such fields stay JSON only.
+  const unsafeNumbers = (raw) => /\d{16,}/.test(raw.replace(/"(?:[^"\\]|\\.)*"/g, '""'));
+  const blank = (value) => {
+    if (Array.isArray(value)) return [];
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, blank(v)]));
+    if (typeof value === 'number') return null;
+    if (typeof value === 'boolean') return false;
+    return typeof value === 'string' ? '' : null;
+  };
+  const el = (tag, props = {}, ...children) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === 'class') node.className = value;
+      else if (key === 'text') node.textContent = value;
+      else if (value !== undefined && value !== null && value !== false) node.setAttribute(key, value === true ? '' : value);
+    }
+    node.append(...children);
+    return node;
+  };
+  const caption = (key, index) => {
+    if (index !== undefined) return el('span', { class: 'sj-key', text: '#' + (index + 1) });
+    const label = LABELS[key];
+    return label
+      ? el('span', { class: 'sj-key' }, label, ' ', el('bdi', { class: 'sj-tech', dir: 'ltr', text: key }))
+      : el('span', { class: 'sj-key' }, el('bdi', { dir: 'ltr', text: key }));
+  };
+
+  for (const area of document.querySelectorAll('textarea[data-structured]')) {
+    const raw = area.value.trim();
+    let model;
+    try { model = JSON.parse(raw === '' ? (area.dataset.structuredEmpty || 'null') : raw); } catch { continue; }
+    if (model === null || typeof model !== 'object' || unsafeNumbers(raw)) continue;
+    let itemTemplate;
+    try { itemTemplate = area.dataset.structuredItem ? JSON.parse(area.dataset.structuredItem) : undefined; } catch { itemTemplate = undefined; }
+
+    const host = area.closest('label') ?? area;
+    const box = el('div', { class: 'sj', role: 'group' });
+    const status = el('p', { class: 'sj-status', role: 'status' });
+    const toggle = el('button', { type: 'button', class: 'quiet sj-toggle', 'aria-expanded': 'false', text: 'عرض JSON' });
+    const sync = () => {
+      area.value = JSON.stringify(model, null, 2);
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const field = (parent, key, value, index) => {
+      const set = (next) => { parent[key] = next; sync(); };
+      if (Array.isArray(value)) return list(value, key, index);
+      if (value !== null && typeof value === 'object') {
+        const group = el('fieldset', { class: 'sj-obj' }, el('legend', {}, caption(key, index)));
+        for (const [childKey, childValue] of Object.entries(value)) group.append(field(value, childKey, childValue));
+        if (Object.keys(value).length === 0) group.append(el('p', { class: 'sj-empty', text: 'فارغ. أضف حقوله من JSON.' }));
+        return group;
+      }
+      const label = el('label', { class: 'sj-field' }, caption(key, index));
+      if (typeof value === 'boolean') {
+        const input = el('input', { type: 'checkbox' });
+        input.checked = value;
+        input.addEventListener('change', () => set(input.checked));
+        label.classList.add('sj-check');
+        label.prepend(input);
+        return label;
+      }
+      if (typeof value === 'number' || (value === null && /order|number|year|page|volume|ayah|surah/i.test(String(key)))) {
+        const input = el('input', { type: 'number', step: 'any', dir: 'ltr', value: value ?? '' });
+        input.addEventListener('input', () => set(input.value === '' ? null : Number(input.value)));
+        label.append(input);
+        return label;
+      }
+      const text = value ?? '';
+      const dir = RTL_KEYS.has(key) ? 'rtl' : (LTR_KEYS.has(key) ? 'ltr' : 'auto');
+      const long = text.length > 70 || text.includes('\n') || /text|explanation|description|summary|note|meaning|reasoning|ruling/i.test(String(key));
+      const input = long ? el('textarea', { rows: Math.min(8, Math.max(2, Math.ceil(text.length / 70))), dir }) : el('input', { dir });
+      input.value = text;
+      if (value === null) input.placeholder = 'فارغ';
+      // A saved identifier never changes from the form; a different record needs a new one.
+      if (key === 'id' && text !== '') { input.readOnly = true; input.title = 'المعرّف ثابت ولا يتغير'; }
+      input.addEventListener('input', () => set(value === null && input.value === '' ? null : input.value));
+      label.append(input);
+      return label;
+    };
+
+    const list = (items, key, index) => {
+      const group = el('fieldset', { class: 'sj-arr' }, el('legend', {}, caption(key, index), ' ', el('span', { class: 'sj-count', text: '(' + items.length + ')' })));
+      const body = el('div', { class: 'sj-items' });
+      const draw = () => {
+        body.replaceChildren();
+        group.querySelector('.sj-count').textContent = '(' + items.length + ')';
+        items.forEach((item, i) => {
+          const row = el('div', { class: 'sj-item' }, field(items, i, item, i));
+          const up = el('button', { type: 'button', class: 'quiet', 'aria-label': 'نقل العنصر ' + (i + 1) + ' لأعلى', text: '↑' });
+          up.disabled = i === 0;
+          up.addEventListener('click', () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; sync(); draw(); });
+          const remove = el('button', { type: 'button', class: 'quiet danger-text', text: 'حذف' });
+          remove.setAttribute('aria-label', 'حذف العنصر ' + (i + 1));
+          remove.addEventListener('click', () => { items.splice(i, 1); sync(); draw(); });
+          row.append(el('div', { class: 'sj-actions' }, up, remove));
+          body.append(row);
+        });
+      };
+      draw();
+      group.append(body);
+      // A new item takes the shape of the first one, emptied; an empty top-level list uses the page's template.
+      const template = items.length > 0 ? blank(items[0]) : (key === undefined ? itemTemplate : undefined);
+      if (template !== undefined) {
+        const add = el('button', { type: 'button', class: 'quiet', text: '+ إضافة عنصر' });
+        add.addEventListener('click', () => { items.push(structuredClone(template)); sync(); draw(); body.lastElementChild?.querySelector('input, textarea')?.focus(); });
+        group.append(add);
+      } else if (items.length === 0) {
+        group.append(el('p', { class: 'sj-empty', text: 'لا عناصر. أضف أول عنصر من JSON.' }));
+      }
+      return group;
+    };
+
+    const render = () => {
+      box.replaceChildren(Array.isArray(model) ? list(model) : field({ root: model }, 'root', model));
+      if (!Array.isArray(model)) box.firstElementChild.querySelector('legend')?.remove();
+    };
+    render();
+    area.hidden = true;
+    host.after(box, el('div', { class: 'sj-bar' }, toggle, status));
+    area.addEventListener('structured:refresh', () => {
+      try { model = JSON.parse(area.value); render(); } catch { /* the JSON view shows the text as it is */ }
+    });
+    toggle.addEventListener('click', () => {
+      const showJson = area.hidden;
+      if (!showJson) {
+        try { model = JSON.parse(area.value); } catch {
+          status.textContent = 'JSON غير صالح. صحّحه أولًا، أو احفظ كما هو ليرفضه الخادم برسالة واضحة.';
+          return;
+        }
+        if (model === null || typeof model !== 'object') { status.textContent = 'هذا الحقل يحتاج قائمة أو سجلًا.'; return; }
+        render();
+      }
+      status.textContent = '';
+      area.hidden = !showJson;
+      box.hidden = showJson;
+      toggle.setAttribute('aria-expanded', String(showJson));
+      toggle.textContent = showJson ? 'عرض النموذج' : 'عرض JSON';
+      (showJson ? area : box.querySelector('input, textarea'))?.focus();
+    });
+  }
+})();
+
+// On a phone, tables read as cards: each cell takes its column's name, and the CSS lays the rows out
+// one under the other. Tables whose cells span columns keep their scrolling layout.
+for (const table of document.querySelectorAll('main table')) {
+  const heads = [...table.querySelectorAll(':scope > thead > tr:first-child > th')].map((th) => th.textContent.trim());
+  const rows = [...table.querySelectorAll(':scope > tbody > tr, :scope > tr')];
+  if (heads.length < 2) continue;
+  // A row of one cell across the whole table (an empty-list note) stays as it is.
+  const whole = (row) => row.cells.length === 1 && row.cells[0].colSpan >= heads.length;
+  const plain = rows.filter((row) => !whole(row));
+  if (plain.some((row) => [...row.cells].some((cell) => cell.colSpan > 1 || cell.rowSpan > 1) || row.cells.length !== heads.length)) continue;
+  for (const row of plain) [...row.cells].forEach((cell, index) => { if (heads[index]) cell.dataset.label = heads[index]; });
+  table.dataset.cards = '';
+}
+
+// On a phone the areas sit in a bar at the bottom of the screen; keep the current one in view.
+const currentArea = document.querySelector('.rail a[aria-current="true"]');
+if (currentArea && window.matchMedia('(max-width: 43rem)').matches) {
+  const rail = currentArea.closest('.rail');
+  const railBox = rail.getBoundingClientRect();
+  const areaBox = currentArea.getBoundingClientRect();
+  if (areaBox.left < railBox.left || areaBox.right > railBox.right) {
+    rail.scrollLeft += areaBox.left - railBox.left - (railBox.width - areaBox.width) / 2;
+  }
 }
