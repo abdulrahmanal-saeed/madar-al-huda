@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/app_shell.dart';
+import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/journeys/application/journeys_catalog.dart';
@@ -127,20 +128,22 @@ void main() {
     });
   });
 
-  for (final (locale, title, section, state, open) in const [
+  for (final (locale, title, section, state, open, resume) in const [
     (
       Locale('en'),
       'Test journey',
       'Faith journeys',
-      'In progress · 2 of 3',
+      '2 of 3',
       'Continue the journey',
+      'Continue your journey',
     ),
     (
       Locale('ar'),
       'رحلة اختبار',
       'الرحلات الإيمانية',
-      'جارية · ٢ من ٣',
+      '٢ من ٣',
       'تابع الرحلة',
+      'واصل رحلتك',
     ),
   ]) {
     testWidgets(
@@ -169,6 +172,29 @@ void main() {
           find.descendant(of: home, matching: find.text(state)),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const ValueKey('journey-home-test-journey')),
+          findsOneWidget,
+        );
+        // One session is left for today, so the bar under the cards asks
+        // for it.
+        expect(
+          find.descendant(
+            of: home,
+            matching: find.byKey(const ValueKey('journey-today-bar')),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: home, matching: find.text(resume)),
+          findsOneWidget,
+        );
+        if (locale.languageCode == 'ar') {
+          expect(
+            find.descendant(of: home, matching: find.textContaining('·')),
+            findsNothing,
+          );
+        }
       },
     );
 
@@ -204,6 +230,235 @@ void main() {
       expect(find.byType(SettingsScreen), findsOneWidget);
     });
   }
+
+  group('Home order', () {
+    JourneySummary summary(
+      String id,
+      JourneyCategory category,
+      JourneyEnrollmentState state,
+    ) => JourneySummary(
+      entry: JourneyEntry(
+        definition: JourneyDefinition(
+          id: id,
+          version: 1,
+          title: JourneyText(ar: id, en: id),
+          category: category,
+          plans: testJourney.plans,
+          phases: testJourney.phases,
+        ),
+        route: AppRoutes.settings,
+      ),
+      state: state,
+      completed: 0,
+      total: 3,
+    );
+
+    final journeys = [
+      summary(
+        'done',
+        JourneyCategory.learning,
+        JourneyEnrollmentState.completed,
+      ),
+      summary(
+        'new',
+        JourneyCategory.worship,
+        JourneyEnrollmentState.notStarted,
+      ),
+      summary(
+        'season',
+        JourneyCategory.season,
+        JourneyEnrollmentState.notStarted,
+      ),
+      summary('quran', JourneyCategory.quran, JourneyEnrollmentState.active),
+    ];
+    List<String> ids(DateTime today) => [
+      for (final item in orderJourneysForHome(journeys, today))
+        item.definition.id,
+    ];
+
+    test('the journey in progress comes first, finished ones last', () {
+      // 1 Rajab 1448 by the civil calendar: Ramadan is not near yet.
+      expect(ids(DateTime(2026, 12, 11)), ['quran', 'new', 'season', 'done']);
+    });
+
+    test('the seasonal journey leads in Shaban and Ramadan', () {
+      // 11 Shaban and 13 Ramadan 1448 by the civil calendar.
+      expect(ids(DateTime(2027, 1, 20)), ['season', 'quran', 'new', 'done']);
+      expect(ids(DateTime(2027, 2, 20)), ['season', 'quran', 'new', 'done']);
+    });
+  });
+
+  group('Home cards', () {
+    JourneySummary summary({
+      JourneyCategory category = JourneyCategory.learning,
+      JourneyEnrollmentState state = JourneyEnrollmentState.active,
+      int dueToday = 0,
+      bool doneToday = false,
+      int behind = 0,
+    }) => JourneySummary(
+      entry: JourneyEntry(
+        definition: JourneyDefinition(
+          id: 'card',
+          version: 1,
+          title: const JourneyText(ar: 'رحلة اختبار', en: 'Test journey'),
+          category: category,
+          plans: testJourney.plans,
+          phases: testJourney.phases,
+        ),
+        route: AppRoutes.settings,
+      ),
+      state: state,
+      completed: state == JourneyEnrollmentState.notStarted ? 0 : 1,
+      total: 3,
+      dueToday: dueToday,
+      doneToday: doneToday,
+      behind: behind,
+    );
+
+    Future<void> show(WidgetTester tester, JourneySummary item) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  JourneyHomeCard(summary: item),
+                  JourneyTodayBar(summary: item),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    String? badge(WidgetTester tester) {
+      final found = find.byKey(const ValueKey('journey-badge-card'));
+      if (found.evaluate().isEmpty) return null;
+      return tester.widget<Text>(found).data;
+    }
+
+    testWidgets('a season not yet started says it is coming', (tester) async {
+      await show(
+        tester,
+        summary(
+          category: JourneyCategory.season,
+          state: JourneyEnrollmentState.notStarted,
+        ),
+      );
+      expect(badge(tester), 'Coming soon');
+      expect(find.text('Start preparing'), findsOneWidget);
+      expect(find.text('3 sessions'), findsOneWidget);
+    });
+
+    testWidgets('missed sessions lead back to the plan, without blame', (
+      tester,
+    ) async {
+      await show(tester, summary(behind: 2, dueToday: 1));
+      expect(badge(tester), '2 sessions to catch up');
+      expect(find.text('Back to the plan'), findsOneWidget);
+      expect(find.text('Today’s session is ready'), findsOneWidget);
+    });
+
+    testWidgets('a finished day offers a review of the session', (
+      tester,
+    ) async {
+      await show(tester, summary(doneToday: true));
+      expect(badge(tester), 'Today’s session done');
+      expect(find.text('Review your session'), findsOneWidget);
+    });
+
+    testWidgets('a journey on track just continues', (tester) async {
+      await show(tester, summary(dueToday: 1));
+      expect(badge(tester), isNull);
+      expect(find.text('Continue your journey'), findsOneWidget);
+      expect(find.text('1 of 3'), findsOneWidget);
+    });
+  });
+
+  testWidgets('two journeys sit side by side on Home', (tester) async {
+    const season = JourneyEntry(
+      definition: JourneyDefinition(
+        id: 'test-season',
+        version: 1,
+        title: JourneyText(ar: 'موسم اختبار', en: 'Test season'),
+        category: JourneyCategory.season,
+        plans: [
+          JourneyPlanOption(
+            id: 'test-plan',
+            strategy: JourneyScheduleStrategy.sequential,
+          ),
+        ],
+        phases: [
+          JourneyPhase(
+            id: 'p1',
+            sessions: [JourneySession(id: 's1')],
+          ),
+        ],
+      ),
+      route: AppRoutes.settings,
+    );
+    await pumpMadarApp(
+      tester,
+      store: await seeded(completed: 2),
+      additionalOverrides: [
+        journeyCatalogProvider.overrideWithValue([testEntry, season]),
+      ],
+    );
+    final home = find.byKey(const ValueKey('home-journeys'));
+    await tester.scrollUntilVisible(
+      home,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final first = tester.getRect(
+      find.byKey(const ValueKey('journey-home-test-journey')),
+    );
+    final second = tester.getRect(
+      find.byKey(const ValueKey('journey-home-test-season')),
+    );
+    expect(first.top, second.top);
+    expect(first.overlaps(second), isFalse);
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('journey-badge-test-season')))
+          .data,
+      'Coming soon',
+    );
+  });
+
+  test('an active journey says what today still asks for', () {
+    final enrollment = const JourneyEnrollment(journeyId: 'test-journey')
+        .start(DateTime(2026, 12, 1), planId: 'test-plan')
+        .completeSession('s1', DateTime(2026, 12, 1));
+    final open = summarizeJourney(
+      testEntry,
+      enrollment,
+      today: DateTime(2026, 12, 2),
+    );
+    expect((open.dueToday, open.doneToday, open.behind), (1, false, 0));
+
+    final done = summarizeJourney(
+      testEntry,
+      enrollment.completeSession('s2', DateTime(2026, 12, 2)),
+      today: DateTime(2026, 12, 2),
+    );
+    expect((done.dueToday, done.doneToday), (0, true));
+
+    // Without a day, or before starting, nothing is asked.
+    expect(summarizeJourney(testEntry, enrollment).dueToday, 0);
+    expect(
+      summarizeJourney(testEntry, null, today: DateTime(2026, 12, 2)).dueToday,
+      0,
+    );
+  });
 
   testWidgets('Home hides the section when no journey is available', (
     tester,
@@ -318,6 +573,9 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      // The button ends the page; bring all of it into view.
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text(forget), findsOneWidget);

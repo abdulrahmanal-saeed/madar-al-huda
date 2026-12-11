@@ -147,7 +147,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Play unit recitation'), findsOneWidget);
+    expect(find.byTooltip('Play unit recitation'), findsOneWidget);
     expect(find.byType(DropdownButton<ChapterReciter>), findsNothing);
     for (final reader in publishedChapterReciters) {
       expect(find.text(reader.englishName), findsNothing);

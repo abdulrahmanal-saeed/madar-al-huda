@@ -141,14 +141,17 @@ content uses the shared store and the size dialog.
 
 1. Write the definition as data (see the contract), pointing only to
    existing, reviewed content.
-2. Run `validate()` and the readiness check (coming with the admin and MCP
-   work) until both are clean.
+2. Run `validate()`, `journeys_validate_references` and
+   `journeys_readiness_report` until they are clean.
 3. Leave it as `draft` or `in-review`. Publishing stays with the owner in the
    dashboard; MCP tools and imports cannot publish.
 
 A journey with its own rules (like the Tafsir units or Ramadan's dates) adds
 a small policy adapter next to its feature, as `tafsir_journey_policy.dart`
 does, instead of putting those rules in the engine.
+
+[Faith journeys](README.md#adding-a-journey) walks through these steps
+with the third test journey, which was added as data only.
 
 ## Not in this PR
 

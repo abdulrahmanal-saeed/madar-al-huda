@@ -30,6 +30,28 @@ void main() {
     expect(settings.announcement?.link?.host, 'example.org');
   });
 
+  test('the faith journeys show until the dashboard hides them', () {
+    expect(
+      AppSettings.fromFeed(null, today).shows(AppFeature.journeys),
+      isTrue,
+    );
+    expect(
+      AppSettings.fromFeed({
+        'app': {
+          'features': {'qibla': false},
+        },
+      }, today).shows(AppFeature.journeys),
+      isTrue,
+    );
+    final hidden = AppSettings.fromFeed({
+      'app': {
+        'features': {'journeys': false},
+      },
+    }, today);
+    expect(hidden.shows(AppFeature.journeys), isFalse);
+    expect(hidden.hidden, {AppFeature.journeys});
+  });
+
   test('an ended announcement or an unsafe link is dropped', () {
     final ended = AppSettings.fromFeed({
       'app': {

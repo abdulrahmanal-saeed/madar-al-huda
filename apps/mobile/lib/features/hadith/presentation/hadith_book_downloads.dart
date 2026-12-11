@@ -143,7 +143,7 @@ class HadithBookDownloads extends ConsumerWidget {
                 if (compareHadithVersions(have.version, entry.version) < 0)
                   l10n.hadithNewVersion(entry.version),
               ],
-            ].join(' · '),
+            ].join(context.labelSeparator),
             entry: entry,
             list: list,
           ),

@@ -226,6 +226,10 @@ abstract interface class ReminderTexts {
   String fastingTitle(FastingDay day);
   String get fastingBody;
 
+  /// Joins a supplication and its source: an Arabic comma in Arabic, where a
+  /// middle dot next to digits reads as a zero.
+  String get separator;
+
   /// Button labels.
   String get prayerTimesAction;
   String get openMushafAction;
@@ -560,7 +564,7 @@ List<PlannedReminder> planReminders({
         clock(8 * 60),
         ReminderKind.dailyDua,
         texts.duaTitle,
-        '${dua.text} · ${dua.source}',
+        '${dua.text}${texts.separator}${dua.source}',
         duaRoute(selection),
         sound: duaSound(selection),
       );
@@ -608,7 +612,7 @@ List<PlannedReminder> planReminders({
           clock(minutes),
           ReminderKind.dua,
           texts.duaTitle,
-          '${dua.text} · ${dua.source}',
+          '${dua.text}${texts.separator}${dua.source}',
           duaRoute(selection),
           sound: duaSound(selection),
         );
@@ -733,14 +737,18 @@ List<PlannedReminder> planReminders({
         }
       }
     }
+    // Half an hour after Isha by default, or the learner's fixed time.
+    final journeyAt = settings.journeyAfterIsha && schedule != null
+        ? at(PrayerSlot.isha).add(const Duration(minutes: 30))
+        : clock(settings.journeyMinutes);
     if (journey != null &&
         settings.journeys &&
         day < journey.dueByDay.length &&
         journey.dueByDay[day] > 0 &&
-        !_quiet(settings.journeyMinutes, settings)) {
+        !_quiet(journeyAt.hour * 60 + journeyAt.minute, settings)) {
       add(
         70,
-        clock(settings.journeyMinutes),
+        journeyAt,
         ReminderKind.journey,
         journey.title,
         journey.body,

@@ -240,7 +240,9 @@ class JourneyUnitCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      status == null ? number : '$number · $status',
+                      status == null
+                          ? number
+                          : journeyJoin(context, [number, status]),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: accent,
                       ),

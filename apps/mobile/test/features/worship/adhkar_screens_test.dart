@@ -52,7 +52,7 @@ void main() {
     for (var index = 0; index < 2; index++) {
       await tapVisible(tester, find.text(l10n.adhkarMarkRead));
     }
-    expect(find.text('كل سورة · ٣ مرات'), findsOneWidget);
+    expect(find.text('كل سورة، ٣ مرات'), findsOneWidget);
     await tapVisible(tester, find.text(l10n.adhkarThreeSurahCycle));
     expect(
       store.getString(AdhkarProgressController.key),
@@ -81,7 +81,7 @@ void main() {
   });
 
   for (final (locale, prayer, target) in [
-    (const Locale('ar'), 'المغرب', 'أَسْتَغْفِرُ اللَّهَ · ٣ مرات'),
+    (const Locale('ar'), 'المغرب', 'أَسْتَغْفِرُ اللَّهَ، ٣ مرات'),
     (const Locale('en'), 'Maghrib', "I seek Allah's forgiveness · 3 times"),
   ]) {
     testWidgets(
