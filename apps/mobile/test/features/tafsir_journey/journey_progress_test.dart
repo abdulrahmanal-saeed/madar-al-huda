@@ -149,7 +149,8 @@ void main() {
     expect(progress.completed, {1, 2});
 
     // Completing again keeps the first day.
-    expect(progress.completeIfStudied(1, day(3)).completedOn[1], day(1));
+    final first = DateTime.utc(day(1).year, day(1).month, day(1).day);
+    expect(progress.completeIfStudied(1, day(3)).completedOn[1], first);
   });
 
   test('every new field survives a save and a restart keeps history', () {
