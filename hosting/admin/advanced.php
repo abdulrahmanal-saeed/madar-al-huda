@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__.'/articles-model.php';
 
-const BOOK_SECTIONS = ['fiqh', 'articles', 'lessons', 'names'];
+const BOOK_SECTIONS = ['fiqh', 'articles', 'names'];
 const SCHOOLS = [
     'hanafi' => 'الحنفي', 'maliki' => 'المالكي',
     'shafii' => 'الشافعي', 'hanbali' => 'الحنبلي',
@@ -27,39 +27,6 @@ function sourceLink(string $key): string
         throw new InvalidArgumentException('أدخل رابط مصدر صالحًا يبدأ بـ HTTPS.');
     }
     return $url;
-}
-
-function lessonQuestions(): array
-{
-    $questions = [];
-    $length = integer(field('questions_count'), 0, 100);
-    for ($i = 0; $i < $length; $i++) {
-        if (field("skip_question_$i") === '1') {
-            continue;
-        }
-        $ar = field("question_ar_$i");
-        $en = field("question_en_$i");
-        if ($ar === '' && $en === '') {
-            continue;
-        }
-        $prompt = [
-            'ar' => contentText("question_ar_$i", 1000),
-            'en' => contentText("question_en_$i", 1000),
-        ];
-        $choices = [];
-        for ($choice = 0; $choice < 4; $choice++) {
-            $choices[] = [
-                'ar' => contentText("choice_ar_{$i}_$choice", 540),
-                'en' => contentText("choice_en_{$i}_$choice", 540),
-            ];
-        }
-        $questions[] = [
-            'prompt' => $prompt,
-            'choices' => $choices,
-            'answer' => integer(field("answer_$i"), 0, 3),
-        ];
-    }
-    return $questions;
 }
 
 function changeBook(array $payload, string $section, bool $delete): array
@@ -144,9 +111,6 @@ function changeBook(array $payload, string $section, bool $delete): array
         } else {
             $row['body'] = ['ar' => contentText('body_ar'), 'en' => contentText('body_en')];
             $row['source'] = sourceLink('source');
-            if ($section === 'lessons') {
-                $row['questions'] = lessonQuestions();
-            }
         }
         if ($position === null) {
             $rows[] = $row;

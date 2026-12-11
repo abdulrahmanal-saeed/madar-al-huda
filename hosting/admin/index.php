@@ -183,7 +183,7 @@ $sections = [
     'hisn' => 'حصن المسلم', 'duas' => 'الأدعية القرآنية',
     'stories' => 'قصص الأنبياء', 'history' => 'سجل النشر',
     'fiqh' => 'الفقه المقارن', 'fiqh_editor' => 'إدارة الفقه المقارن', 'hadith_editor' => 'موسوعة الحديث النبوي', 'academy' => 'الأكاديمية', 'articles' => 'المقالات',
-    'lessons' => 'الدروس والاختبارات', 'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
+    'names' => 'أسماء الله الحسنى', 'reciters' => 'القراء',
     'appearance' => 'الثيم والألوان', 'library_sections' => 'أقسام المكتبة',
     'releases' => 'إصدارات التطبيق', 'app_settings' => 'إعدادات التطبيق', 'widget_content' => 'محتوى الويدجت', 'library_promo' => 'بطاقات المكتبة',
     'story_titles' => 'عناوين القصص', 'episode_texts' => 'نصوص الحلقات', 'adhkar_groups' => 'مجموعات الأذكار',
@@ -832,7 +832,7 @@ if ($active) {
     <?php
       $navigation = [
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
-          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'lessons', 'names', 'reciters'],
+          'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'names', 'reciters'],
           'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph', 'import_center', ...(qtjAdminEnabled() ? ['tafsir_journey'] : []), ...(jrnAdminEnabled() ? ['journeys'] : [])],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'widget_content', 'library_promo', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account', 'cloud'],

@@ -31,11 +31,7 @@ class LibraryHubScreen extends ConsumerWidget {
   ];
 
   /// Sections whose content comes only from the published library feed.
-  static const _managed = {
-    AppSection.fiqh,
-    AppSection.articles,
-    AppSection.lessons,
-  };
+  static const _managed = {AppSection.fiqh, AppSection.articles};
 
   /// Hides a managed section once the feed is known and has nothing
   /// published for it, so the library never opens onto an empty screen.
@@ -179,9 +175,6 @@ Widget? _tile(
         when LibraryHubScreen._published(AppSection.articles, feed) =>
       section(AppSection.articles, 0),
     BuiltinEntry(id: 'stories') => section(AppSection.stories, 1),
-    BuiltinEntry(id: 'lessons')
-        when LibraryHubScreen._published(AppSection.lessons, feed) =>
-      section(AppSection.lessons, 2),
     _ => null,
   };
 }
