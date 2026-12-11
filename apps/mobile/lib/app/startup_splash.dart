@@ -138,7 +138,8 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    // Short enough to finish well inside the splash's 1.8 s.
+    duration: const Duration(milliseconds: 600),
   );
 
   @override
@@ -257,7 +258,7 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
   }
 }
 
-/// The logo's emblem and its orbit. A light runs twice round the orbit
+/// The logo's emblem and its orbit. A light runs once round the orbit
 /// while soft rings grow out behind it, and the whole orbit lights up at the
 /// end. It follows [progress], so it plays once and then rests.
 class _SplashEmblem extends StatelessWidget {
@@ -315,7 +316,7 @@ class _SplashEmblem extends StatelessWidget {
                         Color(0xFFFFFFFF),
                       ],
                       stops: const [0, .35, 1],
-                      transform: GradientRotation(t * 4 * math.pi),
+                      transform: GradientRotation(t * 2 * math.pi),
                     ).createShader(rect),
                     child: orbit(1),
                   ),
@@ -340,7 +341,7 @@ class _RingsPainter extends CustomPainter {
     final center = size.center(Offset.zero);
     final base = size.shortestSide / 2;
     for (final shift in const [0.0, .5]) {
-      final p = (t * 2 + shift) % 1;
+      final p = (t + shift) % 1;
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
