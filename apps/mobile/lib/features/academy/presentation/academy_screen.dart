@@ -8,8 +8,8 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/brand_palette.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
@@ -144,17 +144,18 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.fixedLevel == null) ...[
+          _LevelSwitcher(
+            levels: path.levels,
+            selected: level,
+            status: path.level,
+            onPick: (l) => path.level(l).isOpen
+                ? setState(() => _picked = l)
+                : showAcademyLevelLocked(context, path, l),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         _Hero(
-          switcher: widget.fixedLevel != null
-              ? null
-              : _LevelSwitcher(
-                  levels: path.levels,
-                  selected: level,
-                  status: path.level,
-                  onPick: (l) => path.level(l).isOpen
-                      ? setState(() => _picked = l)
-                      : showAcademyLevelLocked(context, path, l),
-                ),
           progress: tracks.isEmpty ? 0 : cleared / tracks.length,
           percent:
               '${number(tracks.isEmpty ? 0 : (cleared * 100 / tracks.length).round())}%',
@@ -311,10 +312,8 @@ class _Hero extends StatelessWidget {
     required this.percent,
     required this.headline,
     required this.caption,
-    this.switcher,
   });
 
-  final Widget? switcher;
   final double progress;
   final String percent;
   final String headline;
@@ -323,64 +322,41 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final chrome = theme.extension<BrandChrome>();
-    final ink = chrome?.heroInk ?? scheme.onPrimary;
-    return ClipRRect(
-      borderRadius: AppRadii.xlAll,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              chrome?.heroStart ?? scheme.primary,
-              chrome?.heroEnd ?? scheme.primaryContainer,
-            ],
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
+    const ink = Colors.white;
+    return MadarHero(
+      color: const Color(0xFF3C2795),
+      child: Row(
+        children: [
+          AcademyProgressRing(
+            progress: progress,
+            label: percent,
+            color: ink,
+            size: 72,
           ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ?switcher,
-              if (switcher != null) const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  AcademyProgressRing(
-                    progress: progress,
-                    label: percent,
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  headline,
+                  style: theme.textTheme.titleLarge?.copyWith(
                     color: ink,
-                    size: 76,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: AppSpacing.lg),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          headline,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            color: ink,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          caption,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: ink.withValues(alpha: .8),
-                          ),
-                        ),
-                      ],
-                    ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  caption,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: ink.withValues(alpha: .86),
                   ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -402,62 +378,77 @@ class _LevelSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final chrome = theme.extension<BrandChrome>();
-    final ink = chrome?.heroInk ?? theme.colorScheme.onPrimary;
-    final dark = chrome?.heroEnd ?? theme.colorScheme.primary;
+    final scheme = theme.colorScheme;
     final l10n = context.l10n;
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.xs),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: ink.withValues(alpha: .1),
-        borderRadius: BorderRadius.circular(99),
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
           for (final l in levels)
             Expanded(
-              child: Semantics(
-                selected: l == selected,
-                button: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(99),
-                  onTap: () => onPick(l),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    constraints: const BoxConstraints(minHeight: 40),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: l == selected ? ink : Colors.transparent,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!status(l).isOpen) ...[
-                          Icon(
-                            Icons.lock_outline,
-                            size: 14,
-                            color: ink.withValues(alpha: .65),
-                          ),
-                          const SizedBox(width: AppSpacing.xxs),
-                        ],
-                        Flexible(
-                          child: Text(
-                            academyLevelShortTitle(l10n, l),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: l == selected
-                                  ? dark
-                                  : ink.withValues(alpha: .75),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Semantics(
+                  selected: l == selected,
+                  button: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(9),
+                    onTap: () => onPick(l),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      constraints: const BoxConstraints(minHeight: 36),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: l == selected
+                            ? scheme.surfaceContainerLow
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(9),
+                        boxShadow: l == selected
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0x1F000000),
+                                  blurRadius: 3,
+                                  offset: Offset(0, 1),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (!status(l).isOpen) ...[
+                            Icon(
+                              Icons.lock_outline,
+                              size: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: AppSpacing.xxs),
+                          ],
+                          Flexible(
+                            child: Text(
+                              academyLevelShortTitle(l10n, l),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                fontSize: 13,
+                                fontWeight: l == selected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: l == selected
+                                    ? scheme.onSurface
+                                    : scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -492,6 +483,7 @@ class _ResumeCard extends StatelessWidget {
         ? null
         : academyAvailableTrackExam(catalog, path, lesson.level, lesson.track);
     final trackName = academyTrackTitle(l10n, lesson.track);
+    final academy = MadarCategory.academy.colors(theme.brightness);
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -507,7 +499,7 @@ class _ResumeCard extends StatelessWidget {
                     vertical: AppSpacing.xs,
                   ),
                   decoration: BoxDecoration(
-                    color: scheme.secondaryContainer,
+                    color: academy.background,
                     borderRadius: BorderRadius.circular(99),
                   ),
                   child: Row(
@@ -516,14 +508,14 @@ class _ResumeCard extends StatelessWidget {
                       Icon(
                         academyTrackIcon(lesson.track),
                         size: 16,
-                        color: scheme.onSecondaryContainer,
+                        color: academy.foreground,
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Text(
                         trackName,
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: scheme.onSecondaryContainer,
-                          fontWeight: FontWeight.w700,
+                          color: academy.foreground,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
