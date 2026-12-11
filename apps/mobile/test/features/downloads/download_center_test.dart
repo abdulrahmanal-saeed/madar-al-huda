@@ -228,9 +228,13 @@ void main() {
     await tester.tap(find.text(l10n.downloadsRecitations).first);
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(of: row, matching: find.byIcon(Icons.delete_outline)),
+    final remove = find.descendant(
+      of: row,
+      matching: find.byIcon(Icons.delete_outline),
     );
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(
       find.text(l10n.downloadsRemoveConfirm(reader.name('en'))),

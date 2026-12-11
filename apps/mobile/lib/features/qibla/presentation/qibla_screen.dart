@@ -128,30 +128,36 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
       _ => l10n.compassUnavailable,
     };
 
-    Widget stat(String label, String value, {Color? accent}) => Expanded(
-      child: MadarPanel(
-        radius: BorderRadius.circular(18),
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+    Widget stat(String label, String value) => Expanded(
+      child: MadarCard(
+        color: scheme.surfaceContainer,
+        borderColor: Colors.transparent,
+        padding: const EdgeInsets.all(14),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              value,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                color: accent ?? scheme.onSurface,
-                fontWeight: FontWeight.w800,
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 2),
             Text(
-              label,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall,
+              value,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ],
         ),
       ),
     );
+    final ok = theme.brightness == Brightness.dark
+        ? const Color(0xFF8FE0B4)
+        : const Color(0xFF155C3A);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.sectionQiblaTitle)),
@@ -170,61 +176,6 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                         aspectRatio: 21 / 9,
                         radius: 24,
                         alignment: Alignment(0, .2),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                          vertical: AppSpacing.sm,
-                        ),
-                        decoration: BoxDecoration(
-                          color: aligned
-                              ? scheme.primary
-                              : scheme.surfaceContainerHighest,
-                          borderRadius: AppRadii.xlAll,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              aligned
-                                  ? Icons.check_circle
-                                  : turn == null
-                                  ? Icons.explore_outlined
-                                  : turn > 0
-                                  ? Icons.turn_right
-                                  : Icons.turn_left,
-                              size: 20,
-                              color: aligned
-                                  ? scheme.onPrimary
-                                  : scheme.primary,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Flexible(
-                              child: Text(
-                                aligned
-                                    ? l10n.compassAligned
-                                    : turn == null
-                                    ? l10n.trueBearing(
-                                        numbers.format(bearing.round() % 360),
-                                      )
-                                    : turn > 0
-                                    ? l10n.compassTurnRight(
-                                        numbers.format(turn.round()),
-                                      )
-                                    : l10n.compassTurnLeft(
-                                        numbers.format(turn.abs().round()),
-                                      ),
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  color: aligned ? scheme.onPrimary : null,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
@@ -248,42 +199,76 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: Text(
+                        aligned
+                            ? l10n.compassAligned
+                            : turn == null
+                            ? l10n.trueBearing(
+                                numbers.format(bearing.round() % 360),
+                              )
+                            : turn > 0
+                            ? l10n.compassTurnRight(
+                                numbers.format(turn.round()),
+                              )
+                            : l10n.compassTurnLeft(
+                                numbers.format(turn.abs().round()),
+                              ),
+                        key: ValueKey(
+                          aligned
+                              ? 'aligned'
+                              : turn == null
+                              ? 'bearing'
+                              : turn > 0
+                              ? 'right'
+                              : 'left',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: aligned ? ok : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '${l10n.qiblaAngle} '
+                      '${numbers.format(bearing.round() % 360)}°',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
                     Row(
                       children: [
-                        stat(
-                          l10n.qiblaAngle,
-                          '${numbers.format(bearing.round() % 360)}°',
-                          accent: scheme.primary,
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
                         stat(
                           l10n.qiblaDistanceLabel,
                           l10n.qiblaKilometres(
                             numbers.format(distanceToKaaba(point).round()),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: 10),
                         stat(
                           l10n.qiblaPhoneLabel,
                           trueHeading == null
                               ? '—'
                               : '${numbers.format(trueHeading.round() % 360)}°',
-                          accent: scheme.secondary,
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    MadarPanel(
-                      color: scheme.surfaceContainerHighest,
+                    const SizedBox(height: 10),
+                    MadarCard(
                       padding: EdgeInsets.zero,
                       child: ListTile(
-                        leading: Icon(
+                        leading: MadarRowIcon(
                           heading?.reliable == false
                               ? Icons.screen_rotation_alt
                               : turn == null
                               ? Icons.info_outline
                               : Icons.stay_current_portrait,
-                          color: scheme.primary,
                         ),
                         title: Text(message),
                         subtitle: location.fromDevice

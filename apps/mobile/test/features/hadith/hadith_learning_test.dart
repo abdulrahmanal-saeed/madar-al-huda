@@ -171,7 +171,12 @@ void main() {
       final progress = FakeProgressStore();
       await pumpHadith(tester, progress: progress, location: AppRoutes.home);
       final button = find.byKey(const Key('hadith-day-bookmark'));
+      // The cards above it settle their real heights once built, so reveal
+      // it again after they do.
       await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect((await progress.progress(todaysId())).bookmarked, isTrue);

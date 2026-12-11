@@ -561,80 +561,83 @@ class _DuaOfDay extends ConsumerWidget {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
     final source = ar ? dua.sourceAr : dua.sourceEn;
     final shareText = '${dua.ar}\n$source';
-    return MadarCard(
+    return Card(
       key: const ValueKey('home-dua-of-day'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.homeDuaOfDay,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.homeDuaOfDay,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: l10n.hadithCopy,
-                visualDensity: VisualDensity.compact,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: shareText));
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text(l10n.hadithCopied)));
-                  }
-                },
-                icon: const Icon(Icons.copy_outlined, size: 20),
-              ),
-              IconButton(
-                tooltip: l10n.hadithShare,
-                visualDensity: VisualDensity.compact,
-                onPressed: () async {
-                  try {
-                    await const MethodChannel('madar/share')
-                        .invokeMethod<void>('shareText', shareText);
-                  } on Exception {
+                IconButton(
+                  tooltip: l10n.hadithCopy,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: shareText));
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.readerShareFailed)),
+                        SnackBar(content: Text(l10n.hadithCopied)),
                       );
                     }
-                  }
-                },
-                icon: const Icon(Icons.share_outlined, size: 20),
+                  },
+                  icon: const Icon(Icons.copy_outlined, size: 20),
+                ),
+                IconButton(
+                  tooltip: l10n.hadithShare,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    try {
+                      await const MethodChannel('madar/share')
+                          .invokeMethod<void>('shareText', shareText);
+                    } on Exception {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.readerShareFailed)),
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.share_outlined, size: 20),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              dua.ar,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontFamily: AppTheme.readingFontFamily,
+                fontSize: 20,
+                height: 1.9,
+                color: scheme.onSurface,
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            dua.ar,
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontFamily: AppTheme.readingFontFamily,
-              fontSize: 20,
-              height: 1.9,
-              color: scheme.onSurface,
             ),
-          ),
-          if (!ar) Text(dua.en, style: theme.textTheme.bodyMedium),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            source,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+            if (!ar) Text(dua.en, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              source,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
-          if (recording != null)
-            DevotionalAudioButton(
-              recording: recording,
-              title: ar ? dua.ar : dua.en,
-            ),
-        ],
+            if (recording != null)
+              DevotionalAudioButton(
+                recording: recording,
+                title: ar ? dua.ar : dua.en,
+              ),
+          ],
+        ),
       ),
     );
   }
