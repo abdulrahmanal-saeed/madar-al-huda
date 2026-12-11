@@ -15,8 +15,7 @@ $current = $selectedBook === null ? null : tafsirCurrentVersion($db, $selectedId
 $edits = $selectedBook === null ? [] : tafsirEdits($db, $selectedId);
 $link = static fn (array $query): string => './?' . http_build_query(['section' => 'tafsir'] + $query);
 $editing = is_string($_GET['tafsir_add'] ?? null) || $selectedBook === null;
-$statusLabels = ['draft' => 'مسودة', 'review' => 'مراجعة', 'published' => 'منشور', 'archived' => 'مسحوب'];
-$badgeClass = ['draft' => 'badge muted', 'review' => 'badge warn', 'published' => 'badge published', 'archived' => 'badge muted'];
+$statusLabels = ['draft' => 'مسودة', 'review' => 'قيد المراجعة', 'published' => 'منشور', 'archived' => 'مسحوب'];
 $surahs = tafsirSurahs();
 $ayah = is_string($_GET['ayah'] ?? null) ? (string) $_GET['ayah'] : '';
 $search = is_string($_GET['q'] ?? null) ? trim((string) $_GET['q']) : '';
@@ -186,7 +185,7 @@ if (is_string($_GET['preview'] ?? null)) {
     <div class="row">
       <span class="section-name">
         <strong><bdi>v<?= e($version['version']) ?></bdi></strong>
-        <span class="<?= e($badgeClass[$version['status']] ?? 'badge') ?>"><?= e($statusLabels[$version['status']] ?? $version['status']) ?></span>
+        <?= adminStateChip((string) $version['status'], $statusLabels[$version['status']] ?? null) ?>
         <bdi><?= e(arabicDigits((string) $version['coverage_ayahs'])) ?> آية · <?= e(arabicDigits((string) $version['text_entries'])) ?> نص مقطع</bdi>
         <?php if ($problems !== []): ?><span class="badge warn"><?= e((string) count($problems)) ?> ملاحظة</span><?php endif; ?>
         <?php if ($version['artifact_bytes'] !== null): ?><bdi><?= e(feedSizeLabel((int) $version['artifact_bytes'])) ?></bdi><?php endif; ?>

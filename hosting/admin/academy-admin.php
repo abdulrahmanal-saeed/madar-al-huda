@@ -1,5 +1,9 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/import-wizard.php';
+
+require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/academy-review.php';
 require_once __DIR__ . '/academy-import.php';
 require_once __DIR__ . '/academy-media.php';
@@ -11,6 +15,9 @@ require_once __DIR__ . '/academy-editor.php';
 require_once __DIR__ . '/academy-admin-ai.php';
 require_once __DIR__ . '/academy-lesson-editor.php';
 require_once __DIR__ . '/academy-media-gc.php';
+
+/** The academy page's tabs; the admin menu links to each one directly. */
+const ACADEMY_ADMIN_TABS = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط', 'storage' => 'إدارة التخزين'];
 
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
@@ -269,7 +276,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
 
 function academyStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مؤرشف'][$status] ?? 'مسودة';
+    return ADMIN_STATES[adminState(in_array($status, ACADEMY_STATUSES, true) ? $status : 'draft')];
 }
 
 /** Lessons grouped for the curriculum tree: level => track => rows. */

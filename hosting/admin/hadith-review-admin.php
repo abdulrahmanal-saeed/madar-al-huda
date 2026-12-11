@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/hadith-review.php';
 require_once __DIR__ . '/hadith-review-batch.php';
 
@@ -13,7 +15,7 @@ require_once __DIR__ . '/hadith-review-batch.php';
 
 function hadithReviewStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'in_review' => 'قيد المراجعة', 'needs_changes' => 'تحتاج تعديلًا', 'approved' => 'معتمدة', 'rejected' => 'مرفوضة',
+    return ['draft' => 'مسودة', 'in_review' => 'قيد المراجعة', 'needs_changes' => 'تحتاج تعديلًا', 'approved' => 'معتمد', 'rejected' => 'مرفوضة',
         'resolved' => 'عولجت', 'stale' => 'قديمة (تغيّر المحتوى)'][$status] ?? $status;
 }
 
