@@ -146,28 +146,31 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                 builder: (context) {
                   final active =
                       _progress.started != null && plan == _progress.plan;
-                  final accent = journeyAccent(context);
-                  return Material(
-                    color: active
-                        ? accent.withValues(alpha: .1)
-                        : Theme.of(context).colorScheme.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                        color: active
-                            ? accent
-                            : Theme.of(context).colorScheme.outlineVariant,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
+                  final tint = MadarCategory.quran.colors(
+                    Theme.of(context).brightness,
+                  );
+                  return MadarCard(
+                    padding: EdgeInsets.zero,
+                    color: active ? tint.background : null,
+                    borderColor: active ? tint.foreground : null,
                     child: ListTile(
-                      leading: Icon(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 4,
+                      ),
+                      leading: MadarRowIcon(
                         plan.fixedTarget == null
                             ? Icons.tune_rounded
                             : Icons.calendar_month_rounded,
-                        color: accent,
+                        category: MadarCategory.quran,
                       ),
-                      title: Text(_planName(plan)),
+                      title: Text(
+                        _planName(plan),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       subtitle: Text(
                         plan.fixedTarget == null
                             ? _label(
@@ -181,7 +184,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                         active
                             ? Icons.check_circle_rounded
                             : Icons.chevron_right_rounded,
-                        color: accent,
+                        color: tint.foreground,
                       ),
                       onTap: () => Navigator.pop(sheetContext, plan),
                     ),
@@ -428,28 +431,27 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     }
   }
 
-  Widget _stat(String value, String label) {
-    final theme = Theme.of(context);
-    final accent = journeyAccent(context);
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w800,
-            ),
+  Widget _stat(String value, String label) => Expanded(
+    child: Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
           ),
-          Text(label, style: theme.textTheme.labelMedium),
-        ],
-      ),
-    );
-  }
+        ),
+        Text(
+          label,
+          style: const TextStyle(color: Color(0xDBFFFFFF), fontSize: 12.5),
+        ),
+      ],
+    ),
+  );
 
   Widget _finishedCard() {
-    final theme = Theme.of(context);
-    final accent = journeyAccent(context);
+    const glow = Color(0xFFEFD2A2);
     final finishedBefore = _progress.history
         .where((cycle) => cycle.completed.length == journeyUnitCount)
         .length;
@@ -468,20 +470,22 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
       for (final unit in _progress.answers.values) ...unit.values,
     ];
     final right = answers.where((answer) => answer).length;
-    return JourneySurface(
+    return MadarHero(
+      color: const Color(0xFF2E2170),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             _label(context, 'الختمة رقم $rounds', 'Journey number $rounds'),
             textAlign: TextAlign.center,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w800,
+            style: const TextStyle(
+              color: glow,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
-          Icon(Icons.auto_awesome_rounded, color: accent, size: 36),
+          const Icon(Icons.auto_awesome_rounded, color: glow, size: 36),
           const SizedBox(height: 8),
           Text(
             _label(
@@ -490,8 +494,10 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
               'You finished the tafsir journey',
             ),
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
             ),
           ),
           if (days != null) ...[
@@ -506,6 +512,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
               ),
               key: const ValueKey('journey-finished-days'),
               textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xDBFFFFFF)),
             ),
           ],
           const SizedBox(height: 16),
@@ -533,6 +540,8 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           const SizedBox(height: 16),
           FilledButton(
             style: FilledButton.styleFrom(
+              backgroundColor: glow,
+              foregroundColor: const Color(0xff1f1650),
               minimumSize: const Size.fromHeight(50),
             ),
             onPressed: _confirmRestart,
@@ -547,7 +556,6 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
 
   Widget _progressCard(MushafEdition edition, Map<int, JourneyTitle> titles) {
     final theme = Theme.of(context);
-    final accent = journeyAccent(context);
     final today = DateTime.now();
     final paused = _progress.paused != null;
     final completed = _progress.completed.length;
@@ -569,115 +577,110 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     final resume = last != null && !_progress.completed.contains(last)
         ? last
         : remaining.firstOrNull;
-    final foreground = theme.brightness == Brightness.dark
-        ? const Color(0xff1f1650)
-        : Colors.white;
-    return JourneySurface(
+    const glow = Color(0xFFEFD2A2);
+    const soft = TextStyle(color: Color(0xDBFFFFFF), fontSize: 12.5);
+    final hero = MadarHero(
+      color: const Color(0xFF2E2170),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              SizedBox.square(
-                // Grows with the text size so the percentage never clips.
-                dimension: MediaQuery.textScalerOf(context)
-                    .scale(80)
-                    .clamp(80, 132),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CircularProgressIndicator(
-                      value: fraction,
-                      color: accent,
-                      backgroundColor: accent.withValues(alpha: .12),
-                      strokeWidth: 6,
-                      strokeCap: StrokeCap.round,
-                      semanticsLabel: _label(
-                        context,
-                        'تقدّم الرحلة',
-                        'Journey progress',
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: FittedBox(
-                        child: Text(
-                          _label(context, '$percent٪', '$percent%'),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: accent,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+              Expanded(
+                child: Text(
+                  _label(context, 'تقدّم رحلتك', 'Your progress'),
+                  style: const TextStyle(
+                    color: glow,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _label(context, 'تقدّم رحلتك', 'Your progress'),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _label(
-                        context,
-                        '$completedNumber من $totalNumber وحدة مكتملة',
-                        '$completedNumber of $totalNumber units completed',
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      journeyJoin(context, [
-                        _planName(_progress.plan),
-                        _pace(_progress.dailyTarget),
-                      ]),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: accent,
-                      ),
-                    ),
-                  ],
-                ),
+              MadarPill(
+                _pace(_progress.dailyTarget),
+                background: const Color(0x33FFFFFF),
+                foreground: Colors.white,
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
+          Semantics(
+            label: _label(context, 'تقدّم الرحلة', 'Journey progress'),
+            value: _label(context, '$percent٪', '$percent%'),
+            child: ExcludeSemantics(
+              child: Text(
+                _label(
+                  context,
+                  '$percent٪ من الختمة',
+                  '$percent% of the journey',
+                ),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          MadarBar(
+            value: fraction,
+            color: glow,
+            background: const Color(0x33FFFFFF),
+            height: 8,
+          ),
+          const SizedBox(height: 10),
           Text(
             _label(
               context,
-              '${journeyNumber(context, verses)} آية من ${journeyNumber(context, journeyVerseCount)}، ${journeyNumber(context, juz)} جزء من ${journeyNumber(context, journeyJuzCount)}',
-              '${journeyNumber(context, verses)} of ${journeyNumber(context, journeyVerseCount)} verses · ${journeyNumber(context, juz)} of ${journeyNumber(context, journeyJuzCount)} juz',
+              '$completedNumber من $totalNumber وحدة مكتملة',
+              '$completedNumber of $totalNumber units completed',
             ),
-            style: theme.textTheme.bodySmall,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            journeyJoin(context, [
+              _planName(_progress.plan),
+              _label(
+                context,
+                '${journeyNumber(context, verses)} آية من ${journeyNumber(context, journeyVerseCount)}، ${journeyNumber(context, juz)} جزء من ${journeyNumber(context, journeyJuzCount)}',
+                '${journeyNumber(context, verses)} of ${journeyNumber(context, journeyVerseCount)} verses · ${journeyNumber(context, juz)} of ${journeyNumber(context, journeyJuzCount)} juz',
+              ),
+            ]),
+            style: soft,
           ),
           if (_paceText(today) case final pace?) ...[
-            const SizedBox(height: 4),
-            Text(pace, style: theme.textTheme.bodySmall),
-          ],
-          if (_progress.pace(today).state == JourneyPaceState.behind) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const ValueKey('journey-catch-up'),
-              onPressed: () => _catchUp(edition),
-              icon: const Icon(Icons.explore_outlined),
-              label: Text(_label(context, 'ارجع للخطة', 'Back to the plan')),
-            ),
+            const SizedBox(height: 3),
+            Text(pace, style: soft),
           ],
           if (finish != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               _label(
                 context,
                 'الانتهاء المتوقع ${MaterialLocalizations.of(context).formatMediumDate(finish)}',
                 'Estimated finish ${MaterialLocalizations.of(context).formatMediumDate(finish)}',
               ),
-              style: theme.textTheme.bodySmall,
+              style: soft,
+            ),
+          ],
+          if (_progress.pace(today).state == JourneyPaceState.behind) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('journey-catch-up'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Color(0x66FFFFFF)),
+              ),
+              onPressed: () => _catchUp(edition),
+              icon: const Icon(Icons.explore_outlined),
+              label: Text(_label(context, 'ارجع للخطة', 'Back to the plan')),
             ),
           ],
           // One main action; changing or pausing the plan is in the menu
@@ -686,9 +689,9 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
             const SizedBox(height: 14),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor: foreground,
-                minimumSize: const Size.fromHeight(52),
+                backgroundColor: glow,
+                foregroundColor: const Color(0xff1f1650),
+                minimumSize: const Size.fromHeight(50),
               ),
               onPressed: () => _open(edition, resume),
               icon: const Icon(Icons.play_arrow_rounded),
@@ -706,22 +709,38 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           if (paused) ...[
             const SizedBox(height: 8),
             TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => _save(_progress.resume(today)),
               child: Text(_label(context, 'استئناف الخطة', 'Resume plan')),
             ),
           ],
-          if (_progress.plan == JourneyPlan.flexible &&
-              !_progress.isComplete) ...[
-            const SizedBox(height: 12),
-            Text(
-              _label(context, 'مقدارك اليومي', 'Your daily amount'),
-              style: theme.textTheme.labelLarge,
-            ),
-            const SizedBox(height: 6),
-            _flexibleTargets(today),
-          ],
         ],
       ),
+    );
+    if (_progress.plan != JourneyPlan.flexible || _progress.isComplete) {
+      return hero;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hero,
+        const SizedBox(height: 12),
+        MadarCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                _label(context, 'مقدارك اليومي', 'Your daily amount'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _flexibleTargets(today),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -800,26 +819,24 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
       for (var offset = 1; offset <= 4; offset++)
         if (_progress.completed.contains((juz - 1) * 4 + offset)) offset,
     ].length;
-    final accent = journeyAccent(context);
+    final tint = MadarCategory.quran.colors(Theme.of(context).brightness);
     final doneNumber = journeyNumber(context, done);
     final four = journeyNumber(context, 4);
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      clipBehavior: Clip.antiAlias,
+    return MadarCard(
+      padding: EdgeInsets.zero,
       child: ExpansionTile(
         key: PageStorageKey('journey-juz-$juz'),
         shape: const Border(),
         collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         initiallyExpanded: juz == _currentJuz,
-        leading: Icon(
-          done == 4 ? Icons.check_circle_rounded : Icons.auto_stories_outlined,
-          color: accent,
+        leading: MadarRowIcon(
+          done == 4 ? Icons.check_rounded : Icons.auto_stories_outlined,
+          category: done > 0 ? MadarCategory.quran : null,
         ),
         title: Text(
           _label(context, 'الجزء ${journeyNumber(context, juz)}', 'Juz $juz'),
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -834,8 +851,9 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
             const SizedBox(height: 6),
             MadarBar(
               value: done / 4,
-              color: accent,
-              background: accent.withValues(alpha: .12),
+              color: tint.foreground,
+              background: tint.background,
+              height: 4,
             ),
           ],
         ),
@@ -1271,12 +1289,19 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                 // and nothing to press to finish.
                 Text(
                   label.title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(label.range, style: theme.textTheme.bodyMedium),
+                Text(
+                  label.range,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 10),
                 MadarBar(
                   value: _completed ? 1.0 : progress,
@@ -1456,18 +1481,16 @@ class _JourneyReadingState extends ConsumerState<_JourneyReading> {
                   title: _label(context, 'دراسة الوحدة', 'Study this unit'),
                 ),
                 const SizedBox(height: 10),
-                JourneySurface(
-                  child: JourneyUnitPanel(
-                    query: _query,
-                    ayah: '${verse.ref.surah}:${verse.ref.ayah}',
-                    completed: _completed,
-                    showTitle: false,
-                    onAnswer: (id, correct, count) {
-                      widget.onAnswer(id, correct, count);
-                      setState(() => _completed = widget.completed());
-                    },
-                    onExplanation: () => _step(JourneyStep.explanation),
-                  ),
+                JourneyUnitPanel(
+                  query: _query,
+                  ayah: '${verse.ref.surah}:${verse.ref.ayah}',
+                  completed: _completed,
+                  showTitle: false,
+                  onAnswer: (id, correct, count) {
+                    widget.onAnswer(id, correct, count);
+                    setState(() => _completed = widget.completed());
+                  },
+                  onExplanation: () => _step(JourneyStep.explanation),
                 ),
               ],
             ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 
 /// Arabic or English wording by the app's language.
 String journeyCopy(BuildContext context, String ar, String en) =>
@@ -27,25 +28,33 @@ class JourneySection extends StatelessWidget {
   final VoidCallback? onOpen;
 
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    leading: Icon(icon),
-    title: Text(
-      title,
-      style: Theme.of(context).textTheme.titleMedium
-          ?.copyWith(fontWeight: FontWeight.w800),
-    ),
-    initiallyExpanded: initiallyExpanded,
-    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-    onExpansionChanged: (open) {
-      if (open) onOpen?.call();
-    },
-    children: [
-      Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
-        child: child,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    child: MadarCard(
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        shape: const Border(),
+        collapsedShape: const Border(),
+        tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+        childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
+        leading: MadarRowIcon(icon, category: MadarCategory.quran),
+        title: Text(
+          title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        initiallyExpanded: initiallyExpanded,
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        onExpansionChanged: (open) {
+          if (open) onOpen?.call();
+        },
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.md),
+            child: child,
+          ),
+        ],
       ),
-    ],
+    ),
   );
 }
 

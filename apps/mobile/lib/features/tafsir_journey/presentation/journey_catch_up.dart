@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'journey_design.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import 'journey_unit_label.dart';
 
 /// How the learner chooses to catch up on missed units.
@@ -79,74 +79,64 @@ class _JourneyCatchUpSheetState extends State<JourneyCatchUpSheet> {
     String? badge,
   }) {
     final theme = Theme.of(context);
-    final accent = journeyAccent(context);
+    final tint = MadarCategory.quran.colors(theme.brightness);
     final selected = _choice == value;
     return Padding(
+      key: ValueKey('journey-catch-up-${value.name}'),
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        key: ValueKey('journey-catch-up-${value.name}'),
-        color: selected
-            ? accent.withValues(alpha: .08)
-            : theme.colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: selected
-                ? accent
-                : theme.colorScheme.outlineVariant.withValues(alpha: .6),
-            width: selected ? 1.6 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
+      child: Semantics(
+        selected: selected,
+        child: MadarCard(
           onTap: () => setState(() => _choice = value),
-          child: Semantics(
-            selected: selected,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(icon, color: accent),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(14),
+          color: selected ? tint.background : null,
+          borderColor: selected ? tint.foreground : null,
+          child: Row(
+            children: [
+              MadarRowIcon(icon, category: MadarCategory.quran),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Wrap(
-                          spacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              title,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            if (badge != null)
-                              Text(
-                                badge,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: accent,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                          ],
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(detail, style: theme.textTheme.bodySmall),
+                        if (badge != null)
+                          MadarPill(
+                            badge,
+                            background: tint.background,
+                            foreground: tint.foreground,
+                          ),
                       ],
                     ),
-                  ),
-                  Icon(
-                    selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: selected ? accent : theme.colorScheme.outline,
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                color: selected ? tint.foreground : theme.colorScheme.outline,
+              ),
+            ],
           ),
         ),
       ),
@@ -155,8 +145,6 @@ class _JourneyCatchUpSheetState extends State<JourneyCatchUpSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = journeyAccent(context);
     final finish = widget.postponedFinish;
     final date = finish == null
         ? null
@@ -166,14 +154,9 @@ class _JourneyCatchUpSheetState extends State<JourneyCatchUpSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.explore_outlined, color: accent, size: 36),
-          const SizedBox(height: 8),
           Text(
             _text('أهلًا بعودتك', 'Welcome back'),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
@@ -181,7 +164,6 @@ class _JourneyCatchUpSheetState extends State<JourneyCatchUpSheet> {
               'فاتتك ${journeyUnitsLabel(context, widget.missed)}. اختر الطريقة التي تريحك ونكمل.',
               '${journeyUnitsLabel(context, widget.missed)} to catch up. Pick what suits you and carry on.',
             ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
           _option(
