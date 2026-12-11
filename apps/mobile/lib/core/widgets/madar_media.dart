@@ -337,3 +337,75 @@ class _PulsePainter extends CustomPainter {
   bool shouldRepaint(_PulsePainter oldDelegate) =>
       oldDelegate.progress != progress || oldDelegate.color != color;
 }
+
+/// The crescent from the Today design: it rises in, floats up and down a few
+/// times with a soft orange glow, then rests. Finite, so screens settle.
+class CrescentBob extends StatefulWidget {
+  const CrescentBob({super.key, this.size = 34});
+
+  final double size;
+
+  @override
+  State<CrescentBob> createState() => _CrescentBobState();
+}
+
+class _CrescentBobState extends State<CrescentBob>
+    with SingleTickerProviderStateMixin {
+  static const _cycles = 3;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600 * _cycles),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    // Behind the startup splash nothing is seen yet, so wait for it to go.
+    final hidden = StartupSplash.isVisibleOf(context);
+    if (still) {
+      _controller.value = 1;
+    } else if (!hidden && _controller.value == 0 && !_controller.isAnimating) {
+      unawaited(_controller.forward());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value;
+        final cycle = (t * _cycles) % 1;
+        final appear = Curves.easeOut.transform(
+          (t * _cycles * 2).clamp(0, 1).toDouble(),
+        );
+        final bob = t >= 1 ? 0.0 : math.sin(cycle * math.pi) * 12;
+        return Opacity(
+          opacity: appear,
+          child: Transform.translate(offset: Offset(0, -bob), child: child),
+        );
+      },
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x99E8613C), blurRadius: 16)],
+        ),
+        child: Image.asset(
+          MadarImages.crescent,
+          width: widget.size,
+          height: widget.size,
+          excludeFromSemantics: true,
+          gaplessPlayback: true,
+        ),
+      ),
+    );
+  }
+}

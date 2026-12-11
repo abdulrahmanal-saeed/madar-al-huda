@@ -315,6 +315,7 @@ class _Frame extends StatelessWidget {
     this.action,
     this.radius = 24,
     this.photo,
+    this.art,
   });
 
   final String kicker;
@@ -328,10 +329,61 @@ class _Frame extends StatelessWidget {
   /// A photograph behind the text, darkened so white text reads on it.
   final String? photo;
 
+  /// A picture panel beside the text, at the card's far side.
+  final Widget? art;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final photo = this.photo;
+    final body = Padding(
+      padding: const EdgeInsets.all(18),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: foreground),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: foreground),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    kicker,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(
+                      color: foreground.withValues(alpha: .85),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(child: child),
+            // Under the text, clear of the faint icon at the far corner.
+            if (action case final action?)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: foreground.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    action,
+                    style: text.labelLarge?.copyWith(color: foreground),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: photo == null ? background : null,
@@ -365,54 +417,24 @@ class _Frame extends StatelessWidget {
                 color: foreground.withValues(alpha: .1),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(color: foreground),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(icon, size: 16, color: foreground),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          kicker,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium?.copyWith(
-                            color: foreground.withValues(alpha: .85),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(child: child),
-                  // Under the text, clear of the faint icon at the far corner.
-                  if (action case final action?)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: foreground.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          action,
-                          style: text.labelLarge?.copyWith(color: foreground),
-                        ),
-                      ),
+          if (art case final art?)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: body),
+                SizedBox(
+                  width: 110,
+                  child: ClipRRect(
+                    borderRadius: BorderRadiusDirectional.horizontal(
+                      end: Radius.circular(radius),
                     ),
-                ],
-              ),
-            ),
-          ),
+                    child: art,
+                  ),
+                ),
+              ],
+            )
+          else
+            body,
         ],
       ),
     );
@@ -435,7 +457,15 @@ class _NameCard extends StatelessWidget {
       kicker: ar ? 'من أسماء الله الحسنى' : 'A Beautiful Name of Allah',
       icon: Icons.auto_awesome_outlined,
       foreground: Colors.white,
-      photo: MadarImages.namePageBackground,
+      // The Today design: a dark card with the evening banner beside the
+      // name and the crescent floating over it.
+      art: const Stack(
+        fit: StackFit.expand,
+        children: [
+          MadarPhoto(MadarImages.todayBanner, radius: 0),
+          PositionedDirectional(top: 12, end: 14, child: CrescentBob()),
+        ],
+      ),
       background: LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,
