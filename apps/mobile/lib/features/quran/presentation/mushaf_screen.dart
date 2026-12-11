@@ -423,7 +423,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             for (final verse in verses)
               ListTile(
                 title: Text(
-                  '${widget.edition.surahs[verse.ref.surah - 1].name(language)} · ${numbers.format(verse.ref.ayah)}',
+                  '${widget.edition.surahs[verse.ref.surah - 1].name(language)}${context.labelSeparator}${numbers.format(verse.ref.ayah)}',
                 ),
                 subtitle: Text(
                   verse.text,
@@ -695,7 +695,10 @@ class _ReaderState extends ConsumerState<_Reader> {
                         ),
                       );
                       return [
-                        if (journeyPreviewEnabled || journeyReleaseEnabled)
+                        if ((journeyPreviewEnabled || journeyReleaseEnabled) &&
+                            ref
+                                .read(appSettingsProvider)
+                                .shows(AppFeature.journeys))
                           item(
                             'tafsirJourney',
                             Icons.menu_book_outlined,
@@ -966,7 +969,7 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
             tafsir.name(Localizations.localeOf(context).languageCode),
             tafsir.author(Localizations.localeOf(context).languageCode),
             tafsir.source.isEmpty ? '' : '(${tafsir.source})',
-          ].where((part) => part.isNotEmpty).join(' · ');
+          ].where((part) => part.isNotEmpty).join(context.labelSeparator);
     try {
       await const MethodChannel('madar/share').invokeMethod<void>(
         'shareText',
@@ -1022,7 +1025,7 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
             children: [
               Expanded(
                 child: Text(
-                  '${widget.surahName} · ${l10n.readerTafsirFor(decimalFormat(Localizations.localeOf(context).languageCode).format(_ayah))}',
+                  '${widget.surahName}${context.labelSeparator}${l10n.readerTafsirFor(decimalFormat(Localizations.localeOf(context).languageCode).format(_ayah))}',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),

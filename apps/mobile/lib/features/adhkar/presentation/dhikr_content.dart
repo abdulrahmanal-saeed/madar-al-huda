@@ -208,7 +208,7 @@ class DhikrContent extends ConsumerWidget {
               [item.grade, item.attribution, item.reference]
                   .whereType<String>()
                   .where((value) => value.isNotEmpty)
-                  .join(' · '),
+                  .join(context.labelSeparator),
             ),
           // The translation is the publisher's work; its licence asks for
           // a visible credit. The Arabic narration names its book only.

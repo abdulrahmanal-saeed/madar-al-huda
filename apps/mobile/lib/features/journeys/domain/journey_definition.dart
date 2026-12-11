@@ -8,6 +8,11 @@
 /// their own review and publication rules.
 library;
 
+import 'journey_calendar.dart';
+
+export 'journey_calendar.dart'
+    show JourneyAnchor, JourneyCalendarEvent, JourneyCondition, JourneyUnlock;
+
 /// Stable ids for journeys, phases, sessions and blocks.
 final journeyIdPattern = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$');
 
@@ -46,9 +51,8 @@ enum JourneyCategory {
   final String id;
 }
 
-/// How sessions are given out over time. The calendar strategies are part
-/// of the contract now so definitions can name them; their date rules are
-/// added with the schedules work.
+/// How sessions are given out over time. Calendar strategies place each
+/// session with a [JourneyAnchor]; see journey_schedule.dart.
 enum JourneyScheduleStrategy {
   /// One session after another, with no daily amount.
   sequential('sequential'),
@@ -84,6 +88,7 @@ class JourneyPlanOption {
     required this.id,
     required this.strategy,
     this.perDay,
+    this.hijriYear,
   });
 
   final String id;
@@ -92,17 +97,26 @@ class JourneyPlanOption {
   /// Sessions a day for a fixed plan; null where the learner sets it.
   final int? perDay;
 
+  /// The one Hijri year a calendar-anchored plan runs in. Without it the
+  /// plan follows the nearest year whose sessions have not all passed.
+  final int? hijriYear;
+
   static JourneyPlanOption? parse(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;
     final id = raw['id'];
     final strategy = _strategy(raw['strategy']);
     final perDay = raw['perDay'];
+    final hijriYear = raw['hijriYear'];
     if (!isJourneyId(id) || strategy == null) return null;
     if (perDay != null && (perDay is! int || perDay < 1)) return null;
+    if (hijriYear != null && (hijriYear is! int || hijriYear < 1)) {
+      return null;
+    }
     return JourneyPlanOption(
       id: id as String,
       strategy: strategy,
       perDay: perDay as int?,
+      hijriYear: hijriYear as int?,
     );
   }
 
@@ -110,6 +124,7 @@ class JourneyPlanOption {
     'id': id,
     'strategy': strategy.id,
     if (perDay != null) 'perDay': perDay,
+    if (hijriYear != null) 'hijriYear': hijriYear,
   };
 }
 
@@ -230,6 +245,7 @@ class JourneySession {
     this.optional = false,
     this.prerequisites = const [],
     this.blocks = const [],
+    this.anchor,
   });
 
   final String id;
@@ -244,6 +260,13 @@ class JourneySession {
   /// Sessions that must be completed first.
   final List<String> prerequisites;
   final List<JourneyContentBlock> blocks;
+
+  /// Where a calendar session sits, such as the eve of day 5 of Ramadan.
+  final JourneyAnchor? anchor;
+
+  /// A session with a condition counts toward finishing only in a year
+  /// where the condition holds; the schedule decides that.
+  bool get conditional => anchor?.condition != null;
 
   static JourneySession? parse(Object? raw) {
     if (raw is! Map<String, dynamic>) return null;
@@ -260,6 +283,9 @@ class JourneySession {
     if (blocks is! List) return null;
     final parsedBlocks = blocks.map(JourneyContentBlock.parse).toList();
     if (parsedBlocks.contains(null)) return null;
+    final anchor = raw['anchor'];
+    final parsedAnchor = anchor == null ? null : JourneyAnchor.parse(anchor);
+    if (anchor != null && parsedAnchor == null) return null;
     return JourneySession(
       id: id as String,
       title: JourneyText.parse(raw['title']),
@@ -267,6 +293,7 @@ class JourneySession {
       optional: optional,
       prerequisites: List.unmodifiable(prerequisites.cast<String>()),
       blocks: List.unmodifiable(parsedBlocks.cast<JourneyContentBlock>()),
+      anchor: parsedAnchor,
     );
   }
 
@@ -277,6 +304,7 @@ class JourneySession {
     if (optional) 'optional': true,
     if (prerequisites.isNotEmpty) 'prerequisites': prerequisites,
     if (blocks.isNotEmpty) 'blocks': [for (final b in blocks) b.toJson()],
+    if (anchor case final at?) 'anchor': at.toJson(),
   };
 }
 
@@ -353,11 +381,16 @@ class JourneyDefinition {
     for (final phase in phases) ...phase.sessions,
   ];
 
-  /// Session ids in order, without optional sessions.
+  /// Session ids in order, without optional sessions and without sessions
+  /// whose condition decides each year whether they count. For a calendar
+  /// journey, the schedule's required ids add the conditional sessions that
+  /// apply that year.
   List<String> get requiredSessionIds => [
     for (final session in sessions)
-      if (!session.optional) session.id,
+      if (!session.optional && !session.conditional) session.id,
   ];
+
+  bool get usesCalendar => plans.any((plan) => plan.strategy.usesCalendar);
 
   JourneyPlanOption? plan(String? id) =>
       plans.where((plan) => plan.id == id).firstOrNull;
@@ -441,6 +474,24 @@ class JourneyDefinition {
           plan.perDay == null) {
         issues.add('plans: ${plan.id} needs perDay');
       }
+      if (plan.hijriYear != null &&
+          plan.strategy != JourneyScheduleStrategy.calendarAnchored) {
+        issues.add(
+          'plans: ${plan.id} names a year but is not calendar-anchored',
+        );
+      }
+    }
+    if (usesCalendar && plans.any((plan) => !plan.strategy.usesCalendar)) {
+      issues.add('plans: calendar and self-paced plans cannot be mixed');
+    }
+    if (sessions.any((session) => session.conditional) &&
+        !plans.any(
+          (plan) =>
+              plan.strategy == JourneyScheduleStrategy.conditionalCalendar,
+        )) {
+      issues.add(
+        'plans: conditional sessions need a conditional-calendar plan',
+      );
     }
     final phaseIds = <String>{};
     final seen = <String>{};
@@ -452,6 +503,12 @@ class JourneyDefinition {
       for (final session in phase.sessions) {
         if (!seen.add(session.id)) {
           issues.add('sessions: duplicate id ${session.id}');
+        }
+        if (usesCalendar && session.anchor == null) {
+          issues.add('session ${session.id}: a calendar journey needs a date');
+        }
+        if (!usesCalendar && session.anchor != null) {
+          issues.add('session ${session.id}: has a date but no calendar plan');
         }
         for (final before in session.prerequisites) {
           if (!seen.contains(before)) {

@@ -45,6 +45,8 @@ final class TestReminderTexts implements ReminderTexts {
   @override
   String get duaTitle => 'dua';
   @override
+  String get separator => ' · ';
+  @override
   String get hadithTitle => 'hadith';
   @override
   String get suhoorTitle => 'suhoor';
@@ -763,6 +765,103 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('journey reminder', () {
+    const journey = (
+      dueByDay: [1, 0, 2],
+      title: 'journey title',
+      body: 'journey body',
+      route: '/journeys',
+    );
+
+    test('is off by default', () {
+      expect(const ReminderSettings().journeys, isFalse);
+      expect(
+        planReminders(
+          settings: const ReminderSettings(adhan: true),
+          scheduleOn: _dubai,
+          now: now,
+          texts: TestReminderTexts(),
+          journey: journey,
+          days: 3,
+        ).where((r) => r.kind == ReminderKind.journey),
+        isEmpty,
+      );
+    });
+
+    test('comes half an hour after Isha by default', () {
+      final reminders = planReminders(
+        settings: const ReminderSettings(journeys: true),
+        scheduleOn: _dubai,
+        now: now,
+        texts: TestReminderTexts(),
+        journey: journey,
+        days: 3,
+      );
+      expect(reminders, hasLength(2));
+      for (final reminder in reminders) {
+        final schedule = _dubai(reminder.time).today;
+        final isha = schedule.firstWhere((e) => e.slot == PrayerSlot.isha);
+        expect(
+          reminder.time.isAtSameMomentAs(
+            isha.time.add(const Duration(minutes: 30)),
+          ),
+          isTrue,
+        );
+      }
+    });
+
+    test('comes only on days with a session due', () {
+      final reminders = planReminders(
+        settings: const ReminderSettings(
+          journeys: true,
+          journeyAfterIsha: false,
+        ),
+        scheduleOn: _dubai,
+        now: now,
+        texts: TestReminderTexts(),
+        journey: journey,
+        days: 3,
+      );
+      expect(reminders, hasLength(2));
+      expect(reminders.map((r) => r.time.day), [23, 25]);
+      expect(reminders.map((r) => r.time.hour), everyElement(20));
+      expect(reminders.first.title, 'journey title');
+      expect(reminders.first.body, 'journey body');
+      expect(reminders.first.kind.family, ReminderFamily.learning);
+    });
+
+    test('respects quiet hours', () {
+      final reminders = planReminders(
+        settings: const ReminderSettings(
+          journeys: true,
+          journeyMinutes: 23 * 60 + 30,
+          journeyAfterIsha: false,
+        ),
+        scheduleOn: _dubai,
+        now: now,
+        texts: TestReminderTexts(),
+        journey: journey,
+        days: 3,
+      );
+      expect(reminders, isEmpty);
+    });
+
+    test('keeps its time through a save', () {
+      const settings = ReminderSettings(
+        journeys: true,
+        journeyMinutes: 600,
+        journeyAfterIsha: false,
+      );
+      final decoded = ReminderSettings.decode(settings.encode());
+      expect(decoded.journeys, isTrue);
+      expect(decoded.journeyMinutes, 600);
+      expect(decoded.journeyAfterIsha, isFalse);
+      expect(decoded.anyEnabled, isTrue);
+      // Settings saved before the choice existed follow Isha.
+      expect(const ReminderSettings().journeyAfterIsha, isTrue);
     });
   });
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../journeys/application/journeys_catalog.dart';
 import '../../worship/application/worship_location.dart';
 import '../application/reminder_settings_controller.dart';
 import '../data/reminder_scheduler.dart';
@@ -123,6 +124,9 @@ class _ReminderSettingsScreenState
                 ReminderSettingsSections(
                   settings: settings,
                   onChanged: _change,
+                  showJourneys:
+                      journeysHomeEnabled &&
+                      ref.watch(journeyCatalogProvider).isNotEmpty,
                 ),
               ],
             ),

@@ -36,6 +36,7 @@ require __DIR__ . '/academy-admin.php';
 require __DIR__ . '/cloud-admin.php';
 require __DIR__ . '/tafsir-admin.php';
 require_once __DIR__ . '/tafsir-journey-admin.php';
+require_once __DIR__ . '/journeys-admin.php';
 require_once __DIR__ . '/tafsir-public.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
@@ -193,6 +194,7 @@ $sections = [
     'tafsir' => 'إدارة التفاسير',
 ];
 if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
+if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
 $section = $_GET['section'] ?? 'daily';
 if (!is_string($section) || !isset($sections[$section])) {
     $section = 'daily';
@@ -432,6 +434,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . route($section, $topic), true, 303);
                 exit;
             }
+        } elseif (str_starts_with($action, 'jrn_')) {
+            if ($section !== 'journeys') throw new InvalidArgumentException('Invalid journeys section');
+            $result = jrnAdminAction($db, $user, $action);
+            $_SESSION['notice'] = $result['decision'] === 'approved' ? 'اعتُمدت هذه النسخة. لم يُنشر شيء.' : 'سُجّل طلب التعديل.';
+            header('Location: ' . route($section, $topic) . '&journey=' . rawurlencode(field('journey')), true, 303);
+            exit;
         } elseif (isset(CONFIRMATIONS[$action]) && field('confirmed') !== 'yes') {
             // Irreversible actions show a confirmation page first; the CSP
             // blocks scripts, so the check happens on the server.
@@ -744,7 +752,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey'], true)
+        : (in_array($section, ['stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -818,7 +826,7 @@ if ($active) {
       $navigation = [
           'الأذكار والأدعية' => ['daily', 'daily_duas', 'merits', 'hisn', 'duas', 'adhkar_groups'],
           'المكتبة' => ['stories', 'story_titles', 'episode_texts', 'fiqh', 'fiqh_editor', 'hadith_editor', 'academy', 'articles', 'lessons', 'names', 'reciters'],
-          'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph', 'import_center', ...(qtjAdminEnabled() ? ['tafsir_journey'] : [])],
+          'المعرفة والعلاقات' => ['catalog', 'relationships', 'topics', 'graph', 'import_center', ...(qtjAdminEnabled() ? ['tafsir_journey'] : []), ...(jrnAdminEnabled() ? ['journeys'] : [])],
           'التطبيق والنشر' => ['appearance', 'library_sections', 'app_settings', 'widget_content', 'library_promo', 'releases', 'history'],
           'الإدارة' => ['reports', 'chatgpt', 'users', 'audit', 'account', 'cloud'],
       ];
@@ -841,14 +849,14 @@ if ($active) {
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey'], true)): ?>
+        <?php if (!in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
@@ -862,7 +870,7 @@ if ($active) {
       <?php endif; ?>
     </header>
     <?php if ($notice): ?><p class="alert" role="status"><?= e($notice) ?></p><?php endif; ?>
-    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
+    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
       <p class="alert warn" role="status"><?= strlen($state['draft']) > libraryPublishLimit()
           ? 'حجم المسودة تجاوز حد النشر الحالي؛ راجع إعداد المزامنة وحجم المحتوى.'
           : (strlen($state['draft']) > FEED_MAX_BYTES
@@ -1042,6 +1050,8 @@ if ($active) {
       <?php require __DIR__ . '/academy-admin-view.php'; ?>
     <?php elseif ($section === 'tafsir_journey'): ?>
       <?php qtjAdminView($db, $qtjPreview); ?>
+    <?php elseif ($section === 'journeys'): ?>
+      <?php jrnAdminView($db); ?>
     <?php elseif ($section === 'tafsir'): ?>
       <?php require __DIR__ . '/tafsir-admin-view.php'; ?>
     <?php elseif (in_array($section, ['catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>

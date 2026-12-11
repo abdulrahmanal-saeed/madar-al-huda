@@ -43,6 +43,10 @@ abstract final class AppRoutes {
   static const String tasbih = '$worship/tasbih';
   static const String cairoRadio = '$worship/cairo-radio';
 
+  // Faith journeys (in the Home branch, so the dock stays)
+  static const String journeys = '/journeys';
+  static String journey(String id) => '$journeys/$id';
+
   // Library
   static const String hadith = '$library/hadith';
   static const String fiqh = '$library/fiqh';

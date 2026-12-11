@@ -570,7 +570,7 @@ class _ArticleCard extends StatelessWidget {
     final minutes = articleMinutes(article, ar);
     return _Frame(
       kicker: ar
-          ? 'مقالة · ${category.isEmpty ? 'المكتبة' : category}'
+          ? 'مقالة، ${category.isEmpty ? 'المكتبة' : category}'
           : 'Article · ${category.isEmpty ? 'Library' : category}',
       icon: Icons.article_outlined,
       foreground: scheme.onTertiaryContainer,
@@ -584,7 +584,7 @@ class _ArticleCard extends StatelessWidget {
         ],
       ),
       action: ar
-          ? 'اقرأ · ${number(minutes)} د'
+          ? 'اقرأ، ${number(minutes)} د'
           : 'Read · ${number(minutes)} min',
       child: Text(
         articleText(article['title'], ar),
