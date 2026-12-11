@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/madar_surfaces.dart';
 import '../application/tafsir_providers.dart';
 import '../domain/tafsir_models.dart';
 import 'tafsir_view.dart';
@@ -46,12 +47,23 @@ class TafsirManagerScreen extends ConsumerWidget {
             l10n.tafsirManagerIntro,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
-          if (lastRead != null && lastAyah != null)
-            Card(
+          if (lastRead != null && lastAyah != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            MadarCard(
               key: const Key('tafsir-continue'),
+              padding: EdgeInsets.zero,
               child: ListTile(
-                leading: const Icon(Icons.bookmark_added_outlined),
-                title: Text(l10n.tafsirContinue),
+                leading: const MadarRowIcon(
+                  Icons.bookmark_added_outlined,
+                  category: MadarCategory.quran,
+                ),
+                title: Text(
+                  l10n.tafsirContinue,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 subtitle: Text(
                   '${lastRead.book}${context.labelSeparator}${lastRead.ayah}',
                 ),
@@ -61,6 +73,7 @@ class TafsirManagerScreen extends ConsumerWidget {
                 },
               ),
             ),
+          ],
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(l10n.tafsirWifiOnly),
@@ -152,30 +165,33 @@ class _BookCard extends ConsumerWidget {
     final have = installed;
     final outdated = tafsirNeedsUpdate(have, book);
     final busy = status != null && status!.error == null;
-    return Card(
+    return Padding(
       key: Key('tafsir-card-${book.id}'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: MadarCard(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(
+                MadarRowIcon(
                   have == null
                       ? Icons.cloud_download_outlined
                       : Icons.offline_pin_outlined,
-                  color: theme.colorScheme.primary,
+                  category: MadarCategory.quran,
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         book.name(language),
-                        style: theme.textTheme.titleMedium,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       Text(
                         [
@@ -216,6 +232,9 @@ class _BookCard extends ConsumerWidget {
                 value: status!.total > 0
                     ? status!.received / status!.total
                     : null,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(3),
+                color: MadarCategory.quran.colors(theme.brightness).foreground,
               ),
               Text(
                 l10n.tafsirDownloading(
