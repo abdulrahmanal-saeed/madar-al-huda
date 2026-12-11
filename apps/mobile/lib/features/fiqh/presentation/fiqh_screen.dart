@@ -908,6 +908,9 @@ class _ComparisonScreenState extends ConsumerState<_ComparisonScreen> {
     ];
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.expanded;
     final body = readingBodyStyle(context, scale: scale);
+    final colors = {
+      for (final school in fiqhSchools) school: _schoolColor(school, scheme),
+    };
     return Scaffold(
       appBar: AppBar(title: Text(ar ? 'مقارنة المذاهب' : 'Compare schools')),
       body: ListView(
@@ -1007,11 +1010,10 @@ class _ComparisonScreenState extends ConsumerState<_ComparisonScreen> {
                                 alignment: AlignmentDirectional.centerStart,
                                 child: MadarPill(
                                   _schoolName(school, ar),
-                                  background: _schoolColor(
-                                    school,
-                                    scheme,
-                                  ).withValues(alpha: .12),
-                                  foreground: _schoolColor(school, scheme),
+                                  background: colors[school]!.withValues(
+                                    alpha: .12,
+                                  ),
+                                  foreground: colors[school],
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.sm),
