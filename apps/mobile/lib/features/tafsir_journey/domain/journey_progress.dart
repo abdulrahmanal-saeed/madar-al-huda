@@ -140,6 +140,25 @@ class JourneyProgress {
   DateTime? estimatedFinish(DateTime today) =>
       pacing(today).estimatedFinish(today);
 
+  /// The day a fixed plan is set to finish, counting the days spent paused
+  /// or postponed. Null for a flexible plan or before starting.
+  DateTime? get plannedFinish {
+    final days = plan.days;
+    final start = started;
+    if (days == null || start == null) return null;
+    return start.add(Duration(days: days - 1 + pausedDays));
+  }
+
+  /// Moves a fixed plan's finish later by the days the missed units need,
+  /// so the plan is no longer behind and each day keeps its usual amount.
+  /// Progress is kept. Does nothing when the plan is not behind.
+  JourneyProgress postponeFinish(DateTime today) {
+    final pace = this.pace(today);
+    if (pace.state != JourneyPaceState.behind) return this;
+    final days = (pace.units + dailyTarget - 1) ~/ dailyTarget;
+    return _copy(pausedDays: pausedDays + days);
+  }
+
   /// Chooses a plan. Moving to a different scheduled plan re-anchors its
   /// start on the units already completed, so no progress is lost and the
   /// new plan does not open as behind.

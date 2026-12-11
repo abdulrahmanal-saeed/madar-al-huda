@@ -128,8 +128,80 @@ List<JourneySummary> orderJourneysForHome(
   return [for (final (_, summary) in indexed) summary];
 }
 
-/// The Home section under the remembrance card. It hides itself when the
-/// section is switched off or no journey is available in this build.
+/// A count with the noun Arabic grammar asks for: "وحدتان", "٣ وحدات",
+/// "١٢٠ وحدة". Units for the Quran, sessions for every other journey.
+String journeyCountLabel(
+  BuildContext context,
+  int count,
+  JourneyCategory category,
+) {
+  final number = decimalFormat(_language(context)).format(count);
+  final quran = category == JourneyCategory.quran;
+  if (_language(context) != 'ar') {
+    final noun = quran ? 'unit' : 'session';
+    return '$number ${count == 1 ? noun : '${noun}s'}';
+  }
+  return switch (count) {
+    1 => quran ? 'وحدة واحدة' : 'جلسة واحدة',
+    2 => quran ? 'وحدتان' : 'جلستان',
+    >= 3 && <= 10 => '$number ${quran ? 'وحدات' : 'جلسات'}',
+    _ => '$number ${quran ? 'وحدة' : 'جلسة'}',
+  };
+}
+
+typedef _CardColors = ({
+  Color background,
+  Color foreground,
+  Color muted,
+  Color button,
+  Color onButton,
+});
+
+/// The Home card's colours: soft green for the Quran, deep indigo for the
+/// seasons, as in the Home design.
+_CardColors _cardColors(BuildContext context, JourneyCategory category) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  final scheme = Theme.of(context).colorScheme;
+  const cream = Color(0xfffbedc9);
+  const ink = Color(0xff1d1b3a);
+  return switch (category) {
+    JourneyCategory.quran =>
+      dark
+          ? (
+              background: const Color(0xff173a30),
+              foreground: const Color(0xffa8d8c5),
+              muted: const Color(0xffcfe7dc),
+              button: const Color(0xff2f5c4e),
+              onButton: const Color(0xffe6f5ee),
+            )
+          : (
+              background: const Color(0xffe4f0e8),
+              foreground: const Color(0xff125649),
+              muted: const Color(0xff3f5f55),
+              button: cream,
+              onButton: ink,
+            ),
+    JourneyCategory.season => (
+      background: dark ? const Color(0xff2a2c63) : const Color(0xff2e2a6e),
+      foreground: dark ? const Color(0xffe3e5ff) : Colors.white,
+      muted: dark ? const Color(0xffc3c7f0) : const Color(0xffd9d8f2),
+      button: cream,
+      onButton: ink,
+    ),
+    _ => (
+      background: scheme.primaryContainer,
+      foreground: scheme.onPrimaryContainer,
+      muted: scheme.onPrimaryContainer.withValues(alpha: .8),
+      button: scheme.primary,
+      onButton: scheme.onPrimary,
+    ),
+  };
+}
+
+/// The Home section under the remembrance card: one framed section with
+/// the journeys side by side, and a bar for today's session when one is
+/// waiting. It hides itself when the section is switched off or no journey
+/// is available in this build.
 class JourneysHomeSection extends ConsumerWidget {
   const JourneysHomeSection({super.key, this.limit = 2});
 
@@ -144,42 +216,137 @@ class JourneysHomeSection extends ConsumerWidget {
         .toList();
     final summaries = orderJourneysForHome(visible, DateTime.now());
     if (summaries.isEmpty) return const SizedBox.shrink();
-    return Column(
+    final theme = Theme.of(context);
+    final shown = summaries.take(limit).toList();
+    final today = summaries
+        .where((s) => s.dueToday > 0 && !s.doneToday)
+        .firstOrNull;
+    // Side by side as in the design; stacked when the text is large.
+    final sideBySide =
+        shown.length > 1 && MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+    final cards = [
+      for (final summary in shown)
+        JourneyHomeCard(summary: summary, fill: sideBySide),
+    ];
+    return DecoratedBox(
       key: const ValueKey('home-journeys'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        MadarSectionTitle(
-          journeysTitle(context),
-          trailing: TextButton(
-            key: const ValueKey('home-journeys-all'),
-            onPressed: () => context.push(AppRoutes.journeys),
-            child: Text(journeyCopy(context, 'عرض الكل', 'See all')),
-          ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: .6),
         ),
-        for (final summary in summaries.take(limit)) ...[
-          JourneyHomeCard(summary: summary),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.tour_outlined, color: theme.colorScheme.secondary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    journeysTitle(context),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('home-journeys-all'),
+                  onPressed: () => context.push(AppRoutes.journeys),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(journeyCopy(context, 'عرض الكل', 'See all')),
+                      const Icon(Icons.chevron_right, size: 18),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            if (sideBySide)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (index, card) in cards.indexed) ...[
+                      if (index > 0) const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: card),
+                    ],
+                  ],
+                ),
+              )
+            else
+              for (final (index, card) in cards.indexed) ...[
+                if (index > 0) const SizedBox(height: AppSpacing.sm),
+                card,
+              ],
+            if (today != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              JourneyTodayBar(summary: today),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
-/// A journey on Home, in its own tint. A journey in progress opens straight
-/// on its sessions; one not started opens its page first.
+/// A journey on Home, in its own colours. A journey in progress opens
+/// straight on its sessions; one not started opens its page first. The
+/// badge and the button follow where the learner is: not started, today
+/// done, days missed or finished.
 class JourneyHomeCard extends StatelessWidget {
-  const JourneyHomeCard({required this.summary, super.key});
+  const JourneyHomeCard({required this.summary, this.fill = false, super.key});
 
   final JourneySummary summary;
+
+  /// Whether the card fills a set height beside another card, so the
+  /// buttons of both line up at the bottom.
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final definition = summary.definition;
     final language = _language(context);
-    final tint = journeyTint(context, definition.category);
+    final colors = _cardColors(context, definition.category);
     final started = summary.state != JourneyEnrollmentState.notStarted;
+    final season = definition.category == JourneyCategory.season;
+    final quran = definition.category == JourneyCategory.quran;
+    final badge = switch (summary.state) {
+      JourneyEnrollmentState.notStarted when season => journeyCopy(
+        context,
+        'قريبًا',
+        'Coming soon',
+      ),
+      JourneyEnrollmentState.completed => journeyCopy(
+        context,
+        'أتممت الرحلة',
+        'Journey finished',
+      ),
+      _ when summary.behind > 0 => journeyCopy(
+        context,
+        'فاتتك ${journeyCountLabel(context, summary.behind, definition.category)}',
+        '${journeyCountLabel(context, summary.behind, definition.category)} to catch up',
+      ),
+      _ when summary.doneToday => journeyCopy(
+        context,
+        'تمّت جلسة اليوم',
+        'Today’s session done',
+      ),
+      _ => null,
+    };
     final action = switch (summary.state) {
+      JourneyEnrollmentState.notStarted when season => journeyCopy(
+        context,
+        'ابدأ الاستعداد',
+        'Start preparing',
+      ),
       JourneyEnrollmentState.notStarted => journeyCopy(
         context,
         'ابدأ الرحلة',
@@ -190,25 +357,187 @@ class JourneyHomeCard extends StatelessWidget {
         'افتح الرحلة',
         'Open the journey',
       ),
+      _ when summary.behind > 0 => journeyCopy(
+        context,
+        'ارجع للخطة',
+        'Back to the plan',
+      ),
+      _ when summary.doneToday => journeyCopy(
+        context,
+        'راجع جلستك',
+        'Review your session',
+      ),
       _ => journeyCopy(context, 'واصل رحلتك', 'Continue your journey'),
     };
+    // The Quran card leads with its kind, as in the design ("A journey
+    // with the Quran", then the journey's own name); others lead with
+    // their name.
+    final heading = quran
+        ? _kindLabel(context, definition.category)
+        : definition.title.of(language);
+    final detail = quran ? definition.title.of(language) : null;
+    final count = started
+        ? journeyProgressLabel(context, summary)
+        : journeyCountLabel(context, summary.total, definition.category);
     return Material(
       key: ValueKey('journey-home-${definition.id}'),
-      color: Color.alphaBlend(
-        tint.withValues(alpha: .08),
-        theme.colorScheme.surface,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: tint.withValues(alpha: .22)),
-      ),
+      color: colors.background,
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => context.push(
           started ? summary.entry.route : AppRoutes.journey(definition.id),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: MediaQuery.textScalerOf(context).scale(28),
+                child: Row(
+                children: [
+                  if (badge != null)
+                    Flexible(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.button,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            badge,
+                            key: ValueKey('journey-badge-${definition.id}'),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.onButton,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                ],
+              ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Icon(
+                journeyIcon(definition),
+                size: 44,
+                color: colors.foreground,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                heading,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colors.foreground,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (detail != null)
+                Text(
+                  detail,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.muted,
+                  ),
+                ),
+              Text(
+                count,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.muted,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (started) ...[
+                const SizedBox(height: AppSpacing.xs),
+                MadarBar(
+                  value: summary.fraction,
+                  color: colors.foreground,
+                  background: colors.foreground.withValues(alpha: .18),
+                ),
+              ],
+              if (fill) const Spacer(),
+              const SizedBox(height: AppSpacing.sm),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.button,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          action,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.onButton,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 18,
+                        color: colors.onButton,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bar under the Home cards when today's session is waiting: how much
+/// today asks for, and a tap that opens it.
+class JourneyTodayBar extends StatelessWidget {
+  const JourneyTodayBar({required this.summary, super.key});
+
+  final JourneySummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final definition = summary.definition;
+    final tint = journeyTint(context, definition.category);
+    final title = definition.title.of(_language(context));
+    final amount = journeyCountLabel(
+      context,
+      summary.dueToday,
+      definition.category,
+    );
+    return Material(
+      key: const ValueKey('journey-today-bar'),
+      color: Color.alphaBlend(
+        tint.withValues(alpha: .08),
+        theme.colorScheme.surface,
+      ),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => context.push(summary.entry.route),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
           child: Row(
             children: [
               DecoratedBox(
@@ -217,8 +546,8 @@ class JourneyHomeCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Icon(journeyIcon(definition), color: tint),
+                  padding: const EdgeInsets.all(9),
+                  child: Icon(journeyIcon(definition), color: tint, size: 20),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -227,43 +556,22 @@ class JourneyHomeCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _kindLabel(context, definition.category),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: tint,
-                        fontWeight: FontWeight.w700,
+                      journeyCopy(
+                        context,
+                        'جلسة اليوم جاهزة',
+                        'Today’s session is ready',
                       ),
-                    ),
-                    Text(
-                      definition.title.of(language),
-                      style: theme.textTheme.titleMedium?.copyWith(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
                     Text(
-                      started
-                          ? joinLabels(language, [
-                              journeyStateLabel(context, summary.state),
-                              journeyProgressLabel(context, summary),
-                            ])
-                          : journeyStateLabel(context, summary.state),
-                      style: theme.textTheme.labelMedium,
-                    ),
-                    if (started) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      MadarBar(
-                        value: summary.fraction,
-                        color: tint,
-                        background: tint.withValues(alpha: .14),
+                      journeyCopy(
+                        context,
+                        '$amount في $title',
+                        '$amount in $title',
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      action,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: tint,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: theme.textTheme.bodySmall,
                     ),
                   ],
                 ),

@@ -50,6 +50,30 @@ void main() {
     expect(progress.isDayDone(day(2)), isFalse);
   });
 
+  test('postponing the finish keeps the usual amount and progress', () {
+    final progress = const JourneyProgress()
+        .select(JourneyPlan.oneTwenty, day(1))
+        .completeUnit(1, day(1));
+    // Units 2 to 4 were missed on days 2 to 4.
+    expect(progress.pace(day(5)), (state: JourneyPaceState.behind, units: 3));
+    final later = progress.postponeFinish(day(5));
+    expect(later.pace(day(5)).state, isNot(JourneyPaceState.behind));
+    expect(later.dailyQuota(day(5)), 1);
+    expect(later.completed, progress.completed);
+    expect(
+      later.plannedFinish!.difference(progress.plannedFinish!).inDays,
+      3,
+    );
+    // Nothing to postpone when on plan, and no fixed finish when flexible.
+    expect(later.postponeFinish(day(5)).pausedDays, later.pausedDays);
+    expect(
+      const JourneyProgress()
+          .select(JourneyPlan.flexible, day(1))
+          .plannedFinish,
+      isNull,
+    );
+  });
+
   test('missed days are spread gently over the remaining days', () {
     final progress = const JourneyProgress().select(
       JourneyPlan.oneTwenty,

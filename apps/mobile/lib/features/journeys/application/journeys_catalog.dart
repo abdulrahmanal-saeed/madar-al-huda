@@ -10,6 +10,7 @@ import '../../tafsir_journey/domain/tafsir_journey_policy.dart';
 import '../data/journeys_store.dart';
 import '../domain/journey_definition.dart';
 import '../domain/journey_enrollment.dart';
+import '../domain/journey_pacing.dart';
 
 /// Shows the Home "Faith journeys" section and its pages. Off in release
 /// builds until the owner turns it on with a dart-define; debug builds show
@@ -105,6 +106,9 @@ class JourneySummary {
     required this.state,
     required this.completed,
     required this.total,
+    this.dueToday = 0,
+    this.doneToday = false,
+    this.behind = 0,
   });
 
   final JourneyEntry entry;
@@ -112,25 +116,56 @@ class JourneySummary {
   final int completed;
   final int total;
 
+  /// Sessions still asked for today; zero unless the journey is active.
+  final int dueToday;
+
+  /// Whether today's sessions are done.
+  final bool doneToday;
+
+  /// Sessions missed on earlier days of a fixed plan.
+  final int behind;
+
   JourneyDefinition get definition => entry.definition;
   double get fraction => total == 0 ? 0 : (completed / total).clamp(0, 1);
 }
 
+/// Sums up a journey. With [today], an active journey also says what today
+/// asks for and whether earlier days were missed.
 JourneySummary summarizeJourney(
   JourneyEntry entry,
-  JourneyEnrollment? enrollment,
-) {
+  JourneyEnrollment? enrollment, {
+  DateTime? today,
+}) {
   final definition = entry.definition;
   final required = definition.requiredSessionIds;
   final done = enrollment == null
       ? 0
       : required.where(enrollment.completedSessions.contains).length;
+  final state =
+      enrollment?.stateFor(definition) ?? JourneyEnrollmentState.notStarted;
+  var dueToday = 0;
+  var doneToday = false;
+  var behind = 0;
+  if (enrollment != null &&
+      today != null &&
+      state == JourneyEnrollmentState.active) {
+    final pacing = enrollment.pacing(definition, today);
+    doneToday = pacing.isDayDone(today);
+    final left = pacing.total - pacing.completed;
+    dueToday = doneToday
+        ? 0
+        : (pacing.dailyQuota(today) - pacing.completedToday).clamp(0, left);
+    final pace = pacing.pace(today);
+    if (pace.state == JourneyPaceState.behind) behind = pace.units;
+  }
   return JourneySummary(
     entry: entry,
-    state:
-        enrollment?.stateFor(definition) ?? JourneyEnrollmentState.notStarted,
+    state: state,
     completed: done,
     total: required.length,
+    dueToday: dueToday,
+    doneToday: doneToday,
+    behind: behind,
   );
 }
 
@@ -154,7 +189,11 @@ List<JourneySummary> readJourneySummaries(WidgetRef ref) {
   final journeys = ref.read(journeysStoreProvider);
   return [
     for (final entry in ref.watch(journeyCatalogProvider))
-      summarizeJourney(entry, entry.enrollment(store, journeys)),
+      summarizeJourney(
+        entry,
+        entry.enrollment(store, journeys),
+        today: DateTime.now(),
+      ),
   ];
 }
 

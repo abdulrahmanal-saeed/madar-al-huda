@@ -19,6 +19,7 @@ import '../domain/journey_content.dart';
 import '../domain/journey_progress.dart';
 import '../domain/tafsir_journey_policy.dart';
 import 'journey_design.dart';
+import 'journey_catch_up.dart';
 import 'journey_download_panel.dart';
 import 'journey_recitation_controls.dart';
 import 'journey_unit_label.dart';
@@ -400,6 +401,49 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
     }
   }
 
+  /// Offers the ways to catch up on missed units, without blame.
+  Future<void> _catchUp(MushafEdition edition) async {
+    final today = DateTime.now();
+    final missed = _progress.pace(today).units;
+    final usual = (_progress.dailyTarget - _progress.completedToday(today).length)
+        .clamp(0, journeyUnitCount);
+    final choice = await showJourneyCatchUp(
+      context,
+      missed: missed,
+      today: missed + usual,
+      postponedFinish: _progress.postponeFinish(today).plannedFinish,
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case JourneyCatchUp.spread:
+        break;
+      case JourneyCatchUp.today:
+        final next = _progress.remaining.firstOrNull;
+        if (next != null) await _open(edition, next);
+      case JourneyCatchUp.postpone:
+        await _save(_progress.postponeFinish(today));
+    }
+  }
+
+  Widget _stat(String value, String label) {
+    final theme = Theme.of(context);
+    final accent = journeyAccent(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          Text(label, style: theme.textTheme.labelMedium),
+        ],
+      ),
+    );
+  }
+
   Widget _finishedCard() {
     final theme = Theme.of(context);
     final accent = journeyAccent(context);
@@ -407,11 +451,34 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
         .where((cycle) => cycle.completed.length == journeyUnitCount)
         .length;
     final rounds = journeyNumber(context, finishedBefore + 1);
+    final started = _progress.started;
+    final last = _progress.completedOn.values.fold<DateTime?>(
+      null,
+      (latest, day) => latest == null || day.isAfter(latest) ? day : latest,
+    );
+    final days = started != null && last != null
+        ? last.difference(started).inDays + 1
+        : null;
+    final daysNumber = days == null ? '' : journeyNumber(context, days);
+    final units = journeyUnitsLabel(context, journeyUnitCount);
+    final answers = [
+      for (final unit in _progress.answers.values) ...unit.values,
+    ];
+    final right = answers.where((answer) => answer).length;
     return JourneySurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.auto_awesome_rounded, color: accent, size: 32),
+          Text(
+            _label(context, 'الختمة رقم $rounds', 'Journey number $rounds'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Icon(Icons.auto_awesome_rounded, color: accent, size: 36),
           const SizedBox(height: 8),
           Text(
             _label(
@@ -424,17 +491,47 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            _label(
-              context,
-              'هذه ختمتك رقم $rounds، ويمكنك أن تبدأ غيرها متى شئت.',
-              'This is journey number $rounds. You can start another whenever you like.',
+          if (days != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              _label(
+                context,
+                days >= 3 && days <= 10
+                    ? '$units في $daysNumber أيام'
+                    : '$units في $daysNumber يومًا',
+                '$units in $daysNumber ${days == 1 ? 'day' : 'days'}',
+              ),
+              key: const ValueKey('journey-finished-days'),
+              textAlign: TextAlign.center,
             ),
-            textAlign: TextAlign.center,
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _stat(
+                journeyNumber(context, journeyVerseCount),
+                _label(context, 'آية', 'verses'),
+              ),
+              _stat(
+                journeyNumber(context, journeyJuzCount),
+                _label(context, 'جزءًا', 'juz'),
+              ),
+              if (answers.isNotEmpty)
+                _stat(
+                  _label(
+                    context,
+                    '${journeyNumber(context, right * 100 ~/ answers.length)}٪',
+                    '${right * 100 ~/ answers.length}%',
+                  ),
+                  _label(context, 'الأسئلة', 'questions'),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-          FilledButton.tonal(
+          const SizedBox(height: 16),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
             onPressed: _confirmRestart,
             child: Text(
               _label(context, 'ابدأ ختمة جديدة', 'Start a new journey'),
@@ -559,6 +656,15 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
           if (_paceText(today) case final pace?) ...[
             const SizedBox(height: 4),
             Text(pace, style: theme.textTheme.bodySmall),
+          ],
+          if (_progress.pace(today).state == JourneyPaceState.behind) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('journey-catch-up'),
+              onPressed: () => _catchUp(edition),
+              icon: const Icon(Icons.explore_outlined),
+              label: Text(_label(context, 'ارجع للخطة', 'Back to the plan')),
+            ),
           ],
           if (finish != null) ...[
             const SizedBox(height: 4),
