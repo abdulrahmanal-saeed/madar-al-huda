@@ -275,6 +275,32 @@ label.check { display: flex; align-items: center; gap: .4rem; }
 
 /* Review state */
 .badge.warn { background: var(--warn-soft); color: var(--warn-ink); }
+
+/* One chip per content state, the same in every module (status-ui.php). */
+.state { display: inline-flex; align-items: center; gap: .35rem; font-size: .78rem; font-weight: 600; line-height: 1.5;
+  padding: .05rem .55rem; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.state::before { content: ""; inline-size: .45rem; block-size: .45rem; border-radius: 50%; background: currentColor; flex: none; }
+.state-draft { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
+.state-review { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line); }
+.state-changes { background: var(--warn-soft); color: var(--warn-ink); }
+.state-approved { background: transparent; color: var(--ok-ink); border-color: var(--ok-ink); }
+.state-published { background: var(--ok-soft); color: var(--ok-ink); }
+.state-withdrawn { background: var(--red-soft); color: var(--red); }
+.state-withdrawn::before { background: transparent; border: 1.5px solid currentColor; box-sizing: border-box; }
+
+/* قائمة المراجعة */
+.state-legend { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: .5rem 0 0; padding: 0; }
+.review-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.review-group-head h2 { margin: 0; }
+.review-group-head h2 a { color: inherit; text-decoration: none; }
+.review-group-head h2 a:hover { text-decoration: underline; }
+.review-count { font-size: 1.6rem; line-height: 1; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.review-rows { list-style: none; margin: .5rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+.review-rows li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
+.review-rows a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.review-rows a:hover { color: var(--accent-ink); text-decoration: underline; }
+.review-clear { margin: 0; padding-inline-start: 1.2rem; color: var(--muted); }
+.review-clear li { margin: .2rem 0; }
 /* Reports from the app */
 .report-row { margin: .75rem 0; padding: .9rem 1rem; }
 .report-row.muted { opacity: .65; }
@@ -415,4 +441,78 @@ a.home-card.hot:hover { background: var(--accent-dark); }
 }
 @media (max-width: 31rem) {
   .top-user { display: none; }
+}
+
+/* Structured editors over JSON fields (admin.js). */
+.sj { display: grid; gap: .6rem; margin: .4rem 0; }
+.sj[hidden] { display: none; }
+.sj fieldset { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .75rem .75rem; margin: 0; display: grid; gap: .55rem; min-inline-size: 0; }
+.sj fieldset fieldset { background: var(--surface-2); }
+.sj legend { padding: 0 .35rem; font-weight: 600; }
+.sj-field { display: grid; gap: .25rem; margin: 0; }
+.sj-field input, .sj-field textarea { inline-size: 100%; }
+.sj-check { display: flex; align-items: center; gap: .5rem; }
+.sj-check input { inline-size: auto; }
+.sj-key { font-size: .85rem; color: var(--ink); }
+.sj-tech { font-size: .72rem; color: var(--muted); font-weight: 400; }
+.sj-count { font-size: .8rem; color: var(--muted); font-weight: 400; }
+.sj-items { display: grid; gap: .5rem; }
+.sj-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
+.sj-actions { display: flex; gap: .25rem; }
+.sj-actions button { padding: .2rem .55rem; }
+.danger-text { color: var(--red); }
+.sj-empty { margin: 0; color: var(--muted); font-size: .85rem; }
+.sj-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .25rem 0 .75rem; }
+.sj-status { margin: 0; color: var(--warn-ink); font-size: .85rem; }
+.json-raw > summary { cursor: pointer; color: var(--muted); }
+
+/* Import wizard: one picker and the same four steps on every import. */
+.import-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0 0 6px; padding: 0; counter-reset: none; }
+.import-step { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--muted); font-size: .92rem; }
+.import-step-number { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-weight: 700; font-size: .85rem; }
+.import-step-done { color: var(--ok-ink); border-color: var(--ok-soft); background: var(--ok-soft); }
+.import-step-done .import-step-number { background: var(--paper); color: var(--ok-ink); }
+.import-step-current { color: var(--accent-ink); border-color: var(--accent-line); background: var(--accent-soft); font-weight: 700; }
+.import-step-current .import-step-number { background: var(--accent); color: #fff; }
+.import-step-failed { color: var(--red); border-color: var(--red); background: var(--red-soft); font-weight: 700; }
+.import-step-failed .import-step-number { background: var(--danger-fill); color: #fff; }
+.import-steps-back { margin: 0 0 12px; color: var(--muted); font-size: .9rem; }
+.import-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; list-style: none; margin: 12px 0 0; padding: 0; }
+.import-kind { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.import-kind:hover, .import-kind:focus-visible { border-color: var(--accent-line); background: var(--accent-soft); }
+.import-kind span { color: var(--muted); line-height: 1.6; }
+.import-kind small { color: var(--accent-ink); }
+
+/* Knowledge graph drawing, in the colours of the chosen mode. */
+.graph-edge-published { stroke: var(--ok-ink); }
+.graph-edge-draft { stroke: var(--warning); }
+.graph-node { fill: var(--muted); }
+.graph-node-center { fill: var(--accent); }
+.graph-label { fill: var(--ink); }
+
+/* Phone: the eight areas in a bar at the bottom, the area's own menu under «الأقسام», tables as cards. */
+@media (max-width: 43rem) {
+  body { padding-block-end: calc(4.4rem + env(safe-area-inset-bottom)); }
+  .layout { padding-block-end: 1rem; }
+  .sidebar[data-collapsed] { display: grid; padding: 0; border: 0; background: none; box-shadow: none; }
+  .sidebar[data-collapsed] .subnav { display: none; }
+  .rail { position: fixed; z-index: 30; inset-inline: 0; inset-block-end: 0; display: flex; gap: 0; margin: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    padding: .3rem .25rem calc(.3rem + env(safe-area-inset-bottom)); border-radius: 0; border-block-start: 1px solid #3a2d52; box-shadow: 0 -6px 18px #0003; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail li { flex: 1 0 4.4rem; }
+  .rail a { min-inline-size: 0; min-block-size: 3.4rem; align-content: center; font-size: .7rem; }
+  .rail a[aria-current="true"] { box-shadow: inset 0 2px 0 var(--coral); }
+  .rail-dot { inset-inline-end: 1rem; }
+  .admin-search-results { max-block-size: min(20rem, 55dvh); }
+
+  table[data-cards], table[data-cards] > tbody, table[data-cards] > tbody > tr, table[data-cards] > tr, table[data-cards] td { display: block; inline-size: 100%; }
+  table[data-cards] > thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  table[data-cards] > tbody > tr, table[data-cards] > tr { margin-block-end: .6rem; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--paper); }
+  table[data-cards] td { display: grid; grid-template-columns: minmax(6.5rem, 38%) minmax(0, 1fr); gap: .6rem; padding: .4rem 0; border-block-end: 1px solid var(--line); overflow-wrap: anywhere; }
+  table[data-cards] td:last-child { border-block-end: 0; }
+  table[data-cards] td::before { content: attr(data-label); color: var(--muted); font-size: .82rem; font-weight: 600; }
+  table[data-cards] td:not([data-label]) { grid-template-columns: minmax(0, 1fr); }
+  table[data-cards] td:not([data-label])::before { content: none; }
+  table[data-cards] td:empty { display: none; }
+  .table-wrap:has(table[data-cards]), .table-scroll:has(table[data-cards]) { overflow: visible; }
 }

@@ -1,5 +1,9 @@
 <?php
 declare(strict_types=1);
+
+require_once __DIR__ . '/import-wizard.php';
+
+require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/academy-review.php';
 require_once __DIR__ . '/academy-import.php';
 require_once __DIR__ . '/academy-media.php';
@@ -272,7 +276,7 @@ function academyAdminChange(PDO $db, array $user, string $action): string
 
 function academyStatusLabel(string $status): string
 {
-    return ['draft' => 'مسودة', 'published' => 'منشور', 'archived' => 'مؤرشف'][$status] ?? 'مسودة';
+    return ADMIN_STATES[adminState(in_array($status, ACADEMY_STATUSES, true) ? $status : 'draft')];
 }
 
 /** Lessons grouped for the curriculum tree: level => track => rows. */

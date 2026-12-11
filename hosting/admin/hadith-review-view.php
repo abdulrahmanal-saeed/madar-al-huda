@@ -144,7 +144,7 @@ $rvPage = $rvError === null ? hadithReviewList($db, $rvFilters, 25, $rvAfter) : 
       <span><input type="checkbox" name="review_items[]" form="hadith-review-batch" aria-label="<?= e('تحديد ' . $row['id']) ?>"
         value="<?= e($row['id'] . '|' . $row['reviewRevision']) ?>">
       <a href="<?= e($rvQuery(['review' => $row['id']])) ?>"><bdi><?= e($row['hadithId']) ?></bdi> · <bdi><?= e($row['fieldPath']) ?></bdi></a>
-        <span class="badge <?= $row['status'] === 'stale' ? 'danger' : ($row['status'] === 'approved' || $row['status'] === 'resolved' ? 'published' : 'warn') ?>"><?= e(hadithReviewStatusLabel($row['status'])) ?></span>
+        <?= adminStateChip((string) $row['status'], hadithReviewStatusLabel((string) $row['status'])) ?>
         <span class="badge"><?= e(hadithReviewSeverityLabel($row['severity'])) ?></span></span>
       <span><bdi><?= e($row['issueType']) ?></bdi> · <?= e($row['language']) ?> · <?= e(hadithReviewRightsLabel($row['rightsStatus'])) ?></span>
     </div>

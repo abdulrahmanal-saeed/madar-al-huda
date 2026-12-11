@@ -54,6 +54,7 @@ $homeLibrary = array_values(array_filter(
       </<?= $tag ?>>
     <?php endforeach; ?>
   </div>
+  <p><a href="<?= e(adminNavHref('review')) ?>">كل ما ينتظر قرارًا في كل الأقسام: قائمة المراجعة</a></p>
 </section>
 
 <div class="home-grid">
