@@ -791,11 +791,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
                       ? PopupMenuItem(
                           value: _PlanAction.pause,
                           child: Text(
-                            _label(
-                              context,
-                              'إيقاف الخطة مؤقتًا',
-                              'Pause plan',
-                            ),
+                            _label(context, 'إيقاف الخطة مؤقتًا', 'Pause plan'),
                           ),
                         )
                       : PopupMenuItem(

@@ -79,24 +79,22 @@ Color journeyTint(BuildContext context, JourneyCategory category) {
   };
 }
 
-String _kindLabel(
-  BuildContext context,
-  JourneyCategory category,
-) => switch (category) {
-  JourneyCategory.quran => journeyCopy(
-    context,
-    'رحلة مع القرآن',
-    'A journey with the Quran',
-  ),
-  JourneyCategory.season => journeyCopy(
-    context,
-    'رحلة موسمية',
-    'A seasonal journey',
-  ),
-  JourneyCategory.worship => journeyCopy(context, 'عبادة', 'Worship'),
-  JourneyCategory.learning => journeyCopy(context, 'تعلّم', 'Learning'),
-  JourneyCategory.character => journeyCopy(context, 'أخلاق', 'Character'),
-};
+String _kindLabel(BuildContext context, JourneyCategory category) =>
+    switch (category) {
+      JourneyCategory.quran => journeyCopy(
+        context,
+        'رحلة مع القرآن',
+        'A journey with the Quran',
+      ),
+      JourneyCategory.season => journeyCopy(
+        context,
+        'رحلة موسمية',
+        'A seasonal journey',
+      ),
+      JourneyCategory.worship => journeyCopy(context, 'عبادة', 'Worship'),
+      JourneyCategory.learning => journeyCopy(context, 'تعلّم', 'Learning'),
+      JourneyCategory.character => journeyCopy(context, 'أخلاق', 'Character'),
+    };
 
 /// Home's order. A seasonal journey comes first while its season is near
 /// (Sha'ban and Ramadan by the civil Hijri calendar); then journeys in
