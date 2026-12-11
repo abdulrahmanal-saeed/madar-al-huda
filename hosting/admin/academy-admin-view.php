@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
 
 academyMigrate($db);
-$tabs = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط', 'storage' => 'إدارة التخزين'];
+$tabs = ACADEMY_ADMIN_TABS;
 $requestedTab = ($_GET['tab'] ?? null) === 'review' ? 'lessons' : ($_GET['tab'] ?? null); // the old "review" links still open the lessons
 $tab = is_string($requestedTab) && isset($tabs[$requestedTab]) ? $requestedTab : 'overview';
 $driveLink = static fn (string $fileId): string => 'https://drive.google.com/file/d/' . rawurlencode($fileId) . '/view';

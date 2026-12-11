@@ -21,6 +21,121 @@ if (menu && sidebar) {
   });
 }
 
+// Colour mode: light, dark or the system's. Kept in a cookie so the server draws the page in it.
+const themeSwitch = document.querySelector('[data-theme-switch]');
+if (themeSwitch) {
+  const root = document.documentElement;
+  const buttons = [...themeSwitch.querySelectorAll('[data-theme-choice]')];
+  const mark = () => {
+    const chosen = root.dataset.theme ?? '';
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.themeChoice === chosen));
+  };
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const choice = button.dataset.themeChoice;
+      if (choice) root.dataset.theme = choice; else delete root.dataset.theme;
+      try {
+        document.cookie = 'madar_admin_theme=' + choice + '; path=/admin/; max-age=' + (choice ? 31536000 : 0) + '; samesite=lax; secure';
+      } catch {
+        // Without cookies the choice lasts until the page is left.
+      }
+      mark();
+    });
+  }
+  mark();
+  themeSwitch.hidden = false;
+}
+
+// Search every page of the dashboard by name (Ctrl K). Without this script the form opens the results on the home page.
+const searchForm = document.querySelector('[data-admin-search]');
+const searchInput = searchForm?.querySelector('input[type="search"]');
+const searchList = document.querySelector('#admin-search-results');
+if (searchForm && searchInput && searchList) {
+  const fold = (value) => value.toLowerCase()
+    .replace(/[ؐ-ؚـً-ٰٟ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ').trim();
+  const pages = [...document.querySelectorAll('#admin-search-index a')].map((link) => ({
+    href: link.getAttribute('href'),
+    label: link.textContent.trim(),
+    where: link.dataset.area + ' ← ' + link.dataset.group,
+    name: fold(link.textContent),
+    text: fold(link.textContent + ' ' + link.dataset.group + ' ' + link.dataset.area),
+  }));
+  let shown = [];
+  let active = -1;
+  const close = () => {
+    searchList.hidden = true;
+    searchInput.setAttribute('aria-expanded', 'false');
+    searchInput.removeAttribute('aria-activedescendant');
+    active = -1;
+  };
+  const select = (index) => {
+    const options = [...searchList.querySelectorAll('[role="option"]')];
+    active = options.length ? (index + options.length) % options.length : -1;
+    options.forEach((option, i) => option.setAttribute('aria-selected', String(i === active)));
+    if (active >= 0) {
+      searchInput.setAttribute('aria-activedescendant', options[active].id);
+      options[active].scrollIntoView({ block: 'nearest' });
+    }
+  };
+  const render = () => {
+    const words = fold(searchInput.value).split(' ').filter(Boolean);
+    searchList.replaceChildren();
+    if (!words.length) { close(); return; }
+    const seen = new Set();
+    shown = pages
+      .filter((page) => words.every((word) => page.text.includes(word)) && !seen.has(page.href) && seen.add(page.href))
+      .sort((a, b) => Number(!a.name.includes(words[0])) - Number(!b.name.includes(words[0])))
+      .slice(0, 10);
+    if (!shown.length) {
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = 'لا يوجد قسم بهذا الاسم.';
+      searchList.append(empty);
+    }
+    shown.forEach((page, i) => {
+      const option = document.createElement('li');
+      option.id = 'admin-search-option-' + i;
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', 'false');
+      const title = document.createElement('strong');
+      title.textContent = page.label;
+      const where = document.createElement('span');
+      where.textContent = page.where;
+      option.append(title, where);
+      option.addEventListener('mousedown', (event) => event.preventDefault());
+      option.addEventListener('click', () => { window.location.assign(page.href); });
+      searchList.append(option);
+    });
+    searchList.hidden = false;
+    searchInput.setAttribute('aria-expanded', 'true');
+    select(0);
+  };
+  searchInput.addEventListener('input', render);
+  searchInput.addEventListener('focus', () => { if (searchInput.value.trim()) render(); });
+  searchInput.addEventListener('blur', close);
+  searchInput.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (searchList.hidden) render();
+      select(active + (event.key === 'ArrowDown' ? 1 : -1));
+      event.preventDefault();
+    } else if (event.key === 'Escape') {
+      if (!searchList.hidden) { close(); event.preventDefault(); } else searchInput.blur();
+    } else if (event.key === 'Enter' && !searchList.hidden && active >= 0 && shown[active]) {
+      event.preventDefault();
+      window.location.assign(shown[active].href);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.code === 'KeyK' || event.key.toLowerCase() === 'k')) {
+      event.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    }
+  });
+}
+
 const contentItems = document.querySelector('[data-content-items]');
 const entryFilter = contentItems?.querySelector('[data-entry-filter]');
 if (entryFilter) {

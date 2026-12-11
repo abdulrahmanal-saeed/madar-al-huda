@@ -12,6 +12,9 @@ require_once __DIR__ . '/academy-admin-ai.php';
 require_once __DIR__ . '/academy-lesson-editor.php';
 require_once __DIR__ . '/academy-media-gc.php';
 
+/** The academy page's tabs; the admin menu links to each one directly. */
+const ACADEMY_ADMIN_TABS = ['overview' => 'نظرة عامة', 'curriculum' => 'شجرة المنهج', 'lessons' => 'الدروس والنشر', 'editor' => 'محرر الدروس', 'exams' => 'الامتحانات', 'bank' => 'بنك الأسئلة', 'center' => 'مركز المتابعة', 'drive' => 'الاستيراد من Drive', 'import' => 'الاستيراد', 'media' => 'الوسائط', 'links' => 'الروابط', 'storage' => 'إدارة التخزين'];
+
 /*
  * Dashboard actions for the Academy. They read the posted form, call the same
  * import and review code that the tests cover, and never publish by
