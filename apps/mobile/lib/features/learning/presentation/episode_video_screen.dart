@@ -13,6 +13,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
+import 'learning_playback.dart';
 
 class EpisodeVideoScreen extends StatefulWidget {
   const EpisodeVideoScreen({
@@ -124,7 +125,7 @@ class _EpisodeVideoScreenState extends State<EpisodeVideoScreen> {
     await Navigator.of(context).push<void>(
       PageRouteBuilder(
         opaque: true,
-        pageBuilder: (_, _, _) => _FullscreenVideo(
+        pageBuilder: (_, _, _) => FullscreenVideo(
           controller: player,
           onPrevious: _index == 0 ? null : () => _open(_index - 1),
           onNext: _index + 1 >= widget.queue.length
@@ -339,14 +340,153 @@ class _VideoSurfaceState extends State<VideoSurface> {
     _show();
   }
 
+  Future<void> _setSpeed(double speed) async {
+    try {
+      await widget.controller.setPlaybackSpeed(speed);
+    } finally {
+      if (mounted) _show();
+    }
+  }
+
+  Widget _seekBar(double current, double total, Color color) => SliderTheme(
+    data: SliderTheme.of(context).copyWith(
+      trackHeight: 3,
+      activeTrackColor: color,
+      inactiveTrackColor: Colors.white30,
+      thumbColor: color,
+      overlayColor: color.withValues(alpha: 0.2),
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+    ),
+    child: Slider(
+      key: const ValueKey('video-seek'),
+      value: current.clamp(0.0, 1.0),
+      onChangeStart: (v) => setState(() => _dragging = v),
+      onChanged: (v) => setState(() => _dragging = v),
+      onChangeEnd: (v) async {
+        final target = Duration(milliseconds: (v * total).round());
+        await widget.controller.seekTo(target);
+        if (mounted) setState(() => _dragging = null);
+        _scheduleHide();
+      },
+    ),
+  );
+
+  /// The full-screen board: close and more on top, the jumps around play in
+  /// the middle, and the progress at the bottom.
+  Widget _boardControls(VideoPlayerValue value, double current, double total) {
+    final l10n = context.l10n;
+    final language = Localizations.localeOf(context).languageCode;
+    final number = decimalFormat(language).format;
+    final duration = value.duration;
+    final position = value.position > duration ? duration : value.position;
+    const times = TextStyle(color: Colors.white, fontSize: 12);
+    final more = [
+      for (final speed in playbackSpeeds)
+        CheckedPopupMenuItem<VoidCallback>(
+          value: () => _setSpeed(speed),
+          checked: speed == value.playbackSpeed,
+          child: Text('${l10n.playerSpeed} ${number(speed)}×'),
+        ),
+      if (widget.onPrevious case final previous?)
+        PopupMenuItem(
+          value: previous,
+          child: Text(l10n.learningPreviousEpisode),
+        ),
+      if (widget.onNext case final next?)
+        PopupMenuItem(value: next, child: Text(l10n.learningNextEpisode)),
+    ];
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                PopupMenuButton<VoidCallback>(
+                  key: const ValueKey('video-more'),
+                  tooltip: l10n.playerSpeed,
+                  iconColor: Colors.white,
+                  icon: const Icon(Icons.more_vert),
+                  onOpened: () => _hide?.cancel(),
+                  onCanceled: _scheduleHide,
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => more,
+                ),
+                const Spacer(),
+                IconButton(
+                  key: const Key('video-close'),
+                  tooltip: l10n.learningExitFullscreen,
+                  color: Colors.white,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _RoundButton(
+                  icon: Icons.replay_10_rounded,
+                  tooltip: l10n.playerBack,
+                  onPressed: () => _seekBy(const Duration(seconds: -10)),
+                ),
+                const SizedBox(width: AppSpacing.xl),
+                _RoundButton(
+                  key: const Key('video-play-pause'),
+                  icon: value.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  tooltip: value.isPlaying
+                      ? l10n.readerPause
+                      : l10n.readerResume,
+                  large: true,
+                  onPressed: _toggle,
+                ),
+                const SizedBox(width: AppSpacing.xl),
+                _RoundButton(
+                  icon: Icons.forward_10_rounded,
+                  tooltip: l10n.playerForward,
+                  onPressed: () => _seekBy(const Duration(seconds: 10)),
+                ),
+              ],
+            ),
+            const Spacer(),
+            _seekBar(current, total, Colors.white),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(clockText(position, number), style: times),
+                  Text(clockText(duration, number), style: times),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     final controller = widget.controller;
     final ratio = controller.value.aspectRatio;
-    return AspectRatio(
-      aspectRatio: ratio > 0 ? ratio : 16 / 9,
+    final shape = ratio > 0 ? ratio : 16 / 9;
+    final video = widget.fullscreen
+        ? Center(
+            child: AspectRatio(
+              aspectRatio: shape,
+              child: VideoPlayer(controller),
+            ),
+          )
+        : VideoPlayer(controller);
+    return _VideoFrame(
+      fullscreen: widget.fullscreen,
+      ratio: shape,
       child: ColoredBox(
         color: Colors.black,
         child: Stack(
@@ -357,7 +497,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
               onTap: () =>
                   _visible ? setState(() => _visible = false) : _show(),
               onDoubleTap: _toggle,
-              child: VideoPlayer(controller),
+              child: video,
             ),
             IgnorePointer(
               child: ValueListenableBuilder<VideoPlayerValue>(
@@ -401,6 +541,9 @@ class _VideoSurfaceState extends State<VideoSurface> {
                             (total <= 0
                                 ? 0.0
                                 : position.inMilliseconds / total);
+                        if (widget.fullscreen) {
+                          return _boardControls(value, current, total);
+                        }
                         return Column(
                           children: [
                             const Spacer(),
@@ -457,37 +600,10 @@ class _VideoSurfaceState extends State<VideoSurface> {
                                     ),
                                   ),
                                   Expanded(
-                                    child: SliderTheme(
-                                      data: SliderTheme.of(context).copyWith(
-                                        trackHeight: 3,
-                                        activeTrackColor: scheme.primary,
-                                        inactiveTrackColor: Colors.white30,
-                                        thumbColor: scheme.primary,
-                                        overlayColor: scheme.primary.withValues(
-                                          alpha: 0.2,
-                                        ),
-                                        thumbShape: const RoundSliderThumbShape(
-                                          enabledThumbRadius: 7,
-                                        ),
-                                      ),
-                                      child: Slider(
-                                        value: current.clamp(0.0, 1.0),
-                                        onChangeStart: (v) =>
-                                            setState(() => _dragging = v),
-                                        onChanged: (v) =>
-                                            setState(() => _dragging = v),
-                                        onChangeEnd: (v) async {
-                                          await controller.seekTo(
-                                            Duration(
-                                              milliseconds: (v * total).round(),
-                                            ),
-                                          );
-                                          if (mounted) {
-                                            setState(() => _dragging = null);
-                                          }
-                                          _scheduleHide();
-                                        },
-                                      ),
+                                    child: _seekBar(
+                                      current,
+                                      total,
+                                      scheme.primary,
                                     ),
                                   ),
                                   Text(
@@ -587,7 +703,7 @@ class _RoundButton extends StatelessWidget {
       color: Colors.white,
       disabledColor: Colors.white30,
       style: large
-          ? IconButton.styleFrom(backgroundColor: Colors.black38)
+          ? IconButton.styleFrom(backgroundColor: const Color(0x29FFFFFF))
           : null,
       icon: Icon(icon),
     ),
@@ -595,11 +711,12 @@ class _RoundButton extends StatelessWidget {
 }
 
 /// Landscape, edge to edge, sharing the same player.
-class _FullscreenVideo extends StatefulWidget {
-  const _FullscreenVideo({
+class FullscreenVideo extends StatefulWidget {
+  const FullscreenVideo({
     required this.controller,
     this.onPrevious,
     this.onNext,
+    super.key,
   });
 
   final VideoPlayerController controller;
@@ -607,10 +724,10 @@ class _FullscreenVideo extends StatefulWidget {
   final VoidCallback? onNext;
 
   @override
-  State<_FullscreenVideo> createState() => _FullscreenVideoState();
+  State<FullscreenVideo> createState() => _FullscreenState();
 }
 
-class _FullscreenVideoState extends State<_FullscreenVideo> {
+class _FullscreenState extends State<FullscreenVideo> {
   @override
   void initState() {
     super.initState();
@@ -658,4 +775,169 @@ class _FullscreenVideoState extends State<_FullscreenVideo> {
       ),
     ),
   );
+}
+
+/// The video at its own shape, or the whole screen behind the full-screen
+/// controls with the video centred in it.
+class _VideoFrame extends StatelessWidget {
+  const _VideoFrame({
+    required this.fullscreen,
+    required this.ratio,
+    required this.child,
+  });
+
+  final bool fullscreen;
+  final double ratio;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => fullscreen
+      ? SizedBox.expand(child: child)
+      : AspectRatio(aspectRatio: ratio, child: child);
+}
+
+/// An episode's video inside its page: a dark frame with a play button,
+/// then the player, from [start]. [onProgress] hears where it got.
+class EpisodeInlineVideo extends StatefulWidget {
+  const EpisodeInlineVideo({
+    required this.media,
+    required this.files,
+    this.start = Duration.zero,
+    this.onStart,
+    this.onProgress,
+    super.key,
+  });
+
+  final LessonMedia media;
+  final LearningFiles files;
+  final Duration start;
+  final Future<void> Function()? onStart;
+  final void Function(Duration position, Duration duration)? onProgress;
+
+  @override
+  State<EpisodeInlineVideo> createState() => _EpisodeInlineVideoState();
+}
+
+class _EpisodeInlineVideoState extends State<EpisodeInlineVideo> {
+  VideoPlayerController? _controller;
+  bool _loading = false;
+  bool _failed = false;
+  Duration _reported = Duration.zero;
+
+  @override
+  void dispose() {
+    final player = _controller;
+    player?.removeListener(_onVideoChanged);
+    unawaited(player?.dispose());
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    if (_loading) return;
+    final previous = _controller;
+    setState(() {
+      _loading = true;
+      _failed = false;
+      _controller = null;
+    });
+    try {
+      previous?.removeListener(_onVideoChanged);
+      await previous?.dispose();
+      await widget.onStart?.call();
+      final uri = await widget.files.playable(widget.media);
+      if (!mounted) return;
+      final options = VideoPlayerOptions(allowBackgroundPlayback: true);
+      final player = uri.scheme == 'file'
+          ? VideoPlayerController.file(
+              File.fromUri(uri),
+              videoPlayerOptions: options,
+            )
+          : VideoPlayerController.networkUrl(uri, videoPlayerOptions: options);
+      _controller = player;
+      await player.initialize().timeout(const Duration(seconds: 25));
+      final start = widget.start;
+      if (start > Duration.zero && start < player.value.duration) {
+        await player.seekTo(start);
+      }
+      if (!mounted) return;
+      player.addListener(_onVideoChanged);
+      await player.play();
+    } on Object {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _onVideoChanged() {
+    final value = _controller?.value;
+    if (!mounted || value == null) return;
+    if (value.hasError && !_failed) {
+      setState(() => _failed = true);
+      return;
+    }
+    final position = value.isCompleted ? value.duration : value.position;
+    final moved = (position - _reported).abs() >= const Duration(seconds: 5);
+    if (moved || value.isCompleted) {
+      _reported = position;
+      widget.onProgress?.call(position, value.duration);
+    }
+  }
+
+  Future<void> _fullscreen(VideoPlayerController player) =>
+      Navigator.of(context, rootNavigator: true).push<void>(
+        PageRouteBuilder(
+          opaque: true,
+          pageBuilder: (_, _, _) => FullscreenVideo(controller: player),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final controller = _controller;
+    Widget frame(Widget child) => AspectRatio(
+      aspectRatio: 16 / 9,
+      child: ColoredBox(color: Colors.black, child: child),
+    );
+    if (_failed) {
+      return frame(
+        Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white70, size: 36),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                l10n.learningPlaybackFailed,
+                style: const TextStyle(color: Colors.white),
+              ),
+              TextButton(onPressed: _start, child: Text(l10n.learningRetry)),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_loading || controller != null && !controller.value.isInitialized) {
+      return frame(const Center(child: MadarLoader(color: Colors.white)));
+    }
+    if (controller != null) {
+      return VideoSurface(
+        controller: controller,
+        onFullscreen: () => _fullscreen(controller),
+      );
+    }
+    return frame(
+      Center(
+        child: _RoundButton(
+          key: const Key('episode-video-play'),
+          icon: Icons.play_arrow_rounded,
+          tooltip: arabic ? 'تشغيل الفيديو' : 'Play the video',
+          large: true,
+          onPressed: _start,
+        ),
+      ),
+    );
+  }
 }

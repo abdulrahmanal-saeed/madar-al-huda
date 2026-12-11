@@ -15,6 +15,7 @@ import '../core/theme/app_tokens.dart';
 import '../core/theme/brand_season.dart';
 import '../core/theme/remote_theme.dart';
 import '../core/widgets/madar_media.dart';
+import '../features/academy/presentation/academy_warm_up.dart';
 import '../features/hadith/presentation/hadith_auto_download.dart';
 import '../features/library/application/library_texts_sync.dart';
 import '../features/prayer/application/prayer_widget_sync.dart';
@@ -95,7 +96,9 @@ class MadarApp extends ConsumerWidget {
                   child: HadithAutoDownload(
                     child: TafsirAutoDownload(
                       child: LibraryTextsSync(
-                        child: RecitationMemory(child: content),
+                        child: AcademyWarmUp(
+                          child: RecitationMemory(child: content),
+                        ),
                       ),
                     ),
                   ),

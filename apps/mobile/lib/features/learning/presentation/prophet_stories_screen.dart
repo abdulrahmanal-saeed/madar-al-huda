@@ -152,6 +152,15 @@ class ProphetStoriesScreen extends ConsumerWidget {
                       ),
                       const CollectionDownloadStatus(),
                       const SizedBox(height: AppSpacing.md),
+                      SeriesResumeHero(
+                        seasons: series,
+                        onlyOnceStarted: true,
+                        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                        onPlay: (story, episode, start) =>
+                            playEpisode(context, ref, story, episode, start),
+                        onOpen: (story, episode) =>
+                            openEpisode(context, story, episode),
+                      ),
                       for (final story in series) _StoryCard(story: story),
                       const SizedBox(height: AppSpacing.xl),
                     ],

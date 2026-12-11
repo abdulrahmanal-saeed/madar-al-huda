@@ -112,7 +112,7 @@ class AudioFullPlayer extends ConsumerWidget {
                         stream: player.playerStateStream,
                         initialData: player.playerState,
                         builder: (context, snapshot) =>
-                            _SoundBars(playing: snapshot.data?.playing == true),
+                            SoundBars(playing: snapshot.data?.playing == true),
                       ),
                     ],
                   ),
@@ -279,16 +279,21 @@ class AudioFullPlayer extends ConsumerWidget {
 }
 
 /// Four bars that rise and fall while something plays, and rest otherwise.
-class _SoundBars extends StatefulWidget {
-  const _SoundBars({required this.playing});
+class SoundBars extends StatefulWidget {
+  const SoundBars({
+    required this.playing,
+    this.color = const Color(0xFFF2994A),
+    super.key,
+  });
 
   final bool playing;
+  final Color color;
 
   @override
-  State<_SoundBars> createState() => _SoundBarsState();
+  State<SoundBars> createState() => _SoundBarsState();
 }
 
-class _SoundBarsState extends State<_SoundBars>
+class _SoundBarsState extends State<SoundBars>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
     vsync: this,
@@ -302,7 +307,7 @@ class _SoundBarsState extends State<_SoundBars>
   }
 
   @override
-  void didUpdateWidget(_SoundBars oldWidget) {
+  void didUpdateWidget(SoundBars oldWidget) {
     super.didUpdateWidget(oldWidget);
     _sync();
   }
@@ -342,7 +347,7 @@ class _SoundBarsState extends State<_SoundBars>
               height: 6 + 16 * _level(index, rest),
               margin: const EdgeInsetsDirectional.only(start: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFFF2994A),
+                color: widget.color,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

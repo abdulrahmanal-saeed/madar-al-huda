@@ -1,8 +1,8 @@
-import 'package:audio_service/audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/audio_playback.dart';
+import '../../../core/audio/audio_progress.dart';
 import '../../../core/content/collection_downloads.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -15,21 +15,29 @@ import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
 import 'episode_reader_screen.dart';
-import 'episode_video_screen.dart';
-import 'prophet_stories_screen.dart';
+import 'episode_screen.dart';
+import 'learning_playback.dart';
 
-/// How an episode is followed: read its text, listen, or watch.
-enum EpisodeView { read, listen, watch }
-
-/// Ordered media player shared by stories and future lesson collections.
+/// A series on its board: «تابع الاستماع» on top, the seasons as pills, and
+/// one row per episode with its play button and menu. Stories, the Seerah
+/// and every dashboard series with seasons open here.
 class EpisodeSeriesScreen extends ConsumerStatefulWidget {
   const EpisodeSeriesScreen({
     required this.series,
+    this.seasons = const [],
+    this.title,
     this.highlightedEpisode,
     super.key,
   });
 
+  /// The season shown first.
   final LearningSeries series;
+
+  /// Every season of the series, [series] among them; empty for one.
+  final List<LearningSeries> seasons;
+
+  /// The series' own name, shown above its seasons.
+  final String? title;
   final int? highlightedEpisode;
 
   @override
@@ -38,114 +46,29 @@ class EpisodeSeriesScreen extends ConsumerStatefulWidget {
 }
 
 class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
-  late LessonFormat _format = LessonFormat.values.firstWhere(
-    (format) => widget.series.episodes.any(
-      (episode) =>
-          episode.number == widget.highlightedEpisode &&
-          episode.media.containsKey(format),
-    ),
-    orElse: () => LessonFormat.values.firstWhere(
-      (format) => widget.series.queue(format, 1).isNotEmpty,
-      orElse: () => LessonFormat.audio,
-    ),
-  );
+  late int _season = _startingSeason();
   final _saving = <String>{};
-  bool _openingVideo = false;
 
-  /// Reading is chosen explicitly; listening and watching follow [_format].
-  bool _reading = false;
+  List<LearningSeries> get _all =>
+      widget.seasons.isEmpty ? [widget.series] : widget.seasons;
 
-  EpisodeView get _view => _reading
-      ? EpisodeView.read
-      : _format == LessonFormat.video
-      ? EpisodeView.watch
-      : EpisodeView.listen;
+  LearningSeries get _current => _all[_season];
 
-  void _choose(EpisodeView view) => setState(() {
-    _reading = view == EpisodeView.read;
-    if (view == EpisodeView.listen) _format = LessonFormat.audio;
-    if (view == EpisodeView.watch) _format = LessonFormat.video;
-  });
-
-  Future<void> _read(List<LessonEpisode> readable, int number) =>
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => EpisodeReaderScreen(
-            series: widget.series,
-            episodes: readable,
-            initial: number,
-            onListen: (episode) {
-              Navigator.of(context).pop();
-              setState(() {
-                _reading = false;
-                _format = LessonFormat.audio;
-              });
-              _play(episode.number);
-            },
-          ),
-        ),
-      );
-
-  Future<void> _play(int number) async {
-    final format = _format;
-    final series = widget.series;
-    final files = ref.read(learningFilesProvider);
-    final queue = series.queue(format, number).where((episode) {
-      final media = episode.media[format]!;
-      return files.source(media) != null ||
-          ref.read(lessonSavedProvider(media)).asData?.value == true;
-    }).toList();
-    if (queue.isEmpty || _openingVideo) return;
-    final player = ref.read(audioPlaybackProvider.notifier);
-    final l10n = context.l10n;
-    final title = series.title(Localizations.localeOf(context).languageCode);
-
-    try {
-      if (format == LessonFormat.video) {
-        setState(() => _openingVideo = true);
-        await player.stop();
-        if (!mounted) return;
-        await Navigator.of(context, rootNavigator: true).push<void>(
-          MaterialPageRoute(
-            builder: (_) =>
-                EpisodeVideoScreen(title: title, queue: queue, files: files),
-          ),
-        );
-      } else {
-        final tracks = [
-          for (final episode in queue)
-            MediaItem(
-              id: series.trackId(episode),
-              title: l10n.learningEpisodeNumber(
-                decimalFormat(Localizations.localeOf(context).languageCode)
-                    .format(episode.number),
-              ),
-              artist: title,
-            ),
-        ];
-        await player.startQueue(
-          tracks.first,
-          () async => Future.wait([
-            for (final (index, episode) in queue.indexed)
-              files
-                  .playable(episode.media[format]!)
-                  .then(
-                    (uri) => (
-                      track: tracks[index],
-                      source: (url: uri, start: Duration.zero),
-                    ),
-                  ),
-          ]),
-        );
-      }
-    } catch (_) {
-      _showError(l10n.learningPlaybackFailed);
-    } finally {
-      if (mounted && format == LessonFormat.video) {
-        setState(() => _openingVideo = false);
-      }
-    }
+  int _startingSeason() {
+    final index = _all.indexWhere((item) => item.id == widget.series.id);
+    return index < 0 ? 0 : index;
   }
+
+  Future<void> _downloadSeason() => downloadSeason(context, ref, _current);
+
+  Future<void> _open(LearningSeries series, LessonEpisode episode) =>
+      openEpisode(context, series, episode);
+
+  Future<void> _play(
+    LearningSeries series,
+    LessonEpisode episode, [
+    Duration start = Duration.zero,
+  ]) => playEpisode(context, ref, series, episode, start);
 
   Future<void> _save(LessonMedia media, {required bool saved}) async {
     final l10n = context.l10n;
@@ -154,8 +77,8 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
     try {
       if (saved) {
         final track = ref.read(audioPlaybackProvider).track;
-        if (_format == LessonFormat.audio &&
-            track?.id.startsWith('learning:${widget.series.id}:') == true) {
+        final prefix = 'learning:${_current.id}:';
+        if (track?.id.startsWith(prefix) == true) {
           await ref.read(audioPlaybackProvider.notifier).stop();
         }
         await files.remove(media);
@@ -163,7 +86,7 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
         await files.download(media);
       }
       if (mounted) ref.invalidate(lessonSavedProvider(media));
-    } catch (_) {
+    } on Object {
       _showError(l10n.learningDownloadFailed);
     } finally {
       if (mounted) setState(() => _saving.remove(media.fileName));
@@ -172,45 +95,63 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
 
   void _showError(String message) {
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
+  }
+
+  Future<void> _read(LearningSeries series, LessonEpisode episode) {
+    final textIndex =
+        ref.read(episodeTextIndexProvider).asData?.value ?? const {};
+    final readable = [
+      for (final item in series.episodes)
+        if (hasEpisodeText(textIndex, series, item)) item,
+    ];
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EpisodeReaderScreen(
+          series: series,
+          episodes: readable,
+          initial: episode.number,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final series = widget.series;
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final language = Localizations.localeOf(context).languageCode;
+    final arabic = language == 'ar';
     final numbers = decimalFormat(language);
-    final title = series.title(language);
+    final current = _current;
     final files = ref.watch(learningFilesProvider);
-    final playback = ref.watch(audioPlaybackProvider);
-    final episodes = series.queue(_format, 1);
-    final formats = [
-      for (final format in LessonFormat.values)
-        if (series.queue(format, 1).isNotEmpty) format,
-    ];
-    final textIndex =
-        ref.watch(episodeTextIndexProvider).asData?.value ?? const {};
-    final readable = [
-      for (final episode in series.episodes)
-        if (hasEpisodeText(textIndex, series, episode)) episode,
-    ];
-    final views = [
-      if (readable.isNotEmpty) EpisodeView.read,
-      for (final format in formats)
-        format == LessonFormat.audio ? EpisodeView.listen : EpisodeView.watch,
-    ];
-    final reading = _reading && readable.isNotEmpty;
-    final firstAvailable = episodes.where((episode) {
-      final media = episode.media[_format]!;
-      return files.source(media) != null ||
-          ref.watch(lessonSavedProvider(media)).asData?.value == true;
-    }).firstOrNull;
+    final busy = ref.watch(collectionDownloadsProvider)?.running == true;
+    var downloadable = false;
+    for (final episode in current.episodes) {
+      for (final media in episode.media.values) {
+        if (files.source(media) != null) downloadable = phoneOnlyFeatures;
+      }
+    }
+    final count = l10n.learningEpisodeCount(
+      numbers.format(current.episodes.length),
+      current.episodes.length,
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(widget.title ?? current.title(language)),
+        actions: [
+          if (downloadable)
+            IconButton(
+              key: const Key('season-download-all'),
+              tooltip: arabic ? 'تنزيل الموسم' : 'Download the season',
+              onPressed: busy ? null : _downloadSeason,
+              icon: const Icon(Icons.download_outlined),
+            ),
+        ],
+      ),
       body: ListView(
         children: [
           ResponsiveContent(
@@ -218,134 +159,36 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    ProphetBadge(title: title, size: 72),
-                    const SizedBox(width: AppSpacing.lg),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            series.episodes.isEmpty
-                                ? l10n.learningSoon
-                                : l10n.learningEpisodeCount(
-                                    numbers.format(series.episodes.length),
-                                    series.episodes.length,
-                                  ),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                if (series.description case final description?) ...[
+                SeriesResumeHero(seasons: _all, onPlay: _play, onOpen: _open),
+                const CollectionDownloadStatus(),
+                if (_all.length > 1) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  _seasonPills(language),
+                ],
+                if (current.description case final description?) ...[
                   const SizedBox(height: AppSpacing.md),
                   Text(
                     localizedIn(description, language),
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.6,
+                    ),
                   ),
                 ],
-                const SizedBox(height: AppSpacing.lg),
-                if (series.episodes.isEmpty)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.schedule,
-                            size: 40,
-                            color: theme.colorScheme.primary,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            l10n.learningNoEpisodes,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
+                const SizedBox(height: AppSpacing.md),
+                if (current.episodes.isEmpty)
+                  _empty()
                 else ...[
-                  if (series.id.contains('-season-') && phoneOnlyFeatures) ...[
-                    SeasonDownloadButton(series: series),
-                    const CollectionDownloadStatus(),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                  if (views.length > 1)
-                    SegmentedButton<EpisodeView>(
-                      key: const Key('episode-format'),
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final view in views)
-                          ButtonSegment(
-                            value: view,
-                            icon: Icon(switch (view) {
-                              EpisodeView.read => Icons.menu_book_outlined,
-                              EpisodeView.listen => Icons.headphones_outlined,
-                              EpisodeView.watch => Icons.videocam_outlined,
-                            }),
-                            label: Text(switch (view) {
-                              EpisodeView.read => l10n.learningFormatRead,
-                              EpisodeView.listen => l10n.learningFormatAudio,
-                              EpisodeView.watch => l10n.learningFormatVideo,
-                            }),
-                          ),
-                      ],
-                      selected: {reading ? EpisodeView.read : _view},
-                      onSelectionChanged: (value) => _choose(value.single),
+                  Text(
+                    count,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (reading) ...[
-                    FilledButton.icon(
-                      key: const Key('episode-read-series'),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                      onPressed: () => _read(readable, readable.first.number),
-                      icon: const Icon(Icons.menu_book_outlined),
-                      label: Text(l10n.learningReadSeries),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    for (final episode in readable)
-                      _readTile(episode, readable),
-                  ] else if (firstAvailable == null)
-                    Text(l10n.learningMediaUnavailable)
-                  else
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                      onPressed: _openingVideo || playback.pending != null
-                          ? null
-                          : () => _play(firstAvailable.number),
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: Text(l10n.learningPlaySeries),
-                    ),
-                  const SizedBox(height: AppSpacing.md),
-                  if (!reading)
-                    for (final episode in [
-                      ...episodes.where(
-                        (item) => item.number == widget.highlightedEpisode,
-                      ),
-                      ...episodes.where(
-                        (item) => item.number != widget.highlightedEpisode,
-                      ),
-                    ])
-                      _episodeTile(episode, playback, files),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _episodeList(current),
                 ],
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.xl),
               ],
             ),
           ),
@@ -354,248 +197,479 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
     );
   }
 
-  /// One episode row on the board: a soft card, tinted when it is the one
-  /// being played or the one the person came to.
-  Widget _row({required bool highlighted, required Widget child}) {
-    final tint = MadarCategory.library.colors(Theme.of(context).brightness);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: MadarCard(
-        padding: EdgeInsets.zero,
-        color: highlighted ? tint.background : null,
-        child: child,
+  Widget _empty() {
+    final theme = Theme.of(context);
+    return MadarCard(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        children: [
+          Icon(Icons.schedule, size: 40, color: theme.colorScheme.primary),
+          const SizedBox(height: AppSpacing.sm),
+          Text(context.l10n.learningNoEpisodes, textAlign: TextAlign.center),
+        ],
       ),
     );
   }
 
-  /// The episode's number in the library's tinted tile.
-  Widget _number(Widget child) {
-    final tint = MadarCategory.library.colors(Theme.of(context).brightness);
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: tint.background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: IconTheme.merge(
-        data: IconThemeData(color: tint.foreground),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(
-            color: tint.foreground,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
+  Widget _seasonPills(String language) {
+    final pills = [
+      for (final (index, season) in _all.indexed)
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+          child: ChoiceChip(
+            key: ValueKey('season-$index'),
+            label: Text(season.title(language)),
+            selected: index == _season,
+            showCheckmark: false,
+            onSelected: (_) => setState(() => _season = index),
           ),
-          child: child,
         ),
-      ),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: pills),
     );
   }
 
-  Widget _readTile(LessonEpisode episode, List<LessonEpisode> readable) {
-    final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
-    final language = Localizations.localeOf(context).languageCode;
-    final numbers = decimalFormat(language);
-    final highlighted = episode.number == widget.highlightedEpisode;
-    return _row(
-      highlighted: highlighted,
-      child: ListTile(
-        key: ValueKey('read-${episode.number}'),
-        leading: _number(Text(numbers.format(episode.number))),
-        title: Text(
-          episode.title == null
-              ? l10n.learningEpisodeNumber(numbers.format(episode.number))
-              : localizedIn(episode.title!, language),
-        ),
-        subtitle: Row(
-          children: [
-            Icon(
-              Icons.menu_book_outlined,
-              size: 14,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(l10n.learningFormatRead),
-          ],
-        ),
-        trailing: const Icon(Icons.chevron_left),
-        onTap: () => _read(readable, episode.number),
-      ),
-    );
+  Widget _episodeList(LearningSeries series) {
+    final rows = <Widget>[];
+    for (final episode in series.episodes) {
+      if (rows.isNotEmpty) rows.add(const Divider(height: 1, indent: 68));
+      rows.add(_episodeRow(series, episode));
+    }
+    return MadarCard(padding: EdgeInsets.zero, child: Column(children: rows));
   }
 
-  Widget _episodeTile(
-    LessonEpisode episode,
-    Playback playback,
-    LearningFiles files,
-  ) {
+  Widget _episodeRow(LearningSeries series, LessonEpisode episode) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final language = Localizations.localeOf(context).languageCode;
-    final numbers = decimalFormat(language);
-    final media = episode.media[_format]!;
-    final saved = ref.watch(lessonSavedProvider(media)).asData?.value == true;
-    final saving = _saving.contains(media.fileName);
-    final available = files.source(media) != null;
-    final highlighted = episode.number == widget.highlightedEpisode;
-    final playing =
-        _format == LessonFormat.audio &&
-        playback.track?.id == widget.series.trackId(episode);
-    return _row(
-      highlighted: playing || highlighted,
-      child: ListTile(
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final files = ref.watch(learningFilesProvider);
+    final playback = ref.watch(audioPlaybackProvider);
+    final id = series.trackId(episode);
+    final progress = ref.watch(audioProgressProvider)[id];
+    final textIndex =
+        ref.watch(episodeTextIndexProvider).asData?.value ?? const {};
+    final readable = hasEpisodeText(textIndex, series, episode);
+    final playing = playback.track?.id == id;
+    final highlighted = playing || episode.number == widget.highlightedEpisode;
+    final tint = MadarCategory.library.colors(theme.brightness);
+    final media = [
+      for (final format in LessonFormat.values)
+        if (episode.media[format] case final item?) item,
+    ];
+    final saved = {
+      for (final item in media)
+        item: ref.watch(lessonSavedProvider(item)).asData?.value == true,
+    };
+    final ready = media.any(
+      (item) => files.source(item) != null || saved[item] == true,
+    );
+    final saving = media.any((item) => _saving.contains(item.fileName));
+    final details = [
+      if (progress != null) minutesText(context, progress.duration),
+      episodeFormats(context, episode),
+    ].join(' · ');
+    final heard = progress?.finished == true;
+    final offline = saved.values.any((value) => value);
+    final menu = [
+      for (final item in media)
+        if (saved[item] == true)
+          _menuItem(
+            () => _save(item, saved: true),
+            Icons.delete_outline,
+            '${l10n.learningRemoveDownload} · ${_formatName(item.format)}',
+          )
+        else if (phoneOnlyFeatures && files.source(item) != null)
+          _menuItem(
+            () => _save(item, saved: false),
+            Icons.download_outlined,
+            '${l10n.learningDownload} · ${_formatName(item.format)}',
+          ),
+      if (episode.media.containsKey(LessonFormat.video))
+        _menuItem(
+          () => openEpisode(context, series, episode, view: EpisodeView.watch),
+          Icons.videocam_outlined,
+          arabic ? 'شاهد الحلقة' : 'Watch',
+        ),
+      if (readable)
+        _menuItem(
+          () => _read(series, episode),
+          Icons.menu_book_outlined,
+          arabic ? 'اقرأ الحلقة' : 'Read',
+        ),
+      _menuItem(
+        () => shareEpisode(context, series, episode),
+        Icons.share_outlined,
+        arabic ? 'مشاركة' : 'Share',
+      ),
+    ];
+    return Material(
+      color: highlighted ? tint.background : Colors.transparent,
+      child: InkWell(
         key: ValueKey(episode.number),
-        contentPadding: const EdgeInsetsDirectional.only(
-          start: AppSpacing.md,
-          end: AppSpacing.xs,
-        ),
-        leading: _number(
-          playing
-              ? const Icon(Icons.graphic_eq, size: 20)
-              : Text(numbers.format(episode.number)),
-        ),
-        title: Text(
-          episode.title == null
-              ? l10n.learningEpisodeNumber(numbers.format(episode.number))
-              : localizedIn(episode.title!, language),
-        ),
-        subtitle: Row(
-          children: [
-            Icon(
-              _format == LessonFormat.video
-                  ? Icons.videocam_outlined
-                  : Icons.headphones_outlined,
-              size: 14,
-              color: scheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Flexible(
-              child: Text(
-                playing
-                    ? l10n.learningNowPlaying
-                    : (_format == LessonFormat.audio
-                          ? l10n.learningFormatAudio
-                          : l10n.learningFormatVideo),
-              ),
-            ),
-            if (saved) ...[
-              const SizedBox(width: AppSpacing.sm),
-              Icon(
-                Icons.offline_pin,
-                size: 16,
-                color: scheme.primary,
-                semanticLabel: l10n.learningDownloaded,
-              ),
-            ],
-          ],
-        ),
-        onTap:
-            (!available && !saved) || _openingVideo || playback.pending != null
-            ? null
-            : () => _play(episode.number),
-        trailing: saving
-            ? const Padding(
-                padding: EdgeInsets.all(AppSpacing.md),
-                child: SizedBox.square(dimension: 20, child: MadarLoader()),
-              )
-            : saved
-            ? PopupMenuButton<void>(
-                tooltip: l10n.learningEpisodeOptions,
-                icon: const Icon(Icons.more_vert),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    onTap: () => _save(media, saved: true),
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.delete_outline),
-                      title: Text(l10n.learningRemoveDownload),
-                    ),
+        onTap: () => _open(series, episode),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            0,
+            AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              IconButton(
+                key: ValueKey('play-${episode.number}'),
+                tooltip: arabic ? 'تشغيل' : 'Play',
+                onPressed: ready ? () => _play(series, episode) : null,
+                style: IconButton.styleFrom(
+                  backgroundColor: tint.background,
+                  foregroundColor: tint.foreground,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
-              )
-            : available && phoneOnlyFeatures
-            ? IconButton(
-                tooltip: l10n.learningDownload,
-                onPressed: () => _save(media, saved: false),
-                icon: const Icon(Icons.download_outlined),
-              )
-            : null,
+                ),
+                icon: Icon(
+                  playing ? Icons.graphic_eq : Icons.play_arrow_rounded,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      episodeTitle(context, episode),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            playing ? l10n.learningNowPlaying : details,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        if (heard) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Icon(
+                            Icons.check_circle,
+                            size: 14,
+                            color: scheme.primary,
+                            semanticLabel: arabic ? 'مسموع' : 'Heard',
+                          ),
+                        ],
+                        if (offline) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Icon(
+                            Icons.offline_pin,
+                            size: 14,
+                            color: scheme.primary,
+                            semanticLabel: l10n.learningDownloaded,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (saving)
+                const Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: SizedBox.square(dimension: 20, child: MadarLoader()),
+                )
+              else
+                PopupMenuButton<VoidCallback>(
+                  key: ValueKey('episode-menu-${episode.number}'),
+                  tooltip: l10n.learningEpisodeOptions,
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (action) => action(),
+                  itemBuilder: (_) => menu,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
+
+  String _formatName(LessonFormat format) => format == LessonFormat.audio
+      ? context.l10n.learningFormatAudio
+      : context.l10n.learningFormatVideo;
+
+  PopupMenuItem<VoidCallback> _menuItem(
+    VoidCallback action,
+    IconData icon,
+    String label,
+  ) => PopupMenuItem(
+    value: action,
+    child: ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(label),
+    ),
+  );
 }
 
-class SeasonDownloadButton extends ConsumerWidget {
-  const SeasonDownloadButton({required this.series, super.key});
+/// Opens [episode] on its own page, on [view] when it has one.
+Future<void> openEpisode(
+  BuildContext context,
+  LearningSeries series,
+  LessonEpisode episode, {
+  EpisodeView? view,
+}) => Navigator.of(context).push<void>(
+  MaterialPageRoute(
+    builder: (_) =>
+        EpisodeScreen(series: series, number: episode.number, view: view),
+  ),
+);
+
+/// Plays [episode] from [start], or opens it to watch when it has no audio.
+Future<void> playEpisode(
+  BuildContext context,
+  WidgetRef ref,
+  LearningSeries series,
+  LessonEpisode episode, [
+  Duration start = Duration.zero,
+]) async {
+  final l10n = context.l10n;
+  final messenger = ScaffoldMessenger.of(context);
+  void show(String message) =>
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+  if (!episode.media.containsKey(LessonFormat.audio)) {
+    await openEpisode(context, series, episode, view: EpisodeView.watch);
+    return;
+  }
+  try {
+    final started = await playLearningAudio(
+      ref,
+      context,
+      series,
+      episode.number,
+      start: start,
+    );
+    if (!started) show(l10n.learningMediaUnavailable);
+  } on Object {
+    show(l10n.learningPlaybackFailed);
+  }
+}
+
+/// The episode «تابع الاستماع» points at, with its saved progress.
+class _Resume {
+  const _Resume(this.series, this.episode, this.progress);
 
   final LearningSeries series;
+  final LessonEpisode episode;
+  final EpisodeProgress? progress;
+}
 
-  Future<void> _download(BuildContext context, WidgetRef ref) async {
-    final l10n = context.l10n;
-    final language = Localizations.localeOf(context).languageCode;
-    final label = language == 'ar'
-        ? 'تنزيل الموسم بالكامل'
-        : 'Download entire season';
-    final files = ref.read(learningFilesProvider);
-    final manager = ref.read(collectionDownloadsProvider.notifier);
-    final available = [
-      for (final episode in series.episodes)
-        for (final media in episode.media.values)
-          if (files.source(media) != null) media,
+/// «تابع الاستماع»: the last episode heard in these seasons, with what is
+/// left of it; or the first one, before anything was heard.
+class SeriesResumeHero extends ConsumerWidget {
+  const SeriesResumeHero({
+    required this.seasons,
+    required this.onPlay,
+    required this.onOpen,
+    this.onlyOnceStarted = false,
+    this.margin = EdgeInsets.zero,
+    super.key,
+  });
+
+  final List<LearningSeries> seasons;
+  final void Function(LearningSeries, LessonEpisode, Duration) onPlay;
+  final void Function(LearningSeries, LessonEpisode) onOpen;
+
+  /// Hides the card until an episode was heard.
+  final bool onlyOnceStarted;
+
+  /// Space around the card, left out with it when it hides.
+  final EdgeInsetsGeometry margin;
+
+  _Resume? _pick(Map<String, EpisodeProgress> saved) {
+    final episodes = [
+      for (final series in seasons)
+        for (final episode in series.episodes) (series, episode),
     ];
-    final hasAudio = available.any((m) => m.format == LessonFormat.audio);
-    final hasVideo = available.any((m) => m.format == LessonFormat.video);
-    final scope = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text(label)),
-            if (hasAudio)
-              ListTile(
-                leading: const Icon(Icons.headphones_outlined),
-                title: Text(l10n.learningFormatAudio),
-                onTap: () => Navigator.pop(sheet, 'audio'),
-              ),
-            if (hasVideo)
-              ListTile(
-                leading: const Icon(Icons.videocam_outlined),
-                title: Text(l10n.learningFormatVideo),
-                onTap: () => Navigator.pop(sheet, 'video'),
-              ),
-            if (hasAudio && hasVideo)
-              ListTile(
-                leading: const Icon(Icons.perm_media_outlined),
-                title: Text(l10n.learningAudioAndVideo),
-                onTap: () => Navigator.pop(sheet, 'both'),
-              ),
-          ],
-        ),
-      ),
+    if (episodes.isEmpty) return null;
+    String? latest;
+    var at = -1;
+    for (final (series, episode) in episodes) {
+      final id = series.trackId(episode);
+      final entry = saved[id];
+      if (entry != null && entry.at > at) {
+        latest = id;
+        at = entry.at;
+      }
+    }
+    if (latest == null) {
+      final (series, episode) = episodes.first;
+      return _Resume(series, episode, null);
+    }
+    final index = episodes.indexWhere(
+      (item) => item.$1.trackId(item.$2) == latest,
     );
-    if (scope == null || !context.mounted) return;
-    await manager.start(series.title(language), [
-      for (final media in available)
-        if (scope == 'both' || scope == media.format.name)
-          () => files.download(media),
-    ]);
-    if (context.mounted) ref.invalidate(lessonSavedProvider);
+    final progress = saved[latest]!;
+    // A finished episode hands over to the one after it.
+    if (progress.finished && index + 1 < episodes.length) {
+      final (series, episode) = episodes[index + 1];
+      return _Resume(series, episode, saved[series.trackId(episode)]);
+    }
+    final (series, episode) = episodes[index];
+    return _Resume(series, episode, progress);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final busy = ref.watch(collectionDownloadsProvider)?.running == true;
-    final ar = Localizations.localeOf(context).languageCode == 'ar';
-    return FilledButton.tonalIcon(
-      key: const Key('season-download-all'),
-      onPressed: busy ? null : () => _download(context, ref),
-      icon: const Icon(Icons.download_for_offline_outlined),
-      label: Text(ar ? 'تنزيل الموسم بالكامل' : 'Download entire season'),
+    final theme = Theme.of(context);
+    final language = Localizations.localeOf(context).languageCode;
+    final arabic = language == 'ar';
+    final numbers = decimalFormat(language);
+    final pick = _pick(ref.watch(audioProgressProvider));
+    if (pick == null) return const SizedBox.shrink();
+    final progress = pick.progress;
+    final position = progress?.position ?? Duration.zero;
+    final started = position > Duration.zero;
+    if (onlyOnceStarted && !started) return const SizedBox.shrink();
+    final number = context.l10n.learningEpisodeNumber(
+      numbers.format(pick.episode.number),
     );
+    final line = [
+      number,
+      if (progress != null && started)
+        minutesText(context, progress.remaining, left: true),
+    ].join(' · ');
+    final ink = madarHeroColors(context).ink;
+    final label = started
+        ? (arabic ? 'تابع الاستماع' : 'Continue listening')
+        : (arabic ? 'ابدأ الاستماع' : 'Start listening');
+    final action = started
+        ? (arabic ? 'أكمل' : 'Resume')
+        : (arabic ? 'ابدأ' : 'Start');
+    final card = MadarHero(
+      key: const Key('series-resume'),
+      onTap: () => onOpen(pick.series, pick.episode),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: ink.withValues(alpha: .8),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            episodeTitle(context, pick.episode),
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (seasons.length > 1)
+            Text(
+              pick.series.title(language),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: ink.withValues(alpha: .75),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.md),
+          MadarBar(
+            value: progress?.fraction ?? 0,
+            color: ink,
+            background: ink.withValues(alpha: .2),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  line,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: ink.withValues(alpha: .85),
+                  ),
+                ),
+              ),
+              FilledButton.icon(
+                key: const Key('series-resume-play'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: ink,
+                  foregroundColor: theme.colorScheme.primary,
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () => onPlay(pick.series, pick.episode, position),
+                icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                label: Text(action),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return Padding(padding: margin, child: card);
   }
+}
+
+/// The season's download sheet: audio, video, or both.
+Future<void> downloadSeason(
+  BuildContext context,
+  WidgetRef ref,
+  LearningSeries series,
+) async {
+  final l10n = context.l10n;
+  final language = Localizations.localeOf(context).languageCode;
+  final label = language == 'ar'
+      ? 'تنزيل الموسم بالكامل'
+      : 'Download entire season';
+  final files = ref.read(learningFilesProvider);
+  final manager = ref.read(collectionDownloadsProvider.notifier);
+  final available = [
+    for (final episode in series.episodes)
+      for (final media in episode.media.values)
+        if (files.source(media) != null) media,
+  ];
+  final hasAudio = available.any((m) => m.format == LessonFormat.audio);
+  final hasVideo = available.any((m) => m.format == LessonFormat.video);
+  final scope = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text(label)),
+          if (hasAudio)
+            ListTile(
+              leading: const Icon(Icons.headphones_outlined),
+              title: Text(l10n.learningFormatAudio),
+              onTap: () => Navigator.pop(sheet, 'audio'),
+            ),
+          if (hasVideo)
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: Text(l10n.learningFormatVideo),
+              onTap: () => Navigator.pop(sheet, 'video'),
+            ),
+          if (hasAudio && hasVideo)
+            ListTile(
+              leading: const Icon(Icons.perm_media_outlined),
+              title: Text(l10n.learningAudioAndVideo),
+              onTap: () => Navigator.pop(sheet, 'both'),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (scope == null || !context.mounted) return;
+  await manager.start(series.title(language), [
+    for (final media in available)
+      if (scope == 'both' || scope == media.format.name)
+        () => files.download(media),
+  ]);
+  if (context.mounted) ref.invalidate(lessonSavedProvider);
 }
