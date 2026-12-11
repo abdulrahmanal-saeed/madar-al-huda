@@ -88,7 +88,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
           <?php controls('fiqh_metadata_save'); ?>
           <input type="hidden" name="kind" value="<?= e($kind) ?>">
           <input type="hidden" name="edit_token" value="<?= e($record['editToken']) ?>">
-          <label>بيانات JSON<textarea name="record" rows="12" dir="ltr" required><?= e($pretty($record['record'])) ?></textarea></label>
+          <label>البيانات<textarea name="record" rows="12" dir="ltr" required data-structured><?= e($pretty($record['record'])) ?></textarea></label>
           <button class="primary">حفظ المسودة</button>
         </form>
       </details>
@@ -96,7 +96,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
     <details><summary>إضافة سجل</summary>
       <form method="post" action="<?= e($fiqhLink([])) ?>">
         <?php controls('fiqh_metadata_save'); ?><input type="hidden" name="kind" value="<?= e($kind) ?>">
-        <label>سجل JSON جديد<textarea name="record" dir="ltr" rows="12" required><?= e($pretty($kind === 'category'
+        <label>سجل JSON جديد<textarea name="record" dir="ltr" rows="12" required data-structured><?= e($pretty($kind === 'category'
           ? ['id'=>'', 'title'=>['ar'=>'','en'=>''], 'description'=>['ar'=>'','en'=>''], 'icon'=>'book', 'order'=>0, 'parentId'=>null, 'plannedIssueCount'=>0, 'visible'=>true, 'status'=>'draft']
           : ['id'=>'', 'title'=>['ar'=>'','en'=>''], 'author'=>['ar'=>'','en'=>''], 'editor'=>['ar'=>'','en'=>''], 'madhhab'=>null, 'sourceType'=>'book', 'publisher'=>'', 'edition'=>'', 'publicationYear'=>null, 'url'=>null, 'license'=>'', 'documentationStatus'=>'pending', 'status'=>'placeholder'])) ?></textarea></label>
         <button class="primary">إضافة مسودة</button>
@@ -189,8 +189,8 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
           <label><?= e($label . ' (' . $lang . ')') ?> (مطلوب للنشر)<textarea name="<?= e($key . '_' . $lang) ?>" dir="<?= e($dir) ?>" rows="3" <?= $key==='title' ? 'required' : '' ?>><?= e($fv($key . '_' . $lang, $issue[$key][$lang] ?? '')) ?></textarea></label>
         <?php endforeach; ?>
       <?php endforeach; ?>
-      <?php foreach (['relatedCategoryIds','relatedIssueIds','keywords'] as $key): ?>
-        <label><?= e($key) ?> (JSON)<textarea name="<?= e($key) ?>" dir="ltr" rows="2"><?= e($fv($key, $pretty($issue[$key] ?? []))) ?></textarea></label>
+      <?php foreach (['relatedCategoryIds'=>'تصنيفات ذات صلة','relatedIssueIds'=>'مسائل ذات صلة','keywords'=>'الكلمات المفتاحية'] as $key=>$heading): ?>
+        <label><?= e($heading) ?> <bdi dir="ltr"><?= e($key) ?></bdi><textarea name="<?= e($key) ?>" dir="ltr" rows="2" data-structured data-structured-empty="[]" data-structured-item='""'><?= e($fv($key, $pretty($issue[$key] ?? []))) ?></textarea></label>
       <?php endforeach; ?>
       <label>الترتيب<input type="number" min="0" name="displayOrder" value="<?= e($fv('displayOrder', $issue['displayOrder'] ?? 0)) ?>"></label>
       <label>المستوى<select name="difficulty"><?php foreach (['','beginner','intermediate','advanced'] as $level): ?>
@@ -204,7 +204,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
             <label><?= e($heading . ' (' . $lang . ')') ?><textarea name="<?= e($school.'_'.$key.'_'.$lang) ?>" dir="<?= e($dir) ?>" rows="4"><?= e($fv($school.'_'.$key.'_'.$lang, $position[$key][$lang] ?? '')) ?></textarea></label>
           <?php endforeach; ?>
         <?php endforeach; ?>
-        <label>الشروط والاستثناءات والأقوال الأخرى والمصادر والأدلة (JSON)<textarea name="<?= e($school.'_details') ?>" dir="ltr" rows="8"><?= e($fv($school.'_details', $pretty(array_diff_key($position, array_flip(['ruling','explanation','reasoning']))))) ?></textarea></label>
+        <label>الشروط والاستثناءات والأقوال الأخرى والمصادر والأدلة<textarea name="<?= e($school.'_details') ?>" dir="ltr" rows="8" data-structured data-structured-empty="{}"><?= e($fv($school.'_details', $pretty(array_diff_key($position, array_flip(['ruling','explanation','reasoning']))))) ?></textarea></label>
       </details>
     <?php endforeach; ?>
     <?php foreach (fiqhAdminSections() as $key=>$label): ?>
@@ -235,7 +235,7 @@ $previous = $selected !== null && $comparison !== false ? fiqhGetRevision($db, $
             <button type="button" data-evidence-add>إضافة الدليل إلى النموذج</button><p data-evidence-status role="status"></p>
           </div>
         <?php endif; ?>
-        <label>JSON<textarea name="<?= e($key) ?>" dir="ltr" rows="8"><?= e($fv($key, $pretty($issue[$key] ?? []))) ?></textarea></label>
+        <label><?= e($label) ?><textarea name="<?= e($key) ?>" dir="ltr" rows="8" data-structured data-structured-empty="[]"><?= e($fv($key, $pretty($issue[$key] ?? []))) ?></textarea></label>
       </details>
     <?php endforeach; ?>
     <details><summary>المصادر المتاحة / Sources</summary>

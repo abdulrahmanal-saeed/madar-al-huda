@@ -189,6 +189,9 @@ jobs:
           php hosting/tests/fiqh_stage_test.php
           php -l hosting/fiqh-production.php
           php hosting/tests/fiqh_production_test.php
+          php hosting/tests/admin_nav_test.php
+          php hosting/tests/admin_status_test.php
+          php hosting/tests/admin_structured_test.php
           node --check hosting/admin/admin.js
 
   quran-edge:

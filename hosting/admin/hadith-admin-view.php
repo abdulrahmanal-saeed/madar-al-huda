@@ -143,12 +143,14 @@ $counts = array_column($cov['perBook'], null, 'id');
     </fieldset>
   </form>
   <?php endif; ?>
+  <?php if ($selected): ?><details class="json-raw"><summary>تحرير السجل كاملًا (كل الحقول)</summary><?php endif; ?>
   <form method="post">
     <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="book">
     <input type="hidden" name="revision" value="<?= e($selected['revision'] ?? 0) ?>">
-    <label>السجل (JSON)<textarea name="record" rows="16" dir="ltr" spellcheck="false"><?= e(($error !== null && ($_POST["action"] ?? "") === "hadith_save") ? (string) ($_POST["record"] ?? "") : $pretty($record)) ?></textarea></label>
+    <label>السجل (JSON)<textarea name="record" rows="16" dir="ltr" spellcheck="false" data-structured><?= e(($error !== null && ($_POST["action"] ?? "") === "hadith_save") ? (string) ($_POST["record"] ?? "") : $pretty($record)) ?></textarea></label>
     <button class="primary">حفظ المسودة</button>
   </form>
+  <?php if ($selected): ?></details><?php endif; ?>
   <?php if ($selected): ?><div class="row"><span>الحالة: <?= e(hadithStatusLabel($selected['status'])) ?> · إصدار <bdi><?= e($selected['revision']) ?></bdi></span><span><?php $stepForms('book', $selected); ?></span></div><?php endif; ?>
 </section>
 <?php if ($selected): ?>
@@ -177,7 +179,7 @@ $chapterRecord = $chapterId === null ? ['bookId' => $selected['id']] + $template
   <?php endif; ?>
   <form method="post">
     <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="chapter"><input type="hidden" name="revision" value="<?= e($chapterId['revision'] ?? 0) ?>">
-    <label>باب (JSON)<textarea name="record" rows="9" dir="ltr" spellcheck="false"><?= e($pretty($chapterRecord)) ?></textarea></label>
+    <label>باب (JSON)<textarea name="record" rows="9" dir="ltr" spellcheck="false" data-structured><?= e($pretty($chapterRecord)) ?></textarea></label>
     <button class="primary">حفظ مسودة الباب</button>
   </form>
 </section>
@@ -262,7 +264,7 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
       <label>الإسناد <textarea name="isnad" rows="2" dir="rtl"><?= e($record['isnad'] ?? '') ?></textarea></label>
       <?php $formPair('takhrij', 'التخريج', $record['takhrij']); $formPair('explanation', 'الشرح', $record['explanation']); $formPair('editorNote', 'ملاحظة تحريرية (من مدار الهدى)', $record['editorNote']); ?>
       <?php foreach (HADITH_EDITOR_LIST_FIELDS as $key => $label): ?>
-        <label><?= e($label) ?> <textarea name="hadith_<?= e($key) ?>" rows="<?= empty($record[$key]) ? 2 : 7 ?>" dir="auto" spellcheck="false"><?= e(
+        <label><?= e($label) ?> <textarea name="hadith_<?= e($key) ?>" rows="<?= empty($record[$key]) ? 2 : 7 ?>" dir="auto" spellcheck="false" data-structured data-structured-empty="[]"><?= e(
           $error !== null && is_string($_POST['hadith_' . $key] ?? null) ? $_POST['hadith_' . $key] : $pretty($record[$key] ?? [])
         ) ?></textarea></label>
       <?php endforeach; ?>
@@ -270,12 +272,14 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
     </fieldset>
   </form>
   <?php endif; ?>
+  <?php if ($selected): ?><details class="json-raw"<?= ($error !== null && ($_POST['action'] ?? '') === 'hadith_save') ? ' open' : '' ?>><summary>تحرير السجل كاملًا (كل الحقول)</summary><?php endif; ?>
   <form method="post">
     <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="hadith">
     <input type="hidden" name="revision" value="<?= e($selected['revision'] ?? 0) ?>">
-    <label>السجل (JSON)<textarea name="record" rows="26" dir="ltr" spellcheck="false"><?= e(($error !== null && ($_POST['action'] ?? '') === 'hadith_save') ? (string) ($_POST['record'] ?? '') : $pretty($record)) ?></textarea></label>
+    <label>السجل (JSON)<textarea name="record" rows="26" dir="ltr" spellcheck="false" data-structured><?= e(($error !== null && ($_POST['action'] ?? '') === 'hadith_save') ? (string) ($_POST['record'] ?? '') : $pretty($record)) ?></textarea></label>
     <button class="primary">حفظ المسودة</button>
   </form>
+  <?php if ($selected): ?></details><?php endif; ?>
   <?php if ($selected): ?>
     <h3>معاينة</h3>
     <div class="row"><div lang="ar" dir="rtl"><strong><?= e(hadithText($record['title'], 'ar')) ?></strong><p><?= e(hadithText($record['text'], 'ar')) ?></p><p><?= e(hadithText($record['explanation'], 'ar')) ?></p></div>
@@ -292,13 +296,13 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
       <details><summary>تعديل العلاقة</summary><form method="post">
         <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="relationship">
         <input type="hidden" name="revision" value="<?= e($relation['revision']) ?>">
-        <label>بيانات العلاقة<textarea name="record" rows="6" dir="auto"><?= e($pretty($relatedBody)) ?></textarea></label>
+        <label>بيانات العلاقة<textarea name="record" rows="6" dir="auto" data-structured><?= e($pretty($relatedBody)) ?></textarea></label>
         <button>حفظ العلاقة</button>
       </form></details>
     <?php endforeach; ?>
     <details><summary>إضافة علاقة</summary><form method="post">
       <?php controls('hadith_save'); ?><input type="hidden" name="kind" value="relationship"><input type="hidden" name="revision" value="0">
-      <label>بيانات العلاقة<textarea name="record" rows="6" dir="auto"><?= e($pretty(['sourceHadithId' => $selected['id']] + $templates['relationship'])) ?></textarea></label>
+      <label>بيانات العلاقة<textarea name="record" rows="6" dir="auto" data-structured><?= e($pretty(['sourceHadithId' => $selected['id']] + $templates['relationship'])) ?></textarea></label>
       <button>حفظ العلاقة</button>
     </form></details>
     <?php if ($canReview): ?><p><a href="<?= e($hLink(['tab' => 'archive', 'id' => $selected['id']])) ?>">الأرشيف التحريري لهذا الحديث</a></p><?php endif; ?>
@@ -324,7 +328,7 @@ $allBooks = hadithList($db, 'book', [], 200)['rows'];
       <?= hadithStateChip($topic['status']) ?></span><span><?php $stepForms('topic', $topic); ?></span></div>
   <?php endforeach; ?>
   <form method="post"><?php controls('hadith_save'); ?><input type="hidden" name="kind" value="topic"><input type="hidden" name="revision" value="0">
-    <label>تصنيف جديد (JSON)<textarea name="record" rows="7" dir="ltr" spellcheck="false"><?= e($pretty($templates['topic'])) ?></textarea></label>
+    <label>تصنيف جديد (JSON)<textarea name="record" rows="7" dir="ltr" spellcheck="false" data-structured><?= e($pretty($templates['topic'])) ?></textarea></label>
     <button class="primary">حفظ مسودة التصنيف</button></form>
 </section>
 
@@ -345,7 +349,7 @@ $record = $selected === null ? $templates['source'] : hadithLatestBody($db, 'sou
 <section class="panel">
   <h2><?= $selected ? 'تعديل مصدر' : 'إضافة مصدر' ?></h2>
   <form method="post"><?php controls('hadith_source_save'); ?><input type="hidden" name="revision" value="<?= e($selected['revision'] ?? 0) ?>">
-    <label>المصدر (JSON)<textarea name="record" rows="16" dir="ltr" spellcheck="false"><?= e($pretty($record)) ?></textarea></label>
+    <label>المصدر (JSON)<textarea name="record" rows="16" dir="ltr" spellcheck="false" data-structured><?= e($pretty($record)) ?></textarea></label>
     <button class="primary">حفظ المصدر</button></form>
 </section>
 <?php else: ?><section class="panel"><p>تسجيل المصادر وتراخيصها للمالك والمراجع.</p></section><?php endif; ?>
@@ -451,7 +455,7 @@ $relLookup = hadithLookup($db);
   <h2>علاقة جديدة (مسودة) | New relationship (draft)</h2>
   <p>يُحسب المعرّف تلقائيًا من الحديث والهدف ونوع العلاقة فلا تتكرر العلاقة نفسها. يجب أن يكون الحديث والهدف موجودين. أنواع العلاقة <bdi>exact_narration / excerpt / related_narration</bdi> بين حديثين فقط. صيغ الأهداف: آية <bdi>2:255</bdi> أو <bdi>2:255-257</bdi>، تفسير <bdi>ibn-kathir:2:255</bdi>، حلقة <bdi>section-id/episode-id</bdi>.</p>
   <form method="post"><?php controls('hadith_save'); ?><input type="hidden" name="kind" value="relationship"><input type="hidden" name="revision" value="0">
-    <label>السجل (JSON)<textarea name="record" rows="14" dir="ltr" spellcheck="false"><?= e($pretty($templates['relationship'])) ?></textarea></label>
+    <label>السجل (JSON)<textarea name="record" rows="14" dir="ltr" spellcheck="false" data-structured><?= e($pretty($templates['relationship'])) ?></textarea></label>
     <button class="primary">حفظ مسودة العلاقة</button></form>
 </section>
 

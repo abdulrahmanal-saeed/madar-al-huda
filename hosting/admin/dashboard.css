@@ -442,3 +442,26 @@ a.home-card.hot:hover { background: var(--accent-dark); }
 @media (max-width: 31rem) {
   .top-user { display: none; }
 }
+
+/* Structured editors over JSON fields (admin.js). */
+.sj { display: grid; gap: .6rem; margin: .4rem 0; }
+.sj[hidden] { display: none; }
+.sj fieldset { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .75rem .75rem; margin: 0; display: grid; gap: .55rem; min-inline-size: 0; }
+.sj fieldset fieldset { background: var(--surface-2); }
+.sj legend { padding: 0 .35rem; font-weight: 600; }
+.sj-field { display: grid; gap: .25rem; margin: 0; }
+.sj-field input, .sj-field textarea { inline-size: 100%; }
+.sj-check { display: flex; align-items: center; gap: .5rem; }
+.sj-check input { inline-size: auto; }
+.sj-key { font-size: .85rem; color: var(--ink); }
+.sj-tech { font-size: .72rem; color: var(--muted); font-weight: 400; }
+.sj-count { font-size: .8rem; color: var(--muted); font-weight: 400; }
+.sj-items { display: grid; gap: .5rem; }
+.sj-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: start; }
+.sj-actions { display: flex; gap: .25rem; }
+.sj-actions button { padding: .2rem .55rem; }
+.danger-text { color: var(--red); }
+.sj-empty { margin: 0; color: var(--muted); font-size: .85rem; }
+.sj-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: .25rem 0 .75rem; }
+.sj-status { margin: 0; color: var(--warn-ink); font-size: .85rem; }
+.json-raw > summary { cursor: pointer; color: var(--muted); }

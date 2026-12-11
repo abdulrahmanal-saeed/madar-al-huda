@@ -46,10 +46,13 @@ $publishedArticles=array_column($publishedPayload['library']['articles']??[],nul
   <details><summary>تصدير المسودات والتصنيفات (JSON)</summary>
     <textarea readonly dir="ltr" rows="12"><?= e(json_encode(articleExport($draft,$revision),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) ?></textarea>
   </details>
+  <details class="json-raw"<?= field('article_operations') ? ' open' : '' ?>><summary>تعديل عدة مقالات أو تصنيفات دفعة واحدة</summary>
   <form method="post"><?php controls('article_preview',$revision); ?>
-    <label>عمليات JSON<textarea name="article_operations" dir="ltr" rows="10" required><?= e(field('article_operations')?:'[]') ?></textarea></label>
+    <label>العمليات<textarea name="article_operations" dir="ltr" rows="10" required data-structured
+      data-structured-item='<?= e(json_encode(['kind'=>'article','operation'=>'update','record'=>['id'=>'','title'=>['ar'=>'','en'=>'']]],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) ?>'><?= e(field('article_operations')?:'[]') ?></textarea></label>
     <button class="primary">معاينة الاستيراد</button>
   </form>
+  </details>
   <?php if ($articleImportPreview!==null&&!$articleImportPreview['saved']): ?>
     <pre dir="auto"><?= e(json_encode($articleImportPreview['preview'],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) ?></pre>
     <form method="post"><?php controls('article_commit',$articleImportPreview['revision']); ?>
