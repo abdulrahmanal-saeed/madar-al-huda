@@ -226,7 +226,7 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                         for (final row in categories)
                           (
                             row['id'] as String,
-                            '${fiqhText(row['title'], ar)} · ${number(catalog.search('', category: row['id'] as String).length)}',
+                            '${fiqhText(row['title'], ar)}${context.labelSeparator}${number(catalog.search('', category: row['id'] as String).length)}',
                           ),
                       ],
                       selected: category,
@@ -497,7 +497,11 @@ class FiqhIssueScreen extends ConsumerWidget {
                 return;
               }
               await Clipboard.setData(
-                ClipboardData(text: shareText ?? '$title · $issueNumber'),
+                ClipboardData(
+                  text:
+                      shareText ??
+                      '$title${context.labelSeparator}$issueNumber',
+                ),
               );
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(

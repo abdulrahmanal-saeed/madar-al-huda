@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/features/quran/data/chapter_reciters.dart';
 import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
@@ -84,6 +85,15 @@ class _DownloadStorage extends Fake implements JourneyOffline {
     if (order == 2 && failSecond) throw Exception('Interrupted write');
     snapshots[order] = json;
   }
+
+  final confirmed = <int>[];
+
+  @override
+  Future<void> confirm(
+    int order,
+    String json,
+    Iterable<JourneyMedia> media,
+  ) async => confirmed.add(order);
 }
 
 void main() {
@@ -294,6 +304,8 @@ void main() {
       storage.failSecond = false;
       final remaining = await prepare(repository);
       expect(remaining.text.keys, [2]);
+      // The unit saved earlier is confirmed, not downloaded again.
+      expect(storage.confirmed, [1]);
       expect(await remaining.save(storage), 0);
       expect(storage.snapshots.keys, [1, 2]);
 
@@ -323,6 +335,8 @@ void main() {
       );
       final snapshot = await tester.runAsync(() => repository.read(scope));
       expect(snapshot?.content.id, 'QTJ-001');
+      final answers = <(String, bool, int)>[];
+      var explanations = 0;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -337,15 +351,19 @@ void main() {
           ],
           child: MaterialApp(
             localizationsDelegates: const [
+              AppLocalizations.delegate,
               ...GlobalMaterialLocalizations.delegates,
             ],
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SingleChildScrollView(
                 child: JourneyUnitPanel(
                   query: scope,
                   ayah: '1:1',
                   completed: false,
-                  onComplete: () => fail('Draft cannot mark a unit studied'),
+                  onAnswer: (id, correct, count) =>
+                      answers.add((id, correct, count)),
+                  onExplanation: () => explanations++,
                 ),
               ),
             ),
@@ -371,6 +389,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Correct'), findsOneWidget);
       expect(find.text('Explicit answer B from fixture'), findsOneWidget);
+      expect(answers, hasLength(1));
+      expect(answers.single.$2, isTrue);
+
+      await tester.ensureVisible(find.text('Lesson text'));
+      await tester.tap(find.text('Lesson text'));
+      await tester.pumpAndSettle();
+      expect(explanations, 1);
     },
   );
 }

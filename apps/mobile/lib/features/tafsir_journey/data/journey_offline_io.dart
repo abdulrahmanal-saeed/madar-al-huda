@@ -27,6 +27,9 @@ class JourneyDeviceFiles implements JourneyOffline {
   static const _timeout = Duration(seconds: 30);
   final _unitWrites = <int, Future<void>>{};
   final _mediaWrites = <String, Future<void>>{};
+  // Media files already hashed, with the length and time they had then, so
+  // that playing a saved file does not hash it again on every check.
+  final _verified = <String, (int, DateTime)>{};
 
   @override
   bool get available => true;
@@ -60,6 +63,31 @@ class JourneyDeviceFiles implements JourneyOffline {
     final target = await _unit(order);
     if (await target.exists()) await target.delete();
   }
+
+  @override
+  Future<void> confirm(
+    int order,
+    String json,
+    Iterable<JourneyMedia> media,
+  ) async {
+    try {
+      // Only a copy of this exact revision is renewed, with its media.
+      if (await read(order) != json) return;
+      await (await _unit(order)).setLastModified(clock());
+      for (final item in media) {
+        if (await mediaFile(item) case final Uri uri) {
+          final file = File.fromUri(uri);
+          await file.setLastModified(clock());
+          _remember(item, await file.length(), await file.lastModified());
+        }
+      }
+    } on FileSystemException {
+      // The next check reads the files again.
+    }
+  }
+
+  void _remember(JourneyMedia item, int length, DateTime modified) =>
+      _verified['${item.digest}.${item.video}'] = (length, modified);
 
   @override
   Future<void> save(int order, String json) {
@@ -113,14 +141,23 @@ class JourneyDeviceFiles implements JourneyOffline {
     if (!media.offlineLicensed) return null;
     try {
       final file = await _media(media);
-      if (!await file.exists()) return null;
-      if (clock().difference(await file.lastModified()) > _offlineWindow ||
-          await file.length() != media.bytes ||
-          (await sha256.bind(file.openRead()).first).toString() !=
-              media.digest) {
+      final key = '${media.digest}.${media.video}';
+      if (!await file.exists()) {
+        _verified.remove(key);
+        return null;
+      }
+      final modified = await file.lastModified();
+      final length = await file.length();
+      if (clock().difference(modified) > _offlineWindow ||
+          length != media.bytes ||
+          (_verified[key] != (length, modified) &&
+              (await sha256.bind(file.openRead()).first).toString() !=
+                  media.digest)) {
+        _verified.remove(key);
         await file.delete();
         return null;
       }
+      _remember(media, length, modified);
       return file.uri;
     } on FileSystemException {
       return null;
@@ -138,6 +175,7 @@ class JourneyDeviceFiles implements JourneyOffline {
       }
     }
     final file = await _media(media);
+    _verified.remove('${media.digest}.${media.video}');
     if (await file.exists()) await file.delete();
   }
 
@@ -190,6 +228,7 @@ class JourneyDeviceFiles implements JourneyOffline {
       }
       await staged.rename(target.path);
       await target.setLastModified(clock());
+      _remember(media, written, await target.lastModified());
     } finally {
       if (await staged.exists()) await staged.delete();
     }

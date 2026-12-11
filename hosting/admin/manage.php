@@ -12,6 +12,8 @@ const APP_FEATURES = [
     'stats' => 'إحصائياتي', 'zakat' => 'حاسبة الزكاة', 'tasbih' => 'السبحة',
     'radio' => 'الإذاعة', 'ramadan' => 'وضع رمضان', 'hadith' => 'الحديث',
     'stories' => 'قصص الأنبياء', 'qibla' => 'القبلة',
+    // Shown in its own box on the settings page («الرحلات الإيمانية»).
+    'journeys' => 'الرحلات الإيمانية',
 ];
 
 function appSettings(array $draft): array

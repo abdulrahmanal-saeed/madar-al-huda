@@ -89,7 +89,7 @@ class RamadanHomeCard extends ConsumerWidget {
                     ),
                     Text(
                       '${number(left.inHours)}:${number(left.inMinutes % 60).padLeft(2, number(0))}'
-                      ' · ${time.format(state.at)}',
+                      '${context.labelSeparator}${time.format(state.at)}',
                       style: theme.textTheme.titleLarge,
                     ),
                   ],
@@ -254,7 +254,7 @@ class _RamadanScreenState extends ConsumerState<RamadanScreen> {
                             ),
                             children: [
                               _cell(
-                                '${number(day.day)} · ${DateFormat.MMMd(language).format(day.date)}',
+                                '${number(day.day)}${context.labelSeparator}${DateFormat.MMMd(language).format(day.date)}',
                                 theme.textTheme.bodySmall,
                               ),
                               _cell(

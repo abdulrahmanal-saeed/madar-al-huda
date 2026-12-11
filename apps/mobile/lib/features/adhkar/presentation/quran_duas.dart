@@ -274,7 +274,7 @@ class _DuaCardState extends State<_DuaCard> {
       child: ExpansionTile(
         title: Text(surah.name(language)),
         subtitle: Text(
-          '${widget.topic.title(l10n)} · ${first == last ? first : '$first–$last'}',
+          '${widget.topic.title(l10n)}${context.labelSeparator}${first == last ? first : '$first–$last'}',
         ),
         onExpansionChanged: (expanded) => setState(() => _expanded = expanded),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

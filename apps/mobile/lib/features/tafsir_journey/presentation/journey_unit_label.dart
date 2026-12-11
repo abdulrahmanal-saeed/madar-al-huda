@@ -10,12 +10,38 @@ String journeyText(BuildContext context, String ar, String en) =>
 String journeyNumber(BuildContext context, num value) =>
     decimalFormat(Localizations.localeOf(context).languageCode).format(value);
 
+/// Short labels shown on one line, joined so that no middle dot sits next
+/// to Arabic-Indic digits (see [joinLabels]).
+String journeyJoin(BuildContext context, Iterable<String> parts) =>
+    joinLabels(Localizations.localeOf(context).languageCode, parts);
+
 String journeyUnitNumber(BuildContext context, int order) {
   final number = journeyNumber(context, order);
   return journeyText(context, 'الوحدة $number', 'Unit $number');
 }
 
-({String title, String range}) journeyUnitLabel(
+/// A unit's display label: its topic or surah, its verse range, and the
+/// opening words of its first verse, which set apart units of one surah.
+typedef JourneyUnitLabel = ({String title, String range, String opening});
+
+/// The first [words] words of the verse at [index], taken from the Mushaf
+/// text itself, without an opening basmala or waqf marks.
+String journeyOpeningWords(MushafEdition edition, int index, {int words = 4}) {
+  final verse = edition.verses[index];
+  final text = MushafEdition.withoutOpeningBasmala(
+    verse.text,
+    edition.openingBasmala(verse.ref.surah, verse.ref.ayah),
+  );
+  final letters = RegExp(r'[\u0621-\u064A\u0671-\u06D3]');
+  final tokens = [
+    for (final token in text.trim().split(RegExp(r'\s+')))
+      if (letters.hasMatch(token)) token,
+  ];
+  final opening = tokens.take(words).join(' ');
+  return tokens.length > words ? '$opening…' : opening;
+}
+
+JourneyUnitLabel journeyUnitLabel(
   BuildContext context,
   MushafEdition edition,
   int start,
@@ -56,5 +82,9 @@ String journeyUnitNumber(BuildContext context, int order) {
           'من $firstSurah، الآية $from، إلى $lastSurah، الآية $to',
           'From $firstSurah $from to $lastSurah $to',
         );
-  return (title: title, range: range);
+  return (
+    title: title,
+    range: range,
+    opening: journeyOpeningWords(edition, start),
+  );
 }
