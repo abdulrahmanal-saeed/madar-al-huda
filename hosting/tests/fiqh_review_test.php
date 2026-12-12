@@ -56,6 +56,14 @@ frCheck(!fiqhPublicEnabled($db),'public feed disabled by default');
 frReject(fn()=>fiqhPublicCatalog($db));
 $db->exec("INSERT INTO fiqh_settings VALUES ('public_enabled','true')");
 $public=fiqhPublicCatalog($db);
+// Journey and relationship releases recheck sources under an existing write lock.
+$db->exec('BEGIN IMMEDIATE');
+frCheck(fiqhJson(fiqhPublicCatalog($db)) === fiqhJson($public), 'same published sources under release lock');
+$db->exec("UPDATE fiqh_settings SET body='false' WHERE key='public_enabled'");
+frReject(fn()=>fiqhPublicCatalog($db));
+frCheck(!fiqhPublicEnabled($db), 'a failed catalog read leaves the outer transaction intact');
+$db->exec('ROLLBACK');
+frCheck(fiqhPublicEnabled($db), 'caller still owns rollback');
 frCheck(count($public['issues'])===1 && count($public['categories'])===12,'public approved catalog');
 frCheck($public['issues'][0]['status']==='published','public status');
 $html=fiqhWebPage($public,'ar','synthetic');

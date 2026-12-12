@@ -126,7 +126,7 @@ function jrnAdminNotice(string $action, array $result): string
         'jrn_import_rollback' => 'استُعيدت المسودات السابقة لهذا الاستيراد.',
         'jrn_settings' => 'حُفظت إعدادات الظهور. تسري بعد الإصدار فقط.',
         'jrn_details', 'jrn_move', 'jrn_revert' => !empty($result['saved']) ? 'حُفظت نسخة جديدة من تعريف الرحلة.' : 'لا تغيير.',
-        'jrn_release' => 'سُجّل الإصدار. لم يُنشر شيء بعد: يُبنى ملف النشر في خطوة منفصلة.',
+        'jrn_release' => 'سُجّل الإصدار. تظهر الرحلة للمستخدمين عند تفعيل إتاحتها.',
         'jrn_withdraw' => 'سُحب الإصدار.',
         default => 'تم.',
     };
@@ -311,7 +311,7 @@ function jrnManageView(PDO $db, array $journeys, string $journeyId, array $entry
           <?php controls('jrn_release'); ?>
           <input type="hidden" name="journey" value="<?= e($journeyId) ?>">
           <input type="hidden" name="expected" value="<?= $entry['revision'] ?>">
-          <p>الإصدار يسجّل لقطة بالنسخ المعتمدة الآن بالضبط. لا ينشر شيئًا بنفسه: ملف النشر يُبنى في خطوة منفصلة.</p>
+          <p>الإصدار يحفظ النسخ المعتمدة الآن ويعرضها للمستخدمين إذا كانت الرحلة متاحة. تحكّم في الإتاحة من إعدادات الظهور.</p>
           <?php jrnOwnerCheck('أوافق على إصدار هذه النسخ المعتمدة'); ?>
           <button>تسجيل الإصدار</button>
         </form>
