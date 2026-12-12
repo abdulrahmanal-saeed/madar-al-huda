@@ -16,6 +16,7 @@ import 'package:madar_al_huda/features/tafsir_journey/domain/tafsir_journey_poli
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
+import 'journeys_app_gaps_test.dart' show calendarJourney, parsed;
 
 /// Offline files that only report their size; nothing touches the disk.
 class FakeOfflineFiles implements JourneyOfflineFiles {
@@ -390,6 +391,64 @@ void main() {
     });
   });
 
+  for (final size in [const Size(320, 700), tabletSize]) {
+    testWidgets(
+      'Arabic covers share Home equally and open the full list at $size',
+      (tester) async {
+        final ramadan = JourneyEntry(
+          definition: parsed(calendarJourney(id: 'ramadan-v2')),
+          route: AppRoutes.settings,
+        );
+        await pumpMadarApp(
+          tester,
+          size: size,
+          deviceLocales: const [Locale('ar')],
+          additionalOverrides: [
+            journeyCatalogProvider.overrideWithValue([
+              ramadan,
+              tafsirJourneyEntry,
+            ]),
+            journeyOfflineFilesProvider.overrideWithValue(FakeOfflineFiles({})),
+          ],
+        );
+        final more = find.byKey(const ValueKey('home-journeys-all'));
+        await tester.scrollUntilVisible(
+          more,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        Rect homeCard(String id) =>
+            tester.getRect(find.byKey(ValueKey('journey-home-$id')));
+        final right = homeCard(tafsirJourneyId);
+        final left = homeCard(ramadan.id);
+        expect(right.size, left.size);
+        expect(right.top, left.top);
+        expect(right.left, greaterThan(left.right));
+        expect(find.text('عرض المزيد'), findsOneWidget);
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+        expect(find.byType(JourneysScreen), findsOneWidget);
+        for (final name in ['tafsir', 'ramadan']) {
+          expect(
+            find.image(AssetImage('assets/brand/$name-journey-hero.webp')),
+            findsOneWidget,
+          );
+        }
+        expect(find.text('خصوصيتك'), findsNothing);
+        expect(find.text('تقدمك على جهازك فقط'), findsNothing);
+        expect(find.byKey(const ValueKey('journey-privacy')), findsNothing);
+        expect(find.text('رحلة مع القرآن'), findsOneWidget);
+        expect(find.text('رحلة اختبار'), findsOneWidget);
+        final tile = find.byKey(const ValueKey('journey-tile-ramadan-v2'));
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsScreen), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('two journeys sit side by side on Home', (tester) async {
     const season = JourneyEntry(
       definition: JourneyDefinition(
@@ -573,25 +632,27 @@ void main() {
           journeyOfflineFilesProvider.overrideWithValue(FakeOfflineFiles({})),
         ],
       );
-      expect(find.text(privacy), findsOneWidget);
-      final button = find.byKey(const ValueKey('journey-forget'));
+      expect(find.text(privacy), findsNothing);
+      final button = find.byKey(const ValueKey('journey-options-test-journey'));
       await tester.scrollUntilVisible(
         button,
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      // The button ends the page; bring all of it into view.
       await tester.ensureVisible(button);
       await tester.pumpAndSettle();
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text(forget), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('journey-forget')));
+      await tester.pumpAndSettle();
+      expect(JourneysStore(store).read('test-journey'), isNotNull);
       expect(find.text(confirm), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('journey-confirm')));
       await tester.pumpAndSettle();
 
       expect(JourneysStore(store).read('test-journey'), isNull);
-      expect(find.byKey(const ValueKey('journey-forget')), findsNothing);
+      expect(button, findsNothing);
     });
 
     testWidgets('[$locale] the journeys page lists what is saved offline', (

@@ -19,6 +19,14 @@ import 'journey_sections.dart';
 
 const _ramadanJourneyId = 'ramadan-v2';
 
+AssetImage? _cover(String id) => switch (id) {
+  tafsirJourneyId => const AssetImage('assets/brand/tafsir-journey-hero.webp'),
+  _ramadanJourneyId => const AssetImage(
+    'assets/brand/ramadan-journey-hero.webp',
+  ),
+  _ => null,
+};
+
 String journeysTitle(BuildContext context) =>
     journeyCopy(context, 'الرحلات الإيمانية', 'Faith journeys');
 
@@ -229,20 +237,12 @@ class JourneysHomeSection extends ConsumerWidget {
     final today = summaries
         .where((s) => s.dueToday > 0 && !s.doneToday)
         .firstOrNull;
-    // Side by side as in the design; stacked when the text is large.
-    final sideBySide =
-        shown.length > 1 && MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-    // Illustrated journeys need the full row for both the artwork and text.
-    final hero = shown.any(
-      (s) => s.entry.id == tafsirJourneyId || s.entry.id == _ramadanJourneyId,
-    );
-    final cards = [
-      for (final summary in shown)
-        if (summary.entry.id == tafsirJourneyId)
-          _TafsirJourneyHomeHero(summary: summary)
-        else
-          JourneyHomeCard(summary: summary, fill: sideBySide && !hero),
-    ];
+    // Keep the two familiar covers in stable reading order after ranking.
+    if (shown.length == 2 &&
+        shown.first.entry.id == _ramadanJourneyId &&
+        shown.last.entry.id == tafsirJourneyId) {
+      shown.insert(0, shown.removeLast());
+    }
     return DecoratedBox(
       key: const ValueKey('home-journeys'),
       decoration: BoxDecoration(
@@ -274,7 +274,7 @@ class JourneysHomeSection extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(journeyCopy(context, 'عرض الكل', 'See all')),
+                      Text(journeyCopy(context, 'عرض المزيد', 'See more')),
                       const Icon(Icons.chevron_right, size: 18),
                     ],
                   ),
@@ -282,23 +282,40 @@ class JourneysHomeSection extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            if (sideBySide && !hero)
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (index, card) in cards.indexed) ...[
-                      if (index > 0) const SizedBox(width: AppSpacing.sm),
-                      Expanded(child: card),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+                final width = (constraints.maxWidth - AppSpacing.sm) / 2;
+                final paired =
+                    shown.length == 2 && width >= 124 * scale && scale <= 1.3;
+                if (!paired) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.sm,
+                    children: [
+                      for (final summary in shown)
+                        JourneyHomeCard(summary: summary),
                     ],
-                  ],
-                ),
-              )
-            else
-              for (final (index, card) in cards.indexed) ...[
-                if (index > 0) const SizedBox(height: AppSpacing.sm),
-                card,
-              ],
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppSpacing.sm,
+                    children: [
+                      for (final summary in shown)
+                        Expanded(
+                          child: JourneyHomeCard(
+                            summary: summary,
+                            fill: true,
+                            portrait: width < 300 * scale,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
             if (today != null) ...[
               const SizedBox(height: AppSpacing.sm),
               JourneyTodayBar(summary: today),
@@ -315,7 +332,16 @@ class JourneysHomeSection extends ConsumerWidget {
 /// badge and the button follow where the learner is: not started, today
 /// done, days missed or finished.
 class JourneyHomeCard extends StatelessWidget {
-  const JourneyHomeCard({required this.summary, this.fill = false, super.key});
+  const JourneyHomeCard({
+    required this.summary,
+    this.fill = false,
+    this.portrait = false,
+    this.catalog = false,
+    super.key,
+  });
+
+  final bool portrait;
+  final bool catalog;
 
   final JourneySummary summary;
 
@@ -399,7 +425,28 @@ class JourneyHomeCard extends StatelessWidget {
     final count = started
         ? journeyProgressLabel(context, summary)
         : journeyCountLabel(context, summary.total, definition.category);
-    if (definition.id == _ramadanJourneyId) {
+    if (_cover(definition.id) case final image?) {
+      final tafsir = definition.id == tafsirJourneyId;
+      final title = tafsir
+          ? journeyCopy(context, 'رحلة مع القرآن', 'Quran Journey')
+          : definition.title.of(language);
+      final label = tafsir
+          ? journeyCopy(context, 'ختمة التفسير', 'Tafsir')
+          : _kindLabel(context, definition.category);
+      final description = catalog && !started
+          ? tafsir
+                ? journeyCopy(
+                    context,
+                    'اقرأ الآيات وتدبّر معانيها في $count.',
+                    'Read and reflect across $count.',
+                  )
+                : journeyCopy(
+                    context,
+                    '$count من الاستعداد لرمضان حتى ما بعد العيد.',
+                    '$count from preparation to the days after Eid.',
+                  )
+          : count;
+
       void open() => context.push(summary.entry.route);
       final day = calendarLine == null
           ? null
@@ -408,21 +455,29 @@ class JourneyHomeCard extends StatelessWidget {
               key: ValueKey('journey-calendar-${definition.id}'),
             );
       return GestureDetector(
-        key: ValueKey('journey-home-${definition.id}'),
+        key: catalog ? null : ValueKey('journey-home-${definition.id}'),
         onTap: open,
         excludeFromSemantics: true,
         behavior: HitTestBehavior.opaque,
         child: JourneyBanner(
-          image: const AssetImage('assets/brand/ramadan-journey-hero.webp'),
+          image: image,
+          portrait: portrait,
           label: badge != null
               ? Text(badge, key: ValueKey('journey-badge-${definition.id}'))
-              : day ?? Text(_kindLabel(context, definition.category)),
-          title: heading,
+              : day ??
+                    Text(
+                      started
+                          ? journeyStateLabel(context, summary.state)
+                          : label,
+                    ),
+          title: title,
           description: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: portrait
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(count),
+              Text(description),
               if (badge != null && day != null) day,
               if (started) ...[
                 const SizedBox(height: AppSpacing.xs),
@@ -434,7 +489,14 @@ class JourneyHomeCard extends StatelessWidget {
               ],
             ],
           ),
-          actionLabel: action,
+          actionLabel: portrait && language != 'ar'
+              ? switch (summary.state) {
+                  JourneyEnrollmentState.notStarted =>
+                    season && beforeEvent ? 'Prepare' : 'Start',
+                  JourneyEnrollmentState.completed => 'Open',
+                  _ => summary.doneToday ? 'Review' : 'Continue',
+                }
+              : action,
           onStart: open,
         ),
       );
@@ -665,8 +727,30 @@ class JourneyTile extends StatelessWidget {
     final language = _language(context);
     final tint = journeyTint(context, definition.category);
     final started = summary.state != JourneyEnrollmentState.notStarted;
+    final key = ValueKey('journey-tile-${definition.id}');
+    if (_cover(definition.id) != null) {
+      return Stack(
+        key: key,
+        children: [
+          JourneyHomeCard(summary: summary, catalog: true),
+          if (started)
+            Positioned(
+              left: AppSpacing.sm,
+              top: AppSpacing.sm,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: IconTheme(
+                  data: const IconThemeData(color: Colors.white),
+                  child: JourneyOptions(entry: summary.entry),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     return MadarCard(
-      key: ValueKey('journey-tile-${definition.id}'),
+      key: key,
       onTap: () => context.push(summary.entry.route),
       child: Row(
         children: [
@@ -716,77 +800,10 @@ class JourneyTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-        ],
-      ),
-    );
-  }
-}
-
-/// The journey under way, on the academy violet as on the board.
-class _CurrentJourneyHero extends StatelessWidget {
-  const _CurrentJourneyHero({required this.summary});
-
-  final JourneySummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final definition = summary.definition;
-    const violet = Color(0xFF3C2795);
-    void open() => context.push(summary.entry.route);
-    final soft = theme.textTheme.bodySmall?.copyWith(
-      color: Colors.white.withValues(alpha: .86),
-    );
-    return MadarHero(
-      key: const ValueKey('journeys-current'),
-      color: violet,
-      onTap: open,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            journeyCopy(context, 'رحلتك الحالية', 'Your current journey'),
-            style: soft,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            definition.title.of(_language(context)),
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          MadarBar(
-            value: summary.fraction,
-            color: Colors.white,
-            background: Colors.white.withValues(alpha: .2),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  journeyProgressLabel(context, summary),
-                  style: soft,
-                ),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: violet,
-                  minimumSize: const Size(64, 40),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                  ),
-                ),
-                onPressed: open,
-                child: Text(journeyCopy(context, 'أكمل', 'Continue')),
-              ),
-            ],
-          ),
+          if (started)
+            JourneyOptions(entry: summary.entry)
+          else
+            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
         ],
       ),
     );
@@ -801,9 +818,10 @@ class JourneysScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final summaries = readJourneySummaries(ref);
     final theme = Theme.of(context);
-    final current = summaries
-        .where((s) => s.state == JourneyEnrollmentState.active)
-        .firstOrNull;
+    final ordered = [
+      ...summaries.where((s) => s.state == JourneyEnrollmentState.active),
+      ...summaries.where((s) => s.state != JourneyEnrollmentState.active),
+    ];
     return Scaffold(
       appBar: AppBar(title: Text(journeysTitle(context))),
       body: ListView(
@@ -813,22 +831,6 @@ class JourneysScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  journeyCopy(
-                    context,
-                    'برامج قصيرة تمشي معك يومًا بيوم. تقدمك يظهر هنا.',
-                    'Short programmes that go with you day by day. '
-                        'Your progress shows here.',
-                  ),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                if (current != null) ...[
-                  _CurrentJourneyHero(summary: current),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
                 if (summaries.isEmpty)
                   Text(
                     journeyCopy(
@@ -840,23 +842,11 @@ class JourneysScreen extends ConsumerWidget {
                     style: theme.textTheme.bodyLarge,
                   )
                 else
-                  for (final summary in summaries) ...[
+                  for (final summary in ordered) ...[
                     JourneyTile(summary: summary),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                 const JourneyStorageSection(),
-                // Where progress is kept, and a way to remove it: each
-                // journey's tile opens the journey itself.
-                for (final summary in summaries) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  JourneyPrivacyPanel(
-                    entry: summary.entry,
-                    started: summary.state != JourneyEnrollmentState.notStarted,
-                    onForgotten: () => ref
-                        .read(journeyProgressVersionProvider.notifier)
-                        .bump(),
-                  ),
-                ],
               ],
             ),
           ),
@@ -886,28 +876,5 @@ class JourneyScreen extends StatelessWidget {
         key: const ValueKey('journey-missing'),
       ),
     ),
-  );
-}
-
-/// The Tafsir Journey on Home: the hero card from its own screen, opening
-/// the journey directly.
-class _TafsirJourneyHomeHero extends StatelessWidget {
-  const _TafsirJourneyHomeHero({required this.summary});
-
-  final JourneySummary summary;
-
-  @override
-  Widget build(BuildContext context) => JourneyHero(
-    key: ValueKey('journey-home-${summary.entry.id}'),
-    onStart: () => context.push(summary.entry.route),
-    actionLabel: switch (summary.state) {
-      JourneyEnrollmentState.notStarted => null,
-      JourneyEnrollmentState.completed => journeyCopy(
-        context,
-        'افتح الرحلة',
-        'Open the journey',
-      ),
-      _ => journeyCopy(context, 'تابع الرحلة', 'Continue the journey'),
-    },
   );
 }
