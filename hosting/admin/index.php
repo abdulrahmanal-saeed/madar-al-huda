@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 const MADAR_ADMIN = true;
+const MADAR_JOURNEYS_DASHBOARD = true;
 
 ini_set('display_errors', '0');
 header('X-Content-Type-Options: nosniff');

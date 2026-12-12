@@ -29,7 +29,10 @@ const JRN_REVIEW_LABELS = ['no_draft' => 'بلا مسودة', 'pending' => 'قي
 
 function jrnAdminEnabled(): bool
 {
-    return getenv('MADAR_JOURNEYS_ADMIN') === '1';
+    // The hosted dashboard enables this owner-only section. An explicit
+    // deployment setting still wins. CLI jobs and MCP get no new access.
+    $flag = getenv('MADAR_JOURNEYS_ADMIN');
+    return $flag === false ? defined('MADAR_JOURNEYS_DASHBOARD') && MADAR_JOURNEYS_DASHBOARD : $flag === '1';
 }
 
 function jrnAdminAction(PDO $db, array $user, string $action): array

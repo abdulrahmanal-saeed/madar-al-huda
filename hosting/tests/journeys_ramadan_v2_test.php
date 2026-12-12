@@ -179,4 +179,17 @@ $broken = rv2ReadPackage(rv2Fixture(static function (array $p): array {
 }));
 rv2Check(!rv2Readiness($broken, $live)['readyToStage'], 'Package issues block staging');
 
+$example = rv2Session('RAM-BEF-51', 'before', 51, null, []);
+$example['activityDetails'] = ['id' => 'card-1', 'kind' => 'reuse_existing_card',
+    'privacy' => ['submission' => false, 'mandatoryStorage' => false, 'collectSensitiveData' => false, 'score' => false],
+    'fields' => [['ar' => 'أ', 'en' => 'A'], ['ar' => 'ب', 'en' => 'B']]];
+$draft = rv2SessionDraftBody($example);
+rv2Check($draft['documents'][2]['plainText'] === "نشاط تجريبي\n\nأ\n\nب" && $draft['source']['activityId'] === 'card-1', 'all card fields and provenance');
+$example['activityDetails'] = ['kind' => 'optional_worksheet', 'content' => ['ar' => 'ورقة', 'en' => 'Sheet'],
+    'checks' => [['ar' => 'س', 'en' => 'Q', 'answerAr' => 'ج', 'answerEn' => 'Answer']]] + $example['activityDetails'];
+rv2Check(rv2ActivityText($example)['en'] === "Placeholder activity\n\nSheet\n\nQ\n\nAnswer", 'worksheet with answer');
+unset($example['activityDetails']['checks'][0]['answerAr']);
+rv2Rejects(fn () => rv2SessionDraftBody($example), 'both languages');
+$example['activityDetails']['privacy']['submission'] = true;
+rv2Rejects(fn () => rv2SessionDraftBody($example), 'disable submission');
 echo "Ramadan V2 dry-run tests passed\n";
