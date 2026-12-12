@@ -25,6 +25,7 @@ import 'academy_links_panel.dart';
 import 'academy_media_panel.dart';
 import 'academy_path_actions.dart';
 import 'academy_path_widgets.dart';
+import 'academy_widgets.dart';
 
 /// One published lesson: its blocks in the learner's language, adjustable
 /// text size, a resumable reading position and completion, all kept on this
@@ -189,7 +190,11 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final catalog = ref.watch(academyCatalogProvider).asData?.value;
+    final loading = ref.watch(academyLessonCatalogProvider(widget.lessonId));
+    if (loading.hasError) {
+      return Scaffold(appBar: AppBar(), body: const AcademyRetry());
+    }
+    final catalog = loading.asData?.value;
     final lesson = catalog?.lessons[widget.lessonId];
     final store = ref.watch(academyUserStoreProvider).asData?.value;
     final progress = ref.watch(academyLessonProgressProvider).asData?.value;

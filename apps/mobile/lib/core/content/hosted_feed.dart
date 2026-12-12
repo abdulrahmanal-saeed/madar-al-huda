@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -22,6 +23,20 @@ class HostedFeed {
   // room to grow; the admin warns before a publish approaches this limit.
   static const maxBytes = 4 * 1024 * 1024;
 
+  Future<File?> _cacheFile(String name) async {
+    if (kIsWeb) return null;
+    return File('${(await _directory()).path}/$name.json');
+  }
+
+  Future<bool> hasCache(String name) async {
+    try {
+      final file = await _cacheFile(name);
+      return file != null && await file.exists();
+    } on Object {
+      return false;
+    }
+  }
+
   Future<T> load<T>({
     required Uri? url,
     required String cacheName,
@@ -36,8 +51,9 @@ class HostedFeed {
     String? etag;
     T? saved;
     try {
-      file = File('${(await _directory()).path}/$cacheName.json');
-      if (await file.exists() &&
+      file = await _cacheFile(cacheName);
+      if (file != null &&
+          await file.exists() &&
           await file.length() < cacheMaxBytes * 2 + 4096) {
         final cache = jsonDecode(await file.readAsString()) as Map;
         if (cache['url'] == url.toString()) {

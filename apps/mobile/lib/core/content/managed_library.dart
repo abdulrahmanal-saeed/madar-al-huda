@@ -40,18 +40,33 @@ final managedLibraryProvider =
         return value;
       }
 
-      return PartitionedLibrary(
-        feed,
-        libraryFeedUrl,
-      ).load<Map<String, Object?>?>(
-        decode: decode,
-        fallback: () => feed.load<Map<String, Object?>?>(
-          url: libraryFeedUrl,
-          cacheName: 'madar-library-v1',
+      // A browser or fresh install has no cached partitions. Read the
+      // bounded single snapshot before waiting on dozens of cold fragments.
+      // Keep incremental updates and offline fallback for existing devices.
+      Future<Map<String, Object?>?> load() async {
+        final hasParts = await feed.hasCache('madar-library-v2');
+        Future<Map<String, Object?>?> empty() async => null;
+        Future<Map<String, Object?>?> single() =>
+            feed.load<Map<String, Object?>?>(
+              url: libraryFeedUrl,
+              cacheName: 'madar-library-v1',
+              decode: decode,
+              fallback: empty,
+            );
+        if (!hasParts) {
+          final snapshot = await single();
+          if (snapshot != null) return snapshot;
+        }
+        return PartitionedLibrary(
+          feed,
+          libraryFeedUrl,
+        ).load<Map<String, Object?>?>(
           decode: decode,
-          fallback: () async => null,
-        ),
-      );
+          fallback: hasParts ? single : empty,
+        );
+      }
+
+      return load();
     });
 
 /// Which library feeds this build can read.

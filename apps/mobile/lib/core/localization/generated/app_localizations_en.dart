@@ -3123,7 +3123,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyOfflineBody =>
-      'After the first load the published lessons and lesson quizzes are kept on this device. Exams need a connection. Your progress is never removed by this.';
+      'Opened lessons are saved. Download all lessons, activities and practice quizzes to study offline. Exams and recordings need a connection.';
 
   @override
   String academyCacheSize(String size) {
@@ -3131,7 +3131,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get academyRefreshNow => 'Refresh now';
+  String get academyRefreshNow => 'Download all lessons';
 
   @override
   String get academyClearCopy => 'Delete saved copy';

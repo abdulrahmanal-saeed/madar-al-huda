@@ -18,6 +18,7 @@ import '../domain/academy_path.dart';
 import 'academy_path_actions.dart';
 import 'academy_path_widgets.dart';
 import 'academy_question_card.dart';
+import 'academy_widgets.dart';
 
 /// A lesson quiz, marked on the device from the published keys: it works
 /// offline. Attempts are saved with the question revisions the learner saw.
@@ -102,7 +103,11 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final catalog = ref.watch(academyCatalogProvider).asData?.value;
+    final loading = ref.watch(academyLessonCatalogProvider(widget.lessonId));
+    if (loading.hasError) {
+      return Scaffold(appBar: AppBar(), body: const AcademyRetry());
+    }
+    final catalog = loading.asData?.value;
     final lesson = catalog?.lessons[widget.lessonId];
     final quiz = lesson?.quiz;
     if (catalog == null) {

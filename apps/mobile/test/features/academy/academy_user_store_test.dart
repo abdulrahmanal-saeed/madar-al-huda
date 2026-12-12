@@ -21,7 +21,11 @@ void main() {
   });
   tearDown(() => folder.delete(recursive: true));
 
-  Future<AcademyUserStore> open() => AcademyUserStore.open(factory, path);
+  Future<AcademyUserStore> open() async {
+    final store = await AcademyUserStore.open(factory, path);
+    addTearDown(store.close);
+    return store;
+  }
 
   test('position resumes, completion sticks, positions are clamped', () async {
     final store = await open();
@@ -158,11 +162,11 @@ void main() {
       ),
     );
     final json = await a.exportJson(now: t0);
-    await a.close();
 
     final folder2 = await Directory.systemTemp.createTemp('academy-user2');
     addTearDown(() => folder2.delete(recursive: true));
     final b = await AcademyUserStore.open(factory, '${folder2.path}/b.db');
+    addTearDown(b.close);
     await b.savePosition('OTHER', revision: 1, position: 1, now: t0);
     await b.restoreJson(json);
     expect((await b.allLessonProgress()).keys, {'FND-AQD-01'});

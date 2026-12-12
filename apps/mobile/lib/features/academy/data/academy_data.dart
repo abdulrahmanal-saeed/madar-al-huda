@@ -3,7 +3,6 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +18,7 @@ import '../../../core/content/partitioned_library.dart';
 import '../domain/academy_models.dart';
 import 'academy_cache.dart';
 import 'academy_exam_service.dart';
+import 'academy_reader.dart';
 import 'academy_user_store.dart';
 
 /// Reads the Academy's published sections through the partitioned protocol,
@@ -41,70 +41,48 @@ PartitionedLibrary academyFeedFor(
         },
 );
 
-/// The published Academy. Not requested at all while the dashboard switch is
-/// off; empty when nothing is published or the server cannot be reached and
-/// nothing was saved. Never throws.
-///
-/// The copy saved on the device opens at once and is brought up to date in
-/// the background; the screens refresh only when that update changed
-/// something. Once loaded it stays for the session, so going back to the tab
-/// does not ask the server again.
+final academyReaderProvider = Provider<AcademyReader>(
+  (ref) => AcademyReader(
+    ref.watch(hostedFeedProvider),
+    ref.watch(academyCacheProvider),
+    libraryFeedUrl,
+  ),
+);
+
+/// One ordered index per session, with a manual retry for failed requests.
 final academyCatalogProvider = FutureProvider.autoDispose<AcademyCatalog>((
   ref,
 ) async {
   if (!ref.watch(appSettingsProvider.select((s) => s.academyEnabled))) {
     return AcademyCatalog.empty;
   }
-  ref.keepAlive();
-  final feed = ref.watch(hostedFeedProvider);
-  final cache = ref.read(academyCacheProvider);
-  final sync = ref.read(academyV3SyncProvider);
-  final saved = await sync.saved(libraryFeedUrl);
-  if (saved != null) {
-    final catalog = AcademyCatalog.fromFeed(saved);
-    if (!catalog.isEmpty) {
-      unawaited(_updateInBackground(ref, sync, saved));
-      return catalog;
-    }
-  }
-  // Nothing saved yet. Protocol 3 first: a small manifest, one page per track
-  // and one file per lesson, so an update asks only for the lessons that
-  // changed. A server that does not know protocol 3 still answers protocol 2
-  // (the shipped clients).
-  var catalog = AcademyCatalog.empty;
-  final assembled = await sync.assemble(libraryFeedUrl);
-  if (assembled != null) catalog = AcademyCatalog.fromFeed(assembled);
-  if (catalog.isEmpty) {
-    catalog = await academyFeedFor(feed, cache: cache).load<AcademyCatalog>(
-      decode: AcademyCatalog.fromFeed,
-      fallback: () async => AcademyCatalog.empty,
-    );
-  }
-  if (ref.mounted) await _dropWithdrawnCards(ref, catalog);
-  return catalog;
-});
-
-/// Brings the saved Academy up to date and reloads the screens only when the
-/// update saved a different copy than the one [shown]. An interrupted update
-/// saves nothing, so it never reloads in a loop.
-Future<void> _updateInBackground(
-  Ref ref,
-  AcademyV3Sync sync,
-  Map<String, Object?> shown,
-) async {
+  final reader = ref.watch(academyReaderProvider);
+  final legacy = kIsWeb ? null : ref.read(academyV3SyncProvider);
+  AcademyCatalog catalog;
   try {
-    await sync.assemble(libraryFeedUrl);
-    final now = await sync.saved(libraryFeedUrl);
-    if (!ref.mounted || now == null) return;
-    if (jsonEncode(now) == jsonEncode(shown)) {
-      await _dropWithdrawnCards(ref, AcademyCatalog.fromFeed(now));
-      return;
-    }
-    ref.invalidateSelf();
+    catalog = await reader.outline();
   } on Object {
-    // The saved copy stays on screen.
+    // An upgrading phone can still use its previous full offline snapshot.
+    if (legacy == null || await reader.cache.read('outline') != null) rethrow;
+    final previous = await legacy.saved(libraryFeedUrl);
+    if (previous == null) rethrow;
+    catalog = AcademyCatalog.fromFeed(previous);
   }
-}
+  if (ref.mounted) {
+    ref.keepAlive();
+    unawaited(_dropWithdrawnCards(ref, catalog));
+  }
+  return catalog;
+}, retry: (_, _) => null);
+
+/// Full lesson and its own keys. The shared index stays small even on a long
+/// reading session. Concurrent views of one lesson share the same request.
+final academyLessonCatalogProvider = FutureProvider.autoDispose
+    .family<AcademyCatalog, String>((ref, id) async {
+      final reader = ref.watch(academyReaderProvider);
+      final index = await ref.watch(academyCatalogProvider.future);
+      return reader.lesson(index, id);
+    }, retry: (_, _) => null);
 
 /// Lessons that were withdrawn stop being reviewed; their progress stays so a
 /// republished lesson resumes. An empty catalog may only mean "offline and

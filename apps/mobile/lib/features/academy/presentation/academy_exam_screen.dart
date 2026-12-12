@@ -20,6 +20,7 @@ import 'academy_labels.dart';
 import 'academy_path_widgets.dart';
 import 'academy_question_card.dart';
 import 'academy_structured_answer.dart';
+import 'academy_widgets.dart';
 
 /// An exam built and graded by the server (no keys on the device). The
 /// result is kept on this device only. An unfinished attempt is kept on the
@@ -161,8 +162,18 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final catalog = ref.watch(academyCatalogProvider).asData?.value;
-    final blueprint = catalog?.exams[widget.examId];
+    final loading = ref.watch(academyCatalogProvider);
+    if (loading.hasError) {
+      return Scaffold(appBar: AppBar(), body: const AcademyRetry());
+    }
+    final catalog = loading.asData?.value;
+    if (catalog == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final blueprint = catalog.exams[widget.examId];
     final attempt = _attempt;
     final result = _result;
     final theme = Theme.of(context);
