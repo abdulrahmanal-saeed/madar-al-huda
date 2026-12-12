@@ -57,36 +57,73 @@ function reviewJourneySelection(PDO $db, string $id, array $selected, string $st
     }
 }
 
+/** Resolve once per distinct endpoint in this page/transaction. Saved import
+ * blockers about publication can be stale. Other blockers stay mandatory. */
+function reviewRelationGate(PDO $db, array $row, array &$cache): array
+{
+    $hard = array_diff($row['blockers'], ['the source is not published', 'the target is not published']);
+    if ($hard) return ['blocked' => true, 'reason' => 'مانع في بيانات العلاقة أو أدلتها. راجع تفاصيلها.'];
+    $reasons = [];
+    foreach (['source' => 'المصدر', 'target' => 'الهدف'] as $end => $label) {
+        $id = $row[$end . 'Id'];
+        $type = $row[$end . 'Type'];
+        $revision = $row[$end . 'Revision'];
+        $key = catalogJson([$type, $id, $revision]);
+        if (!isset($cache[$key])) {
+            $result = catalogResolveOne($db, $id, $type, $revision, true);
+            $cache[$key] = $result['success'] ? 'OK' : $result['code'];
+        }
+        $code = $cache[$key];
+        if ($code === 'OK') continue;
+        if ($code !== 'UNPUBLISHED') {
+            return ['blocked' => true, 'reason' => "$label $id " . ($code === 'REVISION_MISMATCH' ? 'تغيّرت نسخته' : 'غير متاح أو غير محدد')];
+        }
+        $reasons[] = "$label $id غير منشور";
+    }
+    return ['blocked' => false, 'reason' => implode('، ', $reasons)];
+}
+
 /** Verify the endpoints and selected versions under the same lock as publication. */
 function reviewRelationshipSelection(PDO $db, array $selected, bool $publish, string $actor, string $note): string
 {
     $db->exec('BEGIN IMMEDIATE');
     try {
         $now = time();
+        catalogCacheClear($db);
+        $cache = $waiting = [];
+        $published = $approved = 0;
         $update = $db->prepare("UPDATE relationship_records SET scientific_review_status='approved', editorial_status=?,
-            publication_status=?, revision=revision+1, updated_by=?, updated_at=? WHERE id=? AND revision=? AND publication_status='draft'");
+            publication_status=?, blockers=?, revision=revision+1, updated_by=?, updated_at=? WHERE id=? AND revision=? AND publication_status='draft'");
         $decision = $db->prepare("INSERT INTO relationship_reviews(relationship_id,revision,decision,note,reviewer,at) VALUES (?,?,'approved',?,?,?)");
         $history = $db->prepare('INSERT INTO relationship_revisions(relationship_id,revision,body,actor,at,reason) VALUES (?,?,?,?,?,?)');
         foreach ($selected as $value) {
             [$id, $revision] = array_pad(explode('|', $value, 2), 2, '');
             $row = relationshipRow($db, $id);
-            if (!$row || $row['publicationStatus'] !== 'draft' || $row['blockers'] || (string) $row['revision'] !== $revision
-                || (!$publish && $row['scientificReviewStatus'] === 'approved')) {
+            if (!$row || $row['publicationStatus'] !== 'draft' || (string) $row['revision'] !== $revision) {
                 throw new InvalidArgumentException("تغيّرت العلاقة أو عليها مانع. لم يُحفظ أي تغيير. $id");
             }
-            foreach (['source', 'target'] as $end) {
-                $result = catalogResolveOne($db, $row[$end . 'Id'], $row[$end . 'Type'], $row[$end . 'Revision'], true);
-                if (!$result['success']) throw new InvalidArgumentException("راجع حالة المصدر والهدف للعلاقة $id");
-            }
-            $update->execute([$publish ? 'published' : 'approved', $publish ? 'published' : 'draft', $actor, $now, $id, $revision]);
+            $gate = reviewRelationGate($db, $row, $cache);
+            if ($gate['blocked']) throw new InvalidArgumentException("مانع للعلاقة $id — " . $gate['reason'] . '. لم يُحفظ أي تغيير.');
+            $ready = $gate['reason'] === '';
+            $release = $publish && $ready;
+            if (!$ready) $waiting[] = "$id — " . $gate['reason'];
+            if (!$release && $row['scientificReviewStatus'] === 'approved') continue;
+            $update->execute([$release ? 'published' : 'approved', $release ? 'published' : 'draft',
+                $ready ? '[]' : catalogJson($row['blockers']), $actor, $now, $id, $revision]);
             if ($update->rowCount() !== 1) throw new InvalidArgumentException('تغيّرت العلاقة. حدّث الصفحة.');
-            if ($row['scientificReviewStatus'] !== 'approved') $decision->execute([$id, $revision, $note, $actor, $now]);
+            if ($row['scientificReviewStatus'] !== 'approved') {
+                $decision->execute([$id, $revision, $note, $actor, $now]);
+                $approved++;
+            }
+            if ($release) $published++;
             $history->execute([$id, $row['revision'] + 1, catalogJson(relationshipRow($db, $id)), $actor, $now,
-                $publish ? 'review queue publication' : 'review queue approval']);
+                $release ? 'review queue publication' : 'review queue approval']);
         }
         $db->exec('COMMIT');
         relationshipCacheClear($db);
-        return ($publish ? 'نُشرت العلاقات المحددة. العدد ' : 'اعتُمدت العلاقات المحددة. العدد ') . count($selected);
+        return "اعتمادات جديدة {$approved}، نُشر $published." . (!$waiting ? '' :
+            ' بانتظار نشر الطرف غير المتاح (' . count($waiting) . '). ' . implode('؛ ', array_slice($waiting, 0, 3))
+            . '. بعد نشر الطرف، حدّد العلاقة وانشرها من جديد.');
     } catch (Throwable $e) {
         catalogRollback($db);
         throw $e;
