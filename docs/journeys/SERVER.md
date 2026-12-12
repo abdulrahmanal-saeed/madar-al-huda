@@ -1,5 +1,23 @@
 # Journeys on the server
 
+## Owner review queue
+
+The Arabic dashboard under Review now supports selecting session drafts,
+examining the Arabic and English documents, and approving a subset. Only
+the owner can submit decisions. A separate action approves the selected
+sessions, releases the complete journey and enables its Home card in one
+transaction. Stale selections, unresolved references, incomplete reviews
+and unapproved media prevent that release. The built-in Tafsir Journey
+retains its own release process. Withdraw a release under Manage.
+
+Decisions remain private. This page adds no public URL, SEO or GEO entry,
+schema markup or sitemap item. Existing public feeds carry the released
+documents, excluding private notes, Drive IDs and reviewer metadata.
+The owner queue also supports eligible relationships, fiqh issues,
+Academy lessons with their components and tafsir versions. Hadith notes
+use editorial approval only. Whole-library changes and publication
+requests retain their own review flows.
+
 This covers the hosted admin side of the [Journey Engine](ENGINE.md):
 where journey drafts are kept, how packages are imported, how the owner
 reviews, configures and releases journeys, what MCP may do, and how media

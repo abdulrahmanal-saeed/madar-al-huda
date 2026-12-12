@@ -107,6 +107,7 @@ const ACTION_ROLES = [
     'relationship_archive' => ['owner', 'reviewer', 'editor'],
     'relationship_review' => ['owner', 'reviewer'],
     'relationship_bulk_publish' => ['owner'],
+    'review_selected' => ['owner'],
     'topics_upsert' => ['owner', 'reviewer', 'editor'],
     'topics_review' => ['owner', 'reviewer'],
     'catalog_import_preview_dashboard' => ['owner', 'reviewer', 'editor'],
@@ -176,6 +177,7 @@ function audit(PDO $db, string $user, string $action, string $section, string $d
 }
 
 const AUDIT_ACTIONS = [
+    'review_selected' => 'قرار على العناصر المحددة في قائمة المراجعة',
     'login' => 'دخول', 'logout' => 'خروج', 'save' => 'حفظ في المسودة', 'delete' => 'حذف من المسودة',
     'publish' => 'نشر', 'restore' => 'استعادة إصدار', 'review_approve' => 'اعتماد شرعي',
     'upload_story' => 'رفع تسجيل', 'drive_import' => 'نقل من Drive', 'archive_story' => 'أرشفة تسجيل',
@@ -221,6 +223,10 @@ function auditDetail(string $action): string
 {
     $parts = [];
     $keys = ['original', 'story', 'group', 'reader', 'file', 'name', 'link', 'item', 'channel', 'code', 'username', 'role'];
+    if ($action === 'review_selected') {
+        $keys = ['kind', 'decision', 'journey'];
+        $parts[] = 'selected=' . count((array) ($_POST['picked'] ?? []));
+    }
     if (str_starts_with($action, 'hadith_')) $keys = ['kind', 'id', 'revision', 'to_revision'];
     foreach ($keys as $key) {
         $value = $_POST[$key] ?? null;

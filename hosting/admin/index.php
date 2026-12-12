@@ -442,6 +442,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ' . route($section, $topic), true, 303);
                 exit;
             }
+        } elseif ($action === 'review_selected') {
+            if ($section !== 'review') throw new InvalidArgumentException('افتح قائمة المراجعة أولًا.');
+            require_once __DIR__ . '/review-selection.php';
+            $_SESSION['notice'] = reviewSelection($db, $user, $_POST);
         } elseif (str_starts_with($action, 'jrn_')) {
             if ($section !== 'journeys') throw new InvalidArgumentException('Invalid journeys section');
             $result = jrnAdminAction($db, $user, $action);
