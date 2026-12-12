@@ -152,6 +152,10 @@ rollback button.
   decision is refused.
 - A new draft after an approval moves the session to "changed after
   approval", so an old approval never covers new text.
+- Approving a replacement in batches keeps the previously approved release
+  available until the owner publishes the replacement. A request for changes
+  still withholds the entire journey. Approval of different text cannot
+  reinstate a withheld version. Withdrawal always removes the release.
 - Media items are reviewed the same way.
 
 ## MCP

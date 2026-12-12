@@ -651,15 +651,20 @@ function jrnStageBundle(PDO $db): array
         }
         $def = qtjReadJson($row['body']);
         $def['publication'] = 'published';
-        $decisions = jrnLatestDecisions($db, $id, 'session');
-        $body = $db->prepare('SELECT body, body_hash FROM journey_session_revisions WHERE journey_id = ? AND session_id = ? AND revision = ?');
+        // An approval of different text is private until the next release.
+        // A request for changes stops the session across revisions. Only a
+        // fresh approval of the released text can restore that same text.
+        $body = $db->prepare("SELECT s.body, s.body_hash,
+            (SELECT r.decision FROM journey_reviews r
+             WHERE r.journey_id = s.journey_id AND r.target = 'session' AND r.target_id = s.session_id
+               AND (r.body_hash = s.body_hash OR r.decision = 'changes_requested')
+             ORDER BY r.id DESC LIMIT 1) AS release_decision
+            FROM journey_session_revisions s WHERE s.journey_id = ? AND s.session_id = ? AND s.revision = ?");
         $staged = 0;
         foreach ($release['sessions'] as $sessionId => $snap) {
-            $decision = $decisions[$sessionId] ?? null;
             $body->execute([$id, $sessionId, $snap['revision']]);
             $stored = $body->fetch(PDO::FETCH_ASSOC);
-            if ($stored === false || !hash_equals($snap['hash'], $stored['body_hash']) || $decision === null
-                || $decision['decision'] !== 'approved' || !hash_equals($decision['body_hash'], $snap['hash'])) {
+            if ($stored === false || !hash_equals($snap['hash'], $stored['body_hash']) || $stored['release_decision'] !== 'approved') {
                 $held[] = ['journeyId' => $id, 'sessionId' => $sessionId, 'reason' => 'not_approved'];
                 continue;
             }

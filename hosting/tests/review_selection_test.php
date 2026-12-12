@@ -22,6 +22,13 @@ jiRejects(fn () => reviewSelection($db, $owner, $input), 'تغيّرت');
 reviewSelection($db, $owner, ['decision' => 'publish', 'stamp' => reviewJourneyStamp($db, $id), 'picked' => ['S-02','S-03']] + $input);
 ji(jrnSettings($db, $id)['homeVisible'] && jrnPublicPayload($db, 'journeys', [])['journeys'][0]['id'] === $id, 'approved journey now visible');
 ji(jrnLatestDecisions($db, $id, 'session')['S-01']['note'] === 'Test', 'prior approval preserved');
+$readOne = static fn () => jrnPublicPayload($db, 'journey-session', ['journey' => $id, 'session' => 'S-01']);
+$previous = $readOne();
+jiImport($db, jiPackage(['S-01'=>'replacement', 'S-02'=>'second', 'S-03'=>'c'], ['packageId'=>'batch-two']));
+reviewSelection($db, $owner, ['stamp'=>reviewJourneyStamp($db, $id)] + $input);
+ji($previous !== null && $readOne() === $previous, 'first batch keeps the previous release available');
+reviewSelection($db, $owner, ['decision'=>'publish','stamp'=>reviewJourneyStamp($db, $id),'picked'=>['S-02']] + $input);
+ji($readOne()['documents'][1]['plainText'] === 'Placeholder replacement', 'final batch replaces the release');
 
 relationshipTables($db);
 foreach (['rel1','rel2','blocked'] as $rid) {
