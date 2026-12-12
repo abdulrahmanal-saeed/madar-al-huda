@@ -1,5 +1,12 @@
 # Academy published feed and online exams
 
+## Fast navigation
+
+`?feed=academy-manifest&v=3&outline=1` adds ordered lesson IDs, published revisions, level, track, AR/EN titles and published lesson quiz IDs. The existing manifest is unchanged when the parameter is absent. The Academy publisher remains the source. The outline only reflects published records and drops withdrawals on the next refresh. Lesson text, attribution, questions and practice material stay in the existing lesson response. Online exam answers stay on the server.
+
+This public application feed contains no learner data and adds no SEO or GEO landing page, structured data, alternate URLs, or sitemap entries. The app still respects the Academy switch. Navigation and offline copies are local to each device or browser.
+
+
 Code: `hosting/admin/academy-feed-v3.php` (protocol 3, what a current app uses) and `hosting/admin/academy-feed.php` (protocol 2, kept for the clients that already shipped). Routed in `hosting/admin/index.php`. Nothing here publishes anything: it only reads records that a human owner has published (see `REVIEW_WORKFLOW.md`).
 
 ## Protocol 3 — one page at a time
