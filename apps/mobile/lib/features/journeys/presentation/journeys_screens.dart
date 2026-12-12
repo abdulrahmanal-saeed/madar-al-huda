@@ -17,6 +17,8 @@ import 'journey_calendar_labels.dart';
 import 'journey_device_section.dart';
 import 'journey_sections.dart';
 
+const _ramadanJourneyId = 'ramadan-v2';
+
 String journeysTitle(BuildContext context) =>
     journeyCopy(context, 'الرحلات الإيمانية', 'Faith journeys');
 
@@ -230,8 +232,10 @@ class JourneysHomeSection extends ConsumerWidget {
     // Side by side as in the design; stacked when the text is large.
     final sideBySide =
         shown.length > 1 && MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-    // The Tafsir Journey shows as its own hero card, the one on its screen.
-    final hero = shown.any((s) => s.entry.id == tafsirJourneyId);
+    // Illustrated journeys need the full row for both the artwork and text.
+    final hero = shown.any(
+      (s) => s.entry.id == tafsirJourneyId || s.entry.id == _ramadanJourneyId,
+    );
     final cards = [
       for (final summary in shown)
         if (summary.entry.id == tafsirJourneyId)
@@ -395,6 +399,46 @@ class JourneyHomeCard extends StatelessWidget {
     final count = started
         ? journeyProgressLabel(context, summary)
         : journeyCountLabel(context, summary.total, definition.category);
+    if (definition.id == _ramadanJourneyId) {
+      void open() => context.push(summary.entry.route);
+      final day = calendarLine == null
+          ? null
+          : Text(
+              calendarLine,
+              key: ValueKey('journey-calendar-${definition.id}'),
+            );
+      return GestureDetector(
+        key: ValueKey('journey-home-${definition.id}'),
+        onTap: open,
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        child: JourneyBanner(
+          image: const AssetImage('assets/brand/ramadan-journey-hero.webp'),
+          label: badge != null
+              ? Text(badge, key: ValueKey('journey-badge-${definition.id}'))
+              : day ?? Text(_kindLabel(context, definition.category)),
+          title: heading,
+          description: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(count),
+              if (badge != null && day != null) day,
+              if (started) ...[
+                const SizedBox(height: AppSpacing.xs),
+                MadarBar(
+                  value: summary.fraction,
+                  color: Colors.white,
+                  background: Colors.white24,
+                ),
+              ],
+            ],
+          ),
+          actionLabel: action,
+          onStart: open,
+        ),
+      );
+    }
     return Material(
       key: ValueKey('journey-home-${definition.id}'),
       color: colors.background,
