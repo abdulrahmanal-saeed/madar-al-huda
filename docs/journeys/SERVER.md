@@ -13,6 +13,13 @@ retains its own release process. Withdraw a release under Manage.
 Decisions remain private. This page adds no public URL, SEO or GEO entry,
 schema markup or sitemap item. Existing public feeds carry the released
 documents, excluding private notes, Drive IDs and reviewer metadata.
+The owner can approve an existing relationship whose source or target
+is still unpublished. A combined decision publishes the eligible rows
+and leaves these other approvals private until another explicit publish.
+Missing endpoints, revision changes and evidence blockers still prevent
+the decision. The Ramadan catalog reads the same approved release as
+the learner feed. Private review notes and source IDs stay out of it.
+
 The owner queue also supports eligible relationships, fiqh issues,
 Academy lessons with their components and tafsir versions. Hadith notes
 use editorial approval only. Whole-library changes and publication

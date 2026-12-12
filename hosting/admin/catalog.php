@@ -851,6 +851,49 @@ function catalogApplyOverlay(array $record, ?array $overlay): array
     return $record;
 }
 
+/** The engine owns the public Ramadan edition. Do not expose a newer
+ * session draft or infer publication from the package metadata. */
+function catalogRamadanRelease(PDO $db): array
+{
+    $GLOBALS['catalogRamadanCache'] ??= new WeakMap();
+    $cache = $GLOBALS['catalogRamadanCache'];
+    if (isset($cache[$db])) return $cache[$db];
+    if (!$db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='journey_releases'")->fetchColumn()) return [];
+    require_once __DIR__ . '/journeys-imports.php';
+    $id = 'ramadan-v2';
+    $release = jrnCurrentRelease($db, $id);
+    if (!$release) return [];
+    $files = jrnStageBundle($db)['files'];
+    $def = qtjReadJson($files["$id/definition.json"] ?? '{}');
+    if (!$def) return $cache[$db] = [];
+    $out = [];
+    foreach (jrnSessions($def) as $sid => $session) {
+        $file = $files["$id/sessions/$sid.json"] ?? null;
+        if (!$file || !isset($release['sessions'][$sid])) return [];
+        $data = qtjReadJson($file);
+        $parts = $descriptions = $goals = $refs = [];
+        foreach ($data['documents'] as $doc) {
+            $language = $doc['language'];
+            $parts[$language][] = $doc['plainText'];
+            if ($doc['kind'] === 'overview') {
+                $descriptions[$language] = mb_substr($doc['plainText'], 0, 500);
+                if (!empty($doc['title'])) $goals[] = $doc['title'];
+            }
+            if ($doc['kind'] === 'detailed' && !empty($doc['title'])) $refs[] = $doc['title'];
+        }
+        foreach ($session['blocks'] as $block) {
+            if (isset($block['ref'])) $refs[] = $block['ref']['kind'] . ':' . $block['ref']['id'];
+        }
+        $out[$sid] = ['publicationStatus' => 'published', 'scientificReviewStatus' => 'approved',
+            'sourceLocation' => $id, 'contentRevision' => $release['sessions'][$sid]['revision'],
+            'title' => $data['title'] ?? $session['title'] ?? catalogBilingual(null), 'description' => catalogBilingual($descriptions),
+            'learningObjectives' => $goals, 'sourceReferences' => array_values(array_unique($refs)),
+            'estimatedReadingDuration' => $session['minutes'] ?? null, 'availableLanguages' => array_keys($parts),
+            'text' => array_map(static fn ($lines) => implode("\n\n", $lines), $parts)];
+    }
+    return $cache[$db] = $out;
+}
+
 /**
  * Every catalog record this server can currently see.
  *
@@ -875,6 +918,7 @@ function catalogRecords(PDO $db, ?array $types = null, bool $withText = false): 
 function catalogCacheClear(?PDO $db = null): void
 {
     $GLOBALS['catalogRecordsCache'] = new WeakMap();
+    $GLOBALS['catalogRamadanCache'] = new WeakMap();
     $GLOBALS['catalogAcademyMediaCache'] = new WeakMap();
 }
 
@@ -946,6 +990,12 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
     if ($allowed === null || isset($allowed['quran_surah'])) {
         for ($surah = 1; $surah <= 114; $surah++) $records[] = catalogVerseSurahRecord($surah);
     }
+    if ($allowed === null || isset($allowed['ramadan_session'])) {
+        foreach (catalogRamadanRelease($db) as $sid => $source) {
+            if (!$withText) unset($source['text']);
+            $records[] = $source + catalogApplyOverlay(catalogBlankRecord('ramadan_session', $sid), $overlay['ramadan_session'][$sid] ?? null);
+        }
+    }
     // Types with no local store: the imported overlay is their whole catalog.
     $seen = array_fill_keys(array_map(static fn (array $r): string => $r['canonicalId'], $records), true);
     foreach ($overlay as $type => $entries) {
@@ -954,6 +1004,10 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
             $canonical = catalogCanonicalId($type, (string) $id);
             if (isset($seen[$canonical])) continue;
             $record = catalogApplyOverlay(catalogBlankRecord($type, (string) $id), $entry);
+            // A metadata-only copy cannot revive an unavailable engine session.
+            if ($type === 'ramadan_session' && str_starts_with((string) $id, 'RAM-') && $record['publicationStatus'] === 'published') {
+                $record['publicationStatus'] = 'draft';
+            }
             if ($record['publicationStatus'] === null) $record['publicationStatus'] = 'draft';
             $records[] = $record;
             $seen[$canonical] = true;
@@ -1113,7 +1167,7 @@ function catalogSearch(PDO $db, array $filters, int $limit = CATALOG_LIST_DEFAUL
     // Package-owned types can be searched in SQL. This keeps a 300k-record overlay
     // from being materialised in PHP just to return one page.
     $only = isset($filters['contentType']) && is_string($filters['contentType']) ? catalogType($filters['contentType']) : null;
-    if ($only !== null && ($only['source'] === 'package' || $only['extensible'])) {
+    if ($only !== null && $filters['contentType'] !== 'ramadan_session' && ($only['source'] === 'package' || $only['extensible'])) {
         return catalogSearchOverlay($db, (string) $filters['contentType'], $filters, $limit, $offset);
     }
     if ($only === null) {
@@ -1356,7 +1410,7 @@ function catalogResolveOne(PDO $db, string $reference, ?string $type = null, ?in
         $type = $explicit['type'];
         $reference = $explicit['originalId'];
     }
-    if ($type !== null && (catalogType($type)['extensible'] ?? false)) {
+    if ($type !== null && $type !== 'ramadan_session' && (catalogType($type)['extensible'] ?? false)) {
         return catalogResolveOverlayOne($db, $type, $reference, $revision, $requirePublished);
     }
     $types = $type !== null ? [$type] : array_keys(catalogTypes());

@@ -30,6 +30,7 @@ const JRN_COVER_PATTERN = '#^/journey-media/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/[A-Z
 /** Append one line to the journey history. It never holds content text. */
 function jrnEvent(PDO $db, string $journeyId, string $action, array $detail, string $actor): void
 {
+    if ($journeyId === 'ramadan-v2') catalogCacheClear($db);
     $db->prepare('INSERT INTO journey_events(journey_id, action, detail, actor, at) VALUES (?, ?, ?, ?, ?)')
         ->execute([$journeyId, $action, catalogJson($detail), $actor, time()]);
 }

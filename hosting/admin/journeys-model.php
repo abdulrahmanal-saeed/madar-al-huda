@@ -571,6 +571,7 @@ function jrnRecordDecision(PDO $db, string $journeyId, string $target, string $t
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
             ->execute([$journeyId, $target, $targetId, $revision, $hash, $decision, $note, $reviewer, time()]);
         $db->exec('COMMIT');
+        if ($journeyId === 'ramadan-v2') catalogCacheClear($db);
         return ['journeyId' => $journeyId, 'target' => $target, 'id' => $targetId, 'decision' => $decision, 'published' => false];
     } catch (Throwable $e) {
         catalogRollback($db);

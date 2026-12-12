@@ -8,7 +8,7 @@ $reviewPage = max(1, min(100000, (int) ($_GET['queue_page'] ?? 1)));
 $reviewFocus = is_string($_GET['queue'] ?? null) ? $_GET['queue'] : '';
 $reviewGroups = [];
 $reviewFailed = [];
-$reviewAdd = static function (string $title, string $href, string $about, callable $read, string $kind = '', array $journey = []) use (&$reviewGroups, &$reviewFailed, $reviewOwner, $reviewPage, $reviewFocus): void {
+$reviewAdd = static function (string $title, string $href, string $about, callable $read, string $kind = '', array $journey = []) use ($db, &$reviewGroups, &$reviewFailed, $reviewOwner, $reviewPage, $reviewFocus): void {
     try {
         [$count, $rows] = $read();
         $key = $kind . ($journey['id'] ?? '');
@@ -16,6 +16,19 @@ $reviewAdd = static function (string $title, string $href, string $about, callab
         $pages = max(1, (int) ceil($count / $size));
         $page = $reviewFocus === $key ? min($pages, $reviewPage) : 1;
         $rows = array_slice($rows, ($page - 1) * $size, $size);
+        if ($kind === 'relations') {
+            $cache = [];
+            foreach ($rows as $i => $item) {
+                $relation = $item[4];
+                unset($rows[$i][4]);
+                $gate = reviewRelationGate($db, $relation, $cache);
+                if ($gate['reason'] === '') continue;
+                $approved = $relation['scientificReviewStatus'] === 'approved';
+                if ($gate['blocked'] || $approved) $rows[$i][3] = null;
+                $rows[$i][1] = adminChip('changes', $gate['reason'] . ($gate['blocked'] ? '' :
+                    ($approved ? ' · معتمدة بانتظار النشر' : ' · متاحة للاعتماد فقط')));
+            }
+        }
         $reviewGroups[] = compact('title','href','about','count','rows','kind','journey','key','page','pages');
     } catch (Throwable $error) {
         error_log('review queue: ' . $title . ': ' . $error->getMessage());
@@ -143,16 +156,16 @@ if (jrnAdminEnabled() && canSee($user, 'journeys')) {
 }
 
 if (canSee($user, 'relationships')) {
-    $reviewAdd('علاقات تنتظر المراجعة والنشر', $reviewLink('relationships'), 'العلاقات ذات الموانع تظهر دون مربع تحديد. لا يُنشر إلا ما كان طرفاه منشورين.',
+    $reviewAdd('علاقات تنتظر المراجعة والنشر', $reviewLink('relationships'), 'اعتماد ونشر المحدد ينشر الجاهز فقط ويحفظ اعتماد الباقي دون نشر. بعد نشر المصدر والهدف، حدّد العلاقة المعتمدة وانشرها. لا يحدث نشر تلقائي.',
         static function () use ($db, $reviewLink): array {
             $rows = [];
             $blockedRows = [];
             foreach (relationshipAll($db) as $row) {
                 if ($row['publicationStatus'] !== 'draft' || $row['readOnly']) continue;
-                $blocked = $row['blockers'] !== [];
+                $blocked = (bool) array_diff($row['blockers'], ['the source is not published', 'the target is not published']);
                 $item = [$row['sourceId'] . ' ← ' . $row['targetId'] . ' · ' . ($row['description']['ar'] ?: $row['relationType']),
                     $blocked ? adminChip('changes', 'فيها ما يمنع النشر') : adminStateChip($row['scientificReviewStatus']),
-                    $reviewLink('relationships', ['q' => $row['id']]), $blocked ? null : $row['id'] . '|' . $row['revision']];
+                    $reviewLink('relationships', ['q' => $row['id']]), $blocked ? null : $row['id'] . '|' . $row['revision'], $row];
                 if ($blocked) $blockedRows[] = $item;
                 else $rows[] = $item;
             }
