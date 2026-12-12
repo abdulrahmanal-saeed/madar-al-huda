@@ -24,7 +24,7 @@ $homeLast = canSee($user, 'history')
     ? $db->query('SELECT revision, published_at FROM publications ORDER BY revision DESC LIMIT 1')->fetch() ?: null
     : null;
 $homeLibrary = array_values(array_filter(
-    $adminNav['content']['groups']['أقسام المكتبة'] ?? [],
+    $adminNav['library']['groups']['المكتبة'] ?? [],
     static fn (array $item): bool => !$item['extra'],
 ));
 ?>

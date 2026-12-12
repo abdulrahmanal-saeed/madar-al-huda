@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /*
- * The admin menu: eight areas on a fixed rail, each with a short menu of its
+ * The admin menu: ten areas on a fixed rail, each with a short menu of its
  * own pages. Every page the dashboard has stays reachable from here, and each
  * library section (built-in or added from «ترتيب أقسام المكتبة») gets its own
- * direct link in «المحتوى», in the order the app shows them.
+ * direct link in «المكتبة», in the order the app shows them.
  *
  * A link is ['id', 'section', 'label', 'href', 'children', 'hidden', 'extra'].
  * Its id is the section, or section:tab / section:item for a page inside one,
@@ -15,7 +15,9 @@ declare(strict_types=1);
 const ADMIN_AREAS = [
     'home' => ['الرئيسية', 'M4 11 12 4l8 7v9h-5v-6H9v6H4z'],
     'review' => ['المراجعة', 'M5 5h14v14H5zM8 12l3 3 5-6'],
-    'content' => ['المحتوى', 'M6 4h12v16l-6-4-6 4z'],
+    'adhkar' => ['الأذكار والأدعية', 'M12 21s-7-4.6-9.3-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.3 12C19 16.4 12 21 12 21z'],
+    'library' => ['المكتبة', 'M4 4h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM20 4h-7a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h7z'],
+    'journeys' => ['الرحلات الإيمانية', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'],
     'academy' => ['الأكاديمية', 'M3 9l9-5 9 5-9 5zM7 11v5c3 2 7 2 10 0v-5'],
     'knowledge' => ['المعرفة', 'M8 7l8 1M7 8l2 8M12 17l5-7M6 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM18 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM10 15.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z'],
     'import' => ['الاستيراد', 'M12 4v11M7 10l5 5 5-5M5 20h14'],
@@ -74,7 +76,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
     $page = static fn (string $section, ?string $label = null): array => $link($section, '', [], $label);
     $tab = static fn (string $key) => $link('academy', 'academy:' . $key, ['tab' => $key], ADMIN_NAV_LABELS['academy:' . $key] ?? $academyTabs[$key] ?? $key);
 
-    // «المحتوى ← أقسام المكتبة»: one link per section, as the app orders them.
+    // «المكتبة»: one link per section, as the app orders them.
     $library = [];
     foreach ($librarySections as $entry) {
         if (!is_array($entry) || !is_string($entry['id'] ?? null)) continue;
@@ -93,22 +95,26 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         $library[] = $item;
     }
     // Pages that edit library content but are not one of the app's library tiles.
-    foreach (['reciters', 'tafsir', 'tafsir_journey'] as $section) $library[] = $page($section);
+    foreach (['reciters', 'tafsir'] as $section) $library[] = $page($section);
+    // Library management pages live with the library content.
+    $library[] = $page('library_sections');
+    $library[] = $page('library_promo');
     $add = $link('library_sections', 'library_sections:new', [], '+ قسم جديد');
     $add['extra'] = true;
     $library[] = $add;
 
+    $journeysHub = $link('journeys', 'journeys:home', [], 'الرحلات الإيمانية');
+
     $areas = [
         'home' => ['اليوم' => [$page('home')]],
         'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('history')]],
-        'content' => [
-            'الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas')],
-            'أقسام المكتبة' => $library,
-        ],
+        'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('widget_content')]],
+        'library' => ['المكتبة' => $library],
+        'journeys' => ['الرحلات الإيمانية' => [$journeysHub, $page('tafsir_journey')]],
         'academy' => array_map(static fn (array $keys): array => array_map($tab, $keys), ADMIN_ACADEMY_GROUPS),
         'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
         'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
-        'app' => ['التطبيق' => [$page('appearance'), $page('library_sections'), $page('library_promo'), $page('app_settings'), $page('widget_content'), $page('releases')]],
+        'app' => ['التطبيق' => [$page('appearance'), $page('app_settings'), $page('releases')]],
         'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
 

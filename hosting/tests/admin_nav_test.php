@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// The admin menu (admin-nav.php): eight areas, every dashboard page reachable, a direct link per library section in the app's order,
+// The admin menu (admin-nav.php): ten areas, every dashboard page reachable, a direct link per library section in the app's order,
 // role filtering, the current area, search, and the colour-mode cookie.
 require_once __DIR__ . '/../admin/sections.php';
 require_once __DIR__ . '/../admin/admin-nav.php';
@@ -39,7 +39,7 @@ $library = [
     ['id' => 'articles', 'kind' => 'builtin', 'visible' => true],
 ];
 $ownerNav = adminNavigation($sections, $library, static fn (string $s): bool => true, $academyTabs);
-navCheck(array_keys($ownerNav) === ['home', 'review', 'content', 'academy', 'knowledge', 'import', 'app', 'system'], 'eight areas in order');
+navCheck(array_keys($ownerNav) === ['home', 'review', 'adhkar', 'library', 'journeys', 'academy', 'knowledge', 'import', 'app', 'system'], 'ten areas in order');
 
 $links = adminNavLinks($ownerNav);
 $reached = array_unique(array_column($links, 'section'));
@@ -52,8 +52,8 @@ $ids = array_column($links, 'id');
 navCheck(count($ids) === count(array_unique($ids)), 'no page is linked twice');
 
 // Library sections: one link each, in the app's order; duas sits with the adhkar, radio has nothing to edit.
-$libraryLinks = array_values(array_filter($ownerNav['content']['groups']['أقسام المكتبة'], static fn (array $i): bool => !$i['extra']));
-navCheck(array_column($libraryLinks, 'label') === ['السيرة النبوية', 'الحديث', 'قصص الأنبياء', 'قصص الصحابة', 'أسماء الله الحسنى', 'الفقه المقارن', 'المقالات', 'x', 'x', 'ختمة التفسير'],
+$libraryLinks = array_values(array_filter($ownerNav['library']['groups']['المكتبة'], static fn (array $i): bool => !$i['extra']));
+navCheck(array_column($libraryLinks, 'label') === ['السيرة النبوية', 'الحديث', 'قصص الأنبياء', 'قصص الصحابة', 'أسماء الله الحسنى', 'الفقه المقارن', 'المقالات', 'x', 'x', 'ترتيب أقسام المكتبة', 'x'],
     'library links follow the app order: ' . implode('، ', array_column($libraryLinks, 'label')));
 navCheck($libraryLinks[0]['href'] === './?section=library_sections&edit=seerah', 'a custom section opens its own page directly');
 navCheck($libraryLinks[2]['hidden'] === true && $libraryLinks[1]['hidden'] === false, 'a section hidden in the app is marked');
@@ -66,9 +66,10 @@ $ownerOnly = ['appearance', 'app_settings', 'widget_content', 'library_sections'
 $editorNav = adminNavigation($sections, $library, static fn (string $s): bool => !in_array($s, $ownerOnly, true), $academyTabs);
 $editorSections = array_column(adminNavLinks($editorNav), 'section');
 navCheck(array_intersect($ownerOnly, $editorSections) === [], 'editor menu has no owner-only page');
-navCheck(array_column($editorNav['app']['groups']['التطبيق'], 'section') === ['library_promo'], 'an editor keeps only the app pages their role opens');
+navCheck(!isset($editorNav['app']), 'an editor has no app pages left (all owner-only)');
+navCheck(isset($editorNav['library']) && in_array('library_promo', array_column($editorNav['library']['groups']['المكتبة'], 'section'), true), 'an editor still reaches the library cards page');
 navCheck(array_keys(adminNavigation($sections, $library, static fn (string $s): bool => $s === 'home', $academyTabs)) === ['home'], 'an area with no allowed page is hidden');
-navCheck(!in_array('library_sections', array_column($editorNav['content']['groups']['أقسام المكتبة'], 'section'), true), 'custom-section links and «new section» need the sections page');
+navCheck(!in_array('library_sections', array_column($editorNav['library']['groups']['المكتبة'], 'section'), true), 'custom-section links and «new section» need the sections page');
 navCheck(isset($editorNav['system']) && array_column($editorNav['system']['groups']['النظام'], 'section') === ['account'], 'account stays reachable for an editor');
 
 // Feature flags: a page the server did not enable is not linked.
@@ -82,9 +83,9 @@ navCheck(adminCurrentId('academy', []) === 'academy:overview', 'academy defaults
 navCheck(adminCurrentId('academy', ['tab' => 'review']) === 'academy:lessons', 'old academy review links count as lessons');
 navCheck(adminCurrentArea($ownerNav, adminCurrentId('academy', ['tab' => 'drive']), 'academy') === 'import', 'academy Drive import lives in the import area');
 navCheck(adminCurrentArea($ownerNav, adminCurrentId('academy', ['tab' => 'exams']), 'academy') === 'academy', 'academy exams live in the academy area');
-navCheck(adminCurrentArea($ownerNav, adminCurrentId('library_sections', ['edit' => 'seerah']), 'library_sections') === 'content', 'editing a custom section is content');
-navCheck(adminCurrentArea($ownerNav, adminCurrentId('library_sections', []), 'library_sections') === 'app', 'ordering the sections is app');
-navCheck(adminCurrentArea($ownerNav, 'episode_texts', 'episode_texts') === 'content', 'child pages belong to their area');
+navCheck(adminCurrentArea($ownerNav, adminCurrentId('library_sections', ['edit' => 'seerah']), 'library_sections') === 'library', 'editing a custom section is library');
+navCheck(adminCurrentArea($ownerNav, adminCurrentId('library_sections', []), 'library_sections') === 'library', 'ordering the sections is library');
+navCheck(adminCurrentArea($ownerNav, 'episode_texts', 'episode_texts') === 'library', 'child pages belong to their area');
 navCheck(adminCurrentArea($ownerNav, 'home', 'home') === 'home', 'home area');
 
 // Search folds Arabic spelling and matches the area and group too.
