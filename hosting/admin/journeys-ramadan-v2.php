@@ -108,6 +108,13 @@ function rv2ReadPackage(array $files): array
         if (jrnText($session['title'] ?? null) === null || jrnText($session['body'] ?? null) === null) {
             $issues[] = "session $id: title and body need Arabic and English";
         }
+        if (isset($session['activityDetails'])) {
+            try {
+                rv2ActivityText($session);
+            } catch (InvalidArgumentException $e) {
+                $issues[] = "session $id: " . $e->getMessage();
+            }
+        }
         $condition = $session['condition'] ?? null;
         if ($condition !== null && !isset(RV2_CONDITIONS[$condition])) {
             $issues[] = "session $id: unknown condition";
@@ -260,10 +267,43 @@ function rv2BuildDefinition(array $package): array
         $phase['sessions'] = array_values($phase['sessions']);
     }
     unset($phase);
-    return ['id' => RV2_JOURNEY_ID, 'version' => 1, 'title' => ['ar' => 'رمضان', 'en' => 'Ramadan'],
+    return ['id' => RV2_JOURNEY_ID, 'version' => 1, 'title' => ['ar' => 'رحلة إلى رمضان', 'en' => 'Journey to Ramadan'],
         'category' => 'season', 'publication' => 'draft',
         'plans' => [['id' => 'ramadan', 'strategy' => 'conditional-calendar']],
         'phases' => array_values($phases)];
+}
+
+/** Render the private exercises as text. No answers or reflections are collected. */
+function rv2ActivityText(array $session): ?array
+{
+    $summary = jrnText($session['activity'] ?? null);
+    $details = $session['activityDetails'] ?? null;
+    if ($details === null) return $summary;
+    $pair = static function (mixed $raw): array {
+        $value = jrnText($raw);
+        if (!$value || trim($value['ar']) === '' || trim($value['en']) === '') {
+            throw new InvalidArgumentException('activityDetails: both languages are required');
+        }
+        return $value;
+    };
+    if (!is_array($details) || !jrnIsId($details['id'] ?? null)) throw new InvalidArgumentException('activityDetails: invalid id');
+    foreach (['submission', 'mandatoryStorage', 'collectSensitiveData', 'score'] as $flag) {
+        if (($details['privacy'][$flag] ?? null) !== false) throw new InvalidArgumentException("activityDetails: disable $flag");
+    }
+    $parts = [$pair($summary)];
+    $worksheet = match ($details['kind'] ?? null) {
+        'optional_worksheet' => true,
+        'reuse_existing_card' => false,
+        default => throw new InvalidArgumentException('activityDetails: unknown kind'),
+    };
+    if ($worksheet) $parts[] = $pair($details['content'] ?? null);
+    $rows = $details[$worksheet ? 'checks' : 'fields'] ?? null;
+    if (!is_array($rows) || !array_is_list($rows) || !$rows) throw new InvalidArgumentException('activityDetails: missing checks or fields');
+    foreach ($rows as $row) {
+        $parts[] = $pair($row);
+        if ($worksheet) $parts[] = $pair(['ar' => $row['answerAr'] ?? null, 'en' => $row['answerEn'] ?? null]);
+    }
+    return ['ar' => implode("\n\n", array_column($parts, 'ar')), 'en' => implode("\n\n", array_column($parts, 'en'))];
 }
 
 /**
@@ -274,7 +314,7 @@ function rv2SessionDraftBody(array $session): array
 {
     $documents = [];
     foreach (['body' => 'overview', 'activity' => 'note'] as $field => $kind) {
-        $text = jrnText($session[$field] ?? null);
+        $text = $field === 'activity' ? rv2ActivityText($session) : jrnText($session[$field] ?? null);
         if ($text === null) continue;
         foreach (['ar', 'en'] as $lang) {
             $documents[] = ['kind' => $kind, 'language' => $lang, 'title' => null, 'plainText' => $text[$lang]];
@@ -282,7 +322,12 @@ function rv2SessionDraftBody(array $session): array
     }
     return ['title' => jrnText($session['title'] ?? null), 'documents' => $documents,
         'source' => ['packageId' => RV2_PACKAGE_ID, 'sessionId' => $session['id'],
-            'sourceDocumentId' => is_string($session['sourceDocumentId'] ?? null) ? $session['sourceDocumentId'] : null]];
+            'sourceDocumentId' => is_string($session['sourceDocumentId'] ?? null) ? $session['sourceDocumentId'] : null]
+            + (isset($session['activityDetails']) ? [
+                'activityId' => $session['activityDetails']['id'],
+                'activitySource' => $session['activityDetails']['sourceDocumentId'] ?? null,
+                'activityRevision' => $session['activityDetails']['sourceRevisionId'] ?? null,
+            ] : [])];
 }
 
 /**

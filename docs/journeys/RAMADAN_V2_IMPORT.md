@@ -1,4 +1,18 @@
-# Ramadan V2 dry run
+# Ramadan V2 conversion and import
+
+The hosted owner dashboard enables Journeys by default. Set
+MADAR_JOURNEYS_ADMIN=0 to hide it. The separate MCP grant is unchanged.
+Use the Import tab to preview the converted JSON and save the same file
+as private drafts. Conversion alone never changes the site.
+
+The activity note includes the existing goal card fields or the complete
+worksheet, including checks and answers, in each language. These are
+read-only prompts. There are no submissions, scores or personal responses.
+Source IDs and revision details stay in private draft metadata. The
+existing release, withdrawal and access rules apply. No SEO or GEO page,
+sitemap entry or structured data is generated.
+
+## Original readiness review
 
 Status: dry run only. Nothing was imported, written to a database, linked
 or published. The package says `publishAllowed: false`, and so does
