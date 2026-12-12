@@ -299,6 +299,16 @@ label.check { display: flex; align-items: center; gap: .4rem; }
 .review-rows li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 .review-rows a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .review-rows a:hover { color: var(--accent-ink); text-decoration: underline; }
+.queue-actions { display:flex; gap:.75rem 1rem; align-items:center; flex-wrap:wrap; padding-block:.8rem; }
+.queue-actions label:not([hidden]) { display:flex; align-items:center; gap:.5rem; margin:0; flex-wrap:wrap; }
+.queue-actions input[type=text] { width:min(18rem,100%); }
+.queue-items { max-height:62vh; overflow:auto; overscroll-behavior:contain; }
+.queue-items li > div { flex:1; min-width:0; }
+.queue-items details p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.queue-items summary { cursor:pointer; color:var(--accent-ink); }
+.queue-items input[type=checkbox], .queue-actions input[type=checkbox] { width:1.25rem; height:1.25rem; flex:none; }
+.queue-items li:has(:checked) { background:color-mix(in srgb,var(--accent-ink) 8%,transparent); }
+.review-group { scroll-margin-top:6rem; }
 .review-clear { margin: 0; padding-inline-start: 1.2rem; color: var(--muted); }
 .review-clear li { margin: .2rem 0; }
 /* Reports from the app */

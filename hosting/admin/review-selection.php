@@ -1,0 +1,152 @@
+<?php
+declare(strict_types=1);
+
+/** Bind the whole release to what the owner saw, including earlier decisions and settings. */
+function reviewJourneyStamp(PDO $db, string $id): string
+{
+    $entry = jrnDefinition($db, $id) ?? throw new InvalidArgumentException('الرحلة غير موجودة.');
+    $events = $db->prepare('SELECT MAX(id) FROM journey_events WHERE journey_id = ?');
+    $events->execute([$id]);
+    return hash('sha256', catalogJson([$entry, jrnSessionHeads($db, $id), jrnLatestDecisions($db, $id, 'session'),
+        jrnMediaRows($db, $id), jrnLatestDecisions($db, $id, 'media'), jrnSettings($db, $id), $events->fetchColumn()]));
+}
+
+/** All selected approvals and the optional release belong to one transaction. */
+function reviewJourneySelection(PDO $db, string $id, array $selected, string $stamp, string $note, bool $publish, string $actor): string
+{
+    if (!jrnAdminEnabled() || !jrnIsId($id) || ($publish && $id === JRN_TAFSIR_ID) || mb_strlen($note) > JRN_MAX_NOTE) {
+        throw new InvalidArgumentException('راجع الرحلة والملاحظة قبل المتابعة.');
+    }
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        if (!hash_equals(reviewJourneyStamp($db, $id), $stamp)) throw new InvalidArgumentException('تغيّرت الرحلة. حدّث الصفحة وراجع النسخة الجديدة.');
+        $entry = jrnDefinition($db, $id);
+        $sessions = jrnSessions($entry['definition']);
+        $heads = jrnSessionHeads($db, $id);
+        $reviews = jrnLatestDecisions($db, $id, 'session');
+        $write = $db->prepare("INSERT INTO journey_reviews(journey_id,target,target_id,revision,body_hash,decision,note,reviewer,decided_at)
+            VALUES (?, 'session', ?, ?, ?, 'approved', ?, ?, ?)");
+        foreach ($selected as $key) {
+            $head = $heads[$key] ?? null;
+            if (!$head || !isset($sessions[$key]) || jrnReviewState($reviews[$key] ?? null, $head['hash']) === 'approved') {
+                throw new InvalidArgumentException('جلسة غير متاحة للاعتماد.');
+            }
+            $write->execute([$id, $key, $head['revision'], $head['hash'], $note, $actor, time()]);
+        }
+        if ($selected) jrnEvent($db, $id, 'review_selected', ['sessions' => $selected], $actor);
+        if ($publish) {
+            if (array_diff_key($heads, $sessions) || array_diff_key($sessions, $heads)) {
+                throw new InvalidArgumentException('لا تتطابق الجلسات مع تعريف الرحلة.');
+            }
+            foreach (jrnSessionRows($db, $id) as $row) {
+                if ($row['review'] !== 'approved') throw new InvalidArgumentException('النشر يتطلب اعتماد كل الجلسات. استخدم «اعتماد المحدد» لحفظ جزء منها. لم يُحفظ أي تغيير.');
+            }
+            try {
+                jrnReleaseLocked($db, $id, $entry['revision'], $actor);
+            } catch (InvalidArgumentException $error) {
+                throw new InvalidArgumentException('لم يتم النشر. راجع المراجع والوسائط وتقرير الجاهزية في إدارة الرحلة.', 0, $error);
+            }
+            $settings = array_intersect_key(jrnSettings($db, $id), JRN_SETTINGS_DEFAULT);
+            jrnWriteSettingsLocked($db, $id, ['enabled' => true, 'homeVisible' => true] + $settings, $actor);
+        }
+        $db->exec('COMMIT');
+        return $publish ? 'نُشرت الرحلة وفُعّل ظهورها في الرئيسية.' : 'تم اعتماد الجلسات المحددة دون نشر. العدد ' . count($selected);
+    } catch (Throwable $e) {
+        catalogRollback($db);
+        throw $e;
+    }
+}
+
+/** Verify the endpoints and selected versions under the same lock as publication. */
+function reviewRelationshipSelection(PDO $db, array $selected, bool $publish, string $actor, string $note): string
+{
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $now = time();
+        $update = $db->prepare("UPDATE relationship_records SET scientific_review_status='approved', editorial_status=?,
+            publication_status=?, revision=revision+1, updated_by=?, updated_at=? WHERE id=? AND revision=? AND publication_status='draft'");
+        $decision = $db->prepare("INSERT INTO relationship_reviews(relationship_id,revision,decision,note,reviewer,at) VALUES (?,?,'approved',?,?,?)");
+        $history = $db->prepare('INSERT INTO relationship_revisions(relationship_id,revision,body,actor,at,reason) VALUES (?,?,?,?,?,?)');
+        foreach ($selected as $value) {
+            [$id, $revision] = array_pad(explode('|', $value, 2), 2, '');
+            $row = relationshipRow($db, $id);
+            if (!$row || $row['publicationStatus'] !== 'draft' || $row['blockers'] || (string) $row['revision'] !== $revision
+                || (!$publish && $row['scientificReviewStatus'] === 'approved')) {
+                throw new InvalidArgumentException("تغيّرت العلاقة أو عليها مانع. لم يُحفظ أي تغيير. $id");
+            }
+            foreach (['source', 'target'] as $end) {
+                $result = catalogResolveOne($db, $row[$end . 'Id'], $row[$end . 'Type'], $row[$end . 'Revision'], true);
+                if (!$result['success']) throw new InvalidArgumentException("راجع حالة المصدر والهدف للعلاقة $id");
+            }
+            $update->execute([$publish ? 'published' : 'approved', $publish ? 'published' : 'draft', $actor, $now, $id, $revision]);
+            if ($update->rowCount() !== 1) throw new InvalidArgumentException('تغيّرت العلاقة. حدّث الصفحة.');
+            if ($row['scientificReviewStatus'] !== 'approved') $decision->execute([$id, $revision, $note, $actor, $now]);
+            $history->execute([$id, $row['revision'] + 1, catalogJson(relationshipRow($db, $id)), $actor, $now,
+                $publish ? 'review queue publication' : 'review queue approval']);
+        }
+        $db->exec('COMMIT');
+        relationshipCacheClear($db);
+        return ($publish ? 'نُشرت العلاقات المحددة. العدد ' : 'اعتُمدت العلاقات المحددة. العدد ') . count($selected);
+    } catch (Throwable $e) {
+        catalogRollback($db);
+        throw $e;
+    }
+}
+
+function reviewSelection(PDO $db, array $user, array $post): string
+{
+    if (($user['role'] ?? '') !== 'owner' || ($post['confirmed'] ?? '') !== 'yes') throw new InvalidArgumentException('يلزم تأكيد المالك.');
+    $kind = $post['kind'] ?? '';
+    $selected = $post['picked'] ?? [];
+    $note = $post['note'] ?? '';
+    $mode = $post['decision'] ?? '';
+    $publish = $mode === 'publish';
+    if (!is_string($kind) || !is_array($selected) || !array_is_list($selected) || count($selected) > 500
+        || !is_string($note) || mb_strlen($note) > 2000 || !in_array($mode, ['approve', 'publish'], true)
+        || (!$selected && !($publish && $kind === 'journey'))) throw new InvalidArgumentException('حدّد ما تريد أولًا.');
+    foreach ($selected as $item) {
+        if (!is_string($item) || $item === '' || strlen($item) > 512) throw new InvalidArgumentException('اختيار غير صالح.');
+    }
+    if (count(array_unique($selected)) !== count($selected)) throw new InvalidArgumentException('تكرّر اختيار عنصر.');
+    $actor = 'user:' . (int) $user['id'];
+    if ($kind === 'journey' && is_string($post['journey'] ?? null) && is_string($post['stamp'] ?? null)) {
+        return reviewJourneySelection($db, $post['journey'], $selected, $post['stamp'], trim($note), $publish, $actor);
+    }
+    if ($kind === 'relations') return reviewRelationshipSelection($db, $selected, $publish, $actor, trim($note));
+    if ($kind === 'academy' && $publish) {
+        $result = academyPublishLessons($db, $user, $selected);
+        return 'نُشرت الدروس بمكوّناتها. عدد الدروس ' . $result['lessons'];
+    }
+    if ($kind === 'fiqh' && $publish) {
+        $items = [];
+        foreach ($selected as $value) {
+            if (!preg_match('/^([a-z0-9_-]+)\|(\d+)\|(\d+)$/D', $value, $m)) throw new InvalidArgumentException('مسألة غير صالحة.');
+            $items[] = ['id' => $m[1], 'revision' => (int) $m[2], 'event' => (int) $m[3]];
+        }
+        $result = fiqhPublishBulk($db, (int) $user['id'], $items);
+        return 'نُشر من المسائل ' . count($result['published']) . '، وتُخطّي ' . count($result['skipped']);
+    }
+    if (($kind === 'tafsir' && $publish) || ($kind === 'hadith' && !$publish)) {
+        $done = 0;
+        $skipped = [];
+        foreach ($selected as $value) {
+            [$id, $rev] = array_pad(explode('|', $value, 2), 2, '');
+            try {
+                if ($kind === 'tafsir') {
+                    $row = tafsirVersion($db, $id, $rev);
+                    if (($row['status'] ?? '') !== 'review') throw new InvalidArgumentException();
+                    tafsirPublish($db, $user, $id, $rev);
+                } else {
+                    if (!ctype_digit($rev)) throw new InvalidArgumentException();
+                    hadithQueueApprove($db, $user, $id, (int) $rev, $note);
+                }
+                $done++;
+            } catch (InvalidArgumentException|RuntimeException $e) {
+                $skipped[] = $id;
+            }
+        }
+        return ($publish ? 'نُشر من التفاسير ' : 'اعتُمد من الملاحظات دون نشر الحديث ') . $done
+            . ($skipped ? '، راجع العناصر التي تعذّر تنفيذها في القسم ' . implode('، ', $skipped) : '');
+    }
+    throw new InvalidArgumentException('هذا القرار غير متاح لهذا القسم.');
+}

@@ -543,16 +543,22 @@ function jrnSaveSettings(PDO $db, string $journeyId, array $raw, string $actor):
         'offline' => $raw['offline'], 'cover' => $cover];
     $db->exec('BEGIN IMMEDIATE');
     try {
-        $db->prepare('INSERT INTO journey_settings(journey_id, body, actor, updated_at) VALUES (?, ?, ?, ?)
-            ON CONFLICT(journey_id) DO UPDATE SET body = excluded.body, actor = excluded.actor, updated_at = excluded.updated_at')
-            ->execute([$journeyId, catalogJson($body), $actor, time()]);
-        jrnEvent($db, $journeyId, 'settings', $body, $actor);
+        jrnWriteSettingsLocked($db, $journeyId, $body, $actor);
         $db->exec('COMMIT');
     } catch (Throwable $e) {
         catalogRollback($db);
         throw $e;
     }
     return $body + ['journeyId' => $journeyId, 'published' => false];
+}
+
+/** Internal helper. Caller owns the write transaction and authorization. */
+function jrnWriteSettingsLocked(PDO $db, string $journeyId, array $body, string $actor): void
+{
+    $db->prepare('INSERT INTO journey_settings(journey_id, body, actor, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT(journey_id) DO UPDATE SET body = excluded.body, actor = excluded.actor, updated_at = excluded.updated_at')
+        ->execute([$journeyId, catalogJson($body), $actor, time()]);
+    jrnEvent($db, $journeyId, 'settings', $body, $actor);
 }
 
 /* ---------- Releases ---------- */
@@ -580,25 +586,32 @@ function jrnRelease(PDO $db, string $journeyId, int $expectedDefinition, bool $o
     jrnMigrate($db);
     $db->exec('BEGIN IMMEDIATE');
     try {
-        $entry = jrnDefinition($db, $journeyId) ?? throw new InvalidArgumentException('NOT_FOUND: Unknown journey.');
-        if ($entry['revision'] !== $expectedDefinition) throw new InvalidArgumentException('The definition changed after you opened it.');
-        $readiness = jrnReadiness($db, $journeyId);
-        if (!$readiness['readyForRelease']) throw new InvalidArgumentException('Not ready: the readiness report still has open items.');
-        $sessions = [];
-        foreach (jrnSessionHeads($db, $journeyId) as $id => $head) $sessions[$id] = ['revision' => $head['revision'], 'hash' => $head['hash']];
-        $media = [];
-        foreach (jrnMediaRows($db, $journeyId) as $id => $row) $media[$id] = $row['hash'];
-        $snapshot = ['definitionRevision' => $entry['revision'],
-            'definitionHash' => hash('sha256', catalogJson($entry['definition'])), 'sessions' => $sessions, 'media' => $media];
-        $db->prepare("INSERT INTO journey_releases(journey_id, action, snapshot, actor, decided_at) VALUES (?, 'release', ?, ?, ?)")
-            ->execute([$journeyId, catalogJson($snapshot), $actor, time()]);
-        jrnEvent($db, $journeyId, 'release', ['definitionRevision' => $entry['revision'], 'sessions' => count($sessions)], $actor);
+        $snapshot = jrnReleaseLocked($db, $journeyId, $expectedDefinition, $actor);
         $db->exec('COMMIT');
         return ['journeyId' => $journeyId, 'released' => true, 'deployed' => false] + $snapshot;
     } catch (Throwable $e) {
         catalogRollback($db);
         throw $e;
     }
+}
+
+/** Internal helper. Caller owns the write transaction and authorization. */
+function jrnReleaseLocked(PDO $db, string $journeyId, int $expectedDefinition, string $actor): array
+{
+    $entry = jrnDefinition($db, $journeyId) ?? throw new InvalidArgumentException('NOT_FOUND: Unknown journey.');
+    if ($entry['revision'] !== $expectedDefinition) throw new InvalidArgumentException('The definition changed after you opened it.');
+    $readiness = jrnReadiness($db, $journeyId);
+    if (!$readiness['readyForRelease']) throw new InvalidArgumentException('Not ready: the readiness report still has open items.');
+    $sessions = [];
+    foreach (jrnSessionHeads($db, $journeyId) as $id => $head) $sessions[$id] = ['revision' => $head['revision'], 'hash' => $head['hash']];
+    $media = [];
+    foreach (jrnMediaRows($db, $journeyId) as $id => $row) $media[$id] = $row['hash'];
+    $snapshot = ['definitionRevision' => $entry['revision'],
+        'definitionHash' => hash('sha256', catalogJson($entry['definition'])), 'sessions' => $sessions, 'media' => $media];
+    $db->prepare("INSERT INTO journey_releases(journey_id, action, snapshot, actor, decided_at) VALUES (?, 'release', ?, ?, ?)")
+        ->execute([$journeyId, catalogJson($snapshot), $actor, time()]);
+    jrnEvent($db, $journeyId, 'release', ['definitionRevision' => $entry['revision'], 'sessions' => count($sessions)], $actor);
+    return $snapshot;
 }
 
 function jrnWithdraw(PDO $db, string $journeyId, bool $ownerConfirmed, string $actor): array

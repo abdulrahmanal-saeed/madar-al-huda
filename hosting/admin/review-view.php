@@ -1,19 +1,22 @@
 <?php
 declare(strict_types=1);
-// «قائمة المراجعة»: one read of what waits for a decision in every module. It reads the existing
-// tables only, changes nothing, and every row opens the module's own page, where the decision is made.
+// Unified queue. Only the owner can submit publication decisions.
 if (!defined('MADAR_ADMIN') || !$active || $user === null) exit;
-
-/**
- * Each group: title, page, count, up to five rows [label, chip HTML, href], and a line on what the group holds.
- * A group whose source cannot be read shows that, without stopping the rest of the page.
- */
+require_once __DIR__ . '/review-selection.php';
+$reviewOwner = $user['role'] === 'owner';
+$reviewPage = max(1, min(100000, (int) ($_GET['queue_page'] ?? 1)));
+$reviewFocus = is_string($_GET['queue'] ?? null) ? $_GET['queue'] : '';
 $reviewGroups = [];
 $reviewFailed = [];
-$reviewAdd = static function (string $title, string $href, string $about, callable $read) use (&$reviewGroups, &$reviewFailed): void {
+$reviewAdd = static function (string $title, string $href, string $about, callable $read, string $kind = '', array $journey = []) use (&$reviewGroups, &$reviewFailed, $reviewOwner, $reviewPage, $reviewFocus): void {
     try {
         [$count, $rows] = $read();
-        $reviewGroups[] = ['title' => $title, 'href' => $href, 'about' => $about, 'count' => (int) $count, 'rows' => array_slice($rows, 0, 5)];
+        $key = $kind . ($journey['id'] ?? '');
+        $size = !$reviewOwner || !$kind ? 5 : ($kind === 'journey' ? 200 : 50);
+        $pages = max(1, (int) ceil($count / $size));
+        $page = $reviewFocus === $key ? min($pages, $reviewPage) : 1;
+        $rows = array_slice($rows, ($page - 1) * $size, $size);
+        $reviewGroups[] = compact('title','href','about','count','rows','kind','journey','key','page','pages');
     } catch (Throwable $error) {
         error_log('review queue: ' . $title . ': ' . $error->getMessage());
         $reviewFailed[] = ['title' => $title, 'href' => $href];
@@ -55,44 +58,39 @@ if (canSee($user, 'fiqh_editor')) {
             $ready = fiqhReadyToPublish($db, null, 200);
             $rows = array_map(static fn (array $state): array => [
                 $state['title'], adminChip('draft', $state['everPublished'] ? 'تعديل غير منشور' : 'مسودة مكتملة'),
-                $reviewLink('fiqh_editor', ['issue' => $state['id']]),
-            ], array_slice($ready, 0, 5));
+                $reviewLink('fiqh_editor', ['issue' => $state['id']]), implode('|', [$state['id'], $state['revision'], $state['event']]),
+            ], $ready);
             return [count($ready), $rows];
-        });
+        }, 'fiqh');
 }
 
 if (canSee($user, 'hadith_editor') && in_array($user['role'], HADITH_ROLES_REVIEW, true)) {
     $reviewAdd('ملاحظات مراجعة الحديث', $reviewLink('hadith_editor', ['tab' => 'archive']),
-        'ملاحظات تحريرية على أحاديث، قيد المراجعة أو تحتاج تعديلًا أو تغيّر نصها بعد المراجعة.',
+        'ملاحظات تحريرية على أحاديث، قيد المراجعة أو تحتاج تعديلًا أو تغيّر نصها بعد المراجعة. اعتماد الملاحظة لا ينشر الحديث.',
         static function () use ($db, $reviewLink): array {
-            hadithReviewMigrate($db);
-            $open = ['in_review', 'needs_changes', 'stale'];
-            $counts = hadithReviewCounts($db, [], 'status');
-            $count = array_sum(array_intersect_key($counts, array_flip($open)));
-            if ($count === 0) return [0, []];
-            $query = $db->query("SELECT hadith_id, field_path, status FROM hadith_reviews WHERE status IN ('in_review', 'needs_changes', 'stale') ORDER BY updated_at DESC LIMIT 5");
-            $rows = [];
-            foreach ($query as $row) {
-                $rows[] = [$row['hadith_id'] . ' · ' . $row['field_path'], adminStateChip($row['status'], hadithReviewStatusLabel($row['status'])),
-                    $reviewLink('hadith_editor', ['tab' => 'archive', 'id' => $row['hadith_id']])];
-            }
-            return [$count, $rows];
-        });
+            return hadithQueueRows($db, $reviewLink);
+        }, 'hadith');
 }
 
 if (canSee($user, 'academy')) {
     $reviewAdd('دروس الأكاديمية الجاهزة', $reviewLink('academy', ['tab' => 'lessons']),
-        'دروس مكتملة الأجزاء ما زالت مسودة، ودروس منشورة فيها تعديل لم يُنشر.',
+        'دروس مكتملة الأجزاء ما زالت مسودة، ودروس منشورة فيها تعديل لم يُنشر. يُنشر الدرس مع مكوّناته.',
         static function () use ($db, $reviewLink): array {
             $waiting = array_filter(academyLessonCompleteness($db), static fn (array $lesson): bool =>
                 ($lesson['status'] === 'draft' && $lesson['missing'] === []) || ($lesson['status'] === 'published' && $lesson['pendingChanges']));
             $rows = [];
-            foreach (array_slice($waiting, 0, 5, true) as $id => $lesson) {
+            foreach ($waiting as $id => $lesson) {
+                try {
+                    $token = $id . ':' . academyPublicationSnapshot(academyPublicationBundle($db, (string) $id));
+                } catch (InvalidArgumentException) {
+                    $token = null;
+                }
                 $rows[] = [(string) $id, adminChip('draft', $lesson['status'] === 'draft' ? 'مسودة مكتملة' : 'تعديل غير منشور'),
-                    $reviewLink('academy', ['tab' => 'lessons', 'kind' => 'lesson', 'id' => (string) $id])];
+                    $reviewLink('academy', ['tab' => 'lessons', 'kind' => 'lesson', 'id' => (string) $id]),
+                    $token];
             }
             return [count($waiting), $rows];
-        });
+        }, 'academy');
 }
 
 if (canSee($user, 'tafsir')) {
@@ -101,40 +99,65 @@ if (canSee($user, 'tafsir')) {
             tafsirMigrate($db);
             $waiting = array_values(array_filter(tafsirVersions($db), static fn (array $version): bool => $version['status'] === 'review'));
             $rows = array_map(static fn (array $version): array => [$version['book_id'] . ' · ' . $version['version'], adminStateChip('review'),
-                $reviewLink('tafsir')], array_slice($waiting, 0, 5));
+                $reviewLink('tafsir'), $version['book_id'] . '|' . $version['version']], $waiting);
             return [count($waiting), $rows];
-        });
+        }, 'tafsir');
 }
 
 if (jrnAdminEnabled() && canSee($user, 'journeys')) {
-    $reviewAdd('جلسات الرحلات', $reviewLink('journeys'), 'جلسات تنتظر المراجعة، أو طُلب تعديلها، أو تغيّرت بعد اعتمادها.',
-        static function () use ($db, $reviewLink): array {
-            $count = 0;
-            $rows = [];
-            foreach (jrnList($db) as $journey) {
-                foreach (jrnSessionRows($db, $journey['id']) as $session) {
-                    if (!in_array($session['review'], ['pending', 'stale', 'changes_requested'], true)) continue;
-                    $count++;
-                    $title = is_array($journey['title']) ? (string) ($journey['title']['ar'] ?? $journey['id']) : (string) $journey['title'];
-                    $rows[] = [$title, $session['id'], $session['review'], $journey['id']];
+    try {
+        foreach (jrnList($db) as $journey) {
+            $jid = $journey['id'];
+            $link = $reviewLink('journeys', ['journey' => $jid]);
+            $title = $journey['title']['ar'] ?? $jid;
+            $about = $journey['builtIn'] ? 'اعتماد الجلسات هنا، وإصدار ختمة التفسير من صفحتها.' :
+                'اعتمد الجلسات على دفعات أو حدّد كل المتبقي لنشر الرحلة كاملة وإظهارها في الرئيسية. لا تظهر رحلة ناقصة.';
+            $reviewAdd('جلسات الرحلات · ' . $title, $link, $about, static function () use ($db, $jid, $link, $journey): array {
+                $rows = [];
+                $heads = jrnSessionHeads($db, $jid, true);
+                $release = jrnCurrentRelease($db, $jid);
+                $needsRelease = !$release || $release['definitionRevision'] !== $journey['definitionRevision'];
+                $approved = 0;
+                foreach (jrnSessionRows($db, $jid) as $item) {
+                    $sid = $item['id'];
+                    if ($item['review'] === 'no_draft') continue;
+                    if ($item['review'] === 'approved') {
+                        $approved++;
+                        if (($release['sessions'][$sid]['hash'] ?? '') !== $heads[$sid]['hash']) $needsRelease = true;
+                        continue;
+                    }
+                    $body = qtjReadJson($heads[$sid]['body']);
+                    $rows[] = [$sid . ' · ' . ($body['title']['ar'] ?? $sid), adminStateChip($item['review'], JRN_REVIEW_LABELS[$item['review']]),
+                        $link . '&review=' . $item['review'], $sid, $body['documents'] ?? []];
                 }
-            }
-            $rows = array_map(static fn (array $row): array => [$row[0] . ' · ' . $row[1], adminStateChip($row[2], JRN_REVIEW_LABELS[$row[2]]),
-                $reviewLink('journeys', ['journey' => $row[3], 'view' => 'review', 'review' => $row[2]])], array_slice($rows, 0, 5));
-            return [$count, $rows];
-        });
+                if (!$rows && !$journey['builtIn'] && $needsRelease && $approved === $journey['sessions']) {
+                    $rows[] = ['الرحلة كاملة جاهزة لفحص النشر', adminStateChip('approved'), $link . '&view=manage', null];
+                }
+                return [count($rows), $rows];
+            }, 'journey', $journey + ['stamp' => reviewJourneyStamp($db, $jid)]);
+        }
+    } catch (Throwable $err) {
+        error_log('Journey queue: ' . $err->getMessage());
+        $reviewFailed[] = ['title' => 'جلسات الرحلات', 'href' => $reviewLink('journeys')];
+    }
 }
 
 if (canSee($user, 'relationships')) {
-    $reviewAdd('علاقات تنتظر المراجعة العلمية', $reviewLink('relationships'), 'علاقات في المسودة لم تُعتمد علميًا أو فيها ما يمنع نشرها.',
+    $reviewAdd('علاقات تنتظر المراجعة والنشر', $reviewLink('relationships'), 'العلاقات ذات الموانع تظهر دون مربع تحديد. لا يُنشر إلا ما كان طرفاه منشورين.',
         static function () use ($db, $reviewLink): array {
-            $queue = array_values(array_filter(relationshipAll($db), static fn (array $row): bool => $row['publicationStatus'] === 'draft'
-                && ($row['scientificReviewStatus'] !== 'approved' || $row['blockers'] !== [])));
-            $rows = array_map(static fn (array $row): array => [$row['sourceId'] . ' ← ' . $row['targetId'],
-                $row['blockers'] !== [] ? adminChip('changes', 'فيها ما يمنع النشر') : adminStateChip('pending'),
-                $reviewLink('relationships')], array_slice($queue, 0, 5));
-            return [count($queue), $rows];
-        });
+            $rows = [];
+            $blockedRows = [];
+            foreach (relationshipAll($db) as $row) {
+                if ($row['publicationStatus'] !== 'draft' || $row['readOnly']) continue;
+                $blocked = $row['blockers'] !== [];
+                $item = [$row['sourceId'] . ' ← ' . $row['targetId'] . ' · ' . ($row['description']['ar'] ?: $row['relationType']),
+                    $blocked ? adminChip('changes', 'فيها ما يمنع النشر') : adminStateChip($row['scientificReviewStatus']),
+                    $reviewLink('relationships', ['q' => $row['id']]), $blocked ? null : $row['id'] . '|' . $row['revision']];
+                if ($blocked) $blockedRows[] = $item;
+                else $rows[] = $item;
+            }
+            return [count($rows) + count($blockedRows), array_merge($rows, $blockedRows)];
+        }, 'relations');
 }
 
 $reviewWaiting = array_values(array_filter($reviewGroups, static fn (array $group): bool => $group['count'] > 0));
@@ -143,27 +166,80 @@ $reviewTotal = array_sum(array_column($reviewWaiting, 'count'));
 ?>
 <section class="panel review-summary" aria-labelledby="review-title">
   <h2 id="review-title"><?= $reviewTotal > 0 ? 'ما ينتظر قرارًا: ' . e(arabicDigits((string) $reviewTotal)) : 'لا شيء ينتظر قرارًا الآن' ?></h2>
-  <p>هذه الصفحة تقرأ فقط. القرار يُتخذ في صفحة كل قسم كما هو الآن، وكل سطر هنا يفتحها.</p>
+  <p><?= $reviewOwner ? 'حدّد العناصر داخل كل قسم وأكّد قرارك. التحديد يخص الصفحة الحالية فقط. تظل تعديلات المكتبة وطلبات النشر في صفحاتها لأنها تخص نسخة المكتبة كاملة.' : 'افتح العنصر من صفحته لمراجعته.' ?></p>
   <ul class="state-legend" aria-label="معاني الحالات">
     <?php foreach (ADMIN_STATES as $state => $label): ?><li><?= adminChip($state, $label) ?></li><?php endforeach; ?>
   </ul>
 </section>
 
-<?php foreach ($reviewWaiting as $group): ?>
-  <section class="panel review-group">
+<?php foreach ($reviewWaiting as $index => $group):
+    $form = 'queue-' . $index;
+    $kind = $group['kind'];
+    $journey = $group['journey'];
+    $releaseOnly = $kind === 'journey' && !$group['journey']['builtIn'] && count($group['rows']) === 1 && !isset($group['rows'][0][3]);
+    $selectable = $reviewOwner && $kind !== '' && ($releaseOnly || array_filter(array_column($group['rows'], 3)));
+    $anchor = 'review-' . $group['key'];
+    ?>
+  <section class="panel review-group" id="<?= e($kind ? $anchor : $form) ?>" aria-labelledby="<?= $form ?>-title">
     <header class="review-group-head">
-      <h2><a href="<?= e($group['href']) ?>"><?= e($group['title']) ?></a></h2>
+      <h2 id="<?= $form ?>-title"><a href="<?= e($group['href']) ?>"><?= e($group['title']) ?></a></h2>
       <strong class="review-count"><?= e(arabicDigits((string) $group['count'])) ?></strong>
     </header>
     <p><?= e($group['about']) ?></p>
-    <ul class="review-rows">
-      <?php foreach ($group['rows'] as [$label, $chip, $href]): ?>
-        <li><a href="<?= e($href) ?>"><bdi><?= e($label) ?></bdi></a><?= $chip ?></li>
-      <?php endforeach; ?>
+    <?php if ($selectable): ?>
+      <form method="post" id="<?= $form ?>" class="queue-actions" <?= $releaseOnly ? '' : 'data-bulk' ?>>
+        <?php controls('review_selected'); ?>
+        <input type="hidden" name="kind" value="<?= e($kind) ?>">
+        <?php if ($journey): ?>
+          <input type="hidden" name="journey" value="<?= e($journey['id']) ?>">
+          <input type="hidden" name="stamp" value="<?= e($journey['stamp']) ?>">
+        <?php endif ?>
+        <?php if (!$releaseOnly): ?>
+          <label hidden><input type="checkbox" data-bulk-all> تحديد الكل في الصفحة</label>
+          <span data-bulk-count role="status"></span>
+        <?php endif ?>
+        <?php if (in_array($kind, ['journey', 'relations', 'hadith'], true) && !$releaseOnly): ?>
+          <label>ملاحظة اختيارية <input name="note" maxlength="500" type="text"></label>
+          <button name="decision" value="approve" data-bulk-submit>اعتماد المحدد</button>
+        <?php endif ?>
+        <?php if ($kind !== 'hadith' && empty($journey['builtIn'])): ?>
+          <button name="decision" value="publish" data-bulk-submit class="primary"><?= $releaseOnly ? 'نشر الرحلة' :
+            ($journey ? 'اعتماد المحدد ونشر الرحلة كاملة' : 'اعتماد ونشر المحدد') ?></button>
+        <?php endif ?>
+        <label><input type="checkbox" required name="confirmed" value="yes"> <?= $kind === 'relations' ? 'أؤكد المراجعة العلمية للعلاقات المحددة' : 'أؤكد قراري لهذا القسم' ?></label>
+      </form>
+    <?php endif ?>
+    <ul class="review-rows queue-items">
+      <?php foreach ($group['rows'] as $row): [$label, $chip, $href] = $row; ?>
+        <li>
+          <?php if ($selectable && isset($row[3])): ?>
+            <input type="checkbox" form="<?= $form ?>" data-bulk-item name="picked[]" value="<?= e($row[3]) ?>" aria-label="<?= e($label) ?>">
+          <?php endif ?>
+          <div>
+            <a href="<?= e($href) ?>"><bdi><?= e($label) ?></bdi></a>
+            <?php if (!empty($row[4])): ?>
+              <details><summary>قراءة الجلسة باللغتين</summary>
+                <?php foreach ($row[4] as $doc): ?>
+                  <p dir="auto" lang="<?= e($doc['language']) ?>"><?= e($doc['plainText']) ?></p>
+                <?php endforeach ?>
+              </details>
+            <?php endif ?>
+          </div><?= $chip ?>
+        </li>
+      <?php endforeach ?>
     </ul>
-    <?php if ($group['count'] > count($group['rows'])): ?>
+    <?php if ($reviewOwner && $kind && $group['pages'] > 1): ?>
+      <nav class="queue-actions" aria-label="صفحات <?= e($group['title']) ?>">
+        <span>صفحة <?= $group['page'] ?> من <?= $group['pages'] ?></span>
+        <?php foreach ([-1 => 'السابق', 1 => 'التالي'] as $delta => $name):
+            $next = $group['page'] + $delta;
+            if ($next < 1 || $next > $group['pages']) continue; ?>
+          <a href="<?= e($reviewLink('review', ['queue' => $group['key'], 'queue_page' => $next]) . '#' . $anchor) ?>"><?= $name ?></a>
+        <?php endforeach ?>
+      </nav>
+    <?php elseif ($group['count'] > count($group['rows'])): ?>
       <p><a href="<?= e($group['href']) ?>">عرض الكل في صفحة القسم (<?= e(arabicDigits((string) $group['count'])) ?>)</a></p>
-    <?php endif; ?>
+    <?php endif ?>
   </section>
 <?php endforeach; ?>
 

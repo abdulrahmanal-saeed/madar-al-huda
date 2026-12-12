@@ -148,3 +148,28 @@ function hadithReviewServeExport(PDO $db, array $user): never
     echo $response['body'];
     exit;
 }
+
+/** Keep the private editorial queue and decision rules in the Hadith module. */
+function hadithQueueRows(PDO $db, callable $reviewLink): array
+{
+    hadithReviewMigrate($db);
+    $open = ['in_review', 'needs_changes', 'stale'];
+    $counts = hadithReviewCounts($db, [], 'status');
+    $count = array_sum(array_intersect_key($counts, array_flip($open)));
+    if ($count === 0) return [0, []];
+    $query = $db->query("SELECT id, review_revision, hadith_id, field_path, status FROM hadith_reviews WHERE status IN ('in_review', 'needs_changes', 'stale') ORDER BY updated_at DESC, id");
+    $rows = [];
+    foreach ($query as $row) {
+        $rows[] = [$row['hadith_id'] . ' · ' . $row['field_path'], adminStateChip($row['status'], hadithReviewStatusLabel($row['status'])),
+            $reviewLink('hadith_editor', ['tab' => 'archive', 'id' => $row['hadith_id']]), $row['status'] === 'in_review' ? $row['id'] . '|' . $row['review_revision'] : null];
+    }
+    return [$count, $rows];
+}
+
+function hadithQueueApprove(PDO $db, array $user, string $id, int $revision, string $note): void
+{
+    $row = hadithReviewRow($db, $id);
+    if (($row['status'] ?? '') !== 'in_review') throw new InvalidArgumentException('الملاحظة ليست قيد المراجعة.');
+    $result = hadithReviewTransition($db, $user, $id, 'approved', $revision, $note);
+    if (!empty($result['stale'])) throw new InvalidArgumentException('تغيّر النص.');
+}
