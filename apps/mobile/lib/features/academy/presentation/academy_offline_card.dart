@@ -61,7 +61,7 @@ class AcademyOfflineCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final size = ref.watch(academyCacheSizeProvider).asData?.value ?? 0;
+    final size = ref.watch(academyCacheSizeProvider).asData?.value;
     final language = l10n.localeName;
     final task = ref.watch(academyDownloadProvider);
     final controller = ref.read(academyDownloadProvider.notifier);
@@ -79,11 +79,8 @@ class AcademyOfflineCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(l10n.academyOfflineBody),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.academyCacheSize(
-                formatBytes(size, language, decimalFormat(language).format),
-              ),
-            ),
+            if (size != null)
+              Text(l10n.academyCacheSize(formatBytes(size, language, number))),
             if (task.busy || task.total > 0) ...[
               const SizedBox(height: AppSpacing.sm),
               LinearProgressIndicator(
