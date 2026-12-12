@@ -120,7 +120,7 @@ of each session, which stays with people.
   definition; each block uses the app's own widget for its record.
 - A session finished while the app stays open removes that day's reminder
   only when the app is opened again.
-- Staging the Ramadan V2 package: its 13 hadith lookups are still pending,
-  and the package is not imported into drafts.
+- The Ramadan V2 package was imported as 97 private drafts on 2026-12-12.
+  Its 13 optional hadith lookups remain outside the journey. See the
+  dashboard for the current release and withdrawal state.
 - On-device QA in Arabic and English.
-- No migration has been run on the live database, and nothing is published.

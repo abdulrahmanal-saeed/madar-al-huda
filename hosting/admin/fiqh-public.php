@@ -117,7 +117,9 @@ function fiqhPublicIssue(array $row): array
 /** Read a single consistent database snapshot, never the latest draft. */
 function fiqhPublicCatalog(PDO $db): array
 {
-    $db->exec('BEGIN');
+    // Keep a consistent read both standalone and inside a release transaction.
+    // PDO::inTransaction cannot reliably detect a manual SQLite BEGIN IMMEDIATE.
+    $db->exec('SAVEPOINT fiqh_public_catalog');
     try {
         if (!fiqhPublicEnabled($db)) throw new RuntimeException('Public fiqh is disabled');
         $all=[];
@@ -165,10 +167,12 @@ function fiqhPublicCatalog(PDO $db): array
         $disclaimer=is_string($raw)?json_decode($raw,true,64,JSON_THROW_ON_ERROR):null;
         if (!fiqhBilingual($disclaimer)) throw new RuntimeException('Missing public disclaimer');
         $result=['schemaVersion'=>1,'kind'=>'published_fiqh','categories'=>$categories,'issues'=>$issues,'disclaimer'=>fiqhPublicBi($disclaimer)];
-        $db->exec('COMMIT');
+        $db->exec('RELEASE SAVEPOINT fiqh_public_catalog');
         return $result;
     } catch (Throwable $error) {
-        $db->exec('ROLLBACK'); throw $error;
+        $db->exec('ROLLBACK TO SAVEPOINT fiqh_public_catalog');
+        $db->exec('RELEASE SAVEPOINT fiqh_public_catalog');
+        throw $error;
     }
 }
 
