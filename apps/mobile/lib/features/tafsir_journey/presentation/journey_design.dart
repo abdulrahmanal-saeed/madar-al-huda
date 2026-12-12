@@ -37,6 +37,47 @@ class JourneyHero extends StatelessWidget {
   final String? actionLabel;
 
   @override
+  Widget build(BuildContext context) => JourneyBanner(
+    image: const AssetImage('assets/brand/tafsir-journey-hero.webp'),
+    label: Text(journeyText(context, 'ختمة التفسير', 'Quran tafsir')),
+    title: journeyText(
+      context,
+      'رحلة مع القرآن',
+      'A Journey Through the Quran',
+    ),
+    description: Text(
+      journeyText(
+        context,
+        'اقرأ الآيات وتدبّر معانيها في ${journeyNumber(context, journeyUnitCount)} وحدة.',
+        'Read and reflect across $journeyUnitCount study units.',
+      ),
+    ),
+    onStart: onStart,
+    actionLabel:
+        actionLabel ?? journeyText(context, 'ابدأ الرحلة', 'Start journey'),
+  );
+}
+
+/// Both covers place the scene on the left and reserve the right for live text.
+class JourneyBanner extends StatelessWidget {
+  const JourneyBanner({
+    required this.image,
+    required this.label,
+    required this.title,
+    required this.description,
+    required this.actionLabel,
+    this.onStart,
+    super.key,
+  });
+
+  final AssetImage image;
+  final Widget label;
+  final String title;
+  final Widget description;
+  final String actionLabel;
+  final VoidCallback? onStart;
+
+  @override
   Widget build(BuildContext context) {
     final typography = Theme.of(context).textTheme;
     const glow = Color(0xffefd2a2);
@@ -48,10 +89,10 @@ class JourneyHero extends StatelessWidget {
         child: Stack(
           alignment: Alignment.centerRight,
           children: [
-            const Positioned.fill(
+            Positioned.fill(
               child: ExcludeSemantics(
                 child: Image(
-                  image: AssetImage('assets/brand/tafsir-journey-hero.webp'),
+                  image: image,
                   alignment: Alignment.centerLeft,
                   fit: BoxFit.cover,
                 ),
@@ -83,36 +124,28 @@ class JourneyHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        journeyText(context, 'ختمة التفسير', 'Quran tafsir'),
+                      DefaultTextStyle.merge(
                         style: typography.labelLarge?.copyWith(
                           color: glow,
                           fontWeight: FontWeight.w700,
                         ),
+                        child: label,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        journeyText(
-                          context,
-                          'رحلة مع القرآن',
-                          'A Journey Through the Quran',
-                        ),
+                        title,
                         style: typography.headlineMedium?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
-                        journeyText(
-                          context,
-                          'اقرأ الآيات وتدبّر معانيها في ${journeyNumber(context, journeyUnitCount)} وحدة.',
-                          'Read and reflect across $journeyUnitCount study units.',
-                        ),
+                      DefaultTextStyle.merge(
                         style: typography.bodyMedium?.copyWith(
                           color: const Color(0xffe4def8),
                           height: 1.5,
                         ),
+                        child: description,
                       ),
                       if (onStart != null) ...[
                         const SizedBox(height: 15),
@@ -122,14 +155,7 @@ class JourneyHero extends StatelessWidget {
                             foregroundColor: const Color(0xff1f1650),
                           ),
                           onPressed: onStart,
-                          child: Text(
-                            actionLabel ??
-                                journeyText(
-                                  context,
-                                  'ابدأ الرحلة',
-                                  'Start journey',
-                                ),
-                          ),
+                          child: Text(actionLabel),
                         ),
                       ],
                     ],

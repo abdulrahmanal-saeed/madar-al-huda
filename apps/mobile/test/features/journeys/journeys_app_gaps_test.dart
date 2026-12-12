@@ -376,6 +376,46 @@ void main() {
       await tester.pump();
     }
 
+    testWidgets(
+      'Ramadan cover preserves dates, progress and actions on a phone',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        const id = 'ramadan-v2';
+        final entry = JourneyEntry(
+          definition: parsed(calendarJourney(id: id)),
+          route: AppRoutes.journeyPlan(id),
+        );
+        const cover = AssetImage('assets/brand/ramadan-journey-hero.webp');
+        await card(
+          tester,
+          summarizeJourney(entry, null, today: DateTime(2027, 1, 26, 12)),
+        );
+        expect(find.image(cover), findsOneWidget);
+        expect(find.text('In 10 days'), findsOneWidget);
+        expect(find.text('Start preparing'), findsOneWidget);
+        await card(
+          tester,
+          JourneySummary(
+            entry: entry,
+            state: JourneyEnrollmentState.active,
+            completed: 7,
+            total: 97,
+            doneToday: true,
+            calendar: at(DateTime(2027, 2, 12, 12)).calendar,
+          ),
+        );
+        expect(find.image(cover), findsOneWidget);
+        expect(find.text('7 of 97'), findsOneWidget);
+        expect(find.text('Day 5 of Ramadan'), findsOneWidget);
+        expect(find.text('Today’s session done'), findsOneWidget);
+        expect(find.text('Review your session'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await card(tester, at(DateTime(2027, 2, 12, 12)));
+        expect(find.image(cover), findsNothing);
+      },
+    );
+
     testWidgets('the card counts down, then shows the day of Ramadan', (
       tester,
     ) async {
