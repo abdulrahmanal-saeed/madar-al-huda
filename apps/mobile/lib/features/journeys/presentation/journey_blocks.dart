@@ -663,8 +663,12 @@ class _AcademyActivityBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref
-        .watch(academyCatalogProvider)
+    // Published activity ids begin with their parent lesson id.
+    final owner = RegExp(r'^([A-Z]{3}-[A-Z]{3}-[0-9]{2,3})-')
+        .firstMatch(id)?[1];
+    return (owner == null
+            ? ref.watch(academyCatalogProvider)
+            : ref.watch(academyLessonCatalogProvider(owner)))
         .when(
           loading: _loading,
           error: (_, _) => const JourneyPartUnavailable(),

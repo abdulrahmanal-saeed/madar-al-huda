@@ -352,6 +352,7 @@ final class AcademyExamBlueprint {
 /// exam blueprints. Empty until the owner publishes something.
 final class AcademyCatalog {
   const AcademyCatalog({
+    this.outlineVersion,
     this.levels = const {},
     this.planned = const {},
     this.lessons = const {},
@@ -360,6 +361,9 @@ final class AcademyCatalog {
   });
 
   static const empty = AcademyCatalog();
+
+  /// Present only when lessons are lightweight entries awaiting a detail fetch.
+  final String? outlineVersion;
 
   /// Published lesson ids: level → track → ids in order.
   final Map<String, Map<String, List<String>>> levels;

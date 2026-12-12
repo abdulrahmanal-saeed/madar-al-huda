@@ -3102,7 +3102,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyOfflineBody =>
-      'بعد التحميل الأول تُحفظ الدروس المنشورة واختبارات الدروس على هذا الجهاز. أما الامتحانات فتحتاج إلى اتصال. ولا يحذف هذا تقدّمك أبدًا.';
+      'تُحفظ الدروس عند فتحها. يمكنك تنزيل كل الدروس والأنشطة والاختبارات القصيرة للقراءة دون اتصال. تحتاج الامتحانات والتسجيلات إلى الإنترنت.';
 
   @override
   String academyCacheSize(String size) {
@@ -3110,7 +3110,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get academyRefreshNow => 'تحديث الآن';
+  String get academyRefreshNow => 'تنزيل جميع الدروس';
 
   @override
   String get academyClearCopy => 'حذف النسخة المحفوظة';

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/app_settings.dart';
+import '../../../core/content/feature_preview.dart';
+import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
@@ -19,6 +21,7 @@ import '../domain/academy_path.dart';
 import 'academy_account_prompt.dart';
 import 'academy_certificates.dart';
 import 'academy_labels.dart';
+import 'academy_offline_card.dart';
 import 'academy_path_actions.dart';
 import 'academy_path_widgets.dart';
 import 'academy_widgets.dart';
@@ -42,6 +45,19 @@ class AcademyScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(appSettingsProvider).academyEnabled;
     if (!enabled) {
+      final settings = managedReleaseEnabled
+          ? ref.watch(managedLibraryProvider)
+          : null;
+      if (settings != null && settings.asData?.value == null) {
+        return Scaffold(
+          appBar: AppBar(title: Text(AppSection.academy.title(context.l10n))),
+          body: settings.isLoading
+              ? const Center(child: MadarLoader())
+              : AcademyRetry(
+                  onRetry: () => ref.invalidate(managedLibraryProvider),
+                ),
+        );
+      }
       return const SectionDetailScaffold(section: AppSection.academy);
     }
     final l10n = context.l10n;
@@ -50,6 +66,24 @@ class AcademyScreen extends ConsumerWidget {
       child: AcademyPage(
         title: AppSection.academy.title(l10n),
         showWhenEmpty: true,
+        actions: [
+          IconButton(
+            tooltip: l10n.academyOfflineTitle,
+            icon: const Icon(Icons.download_for_offline_outlined),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              useSafeArea: true,
+              showDragHandle: true,
+              builder: (_) => const SafeArea(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: AcademyOfflineCard(),
+                ),
+              ),
+            ),
+          ),
+        ],
         builder: (context, ref, catalog) {
           final path = catalog.isEmpty
               ? null

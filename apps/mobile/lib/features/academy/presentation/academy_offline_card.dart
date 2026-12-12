@@ -9,6 +9,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../downloads/data/download_usage.dart';
 import '../data/academy_cache.dart';
 import '../data/academy_data.dart';
+import '../data/academy_download.dart';
 
 /// Download-center card for the Academy: how the offline copy works, its size,
 /// a refresh and a way to delete it. Progress is never touched here.
@@ -37,8 +38,21 @@ class AcademyOfflineCard extends ConsumerWidget {
         ],
       ),
     );
-    if (ok != true) return;
-    await ref.read(academyCacheProvider).clear();
+    if (ok != true ||
+        !context.mounted ||
+        ref.read(academyDownloadProvider).busy) {
+      return;
+    }
+    try {
+      await ref.read(academyCacheProvider).clear();
+    } on Object {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.learningDownloadFailed)),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    ref.invalidate(academyDownloadProvider);
     ref.invalidate(academyCacheSizeProvider);
     ref.invalidate(academyCatalogProvider);
     messenger.showSnackBar(SnackBar(content: Text(l10n.academyCopyCleared)));
@@ -49,6 +63,9 @@ class AcademyOfflineCard extends ConsumerWidget {
     final l10n = context.l10n;
     final size = ref.watch(academyCacheSizeProvider).asData?.value ?? 0;
     final language = l10n.localeName;
+    final task = ref.watch(academyDownloadProvider);
+    final controller = ref.read(academyDownloadProvider.notifier);
+    final number = decimalFormat(language).format;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -67,22 +84,40 @@ class AcademyOfflineCard extends ConsumerWidget {
                 formatBytes(size, language, decimalFormat(language).format),
               ),
             ),
+            if (task.busy || task.total > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              LinearProgressIndicator(
+                value: task.total == 0 ? null : task.saved / task.total,
+              ),
+              if (task.total > 0)
+                Text('${number(task.saved)} / ${number(task.total)}'),
+            ],
+            if (task.failed) Text(l10n.learningDownloadFailed),
+            if (!task.busy && task.total > 0 && task.saved == task.total)
+              Text(l10n.downloadsLibrarySaved),
             Wrap(
               spacing: AppSpacing.sm,
               children: [
-                TextButton(
-                  key: refreshKey,
-                  onPressed: () {
-                    ref.invalidate(academyCatalogProvider);
-                    ref.invalidate(academyCacheSizeProvider);
-                  },
-                  child: Text(l10n.academyRefreshNow),
-                ),
-                TextButton(
-                  key: clearKey,
-                  onPressed: () => unawaited(_clear(context, ref)),
-                  child: Text(l10n.academyClearCopy),
-                ),
+                if (task.busy)
+                  TextButton(
+                    onPressed: controller.cancel,
+                    child: Text(l10n.academyCancel),
+                  )
+                else ...[
+                  FilledButton.icon(
+                    key: refreshKey,
+                    onPressed: controller.start,
+                    icon: const Icon(Icons.download_outlined),
+                    label: Text(
+                      task.failed ? l10n.contentRetry : l10n.academyRefreshNow,
+                    ),
+                  ),
+                  TextButton(
+                    key: clearKey,
+                    onPressed: () => unawaited(_clear(context, ref)),
+                    child: Text(l10n.academyClearCopy),
+                  ),
+                ],
               ],
             ),
           ],

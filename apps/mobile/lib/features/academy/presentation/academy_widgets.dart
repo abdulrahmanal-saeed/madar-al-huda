@@ -20,8 +20,10 @@ class AcademyPage extends ConsumerWidget {
     required this.builder,
     super.key,
     this.showWhenEmpty = false,
+    this.actions,
   });
 
+  final List<Widget>? actions;
   final String title;
   final Widget Function(
     BuildContext context,
@@ -38,12 +40,12 @@ class AcademyPage extends ConsumerWidget {
     final l10n = context.l10n;
     final catalog = ref.watch(academyCatalogProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(title), actions: actions),
       body: SafeArea(
         top: false,
         child: catalog.when(
           loading: () => const Center(child: MadarLoader()),
-          error: (_, _) => Center(child: Text(l10n.academyCouldNotLoad)),
+          error: (_, _) => const AcademyRetry(),
           data: (data) => data.isEmpty && !showWhenEmpty
               ? Padding(
                   padding: const EdgeInsets.all(AppSpacing.gutter),
@@ -57,6 +59,32 @@ class AcademyPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+class AcademyRetry extends ConsumerWidget {
+  const AcademyRetry({super.key, this.onRetry});
+
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.gutter),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(context.l10n.academyCouldNotLoad, textAlign: TextAlign.center),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton.icon(
+            key: const ValueKey('academy-retry'),
+            onPressed: onRetry ?? () => ref.invalidate(academyCatalogProvider),
+            icon: const Icon(Icons.refresh),
+            label: Text(context.l10n.contentRetry),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A tappable row card: a leading icon, a title, a subtitle line, optional

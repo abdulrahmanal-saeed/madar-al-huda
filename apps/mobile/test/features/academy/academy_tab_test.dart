@@ -65,10 +65,20 @@ void main() {
   });
 
   group('Academy tab', () {
-    testWidgets('replaces Prayer in the dock and is gated by default', (
+    testWidgets('unavailable settings allow retry and keep lessons hidden', (
       tester,
     ) async {
       await pumpMadarApp(tester);
+      await tester.tap(navTab('Academy'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('academy-retry')), findsOneWidget);
+      expect(find.byKey(AcademyScreen.switchedOnKey), findsNothing);
+    });
+
+    testWidgets('replaces Prayer in the dock and is gated by default', (
+      tester,
+    ) async {
+      await pumpMadarApp(tester, managedLibrary: const {});
       expect(navTab('Academy'), findsOneWidget);
       expect(navTab('Prayer'), findsNothing);
 

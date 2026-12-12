@@ -5429,7 +5429,7 @@ abstract class AppLocalizations {
   /// Download center card text.
   ///
   /// In en, this message translates to:
-  /// **'After the first load the published lessons and lesson quizzes are kept on this device. Exams need a connection. Your progress is never removed by this.'**
+  /// **'Opened lessons are saved. Download all lessons, activities and practice quizzes to study offline. Exams and recordings need a connection.'**
   String get academyOfflineBody;
 
   /// Size of the saved copy.
@@ -5438,10 +5438,10 @@ abstract class AppLocalizations {
   /// **'Saved copy: {size}'**
   String academyCacheSize(String size);
 
-  /// Reload the published Academy.
+  /// Save every published lesson for offline reading.
   ///
   /// In en, this message translates to:
-  /// **'Refresh now'**
+  /// **'Download all lessons'**
   String get academyRefreshNow;
 
   /// Remove the saved Academy copy.
