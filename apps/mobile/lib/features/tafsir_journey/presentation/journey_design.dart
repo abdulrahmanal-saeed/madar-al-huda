@@ -66,11 +66,13 @@ class JourneyBanner extends StatelessWidget {
     required this.title,
     required this.description,
     required this.actionLabel,
+    this.portrait = false,
     this.onStart,
     super.key,
   });
 
   final AssetImage image;
+  final bool portrait;
   final Widget label;
   final String title;
   final Widget description;
@@ -81,33 +83,113 @@ class JourneyBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final typography = Theme.of(context).textTheme;
     const glow = Color(0xffefd2a2);
+    const ink = Color(0xff1e1747);
+    final art = Image(
+      image: image,
+      excludeFromSemantics: true,
+      alignment: Alignment.centerLeft,
+      fit: BoxFit.cover,
+    );
+    final button = FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: glow,
+        foregroundColor: const Color(0xff1f1650),
+        padding: portrait ? const EdgeInsets.symmetric(horizontal: 6) : null,
+        minimumSize: portrait ? const Size(64, 40) : null,
+      ),
+      onPressed: onStart,
+      child: Text(actionLabel, textAlign: TextAlign.center),
+    );
+    // On a narrow half-row the photograph sits above the text. Keep the
+    // artwork out of the title and anchor both actions to the same baseline.
+    if (portrait) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: ColoredBox(
+          color: ink,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 112,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    art,
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x001e1747), ink],
+                          stops: [.65, 1],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: DefaultTextStyle.merge(
+                  textAlign: TextAlign.center,
+                  style: typography.labelMedium?.copyWith(
+                    color: glow,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  child: label,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: typography.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: DefaultTextStyle.merge(
+                  textAlign: TextAlign.center,
+                  style: typography.bodySmall?.copyWith(
+                    color: const Color(0xffe4def8),
+                  ),
+                  child: description,
+                ),
+              ),
+              const Spacer(),
+              if (onStart != null)
+                Padding(padding: const EdgeInsets.all(10), child: button),
+            ],
+          ),
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: const BorderRadius.all(Radius.circular(24)),
       child: Container(
         constraints: const BoxConstraints(minHeight: 214),
-        color: const Color(0xff1e1747),
+        color: ink,
         child: Stack(
           alignment: Alignment.centerRight,
           children: [
-            Positioned.fill(
-              child: ExcludeSemantics(
-                child: Image(
-                  image: image,
-                  alignment: Alignment.centerLeft,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
+            Positioned.fill(child: art),
             const Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
                       Color(0x001e1747),
-                      Color(0x991e1747),
+                      Color(0xb81e1747),
                       Color(0xff1e1747),
                     ],
-                    stops: [0.20, 0.55, 0.89],
+                    stops: [0.18, 0.46, 0.89],
                   ),
                 ),
               ),
@@ -149,14 +231,7 @@ class JourneyBanner extends StatelessWidget {
                       ),
                       if (onStart != null) ...[
                         const SizedBox(height: 15),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: glow,
-                            foregroundColor: const Color(0xff1f1650),
-                          ),
-                          onPressed: onStart,
-                          child: Text(actionLabel),
-                        ),
+                        button,
                       ],
                     ],
                   ),
