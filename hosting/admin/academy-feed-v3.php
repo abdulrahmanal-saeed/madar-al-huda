@@ -10,6 +10,7 @@ require_once __DIR__ . '/academy-feed.php';
  * projection to find one chunk. This protocol keeps the same data but delivers it in the shape the reader opens it:
  *
  *   ?feed=academy-manifest&v=3                         what exists (levels, tracks, counts, exams, version) — small
+ *   ?feed=academy-manifest&v=3&outline=1               same index with ordered lesson titles and quiz ids
  *   ?feed=academy-track&level=FND&track=AQD&page=0     one page of lesson summaries for a track
  *   ?feed=academy-lesson&id=FND-AQD-01                 one complete lesson (body, media, links, cards, activities, quiz)
  *   ?feed=academy-exam&exam=…                          one built exam (unchanged; keys never leave the server)
@@ -137,6 +138,32 @@ function academyV3Manifest(PDO $db): array
     return $out;
 }
 
+/** Optional navigation data. Read published revisions in one pass, never draft titles or exam keys. */
+function academyV3Outline(PDO $db): array
+{
+    $manifest = academyV3Manifest($db);
+    $rows = $db->query("SELECT i.id, i.level, i.track, i.published_revision, r.body, q.id AS quiz
+        FROM academy_items i
+        JOIN academy_revisions r ON r.kind = i.kind AND r.id = i.id AND r.revision = i.published_revision
+        LEFT JOIN academy_items q ON q.kind = 'quiz' AND q.id = i.id || '-QUIZ' AND q.published_revision IS NOT NULL
+        WHERE i.kind = 'lesson' AND i.published_revision IS NOT NULL
+        ORDER BY i.level, i.track, i.sort_order, i.id");
+    $manifest['outline'] = [];
+    while ($row = $rows->fetch(PDO::FETCH_ASSOC)) {
+        $body = json_decode((string) $row['body'], true, 512, JSON_THROW_ON_ERROR);
+        $title = $body['title'] ?? null;
+        if (is_array($title)) $title = array_intersect_key($title, ['ar' => true, 'en' => true]);
+        $manifest['outline'][] = [
+            'id' => $row['id'], 'level' => $row['level'], 'track' => $row['track'],
+            'revision' => (int) $row['published_revision'], 'title' => $title, 'quizId' => $row['quiz'],
+        ];
+    }
+    if (count($manifest['outline']) !== $manifest['counts']['lessons']) {
+        throw new RuntimeException('Incomplete academy outline');
+    }
+    return $manifest;
+}
+
 /** One page of lesson summaries. Only ids, revisions and counts: the body comes from the lesson endpoint. */
 function academyV3Track(PDO $db, string $level, string $track, int $page, int $size): array
 {
@@ -220,7 +247,7 @@ function serveAcademyV3(PDO $db, string $feed, array $query, string $method, ?st
     }
     try {
         if ($feed === 'academy-manifest') {
-            $body = libraryV2Json(academyV3Manifest($db));
+            $body = libraryV2Json(($query['outline'] ?? '') === '1' ? academyV3Outline($db) : academyV3Manifest($db));
         } elseif ($feed === 'academy-track') {
             $level = strtoupper((string) ($query['level'] ?? ''));
             $track = strtoupper((string) ($query['track'] ?? ''));

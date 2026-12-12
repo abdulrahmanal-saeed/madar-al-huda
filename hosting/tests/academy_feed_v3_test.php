@@ -60,6 +60,15 @@ afv($byLevel['FND']['lessons'] === 3 && count($byLevel['FND']['tracks']) === 2, 
 afv($byLevel['FND']['planned'] === 80, 'planned counts kept for progress');
 afv(preg_match('/\A[0-9a-f]{32}\z/', $manifest['contentVersion']) === 1, 'content version is a short hash');
 
+$outline = academyV3Outline($db);
+$titles = array_column($outline['outline'], null, 'id');
+afv(count($titles) === 5 && !isset($titles['FND-AQD-03']), 'only published lessons in the outline');
+afv($titles['FND-AQD-01']['quizId'] === 'FND-AQD-01-QUIZ' && $titles['FND-AQD-02']['quizId'] === null, 'quiz links');
+afv($titles['FND-AQD-01']['title']['en'] === 'Title FND-AQD-01', 'published title only');
+foreach (['SECRET-', 'blocks', 'questionIds', 'O02', 'quizKeys'] as $private) {
+    afv(!str_contains(libraryV2Json($outline), $private), 'outline excludes ' . $private);
+}
+
 // ---- 2. A track page is paged, ordered and bounded.
 $page = academyV3Track($db, 'FND', 'AQD', 0, 1);
 afv($page['total'] === 2 && $page['pages'] === 2 && count($page['items']) === 1, 'page of one of two');
@@ -92,7 +101,9 @@ afv($before === academyV3Version($db)['version'], 'the version is stable');
 $changed = $lesson('FND-AQD-01', 'FND', 'AQD');
 $changed['title'] = ['ar' => 'عنوان محدث', 'en' => 'Updated'];
 academySave($db, 'lesson', $changed, 1, 'user:9');
+afv(!str_contains(libraryV2Json(academyV3Outline($db)), 'Updated'), 'unpublished edit stays hidden');
 $publish($db, $owner, 'lesson', 'FND-AQD-01');
+afv(str_contains(libraryV2Json(academyV3Outline($db)), 'Updated'), 'published edit is visible');
 $after = academyV3Version($db)['version'];
 afv($after !== $before, 'publishing a change moves the version');
 
