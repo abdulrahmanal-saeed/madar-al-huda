@@ -75,6 +75,7 @@ final class AcademyPath {
     required this._lessonTrack,
     required this._ids,
     required this.currentLessonId,
+    required this.currentLevel,
   }) : _level = levelStatus,
        _track = trackStatus,
        _lesson = lessonStatus;
@@ -116,14 +117,9 @@ final class AcademyPath {
     return null;
   }
 
-  /// The level the learner is in: the last open one.
-  String? get currentLevel {
-    String? last;
-    for (final l in levels) {
-      if (level(l).isOpen) last = l;
-    }
-    return last;
-  }
+  /// Start at the beginning without a progress store, otherwise at the
+  /// highest level reached by the learner.
+  final String? currentLevel;
 
   /// Whether the exam [examId] may be started now. A track exam follows its
   /// track; a level final follows its level; the Academy final needs every
@@ -317,5 +313,8 @@ AcademyPath computeAcademyPath({
     lessonTrack: lessonTrack,
     ids: idsByTrack,
     currentLessonId: currentLesson,
+    currentLevel: openAll
+        ? levels.firstOrNull
+        : levels.where((level) => levelStatus[level]!.isOpen).lastOrNull,
   );
 }

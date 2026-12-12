@@ -163,6 +163,7 @@ void main() {
 
   test('where progress cannot be kept, nothing is locked', () {
     final path = computeAcademyPath(catalog: catalog, openAll: true);
+    expect(path.currentLevel, 'FND');
     expect(path.lesson('FND-AQD-01'), AcademyStepStatus.current);
     expect(path.lesson('FND-AQD-03'), AcademyStepStatus.open);
     expect(path.track('FND', 'SAL').isOpen, isTrue);
