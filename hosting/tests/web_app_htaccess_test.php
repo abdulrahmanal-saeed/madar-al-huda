@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../web-app/install-htaccess.php';
 function whCheck(bool $condition, string $message): void { if (!$condition) throw new RuntimeException($message); }
 
-$block = (string) file_get_contents(__DIR__ . '/../web-app/root.htaccess');
+$block = str_replace("\r\n", "\n", (string) file_get_contents(__DIR__ . '/../web-app/root.htaccess'));
 $hostinger = "# Hostinger\nRewriteEngine On\nRewriteCond %{HTTPS} off\nRewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]\n";
 
 $first = madarMergeHtaccess($hostinger, $block);
@@ -17,6 +17,10 @@ $second = madarMergeHtaccess($first, $changed);
 whCheck(substr_count($second, '# BEGIN Madar web app') === 1, 'one block after update');
 whCheck(str_contains($second, 'web-app|extra') && str_contains($second, 'RewriteCond %{HTTPS} off'), 'updated in place');
 whCheck(madarMergeHtaccess('', $block) === trim($block) . "\n", 'empty file');
+whCheck(str_contains($block, "RewriteCond %{REQUEST_FILENAME} !-f\nRewriteRule ^tafsir-journey-data/units/QTJ-[0-9]{3}\\.json$ - [R=404,L]"),
+    'only missing units return 404, so readers can show the pending review state');
+whCheck(strpos($block, 'RewriteRule ^tafsir-journey-(data|media)') < strpos($block, 'RewriteRule ^ /web-app/index.html'),
+    'released unit data and media stay outside the SPA fallback');
 
 foreach (['admin', 'app', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
     whCheck(str_contains($block, $kept), "excludes $kept");

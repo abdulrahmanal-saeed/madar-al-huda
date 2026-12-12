@@ -3,6 +3,11 @@
 # Managed by .github/workflows/web-app-deploy.yml; edit hosting/web-app/root.htaccess.
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# The native and web readers interpret 404 as an unreleased unit. An HTML
+# app shell with status 200 instead looks like corrupt lesson data.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^tafsir-journey-data/units/QTJ-[0-9]{3}\.json$ - [R=404,L]
+RewriteRule ^tafsir-journey-(data|media)(/|$) - [L]
 # Server-managed folders stay exactly as they are. app/ is the page shared
 # links (/app/…) show when the Android app is not installed.
 RewriteRule ^(admin|app|Prophet\sStories|privacy|\.well-known|madar-web|download|web-app|tafsir-data)(/|$) - [L]
