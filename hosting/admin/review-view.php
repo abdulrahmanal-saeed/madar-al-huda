@@ -6,16 +6,19 @@ require_once __DIR__ . '/review-selection.php';
 $reviewOwner = $user['role'] === 'owner';
 $reviewPage = max(1, min(100000, (int) ($_GET['queue_page'] ?? 1)));
 $reviewFocus = is_string($_GET['queue'] ?? null) ? $_GET['queue'] : '';
+$reviewStateFilter = is_string($_GET['state'] ?? null) && isset(ADMIN_STATES[$_GET['state']]) ? $_GET['state'] : '';
+/** The shown state of a queue row, read from the chip every module already renders. */
+$reviewRowState = static function (array $row): string {
+    return preg_match('/class="state state-([a-z]+)"/', (string) ($row[1] ?? ''), $match) && isset(ADMIN_STATES[$match[1]])
+        ? $match[1] : 'draft';
+};
 $reviewGroups = [];
 $reviewFailed = [];
-$reviewAdd = static function (string $title, string $href, string $about, callable $read, string $kind = '', array $journey = []) use ($db, &$reviewGroups, &$reviewFailed, $reviewOwner, $reviewPage, $reviewFocus): void {
+$reviewAdd = static function (string $title, string $href, string $about, callable $read, string $kind = '', array $journey = []) use ($db, &$reviewGroups, &$reviewFailed, $reviewOwner, $reviewPage, $reviewFocus, $reviewStateFilter, $reviewRowState): void {
     try {
         [$count, $rows] = $read();
         $key = $kind . ($journey['id'] ?? '');
         $size = !$reviewOwner || !$kind ? 5 : ($kind === 'journey' ? 200 : 50);
-        $pages = max(1, (int) ceil($count / $size));
-        $page = $reviewFocus === $key ? min($pages, $reviewPage) : 1;
-        $rows = array_slice($rows, ($page - 1) * $size, $size);
         if ($kind === 'relations') {
             $cache = [];
             foreach ($rows as $i => $item) {
@@ -29,7 +32,16 @@ $reviewAdd = static function (string $title, string $href, string $about, callab
                     ($approved ? ' · معتمدة بانتظار النشر' : ' · متاحة للاعتماد فقط')));
             }
         }
-        $reviewGroups[] = compact('title','href','about','count','rows','kind','journey','key','page','pages');
+        $total = $count;
+        $allRows = $rows;
+        if ($reviewStateFilter !== '') {
+            $rows = array_values(array_filter($allRows, static fn (array $row): bool => $reviewRowState($row) === $reviewStateFilter));
+            $count = count($rows);
+        }
+        $pages = max(1, (int) ceil($count / $size));
+        $page = $reviewFocus === $key ? min($pages, $reviewPage) : 1;
+        $rows = array_slice($rows, ($page - 1) * $size, $size);
+        $reviewGroups[] = compact('title','href','about','count','total','allRows','size','rows','kind','journey','key','page','pages');
     } catch (Throwable $error) {
         error_log('review queue: ' . $title . ': ' . $error->getMessage());
         $reviewFailed[] = ['title' => $title, 'href' => $href];
@@ -46,7 +58,7 @@ if (canSee($user, 'history')) {
                 (['added' => 'إضافة', 'removed' => 'حذف', 'changed' => 'تعديل'][$change['kind']] ?? 'تعديل') . ': '
                     . ($change['path'] !== '' ? $change['path'] : 'المكتبة'),
                 adminChip('draft', 'غير منشور'), $reviewLink('history'),
-            ], array_slice($changes, 0, 5));
+            ], $changes);
             return [count($changes), $rows];
         });
 }
@@ -57,7 +69,7 @@ if (canSee($user, 'chatgpt')) {
             $count = agentPendingCount($db);
             if ($count === 0) return [0, []];
             $rows = [];
-            foreach ($db->query("SELECT label, note FROM publish_requests WHERE status = 'pending' ORDER BY at DESC LIMIT 5") as $row) {
+            foreach ($db->query("SELECT label, note FROM publish_requests WHERE status = 'pending' ORDER BY at DESC") as $row) {
                 $rows[] = [trim($row['label'] . ($row['note'] !== '' ? ' · ' . $row['note'] : '')), adminStateChip('pending'), $reviewLink('chatgpt')];
             }
             return [$count, $rows];
@@ -68,7 +80,7 @@ if (canSee($user, 'fiqh_editor')) {
     $reviewAdd('مسائل فقهية جاهزة للنشر', $reviewLink('fiqh_editor'), 'مسودات مكتملة لا ينقصها حقل، لم تُنشر بعد أو فيها تعديل لم يُنشر.',
         static function () use ($db, $reviewLink): array {
             if (!fiqhAdminReady($db)) return [0, []];
-            $ready = fiqhReadyToPublish($db, null, 200);
+            $ready = fiqhReadyToPublish($db, null, 10000);
             $rows = array_map(static fn (array $state): array => [
                 $state['title'], adminChip('draft', $state['everPublished'] ? 'تعديل غير منشور' : 'مسودة مكتملة'),
                 $reviewLink('fiqh_editor', ['issue' => $state['id']]), implode('|', [$state['id'], $state['revision'], $state['event']]),
@@ -173,17 +185,32 @@ if (canSee($user, 'relationships')) {
         }, 'relations');
 }
 
+$reviewStateTotals = array_fill_keys(array_keys(ADMIN_STATES), 0);
+foreach ($reviewGroups as $group) {
+    foreach ($group['allRows'] as $row) $reviewStateTotals[$reviewRowState($row)]++;
+}
+$reviewTotal = array_sum(array_column($reviewGroups, 'total'));
 $reviewWaiting = array_values(array_filter($reviewGroups, static fn (array $group): bool => $group['count'] > 0));
-$reviewClear = array_values(array_filter($reviewGroups, static fn (array $group): bool => $group['count'] === 0));
-$reviewTotal = array_sum(array_column($reviewWaiting, 'count'));
+$reviewClear = $reviewStateFilter === '' ? array_values(array_filter($reviewGroups, static fn (array $group): bool => $group['count'] === 0)) : [];
+$reviewFilteredEmpty = $reviewStateFilter !== '' && $reviewWaiting === [] && $reviewTotal > 0;
 ?>
 <section class="panel review-summary" aria-labelledby="review-title">
   <h2 id="review-title"><?= $reviewTotal > 0 ? 'ما ينتظر قرارًا: ' . e(arabicDigits((string) $reviewTotal)) : 'لا شيء ينتظر قرارًا الآن' ?></h2>
   <p><?= $reviewOwner ? 'حدّد العناصر داخل كل قسم وأكّد قرارك. التحديد يخص الصفحة الحالية فقط. تظل تعديلات المكتبة وطلبات النشر في صفحاتها لأنها تخص نسخة المكتبة كاملة.' : 'افتح العنصر من صفحته لمراجعته.' ?></p>
-  <ul class="state-legend" aria-label="معاني الحالات">
-    <?php foreach (ADMIN_STATES as $state => $label): ?><li><?= adminChip($state, $label) ?></li><?php endforeach; ?>
+  <ul class="state-legend" aria-label="تصفية الحالات">
+    <li><a class="state state-all state-filter<?= $reviewStateFilter === '' ? ' is-active' : '' ?>" href="<?= e($reviewLink('review')) ?>"<?= $reviewStateFilter === '' ? ' aria-current="true"' : '' ?>>الكل <span class="state-filter-count"><?= e(arabicDigits((string) $reviewTotal)) ?></span></a></li>
+    <?php foreach (ADMIN_STATES as $state => $label): $stateCount = $reviewStateTotals[$state]; ?>
+      <li><a class="state state-<?= e($state) ?> state-filter<?= $reviewStateFilter === $state ? ' is-active' : '' ?><?= $stateCount === 0 ? ' is-empty' : '' ?>" href="<?= e($reviewLink('review', ['state' => $state])) ?>"<?= $reviewStateFilter === $state ? ' aria-current="true"' : '' ?>><?= e($label) ?> <span class="state-filter-count"><?= e(arabicDigits((string) $stateCount)) ?></span></a></li>
+    <?php endforeach ?>
   </ul>
 </section>
+
+<?php if ($reviewFilteredEmpty): ?>
+  <section class="panel" aria-labelledby="review-filter-empty-title">
+    <h2 id="review-filter-empty-title">لا عناصر بحالة «<?= e(ADMIN_STATES[$reviewStateFilter]) ?>» الآن</h2>
+    <p><a href="<?= e($reviewLink('review')) ?>">عرض كل ما ينتظر قرارًا (<?= e(arabicDigits((string) $reviewTotal)) ?>)</a></p>
+  </section>
+<?php endif ?>
 
 <?php foreach ($reviewWaiting as $index => $group):
     $form = 'queue-' . $index;
@@ -247,7 +274,8 @@ $reviewTotal = array_sum(array_column($reviewWaiting, 'count'));
         <?php foreach ([-1 => 'السابق', 1 => 'التالي'] as $delta => $name):
             $next = $group['page'] + $delta;
             if ($next < 1 || $next > $group['pages']) continue; ?>
-          <a href="<?= e($reviewLink('review', ['queue' => $group['key'], 'queue_page' => $next]) . '#' . $anchor) ?>"><?= $name ?></a>
+          <?php $pageQuery = ['queue' => $group['key'], 'queue_page' => $next] + ($reviewStateFilter !== '' ? ['state' => $reviewStateFilter] : []); ?>
+          <a href="<?= e($reviewLink('review', $pageQuery) . '#' . $anchor) ?>"><?= $name ?></a>
         <?php endforeach ?>
       </nav>
     <?php elseif ($group['count'] > count($group['rows'])): ?>
