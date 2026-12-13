@@ -68,6 +68,24 @@ $tafsirBroken = true;
 $html = $render();
 st(str_contains($html, 'تعذّرت قراءتها الآن') && str_contains($html, 'طلب &lt;تجريبي&gt;'), 'a failing source does not stop the page');
 
+// The state chips are filters with the count of each state.
+$tafsirBroken = false;
+$_GET = [];
+$html = $render();
+st(str_contains($html, 'class="state state-all state-filter is-active"') && str_contains($html, 'href="./?section=review&amp;state=review"'), 'every state chip filters the queue');
+st(str_contains($html, '<span class="state-filter-count">٢</span>'), 'the chips carry their counts');
+st(str_contains($html, ' aria-current="true"'), 'the active filter is announced');
+$_GET = ['state' => 'review'];
+$html = $render();
+st(str_contains($html, 'طلب &lt;تجريبي&gt;') && str_contains($html, 'synthetic-book · v2'), 'the review filter keeps the rows in review');
+$_GET = ['state' => 'draft'];
+$html = $render();
+st(str_contains($html, 'لا عناصر بحالة «مسودة» الآن') && !str_contains($html, 'طلب &lt;تجريبي&gt;'), 'a filter with no rows says so');
+$_GET = ['state' => 'not-a-state'];
+$html = $render();
+st(str_contains($html, 'طلب &lt;تجريبي&gt;'), 'an unknown state shows everything');
+$_GET = [];
+
 // The module pages use the shared names.
 $journeys = (string) file_get_contents(__DIR__ . '/../admin/journeys-admin.php');
 st(str_contains($journeys, "'pending' => 'قيد المراجعة', 'changes_requested' => 'تحتاج تعديلًا'") && str_contains($journeys, "'approved' => 'معتمد']"), 'journey review names');

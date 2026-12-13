@@ -290,6 +290,12 @@ label.check { display: flex; align-items: center; gap: .4rem; }
 
 /* قائمة المراجعة */
 .state-legend { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: .5rem 0 0; padding: 0; }
+.state-legend a { text-decoration: none; }
+.state-legend a:hover { filter: brightness(.96); }
+.state-legend a.is-active { box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; }
+.state-legend a.is-empty { opacity: .45; }
+.state-all { background: var(--surface-2); color: var(--ink); border-color: var(--line); }
+.state-filter-count { font-variant-numeric: tabular-nums; }
 .review-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 .review-group-head h2 { margin: 0; }
 .review-group-head h2 a { color: inherit; text-decoration: none; }
