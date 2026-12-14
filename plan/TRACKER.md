@@ -240,7 +240,7 @@
 | `UKI-02` | مطابقة أرقام أحاديث الدروس التجريبية | `DONE` | UKI-01 | [crosswalk](../docs/hadith/pilot-number-crosswalk.json)؛ أداة `hadith_resolve_number` |
 | `UKI-03` | حقوق التفاسير ومراجع الفقه | `BLOCKED` | — | [gap tracker](../docs/sources/gap-tracker.md) |
 | `UKI-04` | v2 للدروس الخمسة (مسودات خاصة) | `IN_REVIEW` | UKI-01 | خارج المستودع؛ تنتظر مراجعة بشرية |
-| `UKI-05` | تجربة القراءة على هاتف حقيقي | `TODO` | UKI-04 | [قارئ التجربة](../docs/PILOT_READER.md)؛ نجح الفتح وحفظ الموضع على محاكي Android 36 (ليس هاتفًا) |
+| `UKI-05` | تجربة القراءة على هاتف حقيقي | `IN_REVIEW` | UKI-04 | [قارئ التجربة](../docs/PILOT_READER.md)؛ نجح الفتح وحفظ الموضع على محاكي Android 36؛ ثم فُحص آليًا على هاتف SM-A155F (Android 16) يوم 2026-12-14، وتبقى مراجعة المالك |
 
 ## طريقة تحديث صف
 غير حالة مهمة في هذا الملف وأضف Issue/PR/commit في العمود الأخير. عند `BLOCKED` اربطه برقم Risk من [RISKS_AND_BLOCKERS.md](RISKS_AND_BLOCKERS.md). لا تنشئ ID جديدًا لو يوجد بالفعل ID لنفس العمل.
