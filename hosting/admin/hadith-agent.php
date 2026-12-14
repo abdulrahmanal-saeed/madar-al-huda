@@ -68,6 +68,9 @@ function hadithAgentTools(): array
                 'text' => ['type' => 'string', 'maxLength' => 100], 'status' => ['type' => 'string', 'enum' => HADITH_STATUSES], 'bookId' => $id,
                 'missing' => ['type' => 'string', 'enum' => ['translation', 'explanation', 'takhrij', 'grading', 'narrator', 'benefits', 'words', 'reference']]] + $paging, []),
             'annotations' => $read],
+        ['name' => 'hadith_resolve_number', 'description' => 'Crosswalk a printed hadith number (the book entry number, e.g. the sunnah.com number) to stable ids. The number in a stable id such as mh:sahih-al-bukhari-2449 is the import source record number, not the printed number. Matches lettered (2577a) and combined (1991, 1992) numbers. A number alone is not proof: pass excerpt (a few words of the hadith) and use a candidate only when excerptMatches is true and the narrator agrees.',
+            'inputSchema' => $schema(['bookId' => $id, 'number' => ['type' => 'string', 'pattern' => '^[0-9]{1,6}[a-z]?$'],
+                'excerpt' => ['type' => 'string', 'maxLength' => 100]], ['bookId', 'number']), 'annotations' => $read],
         ['name' => 'hadith_list_revisions', 'description' => 'The saved revisions of one record (who saved each, when, a short content hash), newest first. Read-only; rolling back is a human step.',
             'inputSchema' => $schema(['kind' => $kind, 'id' => $itemId], ['kind', 'id']), 'annotations' => $read],
         ['name' => 'hadith_get_item', 'description' => 'Read one record with its revision token, status, what blocks its publication, and recent history.',
@@ -221,6 +224,8 @@ function hadithAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $filters = array_intersect_key($args, array_flip(['narrator', 'source', 'topic', 'chapter', 'text', 'status', 'bookId', 'missing']));
                 $page = hadithList($db, 'hadith', $filters, $limit, $offset);
                 return ['items' => array_map(static fn (array $row): array => $summary($db, $row), $page['rows']), 'total' => $page['total']];
+            case 'hadith_resolve_number':
+                return hadithResolveNumber($db, $args['bookId'], $args['number'], $args['excerpt'] ?? null);
             case 'hadith_list_revisions':
                 $kind = (string) $args['kind'];
                 if (!hadithIdValid($kind, $args['id'])) throw new InvalidArgumentException('Invalid id');

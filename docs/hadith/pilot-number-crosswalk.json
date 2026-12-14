@@ -1,0 +1,20 @@
+{
+  "schema": "madar.hadith-crosswalk/1",
+  "verifiedAt": "2026-12-14",
+  "method": "Read-only production MCP: candidate found by wording, then book, book entry number, narrator line and wording checked on the record. All records are drafts from the SunnahSource snapshot of 2026-12-01.",
+  "numbering": "printedNumber is the book entry number (sunnah.com reference). The digits inside a stable id are the source record number and are NOT the printed number.",
+  "entries": [
+    {"citation": "bukhari:2449", "bookId": "sahih-al-bukhari", "printedNumber": "2449", "stableId": "mh:sahih-al-bukhari-2342", "inBook": "Book 46, Hadith 10"},
+    {"citation": "bukhari:1957", "bookId": "sahih-al-bukhari", "printedNumber": "1957", "stableId": "mh:sahih-al-bukhari-1878", "inBook": "Book 30, Hadith 64"},
+    {"citation": "bukhari:1991", "bookId": "sahih-al-bukhari", "printedNumber": "1991, 1992", "stableId": "mh:sahih-al-bukhari-1912", "inBook": "Book 30, Hadith 98"},
+    {"citation": "bukhari:4505", "bookId": "sahih-al-bukhari", "printedNumber": "4505", "stableId": "mh:sahih-al-bukhari-4289", "inBook": "Book 65, Hadith 32"},
+    {"citation": "bukhari:7288", "bookId": "sahih-al-bukhari", "printedNumber": "7288", "stableId": "mh:sahih-al-bukhari-6986", "inBook": "Book 96, Hadith 19"},
+    {"citation": "muslim:395", "bookId": "sahih-muslim", "printedNumber": "395a", "stableId": "mh:sahih-muslim-40959", "inBook": "Book 4, Hadith 41", "note": "Lettered narration; 395 has more than one. The one checked carries the divided-prayer wording."},
+    {"citation": "muslim:1164", "bookId": "sahih-muslim", "printedNumber": "1164a", "stableId": "mh:sahih-muslim-41433", "inBook": "Book 13, Hadith 264"},
+    {"citation": "muslim:2577", "bookId": "sahih-muslim", "printedNumber": "2577a", "stableId": "mh:sahih-muslim-14135", "inBook": "Book 45, Hadith 70"},
+    {"citation": "muslim:2581", "bookId": "sahih-muslim", "printedNumber": "2581", "stableId": "mh:sahih-muslim-42056", "inBook": "Book 45, Hadith 77"},
+    {"citation": "tirmidhi:715", "bookId": "jami-at-tirmidhi", "printedNumber": "715", "stableId": "mh:jami-at-tirmidhi-15839", "inBook": "Book 8, Hadith 34", "sourceGrading": "Hasan (Darussalam)"},
+    {"citation": "tirmidhi:2380", "bookId": "jami-at-tirmidhi", "printedNumber": "2380", "stableId": "mh:jami-at-tirmidhi-17504", "inBook": "Book 36, Hadith 77", "sourceGrading": "Sahih (Darussalam)"},
+    {"citation": "ibnmajah:1715", "bookId": "sunan-ibn-majah", "printedNumber": "1715", "stableId": "mh:sunan-ibn-majah-47658", "inBook": "Book 7, Hadith 78", "sourceGrading": "Sahih (Darussalam)"}
+  ]
+}
