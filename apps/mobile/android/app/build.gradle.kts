@@ -108,7 +108,9 @@ android {
 // Builds installed from an APK (dev, preview, local) update themselves by
 // opening Android's installer; the store build is updated by Play and must
 // not ask for this permission.
-if (!isPlayChannel) {
+if (madarChannel == "pilot") {
+    android.sourceSets.getByName("release").manifest.srcFile("src/pilot/AndroidManifest.xml")
+} else if (!isPlayChannel) {
     android.sourceSets.getByName("release").manifest.srcFile("src/sideload/AndroidManifest.xml")
 }
 
