@@ -57,6 +57,10 @@ MCP V2 answers are either a successful `structuredContent` object or an `isError
 | `invalid` | malformed/unsupported; not written |
 | `conflict` | revision or publication conflict; not written |
 
+## Relationship remediation
+
+`relationships_*_remediation*` errors (`REVISION_CONFLICT`, `INVALID_CANONICAL_TYPE`, `LEGACY_PROTECTED`, `ROLLBACK_CONFLICT`, …) are listed in [Relationship Remediation](RELATIONSHIP_REMEDIATION.md#10-error-codes). `SUPERSEDED` is also returned by the ordinary create/update and import paths.
+
 ## Transport / access
 
 | Code | Meaning |

@@ -100,7 +100,7 @@ Idempotency/replay: a used token with the same payload returns the stored result
 - `relationships_get_graph` is breadth-first with `depth ≤ 4`, `maxNodes ≤ 200`, `maxEdges ≤ 400`; it reports `truncated` instead of silently cutting.
 - `relationships_find_path` is breadth-first, `maxDepth ≤ 6`, `maxNodes ≤ 500`, and returns the edge ids along the path.
 
-No graph endpoint returns the whole graph; the only full read is the paged export (section 10).
+No graph endpoint returns the whole graph; the only full read is the paged export (section 10). Records superseded by a completed remediation are left out of traversal and analysis (section 11).
 
 ## 6a. Filtering and pagination
 
@@ -179,3 +179,7 @@ php hosting/tools/relationships-export.php --out="D:/Madar Alhuda/exports/relati
 ```
 
 The address holds the key: keep it in the environment only. Run the same command again to resume. It writes `relationships.jsonl` and `manifest.json` (counts, `uniqueCount`, `duplicateIds`, `missingIds`, pages, cursors, `fileSize`, `SHA256`, `completionStatus`); it reports `complete` only when the file's unique ids equal `totalMatchingRecords` and its hashes equal the server's. Options: `--filter=name=value` (repeatable), `--mode=compact`, `--page-size=100`, `--verify`, `--restart`, `--keep-snapshot`. The finished session is released.
+
+## 11. Remediation
+
+Correcting, replacing, merging, refreshing, retiring and rolling back existing relationships: see [Relationship Remediation](RELATIONSHIP_REMEDIATION.md).

@@ -2,7 +2,7 @@
     "schemaVersion": 2,
     "generatedBy": "hosting/tools/mcp-v2-manifest.php",
     "server": "Madar Al-Huda MCP",
-    "toolCount": 208,
+    "toolCount": 215,
     "tools": [
         {
             "name": "list_library_sections",
@@ -5916,6 +5916,13 @@
                         "type": "string",
                         "maxLength": 120
                     },
+                    "paging": {
+                        "type": "string",
+                        "enum": [
+                            "offset",
+                            "keyset"
+                        ]
+                    },
                     "limit": {
                         "type": "integer",
                         "minimum": 1,
@@ -5927,7 +5934,7 @@
                     },
                     "cursor": {
                         "type": "string",
-                        "maxLength": 32
+                        "maxLength": 500
                     }
                 },
                 "required": [],
@@ -6043,6 +6050,15 @@
                             "archived",
                             "unavailable"
                         ]
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
                     }
                 },
                 "required": [
@@ -6592,7 +6608,17 @@
             "description": "Duplicate candidates: same pair under different types or across legacy stores.",
             "inputSchema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
                 "required": [],
                 "additionalProperties": false
             },
@@ -6606,7 +6632,17 @@
             "description": "Relationships whose source or target no longer resolves.",
             "inputSchema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
                 "required": [],
                 "additionalProperties": false
             },
@@ -6634,7 +6670,17 @@
             "description": "Relationships whose stored revision no longer matches the content revision.",
             "inputSchema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
                 "required": [],
                 "additionalProperties": false
             },
@@ -6692,7 +6738,17 @@
             "description": "Relationships that break registry, publication or evidence rules.",
             "inputSchema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
                 "required": [],
                 "additionalProperties": false
             },
@@ -6786,6 +6842,10 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 200
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
                     }
                 },
                 "required": [],
@@ -7228,10 +7288,130 @@
         },
         {
             "name": "relationships_export",
-            "description": "Export relationships as a package. Read-only.",
+            "description": "Export every matching relationship, all stores, in pages that fit the response. Follow nextCursor until hasMore is false. snapshot=true freezes a consistent copy for 24 hours (resume with snapshotId + cursor; release=true when done). Never changes a relationship.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
+                    "sourceType": {
+                        "type": "string",
+                        "enum": [
+                            "quran_surah",
+                            "quran_verse",
+                            "quran_verse_range",
+                            "tafsir",
+                            "hadith_book",
+                            "hadith_chapter",
+                            "hadith",
+                            "fiqh_category",
+                            "fiqh_issue",
+                            "adhkar",
+                            "hisn",
+                            "dua",
+                            "merit",
+                            "name_of_allah",
+                            "article",
+                            "lesson",
+                            "quiz",
+                            "prophet_story",
+                            "prophet_episode",
+                            "seerah_season",
+                            "seerah_episode",
+                            "companion_story",
+                            "companion_episode",
+                            "library_series",
+                            "library_episode",
+                            "academy_level",
+                            "academy_track",
+                            "academy_lesson",
+                            "academy_activity",
+                            "academy_flashcard",
+                            "academy_assessment",
+                            "academy_question",
+                            "ramadan_session",
+                            "tafsir_journey_unit",
+                            "tafsir_media_episode",
+                            "future_journey_session"
+                        ]
+                    },
+                    "sourceId": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "targetType": {
+                        "type": "string",
+                        "enum": [
+                            "quran_surah",
+                            "quran_verse",
+                            "quran_verse_range",
+                            "tafsir",
+                            "hadith_book",
+                            "hadith_chapter",
+                            "hadith",
+                            "fiqh_category",
+                            "fiqh_issue",
+                            "adhkar",
+                            "hisn",
+                            "dua",
+                            "merit",
+                            "name_of_allah",
+                            "article",
+                            "lesson",
+                            "quiz",
+                            "prophet_story",
+                            "prophet_episode",
+                            "seerah_season",
+                            "seerah_episode",
+                            "companion_story",
+                            "companion_episode",
+                            "library_series",
+                            "library_episode",
+                            "academy_level",
+                            "academy_track",
+                            "academy_lesson",
+                            "academy_activity",
+                            "academy_flashcard",
+                            "academy_assessment",
+                            "academy_question",
+                            "ramadan_session",
+                            "tafsir_journey_unit",
+                            "tafsir_media_episode",
+                            "future_journey_session"
+                        ]
+                    },
+                    "targetId": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "relationType": {
+                        "type": "string",
+                        "enum": [
+                            "exact_narration",
+                            "excerpt",
+                            "related_narration",
+                            "supporting_evidence",
+                            "thematic",
+                            "explanation",
+                            "tafsir_of",
+                            "mentioned_in",
+                            "historical_context",
+                            "practical_application",
+                            "fiqh_ruling",
+                            "biography",
+                            "related_story",
+                            "prerequisite",
+                            "next_in_sequence",
+                            "related_lesson",
+                            "related_article",
+                            "related_activity",
+                            "related_quiz",
+                            "further_reading",
+                            "related_adhkar",
+                            "related_dua",
+                            "related_name_of_allah",
+                            "curriculum_alignment",
+                            "seasonal_relevance"
+                        ]
+                    },
                     "relationshipType": {
                         "type": "string",
                         "enum": [
@@ -7275,10 +7455,95 @@
                             "unavailable"
                         ]
                     },
+                    "contentType": {
+                        "type": "string",
+                        "enum": [
+                            "quran_surah",
+                            "quran_verse",
+                            "quran_verse_range",
+                            "tafsir",
+                            "hadith_book",
+                            "hadith_chapter",
+                            "hadith",
+                            "fiqh_category",
+                            "fiqh_issue",
+                            "adhkar",
+                            "hisn",
+                            "dua",
+                            "merit",
+                            "name_of_allah",
+                            "article",
+                            "lesson",
+                            "quiz",
+                            "prophet_story",
+                            "prophet_episode",
+                            "seerah_season",
+                            "seerah_episode",
+                            "companion_story",
+                            "companion_episode",
+                            "library_series",
+                            "library_episode",
+                            "academy_level",
+                            "academy_track",
+                            "academy_lesson",
+                            "academy_activity",
+                            "academy_flashcard",
+                            "academy_assessment",
+                            "academy_question",
+                            "ramadan_session",
+                            "tafsir_journey_unit",
+                            "tafsir_media_episode",
+                            "future_journey_session"
+                        ]
+                    },
+                    "contentId": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "origin": {
+                        "type": "string",
+                        "enum": [
+                            "mcp",
+                            "import",
+                            "dashboard",
+                            "legacy_hadith",
+                            "legacy_academy"
+                        ]
+                    },
+                    "query": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "snapshot": {
+                        "type": "boolean"
+                    },
+                    "snapshotId": {
+                        "type": "string",
+                        "maxLength": 60
+                    },
+                    "cursor": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "pageSize": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
                     "limit": {
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 2000
+                    },
+                    "mode": {
+                        "type": "string",
+                        "enum": [
+                            "full",
+                            "compact"
+                        ]
+                    },
+                    "release": {
+                        "type": "boolean"
                     }
                 },
                 "required": [],
@@ -7358,6 +7623,205 @@
                 "idempotentHint": true
             },
             "write": true
+        },
+        {
+            "name": "relationships_preview_remediation",
+            "description": "Preview refreshing, correcting, replacing, merging or retiring existing universal relationships. Nothing is changed. request is one operation {type: REFRESH_CONTENT_REVISION|UPDATE_EVIDENCE|REPLACE_RELATIONSHIP|LINK_EXISTING_REPLACEMENT|FINALIZE_REPLACEMENT|MERGE_RELATIONSHIPS|RETIRE_RELATIONSHIP|LEGACY_REMEDIATION_PROPOSAL, relationshipId, expectedRevision, reason, ...} or a batch {operations:[...], atomicity: batch|per_operation, sha256?}. This connector can change drafts, stage a draft replacement of a published record and record legacy proposals; anything that alters published or archived records needs the owner in the dashboard. Returns classification, blockers and, when committable, a confirmation token.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "request": {
+                        "type": "object"
+                    }
+                },
+                "required": [
+                    "request"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "relationships_commit_remediation",
+            "description": "Execute exactly the previewed remediation request with its token, a new idempotencyKey and ownerConfirmed=true. Repeating the same call with the same idempotencyKey returns the stored result.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "request": {
+                        "type": "object"
+                    },
+                    "confirmation": {
+                        "type": "string",
+                        "pattern": "^rm1\\.[0-9]{9,12}\\.[a-f0-9]{32}$"
+                    },
+                    "idempotencyKey": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 100,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{7,99}$"
+                    },
+                    "ownerConfirmed": {
+                        "type": "boolean",
+                        "enum": [
+                            true
+                        ]
+                    }
+                },
+                "required": [
+                    "request",
+                    "confirmation",
+                    "idempotencyKey",
+                    "ownerConfirmed"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true
+            },
+            "write": true
+        },
+        {
+            "name": "relationships_get_remediation_operation",
+            "description": "One remediation operation with its request, result and before/after events.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "operationId": {
+                        "type": "string",
+                        "maxLength": 80
+                    }
+                },
+                "required": [
+                    "operationId"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "relationships_list_remediation_operations",
+            "description": "Executed remediation operations, newest first.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "relationshipId": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
+                "required": [],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "relationships_preview_remediation_rollback",
+            "description": "Preview undoing one committed remediation operation (not an import: see relationships_preview_rollback). Refused when the records changed afterwards.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "operationId": {
+                        "type": "string",
+                        "maxLength": 80
+                    }
+                },
+                "required": [
+                    "operationId"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "relationships_commit_remediation_rollback",
+            "description": "Undo exactly the previewed remediation operation with a reason, the token, a new idempotencyKey and ownerConfirmed=true. History is kept.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "operationId": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "confirmation": {
+                        "type": "string",
+                        "pattern": "^rm1\\.[0-9]{9,12}\\.[a-f0-9]{32}$"
+                    },
+                    "idempotencyKey": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 100,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{7,99}$"
+                    },
+                    "ownerConfirmed": {
+                        "type": "boolean",
+                        "enum": [
+                            true
+                        ]
+                    }
+                },
+                "required": [
+                    "operationId",
+                    "reason",
+                    "confirmation",
+                    "idempotencyKey",
+                    "ownerConfirmed"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": false,
+                "destructiveHint": false,
+                "idempotentHint": true
+            },
+            "write": true
+        },
+        {
+            "name": "relationships_get_lineage",
+            "description": "What one relationship superseded or was superseded by, with the reviews of its predecessors marked as not applying to the current version.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "relationshipId": {
+                        "type": "string",
+                        "maxLength": 80
+                    }
+                },
+                "required": [
+                    "relationshipId"
+                ],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
         },
         {
             "name": "topics_overview",
@@ -7912,7 +8376,17 @@
             "description": "Duplicate relationship candidates, with the reason for each.",
             "inputSchema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000
+                    },
+                    "offset": {
+                        "type": "integer",
+                        "minimum": 0
+                    }
+                },
                 "required": [],
                 "additionalProperties": false
             },
@@ -8095,7 +8569,6 @@
                             "duas",
                             "names",
                             "articles",
-                            "lessons",
                             "fiqh"
                         ]
                     },
@@ -8139,7 +8612,6 @@
                             "duas",
                             "names",
                             "articles",
-                            "lessons",
                             "fiqh"
                         ]
                     },
@@ -8187,7 +8659,6 @@
                             "duas",
                             "names",
                             "articles",
-                            "lessons",
                             "fiqh"
                         ]
                     },
@@ -8269,7 +8740,6 @@
                             "duas",
                             "names",
                             "articles",
-                            "lessons",
                             "fiqh"
                         ]
                     },
