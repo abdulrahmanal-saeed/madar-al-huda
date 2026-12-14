@@ -6,7 +6,8 @@
 |---|---|---|
 | [technical-report.md](technical-report.md) | المخزن الموحد، MCP، التسلسل، شاشة الختمة، تجربة القراءة، أداة الفحص، الاختبارات | 01, 02, 04, 05, 07, 08 |
 | [source-accessibility.md](source-accessibility.md) | ما يستطيع AI قراءته من كل قسم وفجواته | 03 - Source Accessibility |
-| [release-readiness.md](release-readiness.md) | البوابات التقنية والبشرية والاختبارات المعلّقة | 09 - Release Readiness |
+| [release-readiness.md](release-readiness.md) | البوابات التقنية والبشرية ونتائج الاختبار داخل التطبيق | 09 - Release Readiness |
+| [release-plan.md](release-plan.md) | خطوات النشر الأربع والنسخ الاحتياطي والرجوع | 09 - Release Strategy (مجلد الدمج) |
 
 **غير موجود هنا عن قصد:** تقرير المراجعة التحريرية الأولية ونصوص الدروس، لأنها تقتبس نص الدروس الخاص. مكانها Drive فقط (06 - Editorial Review و07 - Pilot Experiment).
 

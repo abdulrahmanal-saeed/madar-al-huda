@@ -239,7 +239,8 @@
 | `UKI-01` | دمج محرك العلاقات مع الدروس الموحدة | `IN_REVIEW` | — | [PR #317](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/317) (Draft، لا يُدمج دون المالك) |
 | `UKI-02` | مطابقة أرقام أحاديث الدروس التجريبية | `DONE` | UKI-01 | [crosswalk](../docs/hadith/pilot-number-crosswalk.json)؛ أداة `hadith_resolve_number` |
 | `UKI-03` | حقوق التفاسير ومراجع الفقه | `BLOCKED` | — | [gap tracker](../docs/sources/gap-tracker.md) |
-| `UKI-04` | v2 للدروس الخمسة (مسودات خاصة) | `IN_REVIEW` | UKI-01 | خارج المستودع؛ تنتظر مراجعة بشرية |
+| `UKI-04` | v3 للدروس الخمسة (مسودات خاصة) | `IN_REVIEW` | UKI-01 | خارج المستودع (v1 وv2 محفوظان)؛ لا معرّفات داخلية في النص المعروض؛ تنتظر مراجعة بشرية |
+| `UKI-06` | تجربة رحلة رمضان والختمة داخل التطبيق، وخطة الإصدار | `IN_REVIEW` | UKI-04 | مدخل تجربة محلي `lib/main_rehearsal.dart`؛ [خطة الإصدار](../docs/production-readiness/release-plan.md) |
 | `UKI-05` | تجربة القراءة على هاتف حقيقي | `IN_REVIEW` | UKI-04 | [قارئ التجربة](../docs/PILOT_READER.md)؛ نجح الفتح وحفظ الموضع على محاكي Android 36؛ ثم فُحص آليًا على هاتف SM-A155F (Android 16) يوم 2026-12-14، وتبقى مراجعة المالك |
 
 ## طريقة تحديث صف

@@ -68,6 +68,9 @@ foreach ([
     jl(str_contains($problems, $expected), "expected '$expected', got: $problems");
 }
 jl(str_contains(implode('; ', jrnLessonProblems('[x](https://example.test)')), 'link'), 'a markdown link is refused');
+jl(jrnLessonInternalIds('see fiqh-088, hadeethenc:4810, RAM-HLOOK-13 and (repentance-007)') === ['fiqh-088', 'hadeethenc:4', 'RAM-HLOOK-13', 'repentance-007'],
+    'internal ids in reader text are found');
+jl(jrnLessonInternalIds("::hadith bukhari:1957 | Label\n::quran 2:184\nSahih Muslim (2577), verses 2:1-5.") === [], 'ordinary references are not internal ids');
 
 // Import: a lesson needs its overview beside it, for apps that do not show lessons.
 $ok = jrnReadPackage(jlPackage([...$overview, ...$lessons]));

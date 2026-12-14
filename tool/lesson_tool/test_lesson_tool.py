@@ -314,5 +314,15 @@ class StoreTest(Base):
         self.assertError(t.check_store(self.store(bad_hash=True), self.mushaf), "does not hash")
 
 
+class InternalIdTest(unittest.TestCase):
+    def test_platform_ids_are_found_in_reader_text(self):
+        for text in ("see fiqh-088.", "record hadeethenc:4810", "RAM-HLOOK-13", "(repentance-007)", "mh:sahih-al-bukhari-12"):
+            self.assertTrue(t.internal_ids(text), text)
+
+    def test_directives_and_ordinary_references_are_left_alone(self):
+        text = "::hadith bukhari:1957 | Label\n::quran 2:184\nSahih Muslim (2577), verses 2:1-5, COVID-19."
+        self.assertEqual(t.internal_ids(text), [])
+
+
 if __name__ == "__main__":
     unittest.main()

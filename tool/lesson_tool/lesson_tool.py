@@ -74,6 +74,17 @@ WPM = {"ar": 130, "en": 200}
 HADITH_COLLECTIONS = {"bukhari", "muslim", "abudawud", "tirmidhi", "nasai", "ibnmajah", "malik", "ahmad",
                       "darimi", "riyadussalihin", "nawawi", "nawawi40", "adab", "bulugh", "mishkat", "qudsi",
                       "shamail", "hisn", "hadeethenc"}
+# Names the platform uses for its own records. They belong in sources.json,
+# never in the words a reader sees (the same rule as jrnLessonInternalIds).
+INTERNAL_ID = re.compile(r"(?<![\w:-])(?:(?:mh|hadeethenc|fiqh_issue|quran_verse|tafsir|article|hadith|lesson):[a-z0-9]"
+                         r"|RAM-[A-Z]+-\d+|QTJ-\d+|[a-z]+(?:-[a-z]+)*-\d{3,}(?![\w-]))")
+
+
+def internal_ids(markup: str) -> list[str]:
+    visible = re.sub(r"^::(?:quran|hadith) \S+( \|)?", "", markup, flags=re.M)
+    return sorted({m.group(0) for m in INTERNAL_ID.finditer(visible)})
+
+
 RELATIONS_PHP = ROOT / "hosting/admin/relationships-v2.php"
 
 
@@ -394,6 +405,7 @@ def check_folder(folder: Path, mushaf: Mushaf) -> dict:
         markup = c["markup"]
         e, w, doc = markup_problems(language, markup, mushaf)
         errors += [f"{language}: {x}" for x in e]
+        errors += [f"{language}: shows an internal id to the reader ({x})" for x in internal_ids(markup)]
         warnings += [f"{language}: {x}" for x in w]
         docs[language] = doc
         if c.get("markupSha256") and c["markupSha256"] != hashlib.sha256(markup.encode("utf-8")).hexdigest():
@@ -623,6 +635,13 @@ def check_store(path: Path, mushaf: Mushaf) -> dict:
             kind, decision = state.get(stage, (None, None))
             if decision not in ("passed", "approved") or (stage in HUMAN_GATES and kind != "human"):
                 errors.append(f"{where}: published without {stage}")
+    # Only the newest version of a lesson is held to the reader-facing rule
+    # on internal ids: earlier versions are history and are never rewritten.
+    for lesson_id, body in db.execute("SELECT lesson_id, body FROM lesson_versions v WHERE version = "
+                                      "(SELECT MAX(version) FROM lesson_versions WHERE lesson_id = v.lesson_id)"):
+        for language, c in (json.loads(body).get("content") or {}).items():
+            errors += [f"{lesson_id} {language}: shows an internal id to the reader ({x})"
+                       for x in internal_ids(c.get("markup") or "")]
     db.close()
     return {"store": path.name, "lessons": len(lessons), "versions": sum(len(v) for v in lessons.values()),
             "errors": errors, "warnings": warnings, "passed": not errors}

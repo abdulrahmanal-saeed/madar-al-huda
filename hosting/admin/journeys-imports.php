@@ -125,6 +125,21 @@ function jrnPackageSession(mixed $raw, int $index, array &$invalid): ?array
 }
 
 /**
+ * Names the platform uses for its own records (fiqh-088, hadeethenc:4810,
+ * RAM-HLOOK-13, mh:…, kind:id, article slugs with a number). They belong in
+ * a lesson's source records, never in the words a reader sees.
+ */
+const JRN_INTERNAL_ID = '/(?<![\w:-])(?:(?:mh|hadeethenc|fiqh_issue|quran_verse|tafsir|article|hadith|lesson):[a-z0-9]|RAM-[A-Z]+-\d+|QTJ-\d+|[a-z]+(?:-[a-z]+)*-\d{3,}(?![\w-]))/u';
+
+/** The internal names found in the text a reader sees. */
+function jrnLessonInternalIds(string $markup): array
+{
+    $visible = preg_replace('/^::(?:quran|hadith) \S+( \|)?/mu', '', $markup);
+    preg_match_all(JRN_INTERNAL_ID, (string) $visible, $found);
+    return array_values(array_unique($found[0]));
+}
+
+/**
  * Problems in one lesson's markup (madar.lesson/1), as short phrases; an
  * empty list means the app can draw it. The same rules as the app's
  * LessonDocument.parse, so a lesson the app would refuse never gets saved:
@@ -136,6 +151,7 @@ function jrnLessonProblems(string $markup): array
 {
     $problems = [];
     if (preg_match('#<\s*/?\s*[a-zA-Z]|https?://|javascript:|\]\(#i', $markup)) $problems[] = 'has a link or a tag';
+    foreach (jrnLessonInternalIds($markup) as $found) $problems[] = "shows an internal id to the reader ($found)";
     $lines = preg_split('/\R/u', $markup);
     $title = 0;
     $blocks = 0;

@@ -99,25 +99,33 @@ class _PilotAppState extends State<PilotApp> {
       ),
       home: Builder(
         builder: (context) => Scaffold(
+          // The controls sit on their own row: beside the title they cut
+          // it short on a narrow phone.
           appBar: AppBar(
             title: Text(ar ? 'دروس تجريبية خاصة' : 'Private pilot lessons'),
-            actions: [
-              TextButton(
-                onPressed: () => _set(() => _language = ar ? 'en' : 'ar'),
-                child: Text(ar ? 'English' : 'العربية'),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(56),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => _set(() => _language = ar ? 'en' : 'ar'),
+                    child: Text(ar ? 'English' : 'العربية'),
+                  ),
+                  IconButton(
+                    tooltip: ar ? 'الوضع الداكن' : 'Dark mode',
+                    onPressed: () => _set(() => _dark = !_dark),
+                    icon: Icon(_dark ? Icons.light_mode : Icons.dark_mode),
+                  ),
+                  IconButton(
+                    tooltip: ar ? 'حجم الخط' : 'Text size',
+                    onPressed: () =>
+                        _set(() => _scale = _scale >= 2 ? 1 : _scale + 0.25),
+                    icon: const Icon(Icons.format_size),
+                  ),
+                ],
               ),
-              IconButton(
-                tooltip: ar ? 'الوضع الداكن' : 'Dark mode',
-                onPressed: () => _set(() => _dark = !_dark),
-                icon: Icon(_dark ? Icons.light_mode : Icons.dark_mode),
-              ),
-              IconButton(
-                tooltip: ar ? 'حجم الخط' : 'Text size',
-                onPressed: () =>
-                    _set(() => _scale = _scale >= 2 ? 1 : _scale + 0.25),
-                icon: const Icon(Icons.format_size),
-              ),
-            ],
+            ),
           ),
           body: _lessons.isEmpty
               ? Center(
@@ -150,7 +158,10 @@ class _PilotAppState extends State<PilotApp> {
                       ListTile(
                         key: ValueKey(lesson.id),
                         title: Text(lesson.document(_language).title),
-                        subtitle: Text('${lesson.id} · v${lesson.version}'),
+                        subtitle: switch (lesson.document(_language).subtitle) {
+                          final String text => Text(text),
+                          null => null,
+                        },
                         trailing:
                             (widget.preferences.getBool(
                                   'pilot.done.${lesson.id}',
