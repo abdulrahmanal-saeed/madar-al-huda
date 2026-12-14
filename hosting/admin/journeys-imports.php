@@ -296,6 +296,24 @@ function jrnPackageReferences(PDO $db, array $package): array
     return ['counts' => $counts, 'unresolved' => $open];
 }
 
+/**
+ * Lesson copies in a package that point at the lesson store (source.lessonId
+ * in the lesson:<journey>:<session> form, or source.lessonVersion) must carry
+ * exactly that store version's words. Older pilot packages that name no store
+ * version are checked by the markup rules only.
+ */
+function jrnPackageLessonIssues(PDO $db, array $package): array
+{
+    $issues = [];
+    foreach ($package['rows'] as $row) {
+        $body = json_decode($row['body'], true);
+        $source = is_array($body['source'] ?? null) ? $body['source'] : [];
+        if (!lessonIsId($source['lessonId'] ?? null) && !isset($source['lessonVersion'])) continue;
+        $issues = [...$issues, ...lessonCheckJourneyCopy($db, $package['journeyId'], $row['id'], $body)];
+    }
+    return $issues;
+}
+
 /** What an import would do, against the drafts stored now. */
 function jrnImportPlan(PDO $db, array $package): array
 {
@@ -366,8 +384,10 @@ function jrnPreviewImport(PDO $db, array $package, int $keyId): array
         'previouslyImported' => $previous === false ? null
             : ['committedAt' => (int) $previous['committed_at'], 'rolledBack' => $previous['rolled_back_at'] !== null],
         'saved' => false, 'published' => false] + $plan;
+    // A lesson copy must equal the lesson-store version it names: one source of truth.
+    $report['invalid'] = [...$report['invalid'], ...jrnPackageLessonIssues($db, $package)];
     $report['blocked'] = match (true) {
-        $package['invalid'] !== [] => 'invalid',
+        $report['invalid'] !== [] => 'invalid',
         $conflicts > 0 => 'conflicts',
         $changes === 0 => 'nothing_to_save',
         $previous !== false && $previous['rolled_back_at'] !== null => 'rolled_back',
@@ -385,7 +405,7 @@ function jrnPreviewImport(PDO $db, array $package, int $keyId): array
  */
 function jrnCommitImport(PDO $db, array $package, int $keyId, string $actor, string $confirmation, bool $ownerConfirmed): array
 {
-    if (!$ownerConfirmed || $package['invalid'] !== []) {
+    if (!$ownerConfirmed || $package['invalid'] !== [] || jrnPackageLessonIssues($db, $package) !== []) {
         throw new InvalidArgumentException('This journey package is blocked from import.');
     }
     jrnMigrate($db);
@@ -879,3 +899,5 @@ function jrnCalendarEdition(array $def, int $hijriYear, array $corrections = [])
     return ['journeyId' => $def['id'], 'hijriYear' => $hijriYear, 'months' => $summary, 'sessionsByPhase' => $phases,
         'sessions' => $rows, 'note' => 'Tabular dates. The app lets each learner confirm the start and the length of the month.'];
 }
+
+require_once __DIR__ . '/lessons-model.php';
