@@ -3945,4 +3945,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tafsirTextLarger => 'Larger text';
+
+  @override
+  String get relatedTypeSurah => 'Surah';
+
+  @override
+  String get relatedTypeTafsirJourney => 'Tafsir Journey';
+
+  @override
+  String get relatedTypeDua => 'Supplication';
+
+  @override
+  String get relatedTypeProphetStory => 'Prophet story';
+
+  @override
+  String get relatedTypeRamadan => 'Ramadan session';
+
+  @override
+  String get relatedTypeAcademy => 'Academy';
+
+  @override
+  String get relatedTypeLibrary => 'Library';
+
+  @override
+  String get relatedUnavailable => 'This item is not available on this device.';
 }

@@ -20,6 +20,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../related/data/related_content.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../../tafsir/domain/tafsir_models.dart';
 import '../../tafsir/domain/tafsir_text.dart';
 import '../../tafsir/presentation/tafsir_reader.dart';
@@ -1125,6 +1127,34 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
                   icon: Icons.share_outlined,
                   onPressed: _share,
                 ),
+                if (ref
+                        .watch(
+                          relatedContentProvider((
+                            type: 'quran_verse',
+                            id: '${verse.surah}:$_ayah',
+                          )),
+                        )
+                        .value
+                        ?.isNotEmpty ??
+                    false)
+                  _VerseAction(
+                    key: const ValueKey('verse-related'),
+                    label: l10n.hadithRelatedContent,
+                    icon: Icons.hub_outlined,
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      useSafeArea: true,
+                      showDragHandle: true,
+                      builder: (_) => SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: RelatedContentSection(
+                          type: 'quran_verse',
+                          id: '${verse.surah}:$_ayah',
+                        ),
+                      ),
+                    ),
+                  ),
                 _VerseAction(
                   key: const ValueKey('verse-share-image'),
                   label: l10n.readerShareImage,

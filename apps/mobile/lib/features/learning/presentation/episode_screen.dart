@@ -14,6 +14,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/orbit_motif.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
@@ -622,6 +623,12 @@ class _ReadTab extends ConsumerWidget {
             ),
             _ => Text(failed, style: theme.textTheme.bodyLarge),
           },
+        ),
+        ResponsiveContent(
+          child: RelatedContentSection(
+            type: 'prophet_episode',
+            id: '${series.id}/${episode.number}',
+          ),
         ),
       ],
     );

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../quran/domain/quran_search_text.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/adhkar_catalog.dart';
 import '../data/adhkar_progress.dart';
 import 'adhkar_widgets.dart';
@@ -146,6 +147,11 @@ class _HisnScreenState extends ConsumerState<HisnScreen> {
                 for (final id in chapters) chapter(id),
                 if (!_favorites && _query.isEmpty)
                   for (final id in topic.hadiths) hadith(id),
+                if (topic.id case final topicId?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: RelatedContentSection(type: 'hisn', id: topicId),
+                  ),
               ],
             ),
           ),

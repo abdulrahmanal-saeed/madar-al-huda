@@ -14,6 +14,7 @@ import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../../hadith/presentation/hadith_screen.dart';
 import '../../library/presentation/managed_content_screen.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/fiqh_catalog.dart';
 import '../data/fiqh_reading.dart';
 
@@ -658,6 +659,7 @@ class FiqhIssueScreen extends ConsumerWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                RelatedContentSection(type: 'fiqh_issue', id: '${issue['id']}'),
                 const SizedBox(height: AppSpacing.xl),
               ],
             ),

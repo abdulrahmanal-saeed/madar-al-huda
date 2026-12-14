@@ -10,6 +10,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../related/presentation/related_content_section.dart';
 
 List<Map<String, Object?>> _rows(Object? value) =>
     value is List ? value.whereType<Map<String, Object?>>().toList() : const [];
@@ -169,6 +170,8 @@ class ManagedContentDetail extends StatelessWidget {
                       SelectableText(_text(row['body'], ar)),
                       _SourceLink(row['source']),
                     ],
+                if (section == AppSection.lessons)
+                  RelatedContentSection(type: 'lesson', id: '${row['id']}'),
                 if (questions.isNotEmpty)
                   FilledButton.icon(
                     icon: const Icon(Icons.quiz_outlined),

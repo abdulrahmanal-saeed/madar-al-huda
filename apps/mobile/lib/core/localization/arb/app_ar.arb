@@ -1130,5 +1130,13 @@
   "tafsirContinue": "متابعة قراءة التفسير",
   "tafsirNoBooks": "لا يوجد تفسير منشور بعد.",
   "tafsirTextSmaller": "تصغير الخط",
-  "tafsirTextLarger": "تكبير الخط"
+  "tafsirTextLarger": "تكبير الخط",
+  "relatedTypeSurah": "سورة",
+  "relatedTypeTafsirJourney": "ختمة التفسير",
+  "relatedTypeDua": "دعاء",
+  "relatedTypeProphetStory": "قصص الأنبياء",
+  "relatedTypeRamadan": "جلسة رمضانية",
+  "relatedTypeAcademy": "الأكاديمية",
+  "relatedTypeLibrary": "المكتبة",
+  "relatedUnavailable": "هذا المحتوى غير متاح على هذا الجهاز."
 }

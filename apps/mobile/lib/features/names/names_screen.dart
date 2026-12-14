@@ -11,6 +11,7 @@ import '../../core/widgets/madar_loader.dart';
 import '../../core/widgets/madar_panel.dart';
 import '../../core/widgets/orbit_motif.dart';
 import '../../core/widgets/responsive_content.dart';
+import '../related/presentation/related_content_section.dart';
 
 /// A text written on the dashboard in Arabic and, optionally, English.
 typedef NameText = ({String ar, String en});
@@ -451,6 +452,7 @@ class NameDetailScreen extends StatelessWidget {
                       label: Text(l10n.namesSource),
                     ),
                   ),
+                RelatedContentSection(type: 'name_of_allah', id: name.id),
               ],
             ),
           ),

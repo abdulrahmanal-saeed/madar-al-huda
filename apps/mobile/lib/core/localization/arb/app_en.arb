@@ -2774,5 +2774,21 @@
   "tafsirTextSmaller": "Smaller text",
   "tafsirTextLarger": "Larger text",
   "@tafsirTextSmaller": {"description":"Decrease the tafsir reading size."},
-  "@tafsirTextLarger": {"description":"Increase the tafsir reading size."}
+  "@tafsirTextLarger": {"description":"Increase the tafsir reading size."},
+  "relatedTypeSurah": "Surah",
+  "@relatedTypeSurah": {"description": "Related content section: Surah"},
+  "relatedTypeTafsirJourney": "Tafsir Journey",
+  "@relatedTypeTafsirJourney": {"description": "Related content section: Tafsir Journey"},
+  "relatedTypeDua": "Supplication",
+  "@relatedTypeDua": {"description": "Related content section: Supplication"},
+  "relatedTypeProphetStory": "Prophet story",
+  "@relatedTypeProphetStory": {"description": "Related content section: Prophet story"},
+  "relatedTypeRamadan": "Ramadan session",
+  "@relatedTypeRamadan": {"description": "Related content section: Ramadan session"},
+  "relatedTypeAcademy": "Academy",
+  "@relatedTypeAcademy": {"description": "Related content section: Academy"},
+  "relatedTypeLibrary": "Library",
+  "@relatedTypeLibrary": {"description": "Related content section: Library"},
+  "relatedUnavailable": "This item is not available on this device.",
+  "@relatedUnavailable": {"description": "Related content section: This item is not available on this device."}
 }

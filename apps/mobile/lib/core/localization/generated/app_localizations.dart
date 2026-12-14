@@ -6811,6 +6811,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Larger text'**
   String get tafsirTextLarger;
+
+  /// Related content section: Surah
+  ///
+  /// In en, this message translates to:
+  /// **'Surah'**
+  String get relatedTypeSurah;
+
+  /// Related content section: Tafsir Journey
+  ///
+  /// In en, this message translates to:
+  /// **'Tafsir Journey'**
+  String get relatedTypeTafsirJourney;
+
+  /// Related content section: Supplication
+  ///
+  /// In en, this message translates to:
+  /// **'Supplication'**
+  String get relatedTypeDua;
+
+  /// Related content section: Prophet story
+  ///
+  /// In en, this message translates to:
+  /// **'Prophet story'**
+  String get relatedTypeProphetStory;
+
+  /// Related content section: Ramadan session
+  ///
+  /// In en, this message translates to:
+  /// **'Ramadan session'**
+  String get relatedTypeRamadan;
+
+  /// Related content section: Academy
+  ///
+  /// In en, this message translates to:
+  /// **'Academy'**
+  String get relatedTypeAcademy;
+
+  /// Related content section: Library
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get relatedTypeLibrary;
+
+  /// Related content section: This item is not available on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This item is not available on this device.'**
+  String get relatedUnavailable;
 }
 
 class _AppLocalizationsDelegate
