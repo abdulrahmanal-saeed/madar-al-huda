@@ -263,8 +263,10 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
       LessonHadith(:final label, :final text) => _Quote(
         key: ValueKey('journey-lesson-hadith-${block.reference}'),
         icon: Icons.format_quote_rounded,
-        text: widget.language == 'ar' ? '«$text»' : '“$text”',
-        source: label,
+        text: _quoted(text, widget.language),
+        // An Arabic lesson shows its numbers in Arabic-Indic digits, also
+        // in a source label written with Latin ones.
+        source: localizedDigits(label, widget.language),
         arabicScript: widget.language == 'ar',
       ),
     };
@@ -485,3 +487,16 @@ class JourneyLessonRelatedHeading extends StatelessWidget {
 /// The app's strings in the lesson's own language.
 AppLocalizations _words(String language) =>
     lookupAppLocalizations(Locale(language == 'ar' ? 'ar' : 'en'));
+
+/// Quotation marks around a hadith, unless the lesson already put its own,
+/// so a quote is never wrapped twice.
+String _quoted(String text, String language) {
+  const marks = '"“”«»\'';
+  final t = text.trim();
+  if (t.length > 1 && marks.contains(t[0]) && marks.contains(t[t.length - 1])) {
+    return language == 'ar'
+        ? '«${t.substring(1, t.length - 1)}»'
+        : '“${t.substring(1, t.length - 1)}”';
+  }
+  return language == 'ar' ? '«$t»' : '“$t”';
+}

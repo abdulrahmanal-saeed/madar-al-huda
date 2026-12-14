@@ -280,6 +280,27 @@ void main() {
       });
     }
 
+    testWidgets('a hadith that carries its own quotes is not wrapped twice, '
+        'and Arabic labels use Arabic-Indic digits', (tester) async {
+      final markup = lessonMarkup(title: 'درس تجريبي', language: 'ar')
+          .replaceFirst('Placeholder collection 1', 'مجموعة تجريبية 12')
+          .replaceFirst('Placeholder hadith words', '"كلمات تجريبية"');
+      await pumpMadarApp(
+        tester,
+        deviceLocales: const [Locale('ar')],
+        initialLocation: AppRoutes.journeySession('test-remote', 'S1'),
+        additionalOverrides: [
+          journeyCatalogProvider.overrideWithValue([sequential]),
+          journeySessionContentProvider.overrideWith(
+            (_, key) async =>
+                lessonWords(key.journeyId, key.sessionId, ar: markup),
+          ),
+        ],
+      );
+      expect(find.text('«كلمات تجريبية»'), findsOneWidget);
+      expect(find.text('مجموعة تجريبية ١٢'), findsOneWidget);
+    });
+
     testWidgets('a footnote number jumps to its note and back', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 640);
