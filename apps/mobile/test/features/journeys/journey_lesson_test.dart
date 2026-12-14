@@ -213,6 +213,23 @@ void main() {
           find.text(ar ? 'درس تجريبي' : 'Placeholder lesson'),
           findsOneWidget,
         );
+        // The lesson title is the page's only title: the bar names the
+        // journey, and the session's place sits quietly under the title.
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text(ar ? 'رحلة من اللوحة' : 'Dashboard journey'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(ar ? 'الجلسة الأولى' : 'First session'), findsNothing);
+        expect(
+          find.text(
+            ar ? 'رحلة من اللوحة، الجلسة ١' : 'Dashboard journey · Session 1',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('lesson:'), findsNothing);
         // The overview is not shown twice: the lesson stands in for it.
         expect(
           find.text(ar ? 'نص اختبار للجلسة' : 'Placeholder overview'),
@@ -328,6 +345,44 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+
+    for (final dark in [false, true]) {
+      testWidgets('[ar, dark: $dark] large text reads without overflow', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 640);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        tester.platformDispatcher.platformBrightnessTestValue = dark
+            ? Brightness.dark
+            : Brightness.light;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await pumpMadarApp(
+          tester,
+          deviceLocales: const [Locale('ar')],
+          initialLocation: AppRoutes.journeySession('test-remote', 'S1'),
+          additionalOverrides: [
+            journeyCatalogProvider.overrideWithValue([sequential]),
+            journeySessionContentProvider.overrideWith(
+              (_, key) async => lessonWords(
+                key.journeyId,
+                key.sessionId,
+                ar: lessonMarkup(title: 'درس تجريبي', language: 'ar'),
+              ),
+            ),
+          ],
+        );
+        expect(find.byType(JourneyLessonView), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('journey-lesson-notes')),
+          300,
+          scrollable: pageScrollable,
+          maxScrolls: 200,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('without a lesson the session page is as before', (
       tester,

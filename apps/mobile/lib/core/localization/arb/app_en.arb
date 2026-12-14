@@ -2774,5 +2774,20 @@
   "tafsirTextSmaller": "Smaller text",
   "tafsirTextLarger": "Larger text",
   "@tafsirTextSmaller": {"description":"Decrease the tafsir reading size."},
-  "@tafsirTextLarger": {"description":"Increase the tafsir reading size."}
+  "@tafsirTextLarger": {"description":"Increase the tafsir reading size."},
+
+  "lessonReadingTime": "{count, plural, =1{About 1 min read} other{About {countText} min read}}",
+  "@lessonReadingTime": {"description":"Estimated reading time under a finished lesson's title.","placeholders":{"count":{"type":"int"},"countText":{"type":"String"}}},
+  "lessonSessionContext": "{journey} · Session {number}",
+  "@lessonSessionContext": {"description":"The journey name and session number shown under a lesson's title.","placeholders":{"journey":{"type":"String"},"number":{"type":"String"}}},
+  "lessonNotesAndSources": "Notes and sources",
+  "@lessonNotesAndSources": {"description":"Heading over a lesson's footnotes and sources."},
+  "lessonBackToText": "Back to the text",
+  "@lessonBackToText": {"description":"Button on a footnote that returns to where it is cited."},
+  "lessonNoteLabel": "Note {number}",
+  "@lessonNoteLabel": {"description":"Screen-reader label of a footnote marker.","placeholders":{"number":{"type":"String"}}},
+  "lessonQuranFallback": "Qur'an",
+  "@lessonQuranFallback": {"description":"Shown in place of a surah name before it loads."},
+  "lessonRelatedHeading": "Related material (optional, after the lesson)",
+  "@lessonRelatedHeading": {"description":"Heading over optional material shown after a lesson."}
 }

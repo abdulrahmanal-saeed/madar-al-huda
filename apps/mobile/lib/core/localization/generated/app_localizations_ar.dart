@@ -3917,4 +3917,39 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tafsirTextLarger => 'تكبير الخط';
+
+  @override
+  String lessonReadingTime(int count, String countText) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'نحو $countText دقيقة قراءة',
+      few: 'نحو $countText دقائق قراءة',
+      two: 'نحو دقيقتين قراءة',
+      one: 'نحو دقيقة قراءة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String lessonSessionContext(String journey, String number) {
+    return '$journey، الجلسة $number';
+  }
+
+  @override
+  String get lessonNotesAndSources => 'الهوامش والمصادر';
+
+  @override
+  String get lessonBackToText => 'العودة إلى موضع الهامش';
+
+  @override
+  String lessonNoteLabel(String number) {
+    return 'الهامش $number';
+  }
+
+  @override
+  String get lessonQuranFallback => 'القرآن';
+
+  @override
+  String get lessonRelatedHeading => 'مواد مرتبطة (اختيارية، بعد الدرس)';
 }

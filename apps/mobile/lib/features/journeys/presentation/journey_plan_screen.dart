@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/storage/storage_providers.dart';
@@ -518,8 +519,18 @@ class JourneySessionScreen extends ConsumerWidget {
             )),
           )
         : null;
+    // With a finished lesson the lesson's own title is the page's one
+    // title: the bar names the journey and the lesson adds the session's
+    // place in it, so nothing is said twice.
+    final hasLesson = content?.asData?.value?.lesson(language) != null;
+    final journeyName = definition.title.of(language);
+    final number = definition.sessions.indexWhere((s) => s.id == sessionId) + 1;
+    final placement = context.l10n.lessonSessionContext(
+      journeyName,
+      localizedDigits('$number', language),
+    );
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(hasLesson ? journeyName : title)),
       body: ListView(
         key: ValueKey('journey-session-$sessionId'),
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
@@ -528,12 +539,13 @@ class JourneySessionScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
+                if (!hasLesson)
+                  Text(
+                    title,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
                 if (slot.day case final day?)
                   Text(
                     journeyDayLabel(context, day),
@@ -565,6 +577,7 @@ class JourneySessionScreen extends ConsumerWidget {
                         JourneyLessonView(
                           lesson: lesson,
                           language: words!.lessonLanguage(language),
+                          placement: placement,
                         ),
                         if (_related(slot.session.blocks).isNotEmpty)
                           const JourneyLessonRelatedHeading(),

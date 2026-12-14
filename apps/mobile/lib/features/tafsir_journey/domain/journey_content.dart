@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../journeys/domain/lesson_markup.dart';
 import 'journey_progress.dart';
 
 typedef JourneyTitle = ({String ar, String en});
@@ -98,6 +99,7 @@ class JourneyUnitContent {
     this.revision,
     this.offlineLicensed = false,
     this.sections = const {},
+    this.documents = const {},
   });
 
   static const maxBytes = 512 * 1024;
@@ -119,6 +121,21 @@ class JourneyUnitContent {
 
   JourneyLessonSections sectionsFor(String language) =>
       sections[language] ?? const JourneyLessonSections();
+
+  /// The finished lesson per language, in `madar.lesson/1` markup, drawn by
+  /// the same reader as a journey session's lesson. Optional: a unit
+  /// without one keeps its verse explanations and lesson text.
+  final Map<String, LessonDocument> documents;
+
+  /// The finished lesson for [language], or the other language's as a
+  /// stand-in when only that one exists.
+  LessonDocument? lessonDocument(String language) =>
+      documents[language] ?? documents[language == 'ar' ? 'en' : 'ar'];
+
+  /// The language [lessonDocument] is written in.
+  String lessonLanguage(String language) => documents.containsKey(language)
+      ? language
+      : (language == 'ar' ? 'en' : 'ar');
 
   bool get canDownload =>
       visibility == JourneyVisibility.published &&
@@ -160,6 +177,7 @@ class JourneyUnitContent {
     if (title is! Map || documents is! Map) throw malformed;
 
     final sections = <String, JourneyLessonSections>{};
+    final finished = <String, LessonDocument>{};
     JourneyLesson lesson(String language) {
       final entry = documents[language];
       if (entry is! Map ||
@@ -176,6 +194,16 @@ class JourneyUnitContent {
       }
       final parts = JourneyLessonSections.decode(entry['sections'], verses);
       if (!parts.isEmpty) sections[language] = parts;
+      // A finished lesson is optional. One that is not text is a broken
+      // file; one that does not parse is left out, and the unit's older
+      // texts stay in its place.
+      final markup = entry['lesson'];
+      if (markup != null) {
+        if (markup is! String) throw malformed;
+        if (LessonDocument.parse(markup) case final document?) {
+          finished[language] = document;
+        }
+      }
       return (text: entry['text'] as String, verses: Map.unmodifiable(lines));
     }
 
@@ -252,6 +280,7 @@ class JourneyUnitContent {
       verses: List.unmodifiable(verses),
       lessons: {'ar': lesson('ar'), 'en': lesson('en')},
       sections: Map.unmodifiable(sections),
+      documents: Map.unmodifiable(finished),
       activity: activity,
       questions: List.unmodifiable(questions),
       questionCount: questionCount,

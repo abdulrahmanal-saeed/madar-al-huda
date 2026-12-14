@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/localization/generated/app_localizations.dart';
+import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../quran/data/mushaf_edition.dart';
 import '../domain/lesson_markup.dart';
-import 'journey_sections.dart';
 
 /// One finished lesson drawn as a chapter: its title, then its sections in
 /// order with verses and hadith set inside the text, a practical step and a
@@ -16,10 +18,16 @@ class JourneyLessonView extends StatefulWidget {
   const JourneyLessonView({
     required this.lesson,
     required this.language,
+    this.placement,
     super.key,
   });
 
   final LessonDocument lesson;
+
+  /// A quiet line under the title naming where the lesson sits, such as
+  /// the journey and the session number. The page around the lesson does
+  /// not repeat the title.
+  final String? placement;
 
   /// The language the lesson is written in, which sets its direction even
   /// when the app is in the other one (an Arabic lesson shown as the
@@ -63,6 +71,9 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
     final theme = Theme.of(context);
     final direction = ar ? TextDirection.rtl : TextDirection.ltr;
     final minutes = lesson.readingMinutes(widget.language);
+    // The lesson's own words follow the lesson's language, even when it
+    // stands in for the other one.
+    final words = _words(widget.language);
     return Directionality(
       textDirection: direction,
       child: Column(
@@ -76,6 +87,16 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
               fontWeight: FontWeight.w800,
             ),
           ),
+          if (widget.placement case final where?) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              where,
+              key: const ValueKey('journey-lesson-context'),
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           if (lesson.subtitle case final subtitle?) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -87,9 +108,10 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           ],
           const SizedBox(height: AppSpacing.xs),
           Text(
-            ar
-                ? 'نحو ${localizedDigits('$minutes', 'ar')} ${minutes <= 10 && minutes > 2 ? 'دقائق' : 'دقيقة'} قراءة'
-                : 'About $minutes min read',
+            words.lessonReadingTime(
+              minutes,
+              localizedDigits('$minutes', widget.language),
+            ),
             key: const ValueKey('journey-lesson-minutes'),
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -100,7 +122,7 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           const SizedBox(height: AppSpacing.lg),
           const Divider(),
           Text(
-            ar ? 'الهوامش والمصادر' : 'Notes and sources',
+            words.lessonNotesAndSources,
             key: const ValueKey('journey-lesson-notes'),
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
@@ -290,7 +312,7 @@ class _JourneyLessonViewState extends State<JourneyLessonView> {
           IconButton(
             key: ValueKey('journey-lesson-back-${note.number}'),
             visualDensity: VisualDensity.compact,
-            tooltip: ar ? 'العودة إلى موضع الهامش' : 'Back to the text',
+            tooltip: _words(widget.language).lessonBackToText,
             icon: const Icon(Icons.keyboard_return_rounded, size: 18),
             onPressed: () => _jump(_refKeys[note.number]),
           ),
@@ -315,7 +337,8 @@ class _NoteMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final label = language == 'ar' ? 'الهامش $number' : 'Note $number';
+    final label = _words(language)
+        .lessonNoteLabel(localizedDigits('$number', language));
     return Semantics(
       button: true,
       label: label,
@@ -357,7 +380,8 @@ class _QuranQuote extends ConsumerWidget {
     final ar = language == 'ar';
     final where = ar
         ? '[${name ?? localizedDigits('${block.surah}', 'ar')}: ${localizedDigits('${block.ayah}', 'ar')}]'
-        : '${name ?? 'Qur\'an'} ${block.surah}:${block.ayah}';
+        : '${name ?? _words(language).lessonQuranFallback} '
+              '${block.surah}:${block.ayah}';
     return _Quote(
       key: ValueKey('journey-lesson-quran-${block.surah}:${block.ayah}'),
       icon: Icons.menu_book_outlined,
@@ -409,7 +433,9 @@ class _Quote extends StatelessWidget {
                 style: theme.textTheme.bodyLarge?.copyWith(
                   height: quran && arabicScript ? 2.0 : 1.8,
                   fontSize: quran && arabicScript ? 20 : null,
-                  fontFamily: quran && arabicScript ? 'AmiriQuran' : null,
+                  fontFamily: quran && arabicScript
+                      ? AppTheme.quranFontFamily
+                      : null,
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -447,11 +473,7 @@ class JourneyLessonRelatedHeading extends StatelessWidget {
       key: const ValueKey('journey-lesson-related'),
       padding: const EdgeInsets.only(top: AppSpacing.xl, bottom: AppSpacing.sm),
       child: Text(
-        journeyCopy(
-          context,
-          'مواد مرتبطة (اختيارية، بعد الدرس)',
-          'Related material (optional, after the lesson)',
-        ),
+        context.l10n.lessonRelatedHeading,
         style: theme.textTheme.titleMedium?.copyWith(
           fontWeight: FontWeight.w700,
         ),
@@ -459,3 +481,7 @@ class JourneyLessonRelatedHeading extends StatelessWidget {
     );
   }
 }
+
+/// The app's strings in the lesson's own language.
+AppLocalizations _words(String language) =>
+    lookupAppLocalizations(Locale(language == 'ar' ? 'ar' : 'en'));

@@ -8,6 +8,7 @@ import '../../academy/domain/academy_activity_engine.dart';
 import '../../academy/domain/academy_models.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
+import '../../journeys/presentation/journey_lesson_view.dart';
 import '../../journeys/presentation/journey_sections.dart';
 import '../../names/names_screen.dart';
 import '../data/journey_offline.dart';
@@ -90,6 +91,12 @@ class JourneyUnitPanel extends ConsumerWidget {
         final paragraph = lesson.verses[ayah];
         final sections = unit.sectionsFor(language);
         final isDraft = unit.visibility == JourneyVisibility.privateStaging;
+        // A finished lesson is read as one continuous chapter, drawn by the
+        // same reader as a journey session. It stands in for the unit's
+        // overview, verse explanation, lesson text and reflection, which it
+        // already holds; the verses, the unit's place, its checks and the
+        // learner's progress stay as they are.
+        final document = unit.lessonDocument(language);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -98,21 +105,34 @@ class JourneyUnitPanel extends ConsumerWidget {
                 copy('معاينة تحريرية خاصة', 'Private editorial preview'),
                 style: Theme.of(context).textTheme.labelMedium,
               ),
-            if (showTitle)
+            if (showTitle && document == null)
               Text(
                 language == 'ar' ? unit.title.ar : unit.title.en,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             // Optional lesson parts, shown only when the reviewed document
             // has them.
-            if (sections.overview case final overview?)
-              JourneySection(
-                key: const ValueKey('journey-overview'),
-                title: copy('المعنى الإجمالي', 'Overview'),
-                icon: Icons.lightbulb_outline_rounded,
-                child: JourneyProse(overview),
+            if (document != null)
+              // Showing the lesson records no step of its own: progress
+              // still comes from reaching the last verse or the checks.
+              JourneyLessonView(
+                key: const ValueKey('journey-unit-lesson'),
+                lesson: document,
+                language: unit.lessonLanguage(language),
+                placement: journeyJoin(context, [
+                  copy('ختمة التفسير', 'Tafsir journey'),
+                  journeyUnitNumber(context, query.order),
+                ]),
               ),
-            if (paragraph != null)
+            if (document == null)
+              if (sections.overview case final overview?)
+                JourneySection(
+                  key: const ValueKey('journey-overview'),
+                  title: copy('المعنى الإجمالي', 'Overview'),
+                  icon: Icons.lightbulb_outline_rounded,
+                  child: JourneyProse(overview),
+                ),
+            if (document == null && paragraph != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: MadarCard(
@@ -166,21 +186,23 @@ class JourneyUnitPanel extends ConsumerWidget {
                   ],
                 ),
               ),
-            JourneySection(
-              title: copy('نص الدرس', 'Lesson text'),
-              icon: Icons.article_outlined,
-              initiallyExpanded: false,
-              onOpen: onExplanation,
-              child: SelectableText(lesson.text),
-            ),
-            if (sections.reflection case final reflection?)
+            if (document == null)
               JourneySection(
-                key: const ValueKey('journey-reflection'),
-                title: copy('وقفة تأمل', 'Reflection'),
-                icon: Icons.self_improvement_rounded,
+                title: copy('نص الدرس', 'Lesson text'),
+                icon: Icons.article_outlined,
                 initiallyExpanded: false,
-                child: JourneyProse(reflection),
+                onOpen: onExplanation,
+                child: SelectableText(lesson.text),
               ),
+            if (document == null)
+              if (sections.reflection case final reflection?)
+                JourneySection(
+                  key: const ValueKey('journey-reflection'),
+                  title: copy('وقفة تأمل', 'Reflection'),
+                  icon: Icons.self_improvement_rounded,
+                  initiallyExpanded: false,
+                  child: JourneyProse(reflection),
+                ),
             if (unit.related.isNotEmpty)
               _JourneyRelated(related: unit.related, draft: isDraft),
             if (unit.activity.isNotEmpty)
