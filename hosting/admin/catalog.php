@@ -20,6 +20,8 @@ declare(strict_types=1);
 const CATALOG_SCHEMA_VERSION = 1;
 const CATALOG_LIST_MAX = 50;
 const CATALOG_LIST_DEFAULT = 20;
+/** Above this many Ramadan overlay rows, search them in SQL instead of building every record in PHP. */
+const CATALOG_RAMADAN_PHP_LIMIT = 20000;
 const CATALOG_BATCH_MAX = 50;
 const CATALOG_BATCH_BYTES = 262144;
 const CATALOG_TEXT_MAX_BYTES = 524288;
@@ -811,16 +813,118 @@ function catalogAcademyRecord(array $source): array
 }
 
 /** The metadata overlay imported from a package, keyed by type and original id. */
-function catalogOverlay(PDO $db): array
+function catalogOverlay(PDO $db, ?array $types = null): array
 {
     catalogTables($db);
     $out = [];
-    foreach ($db->query('SELECT * FROM catalog_metadata ORDER BY content_type, original_id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+    // Only the requested types, read row by row: a 300k-row overlay of one type must not be
+    // decoded in PHP when another type is asked for.
+    $sql = 'SELECT content_type, original_id, body, revision, updated_at FROM catalog_metadata';
+    $args = [];
+    if ($types !== null) {
+        if ($types === []) return [];
+        $sql .= ' WHERE content_type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
+        $args = array_values($types);
+    }
+    $statement = $db->prepare($sql . ' ORDER BY content_type, original_id');
+    $statement->execute($args);
+    while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
         $body = json_decode((string) $row['body'], true);
         if (!is_array($body)) continue;
         $out[(string) $row['content_type']][(string) $row['original_id']] = ['body' => $body, 'revision' => (int) $row['revision'], 'updatedAt' => (int) $row['updated_at']];
     }
     return $out;
+}
+
+/** One overlay row in the shape catalogApplyOverlay takes, or null. */
+function catalogOverlayRow(PDO $db, string $type, string $id): ?array
+{
+    catalogTables($db);
+    $query = $db->prepare('SELECT body, revision, updated_at FROM catalog_metadata WHERE content_type = ? AND original_id = ?');
+    $query->execute([$type, $id]);
+    $row = $query->fetch(PDO::FETCH_ASSOC);
+    if ($row === false) return null;
+    $body = json_decode((string) $row['body'], true);
+    return is_array($body) ? ['body' => $body, 'revision' => (int) $row['revision'], 'updatedAt' => (int) $row['updated_at']] : null;
+}
+
+/** A metadata-only Ramadan copy: never published on its own, and a RAM- id cannot be revived by it. */
+function catalogRamadanOverlayRecord(string $sid, ?array $overlay): array
+{
+    $record = catalogApplyOverlay(catalogBlankRecord('ramadan_session', $sid), $overlay);
+    if (str_starts_with($sid, 'RAM-') && $record['publicationStatus'] === 'published') $record['publicationStatus'] = 'draft';
+    if ($record['publicationStatus'] === null) $record['publicationStatus'] = 'draft';
+    return $record;
+}
+
+/**
+ * One Ramadan session record without building the whole catalog. The engine release
+ * decides what is published; the overlay only adds metadata. Same result as the record
+ * catalogRecordsBuild() makes for this id.
+ */
+function catalogRamadanOne(PDO $db, string $sid, bool $withText = false): ?array
+{
+    $release = catalogRamadanRelease($db);
+    $overlay = catalogOverlayRow($db, 'ramadan_session', $sid);
+    if (isset($release[$sid])) {
+        $source = $release[$sid];
+        if (!$withText) unset($source['text']);
+        return $source + catalogApplyOverlay(catalogBlankRecord('ramadan_session', $sid), $overlay);
+    }
+    return $overlay === null ? null : catalogRamadanOverlayRecord($sid, $overlay);
+}
+
+/**
+ * Ramadan search when the overlay is too large to materialise: the released sessions
+ * (a few hundred at most) are matched in PHP and listed first, then the metadata-only
+ * rows are paged in SQL by id.
+ */
+function catalogSearchRamadan(PDO $db, array $filters, int $limit, int $offset): array
+{
+    $release = catalogRamadanRelease($db);
+    $first = [];
+    foreach (array_keys($release) as $sid) {
+        $record = catalogRamadanOne($db, (string) $sid);
+        if ($record !== null && catalogMatches($record, $filters)) $first[] = $record;
+    }
+    usort($first, static function (array $a, array $b): int {
+        $order = ($a['sequenceOrder'] ?? PHP_INT_MAX) <=> ($b['sequenceOrder'] ?? PHP_INT_MAX);
+        return $order !== 0 ? $order : strcmp($a['canonicalId'], $b['canonicalId']);
+    });
+    $where = ['content_type = ?'];
+    $args = ['ramadan_session'];
+    if ($release !== []) {
+        $where[] = 'original_id NOT IN (' . implode(',', array_fill(0, count($release), '?')) . ')';
+        foreach (array_keys($release) as $sid) $args[] = (string) $sid;
+    }
+    if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
+        $where[] = '(body LIKE ? OR canonical_id LIKE ? OR original_id LIKE ?)';
+        $needle = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $filters['query']) . '%';
+        $args[] = $needle; $args[] = $needle; $args[] = $needle;
+    }
+    // A metadata-only row is never published (see catalogRamadanOverlayRecord), so a published filter matches none of them.
+    $onlyPublished = ($filters['publicationStatus'] ?? '') === 'published';
+    $sql = ' FROM catalog_metadata WHERE ' . implode(' AND ', $where);
+    $count = $db->prepare('SELECT COUNT(*)' . $sql);
+    $count->execute($args);
+    $overlayTotal = $onlyPublished ? 0 : (int) $count->fetchColumn();
+    $total = count($first) + $overlayTotal;
+    $items = array_map('catalogSummary', array_slice($first, $offset, $limit));
+    $remaining = $limit - count($items);
+    if ($remaining > 0 && $overlayTotal > 0) {
+        $rows = $db->prepare('SELECT original_id, body, revision, updated_at' . $sql . ' ORDER BY original_id LIMIT ? OFFSET ?');
+        $rows->execute([...$args, $remaining, max(0, $offset - count($first))]);
+        $local = $filters;
+        unset($local['query']);
+        while (($row = $rows->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $body = json_decode((string) $row['body'], true);
+            $record = catalogRamadanOverlayRecord((string) $row['original_id'],
+                ['body' => is_array($body) ? $body : [], 'revision' => (int) $row['revision'], 'updatedAt' => (int) $row['updated_at']]);
+            if (catalogMatches($record, $local)) $items[] = catalogSummary($record);
+        }
+    }
+    $next = $offset + $limit < $total ? (string) ($offset + $limit) : null;
+    return ['items' => $items, 'total' => $total, 'nextCursor' => $next, 'filters' => $filters];
 }
 
 function catalogApplyOverlay(array $record, ?array $overlay): array
@@ -934,7 +1038,7 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
     catalogTables($db);
     $allowed = $types === null ? null : array_flip(array_values(array_filter($types, static fn (string $t): bool => catalogType($t) !== null)));
     $records = [];
-    $overlay = catalogOverlay($db);
+    $overlay = catalogOverlay($db, $allowed === null ? null : array_keys($allowed));
     $published = [];
     $payloads = catalogLibraryPayloads($db);
     foreach (catalogLibrarySource($db) as $type => $rows) {
@@ -1010,12 +1114,13 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
         foreach ($entries as $id => $entry) {
             $canonical = catalogCanonicalId($type, (string) $id);
             if (isset($seen[$canonical])) continue;
-            $record = catalogApplyOverlay(catalogBlankRecord($type, (string) $id), $entry);
-            // A metadata-only copy cannot revive an unavailable engine session.
-            if ($type === 'ramadan_session' && str_starts_with((string) $id, 'RAM-') && $record['publicationStatus'] === 'published') {
-                $record['publicationStatus'] = 'draft';
+            if ($type === 'ramadan_session') {
+                // A metadata-only copy cannot revive an unavailable engine session.
+                $record = catalogRamadanOverlayRecord((string) $id, $entry);
+            } else {
+                $record = catalogApplyOverlay(catalogBlankRecord($type, (string) $id), $entry);
+                if ($record['publicationStatus'] === null) $record['publicationStatus'] = 'draft';
             }
-            if ($record['publicationStatus'] === null) $record['publicationStatus'] = 'draft';
             $records[] = $record;
             $seen[$canonical] = true;
         }
@@ -1176,6 +1281,11 @@ function catalogSearch(PDO $db, array $filters, int $limit = CATALOG_LIST_DEFAUL
     $only = isset($filters['contentType']) && is_string($filters['contentType']) ? catalogType($filters['contentType']) : null;
     if ($only !== null && $filters['contentType'] !== 'ramadan_session' && ($only['source'] === 'package' || $only['extensible'])) {
         return catalogSearchOverlay($db, (string) $filters['contentType'], $filters, $limit, $offset);
+    }
+    if ($only !== null && $filters['contentType'] === 'ramadan_session') {
+        $ramadanRows = $db->prepare('SELECT COUNT(*) FROM catalog_metadata WHERE content_type = ?');
+        $ramadanRows->execute(['ramadan_session']);
+        if ((int) $ramadanRows->fetchColumn() > CATALOG_RAMADAN_PHP_LIMIT) return catalogSearchRamadan($db, $filters, $limit, $offset);
     }
     if ($only === null) {
         catalogTables($db);
@@ -1419,6 +1529,18 @@ function catalogResolveOne(PDO $db, string $reference, ?string $type = null, ?in
     }
     if ($type !== null && $type !== 'ramadan_session' && (catalogType($type)['extensible'] ?? false)) {
         return catalogResolveOverlayOne($db, $type, $reference, $revision, $requirePublished);
+    }
+    if ($type === 'ramadan_session') {
+        // One id: read the release and one overlay row, never the whole catalog.
+        $record = catalogRamadanOne($db, $reference);
+        if ($record === null) return $fail('NOT_FOUND', 'No content matches "' . $reference . '"', ['reference' => $reference, 'type' => $type]);
+        if ($revision !== null && $record['contentRevision'] !== null && $record['contentRevision'] !== $revision) {
+            return $fail('REVISION_MISMATCH', 'The record is at revision ' . $record['contentRevision'] . ', not ' . $revision, ['record' => $record]);
+        }
+        if ($requirePublished && $record['publicationStatus'] !== 'published') {
+            return $fail('UNPUBLISHED', 'The record is not published', ['record' => $record]);
+        }
+        return ['success' => true, 'record' => $record, 'resolvedBy' => 'store'];
     }
     $types = $type !== null ? [$type] : array_keys(catalogTypes());
     $candidates = [];
