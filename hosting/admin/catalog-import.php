@@ -306,6 +306,10 @@ function catalogImportValidate(PDO $db, array $package): array
                 $check['errors'][] = ['code' => 'LEGACY_READ_ONLY', 'message' => 'legacy relationships are updated in their own store'];
                 $outcome = 'conflicts';
                 $counts['conflicts']++;
+            } elseif (relationshipRemediationLock($db, (string) $id) === 'superseded') {
+                $check['errors'][] = ['code' => 'SUPERSEDED', 'message' => 'this relationship was replaced or retired; see its lineage'];
+                $outcome = 'conflicts';
+                $counts['conflicts']++;
             } elseif ($existing['publicationStatus'] === 'published') {
                 $check['errors'][] = ['code' => 'PUBLISHED_IMMUTABLE', 'message' => 'published relationships are not updated by an import'];
                 $outcome = 'conflicts';
@@ -597,7 +601,10 @@ function catalogImportRollback(PDO $db, string $importId, array $context, ?strin
     if ($token['replayed']) return ($token['result'] ?? []) + ['replayed' => true];
     $db->exec('BEGIN IMMEDIATE');
     try {
-        $ids = $db->query("SELECT id FROM relationship_records WHERE import_id = " . $db->quote($importId) . " AND publication_status <> 'published'")->fetchAll(PDO::FETCH_COLUMN);
+        // Records that take part in a replacement keep their history even when their import is rolled back.
+        $ids = $db->query("SELECT id FROM relationship_records WHERE import_id = " . $db->quote($importId) . " AND publication_status <> 'published'
+            AND id NOT IN (SELECT old_id FROM relationship_supersessions)
+            AND id NOT IN (SELECT new_id FROM relationship_supersessions WHERE new_id IS NOT NULL)")->fetchAll(PDO::FETCH_COLUMN);
         foreach ($ids as $id) {
             $db->prepare('DELETE FROM relationship_revisions WHERE relationship_id = ?')->execute([$id]);
             $db->prepare('DELETE FROM relationship_records WHERE id = ?')->execute([$id]);
@@ -636,7 +643,9 @@ function catalogExport(PDO $db, array $filters = [], int $limit = 500): array
     }));
     $topics = topicsExport($db);
     return ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION, 'exportedAt' => time(),
-        'catalog' => $export, 'relationships' => array_slice($relationships, 0, $limit), 'topics' => $topics['topics'], 'mappings' => $topics['mappings'],
+        'catalog' => $export, 'relationships' => array_slice($relationships, 0, $limit),
+        // Said out loud: this package is bounded; relationships_export reads all of them in pages.
+        'relationshipsTotal' => count($relationships), 'relationshipsTruncated' => count($relationships) > $limit, 'topics' => $topics['topics'], 'mappings' => $topics['mappings'],
         'note' => 'Read-only export. Relationship records from legacy stores are included with readOnly=true and their original ids.'];
 }
 

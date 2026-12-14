@@ -33,7 +33,7 @@ function graphIndex(PDO $db): array
             if (is_string($payload[$typeKey] ?? null) && is_string($payload[$idKey] ?? null)) $unresolved[$payload[$typeKey] . ':' . $payload[$idKey]] = true;
         }
     }
-    foreach (relationshipAll($db) as $row) {
+    foreach (relationshipAllCurrent($db) as $row) {
         $byContent[$row['sourceType'] . ':' . $row['sourceId']][] = $row;
         $byContent[$row['targetType'] . ':' . $row['targetId']][] = $row;
     }
@@ -160,7 +160,7 @@ function knowledgeGraphReviewStatus(PDO $db): array
         $status[$value] = ($status[$value] ?? 0) + 1;
     }
     ksort($status);
-    $relationships = relationshipAll($db);
+    $relationships = relationshipAllCurrent($db);
     $relStatus = [];
     foreach ($relationships as $row) $relStatus[$row['publicationStatus']] = ($relStatus[$row['publicationStatus']] ?? 0) + 1;
     ksort($relStatus);
@@ -187,7 +187,7 @@ function knowledgeGraphImportReadiness(PDO $db): array
         SUM(CASE WHEN publication_status = 'published' THEN 1 ELSE 0 END) AS published,
         SUM(CASE WHEN scientific_review_status = 'approved' THEN 1 ELSE 0 END) AS reviewed,
         SUM(CASE WHEN runtime_verification_status IN ('unresolved','unverified') THEN 1 ELSE 0 END) AS runtime_bad
-        FROM relationship_records")->fetch(PDO::FETCH_ASSOC);
+        FROM relationship_records WHERE " . RELATIONSHIP_CURRENT_SQL)->fetch(PDO::FETCH_ASSOC);
     $legacy = array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db));
     $relationshipTotal = (int) $totalRow['total'] + count($legacy);
     $relationshipPublished = (int) $totalRow['published'] + count(array_filter($legacy, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
@@ -233,7 +233,10 @@ function knowledgeGraphImportReadiness(PDO $db): array
 /** Actual endpoint resolution, paged, separate from stored runtime state. */
 function knowledgeGraphRuntimeVerification(PDO $db, int $limit = 50, int $offset = 0): array
 {
-    $page = relationshipList($db, [], max(1, min(200, $limit)), max(0, $offset));
+    $limit = max(1, min(200, $limit));
+    $offset = max(0, $offset);
+    $window = relationshipPage($db, [], $limit, $offset);
+    $page = $window + ['nextCursor' => $window['hasMore'] ? (string) ($offset + $limit) : null];
     $checked = 0;
     $broken = [];
     foreach ($page['items'] as $row) {
@@ -256,14 +259,14 @@ function knowledgeGraphRuntimeVerification(PDO $db, int $limit = 50, int $offset
 function knowledgeGraphOverview(PDO $db): array
 {
     $records = catalogRecords($db);
-    $relationships = relationshipAll($db);
+    $relationships = relationshipAllCurrent($db);
     $buckets = graphRecordBuckets($db, $records);
     $byOrigin = [];
     foreach ($relationships as $row) $byOrigin[$row['origin']] = ($byOrigin[$row['origin']] ?? 0) + 1;
     return [
         'content' => ['total' => count($records), 'sections' => count(array_unique(array_column($records, 'sectionId'))),
             'types' => count(array_unique(array_column($records, 'contentType'))), 'published' => $buckets['buckets']['published']],
-        'relationships' => ['total' => count($relationships), 'byOrigin' => $byOrigin,
+        'relationships' => ['total' => count($relationships), 'totalScope' => 'current', 'recordCounts' => relationshipRecordCounts($db), 'byOrigin' => $byOrigin,
             'published' => count(array_filter($relationships, static fn (array $r): bool => $r['publicationStatus'] === 'published')),
             'draft' => count(array_filter($relationships, static fn (array $r): bool => $r['publicationStatus'] === 'draft'))],
         'coverage' => ['reviewed' => graphRatio($buckets['buckets']['reviewed_with_relationships'] + $buckets['buckets']['reviewed_without_relationships'], count($records), 'reviewed content / all content'),

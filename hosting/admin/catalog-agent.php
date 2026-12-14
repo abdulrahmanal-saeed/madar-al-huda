@@ -2,10 +2,12 @@
 declare(strict_types=1);
 require_once __DIR__ . '/catalog.php';
 require_once __DIR__ . '/relationships-v2.php';
+require_once __DIR__ . '/relationships-export.php';
 require_once __DIR__ . '/topics.php';
 require_once __DIR__ . '/catalog-import.php';
 require_once __DIR__ . '/catalog-drive-import.php';
 require_once __DIR__ . '/graph-analysis.php';
+require_once __DIR__ . '/relationship-remediation.php';
 require_once __DIR__ . '/lessons-agent.php';
 
 /*
@@ -16,6 +18,8 @@ require_once __DIR__ . '/lessons-agent.php';
  * publishes, approves, withdraws or changes a source text. A write needs a
  * preview token bound to the key and payload, and explicit owner confirmation.
  */
+
+const CATALOG_RESPONSE_MAX = 262144;
 
 /** A draft store lesson, for a key with the lesson-store grant only. Drafts are never catalog records. */
 function catalogAgentDraftLesson(PDO $db, array $args, bool $draftAccess): ?array
@@ -44,9 +48,12 @@ function catalogAgentTools(): array
     $read = ['readOnlyHint' => true];
     $write = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => true];
     $type = ['type' => 'string', 'enum' => array_keys(catalogTypes())];
+    $window = ['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 2000], 'offset' => ['type' => 'integer', 'minimum' => 0]];
     $paging = ['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => CATALOG_LIST_MAX],
         'offset' => ['type' => 'integer', 'minimum' => 0], 'cursor' => ['type' => 'string', 'maxLength' => 32]];
     $confirmation = ['type' => 'string', 'pattern' => '^rt2\\.[0-9]{9,12}\\.[a-f0-9]{32}$'];
+    $remediationToken = ['type' => 'string', 'pattern' => '^rm1\\.[0-9]{9,12}\\.[a-f0-9]{32}$'];
+    $idempotency = ['type' => 'string', 'minLength' => 8, 'maxLength' => 100, 'pattern' => '^[A-Za-z0-9][A-Za-z0-9_.:-]{7,99}$'];
     $relRecord = ['type' => 'object', 'description' => 'sourceType, sourceId, targetType, targetId, relationType, direction, description{ar,en}, evidence[{sourceId,reference,note{ar,en}}], references, topics. id is derived. No publication fields.'];
     $relPayload = ['type' => 'object', 'required' => ['schemaVersion', 'relationships'], 'additionalProperties' => false, 'properties' => [
         'schemaVersion' => ['type' => 'integer', 'enum' => [RELATIONSHIP_SCHEMA_VERSION]],
@@ -157,13 +164,14 @@ function catalogAgentTools(): array
             'inputSchema' => $schema([]), 'annotations' => $read],
 
         // Relationships.
-        ['name' => 'relationships_overview', 'description' => 'Total relationships by type, origin and publication state, and the legacy stores.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_overview', 'description' => 'Current (not superseded) relationships by type, origin and publication state, and the legacy stores. recordCounts reconciles with list and export: totalRecords = currentRecords + supersededRecords.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_list_types', 'description' => 'The relation-type registry: labels, allowed source/target types, direction, inverse, evidence and review rules, display and duplicate rules.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_list', 'description' => 'List relationships with filters, max 50 per page. Legacy hadith and academy records are included with readOnly=true.',
             'inputSchema' => $schema(['sourceType' => $type, 'sourceId' => ['type' => 'string', 'maxLength' => 200], 'targetType' => $type,
                 'targetId' => ['type' => 'string', 'maxLength' => 200], 'relationType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'contentType' => $type,
-                'contentId' => ['type' => 'string', 'maxLength' => 200], 'origin' => ['type' => 'string'], 'query' => ['type' => 'string', 'maxLength' => 120]] + $paging),
+                'contentId' => ['type' => 'string', 'maxLength' => 200], 'origin' => ['type' => 'string'], 'query' => ['type' => 'string', 'maxLength' => 120],
+                'paging' => ['type' => 'string', 'enum' => ['offset', 'keyset']], 'recordState' => ['type' => 'string', 'enum' => ['all', 'current', 'superseded']]] + array_replace($paging, ['cursor' => ['type' => 'string', 'maxLength' => 500]])),
             'annotations' => $read],
         ['name' => 'relationships_get_reviews', 'description' => 'The append-only scientific-review history of one universal relationship. Read-only.',
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 60]], ['id']), 'annotations' => $read],
@@ -171,13 +179,13 @@ function catalogAgentTools(): array
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 60]], ['id']), 'annotations' => $read],
         ['name' => 'relationships_get_for_content', 'description' => 'Every incoming and outgoing relationship of one content record.',
             'inputSchema' => $schema(['contentType' => $type, 'contentId' => ['type' => 'string', 'maxLength' => 200],
-                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES]], ['contentType', 'contentId']), 'annotations' => $read],
+                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES]] + $window, ['contentType', 'contentId']), 'annotations' => $read],
         ['name' => 'relationships_get_between', 'description' => 'The relationships between two exact records.',
             'inputSchema' => $schema(['aType' => $type, 'aId' => ['type' => 'string', 'maxLength' => 200], 'bType' => $type, 'bId' => ['type' => 'string', 'maxLength' => 200]],
                 ['aType', 'aId', 'bType', 'bId']), 'annotations' => $read],
         ['name' => 'relationships_search', 'description' => 'Search relationships by description, ids, topics and type.',
             'inputSchema' => $schema(['query' => ['type' => 'string', 'maxLength' => 120], 'relationType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
-                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES]] + $paging, ['query']), 'annotations' => $read],
+                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'recordState' => ['type' => 'string', 'enum' => ['all', 'current', 'superseded']]] + $paging, ['query']), 'annotations' => $read],
         ['name' => 'relationships_get_neighbors', 'description' => 'The content records linked to a record (one level).',
             'inputSchema' => $schema(['contentType' => $type, 'contentId' => ['type' => 'string', 'maxLength' => 200],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES]], ['contentType', 'contentId']), 'annotations' => $read],
@@ -193,19 +201,19 @@ function catalogAgentTools(): array
             'inputSchema' => $schema(['relationship' => ['type' => 'object']], ['relationship']), 'annotations' => $read],
         ['name' => 'relationships_validate_batch', 'description' => 'Validate up to 200 relationships without saving; classifies created/updated/unchanged/duplicate/invalid/unresolved/conflict and lists blockers.',
             'inputSchema' => $schema(['payload' => $relPayload, 'operation' => ['type' => 'string', 'enum' => ['create', 'update', 'batch']]], ['payload']), 'annotations' => $read],
-        ['name' => 'relationships_find_duplicates', 'description' => 'Duplicate candidates: same pair under different types or across legacy stores.', 'inputSchema' => $schema([]), 'annotations' => $read],
-        ['name' => 'relationships_find_broken', 'description' => 'Relationships whose source or target no longer resolves.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_find_duplicates', 'description' => 'Duplicate candidates: same pair under different types or across legacy stores.', 'inputSchema' => $schema($window), 'annotations' => $read],
+        ['name' => 'relationships_find_broken', 'description' => 'Relationships whose source or target no longer resolves.', 'inputSchema' => $schema($window), 'annotations' => $read],
         ['name' => 'relationships_find_unresolved', 'description' => 'The unresolved-reference queue and unresolved identifiers.', 'inputSchema' => $schema([]), 'annotations' => $read],
-        ['name' => 'relationships_find_stale', 'description' => 'Relationships whose stored revision no longer matches the content revision.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_find_stale', 'description' => 'Relationships whose stored revision no longer matches the content revision.', 'inputSchema' => $schema($window), 'annotations' => $read],
         ['name' => 'relationships_preview_broken_queue', 'description' => 'Preview queueing broken relationship targets for editorial follow-up. It never edits the relationship itself.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_commit_broken_queue', 'description' => 'Queue broken targets after ownerConfirmed=true. Published relationships and their states are unchanged.',
             'inputSchema' => $schema(['confirmation' => $confirmation, 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['confirmation', 'ownerConfirmed']), 'annotations' => $write],
-        ['name' => 'relationships_find_conflicts', 'description' => 'Relationships that break registry, publication or evidence rules.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_find_conflicts', 'description' => 'Relationships that break registry, publication or evidence rules.', 'inputSchema' => $schema($window), 'annotations' => $read],
         ['name' => 'relationships_get_coverage', 'description' => 'Relationship coverage by section and type, with draft/published split.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_get_missing_coverage', 'description' => 'Content with no relationships, split by review state. Absence is not a requirement.',
             'inputSchema' => $schema(['contentType' => $type, 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200]]), 'annotations' => $read],
         ['name' => 'relationships_get_review_queue', 'description' => 'Draft relationships that need human review, with blockers and evidence state.',
-            'inputSchema' => $schema(['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200]]), 'annotations' => $read],
+            'inputSchema' => $schema(['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200], 'offset' => ['type' => 'integer', 'minimum' => 0]]), 'annotations' => $read],
         ['name' => 'relationships_preview_create', 'description' => 'Preview creating up to 200 draft relationships and get a confirmation token. Nothing is saved.',
             'inputSchema' => $schema(['payload' => $relPayload], ['payload']), 'annotations' => $read],
         ['name' => 'relationships_commit_create', 'description' => 'Save exactly the previewed create batch as DRAFTS, all or nothing, with ownerConfirmed=true. Never publishes.',
@@ -233,15 +241,43 @@ function catalogAgentTools(): array
             'inputSchema' => $schema(['package' => ['type' => 'object'], 'confirmation' => $confirmation, 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]],
                 ['package', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
         ['name' => 'relationships_import_status', 'description' => 'Import history and the unresolved queue.', 'inputSchema' => $schema([]), 'annotations' => $read],
-        ['name' => 'relationships_export', 'description' => 'Export relationships as a package. Read-only.',
-            'inputSchema' => $schema(['relationshipType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
-                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 2000]]), 'annotations' => $read],
+        ['name' => 'relationships_export', 'description' => 'Export every matching relationship, all stores, in pages that fit the response. Follow nextCursor until hasMore is false. snapshot=true freezes a consistent copy for 24 hours (resume with snapshotId + cursor; release=true when done). Never changes a relationship.',
+            'inputSchema' => $schema(['sourceType' => $type, 'sourceId' => ['type' => 'string', 'maxLength' => 200], 'targetType' => $type,
+                'targetId' => ['type' => 'string', 'maxLength' => 200], 'relationType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
+                'relationshipType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
+                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'contentType' => $type,
+                'contentId' => ['type' => 'string', 'maxLength' => 200], 'origin' => ['type' => 'string', 'enum' => RELATIONSHIP_ORIGINS],
+                'query' => ['type' => 'string', 'maxLength' => 120], 'recordState' => ['type' => 'string', 'enum' => ['all', 'current', 'superseded']], 'snapshot' => ['type' => 'boolean'],
+                'snapshotId' => ['type' => 'string', 'maxLength' => 60], 'cursor' => ['type' => 'string', 'maxLength' => 500],
+                'pageSize' => ['type' => 'integer', 'minimum' => 1, 'maximum' => RELATIONSHIP_EXPORT_MAX_PAGE],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => RELATIONSHIP_EXPORT_MAX_PAGE],
+                'mode' => ['type' => 'string', 'enum' => ['full', 'compact']], 'release' => ['type' => 'boolean']]), 'annotations' => $read],
         ['name' => 'relationships_get_import_history', 'description' => 'Import batches with counts and rollback state.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_preview_rollback', 'description' => 'Preview deleting the drafts one import created. Published rows are never touched.',
             'inputSchema' => $schema(['importId' => ['type' => 'string', 'maxLength' => 60]], ['importId']), 'annotations' => $read],
         ['name' => 'relationships_commit_rollback', 'description' => 'Roll back an import with ownerConfirmed=true; published relationships are left untouched.',
             'inputSchema' => $schema(['importId' => ['type' => 'string', 'maxLength' => 60], 'confirmation' => $confirmation,
                 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['importId', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+
+        // Remediation of existing relationships: preview, confirmed commit, lineage and rollback.
+        ['name' => 'relationships_preview_remediation', 'description' => 'Preview refreshing, correcting, replacing, merging or retiring existing universal relationships. Nothing is changed. request is one operation {type: ' . implode('|', REMEDIATION_TYPES) . ', relationshipId, expectedRevision, reason, ...} or a batch {operations:[...], atomicity: batch|per_operation, sha256?}. This connector can change drafts, stage a draft replacement of a published record and record legacy proposals; anything that alters published or archived records needs the owner in the dashboard. Returns classification, blockers and, when committable, a confirmation token.',
+            'inputSchema' => $schema(['request' => ['type' => 'object']], ['request']), 'annotations' => $read],
+        ['name' => 'relationships_commit_remediation', 'description' => 'Execute exactly the previewed remediation request with its token, a new idempotencyKey and ownerConfirmed=true. Repeating the same call with the same idempotencyKey returns the stored result.',
+            'inputSchema' => $schema(['request' => ['type' => 'object'], 'confirmation' => $remediationToken, 'idempotencyKey' => $idempotency,
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['request', 'confirmation', 'idempotencyKey', 'ownerConfirmed']), 'annotations' => $write],
+        ['name' => 'relationships_get_remediation_operation', 'description' => 'One remediation operation with its request, result and before/after events.',
+            'inputSchema' => $schema(['operationId' => ['type' => 'string', 'maxLength' => 80]], ['operationId']), 'annotations' => $read],
+        ['name' => 'relationships_list_remediation_operations', 'description' => 'Executed remediation operations, newest first.',
+            'inputSchema' => $schema(['relationshipId' => ['type' => 'string', 'maxLength' => 80], 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'offset' => ['type' => 'integer', 'minimum' => 0]]), 'annotations' => $read],
+        ['name' => 'relationships_preview_remediation_rollback', 'description' => 'Preview undoing one committed remediation operation (not an import: see relationships_preview_rollback). Refused when the records changed afterwards.',
+            'inputSchema' => $schema(['operationId' => ['type' => 'string', 'maxLength' => 80]], ['operationId']), 'annotations' => $read],
+        ['name' => 'relationships_commit_remediation_rollback', 'description' => 'Undo exactly the previewed remediation operation with a reason, the token, a new idempotencyKey and ownerConfirmed=true. History is kept.',
+            'inputSchema' => $schema(['operationId' => ['type' => 'string', 'maxLength' => 80], 'reason' => ['type' => 'string', 'maxLength' => 1000],
+                'confirmation' => $remediationToken, 'idempotencyKey' => $idempotency, 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]],
+                ['operationId', 'reason', 'confirmation', 'idempotencyKey', 'ownerConfirmed']), 'annotations' => $write],
+        ['name' => 'relationships_get_lineage', 'description' => 'What one relationship superseded or was superseded by, with the reviews of its predecessors marked as not applying to the current version.',
+            'inputSchema' => $schema(['relationshipId' => ['type' => 'string', 'maxLength' => 80]], ['relationshipId']), 'annotations' => $read],
 
         // Topics.
         ['name' => 'topics_overview', 'description' => 'Topic count, mapped content and review status distribution.', 'inputSchema' => $schema([]), 'annotations' => $read],
@@ -281,13 +317,51 @@ function catalogAgentTools(): array
         ['name' => 'knowledge_graph_orphan_content', 'description' => 'Content with no relationship, for review only (not a requirement).',
             'inputSchema' => $schema(['contentType' => $type, 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200]]), 'annotations' => $read],
         ['name' => 'knowledge_graph_unresolved_references', 'description' => 'Unresolved queue and broken relationships.', 'inputSchema' => $schema([]), 'annotations' => $read],
-        ['name' => 'knowledge_graph_duplicate_report', 'description' => 'Duplicate relationship candidates, with the reason for each.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'knowledge_graph_duplicate_report', 'description' => 'Duplicate relationship candidates, with the reason for each.', 'inputSchema' => $schema($window), 'annotations' => $read],
         ['name' => 'knowledge_graph_review_status', 'description' => 'Content and relationship counts by review/publication state.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'knowledge_graph_validation_report', 'description' => 'Broken, conflicting, duplicate and unresolved relationships in one report.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'knowledge_graph_runtime_verification', 'description' => 'Actual source/target resolution, paged and separate from the stored runtimeVerificationStatus.',
             'inputSchema' => $schema(['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 200], 'offset' => ['type' => 'integer', 'minimum' => 0]]), 'annotations' => $read],
         ['name' => 'knowledge_graph_import_readiness', 'description' => 'Separates data-production, import, approval and publication readiness. Percentages are auditable ratios.', 'inputSchema' => $schema([]), 'annotations' => $read],
     ];
+}
+
+/**
+ * An answer built from as many of `$count` items as fit the connector's response
+ * size: `$build($n)` returns the payload for the first n of them.
+ */
+function catalogAgentFit(int $count, callable $build, string $operation = 'read'): array
+{
+    $make = static function (int $n) use ($build, $operation): array {
+        $out = ['success' => true, 'operation' => $operation, 'schemaVersion' => CATALOG_SCHEMA_VERSION] + $build($n);
+        if (function_exists('agentRequestId')) $out['requestId'] = agentRequestId();
+        return $out;
+    };
+    $all = $make($count);
+    if (!function_exists('agentToolResponseBytes') || agentToolResponseBytes($all) <= CATALOG_RESPONSE_MAX) return $all;
+    $low = 0;
+    $high = $count - 1;
+    while ($low < $high) {
+        $middle = intdiv($low + $high + 1, 2);
+        if (agentToolResponseBytes($make($middle)) <= CATALOG_RESPONSE_MAX) $low = $middle;
+        else $high = $middle - 1;
+    }
+    if ($low === 0) catalogAgentFail('RESPONSE_TOO_LARGE: one record alone exceeds the response limit; use relationships_get for it, or mode=compact');
+    return $make($low);
+}
+
+/** A long report list, paged by limit/offset and cut to the response size; never cut silently. */
+function catalogAgentSlice(string $key, array $items, array $args, array $extra = []): array
+{
+    $total = count($items);
+    $offset = max(0, (int) ($args['offset'] ?? 0));
+    $limit = isset($args['limit']) ? max(1, (int) $args['limit']) : max(1, $total);
+    $slice = array_slice($items, $offset, $limit);
+    return catalogAgentFit(count($slice), static function (int $n) use ($key, $slice, $total, $offset, $extra): array {
+        $more = $offset + $n < $total;
+        return [$key => array_slice($slice, 0, $n), 'total' => $total, 'offset' => $offset, 'returnedCount' => $n,
+            'hasMore' => $more, 'nextCursor' => $more ? (string) ($offset + $n) : null] + $extra;
+    });
 }
 
 /** Parse paging arguments with a hard cap. */
@@ -309,7 +383,7 @@ function catalogAgentResult(array $payload, string $operation = 'read'): array
 {
     $out = ['success' => true, 'operation' => $operation, 'schemaVersion' => CATALOG_SCHEMA_VERSION] + $payload;
     if (function_exists('agentRequestId')) $out['requestId'] = agentRequestId();
-    if (function_exists('agentToolResponseBytes') && agentToolResponseBytes($out) > 262144) {
+    if (function_exists('agentToolResponseBytes') && agentToolResponseBytes($out) > CATALOG_RESPONSE_MAX) {
         catalogAgentFail('This answer is too large; request fewer records or a smaller limit');
     }
     return $out;
@@ -474,7 +548,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentPoolCall($db, $tool, $args);
 
         case 'relationships_overview':
-            $rows = relationshipAll($db);
+            $rows = relationshipAllCurrent($db);
             $byType = [];
             $byOrigin = [];
             $byStatus = [];
@@ -484,17 +558,14 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $byStatus[$row['publicationStatus']] = ($byStatus[$row['publicationStatus']] ?? 0) + 1;
             }
             ksort($byType); ksort($byOrigin); ksort($byStatus);
-            return catalogAgentResult(['total' => count($rows), 'byType' => $byType, 'byOrigin' => $byOrigin, 'byPublicationStatus' => $byStatus,
+            return catalogAgentResult(['total' => count($rows), 'totalScope' => 'current', 'recordCounts' => relationshipRecordCounts($db), 'byType' => $byType, 'byOrigin' => $byOrigin, 'byPublicationStatus' => $byStatus,
                 'legacy' => ['hadith' => count(relationshipLegacyHadith($db)), 'academy' => count(relationshipLegacyAcademy($db))]]);
         case 'relationships_list_types':
             return catalogAgentResult(['types' => array_map(static fn (string $code, array $definition): array => ['code' => $code] + $definition,
                 array_keys(relationshipTypes()), relationshipTypes())]);
         case 'relationships_list':
         case 'relationships_search':
-            [$limit, $offset] = catalogAgentPage($args);
-            $page = relationshipList($db, $args, $limit, $offset);
-            return catalogAgentResult(['items' => $page['items'], 'total' => $page['total'],
-                'pagination' => ['limit' => $limit, 'offset' => $offset, 'nextCursor' => $page['nextCursor']]]);
+            return catalogAgentRelationshipList($db, $args);
         case 'relationships_get_reviews':
             return catalogAgentResult(['reviews' => relationshipReviews($db, (string) ($args['id'] ?? ''))]);
         case 'relationships_get':
@@ -502,13 +573,33 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             if ($row === null) {
                 foreach (relationshipAll($db) as $legacy) if ($legacy['id'] === ($args['id'] ?? '')) $row = $legacy;
             }
-            if ($row === null) catalogAgentFail('Relationship not found');
-            return catalogAgentResult(['relationship' => $row]);
+            if ($row === null) catalogAgentFail('NOT_FOUND: Relationship not found');
+            return catalogAgentResult(['relationship' => relationshipAnnotate($db, [$row])[0]]);
+        case 'relationships_preview_remediation':
+        case 'relationships_commit_remediation':
+        case 'relationships_get_remediation_operation':
+        case 'relationships_list_remediation_operations':
+        case 'relationships_preview_remediation_rollback':
+        case 'relationships_commit_remediation_rollback':
+        case 'relationships_get_lineage':
+            return catalogAgentRemediationCall($db, $tool, $args, $context);
         case 'relationships_get_for_content':
             $type = (string) ($args['contentType'] ?? '');
             if (catalogType($type) === null) catalogAgentFail('Unsupported contentType');
-            return catalogAgentResult(relationshipForContent($db, $type, (string) ($args['contentId'] ?? ''),
-                is_string($args['publicationStatus'] ?? null) ? $args['publicationStatus'] : null));
+            $sides = relationshipForContent($db, $type, (string) ($args['contentId'] ?? ''),
+                is_string($args['publicationStatus'] ?? null) ? $args['publicationStatus'] : null);
+            // Outgoing first, then incoming, as one paged sequence.
+            $all = [];
+            foreach ($sides as $side => $rows) foreach ($rows as $row) $all[] = [$side, $row];
+            $total = count($all);
+            $offset = max(0, (int) ($args['offset'] ?? 0));
+            $slice = array_slice($all, $offset, isset($args['limit']) ? max(1, (int) $args['limit']) : null);
+            return catalogAgentFit(count($slice), static function (int $n) use ($slice, $total, $offset): array {
+                $out = ['outgoing' => [], 'incoming' => []];
+                foreach (array_slice($slice, 0, $n) as [$side, $row]) $out[$side][] = $row;
+                $more = $offset + $n < $total;
+                return $out + ['total' => $total, 'returnedCount' => $n, 'hasMore' => $more, 'nextCursor' => $more ? (string) ($offset + $n) : null];
+            });
         case 'relationships_get_between':
             return catalogAgentResult(['relationships' => relationshipBetween($db, (string) $args['aType'], (string) $args['aId'],
                 (string) $args['bType'], (string) $args['bId'])]);
@@ -543,21 +634,21 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             if (!is_array($args['payload'] ?? null)) catalogAgentFail('payload is required');
             return catalogAgentResult(relationshipValidateBatch($db, $args['payload'], (string) ($args['operation'] ?? 'create')), 'validate');
         case 'relationships_find_duplicates':
-            return catalogAgentResult(['duplicates' => relationshipDuplicates($db)]);
+            return catalogAgentSlice('duplicates', relationshipDuplicates($db), $args);
         case 'relationships_find_broken':
-            return catalogAgentResult(['broken' => relationshipBroken($db)]);
+            return catalogAgentSlice('broken', relationshipBroken($db), $args);
         case 'relationships_find_unresolved':
             return catalogAgentResult(knowledgeGraphUnresolved($db));
         case 'relationships_find_stale':
-            return catalogAgentResult(['stale' => relationshipStale($db)]);
+            return catalogAgentSlice('stale', relationshipStale($db), $args);
         case 'relationships_preview_broken_queue':
             return catalogAgentResult(relationshipBrokenQueue($db, $context), 'preview');
         case 'relationships_commit_broken_queue':
             return catalogAgentResult(relationshipBrokenQueue($db, $context, (string) ($args['confirmation'] ?? '')), 'commit');
         case 'relationships_find_conflicts':
-            return catalogAgentResult(['conflicts' => relationshipConflicts($db)]);
+            return catalogAgentSlice('conflicts', relationshipConflicts($db), $args);
         case 'relationships_get_coverage':
-            $rows = relationshipAll($db);
+            $rows = relationshipAllCurrent($db);
             $bySection = [];
             foreach ($rows as $row) {
                 $section = catalogType($row['sourceType'])['section'] ?? 'unknown';
@@ -565,7 +656,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $bySection[$section][$row['publicationStatus']] = ($bySection[$section][$row['publicationStatus']] ?? 0) + 1;
             }
             ksort($bySection);
-            return catalogAgentResult(['total' => count($rows), 'bySection' => $bySection]);
+            return catalogAgentResult(['total' => count($rows), 'totalScope' => 'current', 'recordCounts' => relationshipRecordCounts($db), 'bySection' => $bySection]);
         case 'relationships_get_missing_coverage':
             $orphans = knowledgeGraphOrphans($db, is_string($args['contentType'] ?? null) ? $args['contentType'] : null, (int) ($args['limit'] ?? 50));
             $orphans['byReview'] = [];
@@ -577,7 +668,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
         case 'relationships_get_review_queue':
             $queue = array_values(array_filter(relationshipAll($db), static fn (array $row): bool => $row['publicationStatus'] === 'draft'
                 && ($row['scientificReviewStatus'] !== 'approved' || $row['blockers'] !== [])));
-            return catalogAgentResult(['items' => array_slice($queue, 0, max(1, min(200, (int) ($args['limit'] ?? 50)))), 'total' => count($queue)]);
+            return catalogAgentSlice('items', $queue, ['limit' => max(1, min(200, (int) ($args['limit'] ?? 50))), 'offset' => $args['offset'] ?? 0]);
         case 'relationships_preview_create':
         case 'relationships_commit_create':
         case 'relationships_preview_update':
@@ -607,13 +698,9 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
         case 'relationships_get_import_history':
             return catalogAgentResult(catalogImportStatus($db) + ['unresolved' => catalogImportUnresolved($db)['items']]);
         case 'relationships_export':
-            $export = catalogExport($db, [], (int) ($args['limit'] ?? 2000));
-            $rows = array_values(array_filter($export['relationships'], static function (array $row) use ($args): bool {
-                if (isset($args['relationshipType']) && $args['relationshipType'] !== '' && $row['relationType'] !== $args['relationshipType']) return false;
-                if (isset($args['publicationStatus']) && $args['publicationStatus'] !== '' && $row['publicationStatus'] !== $args['publicationStatus']) return false;
-                return true;
-            }));
-            return catalogAgentResult(['schemaVersion' => RELATIONSHIP_SCHEMA_VERSION, 'relationships' => $rows, 'total' => count($rows)]);
+            $page = relationshipExportPage($db, $args);
+            if (isset($page['released'])) return catalogAgentResult($page);
+            return catalogAgentFit(count($page['items']), static fn (int $n): array => relationshipExportFinish($page, $n));
         case 'relationships_preview_rollback':
         case 'relationships_commit_rollback':
             $importId = (string) ($args['importId'] ?? '');
@@ -701,7 +788,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
         case 'knowledge_graph_unresolved_references':
             return catalogAgentResult(knowledgeGraphUnresolved($db));
         case 'knowledge_graph_duplicate_report':
-            return catalogAgentResult(['duplicates' => relationshipDuplicates($db)]);
+            return catalogAgentSlice('duplicates', relationshipDuplicates($db), $args);
         case 'knowledge_graph_review_status':
             return catalogAgentResult(knowledgeGraphReviewStatus($db));
         case 'knowledge_graph_validation_report':
@@ -712,6 +799,38 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentResult(knowledgeGraphImportReadiness($db));
     }
     catalogAgentFail('No tool named "' . $tool . '" in the catalog/graph family.');
+}
+
+/**
+ * relationships_list / relationships_search. Offset paging (and numeric cursors)
+ * behave as before; paging=keyset, or an rc1 cursor, continues after the last id.
+ */
+function catalogAgentRelationshipList(PDO $db, array $args): array
+{
+    $limit = max(1, min(RELATIONSHIP_LIST_MAX, (int) ($args['limit'] ?? CATALOG_LIST_DEFAULT)));
+    $cursor = is_string($args['cursor'] ?? null) ? $args['cursor'] : '';
+    $keyset = str_starts_with($cursor, 'rc1.') || ($cursor === '' && ($args['paging'] ?? '') === 'keyset');
+    if (!$keyset && $cursor !== '' && !ctype_digit($cursor)) catalogAgentFail('CURSOR_INVALID: the cursor is not one this tool issued');
+    $filters = relationshipFilters($args);
+    $after = null;
+    if ($keyset && $cursor !== '') {
+        $position = relationshipCursorRead($cursor);
+        if ($position['s'] !== 'list') catalogAgentFail('CURSOR_INVALID: this cursor belongs to an export');
+        if ($position['f'] !== relationshipFilterHash($filters)) catalogAgentFail('CURSOR_FILTER_MISMATCH: this cursor was issued for different filters');
+        $after = (string) $position['a'];
+    }
+    $offset = $keyset ? 0 : max(0, $cursor !== '' ? (int) $cursor : (int) ($args['offset'] ?? 0));
+    $page = relationshipPage($db, $filters, $limit, $offset, $after);
+    $items = $page['items'];
+    $recordCounts = relationshipRecordCounts($db, $filters);
+    return catalogAgentFit(count($items), static function (int $n) use ($items, $page, $limit, $offset, $keyset, $filters, $recordCounts): array {
+        $more = $page['hasMore'] || $n < count($items);
+        $next = null;
+        if ($more && $n > 0) $next = $keyset ? relationshipCursor($filters, 'list', $items[$n - 1]['id']) : (string) ($offset + $n);
+        return ['items' => array_slice($items, 0, $n), 'total' => $page['total'], 'recordCounts' => $recordCounts,
+            'pagination' => ['limit' => $limit, 'offset' => $keyset ? null : $offset, 'nextCursor' => $next, 'mode' => $keyset ? 'keyset' : 'offset',
+                'hasMore' => $more, 'pageSize' => $limit, 'returnedCount' => $n, 'truncatedBySize' => $n < count($items)]];
+    });
 }
 
 /** Metadata preview/commit with a token. */
@@ -770,6 +889,34 @@ function catalogAgentMetadataRun(PDO $db, array $context, string $tool, array $a
         'note' => 'Descriptive metadata saved. The original text, publication and scholarly status are unchanged.'];
     relationshipTokenUse($db, (string) $args['confirmation'], $out);
     return catalogAgentResult($out, 'commit');
+}
+
+/**
+ * A connector key only ever acts with draft authority, whatever the payload says.
+ *
+ * @param array{actor: string, keyId: int, ownerConfirmed: bool} $context
+ */
+function catalogAgentRemediationCall(PDO $db, string $tool, array $args, array $context): array
+{
+    $session = ['actor' => $context['actor'], 'principal' => 'mcp:' . $context['keyId'], 'authority' => 'draft', 'origin' => 'mcp',
+        'ownerConfirmed' => $context['ownerConfirmed']];
+    $request = is_array($args['request'] ?? null) ? $args['request'] : [];
+    $text = static fn (string $name): string => is_string($args[$name] ?? null) ? $args[$name] : '';
+    try {
+        return match ($tool) {
+            'relationships_preview_remediation' => catalogAgentResult(relationshipRemediationPreview($db, $request, $session), 'preview_remediation'),
+            'relationships_commit_remediation' => catalogAgentResult(relationshipRemediationCommit($db, $request, $text('confirmation'), $text('idempotencyKey'), $session), 'commit_remediation'),
+            'relationships_get_remediation_operation' => catalogAgentResult(relationshipRemediationGet($db, $text('operationId'))),
+            'relationships_list_remediation_operations' => catalogAgentResult(relationshipRemediationList($db,
+                (int) ($args['limit'] ?? 20), (int) ($args['offset'] ?? 0), $text('relationshipId') ?: null)),
+            'relationships_preview_remediation_rollback' => catalogAgentResult(relationshipRemediationRollbackPreview($db, $text('operationId'), $session), 'preview_remediation_rollback'),
+            'relationships_commit_remediation_rollback' => catalogAgentResult(relationshipRemediationRollback($db, $text('operationId'), $text('reason'),
+                $text('confirmation'), $text('idempotencyKey'), $session), 'commit_remediation_rollback'),
+            'relationships_get_lineage' => catalogAgentResult(relationshipLineage($db, $text('relationshipId'))),
+        };
+    } catch (RemediationError $error) {
+        catalogAgentFail($error->getMessage());
+    }
 }
 
 /** Eghtanem Waqtak content-pool reads. */
@@ -946,7 +1093,7 @@ function catalogAgentSequenceCall(PDO $db, string $tool, array $args, int $limit
         $depth = max(1, min(10, (int) ($args['depth'] ?? 4)));
         for ($step = 0; $step < $depth; $step++) {
             $found = null;
-            foreach (relationshipAll($db) as $row) {
+            foreach (relationshipAllCurrent($db) as $row) {
                 if (!in_array($row['relationType'], $wanted, true)) continue;
                 if ($row['sourceType'] === $current[0] && $row['sourceId'] === $current[1] && ($tool !== 'catalog_get_prerequisites' || $row['relationType'] === 'prerequisite')) {
                     $found = [$row['targetType'], $row['targetId'], $row];

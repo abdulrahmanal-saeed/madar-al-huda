@@ -29,6 +29,7 @@ MCP V2 answers are either a successful `structuredContent` object or an `isError
 | `INVALID_CONFIDENCE` / `INVALID_DISPLAY` | enum violation |
 | `MISSING_REVISION` | update without `expectedRevision` |
 | `ID_MISMATCH` | supplied id is not the derived one |
+| `INVALID_CANONICAL_TYPE` | a Quran type that does not match its id (a range typed `quran_verse`, `2:5-5`, `002`); create, update, batch and import refuse it and never convert it |
 | `UNRESOLVED_SOURCE` / `UNRESOLVED_TARGET` | end does not resolve |
 | `DUPLICATE_IN_BATCH` | two items in the same payload |
 | `DUPLICATE_LEGACY` | the same link exists in the hadith/academy store |
@@ -56,6 +57,10 @@ MCP V2 answers are either a successful `structuredContent` object or an `isError
 | `unresolved` | queued, not linked |
 | `invalid` | malformed/unsupported; not written |
 | `conflict` | revision or publication conflict; not written |
+
+## Relationship remediation
+
+`relationships_*_remediation*` errors (`REVISION_CONFLICT`, `INVALID_CANONICAL_TYPE`, `LEGACY_PROTECTED`, `ROLLBACK_CONFLICT`, …) are listed in [Relationship Remediation](RELATIONSHIP_REMEDIATION.md#10-error-codes). `SUPERSEDED` is also returned by the ordinary create/update and import paths.
 
 ## Transport / access
 
