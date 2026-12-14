@@ -24,6 +24,15 @@
 | SEO-02 | Bilingual public web, crawler policy and sitemap | DONE | [PR #162](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/162) merged after independent review and CI. Hostinger rollout pending. |
 | SEO-03 | Quran, adhkar and Names of Allah adapters | IN_PROGRESS | [Scope and publication evidence](../docs/seo-geo/CATALOG_ADAPTERS.md) |
 
+## المحتوى التعليمي الموحد (Unified Learning Content)
+
+| ID | المهمة | Status | Dependencies | Evidence / Issue |
+|---|---|---|---|---|
+| `ULC-01` | وثائق البنية الموحدة والمعايير (01–11) | `REVIEW` | — | [PR #311](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/311) مسودة (لا دمج). الرؤية العامة معتمدة D-22..D-27. |
+| `ULC-02` | تجربة الدروس الخمسة (09) | `REVIEW` | ULC-01 | نُفّذت 2026-12-14: الدروس الخمسة على Drive «07 - Pilot Experiment»، والتقرير في [PILOT-REPORT-2026-12-14](../docs/content-strategy/PILOT-REPORT-2026-12-14.md). تنتظر مراجعة المالك؛ المراجعة الشرعية البشرية لم تحدث (P00-08). |
+| `ULC-03` | كتلة/مستند `lesson` في المحرك والتطبيق (M1) | `IN_PROGRESS` | ULC-01 | نموذج يعمل في [PR #312](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/312) مسودة (لا دمج). ناقص: شاشة رحلة الختمة، سجل إصدارات الدرس. |
+| `ULC-04` | الإنتاج الجماعي (رمضان 97، الختمة 120) | `BLOCKED` | ULC-02, P00-08 | لا يبدأ قبل اعتماد نتائج التجربة وبرومبت الإنتاج النهائي. |
+
 ## Phase 00 — Foundation — التأسيس وتجهيز المنتج
 
 | ID | المهمة | Status | Dependencies | Evidence / Issue |
