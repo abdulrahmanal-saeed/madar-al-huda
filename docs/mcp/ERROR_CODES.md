@@ -29,6 +29,7 @@ MCP V2 answers are either a successful `structuredContent` object or an `isError
 | `INVALID_CONFIDENCE` / `INVALID_DISPLAY` | enum violation |
 | `MISSING_REVISION` | update without `expectedRevision` |
 | `ID_MISMATCH` | supplied id is not the derived one |
+| `INVALID_CANONICAL_TYPE` | a Quran type that does not match its id (a range typed `quran_verse`, `2:5-5`, `002`); create, update, batch and import refuse it and never convert it |
 | `UNRESOLVED_SOURCE` / `UNRESOLVED_TARGET` | end does not resolve |
 | `DUPLICATE_IN_BATCH` | two items in the same payload |
 | `DUPLICATE_LEGACY` | the same link exists in the hadith/academy store |
