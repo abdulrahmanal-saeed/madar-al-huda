@@ -7,6 +7,7 @@ require_once __DIR__ . '/relationships-v2.php';
 require_once __DIR__ . '/topics.php';
 require_once __DIR__ . '/catalog-import.php';
 require_once __DIR__ . '/graph-analysis.php';
+require_once __DIR__ . '/relationship-remediation-admin.php';
 
 /*
  * Dashboard pages for the universal catalog, relationship manager, topic
@@ -20,6 +21,10 @@ require_once __DIR__ . '/graph-analysis.php';
 function catalogAdminChange(PDO $db, array $user, string $section, string $action): string
 {
     $actor = 'user:' . (int) $user['id'];
+    if (str_starts_with($action, 'relationship_remediation_')) {
+        if ($section !== 'relationships') throw new InvalidArgumentException('إجراء إصلاح العلاقات من القسم الخطأ.');
+        return relationshipRemediationAdminAction($db, $user, $action);
+    }
     switch ($action) {
         case 'catalog_metadata_save':
             $record = ['contentType' => field('contentType'), 'originalId' => field('originalId'),
@@ -63,6 +68,8 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
                 if ($row['readOnly']) { $skipped['readonly']++; continue; }
                 if ($row['publicationStatus'] === 'published') { $skipped['published']++; continue; }
                 if ($row['publicationStatus'] !== 'draft') { $skipped['other']++; continue; }
+                // Publishing a staged replacement here would show it next to the record it replaces.
+                if (relationshipRemediationLock($db, (string) $row['id']) !== null) { $skipped['other']++; continue; }
                 $source = catalogResolveOne($db, (string) $row['sourceId'], (string) $row['sourceType']);
                 $target = catalogResolveOne($db, (string) $row['targetId'], (string) $row['targetType']);
                 $reasons = $row['blockers'];
@@ -123,6 +130,7 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
             if ($row['readOnly']) throw new InvalidArgumentException('علاقات الحديث والأكاديمية تُؤرشف من قسمها الأصلي.');
             if ($row['publicationStatus'] === 'published') throw new InvalidArgumentException('سحب علاقة منشورة إجراء بشري من مسار النشر، وليس من هنا.');
             if ((int) field('revision') !== $row['revision']) throw new InvalidArgumentException('تغيرت العلاقة؛ حدّث الصفحة.');
+            if (relationshipRemediationLock($db, $id) !== null) throw new InvalidArgumentException('هذه العلاقة جزء من عملية استبدال. استخدم شاشة إصلاح العلاقة أو التراجع عن العملية.');
             $db->exec('BEGIN IMMEDIATE');
             try {
                 $db->prepare("UPDATE relationship_records SET publication_status = 'archived', editorial_status = 'archived', revision = revision + 1, updated_at = ?, updated_by = ? WHERE id = ?")
@@ -241,6 +249,7 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
         return;
     }
     if ($section === 'relationships') {
+        relationshipRemediationAdminView($db, $user);
         $filters = [];
         foreach (['relationType' => 'type', 'publicationStatus' => 'status', 'origin' => 'origin', 'query' => 'q'] as $key => $param) {
             if (is_string($_GET[$param] ?? null) && $_GET[$param] !== '') $filters[$key] = $_GET[$param];
@@ -276,6 +285,8 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
               <span class="badge"><?= e($row['relationType']) ?></span>
               <span class="badge <?= $row['publicationStatus'] === 'published' ? 'published' : 'warn' ?>"><?= e($row['publicationStatus']) ?></span>
               <span><?= e($row['origin']) ?><?php if ($row['readOnly']): ?> · قراءة فقط<?php endif; ?></span>
+              <?php if ($row['superseded'] ?? false): ?><span class="badge warn">مستبدَلة</span><?php endif; ?>
+              <?php if (($user['role'] ?? '') === 'owner'): ?><a href="<?= e($base . 'relationships&remediate=' . rawurlencode($row['id'])) ?>">إصلاح / Remediate</a><?php endif; ?>
               <?php if (!$row['readOnly'] && $row['publicationStatus'] !== 'published'): ?>
                 <form method="post"><?php controls('relationship_archive'); ?><input type="hidden" name="id" value="<?= e($row['id']) ?>"><input type="hidden" name="revision" value="<?= e((string) $row['revision']) ?>"><button class="quiet">أرشفة المسودة</button></form>
                 <?php if (in_array($user['role'], ['owner', 'reviewer'], true)): ?>
