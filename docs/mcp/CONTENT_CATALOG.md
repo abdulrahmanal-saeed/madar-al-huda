@@ -99,3 +99,7 @@ Drafts are excluded unless `includeDrafts: true` is explicitly requested for pre
 - `published`, `with_media`, `with_relationships`
 
 Every ratio includes numerator, denominator, value and calculation. The reports explicitly say that a reviewed record without relationships does not automatically need one.
+
+## Lesson pilot additions
+
+- `hadith_resolve_number` (read): printed number in a book to stable record ids, with an optional wording check. The digits inside a stable id are not the printed number.

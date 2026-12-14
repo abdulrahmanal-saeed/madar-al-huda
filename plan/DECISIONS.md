@@ -35,6 +35,11 @@
 | D-26 | حالة نشر سجل الحديث داخل المنصة لا تحدد صحته: يُورد الحديث من مصدره الأصلي بعد التحقق (النص، المصدر، الرقم بحسب الترقيم، الدرجة عند الحاجة، صحة الاستدلال)؛ لا تحويل إلى «بالمعنى» لمجرد أن السجل مسودة؛ لا استخدام لإحالة غير محلولة قبل التحقق؛ لا استبدال صامت؛ ما فشل يُستبعد ويُسجَّل | CONFIRMED (owner, 2026-12-14) |
 | D-27 | عينة التجربة: RAM-BEF-03، RAM-DAY-15، RAM-AFT-03، جلسة فقهية بخلاف معتبر، QTJ-001 (بإعادة استخدام نص الختمة المخزن) | CONFIRMED (owner, 2026-12-14) |
 
+## Integration notes (2026-12-14, recorded by the implementer, not owner decisions)
+- Relationships are inputs to lesson composition; drafts and unfinished relation cleanup stay `DEFERRED_ON_DEMAND`.
+- A printed hadith number is resolved through `hadith_resolve_number`; stable ids are not renumbered.
+- The device trial uses a separate entry point and application id (`.pilot`) that reads a private file; no lesson text or key is in the APK.
+
 ## Needs decision / verification
 - `O-01` فحص العلامة التجارية واسم المتجر رسميًا فقط؛ الشعار والاسم معتمدان بصريًا (D-20، Issue #19).
 - `O-02` حقوق إصدار المصحف وملف hash.

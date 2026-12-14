@@ -232,6 +232,16 @@
 | `P06-07` | Roadmap التحسينات المستقبلية | `TODO` | P06-03,P06-04 | — |
 
 
+## تكامل المعرفة الموحدة (2026-12-14)
+
+| ID | المهمة | Status | Dependencies | Evidence / Issue |
+|---|---|---|---|---|
+| `UKI-01` | دمج محرك العلاقات مع الدروس الموحدة | `IN_REVIEW` | — | [PR #317](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/317) (Draft، لا يُدمج دون المالك) |
+| `UKI-02` | مطابقة أرقام أحاديث الدروس التجريبية | `DONE` | UKI-01 | [crosswalk](../docs/hadith/pilot-number-crosswalk.json)؛ أداة `hadith_resolve_number` |
+| `UKI-03` | حقوق التفاسير ومراجع الفقه | `BLOCKED` | — | [gap tracker](../docs/sources/gap-tracker.md) |
+| `UKI-04` | v2 للدروس الخمسة (مسودات خاصة) | `IN_REVIEW` | UKI-01 | خارج المستودع؛ تنتظر مراجعة بشرية |
+| `UKI-05` | تجربة القراءة على هاتف حقيقي | `TODO` | UKI-04 | [قارئ التجربة](../docs/PILOT_READER.md) |
+
 ## طريقة تحديث صف
 غير حالة مهمة في هذا الملف وأضف Issue/PR/commit في العمود الأخير. عند `BLOCKED` اربطه برقم Risk من [RISKS_AND_BLOCKERS.md](RISKS_AND_BLOCKERS.md). لا تنشئ ID جديدًا لو يوجد بالفعل ID لنفس العمل.
 

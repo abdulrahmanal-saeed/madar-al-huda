@@ -77,6 +77,10 @@ android {
         } else if (isPreviewChannel) {
             applicationIdSuffix = ".preview"
             versionNameSuffix = "-preview"
+        } else if (madarChannel == "pilot") {
+            // The private lesson reader (lib/main_pilot.dart), beside the app.
+            applicationIdSuffix = ".pilot"
+            versionNameSuffix = "-pilot"
         }
     }
 
