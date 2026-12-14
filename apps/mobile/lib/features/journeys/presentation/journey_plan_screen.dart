@@ -8,6 +8,7 @@ import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../application/journeys_catalog.dart';
 import '../data/journey_calendar_store.dart';
 import '../data/journeys_store.dart';
@@ -567,6 +568,8 @@ class JourneySessionScreen extends ConsumerWidget {
                           ),
                     ],
                   ),
+                if (journeyId == 'ramadan-v2')
+                  RelatedContentSection(type: 'ramadan_session', id: sessionId),
                 if (waiting == null) ...[
                   const SizedBox(height: AppSpacing.lg),
                   _DoneButton(

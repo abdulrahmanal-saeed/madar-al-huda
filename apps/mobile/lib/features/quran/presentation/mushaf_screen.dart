@@ -20,6 +20,10 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../related/data/related_content.dart';
+import '../../related/presentation/open_related.dart';
+import '../../related/presentation/related_content_section.dart';
+import '../../tafsir/application/tafsir_providers.dart';
 import '../../tafsir/domain/tafsir_models.dart';
 import '../../tafsir/domain/tafsir_text.dart';
 import '../../tafsir/presentation/tafsir_reader.dart';
@@ -1008,6 +1012,18 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
     }
   }
 
+  /// What this sheet shows links for: the verse, its surah and the tafsir
+  /// book being read.
+  List<RelatedKey> _relatedKeys() {
+    final book = ref.watch(tafsirPreferredProvider);
+    final surah = widget.verse.surah;
+    return [
+      (type: 'quran_verse', id: '$surah:$_ayah'),
+      (type: 'quran_surah', id: '$surah'),
+      if (book != null) (type: 'tafsir', id: '$book:$surah:$_ayah'),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -1125,6 +1141,20 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
                   icon: Icons.share_outlined,
                   onPressed: _share,
                 ),
+                if (_relatedKeys().any(
+                  (key) =>
+                      ref
+                          .watch(relatedContentProvider(key))
+                          .value
+                          ?.any(canOpenRelated) ??
+                      false,
+                ))
+                  _VerseAction(
+                    key: const ValueKey('verse-related'),
+                    label: l10n.hadithRelatedContent,
+                    icon: Icons.hub_outlined,
+                    onPressed: () => showRelatedSheet(context, _relatedKeys()),
+                  ),
                 _VerseAction(
                   key: const ValueKey('verse-share-image'),
                   label: l10n.readerShareImage,

@@ -11,6 +11,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
 import '../data/academy_reading.dart';
@@ -396,6 +397,12 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),
                         child: AcademyLinksPanel(links: lesson.links),
                       ),
+                    RelatedContentSection(
+                      type: 'academy_lesson',
+                      id: lesson.id,
+                      // The lesson's own references are the panel above.
+                      skipPrefix: 'academy-rel-',
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                     if (hasQuiz && !done)
                       MadarActionCard(

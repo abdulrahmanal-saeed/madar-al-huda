@@ -350,9 +350,10 @@ function catalogLibraryVisible(array $row): bool
  *
  * @return array<string, list<array{row: array, parent: ?string, section: ?string, order: ?int}>>
  */
-function catalogLibrarySource(PDO $db): array
+function catalogLibrarySource(PDO $db, ?array $payloads = null): array
 {
-    $payloads = catalogLibraryPayloads($db);
+    // A public reader passes the published payload in both places, so no draft row or draft wording reaches it.
+    $payloads ??= catalogLibraryPayloads($db);
     $union = static function (array $draft, array $published, callable $read): array {
         $out = [];
         foreach ($read($draft) as $row) if (is_array($row)) $out[] = $row;
@@ -499,12 +500,12 @@ function catalogLibraryRecord(string $type, array $row, bool $published): array
  * catalogue), not in the library JSON. Titles come from the published library
  * metadata; no title or duration is invented.
  */
-function catalogProphetSource(PDO $db): array
+function catalogProphetSource(PDO $db, ?array $payloads = null): array
 {
     $root = defined('ROOT') ? ROOT : dirname(__DIR__);
     $directories = array_values(array_filter([$root . '/Prophet Stories', $root . '/prophet-stories'], 'is_dir'));
     if ($directories === []) return [];
-    $payloads = catalogLibraryPayloads($db);
+    $payloads ??= catalogLibraryPayloads($db);
     $meta = $payloads['published']['stories'] ?? $payloads['draft']['stories'] ?? [];
     $prophets = $payloads['published']['storyProphets'] ?? $payloads['draft']['storyProphets'] ?? [];
     $tokens = [];

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/audio/devotional_audio_button.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/adhkar_catalog.dart';
 import '../data/adhkar_progress.dart';
 import 'adhkar_widgets.dart';
@@ -85,6 +86,7 @@ class MeritDetailScreen extends ConsumerWidget {
               selected ? l10n.adhkarRemoveFromWird : l10n.adhkarAddToWird,
             ),
           ),
+          RelatedContentSection(type: 'merit', id: entry.id),
         ],
       ),
     );
@@ -114,6 +116,7 @@ class DhikrEntryScreen extends StatelessWidget {
           DhikrContent(hadith: entry.variants.first.hadith, entry: entry),
           if (entry.variants.first.recording case final recording?)
             DevotionalAudioButton(recording: recording, title: title),
+          RelatedContentSection(type: 'adhkar', id: entry.id),
         ],
       ),
     );

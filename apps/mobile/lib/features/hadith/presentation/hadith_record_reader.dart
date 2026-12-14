@@ -11,6 +11,7 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../../feedback/feedback_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../fiqh/presentation/fiqh_screen.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/hadith_app_data.dart';
 import '../data/hadith_entry_list.dart';
 import '../data/hadith_favorites.dart';
@@ -858,6 +859,12 @@ class _RecordBody extends ConsumerWidget {
                         relationships: record.relationships,
                       ),
                     ),
+                  RelatedContentSection(
+                    type: 'hadith',
+                    id: record.stableId,
+                    // The hadith's own links come with its package.
+                    skipPrefix: 'rel-',
+                  ),
                   if (citingFiqh.isNotEmpty)
                     _section(
                       context,

@@ -8,6 +8,7 @@ require_once __DIR__ . '/topics.php';
 require_once __DIR__ . '/catalog-import.php';
 require_once __DIR__ . '/graph-analysis.php';
 require_once __DIR__ . '/relationship-remediation-admin.php';
+require_once __DIR__ . '/relationships-public-admin.php';
 
 /*
  * Dashboard pages for the universal catalog, relationship manager, topic
@@ -24,6 +25,13 @@ function catalogAdminChange(PDO $db, array $user, string $section, string $actio
     if (str_starts_with($action, 'relationship_remediation_')) {
         if ($section !== 'relationships') throw new InvalidArgumentException('إجراء إصلاح العلاقات من القسم الخطأ.');
         return relationshipRemediationAdminAction($db, $user, $action);
+    }
+    if ($action === 'relationship_public_display') {
+        if ($section !== 'relationships' || ($user['role'] ?? '') !== 'owner') throw new InvalidArgumentException('تشغيل عرض العلاقات للمستخدم متاح للمالك من مدير العلاقات. / Owner only.');
+        $enabled = field('enabled') === '1';
+        relatedPublicSetEnabled($db, $enabled, $actor);
+        if (function_exists('audit')) audit($db, $actor, 'relationship_public_display', 'relationships', $enabled ? 'on' : 'off');
+        return $enabled ? 'العلاقات المنشورة تظهر للمستخدمين الآن.' : 'أُوقف عرض العلاقات العامة للمستخدمين. العلاقات القديمة لم تتغير.';
     }
     switch ($action) {
         case 'catalog_metadata_save':
@@ -249,6 +257,7 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
         return;
     }
     if ($section === 'relationships') {
+        relatedPublicAdminView($db, $user);
         relationshipRemediationAdminView($db, $user);
         $filters = [];
         foreach (['relationType' => 'type', 'publicationStatus' => 'status', 'origin' => 'origin', 'query' => 'q'] as $key => $param) {

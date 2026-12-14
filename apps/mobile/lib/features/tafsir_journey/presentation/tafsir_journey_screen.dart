@@ -45,7 +45,10 @@ JourneyQuery _journeyQuery(
 );
 
 class TafsirJourneyScreen extends ConsumerStatefulWidget {
-  const TafsirJourneyScreen({super.key});
+  const TafsirJourneyScreen({this.initialUnit, super.key});
+
+  /// A unit to open at once, such as the one a link names.
+  final int? initialUnit;
 
   @override
   ConsumerState<TafsirJourneyScreen> createState() =>
@@ -57,6 +60,7 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
   Future<void> _pendingWrite = Future.value();
   final _scroll = ScrollController();
   bool _showIndex = false;
+  bool _openedInitial = false;
 
   @override
   void initState() {
@@ -886,6 +890,13 @@ class _TafsirJourneyScreenState extends ConsumerState<TafsirJourneyScreen> {
         repository.mode == JourneyVisibility.published &&
         ref.watch(journeyOfflineProvider).available;
     final downloadEdition = source.asData?.value;
+    if (widget.initialUnit case final unit?
+        when !_openedInitial && downloadEdition != null) {
+      _openedInitial = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _open(downloadEdition, unit);
+      });
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(_label(context, 'ختمة التفسير', 'Quran Tafsir Journey')),

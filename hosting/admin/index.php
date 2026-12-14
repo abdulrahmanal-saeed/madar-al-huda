@@ -43,6 +43,7 @@ require_once __DIR__ . '/tafsir-public.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
 require_once __DIR__ . '/academy-feed-v3.php';
+require_once __DIR__ . '/relationships-public.php';
 require_once __DIR__ . '/episode-texts.php';
 require_once __DIR__ . '/admin-nav.php';
 require_once __DIR__ . '/status-ui.php';
@@ -61,6 +62,7 @@ try {
     if (($_GET['feed'] ?? '') === 'tafsir') tafsirServeAyah($db);
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
     if (($_GET['feed'] ?? '') === 'fiqh') serveFiqhFeed($db);
+    if (($_GET['feed'] ?? '') === 'related') serveRelatedFeed($db, $_GET);
     if (($_GET['feed'] ?? '') === 'articles') serveArticleFeed($db);
     if (in_array($_GET['feed'] ?? '', ['journeys', 'journey-session'], true)) serveJourneysFeed($db, (string) $_GET['feed'], $_GET);
     if (($_GET['feed'] ?? '') === 'hadith-manifest') serveHadithManifest($db);

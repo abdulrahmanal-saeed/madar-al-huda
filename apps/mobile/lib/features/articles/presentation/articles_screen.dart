@@ -13,6 +13,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/reading_design.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/article_catalog.dart';
 import '../data/article_reading.dart';
 
@@ -715,6 +716,7 @@ class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
                   for (final row in related)
                     _ArticleTile(catalog: catalog, article: row),
                 ],
+                RelatedContentSection(type: 'article', id: '${article['id']}'),
                 const SizedBox(height: AppSpacing.xl),
               ],
             ),

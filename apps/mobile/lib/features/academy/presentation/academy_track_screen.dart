@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/academy_data.dart';
 import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
@@ -52,6 +53,7 @@ class AcademyTrackScreen extends ConsumerWidget {
     final l10n = context.l10n;
     return AcademyPage(
       title: academyTrackTitle(l10n, track),
+      actions: [RelatedButton(type: 'academy_track', id: track)],
       builder: (context, ref, catalog) {
         final progress =
             ref.watch(academyLessonProgressProvider).asData?.value ?? const {};

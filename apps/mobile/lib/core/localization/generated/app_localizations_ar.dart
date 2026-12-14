@@ -3917,4 +3917,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tafsirTextLarger => 'تكبير الخط';
+
+  @override
+  String get relatedTypeSeerahSeason => 'موسم من السيرة';
+
+  @override
+  String get relatedTypeSurah => 'سورة';
+
+  @override
+  String get relatedTypeTafsirJourney => 'ختمة التفسير';
+
+  @override
+  String get relatedTypeDua => 'دعاء';
+
+  @override
+  String get relatedTypeProphetStory => 'قصص الأنبياء';
+
+  @override
+  String get relatedTypeRamadan => 'جلسة رمضانية';
+
+  @override
+  String get relatedTypeAcademy => 'الأكاديمية';
+
+  @override
+  String get relatedTypeLibrary => 'المكتبة';
+
+  @override
+  String get relatedUnavailable => 'هذا المحتوى غير متاح على هذا الجهاز.';
 }

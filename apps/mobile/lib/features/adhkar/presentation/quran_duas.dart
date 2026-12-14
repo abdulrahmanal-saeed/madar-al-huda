@@ -14,6 +14,7 @@ import '../../quran/domain/quran_search_text.dart';
 import '../../quran/domain/quran_storage_contracts.dart';
 import '../../quran/presentation/basmala_line.dart';
 import '../../quran/presentation/quran_meaning_view.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/adhkar_catalog.dart';
 import '../data/adhkar_layout.dart';
 import '../data/quran_dua_index.dart';
@@ -316,6 +317,13 @@ class _DuaCardState extends State<_DuaCard> {
                 icon: const Icon(Icons.menu_book_outlined),
                 label: Text(l10n.duaOpenVerse),
               ),
+              if (_expanded)
+                RelatedButton(
+                  type: 'dua',
+                  id: range.first == range.last
+                      ? '${range.surah}:${range.first}'
+                      : '${range.surah}:${range.first}-${range.last}',
+                ),
               IconButton(
                 tooltip: widget.isSaved
                     ? l10n.readerRemoveBookmark

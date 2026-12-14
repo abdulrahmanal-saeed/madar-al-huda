@@ -10,6 +10,7 @@ import '../../articles/data/article_catalog.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
 import '../../journeys/presentation/journey_sections.dart';
 import '../../names/names_screen.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/journey_offline.dart';
 import '../data/journey_repository.dart';
 import '../domain/journey_content.dart';
@@ -183,6 +184,8 @@ class JourneyUnitPanel extends ConsumerWidget {
               ),
             if (unit.related.isNotEmpty)
               _JourneyRelated(related: unit.related, draft: isDraft),
+            if (!isDraft)
+              RelatedContentSection(type: 'tafsir_journey_unit', id: unit.id),
             if (unit.activity.isNotEmpty)
               JourneySection(
                 title: copy('نشاط اختياري', 'Optional activity'),
