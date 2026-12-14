@@ -266,7 +266,7 @@ function knowledgeGraphOverview(PDO $db): array
     return [
         'content' => ['total' => count($records), 'sections' => count(array_unique(array_column($records, 'sectionId'))),
             'types' => count(array_unique(array_column($records, 'contentType'))), 'published' => $buckets['buckets']['published']],
-        'relationships' => ['total' => count($relationships), 'byOrigin' => $byOrigin,
+        'relationships' => ['total' => count($relationships), 'totalScope' => 'current', 'recordCounts' => relationshipRecordCounts($db), 'byOrigin' => $byOrigin,
             'published' => count(array_filter($relationships, static fn (array $r): bool => $r['publicationStatus'] === 'published')),
             'draft' => count(array_filter($relationships, static fn (array $r): bool => $r['publicationStatus'] === 'draft'))],
         'coverage' => ['reviewed' => graphRatio($buckets['buckets']['reviewed_with_relationships'] + $buckets['buckets']['reviewed_without_relationships'], count($records), 'reviewed content / all content'),

@@ -5699,7 +5699,7 @@
         },
         {
             "name": "relationships_overview",
-            "description": "Total relationships by type, origin and publication state, and the legacy stores.",
+            "description": "Current (not superseded) relationships by type, origin and publication state, and the legacy stores. recordCounts reconciles with list and export: totalRecords = currentRecords + supersededRecords.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
@@ -5921,6 +5921,14 @@
                         "enum": [
                             "offset",
                             "keyset"
+                        ]
+                    },
+                    "recordState": {
+                        "type": "string",
+                        "enum": [
+                            "all",
+                            "current",
+                            "superseded"
                         ]
                     },
                     "limit": {
@@ -6233,6 +6241,14 @@
                             "withdrawn",
                             "archived",
                             "unavailable"
+                        ]
+                    },
+                    "recordState": {
+                        "type": "string",
+                        "enum": [
+                            "all",
+                            "current",
+                            "superseded"
                         ]
                     },
                     "limit": {
@@ -7513,6 +7529,14 @@
                     "query": {
                         "type": "string",
                         "maxLength": 120
+                    },
+                    "recordState": {
+                        "type": "string",
+                        "enum": [
+                            "all",
+                            "current",
+                            "superseded"
+                        ]
                     },
                     "snapshot": {
                         "type": "boolean"

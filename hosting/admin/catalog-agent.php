@@ -147,14 +147,14 @@ function catalogAgentTools(): array
             'inputSchema' => $schema([]), 'annotations' => $read],
 
         // Relationships.
-        ['name' => 'relationships_overview', 'description' => 'Total relationships by type, origin and publication state, and the legacy stores.', 'inputSchema' => $schema([]), 'annotations' => $read],
+        ['name' => 'relationships_overview', 'description' => 'Current (not superseded) relationships by type, origin and publication state, and the legacy stores. recordCounts reconciles with list and export: totalRecords = currentRecords + supersededRecords.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_list_types', 'description' => 'The relation-type registry: labels, allowed source/target types, direction, inverse, evidence and review rules, display and duplicate rules.', 'inputSchema' => $schema([]), 'annotations' => $read],
         ['name' => 'relationships_list', 'description' => 'List relationships with filters, max 50 per page. Legacy hadith and academy records are included with readOnly=true.',
             'inputSchema' => $schema(['sourceType' => $type, 'sourceId' => ['type' => 'string', 'maxLength' => 200], 'targetType' => $type,
                 'targetId' => ['type' => 'string', 'maxLength' => 200], 'relationType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'contentType' => $type,
                 'contentId' => ['type' => 'string', 'maxLength' => 200], 'origin' => ['type' => 'string'], 'query' => ['type' => 'string', 'maxLength' => 120],
-                'paging' => ['type' => 'string', 'enum' => ['offset', 'keyset']]] + array_replace($paging, ['cursor' => ['type' => 'string', 'maxLength' => 500]])),
+                'paging' => ['type' => 'string', 'enum' => ['offset', 'keyset']], 'recordState' => ['type' => 'string', 'enum' => ['all', 'current', 'superseded']]] + array_replace($paging, ['cursor' => ['type' => 'string', 'maxLength' => 500]])),
             'annotations' => $read],
         ['name' => 'relationships_get_reviews', 'description' => 'The append-only scientific-review history of one universal relationship. Read-only.',
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 60]], ['id']), 'annotations' => $read],
@@ -168,7 +168,7 @@ function catalogAgentTools(): array
                 ['aType', 'aId', 'bType', 'bId']), 'annotations' => $read],
         ['name' => 'relationships_search', 'description' => 'Search relationships by description, ids, topics and type.',
             'inputSchema' => $schema(['query' => ['type' => 'string', 'maxLength' => 120], 'relationType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
-                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES]] + $paging, ['query']), 'annotations' => $read],
+                'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'recordState' => ['type' => 'string', 'enum' => ['all', 'current', 'superseded']]] + $paging, ['query']), 'annotations' => $read],
         ['name' => 'relationships_get_neighbors', 'description' => 'The content records linked to a record (one level).',
             'inputSchema' => $schema(['contentType' => $type, 'contentId' => ['type' => 'string', 'maxLength' => 200],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES]], ['contentType', 'contentId']), 'annotations' => $read],
@@ -230,7 +230,7 @@ function catalogAgentTools(): array
                 'relationshipType' => ['type' => 'string', 'enum' => array_keys(relationshipTypes())],
                 'publicationStatus' => ['type' => 'string', 'enum' => CATALOG_PUBLICATION_STATUSES], 'contentType' => $type,
                 'contentId' => ['type' => 'string', 'maxLength' => 200], 'origin' => ['type' => 'string', 'enum' => RELATIONSHIP_ORIGINS],
-                'query' => ['type' => 'string', 'maxLength' => 120], 'snapshot' => ['type' => 'boolean'],
+                'query' => ['type' => 'string', 'maxLength' => 120], 'recordState' => ['type' => 'string', 'enum' => ['all', 'current', 'superseded']], 'snapshot' => ['type' => 'boolean'],
                 'snapshotId' => ['type' => 'string', 'maxLength' => 60], 'cursor' => ['type' => 'string', 'maxLength' => 500],
                 'pageSize' => ['type' => 'integer', 'minimum' => 1, 'maximum' => RELATIONSHIP_EXPORT_MAX_PAGE],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => RELATIONSHIP_EXPORT_MAX_PAGE],
@@ -503,7 +503,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $byStatus[$row['publicationStatus']] = ($byStatus[$row['publicationStatus']] ?? 0) + 1;
             }
             ksort($byType); ksort($byOrigin); ksort($byStatus);
-            return catalogAgentResult(['total' => count($rows), 'byType' => $byType, 'byOrigin' => $byOrigin, 'byPublicationStatus' => $byStatus,
+            return catalogAgentResult(['total' => count($rows), 'totalScope' => 'current', 'recordCounts' => relationshipRecordCounts($db), 'byType' => $byType, 'byOrigin' => $byOrigin, 'byPublicationStatus' => $byStatus,
                 'legacy' => ['hadith' => count(relationshipLegacyHadith($db)), 'academy' => count(relationshipLegacyAcademy($db))]]);
         case 'relationships_list_types':
             return catalogAgentResult(['types' => array_map(static fn (string $code, array $definition): array => ['code' => $code] + $definition,
@@ -601,7 +601,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
                 $bySection[$section][$row['publicationStatus']] = ($bySection[$section][$row['publicationStatus']] ?? 0) + 1;
             }
             ksort($bySection);
-            return catalogAgentResult(['total' => count($rows), 'bySection' => $bySection]);
+            return catalogAgentResult(['total' => count($rows), 'totalScope' => 'current', 'recordCounts' => relationshipRecordCounts($db), 'bySection' => $bySection]);
         case 'relationships_get_missing_coverage':
             $orphans = knowledgeGraphOrphans($db, is_string($args['contentType'] ?? null) ? $args['contentType'] : null, (int) ($args['limit'] ?? 50));
             $orphans['byReview'] = [];
@@ -767,11 +767,12 @@ function catalogAgentRelationshipList(PDO $db, array $args): array
     $offset = $keyset ? 0 : max(0, $cursor !== '' ? (int) $cursor : (int) ($args['offset'] ?? 0));
     $page = relationshipPage($db, $filters, $limit, $offset, $after);
     $items = $page['items'];
-    return catalogAgentFit(count($items), static function (int $n) use ($items, $page, $limit, $offset, $keyset, $filters): array {
+    $recordCounts = relationshipRecordCounts($db, $filters);
+    return catalogAgentFit(count($items), static function (int $n) use ($items, $page, $limit, $offset, $keyset, $filters, $recordCounts): array {
         $more = $page['hasMore'] || $n < count($items);
         $next = null;
         if ($more && $n > 0) $next = $keyset ? relationshipCursor($filters, 'list', $items[$n - 1]['id']) : (string) ($offset + $n);
-        return ['items' => array_slice($items, 0, $n), 'total' => $page['total'],
+        return ['items' => array_slice($items, 0, $n), 'total' => $page['total'], 'recordCounts' => $recordCounts,
             'pagination' => ['limit' => $limit, 'offset' => $keyset ? null : $offset, 'nextCursor' => $next, 'mode' => $keyset ? 'keyset' : 'offset',
                 'hasMore' => $more, 'pageSize' => $limit, 'returnedCount' => $n, 'truncatedBySize' => $n < count($items)]];
     });

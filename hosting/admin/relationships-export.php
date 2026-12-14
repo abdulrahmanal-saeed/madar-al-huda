@@ -137,7 +137,7 @@ function relationshipExportCreate(PDO $db, array $filters, ?int $now = null): ar
         $manifest = ['snapshotId' => $snapshotId, 'exportFormatVersion' => RELATIONSHIP_EXPORT_FORMAT,
             'relationshipSchemaVersion' => RELATIONSHIP_SCHEMA_VERSION, 'generatedAt' => $now,
             'expiresAt' => $now + RELATIONSHIP_EXPORT_TTL, 'filters' => (object) $filters, 'sortOrder' => RELATIONSHIP_EXPORT_SORT,
-            'totalMatchingRecords' => $total, 'snapshotConsistency' => 'atomic_materialized_copy',
+            'totalMatchingRecords' => $total, 'recordCounts' => relationshipRecordCounts($db, $filters), 'snapshotConsistency' => 'atomic_materialized_copy',
             'idsSha256' => hash_final($ids), 'recordsSha256' => hash_final($records), 'compactRecordsSha256' => hash_final($compact),
             'duplicateIds' => $duplicates] + $counts;
         $db->prepare('INSERT INTO relationship_export_sessions (id, created_at, expires_at, manifest) VALUES (?, ?, ?, ?)')
@@ -242,6 +242,7 @@ function relationshipExportPage(PDO $db, array $args, ?int $now = null): array
         $meta = ['snapshotId' => null, 'exportFormatVersion' => RELATIONSHIP_EXPORT_FORMAT,
             'relationshipSchemaVersion' => RELATIONSHIP_SCHEMA_VERSION, 'generatedAt' => $now, 'filters' => (object) $filters,
             'sortOrder' => RELATIONSHIP_EXPORT_SORT, 'totalMatchingRecords' => $page['total'],
+            'recordCounts' => relationshipRecordCounts($db, $filters),
             'snapshotConsistency' => 'live_keyset_no_snapshot'];
     }
     return ['meta' => $meta, 'items' => $items, 'positions' => $positions, 'more' => $more, 'filters' => $filters,
