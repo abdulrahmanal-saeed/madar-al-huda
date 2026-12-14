@@ -636,7 +636,9 @@ function catalogExport(PDO $db, array $filters = [], int $limit = 500): array
     }));
     $topics = topicsExport($db);
     return ['schemaVersion' => CATALOG_IMPORT_SCHEMA_VERSION, 'exportedAt' => time(),
-        'catalog' => $export, 'relationships' => array_slice($relationships, 0, $limit), 'topics' => $topics['topics'], 'mappings' => $topics['mappings'],
+        'catalog' => $export, 'relationships' => array_slice($relationships, 0, $limit),
+        // Said out loud: this package is bounded; relationships_export reads all of them in pages.
+        'relationshipsTotal' => count($relationships), 'relationshipsTruncated' => count($relationships) > $limit, 'topics' => $topics['topics'], 'mappings' => $topics['mappings'],
         'note' => 'Read-only export. Relationship records from legacy stores are included with readOnly=true and their original ids.'];
 }
 

@@ -708,6 +708,12 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
     throw new AgentError('No tool named "' . $tool . '".');
 }
 
+/** SQLite gave up waiting for a lock (SQLITE_BUSY / SQLITE_LOCKED). */
+function agentIsBusyFailure(Throwable $failure): bool
+{
+    return $failure instanceof PDOException && preg_match('/database( table)? is (locked|busy)/i', $failure->getMessage()) === 1;
+}
+
 /** POST /admin/mcp/<secret>: JSON-RPC 2.0 for ChatGPT's connector. */
 function serveMcp(PDO $db, string $secret): never
 {
@@ -834,7 +840,9 @@ function serveMcp(PDO $db, string $secret): never
             } catch (Throwable $failure) {
                 error_log('Madar MCP ' . $tool . ': ' . $failure->getMessage());
                 agentLogFinish($db, (int) $reservation, $tool, false, 'server error');
-                $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => 'Something went wrong on the server.']], 'isError' => true]]);
+                // A busy database is a passing condition the caller may retry; it is not "not found".
+                $text = agentIsBusyFailure($failure) ? 'TIMEOUT: the database was busy; retry the same call shortly.' : 'Something went wrong on the server.';
+                $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => $text]], 'isError' => true]]);
             }
             $reply($id, ['result' => agentToolResult($out)]);
         default:
