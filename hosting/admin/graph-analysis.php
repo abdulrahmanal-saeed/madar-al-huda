@@ -233,7 +233,10 @@ function knowledgeGraphImportReadiness(PDO $db): array
 /** Actual endpoint resolution, paged, separate from stored runtime state. */
 function knowledgeGraphRuntimeVerification(PDO $db, int $limit = 50, int $offset = 0): array
 {
-    $page = relationshipList($db, [], max(1, min(200, $limit)), max(0, $offset));
+    $limit = max(1, min(200, $limit));
+    $offset = max(0, $offset);
+    $window = relationshipPage($db, [], $limit, $offset);
+    $page = $window + ['nextCursor' => $window['hasMore'] ? (string) ($offset + $limit) : null];
     $checked = 0;
     $broken = [];
     foreach ($page['items'] as $row) {

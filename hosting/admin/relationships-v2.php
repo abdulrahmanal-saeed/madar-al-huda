@@ -402,71 +402,142 @@ function relationshipCacheClear(?PDO $db = null): void
     $GLOBALS['relationshipAllCache'] = new WeakMap();
 }
 
-/** Relationship records matching filters, paginated. */
-/** Filter one legacy row against the same list filters. */
+const RELATIONSHIP_FILTERS = ['sourceType', 'sourceId', 'targetType', 'targetId', 'relationType', 'publicationStatus',
+    'origin', 'contentType', 'contentId', 'query'];
+const RELATIONSHIP_SCAN_CHUNK = 500;
+
+/** The filters that apply, in one canonical order; absent and empty ones are dropped. */
+function relationshipFilters(array $input): array
+{
+    $out = [];
+    foreach (RELATIONSHIP_FILTERS as $key) {
+        $value = $input[$key] ?? null;
+        if (is_string($value) && trim($value) !== '') $out[$key] = $key === 'query' ? trim($value) : $value;
+    }
+    return $out;
+}
+
+/**
+ * The single definition of "this record matches", used by list, count and export
+ * for every store. contentType and contentId given together name one end.
+ */
 function relationshipFilterRow(array $row, array $filters): bool
 {
-    foreach (['sourceType' => 'sourceType', 'sourceId' => 'sourceId', 'targetType' => 'targetType', 'targetId' => 'targetId',
-        'relationType' => 'relationType', 'publicationStatus' => 'publicationStatus', 'origin' => 'origin'] as $filter => $field) {
-        if (isset($filters[$filter]) && $filters[$filter] !== '' && $row[$field] !== $filters[$filter]) return false;
+    $filters = relationshipFilters($filters);
+    foreach (['sourceType', 'sourceId', 'targetType', 'targetId', 'relationType', 'publicationStatus', 'origin'] as $field) {
+        if (isset($filters[$field]) && $row[$field] !== $filters[$field]) return false;
     }
-    if (isset($filters['contentType']) && $filters['contentType'] !== ''
-        && $row['sourceType'] !== $filters['contentType'] && $row['targetType'] !== $filters['contentType']) return false;
-    if (isset($filters['contentId']) && $filters['contentId'] !== ''
-        && $row['sourceId'] !== $filters['contentId'] && $row['targetId'] !== $filters['contentId']) return false;
-    if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
-        $needle = catalogFold((string) $filters['query']);
-        $haystack = catalogFold(implode(' ', [$row['id'], $row['sourceId'], $row['targetId'], $row['description']['ar'], $row['description']['en'],
-            implode(' ', $row['topics']), $row['relationType']]));
-        if (!str_contains($haystack, $needle)) return false;
+    $type = $filters['contentType'] ?? null;
+    $id = $filters['contentId'] ?? null;
+    if ($type !== null || $id !== null) {
+        $end = static fn (string $side): bool => ($type === null || $row[$side . 'Type'] === $type) && ($id === null || $row[$side . 'Id'] === $id);
+        if (!$end('source') && !$end('target')) return false;
+    }
+    if (isset($filters['query'])) {
+        $haystack = catalogFold(implode(' ', array_filter([$row['id'], $row['sourceId'], $row['targetId'],
+            $row['description']['ar'] ?? '', $row['description']['en'] ?? '', ...array_values((array) $row['topics']), $row['relationType']], 'is_string')));
+        if (!str_contains($haystack, catalogFold($filters['query']))) return false;
     }
     return true;
 }
 
-/** Universal relationship SQL WHERE for list filters; returns [sql, args]. */
+/**
+ * Universal relationship SQL WHERE for the exact-match filters; returns [sql, args].
+ * The text query is not expressed in SQL: relationshipFilterRow applies it (with
+ * Arabic folding) to every store alike.
+ */
 function relationshipUniversalWhere(array $filters): array
 {
+    $filters = relationshipFilters($filters);
     $where = [];
     $args = [];
     foreach (['sourceType' => 'source_type', 'sourceId' => 'source_id', 'targetType' => 'target_type', 'targetId' => 'target_id',
         'relationType' => 'relation_type', 'publicationStatus' => 'publication_status', 'origin' => 'origin'] as $filter => $column) {
-        if (isset($filters[$filter]) && $filters[$filter] !== '') { $where[] = $column . ' = ?'; $args[] = $filters[$filter]; }
+        if (isset($filters[$filter])) { $where[] = $column . ' = ?'; $args[] = $filters[$filter]; }
     }
-    if (isset($filters['contentType']) && $filters['contentType'] !== '') {
-        $where[] = '(source_type = ? OR target_type = ?)'; $args[] = $filters['contentType']; $args[] = $filters['contentType'];
+    $end = [];
+    foreach (['source', 'target'] as $side) {
+        $clause = [];
+        $values = [];
+        if (isset($filters['contentType'])) { $clause[] = $side . '_type = ?'; $values[] = $filters['contentType']; }
+        if (isset($filters['contentId'])) { $clause[] = $side . '_id = ?'; $values[] = $filters['contentId']; }
+        if ($clause !== []) { $end[] = '(' . implode(' AND ', $clause) . ')'; array_push($args, ...$values); }
     }
-    if (isset($filters['contentId']) && $filters['contentId'] !== '') {
-        $where[] = '(source_id = ? OR target_id = ?)'; $args[] = $filters['contentId']; $args[] = $filters['contentId'];
-    }
-    if (isset($filters['query']) && trim((string) $filters['query']) !== '') {
-        $pattern = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $filters['query']) . '%';
-        $where[] = '(id LIKE ? OR source_id LIKE ? OR target_id LIKE ? OR description_ar LIKE ? OR description_en LIKE ?)';
-        $args[] = $pattern; $args[] = $pattern; $args[] = $pattern; $args[] = $pattern; $args[] = $pattern;
-    }
+    if ($end !== []) $where[] = '(' . implode(' OR ', $end) . ')';
     return [$where === [] ? '1=1' : implode(' AND ', $where), $args];
 }
 
-function relationshipList(PDO $db, array $filters, int $limit = 20, int $offset = 0): array
+/** Matching legacy rows from both read-only stores, in id order. */
+function relationshipLegacyMatching(PDO $db, array $filters): array
+{
+    $rows = array_values(array_filter(array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)),
+        static fn (array $row): bool => relationshipFilterRow($row, $filters)));
+    usort($rows, static fn (array $a, array $b): int => strcmp($a['id'], $b['id']));
+    return $rows;
+}
+
+/**
+ * Every matching relationship of every store, one at a time, in binary id order
+ * (the primary key, so there are no ties), starting after $after. Universal rows
+ * are read by keyset chunks: there is no ceiling on how far this can go.
+ */
+function relationshipScan(PDO $db, array $filters, ?string $after = null): Generator
 {
     relationshipTables($db);
-    $limit = max(1, min(RELATIONSHIP_LIST_MAX, $limit));
-    $offset = max(0, $offset);
+    $filters = relationshipFilters($filters);
+    $legacy = relationshipLegacyMatching($db, $filters);
+    if ($after !== null) $legacy = array_values(array_filter($legacy, static fn (array $row): bool => strcmp($row['id'], $after) > 0));
+    $next = 0;
+    [$where, $args] = relationshipUniversalWhere($filters);
+    $query = $db->prepare('SELECT * FROM relationship_records WHERE (' . $where . ') AND id > ? ORDER BY id LIMIT ' . RELATIONSHIP_SCAN_CHUNK);
+    $last = $after ?? '';
+    do {
+        $query->execute([...$args, $last]);
+        $rows = $query->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as $raw) {
+            $row = relationshipFromRow($raw);
+            $last = $row['id'];
+            while ($next < count($legacy) && strcmp($legacy[$next]['id'], $row['id']) <= 0) yield $legacy[$next++];
+            if (!isset($filters['query']) || relationshipFilterRow($row, $filters)) yield $row;
+        }
+    } while (count($rows) === RELATIONSHIP_SCAN_CHUNK);
+    while ($next < count($legacy)) yield $legacy[$next++];
+}
+
+/** How many records of every store match. */
+function relationshipCount(PDO $db, array $filters): int
+{
+    relationshipTables($db);
+    $filters = relationshipFilters($filters);
+    if (isset($filters['query'])) return iterator_count(relationshipScan($db, $filters));
     [$where, $args] = relationshipUniversalWhere($filters);
     $count = $db->prepare('SELECT COUNT(*) FROM relationship_records WHERE ' . $where);
     $count->execute($args);
-    $universalTotal = (int) $count->fetchColumn();
-    // Only the requested window is read; indexed columns do the filtering.
-    $rows = $db->prepare('SELECT * FROM relationship_records WHERE ' . $where . ' ORDER BY id LIMIT ? OFFSET ?');
-    $rows->execute([...$args, min(1000, $offset + $limit), 0]);
-    $universal = array_map('relationshipFromRow', $rows->fetchAll(PDO::FETCH_ASSOC));
-    $universal = array_values(array_filter($universal, static fn (array $row): bool => relationshipFilterRow($row, $filters)));
-    $legacy = array_values(array_filter(array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)),
-        static fn (array $row): bool => relationshipFilterRow($row, $filters)));
-    $total = $universalTotal + count($legacy);
-    $all = array_merge($universal, $legacy);
-    usort($all, static fn (array $a, array $b): int => strcmp($a['id'], $b['id']));
-    $items = array_slice($all, $offset, $limit);
-    return ['items' => $items, 'total' => $total, 'nextCursor' => $offset + $limit < $total ? (string) ($offset + $limit) : null];
+    return (int) $count->fetchColumn() + count(relationshipLegacyMatching($db, $filters));
+}
+
+/** A window of the merged, filtered order: by offset, or after a keyset id. */
+function relationshipPage(PDO $db, array $filters, int $limit, int $offset = 0, ?string $after = null): array
+{
+    $limit = max(1, $limit);
+    $skip = max(0, $offset);
+    $items = [];
+    $hasMore = false;
+    foreach (relationshipScan($db, $filters, $after) as $row) {
+        if ($skip > 0) { $skip--; continue; }
+        if (count($items) === $limit) { $hasMore = true; break; }
+        $items[] = $row;
+    }
+    return ['items' => $items, 'total' => relationshipCount($db, $filters), 'hasMore' => $hasMore];
+}
+
+/** Relationship records matching filters, paginated by offset. */
+function relationshipList(PDO $db, array $filters, int $limit = 20, int $offset = 0): array
+{
+    $limit = max(1, min(RELATIONSHIP_LIST_MAX, $limit));
+    $offset = max(0, $offset);
+    $page = relationshipPage($db, $filters, $limit, $offset);
+    return ['items' => $page['items'], 'total' => $page['total'], 'nextCursor' => $page['hasMore'] ? (string) ($offset + $limit) : null];
 }
 
 function relationshipForContent(PDO $db, string $type, string $id, ?string $status = null): array
