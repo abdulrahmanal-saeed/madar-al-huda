@@ -105,8 +105,11 @@ function reviewRelationshipSelection(PDO $db, array $selected, bool $publish, st
             $gate = reviewRelationGate($db, $row, $cache);
             if ($gate['blocked']) throw new InvalidArgumentException("مانع للعلاقة $id — " . $gate['reason'] . '. لم يُحفظ أي تغيير.');
             $ready = $gate['reason'] === '';
-            $release = $publish && $ready;
+            // A staged replacement goes live only by finalizing it, which archives the old record in the same step.
+            $staged = relationshipRemediationLock($db, $id) === 'staged_replacement';
+            $release = $publish && $ready && !$staged;
             if (!$ready) $waiting[] = "$id — " . $gate['reason'];
+            elseif ($staged && $publish) $waiting[] = "$id — بديل مجهّز: انشره من شاشة إصلاح العلاقة";
             if (!$release && $row['scientificReviewStatus'] === 'approved') continue;
             $update->execute([$release ? 'published' : 'approved', $release ? 'published' : 'draft',
                 $ready ? '[]' : catalogJson($row['blockers']), $actor, $now, $id, $revision]);
