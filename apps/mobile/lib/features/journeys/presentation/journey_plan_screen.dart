@@ -19,6 +19,7 @@ import '../domain/journey_pacing.dart';
 import '../domain/journey_schedule.dart';
 import 'journey_blocks.dart';
 import 'journey_calendar_labels.dart';
+import 'journey_lesson_view.dart';
 import 'journey_sections.dart';
 import 'journeys_screens.dart';
 
@@ -557,14 +558,31 @@ class JourneySessionScreen extends ConsumerWidget {
                     ],
                     error: (_, _) => const [JourneyPartUnavailable()],
                     data: (words) => [
-                      for (final block in slot.session.blocks)
-                        if (_shows(block, words, language))
+                      if (words?.lesson(language) case final lesson?) ...[
+                        // A finished lesson replaces the session's short
+                        // texts; what the session points to follows it,
+                        // marked optional, and never sits inside it.
+                        JourneyLessonView(
+                          lesson: lesson,
+                          language: words!.lessonLanguage(language),
+                        ),
+                        if (_related(slot.session.blocks).isNotEmpty)
+                          const JourneyLessonRelatedHeading(),
+                        for (final block in _related(slot.session.blocks))
                           JourneyBlockView(
                             block: block,
                             definition: definition,
-                            text: words?.text(block.type, language),
-                            vocabulary: words?.vocabulary(language) ?? const [],
                           ),
+                      ] else
+                        for (final block in slot.session.blocks)
+                          if (_shows(block, words, language))
+                            JourneyBlockView(
+                              block: block,
+                              definition: definition,
+                              text: words?.text(block.type, language),
+                              vocabulary:
+                                  words?.vocabulary(language) ?? const [],
+                            ),
                     ],
                   ),
                 if (waiting == null) ...[
@@ -582,6 +600,13 @@ class JourneySessionScreen extends ConsumerWidget {
       ),
     );
   }
+
+  /// The blocks that point to other records, shown after a lesson.
+  static List<JourneyContentBlock> _related(List<JourneyContentBlock> blocks) =>
+      [
+        for (final block in blocks)
+          if (block.reference != null) block,
+      ];
 
   /// A text block that is not required and has no words this time (such as
   /// an activity note left empty) is left out rather than shown as missing.

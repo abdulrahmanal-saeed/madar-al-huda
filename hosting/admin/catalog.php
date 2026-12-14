@@ -872,9 +872,15 @@ function catalogRamadanRelease(PDO $db): array
         if (!$file || !isset($release['sessions'][$sid])) return [];
         $data = qtjReadJson($file);
         $parts = $descriptions = $goals = $refs = [];
+        $lessons = [];
+        foreach ($data['documents'] as $doc) {
+            if ($doc['kind'] === 'lesson') $lessons[$doc['language']] = jrnLessonPlainText($doc['plainText']);
+        }
         foreach ($data['documents'] as $doc) {
             $language = $doc['language'];
-            $parts[$language][] = $doc['plainText'];
+            if ($doc['kind'] === 'lesson') continue;
+            // A finished lesson already holds what the short texts say.
+            if (!isset($lessons[$language])) $parts[$language][] = $doc['plainText'];
             if ($doc['kind'] === 'overview') {
                 $descriptions[$language] = mb_substr($doc['plainText'], 0, 500);
                 if (!empty($doc['title'])) $goals[] = $doc['title'];
@@ -884,6 +890,7 @@ function catalogRamadanRelease(PDO $db): array
         foreach ($session['blocks'] as $block) {
             if (isset($block['ref'])) $refs[] = $block['ref']['kind'] . ':' . $block['ref']['id'];
         }
+        foreach ($lessons as $language => $text) $parts[$language] = [$text];
         $out[$sid] = ['publicationStatus' => 'published', 'scientificReviewStatus' => 'approved',
             'sourceLocation' => $id, 'contentRevision' => $release['sessions'][$sid]['revision'],
             'title' => $data['title'] ?? $session['title'] ?? catalogBilingual(null), 'description' => catalogBilingual($descriptions),

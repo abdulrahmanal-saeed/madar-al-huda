@@ -185,6 +185,7 @@ jobs:
           php hosting/tests/journeys_safety_test.php
           php -l hosting/tools/journeys-stage.php
           php hosting/tests/journeys_import_test.php
+          php hosting/tests/journeys_lesson_test.php
           php -l hosting/fiqh-stage.php
           php hosting/tests/fiqh_stage_test.php
           php -l hosting/fiqh-production.php

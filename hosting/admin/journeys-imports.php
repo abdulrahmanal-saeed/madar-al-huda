@@ -24,6 +24,16 @@ const JRN_PACKAGE_MAX_BYTES = 20 * 1024 * 1024;
 const JRN_PACKAGE_MAX_DOCUMENTS = 20;
 const JRN_PACKAGE_MAX_TEXT = 100000;
 const JRN_TEXT_KINDS = ['overview', 'detailed', 'reflection', 'note', 'vocabulary'];
+/**
+ * Kinds a session draft's documents may have: the text blocks above, and
+ * `lesson`, one finished lesson in the madar.lesson/1 markup (see
+ * jrnLessonProblems). A lesson is not a definition block: apps that know it
+ * draw it in place of the session's short texts, and older apps skip it and
+ * keep the overview, so a session with a lesson still carries one.
+ */
+const JRN_DOCUMENT_KINDS = [...JRN_TEXT_KINDS, 'lesson'];
+const JRN_LESSON_PRACTICE = ['تطبيق عملي اختياري', 'Optional practical step'];
+const JRN_LESSON_SUMMARY = ['خلاصة الدرس', 'Summary'];
 const JRN_SETTINGS_DEFAULT = ['enabled' => false, 'homeVisible' => false, 'homePriority' => 100, 'offline' => true, 'cover' => null];
 const JRN_COVER_PATTERN = '#^/journey-media/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/[A-Za-z0-9][A-Za-z0-9._/-]{0,190}\.(?:jpg|jpeg|png|webp)$#D';
 
@@ -73,7 +83,7 @@ function jrnPackageSession(mixed $raw, int $index, array &$invalid): ?array
     $seen = [];
     foreach ($docs as $d => $doc) {
         $where = "session $id: documents[$d]";
-        if (!is_array($doc) || !in_array($doc['kind'] ?? null, JRN_TEXT_KINDS, true)
+        if (!is_array($doc) || !in_array($doc['kind'] ?? null, JRN_DOCUMENT_KINDS, true)
             || !in_array($doc['language'] ?? null, ['ar', 'en'], true)
             || !is_string($doc['plainText'] ?? null) || trim($doc['plainText']) === ''
             || mb_strlen($doc['plainText']) > JRN_PACKAGE_MAX_TEXT
@@ -81,11 +91,19 @@ function jrnPackageSession(mixed $raw, int $index, array &$invalid): ?array
             $invalid[] = $where;
             continue;
         }
+        if ($doc['kind'] === 'lesson') {
+            foreach (jrnLessonProblems($doc['plainText']) as $problem) $invalid[] = "$where: lesson $problem";
+        }
         $key = $doc['kind'] . '|' . $doc['language'];
         if (isset($seen[$key])) $invalid[] = "$where: a second {$doc['kind']} in {$doc['language']}";
         $seen[$key] = true;
         $documents[] = ['kind' => $doc['kind'], 'language' => $doc['language'],
             'title' => isset($doc['title']) ? $doc['title'] : null, 'plainText' => $doc['plainText']];
+    }
+    foreach (['ar', 'en'] as $language) {
+        if (isset($seen["lesson|$language"]) && !isset($seen["overview|$language"])) {
+            $invalid[] = "session $id: a lesson in $language needs an overview in $language for apps that do not show lessons";
+        }
     }
     $source = [];
     if (isset($raw['source'])) {
@@ -104,6 +122,96 @@ function jrnPackageSession(mixed $raw, int $index, array &$invalid): ?array
     $body = ['title' => $title, 'documents' => $documents] + ($source === [] ? [] : ['source' => $source]);
     $json = catalogJson($body);
     return ['id' => $id, 'baseRevision' => $raw['baseRevision'] ?? null, 'body' => $json, 'hash' => hash('sha256', $json)];
+}
+
+/**
+ * Problems in one lesson's markup (madar.lesson/1), as short phrases; an
+ * empty list means the app can draw it. The same rules as the app's
+ * LessonDocument.parse, so a lesson the app would refuse never gets saved:
+ * a title, known directives only, verse and hadith lines followed by their
+ * words, every footnote marker with one note and every note used, and no
+ * link, tag or markdown link anywhere in the words.
+ */
+function jrnLessonProblems(string $markup): array
+{
+    $problems = [];
+    if (preg_match('#<\s*/?\s*[a-zA-Z]|https?://|javascript:|\]\(#i', $markup)) $problems[] = 'has a link or a tag';
+    $lines = preg_split('/\R/u', $markup);
+    $title = 0;
+    $blocks = 0;
+    $notes = [];
+    $marks = [];
+    for ($i = 0, $n = count($lines); $i < $n; $i++) {
+        $line = rtrim($lines[$i]);
+        if (trim($line) === '') continue;
+        if (str_starts_with($line, '@title ')) {
+            $title++;
+            if (trim(substr($line, 7)) === '') $problems[] = 'title is empty';
+            continue;
+        }
+        if (str_starts_with($line, '@subtitle ')) continue;
+        if (str_starts_with($line, '## ')) {
+            if (trim(substr($line, 3)) === '') $problems[] = 'has an empty heading';
+            $blocks++;
+            continue;
+        }
+        if (preg_match('/^::quran (\d{1,3}):(\d{1,3})$/D', $line, $m) || preg_match('/^::hadith [a-z]+:[0-9a-z]+ \| .+$/D', $line)) {
+            $next = $lines[$i + 1] ?? '';
+            $i++;
+            if (trim($next) === '') $problems[] = 'line ' . $i . ': a verse or hadith without its words';
+            if (isset($m[1]) && ((int) $m[1] < 1 || (int) $m[1] > 114 || (int) $m[2] < 1)) $problems[] = "line $i: no such verse";
+            $m = [];
+            $blocks++;
+            continue;
+        }
+        if (str_starts_with($line, '::') || str_starts_with($line, '@')) {
+            $problems[] = 'line ' . ($i + 1) . ': unknown directive';
+            continue;
+        }
+        if (preg_match('/^\[\^(\d{1,3})\]: \S/u', $line, $m)) {
+            if (isset($notes[$m[1]])) $problems[] = "note {$m[1]} appears twice";
+            $notes[$m[1]] = true;
+            continue;
+        }
+        preg_match_all('/\[\^(\d{1,3})\]/', $line, $found);
+        foreach ($found[1] as $number) $marks[$number] = true;
+        $blocks++;
+    }
+    if ($title !== 1) $problems[] = 'needs one @title line';
+    if ($blocks === 0) $problems[] = 'has no text';
+    foreach (array_keys($marks) as $number) if (!isset($notes[$number])) $problems[] = "marker $number has no note";
+    foreach (array_keys($notes) as $number) if (!isset($marks[$number])) $problems[] = "note $number is not used";
+    return array_values(array_unique($problems));
+}
+
+/**
+ * A lesson's words as plain reading text, for the catalog and for AI
+ * readers: directives and markers removed, verses and hadith kept with
+ * their references, notes listed at the end.
+ */
+function jrnLessonPlainText(string $markup): string
+{
+    $out = [];
+    $notes = [];
+    $lines = preg_split('/\R/u', $markup);
+    for ($i = 0, $n = count($lines); $i < $n; $i++) {
+        $line = trim($lines[$i]);
+        if ($line === '') continue;
+        if (str_starts_with($line, '@title ') || str_starts_with($line, '@subtitle ')) {
+            $out[] = trim(substr($line, strpos($line, ' ') + 1));
+        } elseif (str_starts_with($line, '## ')) {
+            $out[] = trim(substr($line, 3));
+        } elseif (preg_match('/^::quran (\d{1,3}:\d{1,3})$/D', $line, $m)) {
+            $out[] = '﴿' . trim($lines[++$i] ?? '') . '﴾ [' . $m[1] . ']';
+        } elseif (preg_match('/^::hadith ([a-z]+:[0-9a-z]+) \| (.+)$/D', $line, $m)) {
+            $out[] = '«' . trim($lines[++$i] ?? '') . '» (' . trim($m[2]) . ')';
+        } elseif (preg_match('/^\[\^(\d{1,3})\]: (.+)$/u', $line, $m)) {
+            $notes[] = $m[1] . '. ' . $m[2];
+        } else {
+            $out[] = str_replace('**', '', preg_replace('/\[\^(\d{1,3})\]/', '[$1]', $line));
+        }
+    }
+    return implode("\n\n", $out) . ($notes === [] ? '' : "\n\n" . implode("\n", $notes));
 }
 
 /**
