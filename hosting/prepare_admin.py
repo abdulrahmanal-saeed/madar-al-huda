@@ -47,6 +47,14 @@ def main() -> None:
         b"<?php\nreturn <<<'MADAR_MUSHAF_METADATA'\n"
         + metadata + b"\nMADAR_MUSHAF_METADATA;\n"
     )
+    # The reader's Tanzil Uthmani text, verbatim with its licence block, so MCP
+    # can return the exact verse text it already ships (catalog-text.php).
+    quran = (ROOT / "apps/mobile/assets/quran/uthmani.txt").read_bytes()
+    if b"MADAR_QURAN_TEXT" in quran:
+        raise ValueError("The Quran text must not contain the heredoc marker")
+    (args.destination / "quran-uthmani.php").write_bytes(
+        b"<?php\nreturn <<<'MADAR_QURAN_TEXT'\n" + quran.rstrip(b"\n") + b"\nMADAR_QURAN_TEXT;\n"
+    )
     if args.update:
         return
 

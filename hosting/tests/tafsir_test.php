@@ -213,6 +213,22 @@ try {
     tcheck(substr_count($gunzipped, "\x00") >= 0 && substr($gunzipped, 0, 16) === "SQLite format 3\0",
         'the artifact is a SQLite database');
 
+    // ------------------------------------------------------------- catalog text (MCP)
+    // catalog_get_item includeText reads the published tafsir through the same
+    // first-party read, with its version, source and licence.
+    require_once __DIR__ . '/../admin/catalog-text.php';
+    $previousRoot = getenv('MADAR_TAFSIR_ROOT');
+    putenv('MADAR_TAFSIR_ROOT=' . $root);
+    $catalogText = catalogItemText($db, ['contentType' => 'tafsir', 'originalId' => 'ar-tafsir-test-tafsir:2:255'], false);
+    $direct = tafsirRead($db, 'test-tafsir', '2:255', $root);
+    tcheck($direct !== null && $catalogText['text']['ar'] === $direct['text'], 'MCP returns the stored tafsir text');
+    $bookSource = $catalogText['textSource']['books'][0];
+    tcheck($bookSource['bookId'] === 'test-tafsir' && $bookSource['version'] === '1.0.0' && $bookSource['licence'] !== null,
+        'MCP tafsir text carries the book, version and licence');
+    tcheck(catalogItemText($db, ['contentType' => 'tafsir', 'originalId' => 'ar-tafsir-unknown-book:2:255'], false)['text'] === null,
+        'an unknown tafsir work returns no text, never a guess');
+    putenv($previousRoot === false ? 'MADAR_TAFSIR_ROOT' : 'MADAR_TAFSIR_ROOT=' . $previousRoot);
+
     $manifestPath = "$public/manifest.json";
     tcheck(is_file($manifestPath), 'the manifest is written');
     $manifest = json_decode((string) file_get_contents($manifestPath), true, 64, JSON_THROW_ON_ERROR);

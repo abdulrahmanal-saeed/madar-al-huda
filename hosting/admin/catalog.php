@@ -88,6 +88,7 @@ function catalogTypes(): array
         'tafsir_journey_unit' => $row('tafsir_journey', null, 'package', true, 'وحدة ختمة التفسير', 'Tafsir Journey unit'),
         'tafsir_media_episode' => $row('tafsir_journey', 'tafsir_journey_unit', 'package', true, 'حلقة تفسير صوتية/مرئية', 'Tafsir media episode'),
         'future_journey_session' => $row('journeys', null, 'package', true, 'جلسة رحلة مستقبلية', 'Future journey session'),
+        'journey_lesson' => $row('journeys', null, 'lesson-store', false, 'درس رحلة مكتمل', 'Composed journey lesson'),
     ];
     return $types;
 }
@@ -1107,6 +1108,12 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
             $records[] = $source + catalogApplyOverlay(catalogBlankRecord('ramadan_session', $sid), $overlay['ramadan_session'][$sid] ?? null);
         }
     }
+    // Composed lessons: only published versions are catalog records; drafts are read through the lesson tools.
+    if (($allowed === null || isset($allowed['journey_lesson']))
+        && $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lesson_versions'")->fetchColumn()) {
+        require_once __DIR__ . '/catalog-text.php';
+        foreach (catalogJourneyLessonRecords($db, $withText) as $record) $records[] = $record;
+    }
     // Types with no local store: the imported overlay is their whole catalog.
     $seen = array_fill_keys(array_map(static fn (array $r): string => $r['canonicalId'], $records), true);
     foreach ($overlay as $type => $entries) {
@@ -1383,6 +1390,15 @@ function catalogOverview(PDO $db): array
         $tracks = $db->query("SELECT COUNT(DISTINCT track) FROM academy_items WHERE track IS NOT NULL")->fetchColumn();
         if ((int) $levels > 0) $add('academy_level', (int) $levels, 0, 0, 0, 0, ['unknown' => (int) $levels]);
         if ((int) $tracks > 0) $add('academy_track', (int) $tracks, 0, 0, 0, 0, ['unknown' => (int) $tracks]);
+    }
+    if ($db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lesson_versions'")->fetchColumn()) {
+        require_once __DIR__ . '/lessons-model.php';
+        $lessons = (int) $db->query('SELECT COUNT(*) FROM lesson_items')->fetchColumn();
+        $live = 0;
+        foreach ($db->query('SELECT lesson_id FROM lesson_items')->fetchAll(PDO::FETCH_COLUMN) as $lessonId) {
+            if (lessonPublishedVersion($db, (string) $lessonId) !== null) $live++;
+        }
+        if ($lessons > 0) $add('journey_lesson', $lessons, $live, $lessons - $live, 0);
     }
     $add('quran_surah', 114, 114, 0, 114);
     foreach (catalogProphetSource($db) as $record) {
