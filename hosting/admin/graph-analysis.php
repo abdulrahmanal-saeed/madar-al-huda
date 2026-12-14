@@ -33,7 +33,7 @@ function graphIndex(PDO $db): array
             if (is_string($payload[$typeKey] ?? null) && is_string($payload[$idKey] ?? null)) $unresolved[$payload[$typeKey] . ':' . $payload[$idKey]] = true;
         }
     }
-    foreach (relationshipAll($db) as $row) {
+    foreach (relationshipAllCurrent($db) as $row) {
         $byContent[$row['sourceType'] . ':' . $row['sourceId']][] = $row;
         $byContent[$row['targetType'] . ':' . $row['targetId']][] = $row;
     }
@@ -160,7 +160,7 @@ function knowledgeGraphReviewStatus(PDO $db): array
         $status[$value] = ($status[$value] ?? 0) + 1;
     }
     ksort($status);
-    $relationships = relationshipAll($db);
+    $relationships = relationshipAllCurrent($db);
     $relStatus = [];
     foreach ($relationships as $row) $relStatus[$row['publicationStatus']] = ($relStatus[$row['publicationStatus']] ?? 0) + 1;
     ksort($relStatus);
@@ -187,7 +187,7 @@ function knowledgeGraphImportReadiness(PDO $db): array
         SUM(CASE WHEN publication_status = 'published' THEN 1 ELSE 0 END) AS published,
         SUM(CASE WHEN scientific_review_status = 'approved' THEN 1 ELSE 0 END) AS reviewed,
         SUM(CASE WHEN runtime_verification_status IN ('unresolved','unverified') THEN 1 ELSE 0 END) AS runtime_bad
-        FROM relationship_records")->fetch(PDO::FETCH_ASSOC);
+        FROM relationship_records WHERE " . RELATIONSHIP_CURRENT_SQL)->fetch(PDO::FETCH_ASSOC);
     $legacy = array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db));
     $relationshipTotal = (int) $totalRow['total'] + count($legacy);
     $relationshipPublished = (int) $totalRow['published'] + count(array_filter($legacy, static fn (array $r): bool => $r['publicationStatus'] === 'published'));
@@ -259,7 +259,7 @@ function knowledgeGraphRuntimeVerification(PDO $db, int $limit = 50, int $offset
 function knowledgeGraphOverview(PDO $db): array
 {
     $records = catalogRecords($db);
-    $relationships = relationshipAll($db);
+    $relationships = relationshipAllCurrent($db);
     $buckets = graphRecordBuckets($db, $records);
     $byOrigin = [];
     foreach ($relationships as $row) $byOrigin[$row['origin']] = ($byOrigin[$row['origin']] ?? 0) + 1;

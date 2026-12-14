@@ -156,6 +156,15 @@ function relationshipTables(PDO $db): void
         id INTEGER PRIMARY KEY AUTOINCREMENT, import_id TEXT NOT NULL, relationship_id TEXT,
         outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT \'\'
     )');
+    // Lineage of replaced, merged and retired relationships (relationship-remediation.php writes it).
+    $db->exec('CREATE TABLE IF NOT EXISTS relationship_supersessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, old_id TEXT NOT NULL, new_id TEXT, operation_id TEXT NOT NULL,
+        kind TEXT NOT NULL, reason TEXT NOT NULL, state TEXT NOT NULL,
+        previous_revision INTEGER NOT NULL, resulting_revision INTEGER NOT NULL,
+        replaced_by TEXT NOT NULL, replaced_at INTEGER NOT NULL
+    )');
+    $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS relationship_supersession_live ON relationship_supersessions(old_id) WHERE state IN (\'staged\', \'active\')');
+    $db->exec('CREATE INDEX IF NOT EXISTS relationship_supersession_new ON relationship_supersessions(new_id)');
     $done[$db] = true;
 }
 
@@ -382,6 +391,68 @@ function relationshipLegacyAcademy(PDO $db): array
     return $out;
 }
 
+/** SQL condition that leaves out records a completed remediation has superseded. */
+const RELATIONSHIP_CURRENT_SQL = "id NOT IN (SELECT old_id FROM relationship_supersessions WHERE state = 'active')";
+
+/** Replacement links by old and new id, read once for any number of rows. */
+function relationshipLineageLinks(PDO $db): array
+{
+    relationshipTables($db);
+    $old = [];
+    $new = [];
+    foreach ($db->query("SELECT old_id, new_id, operation_id, state FROM relationship_supersessions WHERE state IN ('staged', 'active') ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $link) {
+        $old[$link['old_id']] = $link;
+        if ($link['new_id'] !== null) $new[$link['new_id']][] = $link;
+    }
+    return [$old, $new];
+}
+
+/** Add lineage fields to a row that takes part in a replacement; other rows are returned unchanged. */
+function relationshipApplyLineage(array $row, array $links): array
+{
+    [$old, $new] = $links;
+    if (isset($old[$row['id']])) {
+        $link = $old[$row['id']];
+        $row['superseded'] = $link['state'] === 'active';
+        $row['supersededByRelationshipId'] = $link['new_id'];
+        $row['replacementState'] = $link['state'];
+        $row['replacementOperationId'] = $link['operation_id'];
+    }
+    if (isset($new[$row['id']])) {
+        $row['supersedesRelationshipId'] = array_column($new[$row['id']], 'old_id');
+        $row['replacementState'] ??= $new[$row['id']][0]['state'];
+        $row['replacementOperationId'] ??= $new[$row['id']][0]['operation_id'];
+    }
+    return $row;
+}
+
+function relationshipAnnotate(PDO $db, array $rows): array
+{
+    $links = relationshipLineageLinks($db);
+    return array_map(static fn (array $row): array => relationshipApplyLineage($row, $links), $rows);
+}
+
+/**
+ * Why ordinary write paths must leave this record to the remediation engine, or null.
+ * 'superseded': it has been replaced or retired. 'staged_replacement': publishing or
+ * archiving it on its own would show both versions or strand the staged one.
+ */
+function relationshipRemediationLock(PDO $db, string $id): ?string
+{
+    relationshipTables($db);
+    $query = $db->prepare("SELECT old_id, state FROM relationship_supersessions WHERE (old_id = ? AND state = 'active') OR (new_id = ? AND state = 'staged') LIMIT 1");
+    $query->execute([$id, $id]);
+    $link = $query->fetch(PDO::FETCH_ASSOC);
+    if ($link === false) return null;
+    return $link['old_id'] === $id && $link['state'] === 'active' ? 'superseded' : 'staged_replacement';
+}
+
+/** All relationships except superseded ones: what reports and coverage count. */
+function relationshipAllCurrent(PDO $db): array
+{
+    return array_values(array_filter(relationshipAll($db), static fn (array $row): bool => !($row['superseded'] ?? false)));
+}
+
 /** All relationships, universal and legacy. */
 function relationshipAll(PDO $db): array
 {
@@ -393,6 +464,7 @@ function relationshipAll(PDO $db): array
     foreach ($db->query('SELECT * FROM relationship_records ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) as $row) $out[] = relationshipFromRow($row);
     foreach (relationshipLegacyHadith($db) as $row) $out[] = $row;
     foreach (relationshipLegacyAcademy($db) as $row) $out[] = $row;
+    $out = relationshipAnnotate($db, $out);
     $cache[$db] = $out;
     return $out;
 }
@@ -483,7 +555,7 @@ function relationshipLegacyMatching(PDO $db, array $filters): array
  */
 function relationshipScan(PDO $db, array $filters, ?string $after = null): Generator
 {
-    relationshipTables($db);
+    $links = relationshipLineageLinks($db);
     $filters = relationshipFilters($filters);
     $legacy = relationshipLegacyMatching($db, $filters);
     if ($after !== null) $legacy = array_values(array_filter($legacy, static fn (array $row): bool => strcmp($row['id'], $after) > 0));
@@ -497,11 +569,11 @@ function relationshipScan(PDO $db, array $filters, ?string $after = null): Gener
         foreach ($rows as $raw) {
             $row = relationshipFromRow($raw);
             $last = $row['id'];
-            while ($next < count($legacy) && strcmp($legacy[$next]['id'], $row['id']) <= 0) yield $legacy[$next++];
-            if (!isset($filters['query']) || relationshipFilterRow($row, $filters)) yield $row;
+            while ($next < count($legacy) && strcmp($legacy[$next]['id'], $row['id']) <= 0) yield relationshipApplyLineage($legacy[$next++], $links);
+            if (!isset($filters['query']) || relationshipFilterRow($row, $filters)) yield relationshipApplyLineage($row, $links);
         }
     } while (count($rows) === RELATIONSHIP_SCAN_CHUNK);
-    while ($next < count($legacy)) yield $legacy[$next++];
+    while ($next < count($legacy)) yield relationshipApplyLineage($legacy[$next++], $links);
 }
 
 /** How many records of every store match. */
@@ -543,7 +615,7 @@ function relationshipList(PDO $db, array $filters, int $limit = 20, int $offset 
 function relationshipForContent(PDO $db, string $type, string $id, ?string $status = null): array
 {
     relationshipTables($db);
-    $sql = 'SELECT * FROM relationship_records WHERE ((source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?))';
+    $sql = 'SELECT * FROM relationship_records WHERE ((source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)) AND ' . RELATIONSHIP_CURRENT_SQL;
     $args = [$type, $id, $type, $id];
     if ($status !== null) { $sql .= ' AND publication_status = ?'; $args[] = $status; }
     $query = $db->prepare($sql . ' ORDER BY id');
@@ -567,8 +639,8 @@ function relationshipBetween(PDO $db, string $aType, string $aId, string $bType,
 {
     relationshipTables($db);
     $query = $db->prepare('SELECT * FROM relationship_records WHERE
-        (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)
-        OR (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)');
+        ((source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)
+        OR (source_type = ? AND source_id = ? AND target_type = ? AND target_id = ?)) AND ' . RELATIONSHIP_CURRENT_SQL);
     $query->execute([$aType, $aId, $bType, $bId, $bType, $bId, $aType, $aId]);
     $out = array_map('relationshipFromRow', $query->fetchAll(PDO::FETCH_ASSOC));
     foreach (array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)) as $row) {
@@ -584,7 +656,7 @@ function relationshipNeighbors(PDO $db, string $type, string $id, int $limit = 4
 {
     relationshipTables($db);
     $query = $db->prepare('SELECT * FROM relationship_records WHERE
-        (source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?) ORDER BY id LIMIT ?');
+        ((source_type = ? AND source_id = ?) OR (target_type = ? AND target_id = ?)) AND ' . RELATIONSHIP_CURRENT_SQL . ' ORDER BY id LIMIT ?');
     $query->execute([$type, $id, $type, $id, max(1, min(1000, $limit))]);
     $out = array_map('relationshipFromRow', $query->fetchAll(PDO::FETCH_ASSOC));
     foreach (array_merge(relationshipLegacyHadith($db), relationshipLegacyAcademy($db)) as $row) {
@@ -664,7 +736,7 @@ function relationshipFindPath(PDO $db, string $fromType, string $fromId, string 
 function relationshipDuplicates(PDO $db): array
 {
     $groups = [];
-    foreach (relationshipAll($db) as $row) {
+    foreach (relationshipAllCurrent($db) as $row) {
         $pair = [$row['sourceType'] . ':' . $row['sourceId'], $row['targetType'] . ':' . $row['targetId']];
         if ($row['direction'] === 'symmetric') sort($pair);
         $groups[implode('|', $pair)][] = $row;
@@ -685,7 +757,7 @@ function relationshipDuplicates(PDO $db): array
 function relationshipBroken(PDO $db): array
 {
     $out = [];
-    foreach (relationshipAll($db) as $row) {
+    foreach (relationshipAllCurrent($db) as $row) {
         $source = catalogResolveOne($db, $row['sourceId'], $row['sourceType']);
         $target = catalogResolveOne($db, $row['targetId'], $row['targetType']);
         $problems = [];
@@ -756,7 +828,7 @@ function relationshipStale(PDO $db): array
 function relationshipConflicts(PDO $db): array
 {
     $out = [];
-    foreach (relationshipAll($db) as $row) {
+    foreach (relationshipAllCurrent($db) as $row) {
         $definition = relationshipType($row['relationType']);
         $problems = [];
         if ($definition === null) $problems[] = 'unknown relation type';
@@ -889,6 +961,10 @@ function relationshipValidateBatch(PDO $db, array $payload, string $operation = 
                     $check['errors'][] = ['code' => 'DUPLICATE_LEGACY', 'message' => 'the same link already exists as ' . $existing['sourceStore'] . ' relationship ' . $existing['id']];
                     $outcome = 'duplicates';
                     $counts['duplicates']++;
+                } elseif (relationshipRemediationLock($db, (string) $id) === 'superseded') {
+                    $check['errors'][] = ['code' => 'SUPERSEDED', 'message' => 'this relationship was replaced or retired; see its lineage'];
+                    $outcome = 'conflicts';
+                    $counts['conflicts']++;
                 } elseif ($existing['publicationStatus'] === 'published') {
                     $check['errors'][] = ['code' => 'PUBLISHED_IMMUTABLE', 'message' => 'published relationships are not changed by MCP; a person creates a revision in the dashboard'];
                     $outcome = 'conflicts';
@@ -1071,6 +1147,7 @@ function relationshipReview(PDO $db, string $id, string $decision, string $note,
     if ($row === null) throw new InvalidArgumentException('relationship not found');
     if ($row['readOnly']) throw new InvalidArgumentException('legacy relationships are reviewed in their own section');
     if ($row['publicationStatus'] === 'published') throw new InvalidArgumentException('a published relationship needs the publication revision workflow');
+    if (relationshipRemediationLock($db, $id) === 'superseded') throw new InvalidArgumentException('SUPERSEDED: this relationship was replaced or retired');
     if ($row['revision'] !== $expectedRevision) throw new InvalidArgumentException('the relationship changed; refresh before reviewing');
     if ($decision === 'approved' && $row['blockers'] !== []) throw new InvalidArgumentException('cannot approve with publication blockers: ' . implode('; ', $row['blockers']));
     $db->exec('BEGIN IMMEDIATE');
@@ -1115,6 +1192,8 @@ function relationshipArchive(PDO $db, array $payload, string $operation, array $
         if ($current === null) { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'invalid', 'errors' => [['code' => 'NOT_FOUND', 'message' => 'relationship not found']]]; continue; }
         if ($current['readOnly']) { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => 'LEGACY_READ_ONLY', 'message' => 'legacy relationships are archived in their own store']]]; continue; }
         if ($current['publicationStatus'] === 'published') { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => 'PUBLISHED_IMMUTABLE', 'message' => 'withdrawing a published relationship is a human step']]]; continue; }
+        $lock = relationshipRemediationLock($db, (string) $id);
+        if ($lock !== null) { $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => strtoupper($lock), 'message' => 'this relationship belongs to a replacement; use the remediation preview or its rollback']]]; continue; }
         if (!is_int($item['expectedRevision'] ?? null) || (int) $item['expectedRevision'] !== $current['revision']) {
             $results[] = ['index' => $index, 'id' => $id, 'outcome' => 'conflicts', 'errors' => [['code' => 'REVISION_MISMATCH', 'message' => 'expectedRevision must match revision ' . $current['revision']]]]; continue;
         }
