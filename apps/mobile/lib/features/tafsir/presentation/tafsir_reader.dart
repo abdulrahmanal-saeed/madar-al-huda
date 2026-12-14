@@ -26,7 +26,11 @@ class TafsirReader extends ConsumerStatefulWidget {
     this.onAyahChanged,
     this.showManage = true,
     this.onEntryChanged,
+    this.initialBook,
   });
+
+  /// The book to open on, such as the one a link names.
+  final String? initialBook;
 
   final int surah;
   final int ayah;
@@ -45,7 +49,7 @@ class TafsirReader extends ConsumerStatefulWidget {
 
 class _TafsirReaderState extends ConsumerState<TafsirReader> {
   int? _ayah;
-  String? _book;
+  late String? _book = widget.initialBook;
   String? _compare;
 
   int get _current => _ayah ?? widget.ayah;

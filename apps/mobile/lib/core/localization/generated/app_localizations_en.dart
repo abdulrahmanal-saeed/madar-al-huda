@@ -3947,6 +3947,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tafsirTextLarger => 'Larger text';
 
   @override
+  String get relatedTypeSeerahSeason => 'Seerah season';
+
+  @override
   String get relatedTypeSurah => 'Surah';
 
   @override

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/audio/audio_full_player.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/audio/audio_progress.dart';
+import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/text/reading_markdown.dart';
@@ -14,6 +15,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/orbit_motif.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../related/data/related_refs.dart';
 import '../../related/presentation/related_content_section.dart';
 import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
@@ -128,6 +130,13 @@ class _EpisodeScreenState extends ConsumerState<EpisodeScreen> {
             ],
           ),
           actions: [
+            if (episodeRelatedKey(
+                  ref.watch(managedLibraryProvider).asData?.value,
+                  series.id,
+                  episode.number,
+                )
+                case final related?)
+              RelatedButton(type: related.type, id: related.id),
             IconButton(
               key: const Key('episode-share'),
               tooltip: arabic ? 'مشاركة' : 'Share',
@@ -623,12 +632,6 @@ class _ReadTab extends ConsumerWidget {
             ),
             _ => Text(failed, style: theme.textTheme.bodyLarge),
           },
-        ),
-        ResponsiveContent(
-          child: RelatedContentSection(
-            type: 'prophet_episode',
-            id: '${series.id}/${episode.number}',
-          ),
         ),
       ],
     );

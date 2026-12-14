@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/generated/app_localizations.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../journeys/application/journeys_catalog.dart';
 import '../data/related_content.dart';
 import 'open_related.dart';
 
@@ -23,14 +24,40 @@ String relatedTypeLabel(AppLocalizations l10n, String type) => switch (type) {
   'lesson' => l10n.hadithTargetLesson,
   'quiz' => l10n.hadithTargetQuiz,
   'prophet_story' || 'prophet_episode' => l10n.relatedTypeProphetStory,
-  'seerah_season' || 'seerah_episode' => l10n.hadithTargetSeerahEpisode,
+  'seerah_season' => l10n.relatedTypeSeerahSeason,
+  'seerah_episode' => l10n.hadithTargetSeerahEpisode,
   'companion_story' || 'companion_episode' => l10n.hadithTargetCompanionStory,
   'ramadan_session' => l10n.relatedTypeRamadan,
   _ when type.startsWith('academy_') => l10n.relatedTypeAcademy,
   _ => l10n.relatedTypeLibrary,
 };
 
-/// The published links of the content being read, or nothing at all.
+/// The items of one record the user can actually open here, without the ones
+/// the page already lists from its own relationship store.
+List<RelatedItem> _visible(
+  WidgetRef ref,
+  String type,
+  String id,
+  String? skipPrefix,
+) {
+  final items = ref.watch(relatedContentProvider((type: type, id: id))).value;
+  if (items == null) return const [];
+  return [
+    for (final item in items)
+      if (canOpenRelated(item) &&
+          // A journey out of its season has no sessions to open.
+          (item.type != 'ramadan_session' ||
+              ref
+                  .watch(journeyCatalogProvider)
+                  .any((entry) => entry.id == 'ramadan-v2')) &&
+          (skipPrefix == null ||
+              !item.relationshipIds.any((r) => r.startsWith(skipPrefix))))
+        item,
+  ];
+}
+
+/// The published links of one record, under the content of its page. Nothing
+/// is drawn until there is at least one.
 class RelatedContentSection extends ConsumerWidget {
   const RelatedContentSection({
     required this.type,
@@ -42,26 +69,20 @@ class RelatedContentSection extends ConsumerWidget {
   final String type;
   final String id;
 
-  /// Links the page already shows its own way, by the start of their id.
+  /// Relationship ids the page already lists from its own store.
   final String? skipPrefix;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final items = [
-      for (final item
-          in ref.watch(relatedContentProvider((type: type, id: id))).value ??
-              const <RelatedItem>[])
-        if (skipPrefix == null || !item.relationshipId.startsWith(skipPrefix!))
-          item,
-    ];
+    final items = _visible(ref, type, id, skipPrefix);
     if (items.isEmpty) return const SizedBox.shrink();
     final l10n = context.l10n;
+    final language = l10n.localeName;
     final theme = Theme.of(context);
-    final language = Localizations.localeOf(context).languageCode;
     return Padding(
-      key: const Key('related-content'),
       padding: const EdgeInsets.only(top: AppSpacing.lg),
       child: Column(
+        key: const Key('related-content'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
@@ -73,36 +94,75 @@ class RelatedContentSection extends ConsumerWidget {
           ),
           for (final item in items)
             ListTile(
+              key: ValueKey('related-${item.type}-${item.id}'),
               contentPadding: EdgeInsets.zero,
-              title: Text(item.title(language) ?? item.id),
+              title: Text(
+                item.title(language) ?? relatedFallbackTitle(context, item),
+              ),
               subtitle: Text(
                 [
                   relatedTypeLabel(l10n, item.type),
                   ?item.description(language),
-                ].join(' · '),
+                ].join('\n'),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
               ),
-              trailing: canOpenRelated(item.type, item.id)
-                  ? const Icon(Icons.chevron_right_rounded)
-                  : null,
-              onTap: canOpenRelated(item.type, item.id)
-                  ? () async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      final opened = await openRelated(
-                        context,
-                        ref,
-                        item.type,
-                        item.id,
-                      );
-                      if (!opened) {
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(l10n.relatedUnavailable)),
-                        );
-                      }
-                    }
-                  : null,
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                var opened = false;
+                try {
+                  opened = await openRelated(context, ref, item);
+                } on Object {
+                  opened = false;
+                }
+                if (!opened) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(l10n.relatedUnavailable)),
+                  );
+                }
+              },
             ),
         ],
       ),
     );
   }
 }
+
+/// For pages with no room for a list: a button that appears only when there
+/// is something to show, and opens the list in a sheet.
+class RelatedButton extends ConsumerWidget {
+  const RelatedButton({required this.type, required this.id, super.key});
+
+  final String type;
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (_visible(ref, type, id, null).isEmpty) return const SizedBox.shrink();
+    return IconButton(
+      key: ValueKey('related-button-$type-$id'),
+      tooltip: context.l10n.hadithRelatedContent,
+      icon: const Icon(Icons.hub_outlined),
+      onPressed: () => showRelatedSheet(context, [(type: type, id: id)]),
+    );
+  }
+}
+
+Future<void> showRelatedSheet(BuildContext context, List<RelatedKey> keys) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final key in keys)
+              RelatedContentSection(type: key.type, id: key.id),
+          ],
+        ),
+      ),
+    );

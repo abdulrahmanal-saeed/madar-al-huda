@@ -78,9 +78,11 @@ class FiqhCatalogScreen extends ConsumerStatefulWidget {
   const FiqhCatalogScreen({
     required this.catalog,
     required this.onRefresh,
+    this.initialCategory,
     super.key,
   });
 
+  final String? initialCategory;
   final FiqhCatalog catalog;
   final Future<void> Function() onRefresh;
 
@@ -90,7 +92,7 @@ class FiqhCatalogScreen extends ConsumerStatefulWidget {
 
 class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
   String _query = '';
-  String? _category;
+  late String? _category = widget.initialCategory;
   String _view = 'all';
 
   void _open(FiqhRecord row) {
@@ -234,6 +236,8 @@ class _FiqhCatalogScreenState extends ConsumerState<FiqhCatalogScreen> {
                       selected: category,
                       onSelected: (value) => setState(() => _category = value),
                     ),
+                  if (category != null)
+                    RelatedContentSection(type: 'fiqh_category', id: category),
                   if (_view == 'history' && reading.history.isNotEmpty)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,

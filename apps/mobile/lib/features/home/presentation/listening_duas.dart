@@ -6,6 +6,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../adhkar/data/adhkar_layout.dart';
 import '../../adhkar/presentation/adhkar_widgets.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/daily_duas.dart';
 
 class ListeningDuasScreen extends ConsumerWidget {
@@ -36,12 +37,17 @@ class ListeningDuasScreen extends ConsumerWidget {
             ),
           ),
           subtitle: Text(ar ? dua.sourceAr : '${dua.en}\n${dua.sourceEn}'),
-          trailing: recording == null
-              ? null
-              : DevotionalAudioButton(
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RelatedButton(type: 'dua', id: dua.id),
+              if (recording != null)
+                DevotionalAudioButton(
                   recording: recording,
                   title: ar ? dua.ar : dua.en,
                 ),
+            ],
+          ),
         ),
       );
     }

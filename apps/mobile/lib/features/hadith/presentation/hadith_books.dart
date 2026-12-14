@@ -10,6 +10,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../quran/data/mushaf_edition.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/hadith_app_data.dart';
 import '../data/hadith_entry_list.dart';
 import '../data/hadith_repository.dart';
@@ -511,6 +512,7 @@ class HadithBookScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(book.asData?.value?.title.pick(language) ?? ''),
         actions: [
+          RelatedButton(type: 'hadith_book', id: bookId),
           IconButton(
             tooltip: l10n.hadithSearchTitle,
             onPressed: () => openHadithSearch(context, bookId: bookId),
@@ -741,7 +743,10 @@ class _HadithChapterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(chapter.title.pick(_language(context)))),
+      appBar: AppBar(
+        title: Text(chapter.title.pick(_language(context))),
+        actions: [RelatedButton(type: 'hadith_chapter', id: chapter.id)],
+      ),
       body: CustomScrollView(
         key: const Key('hadith-entries-list'),
         slivers: [
@@ -759,6 +764,22 @@ class _HadithChapterScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens one chapter of an installed book. False when it is not on the device.
+Future<bool> openHadithChapter(
+  BuildContext context,
+  WidgetRef ref,
+  String bookId,
+  String chapterId,
+) async {
+  final chapters = await ref.read(hadithChaptersProvider(bookId).future);
+  final chapter = chapters.where((c) => c.id == chapterId).firstOrNull;
+  if (chapter == null || !context.mounted) return false;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(builder: (_) => _HadithChapterScreen(chapter: chapter)),
+  );
+  return true;
 }
 
 /// Loads only the entries near the viewport, in pages shared with the reader.

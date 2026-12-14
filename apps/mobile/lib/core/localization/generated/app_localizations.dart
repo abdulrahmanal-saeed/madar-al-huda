@@ -6812,6 +6812,12 @@ abstract class AppLocalizations {
   /// **'Larger text'**
   String get tafsirTextLarger;
 
+  /// Kind of a linked item: a whole season of the Prophet's biography.
+  ///
+  /// In en, this message translates to:
+  /// **'Seerah season'**
+  String get relatedTypeSeerahSeason;
+
   /// Related content section: Surah
   ///
   /// In en, this message translates to:

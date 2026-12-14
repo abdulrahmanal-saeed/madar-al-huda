@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/audio/audio_progress.dart';
 import '../../../core/content/collection_downloads.dart';
+import '../../../core/content/managed_library.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/platform/web_app.dart';
@@ -11,6 +12,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
+import '../../related/data/related_refs.dart';
+import '../../related/presentation/related_content_section.dart';
 import '../data/episode_texts.dart';
 import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
@@ -142,6 +145,12 @@ class _EpisodeSeriesScreenState extends ConsumerState<EpisodeSeriesScreen> {
       appBar: AppBar(
         title: Text(widget.title ?? current.title(language)),
         actions: [
+          if (seriesRelatedKey(
+                ref.watch(managedLibraryProvider).asData?.value,
+                current.id,
+              )
+              case final related?)
+            RelatedButton(type: related.type, id: related.id),
           if (downloadable)
             IconButton(
               key: const Key('season-download-all'),

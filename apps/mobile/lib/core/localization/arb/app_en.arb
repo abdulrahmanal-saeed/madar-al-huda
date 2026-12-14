@@ -2775,6 +2775,8 @@
   "tafsirTextLarger": "Larger text",
   "@tafsirTextSmaller": {"description":"Decrease the tafsir reading size."},
   "@tafsirTextLarger": {"description":"Increase the tafsir reading size."},
+  "relatedTypeSeerahSeason": "Seerah season",
+  "@relatedTypeSeerahSeason": {"description": "Kind of a linked item: a whole season of the Prophet's biography."},
   "relatedTypeSurah": "Surah",
   "@relatedTypeSurah": {"description": "Related content section: Surah"},
   "relatedTypeTafsirJourney": "Tafsir Journey",
