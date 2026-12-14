@@ -141,6 +141,42 @@ def load_package(path, published_resources=None):
     return {row["unit"]["id"]: project(row, published_resources) for row in rows}
 
 
+LESSON_ID = "lesson:quran-tafsir-journey:{}"
+LESSON_MAX = 200 * 1024
+
+
+def attach_lessons(units, folder):
+    """Add finished lessons from lesson-package folders to the private preview.
+
+    Each `folder/<QTJ-nnn>/lesson.json` that names a unit in `units` adds
+    `lessons.<lang>.lesson`, the lesson's `madar.lesson/1` markup, which the
+    app draws with the journey lesson reader. Only private drafts are taken;
+    nothing here can publish. Returns the unit ids that got a lesson.
+    """
+    attached = []
+    for path in sorted(Path(folder).glob("QTJ-*/lesson.json")):
+        unit_id = path.parent.name
+        if unit_id not in units:
+            continue
+        package = json.loads(path.read_bytes())
+        if (package.get("lessonId") != LESSON_ID.format(unit_id)
+                or package.get("status") not in ("draft", "in_review")
+                or package.get("visibility") != "private"):
+            raise ValueError(f"Only a private draft lesson can be previewed: {unit_id}")
+        material = json.loads(units[unit_id])
+        for lang in ("ar", "en"):
+            markup = ((package.get("content") or {}).get(lang) or {}).get("markup")
+            if markup is None:
+                continue
+            if (not isinstance(markup, str) or not markup.startswith("@title ")
+                    or len(markup.encode("utf-8")) > LESSON_MAX):
+                raise ValueError(f"Invalid lesson markup: {unit_id} ({lang})")
+            material["lessons"][lang]["lesson"] = markup
+        units[unit_id] = json.dumps(material, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        attached.append(unit_id)
+    return attached
+
+
 def handler_for(web_root, units):
     titles = {key: json.loads(unit)["title"] for key, unit in units.items()}
     title_payload = json.dumps({"version": 1, "titles": titles}, ensure_ascii=False,
@@ -207,6 +243,8 @@ def main():
     parser.add_argument("private_package", type=Path)
     parser.add_argument("web_root", type=Path)
     parser.add_argument("--port", type=int, default=8786)
+    parser.add_argument("--lessons", type=Path,
+                        help="Folder of private lesson packages (QTJ-nnn/lesson.json) to show as finished lessons")
     parser.add_argument("--fetch-related", action="store_true",
                         help="Resolve linked texts from the first-party published catalogs for loopback preview")
     args = parser.parse_args()
@@ -217,6 +255,8 @@ def main():
     if package == web_root or web_root in package.parents:
         parser.error("Keep the private package outside the web build directory")
     units = load_package(package, read_published_resources() if args.fetch_related else None)
+    if args.lessons:
+        print(f"Finished lessons: {', '.join(attach_lessons(units, args.lessons)) or 'none'}", flush=True)
     with ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(web_root, units)) as server:
         print(f"Private Journey: {len(units)} units on http://127.0.0.1:{server.server_port}/quran/tafsir-journey",
               flush=True)
