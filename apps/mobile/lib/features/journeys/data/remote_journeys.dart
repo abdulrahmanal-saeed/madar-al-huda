@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/content/hosted_feed.dart';
 import '../../tafsir_journey/domain/tafsir_journey_policy.dart';
 import '../domain/journey_definition.dart';
+import '../domain/lesson_markup.dart';
 
 /// Journeys the owner released from the dashboard. A standard journey (one
 /// that needs no screen of its own) reaches the app through this feed, so it
@@ -102,12 +103,17 @@ final remoteJourneysProvider = FutureProvider<List<RemoteJourney>>((ref) {
 });
 
 /// Document kinds a session can carry and the app shows as text.
+///
+/// `lesson` is one finished lesson in the `madar.lesson/1` markup (see
+/// [LessonDocument]). Apps from before it skip it, since they keep only
+/// the kinds they know, and go on showing the session's `overview`.
 const journeyDocumentKinds = {
   'overview',
   'detailed',
   'reflection',
   'note',
   'vocabulary',
+  'lesson',
 };
 
 /// The reviewed words of one session, as the owner released them.
@@ -134,6 +140,26 @@ class JourneySessionContent {
         .firstOrNull;
     return pick(language) ?? (language == 'ar' ? null : pick('ar'));
   }
+
+  /// The finished lesson in [language], or null when the session has none
+  /// or its markup does not parse. Arabic stands in for a missing English
+  /// lesson, as for the other documents; [lessonLanguage] says which one
+  /// was found, so it is drawn in its own direction.
+  LessonDocument? lesson(String language) {
+    final raw = text('lesson', language);
+    return raw == null ? null : LessonDocument.parse(raw);
+  }
+
+  /// The language of the lesson [lesson] returns for [language].
+  String lessonLanguage(String language) =>
+      documents.any(
+        (doc) =>
+            doc.kind == 'lesson' &&
+            doc.language == language &&
+            doc.text.trim().isNotEmpty,
+      )
+      ? language
+      : 'ar';
 
   /// A vocabulary document lists one `term: meaning` pair a line.
   List<({String term, String meaning})> vocabulary(String language) {

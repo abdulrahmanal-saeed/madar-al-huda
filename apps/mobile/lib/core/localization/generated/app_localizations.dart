@@ -6811,6 +6811,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Larger text'**
   String get tafsirTextLarger;
+
+  /// Estimated reading time under a finished lesson's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{About 1 min read} other{About {countText} min read}}'**
+  String lessonReadingTime(int count, String countText);
+
+  /// The journey name and session number shown under a lesson's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{journey} · Session {number}'**
+  String lessonSessionContext(String journey, String number);
+
+  /// Heading over a lesson's footnotes and sources.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes and sources'**
+  String get lessonNotesAndSources;
+
+  /// Button on a footnote that returns to where it is cited.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the text'**
+  String get lessonBackToText;
+
+  /// Screen-reader label of a footnote marker.
+  ///
+  /// In en, this message translates to:
+  /// **'Note {number}'**
+  String lessonNoteLabel(String number);
+
+  /// Shown in place of a surah name before it loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Qur\'an'**
+  String get lessonQuranFallback;
+
+  /// Heading over optional material shown after a lesson.
+  ///
+  /// In en, this message translates to:
+  /// **'Related material (optional, after the lesson)'**
+  String get lessonRelatedHeading;
 }
 
 class _AppLocalizationsDelegate

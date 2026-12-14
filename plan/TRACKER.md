@@ -24,6 +24,15 @@
 | SEO-02 | Bilingual public web, crawler policy and sitemap | DONE | [PR #162](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/162) merged after independent review and CI. Hostinger rollout pending. |
 | SEO-03 | Quran, adhkar and Names of Allah adapters | IN_PROGRESS | [Scope and publication evidence](../docs/seo-geo/CATALOG_ADAPTERS.md) |
 
+## المحتوى التعليمي الموحد (Unified Learning Content)
+
+| ID | المهمة | Status | Dependencies | Evidence / Issue |
+|---|---|---|---|---|
+| `ULC-01` | وثائق البنية الموحدة والمعايير (01–11) | `REVIEW` | — | [PR #311](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/311) مسودة (لا دمج). الرؤية العامة معتمدة D-22..D-27. |
+| `ULC-02` | تجربة الدروس الخمسة (09) | `REVIEW` | ULC-01 | نُفّذت 2026-12-14: الدروس الخمسة على Drive «07 - Pilot Experiment»، والتقرير في [PILOT-REPORT-2026-12-14](../docs/content-strategy/PILOT-REPORT-2026-12-14.md). تنتظر مراجعة المالك؛ المراجعة الشرعية البشرية لم تحدث (P00-08). |
+| `ULC-03` | كتلة/مستند `lesson` في المحرك والتطبيق (M1) | `IN_PROGRESS` | ULC-01 | نموذج يعمل في [PR #312](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/312) مسودة (لا دمج). ناقص: شاشة رحلة الختمة، سجل إصدارات الدرس. |
+| `ULC-04` | الإنتاج الجماعي (رمضان 97، الختمة 120) | `BLOCKED` | ULC-02, P00-08 | لا يبدأ قبل اعتماد نتائج التجربة وبرومبت الإنتاج النهائي. |
+
 ## Phase 00 — Foundation — التأسيس وتجهيز المنتج
 
 | ID | المهمة | Status | Dependencies | Evidence / Issue |
@@ -222,6 +231,17 @@
 | `P06-06` | اختبار وبناء iOS (لاحقًا) | `DEFERRED` | P06-05 | — |
 | `P06-07` | Roadmap التحسينات المستقبلية | `TODO` | P06-03,P06-04 | — |
 
+
+## تكامل المعرفة الموحدة (2026-12-14)
+
+| ID | المهمة | Status | Dependencies | Evidence / Issue |
+|---|---|---|---|---|
+| `UKI-01` | دمج محرك العلاقات مع الدروس الموحدة | `IN_REVIEW` | — | [PR #317](https://github.com/abdulrahmanal-saeed/madar-al-huda/pull/317) (Draft، لا يُدمج دون المالك) |
+| `UKI-02` | مطابقة أرقام أحاديث الدروس التجريبية | `DONE` | UKI-01 | [crosswalk](../docs/hadith/pilot-number-crosswalk.json)؛ أداة `hadith_resolve_number` |
+| `UKI-03` | حقوق التفاسير ومراجع الفقه | `BLOCKED` | — | [gap tracker](../docs/sources/gap-tracker.md) |
+| `UKI-04` | v3 للدروس الخمسة (مسودات خاصة) | `IN_REVIEW` | UKI-01 | خارج المستودع (v1 وv2 محفوظان)؛ لا معرّفات داخلية في النص المعروض؛ تنتظر مراجعة بشرية |
+| `UKI-06` | تجربة رحلة رمضان والختمة داخل التطبيق، وخطة الإصدار | `IN_REVIEW` | UKI-04 | مدخل تجربة محلي `lib/main_rehearsal.dart`؛ [خطة الإصدار](../docs/production-readiness/release-plan.md) |
+| `UKI-05` | تجربة القراءة على هاتف حقيقي | `IN_REVIEW` | UKI-04 | [قارئ التجربة](../docs/PILOT_READER.md)؛ نجح الفتح وحفظ الموضع على محاكي Android 36؛ ثم فُحص آليًا على هاتف SM-A155F (Android 16) يوم 2026-12-14، وتبقى مراجعة المالك |
 
 ## طريقة تحديث صف
 غير حالة مهمة في هذا الملف وأضف Issue/PR/commit في العمود الأخير. عند `BLOCKED` اربطه برقم Risk من [RISKS_AND_BLOCKERS.md](RISKS_AND_BLOCKERS.md). لا تنشئ ID جديدًا لو يوجد بالفعل ID لنفس العمل.

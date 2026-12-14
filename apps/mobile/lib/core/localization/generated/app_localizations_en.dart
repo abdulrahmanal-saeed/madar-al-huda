@@ -3945,4 +3945,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tafsirTextLarger => 'Larger text';
+
+  @override
+  String lessonReadingTime(int count, String countText) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'About $countText min read',
+      one: 'About 1 min read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String lessonSessionContext(String journey, String number) {
+    return '$journey · Session $number';
+  }
+
+  @override
+  String get lessonNotesAndSources => 'Notes and sources';
+
+  @override
+  String get lessonBackToText => 'Back to the text';
+
+  @override
+  String lessonNoteLabel(String number) {
+    return 'Note $number';
+  }
+
+  @override
+  String get lessonQuranFallback => 'Qur\'an';
+
+  @override
+  String get lessonRelatedHeading =>
+      'Related material (optional, after the lesson)';
 }

@@ -597,3 +597,45 @@ function hadithCoverage(PDO $db): array
 }
 
 require_once __DIR__ . '/hadith-review.php';
+
+/**
+ * The stable ids behind a printed book number, with what a reader needs to
+ * confirm the match. It reads the book entry index and never guesses: a
+ * lettered entry (2577a) or a combined one ("1991, 1992") counts for its
+ * number, and several candidates are all returned.
+ */
+function hadithResolveNumber(PDO $db, mixed $bookId, mixed $number, mixed $excerpt = null): array
+{
+    if (!is_string($bookId) || !hadithId($bookId)) throw new InvalidArgumentException('Invalid bookId');
+    if (!is_string($number) || preg_match('/^\d{1,6}[a-z]?$/D', $number) !== 1) throw new InvalidArgumentException('Invalid number');
+    if ($excerpt !== null && (!is_string($excerpt) || mb_strlen($excerpt) > 100)) throw new InvalidArgumentException('Invalid excerpt');
+    $rows = $db->prepare('SELECT edition, number, stable_id FROM hadith_entry_index WHERE book_id = ? AND number LIKE ? ORDER BY stable_id');
+    $rows->execute([$bookId, '%' . $number . '%']);
+    $wanted = '/^' . $number . (ctype_digit($number) ? '[a-z]?' : '') . '$/D';
+    $needle = $excerpt === null ? '' : hadithMatchFold($excerpt);
+    $candidates = [];
+    foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        if (preg_grep($wanted, array_map('trim', explode(',', (string) $row['number']))) === []) continue;
+        $id = (string) $row['stable_id'];
+        $item = hadithItem($db, 'hadith', $id);
+        if ($item === null) continue;
+        $body = hadithLatestBody($db, 'hadith', $id) ?? [];
+        $haystack = hadithMatchFold(($body['text']['ar'] ?? '') . ' ' . ($body['text']['en'] ?? ''));
+        $candidates[] = ['stableId' => $id, 'entryNumber' => (string) $row['number'], 'edition' => (string) $row['edition'],
+            'status' => $item['status'], 'revision' => (int) $item['revision'], 'narrator' => $body['narrator'] ?? null,
+            'gradings' => array_map(static fn (array $g): array => $g['grade'] ?? [], $body['gradings'] ?? []),
+            'textSource' => $body['sources']['text'] ?? null,
+            'excerptMatches' => $needle === '' ? null : str_contains($haystack, $needle)];
+        if (count($candidates) === 20) break;
+    }
+    return ['bookId' => $bookId, 'number' => $number, 'numbering' => 'book entry numbers', 'candidates' => $candidates];
+}
+
+/** Matching only: harakat, tatweel, alef forms, punctuation and case are ignored; stored text is never changed. */
+function hadithMatchFold(string $text): string
+{
+    $text = preg_replace('/[\x{0610}-\x{061A}\x{064B}-\x{065F}\x{0670}\x{0640}\x{200C}-\x{200F}]/u', '', $text) ?? $text;
+    $text = str_replace(['أ', 'إ', 'آ', 'ٱ'], 'ا', $text);
+    $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text) ?? $text;
+    return trim(mb_strtolower($text));
+}

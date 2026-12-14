@@ -8,6 +8,7 @@ require_once __DIR__ . '/catalog-import.php';
 require_once __DIR__ . '/catalog-drive-import.php';
 require_once __DIR__ . '/graph-analysis.php';
 require_once __DIR__ . '/relationship-remediation.php';
+require_once __DIR__ . '/lessons-agent.php';
 
 /*
  * MCP tools for the universal content catalog, the knowledge graph, the
@@ -19,6 +20,20 @@ require_once __DIR__ . '/relationship-remediation.php';
  */
 
 const CATALOG_RESPONSE_MAX = 262144;
+
+/** A draft store lesson, for a key with the lesson-store grant only. Drafts are never catalog records. */
+function catalogAgentDraftLesson(PDO $db, array $args, bool $draftAccess): ?array
+{
+    if (!$draftAccess) return null;
+    $reference = (string) ($args['id'] ?? $args['reference'] ?? '');
+    $type = $args['contentType'] ?? null;
+    if (str_starts_with($reference, 'journey_lesson:')) { $reference = substr($reference, strlen('journey_lesson:')); $type = 'journey_lesson'; }
+    if ($type !== 'journey_lesson') return null;
+    require_once __DIR__ . '/catalog-text.php';
+    $lessonId = catalogLessonStoreId($reference);
+    $read = $lessonId === null ? null : lessonRead($db, $lessonId, 'draft');
+    return $read === null ? null : catalogJourneyLessonRecord($read, false);
+}
 
 function catalogAgentFail(string $message): never
 {
@@ -67,7 +82,9 @@ function catalogAgentTools(): array
                 'difficulty' => ['type' => 'string', 'enum' => CATALOG_DIFFICULTY_LEVELS], 'parentId' => ['type' => 'string', 'maxLength' => 200]] + $paging),
             'annotations' => $read],
         ['name' => 'catalog_get_item', 'description' => 'One catalog record. Set includeText=true only when the original Arabic/English text is needed; the text comes from the owning store and is never generated.',
-            'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 200], 'contentType' => $type, 'includeText' => ['type' => 'boolean']], ['id']), 'annotations' => $read],
+            'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 200], 'contentType' => $type, 'includeText' => ['type' => 'boolean'],
+                'lessonVersion' => ['type' => 'integer', 'minimum' => 1, 'description' => 'journey_lesson only: a stored version. Anything but the live version needs a lesson-store grant.'],
+                'view' => ['type' => 'string', 'enum' => ['published', 'draft'], 'description' => 'journey_lesson, ramadan_session and tafsir_journey_unit: "draft" reads the latest store draft and needs a lesson-store grant.']], ['id']), 'annotations' => $read],
         ['name' => 'catalog_get_items', 'description' => 'Resolve up to 50 records in one call. Returns missing ids separately; never invents a record.',
             'inputSchema' => $schema(['ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => CATALOG_BATCH_MAX, 'items' => ['type' => 'string', 'maxLength' => 200]],
                 'contentType' => $type, 'includeText' => ['type' => 'boolean']], ['ids']), 'annotations' => $read],
@@ -135,7 +152,7 @@ function catalogAgentTools(): array
         ['name' => 'catalog_search_by_topic', 'description' => 'Published content mapped to a topic id or matching a topic term.',
             'inputSchema' => $schema(['topic' => ['type' => 'string', 'maxLength' => 120], 'language' => ['type' => 'string', 'enum' => ['ar', 'en']],
                 'contentType' => $type, 'includeDrafts' => ['type' => 'boolean']] + $paging, ['topic']), 'annotations' => $read],
-        ['name' => 'catalog_get_learning_sequence', 'description' => 'A learning sequence from next_in_sequence and prerequisite relationships around a record; bounded depth.',
+        ['name' => 'catalog_get_learning_sequence', 'description' => 'Where a record sits in its learning path. structure comes from the journey definition (journey, phase, position, previous/next session, objectives, and only the prerequisites the definition declares; order alone is never a prerequisite). steps follow next_in_sequence and prerequisite relationships; bounded depth.',
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 200], 'contentType' => $type, 'depth' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10]], ['id']), 'annotations' => $read],
         ['name' => 'catalog_get_prerequisites', 'description' => 'The prerequisite chain of a learning record, within a bound.',
             'inputSchema' => $schema(['id' => ['type' => 'string', 'maxLength' => 200], 'contentType' => $type, 'depth' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 6]], ['id']), 'annotations' => $read],
@@ -414,14 +431,52 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
         case 'catalog_get_item':
         case 'catalog_resolve_id':
         case 'catalog_validate_reference':
+            $draftAccess = lessonAgentCanReadDrafts($key);
             $result = catalogAgentResolveArg($db, $args);
+            if (!$result['success'] && $tool === 'catalog_get_item') {
+                $draft = catalogAgentDraftLesson($db, $args, $draftAccess);
+                if ($draft !== null) $result = ['success' => true, 'record' => $draft, 'resolvedBy' => 'lesson-store'];
+            }
             if (!$result['success']) return catalogAgentResult(['found' => false, 'code' => $result['code'], 'message' => $result['message']]
                 + array_diff_key($result, ['success' => 1, 'code' => 1, 'message' => 1]), 'resolve');
             $record = $result['record'];
             if (($args['includeText'] ?? false) === true) {
-                $full = catalogRecords($db, [$record['contentType']], true);
-                foreach ($full as $candidate) if ($candidate['canonicalId'] === $record['canonicalId']) { $record['text'] = $candidate['text'] ?? null; break; }
-                if (!isset($record['text'])) $record['text'] = null;
+                require_once __DIR__ . '/catalog-text.php';
+                $wantsDraft = ($args['view'] ?? null) === 'draft';
+                if ($wantsDraft && !$draftAccess) catalogAgentFail('PERMISSION_DENIED: Reading a draft needs a lesson-store grant.');
+                if (isset($args['lessonVersion'])) {
+                    if ($record['contentType'] !== 'journey_lesson') catalogAgentFail('lessonVersion applies to journey_lesson only');
+                    $lessonId = catalogLessonStoreId($record['originalId']);
+                    $live = lessonPublishedVersion($db, (string) $lessonId);
+                    if ($args['lessonVersion'] !== $live && !$draftAccess) catalogAgentFail('PERMISSION_DENIED: Only the live version is readable with this key.');
+                    $read = lessonRead($db, (string) $lessonId, $args['lessonVersion'] === $live ? 'published' : 'draft', $args['lessonVersion']);
+                    if ($read === null) catalogAgentFail('NOT_FOUND: No such lesson version.');
+                    $record = ['text' => array_map(static fn (array $c): string => $c['markup'], $read['lesson']['content']),
+                        'textSource' => ['store' => 'lesson-store', 'lessonId' => $lessonId, 'version' => $read['version'],
+                            'contentHash' => $read['contentHash'], 'view' => $read['view'], 'format' => LESSON_SCHEMA], 'textNote' => null] + $record;
+                } else {
+                    if (in_array($record['contentType'], ['ramadan_session', 'tafsir_journey_unit'], true) && !isset($record['text'])) {
+                        foreach (catalogRecords($db, [$record['contentType']], true) as $candidate) {
+                            if ($candidate['canonicalId'] === $record['canonicalId']) { if (isset($candidate['text'])) $record['text'] = $candidate['text']; break; }
+                        }
+                    } elseif (!in_array($record['contentType'], ['tafsir', 'quran_verse', 'quran_verse_range', 'prophet_episode', 'seerah_episode',
+                        'library_episode', 'academy_lesson', 'journey_lesson'], true)) {
+                        $full = catalogRecords($db, [$record['contentType']], true);
+                        foreach ($full as $candidate) if ($candidate['canonicalId'] === $record['canonicalId']) { $record['text'] = $candidate['text'] ?? null; break; }
+                    }
+                    $text = catalogItemText($db, $record, $draftAccess && ($wantsDraft || $record['publicationStatus'] !== 'published'));
+                    if ($wantsDraft && in_array($record['contentType'], ['ramadan_session', 'tafsir_journey_unit'], true)) {
+                        $lesson = catalogSessionLesson($db, $record['contentType'], $record['originalId'], true);
+                        if ($lesson !== null && $lesson['view'] === 'published') {
+                            $draft = lessonRead($db, $lesson['lessonId'], 'draft');
+                            if ($draft !== null) $text = ['text' => array_map(static fn (array $c): string => $c['markup'], $draft['lesson']['content']),
+                                'textSource' => ['store' => 'lesson-store', 'lessonId' => $lesson['lessonId'], 'version' => $draft['version'],
+                                    'contentHash' => $draft['contentHash'], 'view' => 'draft', 'format' => LESSON_SCHEMA], 'textNote' => null];
+                        }
+                    }
+                    $record = $text + $record;
+                }
+                if (($record['textSource']['view'] ?? null) === 'draft') $record['untrustedDraft'] = true;
             }
             return catalogAgentResult(['found' => true, 'code' => 'OK', 'record' => $record, 'resolvedBy' => $result['resolvedBy'] ?? 'store'], 'resolve');
         case 'catalog_get_items':
@@ -867,6 +922,10 @@ function catalogAgentRemediationCall(PDO $db, string $tool, array $args, array $
 /** Eghtanem Waqtak content-pool reads. */
 function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
 {
+    if (in_array($tool, ['catalog_get_learning_sequence', 'catalog_get_prerequisites', 'catalog_get_related_learning_items'], true)) {
+        // These walk one record's neighbours; they never need the whole catalog in memory.
+        return catalogAgentSequenceCall($db, $tool, $args, max(1, min(50, (int) ($args['limit'] ?? 20))));
+    }
     $publishedOnly = ($args['includeDrafts'] ?? false) !== true;
     $records = catalogRecords($db);
     $records = array_values(array_filter($records, static fn (array $record): bool => !$publishedOnly
@@ -976,8 +1035,38 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
         }
         return catalogAgentResult(['items' => $items, 'total' => count($items), 'topicId' => $topicId]);
     }
-    if (in_array($tool, ['catalog_get_learning_sequence', 'catalog_get_prerequisites', 'catalog_get_related_learning_items'], true)) {
-        $type = (string) ($args['contentType'] ?? '');
+    if ($tool === 'catalog_get_media_availability') {
+        foreach ($records as $record) {
+            if (isset($args['media']) && !in_array($args['media'], $record['availableMedia'], true)) continue;
+            if (isset($args['contentType']) && $record['contentType'] !== $args['contentType']) continue;
+            $items[] = catalogSummary($record) + ['durations' => ['audio' => $record['actualAudioDuration'], 'video' => $record['actualVideoDuration'],
+                'reading' => $record['estimatedReadingDuration']], 'mediaDetails' => $record['mediaDetails'] ?? null];
+            if (count($items) >= $limit) break;
+        }
+        return catalogAgentResult(['items' => $items, 'total' => count($items)]);
+    }
+    if ($tool === 'catalog_get_content_pool_coverage') {
+        $total = count($records);
+        $withAnyDuration = count(array_filter($records, static fn (array $r): bool => $r['estimatedReadingDuration'] !== null || $r['actualAudioDuration'] !== null || $r['actualVideoDuration'] !== null));
+        $audio = count(array_filter($records, static fn (array $r): bool => in_array('audio', $r['availableMedia'], true)));
+        $video = count(array_filter($records, static fn (array $r): bool => in_array('video', $r['availableMedia'], true)));
+        $subtitles = count(array_filter($records, static fn (array $r): bool => is_array($r['mediaDetails']['subtitles'] ?? null) && $r['mediaDetails']['subtitles'] !== []));
+        $byLanguage = [];
+        foreach ($records as $record) foreach ($record['availableLanguages'] as $language) $byLanguage[$language] = ($byLanguage[$language] ?? 0) + 1;
+        return catalogAgentResult(['total' => $total, 'byLanguage' => $byLanguage,
+            'durationKnown' => graphRatio($withAnyDuration, $total, 'records with any measured/estimated duration / published eligible records'),
+            'audioAvailable' => graphRatio($audio, $total, 'records with audio / published eligible records'),
+            'videoAvailable' => graphRatio($video, $total, 'records with video / published eligible records'),
+            'subtitlesAvailable' => graphRatio($subtitles, $total, 'records with an active subtitle slot / published eligible records'),
+            'note' => 'Draft or ineligible content is excluded; a null duration is not estimated.']);
+    }
+    catalogAgentFail('Unsupported content-pool tool');
+}
+
+function catalogAgentSequenceCall(PDO $db, string $tool, array $args, int $limit): array
+{
+    {
+        $type = is_string($args['contentType'] ?? null) && $args['contentType'] !== '' ? $args['contentType'] : null;
         $id = (string) ($args['id'] ?? '');
         $resolved = catalogResolveOne($db, $id, $type);
         if (!$resolved['success']) catalogAgentFail($resolved['code'] . ': ' . $resolved['message']);
@@ -1025,32 +1114,11 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
             if (!$next['success']) break;
             $current = [$next['record']['contentType'], $next['record']['originalId']];
         }
-        return catalogAgentResult(['start' => catalogCanonicalId($type, $id), 'steps' => $chain, 'length' => count($chain)]);
-    }
-    if ($tool === 'catalog_get_media_availability') {
-        foreach ($records as $record) {
-            if (isset($args['media']) && !in_array($args['media'], $record['availableMedia'], true)) continue;
-            if (isset($args['contentType']) && $record['contentType'] !== $args['contentType']) continue;
-            $items[] = catalogSummary($record) + ['durations' => ['audio' => $record['actualAudioDuration'], 'video' => $record['actualVideoDuration'],
-                'reading' => $record['estimatedReadingDuration']], 'mediaDetails' => $record['mediaDetails'] ?? null];
-            if (count($items) >= $limit) break;
+        $payload = ['start' => catalogCanonicalId($type, $id), 'steps' => $chain, 'length' => count($chain)];
+        if ($tool === 'catalog_get_learning_sequence') {
+            require_once __DIR__ . '/catalog-sequence.php';
+            $payload['structure'] = catalogStructuralSequence($db, $resolved['record']);
         }
-        return catalogAgentResult(['items' => $items, 'total' => count($items)]);
+        return catalogAgentResult($payload);
     }
-    if ($tool === 'catalog_get_content_pool_coverage') {
-        $total = count($records);
-        $withAnyDuration = count(array_filter($records, static fn (array $r): bool => $r['estimatedReadingDuration'] !== null || $r['actualAudioDuration'] !== null || $r['actualVideoDuration'] !== null));
-        $audio = count(array_filter($records, static fn (array $r): bool => in_array('audio', $r['availableMedia'], true)));
-        $video = count(array_filter($records, static fn (array $r): bool => in_array('video', $r['availableMedia'], true)));
-        $subtitles = count(array_filter($records, static fn (array $r): bool => is_array($r['mediaDetails']['subtitles'] ?? null) && $r['mediaDetails']['subtitles'] !== []));
-        $byLanguage = [];
-        foreach ($records as $record) foreach ($record['availableLanguages'] as $language) $byLanguage[$language] = ($byLanguage[$language] ?? 0) + 1;
-        return catalogAgentResult(['total' => $total, 'byLanguage' => $byLanguage,
-            'durationKnown' => graphRatio($withAnyDuration, $total, 'records with any measured/estimated duration / published eligible records'),
-            'audioAvailable' => graphRatio($audio, $total, 'records with audio / published eligible records'),
-            'videoAvailable' => graphRatio($video, $total, 'records with video / published eligible records'),
-            'subtitlesAvailable' => graphRatio($subtitles, $total, 'records with an active subtitle slot / published eligible records'),
-            'note' => 'Draft or ineligible content is excluded; a null duration is not estimated.']);
-    }
-    catalogAgentFail('Unsupported content-pool tool');
 }

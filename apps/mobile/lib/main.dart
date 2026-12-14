@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -51,7 +52,11 @@ import 'features/worship/application/worship_location.dart';
 import 'features/worship/data/daily_reading_plan.dart';
 import 'features/worship/data/khatma.dart';
 
-Future<void> main() async {
+Future<void> main() => runMadar();
+
+/// Starts the app. [overrides] is for the rehearsal entry point only
+/// (main_rehearsal.dart), which points the content feeds at this machine.
+Future<void> runMadar({List<Override> overrides = const []}) async {
   // The website uses clean addresses (/home, /quran …); no effect on phones.
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
@@ -113,6 +118,7 @@ Future<void> main() async {
           tafsirAutoDownloadProvider.overrideWithValue(true),
         if (!kIsWeb) libraryTextsSyncProvider.overrideWithValue(true),
         if (!kIsWeb) academyWarmUpProvider.overrideWithValue(true),
+        ...overrides,
       ],
       child: const MadarApp(),
     ),

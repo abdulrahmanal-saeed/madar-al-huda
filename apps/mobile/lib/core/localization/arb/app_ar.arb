@@ -1130,5 +1130,13 @@
   "tafsirContinue": "متابعة قراءة التفسير",
   "tafsirNoBooks": "لا يوجد تفسير منشور بعد.",
   "tafsirTextSmaller": "تصغير الخط",
-  "tafsirTextLarger": "تكبير الخط"
+  "tafsirTextLarger": "تكبير الخط",
+
+  "lessonReadingTime": "{count, plural, =1{نحو دقيقة قراءة} =2{نحو دقيقتين قراءة} few{نحو {countText} دقائق قراءة} other{نحو {countText} دقيقة قراءة}}",
+  "lessonSessionContext": "{journey}، الجلسة {number}",
+  "lessonNotesAndSources": "الهوامش والمصادر",
+  "lessonBackToText": "العودة إلى موضع الهامش",
+  "lessonNoteLabel": "الهامش {number}",
+  "lessonQuranFallback": "القرآن",
+  "lessonRelatedHeading": "مواد مرتبطة (اختيارية، بعد الدرس)"
 }

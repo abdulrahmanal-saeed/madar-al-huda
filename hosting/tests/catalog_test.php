@@ -180,6 +180,12 @@ ccheck(($preview['valid'] ?? false) === true && is_string($preview['confirmation
 $committed = $call('catalog_commit_metadata_updates', ['updates' => $updates, 'confirmation' => $preview['confirmation'], 'ownerConfirmed' => true]);
 ccheck(($committed['saved'] ?? false) === true, 'metadata commit saves');
 $after = $call('catalog_get_item', ['id' => 'article-1', 'contentType' => 'article', 'includeText' => true])['record'];
+// A canonical id alone is enough for the learning-path tools (no empty contentType error),
+// and they answer without loading the whole catalog.
+$sequence = $call('catalog_get_learning_sequence', ['id' => 'article:article-1']);
+ccheck($sequence['start'] === 'article:article-1' && $sequence['structure'] === null, 'learning sequence accepts a canonical id');
+ccheck($call('catalog_get_prerequisites', ['id' => 'article:article-1'])['length'] === 0, 'prerequisites accept a canonical id');
+ccheck(isset($call('catalog_get_related_learning_items', ['id' => 'article:article-1'])['items']), 'related items accept a canonical id');
 ccheck($after['topics'] === ['sabr'] && $after['estimatedReadingDuration'] === 5, 'metadata overlay is applied');
 ccheck(($after['text']['ar'] ?? '') === 'نص المقال', 'metadata update did not change the source text');
 $replay = $call('catalog_commit_metadata_updates', ['updates' => $updates, 'confirmation' => $preview['confirmation'], 'ownerConfirmed' => true]);

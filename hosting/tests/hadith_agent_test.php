@@ -13,7 +13,7 @@ $names = array_column(hadithAgentTools(), 'name');
 sort($names);
 hcheck($names === ['hadith_commit_import', 'hadith_commit_relationships', 'hadith_commit_reviews', 'hadith_export_drafts', 'hadith_find_hadiths', 'hadith_get_book', 'hadith_get_coverage', 'hadith_get_item', 'hadith_get_items',
     'hadith_get_review', 'hadith_import_contract', 'hadith_list_books', 'hadith_list_chapters', 'hadith_list_items', 'hadith_list_relationships', 'hadith_list_reviews', 'hadith_list_revisions', 'hadith_list_sources',
-    'hadith_preview_import', 'hadith_preview_relationships', 'hadith_preview_reviews', 'hadith_review_contract', 'hadith_review_coverage', 'hadith_validate_relationships'], 'the tool set');
+    'hadith_preview_import', 'hadith_preview_relationships', 'hadith_preview_reviews', 'hadith_resolve_number', 'hadith_review_contract', 'hadith_review_coverage', 'hadith_validate_relationships'], 'the tool set');
 // The editorial review tools read or save DRAFT reviews; the word "review" in them names the subject, not an action. Nothing else may carry it.
 $reviewTools = ['hadith_commit_reviews', 'hadith_get_review', 'hadith_list_reviews', 'hadith_preview_reviews', 'hadith_review_contract', 'hadith_review_coverage'];
 foreach ($names as $name) {
@@ -22,10 +22,10 @@ foreach ($names as $name) {
     hcheck(!preg_match($pattern, $name), $name . ' must not review or publish');
 }
 hcheck(in_array('hadith_get_coverage', array_column(agentTools('chat'), 'name'), true), 'registered with the connector');
-// The connector's own dispatcher (what tools/call reaches) routes all 24 tools to the hadith module and nothing else can reach it.
+// The connector's own dispatcher (what tools/call reaches) routes all 25 tools to the hadith module and nothing else can reach it.
 $connector = array_values(array_filter(array_column(agentTools('chat'), 'name'), fn (string $n): bool => str_starts_with($n, 'hadith_')));
 sort($connector);
-hcheck($connector === $names, 'the connector lists exactly the 24 hadith tools: ' . count($connector));
+hcheck($connector === $names, 'the connector lists exactly the 25 hadith tools: ' . count($connector));
 hcheck(isset(agentCall($db, $key, 'hadith_get_coverage', [])['hadiths']), 'agentCall reaches the hadith module');
 hcheck(isset(agentCall($db, $key, 'hadith_import_contract', [])['schemaVersion']), 'and the contract');
 hcheck(in_array('hadith_preview_import', array_column(agentTools('dashboard'), 'name'), true), 'registered in dashboard mode too');
@@ -73,6 +73,16 @@ hcheck($get['revision'] === 1 && $get['status'] === 'draft' && $get['record']['s
 hcheck($get['publishBlockers'] !== [], 'blockers are listed (the book is not published yet)');
 hcheck($get['history'][0]['actor'] === 'mcp-key:7', 'history');
 hcheck($call('hadith_get_book', ['id' => 'test-book'])['entries'] === 1, 'book entries');
+
+// The number crosswalk reads the book entry index and verifies wording; it never guesses.
+$number = (string) hadithLatestBody($db, 'hadith', 'mh:test-1')['entries'][0]['number'];
+$word = mb_substr((string) hadithLatestBody($db, 'hadith', 'mh:test-1')['text']['en'], 0, 12);
+$hit = $call('hadith_resolve_number', ['bookId' => 'test-book', 'number' => $number, 'excerpt' => $word]);
+hcheck($hit['candidates'][0]['stableId'] === 'mh:test-1' && $hit['candidates'][0]['excerptMatches'] === true, 'printed number resolves to the stable id');
+$wrong = $call('hadith_resolve_number', ['bookId' => 'test-book', 'number' => $number, 'excerpt' => 'words that are not there']);
+hcheck($wrong['candidates'][0]['excerptMatches'] === false, 'a number alone is not a match');
+hcheck($call('hadith_resolve_number', ['bookId' => 'test-book', 'number' => '999999'])['candidates'] === [], 'an unknown number gives nothing');
+hreject(fn () => $call('hadith_resolve_number', ['bookId' => 'test-book', 'number' => '1%']), 'Invalid number');
 hcheck($call('hadith_list_items', ['kind' => 'hadith', 'status' => 'draft'])['total'] === 1, 'list by status');
 hcheck($call('hadith_list_items', ['kind' => 'hadith', 'bookId' => 'test-book'])['total'] === 1, 'list by book');
 hreject(fn () => $call('hadith_get_item', ['kind' => 'hadith', 'id' => 'mh:none']), 'not found');

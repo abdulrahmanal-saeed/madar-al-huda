@@ -2,7 +2,7 @@
     "schemaVersion": 2,
     "generatedBy": "hosting/tools/mcp-v2-manifest.php",
     "server": "Madar Al-Huda MCP",
-    "toolCount": 215,
+    "toolCount": 216,
     "tools": [
         {
             "name": "list_library_sections",
@@ -1061,6 +1061,36 @@
                     }
                 },
                 "required": [],
+                "additionalProperties": false
+            },
+            "annotations": {
+                "readOnlyHint": true
+            },
+            "write": false
+        },
+        {
+            "name": "hadith_resolve_number",
+            "description": "Crosswalk a printed hadith number (the book entry number, e.g. the sunnah.com number) to stable ids. The number in a stable id such as mh:sahih-al-bukhari-2449 is the import source record number, not the printed number. Matches lettered (2577a) and combined (1991, 1992) numbers. A number alone is not proof: pass excerpt (a few words of the hadith) and use a candidate only when excerptMatches is true and the narrator agrees.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "bookId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                    },
+                    "number": {
+                        "type": "string",
+                        "pattern": "^[0-9]{1,6}[a-z]?$"
+                    },
+                    "excerpt": {
+                        "type": "string",
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "bookId",
+                    "number"
+                ],
                 "additionalProperties": false
             },
             "annotations": {
@@ -3909,7 +3939,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "sectionId": {
@@ -4041,7 +4072,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "sectionId": {
@@ -4174,11 +4206,25 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "includeText": {
                         "type": "boolean"
+                    },
+                    "lessonVersion": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "journey_lesson only: a stored version. Anything but the live version needs a lesson-store grant."
+                    },
+                    "view": {
+                        "type": "string",
+                        "enum": [
+                            "published",
+                            "draft"
+                        ],
+                        "description": "journey_lesson, ramadan_session and tafsir_journey_unit: \"draft\" reads the latest store draft and needs a lesson-store grant."
                     }
                 },
                 "required": [
@@ -4244,7 +4290,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "includeText": {
@@ -4309,7 +4356,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "limit": {
@@ -4384,7 +4432,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "revision": {
@@ -4458,7 +4507,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "requirePublished": {
@@ -4583,7 +4633,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "revision": {
@@ -4657,7 +4708,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "requirePublished": {
@@ -4861,7 +4913,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "sectionId": {
@@ -5087,7 +5140,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "originalId": {
@@ -5200,7 +5254,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "includeDrafts": {
@@ -5293,7 +5348,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "limit": {
@@ -5375,7 +5431,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "includeDrafts": {
@@ -5407,7 +5464,7 @@
         },
         {
             "name": "catalog_get_learning_sequence",
-            "description": "A learning sequence from next_in_sequence and prerequisite relationships around a record; bounded depth.",
+            "description": "Where a record sits in its learning path. structure comes from the journey definition (journey, phase, position, previous/next session, objectives, and only the prerequisites the definition declares; order alone is never a prerequisite). steps follow next_in_sequence and prerequisite relationships; bounded depth.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -5453,7 +5510,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "depth": {
@@ -5520,7 +5578,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "depth": {
@@ -5587,7 +5646,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "limit": {
@@ -5650,7 +5710,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "media": {
@@ -5769,7 +5830,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "sourceId": {
@@ -5814,7 +5876,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "targetId": {
@@ -5902,7 +5965,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "contentId": {
@@ -6039,7 +6103,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "contentId": {
@@ -6124,7 +6189,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "aId": {
@@ -6169,7 +6235,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "bId": {
@@ -6319,7 +6386,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "contentId": {
@@ -6395,7 +6463,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "contentId": {
@@ -6473,7 +6542,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "fromId": {
@@ -6518,7 +6588,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "toId": {
@@ -6831,7 +6902,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "limit": {
@@ -7346,7 +7418,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "sourceId": {
@@ -7391,7 +7464,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "targetId": {
@@ -7509,7 +7583,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "contentId": {
@@ -8233,7 +8308,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "limit": {
@@ -8364,7 +8440,8 @@
                             "ramadan_session",
                             "tafsir_journey_unit",
                             "tafsir_media_episode",
-                            "future_journey_session"
+                            "future_journey_session",
+                            "journey_lesson"
                         ]
                     },
                     "limit": {
