@@ -1,5 +1,14 @@
 # Plan Changelog
 
+## 2026-12-14 — Release: unified knowledge and lesson store (PR #317, D-28)
+- Merged as `bd7153f` and deployed: hosted admin, web app, development APK `0.1.0-dev.274` (versionCode 274). No Google Play release.
+- Before the merge: CI green on `f609554`; database and code backup taken and verified; upgrade rehearsed on a production copy.
+- After the deploy: `integrity_check` ok, no foreign-key violations; the same 117 tables with content, relationship and publication counts unchanged; public feeds byte-identical. Only usage and backup logs grew.
+- MCP: `hadith_resolve_number` added (215 → 216 tools, none removed). `lessons_*` tools are deployed but stay unregistered until a key is granted through `MADAR_LESSONS_DRAFT_KEY_IDS`.
+- Lesson tables are created on first use and do not exist in production yet; no lesson was imported or published.
+- PR #311 and #312 closed as merged; #313 closed as contained; #316 left open.
+- Seen on the web home page both before and after this release: one uncaught script error in the console. Not investigated.
+
 ## 2026-11-22 — P00-07 source evidence
 - Documented Tanzil official text v1.1 and verbatim-use, attribution and notice conditions. Exact chosen Quran dataset and hash, translation/tafsir/audio rights remain unverified, so P00-07 remains BLOCKED. Issue #26.
 
