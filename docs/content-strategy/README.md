@@ -13,7 +13,7 @@
 
 | # | الوثيقة | الملف | مجلد Drive |
 |---|---|---|---|
-| 00 | الفهرس الرئيسي وحالة المشروع | (Google Doc في جذر مجلد Drive) | الجذر |
+| 00 | الفهرس الرئيسي وحالة المشروع | [Google Doc](https://docs.google.com/document/d/1oPBt6TvFOFLH1T1Rc3JLOmo6LMS6QW8Siw6zqBzx_fE/edit) | الجذر |
 | — | آلية المزامنة بين GitHub وDrive | [SYNC.md](SYNC.md) | 01 - Architecture & Strategy |
 | 01 | Unified Content Architecture | [01-unified-content-architecture.md](01-unified-content-architecture.md) | 01 - Architecture & Strategy |
 | 02 | Knowledge Graph Usage Strategy | [02-knowledge-graph-usage-strategy.md](02-knowledge-graph-usage-strategy.md) | 01 - Architecture & Strategy |
