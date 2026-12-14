@@ -70,6 +70,9 @@ jobs:
           python3 -m unittest tool.tafsir.test_tafsir
           python3 -m unittest tool.tafsir_journey.test_extract tool.tafsir_journey.test_preview
 
+      - name: Lesson package checks (lesson_tool, invented lessons only)
+        run: python3 -m unittest -v tool.lesson_tool.test_lesson_tool
+
       - name: Verify RLS architecture blueprint (static contract only)
         run: python3 docs/architecture/check_schema_contract.py
 
