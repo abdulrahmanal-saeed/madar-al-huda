@@ -38,9 +38,15 @@ function make(PDO $db, array $extra = [], bool $publish = false): array
         'evidence' => [evidence()], 'references' => ['ref-1'], 'topics' => ['topic-1']], $extra);
     $context = ['actor' => 'seed', 'keyId' => 1, 'scope' => 'draft_write', 'ownerConfirmed' => true];
     $payload = ['schemaVersion' => 2, 'relationships' => [$record]];
-    $preview = relationshipRun($db, $payload, 'create', $context);
-    hcheck($preview['valid'], 'seed record is valid: ' . catalogJson($preview['results'][0]['errors']));
-    $saved = relationshipRun($db, $payload, 'create', $context, $preview['confirmation'])['relationships'][0];
+    $check = relationshipCheck($db, $record);
+    if (array_column($check['errors'], 'code') === ['INVALID_CANONICAL_TYPE']) {
+        // The write paths refuse this now; rows stored before that rule still exist and are what remediation repairs.
+        $saved = relationshipStore($db, ['id' => relationshipExpectedId($check['record'])] + $check['record'], 'seed', false);
+    } else {
+        $preview = relationshipRun($db, $payload, 'create', $context);
+        hcheck($preview['valid'], 'seed record is valid: ' . catalogJson($preview['results'][0]['errors']));
+        $saved = relationshipRun($db, $payload, 'create', $context, $preview['confirmation'])['relationships'][0];
+    }
     if ($publish) {
         reviewRelationshipSelection($db, [$saved['id'] . '|' . $saved['revision']], true, 'user:1', 'seed approval');
         $saved = row($db, $saved['id']);
@@ -209,7 +215,7 @@ hcheck(in_array('SELF_REPLACEMENT', codes($self), true), 'no self replacement');
 // The superseded record is closed to every ordinary write path.
 $check = relationshipValidateBatch($db, ['schemaVersion' => 2, 'relationships' => [array_intersect_key(row($db, $old['id']),
     array_flip(['sourceType', 'sourceId', 'targetType', 'targetId', 'relationType', 'direction', 'description', 'evidence']))]]);
-hcheck($check['results'][0]['errors'][0]['code'] === 'SUPERSEDED', 'the superseded link cannot be written again');
+hcheck($check['results'][0]['errors'][0]['code'] === 'INVALID_CANONICAL_TYPE', 'the mistyped superseded link cannot be written again');
 // 21 (staged chain): finalize is undone first, then the stage.
 rollback($db, $final['operationId']);
 hcheck(row($db, $old['id'])['publicationStatus'] === 'published' && row($db, $newId)['publicationStatus'] === 'draft', 'finalize undone, stage restored');
@@ -517,5 +523,77 @@ foreach (relationshipList($db, [], 50)['items'] as $item) {
     if ($item['id'] === $old['id']) hcheck($item['superseded'] === true, 'list is annotated');
 }
 hcheck(shown($db, 'hadith', 'hadeethenc:9001', 'published') === [$newId], 'only the replacement is current');
+
+$db = world();
+$gone = make($db);
+$done = commit($db, replacing($gone, ['targetId' => '2:256']));
+$gone = row($db, $gone['id']);
+$check = relationshipValidateBatch($db, ['schemaVersion' => 2, 'relationships' => [['expectedRevision' => $gone['revision']] + array_intersect_key($gone,
+    array_flip(['sourceType', 'sourceId', 'targetType', 'targetId', 'relationType', 'direction', 'description', 'evidence']))]], 'update');
+hcheck($check['results'][0]['errors'][0]['code'] === 'SUPERSEDED', 'a superseded link cannot be written again');
+
+// Counts reconcile across tools after a replacement: history = current + superseded.
+$db = world();
+$old = make($db, [], true);
+make($db, ['targetId' => '2:257']);
+commit($db, replacing($old, ['targetId' => '2:256'], ['publicationPlan' => 'switch', 'scientificApproval' => APPROVAL]));
+relationshipCacheClear($db);
+$counts = relationshipRecordCounts($db);
+hcheck($counts === ['totalRecords' => 3, 'currentRecords' => 2, 'supersededRecords' => 1, 'currentActive' => 2, 'currentArchived' => 0], 'counts: ' . catalogJson($counts));
+hcheck(count(relationshipAllCurrent($db)) === $counts['currentRecords'] && relationshipList($db, [], 50)['total'] === $counts['totalRecords'], 'overview and list reconcile');
+foreach (['current' => 2, 'superseded' => 1, 'all' => 3] as $state => $expected) {
+    hcheck(relationshipList($db, ['recordState' => $state], 50)['total'] === $expected, 'list by ' . $state);
+    hcheck(relationshipList($db, ['recordState' => $state, 'query' => 'rel2-'], 50)['total'] === $expected, 'searched list by ' . $state);
+    foreach ([false, true] as $snapshotMode) {
+        $export = relationshipExportPage($db, ['recordState' => $state, 'snapshot' => $snapshotMode]);
+        hcheck(count($export['items']) === $expected, 'export by ' . $state);
+        hcheck(((array) $export['meta']['recordCounts'])['totalRecords'] === 3, 'export states the historical total');
+    }
+}
+hreject(static fn () => relationshipList($db, ['recordState' => 'bogus']), 'INVALID_FILTER');
+$overview = knowledgeGraphOverview($db)['relationships'];
+hcheck($overview['total'] === 2 && $overview['recordCounts'] === $counts, 'the knowledge graph overview says which total it gives');
+
+// Owner batch from the dashboard: one manifest, one confirmation per chunk, decisions come from the owner and never from the file.
+$db = world();
+$rows = [make($db, ['targetType' => 'quran_verse', 'targetId' => '2:183-185'], true), make($db, ['targetType' => 'quran_verse', 'targetId' => '2:1-3'], true)];
+$manifest = ['operations' => array_map(static fn (array $old): array => replacing($old, ['targetType' => 'quran_verse_range'],
+    ['publicationPlan' => 'switch', 'scientificApproval' => APPROVAL]), $rows)];
+$asConnector = preview($db, ['atomicity' => 'batch'] + $manifest, CONNECTOR);
+hcheck(!$asConnector['committable'] && $asConnector['confirmation'] === null, 'a connector cannot run a published batch');
+$_SESSION = [];
+$run = static fn (string $action): string => catalogAdminChange($db, $admin, 'relationships', 'relationship_remediation_batch_' . $action);
+$_POST = ['manifest' => catalogJson($manifest)];
+hreject(static fn () => catalogAdminChange($db, ['id' => 2, 'role' => 'editor', 'username' => 'e'], 'relationships', 'relationship_remediation_batch_load'), 'Owner only');
+$run('load');
+hcheck(!isset($_SESSION['remediation_batch']['operations'][0]['scientificApproval']), 'an approval inside the file is dropped');
+$_POST = ['atomicity' => 'batch'];
+$run('preview');
+hcheck($_SESSION['remediation_batch']['preview']['confirmation'] === null, 'without the owner approval the chunk is blocked');
+$_POST = ['atomicity' => 'batch', 'approval_confirmed' => '1', 'approval_note' => 'reviewed the chunk'];
+$before = snapshot($db);
+$run('preview');
+hcheck(snapshot($db) === $before && $_SESSION['remediation_batch']['preview']['confirmation'] !== null, 'the chunk preview changes nothing');
+hcheck(str_contains($screen(), 'confirm_count'), 'the chunk table renders');
+$_POST = ['owner_confirm' => '1', 'confirm_count' => '1'];
+hreject(static fn () => $run('commit'), 'Type the number');
+$_POST = ['confirm_count' => '2'];
+hreject(static fn () => $run('commit'), 'OWNER_CONFIRMATION_REQUIRED');
+$_POST = ['owner_confirm' => '1', 'confirm_count' => '2'];
+$run('commit');
+hcheck($_SESSION['remediation_batch']['done'] === 2 && $_SESSION['remediation_batch']['offset'] === 2, 'both ran with one confirmation');
+relationshipCacheClear($db);
+hcheck(relationshipRecordCounts($db)['supersededRecords'] === 2 && count(shown($db, 'quran_verse_range', '2:183-185', 'published')) === 1, 'published records were replaced');
+hreject(static fn () => $run('commit'), 'No open batch');
+// A long manifest is taken 100 at a time.
+$_POST = ['manifest' => catalogJson(['operations' => array_fill(0, 250, ['type' => 'RETIRE_RELATIONSHIP', 'relationshipId' => 'rel2-none', 'expectedRevision' => 1, 'reason' => 'x'])])];
+$run('load');
+$_POST = [];
+$run('skip');
+hcheck($_SESSION['remediation_batch']['offset'] === 100 && count($_SESSION['remediation_batch']['operations']) === 250, 'chunked by the engine limit');
+$_POST = ['manifest' => '{"operations": []}'];
+hreject(static fn () => $run('load'), '1-2000');
+$_SESSION = [];
+$_POST = [];
 
 echo "Relationship remediation checks passed\n";

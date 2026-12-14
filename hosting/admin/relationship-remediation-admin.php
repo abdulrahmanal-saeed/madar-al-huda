@@ -5,9 +5,15 @@ require_once __DIR__ . '/relationship-remediation.php';
 /*
  * Owner screen for relationship remediation. It only collects input and shows
  * what the engine returns; every rule is enforced by relationship-remediation.php.
- * The dashboard has no scripts (CSP), so each step is a server-side form, and
- * there is deliberately no bulk button.
+ * The dashboard has no scripts (CSP), so each step is a server-side form.
+ * A batch is a prepared manifest run in chunks: each chunk is previewed and
+ * confirmed by the owner. No button selects or repairs records by itself.
  */
+
+const REMEDIATION_MANIFEST_MAX = 2000;
+const REMEDIATION_MANIFEST_BYTES = 4_000_000;
+/** Human decisions: a manifest cannot carry them, the owner states them on the screen. */
+const REMEDIATION_OWNER_DECISIONS = ['scientificApproval', 'evidenceVerification', 'mergeApproved', 'acknowledgeContentRemoval', 'allowArchived'];
 
 function remediationLang(): string
 {
@@ -126,6 +132,7 @@ function relationshipRemediationAdminAction(PDO $db, array $user, string $action
     remediationTables($db);
     $context = remediationAdminContext($user);
     $state = is_array($_SESSION['remediation'] ?? null) ? $_SESSION['remediation'] : [];
+    if (str_starts_with($action, 'relationship_remediation_batch_')) return remediationBatchAction($db, $context, $action);
     switch ($action) {
         case 'relationship_remediation_close':
             unset($_SESSION['remediation']);
@@ -152,6 +159,157 @@ function relationshipRemediationAdminAction(PDO $db, array $user, string $action
             return remediationText('تم التراجع عن العملية ', 'Rolled back: ') . $done['operationId'] . '.';
     }
     throw new InvalidArgumentException('إجراء غير معروف. / Unknown action.');
+}
+
+/** The operations of a prepared manifest, with every owner decision removed. */
+function remediationManifest(string $json): array
+{
+    if (strlen($json) > REMEDIATION_MANIFEST_BYTES) throw new InvalidArgumentException('الملف كبير جدًا. / The manifest is too large.');
+    $data = json_decode($json, true, 32);
+    $operations = is_array($data) && array_key_exists('operations', $data) ? $data['operations'] : $data;
+    if (!is_array($operations) || !array_is_list($operations) || $operations === [] || count($operations) > REMEDIATION_MANIFEST_MAX
+        || array_filter($operations, static fn (mixed $o): bool => !is_array($o)) !== []) {
+        throw new InvalidArgumentException('JSON: {"operations": [...]} — 1-' . REMEDIATION_MANIFEST_MAX . ' عملية / operations.');
+    }
+    return array_map(static fn (array $o): array => array_diff_key($o, array_flip(REMEDIATION_OWNER_DECISIONS)), $operations);
+}
+
+/** The next chunk as an engine request, with the decisions the owner ticked applying to all of it. */
+function remediationBatchRequest(array $batch): array
+{
+    $decisions = [];
+    foreach (['approval' => 'scientificApproval', 'verification' => 'evidenceVerification'] as $name => $key) {
+        if (field($name . '_confirmed') === '1') $decisions[$key] = ['confirmed' => true, 'note' => field($name . '_note')];
+    }
+    if (field('merge_approved') === '1') $decisions['mergeApproved'] = true;
+    if (field('acknowledge_removal') === '1') $decisions['acknowledgeContentRemoval'] = true;
+    if (field('allow_archived') === '1') $decisions['allowArchived'] = true;
+    $chunk = array_slice($batch['operations'], $batch['offset'], REMEDIATION_MAX_BATCH);
+    return ['operations' => array_map(static fn (array $o): array => $o + $decisions, $chunk),
+        'atomicity' => field('atomicity') === 'per_operation' ? 'per_operation' : 'batch'];
+}
+
+function remediationBatchAction(PDO $db, array $context, string $action): string
+{
+    $batch = is_array($_SESSION['remediation_batch'] ?? null) ? $_SESSION['remediation_batch'] : null;
+    if ($action === 'relationship_remediation_batch_load') {
+        $upload = $_FILES['manifest_file']['tmp_name'] ?? '';
+        $json = is_string($upload) && $upload !== '' && is_uploaded_file($upload)
+            ? (string) file_get_contents($upload, false, null, 0, REMEDIATION_MANIFEST_BYTES + 1) : field('manifest');
+        $_SESSION['remediation_batch'] = ['operations' => remediationManifest($json), 'offset' => 0, 'done' => 0, 'failed' => []];
+        return remediationText('حُمّلت الدفعة؛ لم يتغير شيء.', 'Manifest loaded; nothing changed.');
+    }
+    if ($action === 'relationship_remediation_batch_close') {
+        unset($_SESSION['remediation_batch']);
+        return remediationText('أُغلقت الدفعة.', 'Batch closed.');
+    }
+    if ($batch === null || $batch['offset'] >= count($batch['operations'])) throw new InvalidArgumentException('لا توجد دفعة مفتوحة. / No open batch.');
+    switch ($action) {
+        case 'relationship_remediation_batch_preview':
+            $request = remediationBatchRequest($batch);
+            $_SESSION['remediation_batch']['request'] = $request;
+            $_SESSION['remediation_batch']['preview'] = relationshipRemediationPreview($db, $request, $context);
+            $_SESSION['remediation_batch']['key'] = 'ui-' . bin2hex(random_bytes(12));
+            return remediationText('هذه معاينة فقط؛ لم يتغير شيء.', 'Preview only; nothing changed.');
+        case 'relationship_remediation_batch_commit':
+            if (!isset($batch['preview']['confirmation'])) throw new InvalidArgumentException('عاين الدفعة أولًا. / Preview first.');
+            $ready = count(array_filter($batch['preview']['operations'], static fn (array $o): bool => $o['committable']));
+            if (field('confirm_count') !== (string) $ready) {
+                throw new InvalidArgumentException('اكتب عدد العمليات التي ستنفذ كما يظهر: ' . $ready . ' / Type the number of operations to run.');
+            }
+            $done = relationshipRemediationCommit($db, $batch['request'], $batch['preview']['confirmation'], $batch['key'], $context);
+            $failed = [];
+            foreach ($done['results'] as $index => $result) {
+                if (($result['status'] ?? '') === 'failed') {
+                    $failed[] = ['relationshipId' => (string) ($batch['request']['operations'][$index]['relationshipId'] ?? ''), 'code' => (string) ($result['code'] ?? '')];
+                }
+            }
+            $ran = count($done['results']) - count($failed);
+            $_SESSION['remediation_batch'] = ['operations' => $batch['operations'], 'offset' => $batch['offset'] + count($batch['request']['operations']),
+                'done' => $batch['done'] + $ran, 'failed' => array_merge($batch['failed'], $failed)];
+            return remediationText('نُفذت ' . $ran . ' عملية ولم تنفذ ' . count($failed) . '.', 'Executed ' . $ran . ', not executed ' . count($failed) . '.');
+        case 'relationship_remediation_batch_skip':
+            $skipped = array_slice($batch['operations'], $batch['offset'], REMEDIATION_MAX_BATCH);
+            $_SESSION['remediation_batch'] = ['operations' => $batch['operations'], 'offset' => $batch['offset'] + count($skipped), 'done' => $batch['done'],
+                'failed' => array_merge($batch['failed'], array_map(static fn (array $o): array => ['relationshipId' => (string) ($o['relationshipId'] ?? ''), 'code' => 'SKIPPED'], $skipped))];
+            return remediationText('تُركت المجموعة دون تنفيذ.', 'Chunk skipped; nothing ran.');
+    }
+    throw new InvalidArgumentException('إجراء غير معروف. / Unknown action.');
+}
+
+function remediationBatchPanel(): void
+{
+    $batch = is_array($_SESSION['remediation_batch'] ?? null) ? $_SESSION['remediation_batch'] : null;
+    ?>
+    <section class="panel">
+      <h2><?= e(remediationText('دفعة إصلاحات', 'Repair batch')) ?></h2>
+      <?php if ($batch === null): ?>
+        <p><?= e(remediationText('الصق ملف العمليات الجاهز. كل 100 عملية تُعاين وتُؤكد مرة واحدة، والقرارات العلمية تحددها أنت هنا لا الملف.',
+            'Paste a prepared manifest. Each 100 operations are previewed and confirmed once; scientific decisions are yours here, not the file\'s.')) ?></p>
+        <form method="post" enctype="multipart/form-data">
+          <?php controls('relationship_remediation_batch_load'); ?>
+          <textarea name="manifest" rows="6" dir="ltr" placeholder='{"operations": [...]}'></textarea>
+          <input type="file" name="manifest_file" accept=".json,application/json">
+          <button class="primary"><?= e(remediationText('تحميل', 'Load')) ?></button>
+        </form>
+      <?php else: $total = count($batch['operations']); ?>
+        <p><?= e(remediationText('الإجمالي', 'Total')) ?> <?= e((string) $total) ?> · <?= e(remediationText('نُفذ', 'executed')) ?> <?= e((string) $batch['done']) ?>
+          · <?= e(remediationText('لم يُنفذ', 'not executed')) ?> <?= e((string) count($batch['failed'])) ?> · <?= e(remediationText('المتبقي', 'remaining')) ?> <?= e((string) max(0, $total - $batch['offset'])) ?></p>
+        <?php foreach (array_slice($batch['failed'], -100) as $failure): ?><p><small><bdi><?= e($failure['relationshipId'] . ' — ' . $failure['code']) ?></bdi></small></p><?php endforeach; ?>
+        <?php if ($batch['offset'] < $total): ?>
+          <form method="post">
+            <?php controls('relationship_remediation_batch_preview'); ?>
+            <label><input type="checkbox" name="approval_confirmed" value="1"> <?= e(remediationText('راجعت كل النسخ الجديدة في هذه المجموعة وأعتمدها علميًا', 'I reviewed every new version in this chunk and scientifically approve them')) ?></label>
+            <input name="approval_note" dir="auto" placeholder="<?= e(remediationText('ملاحظة الاعتماد', 'Approval note')) ?>">
+            <label><input type="checkbox" name="verification_confirmed" value="1"> <?= e(remediationText('تحققت من الأدلة بعد تغير المحتوى', 'I verified the evidence after the content change')) ?></label>
+            <input name="verification_note" dir="auto" placeholder="<?= e(remediationText('ملاحظة التحقق', 'Verification note')) ?>">
+            <label><input type="checkbox" name="merge_approved" value="1"> <?= e(remediationText('أوافق على عمليات الدمج', 'I approve the merges')) ?></label>
+            <label><input type="checkbox" name="acknowledge_removal" value="1"> <?= e(remediationText('أقر أن السحب يزيل علاقات عن المستخدمين', 'I acknowledge retiring removes links for users')) ?></label>
+            <label><input type="checkbox" name="allow_archived" value="1"> <?= e(remediationText('السماح بتعديل المؤرشف', 'Allow changing archived records')) ?></label>
+            <label><?= e(remediationText('طريقة التنفيذ', 'Execution')) ?> <select name="atomicity">
+              <option value="batch"><?= e(remediationText('الكل أو لا شيء (لكل مجموعة)', 'All or nothing (per chunk)')) ?></option>
+              <option value="per_operation"><?= e(remediationText('كل عملية وحدها، وتخطي الممنوع', 'Each on its own, skipping blocked')) ?></option></select></label>
+            <button class="primary"><?= e(remediationText('معاينة المجموعة التالية', 'Preview next chunk')) ?></button>
+          </form>
+          <form method="post"><?php controls('relationship_remediation_batch_skip'); ?><button class="quiet"><?= e(remediationText('تخطي هذه المجموعة', 'Skip this chunk')) ?></button></form>
+        <?php endif; ?>
+        <?php if (isset($batch['preview'])): remediationBatchPreviewPanel($batch['preview']); endif; ?>
+        <form method="post"><?php controls('relationship_remediation_batch_close'); ?><button class="quiet"><?= e(remediationText('إغلاق الدفعة', 'Close batch')) ?></button></form>
+      <?php endif; ?>
+    </section>
+    <?php
+}
+
+function remediationBatchPreviewPanel(array $preview): void
+{
+    $operations = $preview['operations'];
+    $ready = count(array_filter($operations, static fn (array $o): bool => $o['committable']));
+    $published = count(array_filter($operations, static fn (array $o): bool => $o['committable'] && ($o['oldPublicationStatus'] ?? '') === 'published'));
+    $classes = array_count_values(array_column($operations, 'classification'));
+    ?>
+    <h3><?= e(remediationText('المعاينة', 'Preview')) ?>: <?= e((string) $ready) ?> / <?= e((string) count($operations)) ?> <?= e(remediationText('جاهزة', 'ready')) ?></h3>
+    <p><?php foreach ($classes as $class => $count): ?><span class="badge"><?= e($class . ' ' . $count) ?></span> <?php endforeach; ?></p>
+    <?php if ($published > 0): ?><p><span class="badge warn"><?= e(remediationText('تحذير: ' . $published . ' علاقة منشورة ستتأثر.', 'Warning: ' . $published . ' published relationships are affected.')) ?></span></p><?php endif; ?>
+    <table>
+      <tr><th>id</th><th><?= e(remediationText('الحالي', 'Current')) ?></th><th><?= e(remediationText('المقترح', 'Proposed')) ?></th><th><?= e(remediationText('النتيجة', 'Result')) ?></th></tr>
+      <?php foreach ($operations as $operation): $old = $operation['oldRecord']; ?>
+        <tr><td><bdi><?= e((string) ($operation['oldRelationshipId'] ?? '—')) ?></bdi><br><small><?= e((string) ($operation['oldPublicationStatus'] ?? '')) ?></small></td>
+          <td dir="ltr"><?= $old === null ? '—' : e($old['sourceType'] . ':' . $old['sourceId'] . ' → ' . $old['targetType'] . ':' . $old['targetId'] . ' (' . $old['relationType'] . ')') ?></td>
+          <td dir="ltr"><?= $operation['proposedSource'] === null ? '—' : e($operation['proposedSource']['type'] . ':' . $operation['proposedSource']['id'] . ' → ' . $operation['proposedTarget']['type'] . ':' . $operation['proposedTarget']['id'] . ' (' . $operation['proposedRelationType'] . ')') ?></td>
+          <td><?= e($operation['classification']) ?><?php if ($operation['blockers'] !== []): ?><br><small dir="ltr"><?= e($operation['blockers'][0]['code'] . ': ' . $operation['blockers'][0]['message']) ?></small><?php endif; ?></td></tr>
+      <?php endforeach; ?>
+    </table>
+    <?php if ($preview['confirmation'] !== null): ?>
+      <form method="post">
+        <?php controls('relationship_remediation_batch_commit'); ?>
+        <label><input type="checkbox" name="owner_confirm" value="1" required> <?= e(remediationText('راجعت الجدول وأؤكد التنفيذ', 'I reviewed the table and confirm')) ?></label>
+        <label><?= e(remediationText('اكتب عدد العمليات التي ستنفذ', 'Type the number of operations to run')) ?> (<?= e((string) $ready) ?>) <input name="confirm_count" inputmode="numeric" required></label>
+        <button class="primary danger"><?= e(remediationText('تنفيذ المجموعة', 'Execute chunk')) ?></button>
+      </form>
+    <?php else: ?>
+      <p><?= e(remediationText('لا يمكن التنفيذ: عالج الموانع أو اختر تنفيذ كل عملية وحدها.', 'Cannot execute: resolve the blockers or choose per-operation execution.')) ?></p>
+    <?php endif; ?>
+    <?php
 }
 
 /** One record as label => value, for the side-by-side comparison. */
@@ -365,6 +523,7 @@ function relationshipRemediationAdminView(PDO $db, array $user): void
       <?php if (isset($state['preview'])) remediationPreviewPanel($db, $state); ?>
       <section class="panel"><h2><?= e(remediationText('عملية جديدة', 'New operation')) ?></h2><?php remediationForm($db, $record); ?></section>
     <?php endif; ?>
+    <?php remediationBatchPanel(); ?>
     <?php remediationOperations($db, null); ?>
     </div>
     <?php

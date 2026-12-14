@@ -255,11 +255,11 @@ function catalogAdminView(PDO $db, array $user, string $section, ?array $package
             if (is_string($_GET[$param] ?? null) && $_GET[$param] !== '') $filters[$key] = $_GET[$param];
         }
         $page = relationshipList($db, $filters, 50, 0);
-        $overview = ['total' => count(relationshipAll($db)), 'types' => relationshipTypes()];
+        $overview = ['counts' => relationshipRecordCounts($db), 'types' => relationshipTypes()];
         ?>
         <section class="panel">
           <h2>مدير العلاقات</h2>
-          <p>الإجمالي: <?= e(arabicDigits((string) $overview['total'])) ?>. العلاقات من مخزن الحديث والأكاديمية تظهر للقراءة فقط بمعرّفاتها الأصلية.</p>
+          <p>العلاقات الحالية: <?= e(arabicDigits((string) $overview['counts']['currentRecords'])) ?> (منها مؤرشفة <?= e(arabicDigits((string) $overview['counts']['currentArchived'])) ?>) · مستبدَلة محفوظة في السجل: <?= e(arabicDigits((string) $overview['counts']['supersededRecords'])) ?> · إجمالي السجلات: <?= e(arabicDigits((string) $overview['counts']['totalRecords'])) ?>. العلاقات من مخزن الحديث والأكاديمية تظهر للقراءة فقط بمعرّفاتها الأصلية.</p>
           <form method="get" action="<?= e($base . 'relationships') ?>" class="inline">
             <input type="hidden" name="section" value="relationships">
             <input name="q" value="<?= e((string) ($_GET['q'] ?? '')) ?>" placeholder="بحث في الوصف والمعرّفات" aria-label="بحث">

@@ -87,9 +87,20 @@ A `read_only` key can read and preview but cannot commit. Reviewer and editor ac
 | `relationships_get`, `relationships_list`/`search`, `relationships_export`, `relationships_get_lineage` | included, annotated |
 | for content, between, neighbors, graph, path, duplicates, broken, stale, conflicts, coverage, overview, knowledge graph reports | left out |
 
+### Reconciling totals
+
+`totalRecords = currentRecords + supersededRecords`, and `currentRecords = currentActive + currentArchived`.
+
+| Number | Where |
+|---|---|
+| `total` of `relationships_overview`, `relationships_get_coverage`, knowledge graph overview | current records only (`totalScope: "current"`) |
+| `total` of `relationships_list`/`search` and `totalMatchingRecords` of export | every historical record, unless `recordState` is given |
+
+All of them carry `recordCounts`. `recordState: "current" | "superseded" | "all"` filters list, search and export. A retired record has no replacement: it counts as current and archived. A staged record stays current until it is finalized.
+
 An import rollback keeps any record that takes part in a replacement. A superseded link cannot be created or updated again (`SUPERSEDED`).
 
-The public website and the app do not read `relationship_records` today, so no change to either was needed.
+No user-facing path reads `relationship_records` today: not the public website, the app or any feed (`relationshipPublic()` has no caller outside tests). Users see only the legacy hadith links (app hadith reader) and resolved academy references (academy lesson screen). Delivering universal relationships is separate work.
 
 ## 8. Legacy records
 
@@ -187,7 +198,16 @@ Nothing below has been run. Each needs its own approval, a fresh export of curre
 - **KG-003 (wrong Quran type)** — `REPLACE_RELATIONSHIP` per record; `DUPLICATE_DETECTED` means `LINK_EXISTING_REPLACEMENT`. Legacy records stay blocked: record proposals only.
 - **KG-005 (semantic duplicates)** — a person decides each group; `MERGE_RELATIONSHIPS` with `mergeApproved`, or `RETIRE_RELATIONSHIP`. Nothing merges automatically.
 
-The dashboard screen handles one record at a time on purpose. There is no unrestricted bulk button, and batches go through MCP or a reviewed script.
+### Running a published batch
+
+Connector keys cannot alter published records, so the owner runs those in the dashboard:
+
+1. Prepare `{"operations": [...]}` with current revisions (an assistant can build it from the export; a connector preview shows the blockers without changing anything).
+2. In the relationships section, paste or upload it under **Repair batch** (up to 2000 operations).
+3. Each 100 are previewed as one table. The owner ticks the decisions (approval, evidence check, merge, retirement), then confirms once by typing the number that will run.
+4. Choose all-or-nothing per chunk, or each operation on its own, which skips blocked ones and lists them.
+
+`scientificApproval`, `evidenceVerification`, `mergeApproved`, `acknowledgeContentRemoval` and `allowArchived` found in the file are discarded; they come only from the owner's ticks. One tick covers the whole chunk, so prepare chunks that can be reviewed together. Rollback is still one operation at a time, newest first. There is no button that selects records by itself.
 
 ## 13. Feature registration
 
@@ -195,7 +215,8 @@ Restricted owner feature; no public page, feed, sitemap entry or SEO/GEO surface
 
 ## 14. Known limits
 
-- The ordinary create path still accepts a range id typed as `quran_verse`; remediation refuses it, but creation does not yet.
+- Universal create, update, batch, import and the dashboard form refuse a non-canonical Quran type (`INVALID_CANONICAL_TYPE`). Rows stored earlier are not changed.
+- The legacy hadith relationship store has no range type: there `quran_verse` carries `surah:from-to` by contract, the app opens it, and adding a type would break installed versions. It is unchanged. The academy store accepts single verses only.
 - No migration for legacy records (section 8).
 - Schema changes are additive (`relationship_supersessions`, `relationship_operations`, `relationship_operation_events`), created on first use. Back up `library.sqlite3` before the first remediation.
 - After any remediation has run, reverting the code would make superseded records appear in reads again; roll operations back first.
