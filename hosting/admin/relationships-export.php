@@ -24,7 +24,8 @@ const RELATIONSHIP_EXPORT_MAX_PAGE = 2000;
 const RELATIONSHIP_EXPORT_SORT = 'id ASC (binary; id is unique)';
 const RELATIONSHIP_EXPORT_COMPACT = ['id', 'sourceType', 'sourceId', 'targetType', 'targetId', 'relationType', 'direction',
     'origin', 'editorialStatus', 'scientificReviewStatus', 'publicationStatus', 'runtimeVerificationStatus', 'revision',
-    'readOnly', 'sourceStore'];
+    'readOnly', 'sourceStore',
+    'superseded', 'supersededByRelationshipId', 'replacementState'];
 
 function relationshipExportTables(PDO $db): void
 {

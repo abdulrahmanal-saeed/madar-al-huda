@@ -7,6 +7,7 @@ require_once __DIR__ . '/topics.php';
 require_once __DIR__ . '/catalog-import.php';
 require_once __DIR__ . '/catalog-drive-import.php';
 require_once __DIR__ . '/graph-analysis.php';
+require_once __DIR__ . '/relationship-remediation.php';
 
 /*
  * MCP tools for the universal content catalog, the knowledge graph, the
@@ -36,6 +37,8 @@ function catalogAgentTools(): array
     $paging = ['limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => CATALOG_LIST_MAX],
         'offset' => ['type' => 'integer', 'minimum' => 0], 'cursor' => ['type' => 'string', 'maxLength' => 32]];
     $confirmation = ['type' => 'string', 'pattern' => '^rt2\\.[0-9]{9,12}\\.[a-f0-9]{32}$'];
+    $remediationToken = ['type' => 'string', 'pattern' => '^rm1\\.[0-9]{9,12}\\.[a-f0-9]{32}$'];
+    $idempotency = ['type' => 'string', 'minLength' => 8, 'maxLength' => 100, 'pattern' => '^[A-Za-z0-9][A-Za-z0-9_.:-]{7,99}$'];
     $relRecord = ['type' => 'object', 'description' => 'sourceType, sourceId, targetType, targetId, relationType, direction, description{ar,en}, evidence[{sourceId,reference,note{ar,en}}], references, topics. id is derived. No publication fields.'];
     $relPayload = ['type' => 'object', 'required' => ['schemaVersion', 'relationships'], 'additionalProperties' => false, 'properties' => [
         'schemaVersion' => ['type' => 'integer', 'enum' => [RELATIONSHIP_SCHEMA_VERSION]],
@@ -238,6 +241,26 @@ function catalogAgentTools(): array
         ['name' => 'relationships_commit_rollback', 'description' => 'Roll back an import with ownerConfirmed=true; published relationships are left untouched.',
             'inputSchema' => $schema(['importId' => ['type' => 'string', 'maxLength' => 60], 'confirmation' => $confirmation,
                 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['importId', 'confirmation', 'ownerConfirmed']), 'annotations' => $write],
+
+        // Remediation of existing relationships: preview, confirmed commit, lineage and rollback.
+        ['name' => 'relationships_preview_remediation', 'description' => 'Preview refreshing, correcting, replacing, merging or retiring existing universal relationships. Nothing is changed. request is one operation {type: ' . implode('|', REMEDIATION_TYPES) . ', relationshipId, expectedRevision, reason, ...} or a batch {operations:[...], atomicity: batch|per_operation, sha256?}. This connector can change drafts, stage a draft replacement of a published record and record legacy proposals; anything that alters published or archived records needs the owner in the dashboard. Returns classification, blockers and, when committable, a confirmation token.',
+            'inputSchema' => $schema(['request' => ['type' => 'object']], ['request']), 'annotations' => $read],
+        ['name' => 'relationships_commit_remediation', 'description' => 'Execute exactly the previewed remediation request with its token, a new idempotencyKey and ownerConfirmed=true. Repeating the same call with the same idempotencyKey returns the stored result.',
+            'inputSchema' => $schema(['request' => ['type' => 'object'], 'confirmation' => $remediationToken, 'idempotencyKey' => $idempotency,
+                'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]], ['request', 'confirmation', 'idempotencyKey', 'ownerConfirmed']), 'annotations' => $write],
+        ['name' => 'relationships_get_remediation_operation', 'description' => 'One remediation operation with its request, result and before/after events.',
+            'inputSchema' => $schema(['operationId' => ['type' => 'string', 'maxLength' => 80]], ['operationId']), 'annotations' => $read],
+        ['name' => 'relationships_list_remediation_operations', 'description' => 'Executed remediation operations, newest first.',
+            'inputSchema' => $schema(['relationshipId' => ['type' => 'string', 'maxLength' => 80], 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'offset' => ['type' => 'integer', 'minimum' => 0]]), 'annotations' => $read],
+        ['name' => 'relationships_preview_remediation_rollback', 'description' => 'Preview undoing one committed remediation operation (not an import: see relationships_preview_rollback). Refused when the records changed afterwards.',
+            'inputSchema' => $schema(['operationId' => ['type' => 'string', 'maxLength' => 80]], ['operationId']), 'annotations' => $read],
+        ['name' => 'relationships_commit_remediation_rollback', 'description' => 'Undo exactly the previewed remediation operation with a reason, the token, a new idempotencyKey and ownerConfirmed=true. History is kept.',
+            'inputSchema' => $schema(['operationId' => ['type' => 'string', 'maxLength' => 80], 'reason' => ['type' => 'string', 'maxLength' => 1000],
+                'confirmation' => $remediationToken, 'idempotencyKey' => $idempotency, 'ownerConfirmed' => ['type' => 'boolean', 'enum' => [true]]],
+                ['operationId', 'reason', 'confirmation', 'idempotencyKey', 'ownerConfirmed']), 'annotations' => $write],
+        ['name' => 'relationships_get_lineage', 'description' => 'What one relationship superseded or was superseded by, with the reviews of its predecessors marked as not applying to the current version.',
+            'inputSchema' => $schema(['relationshipId' => ['type' => 'string', 'maxLength' => 80]], ['relationshipId']), 'annotations' => $read],
 
         // Topics.
         ['name' => 'topics_overview', 'description' => 'Topic count, mapped content and review status distribution.', 'inputSchema' => $schema([]), 'annotations' => $read],
@@ -470,7 +493,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
             return catalogAgentPoolCall($db, $tool, $args);
 
         case 'relationships_overview':
-            $rows = relationshipAll($db);
+            $rows = relationshipAllCurrent($db);
             $byType = [];
             $byOrigin = [];
             $byStatus = [];
@@ -496,7 +519,15 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
                 foreach (relationshipAll($db) as $legacy) if ($legacy['id'] === ($args['id'] ?? '')) $row = $legacy;
             }
             if ($row === null) catalogAgentFail('NOT_FOUND: Relationship not found');
-            return catalogAgentResult(['relationship' => $row]);
+            return catalogAgentResult(['relationship' => relationshipAnnotate($db, [$row])[0]]);
+        case 'relationships_preview_remediation':
+        case 'relationships_commit_remediation':
+        case 'relationships_get_remediation_operation':
+        case 'relationships_list_remediation_operations':
+        case 'relationships_preview_remediation_rollback':
+        case 'relationships_commit_remediation_rollback':
+        case 'relationships_get_lineage':
+            return catalogAgentRemediationCall($db, $tool, $args, $context);
         case 'relationships_get_for_content':
             $type = (string) ($args['contentType'] ?? '');
             if (catalogType($type) === null) catalogAgentFail('Unsupported contentType');
@@ -562,7 +593,7 @@ function catalogAgentCall(PDO $db, array $key, string $tool, array $args): array
         case 'relationships_find_conflicts':
             return catalogAgentSlice('conflicts', relationshipConflicts($db), $args);
         case 'relationships_get_coverage':
-            $rows = relationshipAll($db);
+            $rows = relationshipAllCurrent($db);
             $bySection = [];
             foreach ($rows as $row) {
                 $section = catalogType($row['sourceType'])['section'] ?? 'unknown';
@@ -804,6 +835,34 @@ function catalogAgentMetadataRun(PDO $db, array $context, string $tool, array $a
     return catalogAgentResult($out, 'commit');
 }
 
+/**
+ * A connector key only ever acts with draft authority, whatever the payload says.
+ *
+ * @param array{actor: string, keyId: int, ownerConfirmed: bool} $context
+ */
+function catalogAgentRemediationCall(PDO $db, string $tool, array $args, array $context): array
+{
+    $session = ['actor' => $context['actor'], 'principal' => 'mcp:' . $context['keyId'], 'authority' => 'draft', 'origin' => 'mcp',
+        'ownerConfirmed' => $context['ownerConfirmed']];
+    $request = is_array($args['request'] ?? null) ? $args['request'] : [];
+    $text = static fn (string $name): string => is_string($args[$name] ?? null) ? $args[$name] : '';
+    try {
+        return match ($tool) {
+            'relationships_preview_remediation' => catalogAgentResult(relationshipRemediationPreview($db, $request, $session), 'preview_remediation'),
+            'relationships_commit_remediation' => catalogAgentResult(relationshipRemediationCommit($db, $request, $text('confirmation'), $text('idempotencyKey'), $session), 'commit_remediation'),
+            'relationships_get_remediation_operation' => catalogAgentResult(relationshipRemediationGet($db, $text('operationId'))),
+            'relationships_list_remediation_operations' => catalogAgentResult(relationshipRemediationList($db,
+                (int) ($args['limit'] ?? 20), (int) ($args['offset'] ?? 0), $text('relationshipId') ?: null)),
+            'relationships_preview_remediation_rollback' => catalogAgentResult(relationshipRemediationRollbackPreview($db, $text('operationId'), $session), 'preview_remediation_rollback'),
+            'relationships_commit_remediation_rollback' => catalogAgentResult(relationshipRemediationRollback($db, $text('operationId'), $text('reason'),
+                $text('confirmation'), $text('idempotencyKey'), $session), 'commit_remediation_rollback'),
+            'relationships_get_lineage' => catalogAgentResult(relationshipLineage($db, $text('relationshipId'))),
+        };
+    } catch (RemediationError $error) {
+        catalogAgentFail($error->getMessage());
+    }
+}
+
 /** Eghtanem Waqtak content-pool reads. */
 function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
 {
@@ -944,7 +1003,7 @@ function catalogAgentPoolCall(PDO $db, string $tool, array $args): array
         $depth = max(1, min(10, (int) ($args['depth'] ?? 4)));
         for ($step = 0; $step < $depth; $step++) {
             $found = null;
-            foreach (relationshipAll($db) as $row) {
+            foreach (relationshipAllCurrent($db) as $row) {
                 if (!in_array($row['relationType'], $wanted, true)) continue;
                 if ($row['sourceType'] === $current[0] && $row['sourceId'] === $current[1] && ($tool !== 'catalog_get_prerequisites' || $row['relationType'] === 'prerequisite')) {
                     $found = [$row['targetType'], $row['targetId'], $row];
