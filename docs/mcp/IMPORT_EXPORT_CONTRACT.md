@@ -88,7 +88,7 @@ Catalog metadata rollback is not automatic; export the affected records before i
 
 ## 7. Export
 
-`catalog_export` returns `{schemaVersion, exportedAt, catalog, relationships, topics, mappings}`. `relationships_export` returns relationships only. Legacy rows are included with `readOnly: true` and their original ids, so a re-import recognises them as duplicates.
+`catalog_export` returns `{schemaVersion, exportedAt, catalog, relationships, topics, mappings}`. `relationships_export` returns relationships only, in pages that reach every record (cursor and 24-hour export sessions: `RELATIONSHIP_ENGINE.md` section 10). `catalog_export` stays bounded at 2000 relationships and says so with `relationshipsTotal` / `relationshipsTruncated`. Legacy rows are included with `readOnly: true` and their original ids, so a re-import recognises them as duplicates.
 
 ## 8. Drive / Google Docs
 
