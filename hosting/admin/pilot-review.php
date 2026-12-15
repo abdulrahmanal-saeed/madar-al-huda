@@ -54,7 +54,7 @@ function pilotMigrate(PDO $db): void
 
 final class PilotLocked extends RuntimeException {}
 
-const PILOT_ADD_MAX_LESSONS = 30;
+const PILOT_ADD_MAX_LESSONS = 100;
 const PILOT_ADD_MAX_BODY = 2097152;
 const PILOT_ADD_MAX_FAILS = 5;
 const PILOT_ADD_LOCK_SECONDS = 900;
