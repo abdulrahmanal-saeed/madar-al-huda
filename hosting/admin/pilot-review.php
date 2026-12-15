@@ -34,6 +34,8 @@ const PILOT_ROLES = [
 ];
 const PILOT_DECISIONS = ['approved', 'changes_requested', 'note'];
 const PILOT_MAX_NOTE = 2000;
+/** How another person's decision is signed in the reader. */
+const PILOT_OTHER_REVIEWER = 'مراجع آخر';
 const PILOT_MAX_BODY = 16384;
 
 function pilotMigrate(PDO $db): void
@@ -137,6 +139,9 @@ function pilotKeyCreate(PDO $db, string $name, string $role): array
     $name = trim($name);
     if ($name === '' || mb_strlen($name) > 60) throw new InvalidArgumentException('اكتب اسم الشخص (حتى 60 حرفًا).');
     if (!isset(PILOT_ROLES[$role])) throw new InvalidArgumentException('دور غير معروف.');
+    $same = $db->prepare('SELECT COUNT(*) FROM pilot_keys WHERE name = ?');
+    $same->execute([$name]);
+    if ((int) $same->fetchColumn() > 0) throw new InvalidArgumentException('هذا الاسم مستعمل في مفتاح آخر؛ اختر اسمًا مختلفًا.');
     $key = 'mpk_' . bin2hex(random_bytes(20));
     $db->prepare('INSERT INTO pilot_keys(name, role, key_hash, created_at) VALUES (?,?,?,?)')
         ->execute([$name, $role, hash('sha256', $key), time()]);
@@ -192,7 +197,9 @@ function pilotLessonPayload(PDO $db, array $listed, ?array $person): array
         'ar' => $row['body']['content']['ar']['markup'], 'en' => $row['body']['content']['en']['markup'],
         'state' => array_map(static fn (array $s): string => (string) $s['decision'], $state),
         'mine' => $mine, 'needsMe' => $needsMe,
-        'reviews' => array_map(static fn (array $r): array => ['stage' => $r['stage'], 'decision' => $r['decision'], 'reviewer' => $r['reviewer'],
+        // A reviewer sees their own name only; the owner's dashboard (no person) sees every name.
+        'reviews' => array_map(static fn (array $r): array => ['stage' => $r['stage'], 'decision' => $r['decision'],
+            'reviewer' => $person === null || $r['reviewer'] === $person['name'] ? $r['reviewer'] : PILOT_OTHER_REVIEWER,
             'notes' => $r['notes'], 'at' => $r['at']], $reviews),
     ];
 }
