@@ -8,9 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'pilot/pilot_reader.dart';
 
 /// The private lesson reader for the owner's device trial. A separate entry
-/// point: the app itself never imports it. The lessons are a file the owner
-/// copies to the phone, so the APK holds no lesson text and no key, and the
-/// reader makes no network request.
+/// point: the app itself never imports it. The APK holds no lesson text, no
+/// key and no password. With a reviewer key the reader talks only to the
+/// review channel (hosting/admin/pilot-review.php); without one it reads the
+/// private file the owner copies to the phone, and makes no request.
 ///
 /// Build: flutter build apk -t lib/main_pilot.dart (with MADAR_CHANNEL=pilot).
 Future<void> main() async {
