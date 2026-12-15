@@ -486,7 +486,7 @@ function lessonList(PDO $db, ?string $journeyId = null): array
 {
     lessonMigrate($db);
     $sql = 'SELECT i.lesson_id, i.journey_id, i.session_id, MAX(v.version) AS latest FROM lesson_items i JOIN lesson_versions v ON v.lesson_id = i.lesson_id'
-        . ($journeyId === null ? '' : ' WHERE i.journey_id = ?') . ' GROUP BY i.lesson_id ORDER BY i.journey_id, i.session_id';
+        . ($journeyId === null ? '' : ' WHERE i.journey_id = ?') . ' GROUP BY i.lesson_id ORDER BY i.created_at, i.rowid';
     $query = $db->prepare($sql);
     $query->execute($journeyId === null ? [] : [$journeyId]);
     $out = [];

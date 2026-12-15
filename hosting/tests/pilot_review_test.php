@@ -185,4 +185,18 @@ pilotMigrate($old);
 $cols = $old->query('PRAGMA table_info(pilot_keys)')->fetchAll(PDO::FETCH_COLUMN, 1);
 ls(in_array('lesson_limit', $cols, true), 'old table gains lesson_limit');
 
+// The feed keeps the order lessons were added in, not alphabetical session ids.
+$ordDb = lsDb();
+foreach (['Z-01', 'A-01'] as $session) {
+    $ok = lessonImportFolder($ordDb, lsFolder(lsLesson($session)), 'test', 'import');
+    ls($ok['status'] === 'created', 'import order fixture ' . $session);
+}
+$ordKey = pilotKeyCreate($ordDb, 'Order Tester', 1);
+$ordPerson = pilotAuthenticate($ordDb, $ordKey['key']);
+$ordIds = array_column(pilotPayload($ordDb, $ordPerson)['lessons'], 'id');
+ls($ordIds === ['lesson:synthetic-journey:Z-01'], 'limited key gets the first added lesson: ' . json_encode($ordIds));
+$ordFull = pilotKeyCreate($ordDb, 'Order Full');
+$ordAll = array_column(pilotPayload($ordDb, pilotAuthenticate($ordDb, $ordFull['key']))['lessons'], 'id');
+ls($ordAll === ['lesson:synthetic-journey:Z-01', 'lesson:synthetic-journey:A-01'], 'full feed keeps insertion order: ' . json_encode($ordAll));
+
 echo "pilot review tests passed\n";
