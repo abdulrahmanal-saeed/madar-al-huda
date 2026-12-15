@@ -144,7 +144,6 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   Timer? _timer;
   var _busy = false;
-  var _onlyMine = false;
   PilotPerson? _person;
   String? _status;
   List<PilotLesson> _lessons = const [];
@@ -457,30 +456,10 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
     );
   }
 
-  String _stateLine(PilotLesson lesson, bool ar) {
-    if (!lesson.reviewable) return '';
-    return [
-      for (final entry in pilotStageNames.entries)
-        '${ar ? entry.value.$1 : entry.value.$2}: '
-            '${_decisionName(lesson.state[entry.key] ?? 'not_started', ar)}',
-    ].join(' · ');
-  }
-
-  String _decisionName(String decision, bool ar) {
-    final names =
-        pilotDecisionNames[decision] ?? pilotDecisionNames['not_started']!;
-    return ar ? names.$1 : names.$2;
-  }
-
   @override
   Widget build(BuildContext context) {
     final ar = _language == 'ar';
-    final shown = _onlyMine
-        ? [
-            for (final l in _lessons)
-              if (l.needsMe) l,
-          ]
-        : _lessons;
+    final shown = _lessons;
     return MaterialApp(
       scaffoldMessengerKey: _messenger,
       debugShowCheckedModeBanner: false,
@@ -562,11 +541,6 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
                                 ? 'ردّ غير مفهوم من الخادم'
                                 : 'Unexpected answer from the server',
                         }),
-                  trailing: FilterChip(
-                    label: Text(ar ? 'المطلوب مني' : 'Needs me'),
-                    selected: _onlyMine,
-                    onSelected: (value) => setState(() => _onlyMine = value),
-                  ),
                 )
               else if (_key != null && _status != null)
                 ListTile(
@@ -634,7 +608,6 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
 
   Widget _lessonTile(BuildContext context, PilotLesson lesson, bool ar) {
     final document = lesson.document(_language);
-    final line = _stateLine(lesson, ar);
     final Widget? trailing = lesson.needsMe
         ? const Icon(Icons.rate_review)
         : switch (lesson.mine) {
@@ -648,12 +621,9 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
     return ListTile(
       key: ValueKey(lesson.id),
       title: Text(document.title),
-      subtitle: switch ((document.subtitle, line)) {
-        (final String text, '') => Text(text),
-        (final String text, final String state) => Text('$text\n$state'),
-        (null, '') => null,
-        (null, final String state) => Text(state),
-      },
+      subtitle: (document.subtitle ?? '').isEmpty
+          ? null
+          : Text(document.subtitle!),
       trailing: trailing,
       onTap: () async {
         await Navigator.of(context).push(
@@ -787,15 +757,10 @@ class _PilotLessonPageState extends State<PilotLessonPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              ar ? 'المراجعة' : 'Review',
+              ar ? 'الملاحظات' : 'Notes',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            for (final entry in pilotStageNames.entries)
-              Text(
-                '${ar ? entry.value.$1 : entry.value.$2}: '
-                '${(pilotDecisionNames[lesson.state[entry.key] ?? 'not_started'] ?? pilotDecisionNames['not_started']!).let((n) => ar ? n.$1 : n.$2)}',
-              ),
             for (final review in lesson.reviews.reversed) ...[
               const Divider(),
               Text(

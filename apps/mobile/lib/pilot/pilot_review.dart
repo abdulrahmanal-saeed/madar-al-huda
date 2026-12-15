@@ -17,13 +17,6 @@ final pilotAddUri = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
   'feed': 'pilot-add',
 });
 
-/// The stages a person can speak for, in the order the dashboard shows them.
-const pilotStageNames = {
-  'human_scholarly_review': ('شرعي', 'Scholarly'),
-  'human_language_review': ('لغوي', 'Language'),
-  'translation_review': ('الترجمة', 'Translation'),
-};
-
 const pilotDecisionNames = {
   'not_started': ('لم تبدأ', 'Not started'),
   'approved': ('سليم', 'Sound'),

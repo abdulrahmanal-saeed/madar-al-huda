@@ -84,65 +84,65 @@ foreach (['S-01', 'S-02'] as $s) {
 }
 $id = 'lesson:synthetic-journey:S-01';
 
-// Keys: stored as a hash, found by the plain key, revoked at once.
-$scholar = pilotKeyCreate($db, 'Scholar One', 'scholar');
-$language = pilotKeyCreate($db, 'Language One', 'language');
-$tester = pilotKeyCreate($db, 'Tester One', 'tester');
-ls(!str_contains(json_encode($db->query('SELECT * FROM pilot_keys')->fetchAll()), $scholar['key']), 'the plain key is never stored');
-lsThrows(static fn () => pilotKeyCreate($db, 'X', 'owner'), 'دور غير معروف');
-lsThrows(static fn () => pilotKeyCreate($db, ' ', 'scholar'), 'اكتب اسم');
+// Keys: every key is a tester; stored as a hash, found by the plain key, revoked at once.
+$full = pilotKeyCreate($db, 'Tester One');
+$limited = pilotKeyCreate($db, 'Tester Two', 1);
+ls($full['label'] === PILOT_LABEL && $full['lessonLimit'] === null && $limited['lessonLimit'] === 1, 'keys are testers with an optional lesson limit');
+ls(!str_contains(json_encode($db->query('SELECT * FROM pilot_keys')->fetchAll()), $full['key']), 'the plain key is never stored');
+lsThrows(static fn () => pilotKeyCreate($db, 'Bad Limit', 0), 'عدد الدروس');
+lsThrows(static fn () => pilotKeyCreate($db, ' ', null), 'اكتب اسم');
 ls(pilotAuthenticate($db, 'mpk_' . str_repeat('0', 40)) === null, 'unknown key refused');
 ls(pilotAuthenticate($db, 'nonsense') === null, 'malformed key refused');
-$sp = pilotAuthenticate($db, $scholar['key']);
-$lp = pilotAuthenticate($db, $language['key']);
-$tp = pilotAuthenticate($db, $tester['key']);
-ls($sp['role'] === 'scholar' && $lp['name'] === 'Language One', 'keys resolve to their person');
+$fp = pilotAuthenticate($db, $full['key']);
+$lmt = pilotAuthenticate($db, $limited['key']);
+ls($fp['role'] === 'tester' && $fp['name'] === 'Tester One' && $fp['lessonLimit'] === null, 'keys resolve to their person');
+ls($lmt['role'] === 'tester' && $lmt['lessonLimit'] === 1, 'limited key keeps its limit');
 
-// The reader sees every lesson, newest version, with its text and nothing published.
-$payload = pilotPayload($db, $sp);
-ls(count($payload['lessons']) === 2 && $payload['stage'] === 'human_scholarly_review', 'the feed lists both lessons');
+// Legacy keys made under the old role names behave as testers too.
+$db->prepare('INSERT INTO pilot_keys(name, role, key_hash, created_at) VALUES (?,?,?,?)')
+    ->execute(['Old Scholar', 'scholar', hash('sha256', 'mpk_' . str_repeat('a', 40)), time()]);
+$legacy = pilotAuthenticate($db, 'mpk_' . str_repeat('a', 40));
+ls($legacy !== null && $legacy['role'] === 'tester' && $legacy['lessonLimit'] === null, 'legacy roles become tester');
+
+// A full key sees every lesson; a limited key sees only the first N and cannot review outside its slice.
+$payload = pilotPayload($db, $fp);
+ls(count($payload['lessons']) === 2 && $payload['stage'] === PILOT_STAGE && $payload['person']['label'] === PILOT_LABEL, 'the full feed lists both lessons');
+ls(count(pilotPayload($db, $lmt)['lessons']) === 1 && pilotPayload($db, $lmt)['lessons'][0]['id'] === $id, 'the limited feed lists the first lesson only');
 $first = $payload['lessons'][0];
-ls($first['needsMe'] === true && $first['mine'] === null && $first['ar'] !== '' && $first['en'] !== '', 'a lesson no one reviewed needs the scholar');
+$second = $payload['lessons'][1];
+ls($first['ar'] !== '' && $first['en'] !== '' && $first['needsMe'] === false && $first['mine'] === null, 'a lesson carries both texts and no approval state');
 ls(lessonPublishedVersion($db, $id) === null, 'nothing is published');
+lsThrows(static fn () => pilotRecordReview($db, $lmt, ['lessonId' => $second['id'], 'version' => 1, 'hash' => $second['hash'], 'decision' => 'note', 'notes' => 'outside my slice']), 'not assigned');
 
-// A decision is recorded under the person's own stage and name, kind human.
-$out = pilotRecordReview($db, $sp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'approved']);
-ls($out['mine'] === 'approved' && $out['needsMe'] === false && $out['state']['human_scholarly_review'] === 'approved', 'the scholar approves');
+// Testers leave notes only; a note is stored under the person's name and changes no stage.
+lsThrows(static fn () => pilotRecordReview($db, $fp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'approved']), 'only leave notes');
+lsThrows(static fn () => pilotRecordReview($db, $fp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'changes_requested', 'notes' => 'x']), 'only leave notes');
+lsThrows(static fn () => pilotRecordReview($db, $fp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'note', 'notes' => '  ']), 'needs its words');
+$noted = pilotRecordReview($db, $fp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'note', 'notes' => 'a typo in paragraph 2']);
+ls($noted['state'][PILOT_STAGE] === 'not_started' && count($noted['reviews']) === 1 && $noted['reviews'][0]['notes'] === 'a typo in paragraph 2', 'a note is kept and changes no stage');
 $stored = lessonReviews($db, $id, 1);
-ls(count($stored) === 1 && $stored[0]['reviewer'] === 'Scholar One' && $stored[0]['reviewerKind'] === 'human' && $stored[0]['stage'] === 'human_scholarly_review', 'stored under the right stage and name');
-ls($out['state']['human_language_review'] === 'not_started', 'the other stages are untouched');
+ls(count($stored) === 1 && $stored[0]['reviewer'] === 'Tester One' && $stored[0]['reviewerKind'] === 'human' && $stored[0]['stage'] === PILOT_STAGE && $stored[0]['decision'] === 'note', 'stored under the right name and stage');
+lsThrows(static fn () => pilotRecordReview($db, $fp, ['lessonId' => 'lesson:synthetic-journey:NOPE', 'version' => 1, 'hash' => 'x', 'decision' => 'note', 'notes' => 'x']), 'No such lesson');
+lsThrows(static fn () => pilotRecordReview($db, $fp, ['lessonId' => $id, 'version' => '1', 'hash' => $first['hash'], 'decision' => 'note', 'notes' => 'x']), 'Malformed');
 
-// Reviewed work is not asked again; the language reviewer still sees it as theirs to do.
-ls(pilotPayload($db, $sp)['lessons'][0]['needsMe'] === false, 'reviewed: not asked again');
-ls(pilotPayload($db, $lp)['lessons'][0]['needsMe'] === true, 'the language review is still open');
-
-// Changes need words; a tester only leaves notes, and a note changes no stage.
-lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'changes_requested']), 'needs its words');
-lsThrows(static fn () => pilotRecordReview($db, $tp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'approved']), 'only leave notes');
-$noted = pilotRecordReview($db, $tp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'note', 'notes' => 'a typo in paragraph 2']);
-ls($noted['state']['translation_review'] === 'not_started' && count($noted['reviews']) === 2, 'a note is kept and changes no stage');
-lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => 'lesson:synthetic-journey:NOPE', 'version' => 1, 'hash' => 'x', 'decision' => 'approved']), 'No such lesson');
-lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => $id, 'version' => '1', 'hash' => $first['hash'], 'decision' => 'approved']), 'Malformed');
-lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'rejected']), 'Unknown decision');
-
-// Names: a reviewer sees only their own; the dashboard (no person) sees all.
-$seen = pilotPayload($db, $lp)['lessons'][0]['reviews'];
-ls(array_unique(array_column($seen, 'reviewer')) === [PILOT_OTHER_REVIEWER], 'another reviewer is not named: ' . json_encode($seen, JSON_UNESCAPED_UNICODE));
-ls(in_array('Scholar One', array_column(pilotPayload($db, $sp)['lessons'][0]['reviews'], 'reviewer'), true), 'a reviewer sees their own name');
+// Names: a tester sees only their own; the dashboard (no person) sees all.
+$seen = pilotPayload($db, $lmt)['lessons'][0]['reviews'];
+ls(array_unique(array_column($seen, 'reviewer')) === [PILOT_OTHER_REVIEWER], 'another tester is not named: ' . json_encode($seen, JSON_UNESCAPED_UNICODE));
+ls(in_array('Tester One', array_column(pilotPayload($db, $fp)['lessons'][0]['reviews'], 'reviewer'), true), 'a tester sees their own name');
 $all = pilotLessonPayload($db, lessonList($db)[0], null)['reviews'];
-ls(in_array('Tester One', array_column($all, 'reviewer'), true) && in_array('Scholar One', array_column($all, 'reviewer'), true), 'the owner sees every name');
-lsThrows(static fn () => pilotKeyCreate($db, 'Scholar One', 'language'), 'مستعمل');
+ls(in_array('Tester One', array_column($all, 'reviewer'), true), 'the owner sees every name');
+lsThrows(static fn () => pilotKeyCreate($db, 'Tester One'), 'مستعمل');
 
-// A lesson that changed after the reviewer read it refuses the old hash; the new version starts clean.
+// A lesson that changed after the tester read it refuses the old hash; the new version starts clean.
 $changed = lessonImportFolder($db, lsFolder(lsLesson('S-01', ' changed')), 'test', 'edit');
 ls($changed['status'] === 'updated' || $changed['version'] === 2, 'the edit is version 2: ' . json_encode($changed));
-try { pilotRecordReview($db, $lp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'approved']); throw new RuntimeException('FAILED: stale accepted'); }
-catch (LogicException $e) { ls($e->getMessage() === 'stale', 'a decision on the old text is refused'); }
-$again = pilotPayload($db, $sp)['lessons'][0];
-ls($again['version'] === 2 && $again['needsMe'] === true && $again['reviews'] === [] && $again['state']['human_scholarly_review'] === 'not_started', 'the new text needs review again');
+try { pilotRecordReview($db, $fp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'note', 'notes' => 'stale note']); throw new RuntimeException('FAILED: stale accepted'); }
+catch (LogicException $e) { ls($e->getMessage() === 'stale', 'a note on the old text is refused'); }
+$again = pilotPayload($db, $fp)['lessons'][0];
+ls($again['version'] === 2 && $again['reviews'] === [] && $again['state'][PILOT_STAGE] === 'not_started', 'the new text starts with no notes');
 
 // Adding lessons: a separate password, set by the owner and stored as a hash; five wrong tries lock the key.
-$adder = pilotKeyCreate($db, 'Adder', 'language');
+$adder = pilotKeyCreate($db, 'Adder');
 $ap = pilotAuthenticate($db, $adder['key']);
 try { pilotCheckAddPassword($db, $ap, 'whatever'); throw new RuntimeException('FAILED: no password set'); }
 catch (DomainException $e) { ls($e->getMessage() === 'not_configured', 'the button is off until a password is set'); }
@@ -153,11 +153,11 @@ ls(pilotCheckAddPassword($db, $ap, 'secret-pass-1') === true, 'the right passwor
 for ($i = 0; $i < PILOT_ADD_MAX_FAILS; $i++) ls(pilotCheckAddPassword($db, $ap, 'wrong') === false, 'a wrong password is refused');
 try { pilotCheckAddPassword($db, $ap, 'secret-pass-1'); throw new RuntimeException('FAILED: not locked'); }
 catch (PilotLocked $e) { ls(true, 'locked'); }
-ls(pilotCheckAddPassword($db, $sp, 'secret-pass-1') === true, 'another key is not locked');
+ls(pilotCheckAddPassword($db, $fp, 'secret-pass-1') === true, 'another key is not locked');
 
 $ar = lsMarkup('ar');
 $en = lsMarkup('en');
-$added = pilotAddLessons($db, $sp, [
+$added = pilotAddLessons($db, $fp, [
     ['id' => 'lesson:synthetic-journey:S-09', 'ar' => $ar, 'en' => $en],
     ['id' => 'lesson:synthetic-journey:S-10', 'ar' => 'no title', 'en' => $en],
     ['id' => 'not an id', 'ar' => $ar, 'en' => $en],
@@ -165,16 +165,24 @@ $added = pilotAddLessons($db, $sp, [
 ls($added[0]['status'] === 'created' && $added[0]['version'] === 1, 'a valid lesson is added: ' . json_encode($added));
 ls($added[1]['status'] === 'refused' && $added[1]['problems'] !== [], 'a lesson with no title/practice is refused with reasons');
 ls($added[2]['status'] === 'refused', 'a bad id is refused');
-ls(pilotAddLessons($db, $sp, [['id' => 'lesson:synthetic-journey:S-09', 'ar' => $ar, 'en' => $en]])[0]['status'] === 'unchanged', 'the same words change nothing');
-$edited = pilotAddLessons($db, $sp, [['id' => 'lesson:synthetic-journey:S-09', 'ar' => lsMarkup('ar', ' more'), 'en' => $en]]);
+ls(pilotAddLessons($db, $fp, [['id' => 'lesson:synthetic-journey:S-09', 'ar' => $ar, 'en' => $en]])[0]['status'] === 'unchanged', 'the same words change nothing');
+$edited = pilotAddLessons($db, $fp, [['id' => 'lesson:synthetic-journey:S-09', 'ar' => lsMarkup('ar', ' more'), 'en' => $en]]);
 ls($edited[0]['status'] === 'created' && $edited[0]['version'] === 2, 'changed words are a new version');
-$ids = array_column(pilotPayload($db, $lp = $sp)['lessons'], 'id');
+$ids = array_column(pilotPayload($db, $fp)['lessons'], 'id');
 ls(in_array('lesson:synthetic-journey:S-09', $ids, true), 'a new lesson reaches every reviewer at once');
+ls(count(pilotPayload($db, $lmt)['lessons']) === 1, 'a limited key stays inside its count when lessons are added');
 ls(lessonPublishedVersion($db, 'lesson:synthetic-journey:S-09') === null, 'an added lesson is never published');
 
 // A revoked key stops working at once.
-pilotKeyRevoke($db, $language['id']);
-ls(pilotAuthenticate($db, $language['key']) === null, 'a revoked key is refused');
-ls(pilotAuthenticate($db, $scholar['key']) !== null, 'other keys keep working');
+pilotKeyRevoke($db, $limited['id']);
+ls(pilotAuthenticate($db, $limited['key']) === null, 'a revoked key is refused');
+ls(pilotAuthenticate($db, $full['key']) !== null, 'other keys keep working');
+
+// An older database gains the lesson_limit column without losing keys.
+$old = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$old->exec('CREATE TABLE pilot_keys (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, role TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, revoked_at INTEGER, last_seen INTEGER)');
+pilotMigrate($old);
+$cols = $old->query('PRAGMA table_info(pilot_keys)')->fetchAll(PDO::FETCH_COLUMN, 1);
+ls(in_array('lesson_limit', $cols, true), 'old table gains lesson_limit');
 
 echo "pilot review tests passed\n";

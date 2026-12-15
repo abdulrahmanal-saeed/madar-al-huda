@@ -48,10 +48,10 @@ Map<String, Object?> lessonJson({
   'reviews': reviews,
 };
 
-String feed({String role = 'scholar', Map<String, Object?>? lesson}) =>
+String feed({String role = 'tester', Map<String, Object?>? lesson}) =>
     jsonEncode({
-      'person': {'name': 'Reviewer One', 'role': role, 'label': 'مراجع شرعي'},
-      'stage': 'human_scholarly_review',
+      'person': {'name': 'Reviewer One', 'role': role, 'label': 'مختبر'},
+      'stage': 'translation_review',
       'lessons': [lesson ?? lessonJson()],
     });
 
@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows the server lessons, sends a decision under the key', (
+  testWidgets('shows the server lessons, sends a note under the key', (
     tester,
   ) async {
     final (preferences, file) = await setup(tester);
@@ -118,15 +118,13 @@ void main() {
         posts.add(body);
         current = feed(
           lesson: lessonJson(
-            mine: 'approved',
             needsMe: false,
-            scholarly: 'approved',
             reviews: [
               {
-                'stage': 'human_scholarly_review',
-                'decision': 'approved',
+                'stage': 'translation_review',
+                'decision': 'note',
                 'reviewer': 'Reviewer One',
-                'notes': null,
+                'notes': body['notes'],
                 'at': 1,
               },
             ],
@@ -146,9 +144,12 @@ void main() {
     await start(tester, preferences, file, client);
 
     expect(find.textContaining('Reviewer One'), findsOneWidget);
+    expect(find.textContaining('مختبر'), findsOneWidget);
     expect(find.text('Placeholder lesson'), findsOneWidget);
-    expect(find.textContaining('Scholarly: Not started'), findsOneWidget);
-    expect(find.byIcon(Icons.rate_review), findsOneWidget);
+    expect(find.textContaining('Scholarly'), findsNothing);
+    expect(find.textContaining('Language:'), findsNothing);
+    expect(find.textContaining('Translation:'), findsNothing);
+    expect(find.text('Needs me'), findsNothing);
 
     await tester.tap(find.text('Placeholder lesson'));
     await tester.pumpAndSettle();
@@ -157,18 +158,26 @@ void main() {
       const Offset(0, -4000),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sound'));
+    expect(find.text('Sound'), findsNothing);
+    expect(find.text('Needs changes'), findsNothing);
+    await tester.tap(find.text('Add a note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Looks clear');
+    await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
 
     expect(posts, hasLength(1));
     expect(posts.single['lessonId'], 'lesson:test:T-1');
     expect(posts.single['version'], 3);
     expect(posts.single['hash'], 'h-3');
-    expect(posts.single['decision'], 'approved');
+    expect(posts.single['decision'], 'note');
+    expect(posts.single['notes'], 'Looks clear');
     expect(find.text('Saved under your name.'), findsOneWidget);
   });
 
-  testWidgets('a lesson that changed is not approved blindly', (tester) async {
+  testWidgets('a lesson that changed refuses a note on the old text', (
+    tester,
+  ) async {
     final (preferences, file) = await setup(tester);
     final client = MockClient((request) async {
       if (request.method == 'POST') {
@@ -184,7 +193,10 @@ void main() {
       const Offset(0, -4000),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sound'));
+    await tester.tap(find.text('Add a note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Old text note');
+    await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     expect(find.textContaining('The lesson changed'), findsOneWidget);
   });

@@ -9,12 +9,10 @@ declare(strict_types=1);
  * decisions go to the same append-only lesson_reviews table the stages use.
  *
  * Access: a personal key per person (header X-Pilot-Key), made and revoked by
- * the owner in the dashboard. Only a hash of the key is stored. A key has a
- * role; the role fixes which stage the person's decision counts for:
- *   scholar     human_scholarly_review   (religious accuracy)
- *   language    human_language_review    (Arabic and English language)
- *   translator  translation_review       (the two languages agree)
- *   tester      notes only; a note never changes a stage
+ * the owner in the dashboard. Only a hash of the key is stored. Every key is
+ * a tester: they read the lessons and leave notes, and a note never changes a
+ * publication stage. The owner may limit a key to the first N lessons or give
+ * it every lesson.
  * Adding lessons: the reader's "add lesson" button sends lesson JSON with a
  * separate password the owner sets in the dashboard (only its hash is stored,
  * failures are counted and lock the key out for a while). The lessons join the
@@ -26,13 +24,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/lessons-model.php';
 
-const PILOT_ROLES = [
-    'scholar' => ['stage' => 'human_scholarly_review', 'label' => 'مراجع شرعي'],
-    'language' => ['stage' => 'human_language_review', 'label' => 'مراجع لغوي'],
-    'translator' => ['stage' => 'translation_review', 'label' => 'مراجع الترجمة'],
-    'tester' => ['stage' => 'translation_review', 'label' => 'مختبر (ملاحظات فقط)'],
-];
-const PILOT_DECISIONS = ['approved', 'changes_requested', 'note'];
+const PILOT_STAGE = 'translation_review';
+const PILOT_LABEL = 'مختبر';
+const PILOT_DECISIONS = ['note'];
 const PILOT_MAX_NOTE = 2000;
 /** How another person's decision is signed in the reader. */
 const PILOT_OTHER_REVIEWER = 'مراجع آخر';
@@ -47,8 +41,13 @@ function pilotMigrate(PDO $db): void
         key_hash TEXT NOT NULL UNIQUE,
         created_at INTEGER NOT NULL,
         revoked_at INTEGER,
-        last_seen INTEGER
+        last_seen INTEGER,
+        lesson_limit INTEGER
     )');
+    $columns = $db->query('PRAGMA table_info(pilot_keys)')->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('lesson_limit', $columns, true)) {
+        $db->exec('ALTER TABLE pilot_keys ADD COLUMN lesson_limit INTEGER');
+    }
     $db->exec('CREATE TABLE IF NOT EXISTS pilot_settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS pilot_attempts (key_id INTEGER NOT NULL, at INTEGER NOT NULL)');
 }
@@ -133,19 +132,20 @@ function pilotAddLessons(PDO $db, array $person, array $lessons): array
 }
 
 /** A new key. The plain text is returned once and never stored. */
-function pilotKeyCreate(PDO $db, string $name, string $role): array
+function pilotKeyCreate(PDO $db, string $name, ?int $lessonLimit = null): array
 {
     pilotMigrate($db);
     $name = trim($name);
     if ($name === '' || mb_strlen($name) > 60) throw new InvalidArgumentException('اكتب اسم الشخص (حتى 60 حرفًا).');
-    if (!isset(PILOT_ROLES[$role])) throw new InvalidArgumentException('دور غير معروف.');
+    if ($lessonLimit !== null && $lessonLimit < 1) throw new InvalidArgumentException('عدد الدروس يجب أن يكون 1 أو أكثر، أو اتركه فارغًا لكل الدروس.');
     $same = $db->prepare('SELECT COUNT(*) FROM pilot_keys WHERE name = ?');
     $same->execute([$name]);
     if ((int) $same->fetchColumn() > 0) throw new InvalidArgumentException('هذا الاسم مستعمل في مفتاح آخر؛ اختر اسمًا مختلفًا.');
     $key = 'mpk_' . bin2hex(random_bytes(20));
-    $db->prepare('INSERT INTO pilot_keys(name, role, key_hash, created_at) VALUES (?,?,?,?)')
-        ->execute([$name, $role, hash('sha256', $key), time()]);
-    return ['id' => (int) $db->lastInsertId(), 'name' => $name, 'role' => $role, 'key' => $key];
+    $db->prepare('INSERT INTO pilot_keys(name, role, key_hash, created_at, lesson_limit) VALUES (?,?,?,?,?)')
+        ->execute([$name, 'tester', hash('sha256', $key), time(), $lessonLimit]);
+    return ['id' => (int) $db->lastInsertId(), 'name' => $name, 'role' => 'tester',
+        'label' => PILOT_LABEL, 'lessonLimit' => $lessonLimit, 'key' => $key];
 }
 
 function pilotKeyRevoke(PDO $db, int $id): void
@@ -157,47 +157,43 @@ function pilotKeyRevoke(PDO $db, int $id): void
 function pilotKeys(PDO $db): array
 {
     pilotMigrate($db);
-    return $db->query('SELECT id, name, role, created_at, revoked_at, last_seen FROM pilot_keys ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    return $db->query('SELECT id, name, role, lesson_limit, created_at, revoked_at, last_seen FROM pilot_keys ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** The person behind a plain key, or null (unknown or revoked). */
+/** The person behind a plain key, or null (unknown or revoked). Every key is a tester. */
 function pilotAuthenticate(PDO $db, string $key): ?array
 {
     pilotMigrate($db);
     if (preg_match('/^mpk_[0-9a-f]{40}$/D', $key) !== 1) return null;
-    $query = $db->prepare('SELECT id, name, role FROM pilot_keys WHERE key_hash = ? AND revoked_at IS NULL');
+    $query = $db->prepare('SELECT id, name, lesson_limit FROM pilot_keys WHERE key_hash = ? AND revoked_at IS NULL');
     $query->execute([hash('sha256', $key)]);
     $row = $query->fetch(PDO::FETCH_ASSOC);
     if ($row === false) return null;
     $db->prepare('UPDATE pilot_keys SET last_seen = ? WHERE id = ?')->execute([time(), $row['id']]);
-    return ['id' => (int) $row['id'], 'name' => $row['name'], 'role' => $row['role']];
+    return ['id' => (int) $row['id'], 'name' => $row['name'], 'role' => 'tester',
+        'lessonLimit' => $row['lesson_limit'] === null ? null : (int) $row['lesson_limit']];
 }
 
-/** What one lesson is for the reader: both texts, the stage states and the reviews of this exact text. */
+/** The lessons this key may see: the first N in store order, or all of them. */
+function pilotAssignedLessons(array $lessons, array $person): array
+{
+    $limit = $person['lessonLimit'] ?? null;
+    return is_int($limit) && $limit > 0 ? array_slice($lessons, 0, $limit) : $lessons;
+}
+
+/** What one lesson is for the reader: both texts and the notes on this exact text. */
 function pilotLessonPayload(PDO $db, array $listed, ?array $person): array
 {
     $row = lessonVersion($db, $listed['lessonId'], $listed['latestVersion']);
     $reviews = array_values(array_filter(lessonReviews($db, $listed['lessonId'], $listed['latestVersion']),
         static fn (array $r): bool => $r['contentHash'] === $row['contentHash']));
     $state = lessonReviewState($db, $listed['lessonId'], $listed['latestVersion']);
-    $mine = null;
-    $needsMe = false;
-    if ($person !== null) {
-        $stage = PILOT_ROLES[$person['role']]['stage'];
-        foreach (array_reverse($reviews) as $r) {
-            if ($r['reviewer'] === $person['name'] && $r['stage'] === $stage && $r['decision'] !== 'note') {
-                $mine = $r['decision'];
-                break;
-            }
-        }
-        $needsMe = $person['role'] !== 'tester' && !in_array($state[$stage]['decision'], ['approved', 'passed'], true) && $mine === null;
-    }
     return [
         'id' => $listed['lessonId'], 'version' => $listed['latestVersion'], 'hash' => $row['contentHash'],
         'ar' => $row['body']['content']['ar']['markup'], 'en' => $row['body']['content']['en']['markup'],
         'state' => array_map(static fn (array $s): string => (string) $s['decision'], $state),
-        'mine' => $mine, 'needsMe' => $needsMe,
-        // A reviewer sees their own name only; the owner's dashboard (no person) sees every name.
+        'mine' => null, 'needsMe' => false,
+        // A tester sees their own name only; the owner's dashboard (no person) sees every name.
         'reviews' => array_map(static fn (array $r): array => ['stage' => $r['stage'], 'decision' => $r['decision'],
             'reviewer' => $person === null || $r['reviewer'] === $person['name'] ? $r['reviewer'] : PILOT_OTHER_REVIEWER,
             'notes' => $r['notes'], 'at' => $r['at']], $reviews),
@@ -207,9 +203,10 @@ function pilotLessonPayload(PDO $db, array $listed, ?array $person): array
 function pilotPayload(PDO $db, array $person): array
 {
     lessonMigrate($db);
-    $lessons = array_map(static fn (array $l): array => pilotLessonPayload($db, $l, $person), lessonList($db));
-    return ['person' => ['name' => $person['name'], 'role' => $person['role'], 'label' => PILOT_ROLES[$person['role']]['label']],
-        'stage' => PILOT_ROLES[$person['role']]['stage'], 'lessons' => $lessons];
+    $assigned = pilotAssignedLessons(lessonList($db), $person);
+    $lessons = array_map(static fn (array $l): array => pilotLessonPayload($db, $l, $person), $assigned);
+    return ['person' => ['name' => $person['name'], 'role' => 'tester', 'label' => PILOT_LABEL,
+        'lessonLimit' => $person['lessonLimit'] ?? null], 'stage' => PILOT_STAGE, 'lessons' => $lessons];
 }
 
 /** Record one decision from a pilot key. Returns the lesson as the reader should now show it. */
@@ -223,18 +220,21 @@ function pilotRecordReview(PDO $db, array $person, array $input): array
     if (!is_string($id) || !lessonIsId($id) || !is_int($version) || !is_string($hash) || !is_string($decision)) {
         throw new InvalidArgumentException('Malformed review');
     }
-    if (!in_array($decision, PILOT_DECISIONS, true)) throw new InvalidArgumentException('Unknown decision');
-    if ($person['role'] === 'tester' && $decision !== 'note') throw new InvalidArgumentException('A tester may only leave notes');
+    if (!in_array($decision, PILOT_DECISIONS, true)) throw new InvalidArgumentException('A tester may only leave notes');
     if (mb_strlen($notes) > PILOT_MAX_NOTE) throw new InvalidArgumentException('Note too long');
-    if ($decision !== 'approved' && $notes === '') throw new InvalidArgumentException('A note or a requested change needs its words');
+    if ($notes === '') throw new InvalidArgumentException('A note needs its words');
+    $all = lessonList($db);
     $listed = null;
-    foreach (lessonList($db) as $l) if ($l['lessonId'] === $id) $listed = $l;
-    if ($listed === null) throw new InvalidArgumentException('No such lesson');
+    foreach (pilotAssignedLessons($all, $person) as $l) if ($l['lessonId'] === $id) $listed = $l;
+    if ($listed === null) {
+        foreach ($all as $l) if ($l['lessonId'] === $id) throw new InvalidArgumentException('Lesson is not assigned to this key');
+        throw new InvalidArgumentException('No such lesson');
+    }
     $row = lessonVersion($db, $id, $listed['latestVersion']);
     if ($listed['latestVersion'] !== $version || $row['contentHash'] !== $hash) {
         throw new LogicException('stale');
     }
-    lessonRecordReview($db, $id, $version, PILOT_ROLES[$person['role']]['stage'], 'human', $person['name'], $decision, $notes === '' ? null : $notes);
+    lessonRecordReview($db, $id, $version, PILOT_STAGE, 'human', $person['name'], $decision, $notes);
     return pilotLessonPayload($db, $listed, $person);
 }
 
@@ -309,9 +309,17 @@ function pilotAdminAction(PDO $db, array $user, string $action): array
 {
     if (($user['role'] ?? null) !== 'owner') throw new InvalidArgumentException('هذا الإجراء متاح لمالك الموقع فقط.');
     if ($action === 'pilot_key_create') {
-        $made = pilotKeyCreate($db, field('name'), field('role'));
+        $rawLimit = field('lesson_limit');
+        $limit = null;
+        if ($rawLimit !== '') {
+            if (preg_match('/^\d{1,5}$/D', $rawLimit) !== 1 || (int) $rawLimit < 1) {
+                throw new InvalidArgumentException('عدد الدروس يجب أن يكون 1 أو أكثر، أو اتركه فارغًا لكل الدروس.');
+            }
+            $limit = (int) $rawLimit;
+        }
+        $made = pilotKeyCreate($db, field('name'), $limit);
         $_SESSION['pilot_new_key'] = $made;
-        return ['detail' => $made['name'] . ' · ' . $made['role']];
+        return ['detail' => $made['name'] . ' · مختبر · ' . ($limit === null ? 'all' : $limit)];
     }
     if ($action === 'pilot_key_revoke') {
         $id = field('key_id');
@@ -326,8 +334,7 @@ function pilotAdminAction(PDO $db, array $user, string $action): array
     throw new InvalidArgumentException('إجراء غير صالح.');
 }
 
-const PILOT_STAGE_LABELS = ['translation_review' => 'الترجمة', 'human_scholarly_review' => 'شرعي', 'human_language_review' => 'لغوي'];
-const PILOT_DECISION_LABELS = ['not_started' => 'لم تبدأ', 'approved' => 'سليم', 'passed' => 'سليم', 'changes_requested' => 'يحتاج تعديلًا', 'rejected' => 'مرفوض'];
+const PILOT_DECISION_LABELS = ['note' => 'ملاحظة', 'approved' => 'سليم', 'passed' => 'سليم', 'changes_requested' => 'يحتاج تعديلًا', 'rejected' => 'مرفوض'];
 
 function pilotAdminView(PDO $db): void
 {
@@ -338,23 +345,25 @@ function pilotAdminView(PDO $db): void
     $focus = is_string($_GET['lesson'] ?? null) ? $_GET['lesson'] : null;
     ?>
     <h2>مراجعة الدروس من التطبيق التجريبي</h2>
-    <p>المراجعون يعملون من «مدار - تجربة الدروس» بمفاتيحهم. لا شيء هنا ينشر درسًا، والاعتماد الشرعي واللغوي يسجّله المراجع البشري فقط.</p>
+    <p>المختبرون يعملون من «مدار - تجربة الدروس» بمفاتيحهم. كل مفتاح مختبر يقرأ الدروس ويترك ملاحظاته فقط، ولا شيء هنا ينشر درسًا. يمكنك تحديد عدد دروس معيّن لكل مختبر (أول دروس القائمة) أو ترك الحقل فارغًا ليرى كل الدروس.</p>
     <?php if (is_array($new)): ?>
       <div class="notice"><strong>المفتاح الجديد لـ <?= e($new['name']) ?>:</strong>
-        <code dir="ltr"><?= e($new['key']) ?></code><br>انسخه الآن وأرسله لصاحبه؛ لن يظهر مرة أخرى.</div>
+        <code dir="ltr"><?= e($new['key']) ?></code><br>
+        عدد الدروس: <?= $new['lessonLimit'] === null ? 'كل الدروس' : (int) $new['lessonLimit'] ?><br>
+        انسخه الآن وأرسله لصاحبه؛ لن يظهر مرة أخرى.</div>
     <?php endif; ?>
     <h3>المفاتيح</h3>
     <form method="post">
       <?php controls('pilot_key_create'); ?>
       <label>الاسم <input name="name" maxlength="60" required></label>
-      <label>الدور <select name="role"><?php foreach (PILOT_ROLES as $key => $role): ?><option value="<?= e($key) ?>"><?= e($role['label']) ?></option><?php endforeach; ?></select></label>
+      <label>عدد الدروس (اتركه فارغًا لكل الدروس) <input type="number" name="lesson_limit" min="1" max="10000"></label>
       <button>إنشاء مفتاح</button>
     </form>
     <table>
-      <thead><tr><th>الاسم</th><th>الدور</th><th>آخر ظهور</th><th></th></tr></thead>
+      <thead><tr><th>الاسم</th><th>عدد الدروس</th><th>آخر ظهور</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($keys as $k): ?>
-        <tr><td><?= e($k['name']) ?></td><td><?= e(PILOT_ROLES[$k['role']]['label'] ?? $k['role']) ?></td>
+        <tr><td><?= e($k['name']) ?></td><td><?= $k['lesson_limit'] === null ? 'كل الدروس' : (int) $k['lesson_limit'] ?></td>
           <td><?= $k['last_seen'] ? e(date('Y-m-d H:i', (int) $k['last_seen'])) : '—' ?></td>
           <td><?php if ($k['revoked_at'] === null): ?>
             <form method="post"><?php controls('pilot_key_revoke'); ?><input type="hidden" name="key_id" value="<?= (int) $k['id'] ?>"><button>إلغاء</button></form>
@@ -371,23 +380,22 @@ function pilotAdminView(PDO $db): void
     </form>
     <h3>الدروس (<?= count($lessons) ?>)</h3>
     <table>
-      <thead><tr><th>الدرس</th><th>الإصدار</th><?php foreach (PILOT_STAGE_LABELS as $label): ?><th><?= e($label) ?></th><?php endforeach; ?><th>ملاحظات</th></tr></thead>
+      <thead><tr><th>الدرس</th><th>الإصدار</th><th>ملاحظات</th></tr></thead>
       <tbody>
       <?php foreach ($lessons as $l):
           $notes = array_filter($l['reviews'], static fn (array $r): bool => $r['notes'] !== null && $r['notes'] !== ''); ?>
         <tr>
           <td><a href="<?= e(route('pilot') . '&' . http_build_query(['lesson' => $l['id']])) ?>"><?= e(substr($l['id'], strrpos($l['id'], ':') + 1)) ?></a></td>
           <td><?= (int) $l['version'] ?></td>
-          <?php foreach (array_keys(PILOT_STAGE_LABELS) as $stage): ?><td><?= e(PILOT_DECISION_LABELS[$l['state'][$stage]] ?? $l['state'][$stage]) ?></td><?php endforeach; ?>
           <td><?= count($notes) ?></td>
         </tr>
         <?php if ($focus === $l['id']): ?>
-        <tr><td colspan="<?= 3 + count(PILOT_STAGE_LABELS) ?>">
+        <tr><td colspan="3">
           <?php foreach ($l['reviews'] as $r): ?>
-            <p><strong><?= e($r['reviewer']) ?></strong> · <?= e(PILOT_STAGE_LABELS[$r['stage']] ?? $r['stage']) ?> · <?= e(PILOT_DECISION_LABELS[$r['decision']] ?? $r['decision']) ?>
+            <p><strong><?= e($r['reviewer']) ?></strong> · <?= e(PILOT_DECISION_LABELS[$r['decision']] ?? $r['decision']) ?>
               · <?= e(date('Y-m-d H:i', $r['at'])) ?><?= $r['notes'] !== null ? '<br>' . nl2br(e($r['notes'])) : '' ?></p>
           <?php endforeach; ?>
-          <?php if ($l['reviews'] === []): ?><p>لا مراجعات على هذا الإصدار بعد.</p><?php endif; ?>
+          <?php if ($l['reviews'] === []): ?><p>لا ملاحظات على هذا الإصدار بعد.</p><?php endif; ?>
         </td></tr>
         <?php endif; ?>
       <?php endforeach; ?>

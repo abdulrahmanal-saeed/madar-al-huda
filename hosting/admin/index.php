@@ -58,7 +58,7 @@ try {
 
     // OAuth callback is handled after session_start() so state/PKCE can be verified safely.
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
-    if (in_array($_GET['feed'] ?? '', ['pilot-lessons', 'pilot-review'], true)) servePilot($db, (string) $_GET['feed']);
+    if (in_array($_GET['feed'] ?? '', ['pilot-lessons', 'pilot-review', 'pilot-add'], true)) servePilot($db, (string) $_GET['feed']);
     if (($_GET['feed'] ?? '') === 'tafsir-manifest') tafsirServeManifest($db);
     if (($_GET['feed'] ?? '') === 'tafsir') tafsirServeAyah($db);
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
