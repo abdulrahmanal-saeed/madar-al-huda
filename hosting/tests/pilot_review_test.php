@@ -125,6 +125,14 @@ lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => 'lesson:synt
 lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => $id, 'version' => '1', 'hash' => $first['hash'], 'decision' => 'approved']), 'Malformed');
 lsThrows(static fn () => pilotRecordReview($db, $lp, ['lessonId' => $id, 'version' => 1, 'hash' => $first['hash'], 'decision' => 'rejected']), 'Unknown decision');
 
+// Names: a reviewer sees only their own; the dashboard (no person) sees all.
+$seen = pilotPayload($db, $lp)['lessons'][0]['reviews'];
+ls(array_unique(array_column($seen, 'reviewer')) === [PILOT_OTHER_REVIEWER], 'another reviewer is not named: ' . json_encode($seen, JSON_UNESCAPED_UNICODE));
+ls(in_array('Scholar One', array_column(pilotPayload($db, $sp)['lessons'][0]['reviews'], 'reviewer'), true), 'a reviewer sees their own name');
+$all = pilotLessonPayload($db, lessonList($db)[0], null)['reviews'];
+ls(in_array('Tester One', array_column($all, 'reviewer'), true) && in_array('Scholar One', array_column($all, 'reviewer'), true), 'the owner sees every name');
+lsThrows(static fn () => pilotKeyCreate($db, 'Scholar One', 'language'), 'مستعمل');
+
 // A lesson that changed after the reviewer read it refuses the old hash; the new version starts clean.
 $changed = lessonImportFolder($db, lsFolder(lsLesson('S-01', ' changed')), 'test', 'edit');
 ls($changed['status'] === 'updated' || $changed['version'] === 2, 'the edit is version 2: ' . json_encode($changed));
