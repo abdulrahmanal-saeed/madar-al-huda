@@ -339,7 +339,7 @@ function lessonRecordReview(PDO $db, string $lessonId, int $version, string $sta
     if (trim($reviewer) === '') throw new InvalidArgumentException('A review names its reviewer');
     $db->prepare('INSERT INTO lesson_reviews(lesson_id, version, content_hash, stage, reviewer_kind, reviewer, decision, notes, at) VALUES (?,?,?,?,?,?,?,?,?)')
         ->execute([$lessonId, $version, $row['contentHash'], $stage, $reviewerKind, trim($reviewer), $decision, $notes, time()]);
-    return ['lessonId' => $lessonId, 'version' => $version, 'stage' => $stage, 'decision' => $decision];
+    return ['id' => (int) $db->lastInsertId(), 'lessonId' => $lessonId, 'version' => $version, 'stage' => $stage, 'decision' => $decision];
 }
 
 function lessonReviews(PDO $db, string $lessonId, ?int $version = null): array
@@ -348,7 +348,7 @@ function lessonReviews(PDO $db, string $lessonId, ?int $version = null): array
     $sql = 'SELECT * FROM lesson_reviews WHERE lesson_id = ?' . ($version === null ? '' : ' AND version = ?') . ' ORDER BY id';
     $query = $db->prepare($sql);
     $query->execute($version === null ? [$lessonId] : [$lessonId, $version]);
-    return array_map(static fn (array $r): array => ['version' => (int) $r['version'], 'contentHash' => $r['content_hash'], 'stage' => $r['stage'],
+    return array_map(static fn (array $r): array => ['id' => (int) $r['id'], 'version' => (int) $r['version'], 'contentHash' => $r['content_hash'], 'stage' => $r['stage'],
         'reviewerKind' => $r['reviewer_kind'], 'reviewer' => $r['reviewer'], 'decision' => $r['decision'], 'notes' => $r['notes'], 'at' => (int) $r['at']],
         $query->fetchAll(PDO::FETCH_ASSOC));
 }

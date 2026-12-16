@@ -195,6 +195,7 @@ jobs:
           php hosting/tests/lessons_store_test.php
           php hosting/tests/lessons_mcp_test.php
           php hosting/tests/pilot_review_test.php
+          php hosting/tests/pilot_audio_test.php
           php hosting/tests/catalog_scale_test.php catalog
           php -l hosting/fiqh-stage.php
           php hosting/tests/fiqh_stage_test.php

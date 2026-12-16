@@ -16,6 +16,85 @@ final pilotReviewUri = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
 final pilotAddUri = Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
   'feed': 'pilot-add',
 });
+final pilotAudioUploadUri = Uri.https(
+  'quran.abdulrahmanalsaeed.com',
+  '/admin/',
+  {'feed': 'pilot-audio'},
+);
+
+Uri pilotAudioPlayUri(String attachmentId) => Uri.https(
+  'quran.abdulrahmanalsaeed.com',
+  '/admin/',
+  {'feed': 'pilot-audio-play', 'id': attachmentId},
+);
+
+/// Server-advertised limits for voice notes (safe defaults for older servers).
+class PilotAudioLimits {
+  const PilotAudioLimits({
+    this.maxDuration = const Duration(minutes: 10),
+    this.maxBytes = 15 * 1024 * 1024,
+    this.maxNoteLength = 2000,
+  });
+
+  final Duration maxDuration;
+  final int maxBytes;
+  final int maxNoteLength;
+
+  static PilotAudioLimits fromJson(Object? json) {
+    if (json is Map) {
+      final duration = json['maxDurationMs'];
+      final bytes = json['maxBytes'];
+      final noteLength = json['maxNoteLength'];
+      return PilotAudioLimits(
+        maxDuration: duration is int && duration > 0
+            ? Duration(milliseconds: duration)
+            : const Duration(minutes: 10),
+        maxBytes: bytes is int && bytes > 0 ? bytes : 15 * 1024 * 1024,
+        maxNoteLength: noteLength is int && noteLength > 0 ? noteLength : 2000,
+      );
+    }
+    return const PilotAudioLimits();
+  }
+}
+
+/// Metadata of one private voice attachment owned by the signed-in tester.
+class PilotAudioMeta {
+  const PilotAudioMeta({
+    required this.id,
+    required this.mime,
+    required this.format,
+    required this.bytes,
+    required this.durationMs,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String mime;
+  final String format;
+  final int bytes;
+  final int durationMs;
+  final int createdAt;
+
+  Duration get duration => Duration(milliseconds: durationMs);
+
+  static PilotAudioMeta? fromJson(Object? json) {
+    if (json case <String, Object?>{
+      'id': final String id,
+      'bytes': final int bytes,
+      'durationMs': final int durationMs,
+    }) {
+      return PilotAudioMeta(
+        id: id,
+        mime: json['mime'] is String ? json['mime'] as String : 'audio/mp4',
+        format: json['format'] is String ? json['format'] as String : 'm4a',
+        bytes: bytes,
+        durationMs: durationMs,
+        createdAt: json['createdAt'] is int ? json['createdAt'] as int : 0,
+      );
+    }
+    return null;
+  }
+}
 
 const pilotDecisionNames = {
   'not_started': ('لم تبدأ', 'Not started'),
@@ -26,7 +105,8 @@ const pilotDecisionNames = {
   'note': ('ملاحظة', 'Note'),
 };
 
-/// One recorded decision or note on one exact text.
+/// One recorded note on one exact text, optionally carrying the tester's own
+/// private voice attachment metadata.
 class PilotReviewEntry {
   const PilotReviewEntry({
     required this.stage,
@@ -34,6 +114,7 @@ class PilotReviewEntry {
     required this.reviewer,
     required this.notes,
     required this.at,
+    this.audio,
   });
 
   final String stage;
@@ -41,6 +122,7 @@ class PilotReviewEntry {
   final String reviewer;
   final String? notes;
   final int at;
+  final PilotAudioMeta? audio;
 
   static PilotReviewEntry? fromJson(Object? json) {
     if (json case <String, Object?>{
@@ -56,6 +138,7 @@ class PilotReviewEntry {
         reviewer: reviewer,
         notes: notes is String ? notes : null,
         at: at,
+        audio: PilotAudioMeta.fromJson(json['audio']),
       );
     }
     return null;
@@ -76,10 +159,15 @@ class PilotPerson {
 
 /// What the server said: who this is and every lesson with its reviews.
 class PilotFeed {
-  const PilotFeed(this.person, this.lessons);
+  const PilotFeed(
+    this.person,
+    this.lessons, {
+    this.audioLimits = const PilotAudioLimits(),
+  });
 
   final PilotPerson person;
   final List<Map<String, Object?>> lessons;
+  final PilotAudioLimits audioLimits;
 
   static PilotFeed? parse(String raw) {
     try {
@@ -96,6 +184,7 @@ class PilotFeed {
           for (final item in (json['lessons'] as List))
             if (item is Map<String, Object?>) item,
         ],
+        audioLimits: PilotAudioLimits.fromJson(json['audioLimits']),
       );
     } on FormatException {
       return null;
@@ -174,6 +263,58 @@ class PilotApi {
     }
   }
 
+  /// Uploads a private voice note (optionally with written text) using
+  /// multipart streaming and reports upload progress in bytes.
+  Future<(Map<String, Object?>?, String?)> uploadAudio({
+    required String path,
+    required String lessonId,
+    required int version,
+    required String hash,
+    required String idempotencyKey,
+    String? notes,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    try {
+      final request = _ProgressMultipartRequest(
+        'POST',
+        pilotAudioUploadUri,
+        onProgress: onProgress,
+      );
+      request.headers.addAll(_headers);
+      request.fields['lessonId'] = lessonId;
+      request.fields['version'] = '$version';
+      request.fields['hash'] = hash;
+      request.fields['idempotencyKey'] = idempotencyKey;
+      if (notes != null && notes.isNotEmpty) request.fields['notes'] = notes;
+      request.files.add(
+        await http.MultipartFile.fromPath('audio', path, filename: 'voice.m4a'),
+      );
+      final response = await client
+          .send(request)
+          .timeout(const Duration(seconds: 120));
+      final raw = await response.stream.toBytes().timeout(
+        const Duration(seconds: 60),
+      );
+      final Object? json;
+      try {
+        json = jsonDecode(utf8.decode(raw));
+      } on FormatException {
+        return (null, 'error');
+      }
+      if (response.statusCode == 200 &&
+          json is Map<String, Object?> &&
+          json['lesson'] is Map<String, Object?>) {
+        return (json['lesson'] as Map<String, Object?>, null);
+      }
+      return (
+        null,
+        json is Map<String, Object?> ? json['error'] as String? : 'error',
+      );
+    } on Object {
+      return (null, 'offline');
+    }
+  }
+
   /// Adds lessons (plain `{"id","ar","en"}` objects). The server checks the
   /// password and the lessons; each result says created, unchanged or refused
   /// with its reasons. The error is the server's code ("wrong_password",
@@ -209,5 +350,29 @@ class PilotApi {
     } on Object {
       return (null, 'offline');
     }
+  }
+}
+
+class _ProgressMultipartRequest extends http.MultipartRequest {
+  _ProgressMultipartRequest(super.method, super.url, {this.onProgress});
+
+  final void Function(int sent, int total)? onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    final inner = super.finalize();
+    final total = contentLength;
+    var sent = 0;
+    final controller = StreamController<List<int>>();
+    inner.listen(
+      (chunk) {
+        sent += chunk.length;
+        onProgress?.call(sent, total);
+        controller.add(chunk);
+      },
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    return http.ByteStream(controller.stream);
   }
 }

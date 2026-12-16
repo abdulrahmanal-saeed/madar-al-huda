@@ -162,7 +162,13 @@ void main() {
     expect(find.text('Needs changes'), findsNothing);
     await tester.tap(find.text('Add a note'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Looks clear');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Looks clear',
+    );
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
 
@@ -195,7 +201,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add a note'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Old text note');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'Old text note',
+    );
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
     expect(find.textContaining('The lesson changed'), findsOneWidget);
