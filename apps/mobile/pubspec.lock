@@ -5,10 +5,10 @@ packages:
     dependency: "direct main"
     description:
       name: adhan_dart
-      sha256: b1a280975b73052eb3b213430adf481f241bfc1cd839b2b0f4368bfe1a1b7ee5
+      sha256: a8424f263da0d9fbe81529d14ca442cf227307616526f0a6330e5375ebbd1246
       url: "https://pub.dev"
     source: hosted
-    version: "2.0.1"
+    version: "2.0.2"
   app_links:
     dependency: "direct main"
     description:
