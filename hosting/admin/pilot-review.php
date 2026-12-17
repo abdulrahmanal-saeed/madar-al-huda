@@ -23,6 +23,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/lessons-model.php';
+require_once __DIR__ . '/pilot-audio.php';
 
 const PILOT_STAGE = 'translation_review';
 const PILOT_LABEL = 'مختبر';
@@ -188,15 +189,28 @@ function pilotLessonPayload(PDO $db, array $listed, ?array $person): array
     $reviews = array_values(array_filter(lessonReviews($db, $listed['lessonId'], $listed['latestVersion']),
         static fn (array $r): bool => $r['contentHash'] === $row['contentHash']));
     $state = lessonReviewState($db, $listed['lessonId'], $listed['latestVersion']);
+    $audioByReview = pilotAudioNotesForLesson($db, $listed['lessonId'], $listed['latestVersion'], (string) $row['contentHash']);
+    $visibleReviews = [];
+    foreach ($reviews as $r) {
+        $audio = $audioByReview[(int) ($r['id'] ?? 0)] ?? null;
+        $own = $person === null || ($audio !== null && (int) $audio['reviewer_key_id'] === (int) $person['id']);
+        if ($audio !== null && $person !== null && !$own) {
+            // Other reviewers never receive audio URLs/metadata; an audio-only
+            // entry from someone else is omitted instead of appearing empty.
+            if (trim((string) ($r['notes'] ?? '')) === '') continue;
+        }
+        $entry = ['stage' => $r['stage'], 'decision' => $r['decision'],
+            'reviewer' => $person === null || $r['reviewer'] === $person['name'] ? $r['reviewer'] : PILOT_OTHER_REVIEWER,
+            'notes' => $r['notes'], 'at' => $r['at']];
+        if ($audio !== null && $own) $entry['audio'] = pilotAudioPublicMeta($audio);
+        $visibleReviews[] = $entry;
+    }
     return [
         'id' => $listed['lessonId'], 'version' => $listed['latestVersion'], 'hash' => $row['contentHash'],
         'ar' => $row['body']['content']['ar']['markup'], 'en' => $row['body']['content']['en']['markup'],
         'state' => array_map(static fn (array $s): string => (string) $s['decision'], $state),
         'mine' => null, 'needsMe' => false,
-        // A tester sees their own name only; the owner's dashboard (no person) sees every name.
-        'reviews' => array_map(static fn (array $r): array => ['stage' => $r['stage'], 'decision' => $r['decision'],
-            'reviewer' => $person === null || $r['reviewer'] === $person['name'] ? $r['reviewer'] : PILOT_OTHER_REVIEWER,
-            'notes' => $r['notes'], 'at' => $r['at']], $reviews),
+        'reviews' => $visibleReviews,
     ];
 }
 
@@ -205,8 +219,12 @@ function pilotPayload(PDO $db, array $person): array
     lessonMigrate($db);
     $assigned = pilotAssignedLessons(lessonList($db), $person);
     $lessons = array_map(static fn (array $l): array => pilotLessonPayload($db, $l, $person), $assigned);
+    $audio = pilotAudioSettings($db);
     return ['person' => ['name' => $person['name'], 'role' => 'tester', 'label' => PILOT_LABEL,
-        'lessonLimit' => $person['lessonLimit'] ?? null], 'stage' => PILOT_STAGE, 'lessons' => $lessons];
+        'lessonLimit' => $person['lessonLimit'] ?? null], 'stage' => PILOT_STAGE,
+        'audioLimits' => ['maxDurationMs' => $audio['audio_max_duration_seconds'] * 1000,
+            'maxBytes' => $audio['audio_max_bytes'], 'maxNoteLength' => PILOT_MAX_NOTE],
+        'lessons' => $lessons];
 }
 
 /** Record one decision from a pilot key. Returns the lesson as the reader should now show it. */
@@ -331,27 +349,92 @@ function pilotAdminAction(PDO $db, array $user, string $action): array
         pilotSetAddPassword($db, field('password'));
         return ['detail' => 'add-password set'];
     }
+    if ($action === 'pilot_audio_settings') {
+        $duration = field('audio_max_duration_seconds');
+        $maxMb = field('audio_max_mb');
+        $quotaMb = field('audio_quota_mb');
+        foreach (['audio_max_duration_seconds' => $duration, 'audio_max_mb' => $maxMb, 'audio_quota_mb' => $quotaMb] as $name => $value) {
+            if (preg_match('/^\d{1,10}$/D', $value) !== 1) throw new InvalidArgumentException('قيمة إعدادات الصوت غير صالحة: ' . $name);
+        }
+        $saved = pilotAudioSaveSettings($db, (int) $duration, (int) $maxMb * 1048576, (int) $quotaMb * 1048576);
+        return ['detail' => 'audio settings ' . $saved['max_duration_seconds'] . 's/' . $saved['max_bytes'] . '/' . $saved['quota_bytes']];
+    }
+    if ($action === 'pilot_audio_delete') {
+        $deleted = pilotAudioOwnerDelete($db, field('attachment_id'), 'dashboard:' . (string) ($user['username'] ?? 'owner'));
+        return ['detail' => 'delete audio ' . $deleted['id'] . ($deleted['already'] ? ' (already deleted)' : '')];
+    }
     throw new InvalidArgumentException('إجراء غير صالح.');
 }
 
 const PILOT_DECISION_LABELS = ['note' => 'ملاحظة', 'approved' => 'سليم', 'passed' => 'سليم', 'changes_requested' => 'يحتاج تعديلًا', 'rejected' => 'مرفوض'];
+const PILOT_REVIEW_TYPE_LABELS = ['all' => 'الكل', 'written' => 'ملاحظات مكتوبة', 'voice' => 'ملاحظات صوتية', 'combined' => 'مكتوبة وصوتية'];
+
+function pilotBytesLabel(int $bytes): string
+{
+    if ($bytes >= 1073741824) return number_format($bytes / 1073741824, 2) . ' GB';
+    if ($bytes >= 1048576) return number_format($bytes / 1048576, 2) . ' MB';
+    if ($bytes >= 1024) return number_format($bytes / 1024, 1) . ' KB';
+    return $bytes . ' B';
+}
+
+function pilotDurationLabel(int $ms): string
+{
+    $seconds = max(0, (int) round($ms / 1000));
+    return sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);
+}
 
 function pilotAdminView(PDO $db): void
 {
     $new = $_SESSION['pilot_new_key'] ?? null;
     unset($_SESSION['pilot_new_key']);
     $keys = pilotKeys($db);
-    $lessons = array_map(static fn (array $l): array => pilotLessonPayload($db, $l, null), lessonList($db));
-    $focus = is_string($_GET['lesson'] ?? null) ? $_GET['lesson'] : null;
+    $lessons = lessonList($db);
+    $stats = pilotAudioStats($db);
+    $settings = pilotAudioSettings($db);
+    $options = pilotReviewFilterOptions($db);
+    $filters = [
+        'review_type' => is_string($_GET['review_type'] ?? null) ? $_GET['review_type'] : 'all',
+        'reviewer' => is_string($_GET['reviewer'] ?? null) ? trim($_GET['reviewer']) : '',
+        'lesson' => is_string($_GET['lesson'] ?? null) ? trim($_GET['lesson']) : '',
+        'version' => is_string($_GET['version'] ?? null) && ctype_digit($_GET['version']) ? (int) $_GET['version'] : null,
+        'date_from' => is_string($_GET['date_from'] ?? null) ? trim($_GET['date_from']) : '',
+        'date_to' => is_string($_GET['date_to'] ?? null) ? trim($_GET['date_to']) : '',
+    ];
+    if (!isset(PILOT_REVIEW_TYPE_LABELS[$filters['review_type']])) $filters['review_type'] = 'all';
+    $history = pilotReviewHistory($db, $filters, 200);
     ?>
     <h2>مراجعة الدروس من التطبيق التجريبي</h2>
-    <p>المختبرون يعملون من «مدار - تجربة الدروس» بمفاتيحهم. كل مفتاح مختبر يقرأ الدروس ويترك ملاحظاته فقط، ولا شيء هنا ينشر درسًا. يمكنك تحديد عدد دروس معيّن لكل مختبر (أول دروس القائمة) أو ترك الحقل فارغًا ليرى كل الدروس.</p>
+    <p>المختبرون يعملون من «مدار - تجربة الدروس» بمفاتيحهم. كل مفتاح مختبر يقرأ الدروس ويترك ملاحظات مكتوبة أو صوتية فقط، ولا شيء هنا ينشر درسًا. يمكنك تحديد عدد دروس معيّن لكل مختبر (أول دروس القائمة) أو ترك الحقل فارغًا ليرى كل الدروس.</p>
     <?php if (is_array($new)): ?>
       <div class="notice"><strong>المفتاح الجديد لـ <?= e($new['name']) ?>:</strong>
         <code dir="ltr"><?= e($new['key']) ?></code><br>
         عدد الدروس: <?= $new['lessonLimit'] === null ? 'كل الدروس' : (int) $new['lessonLimit'] ?><br>
         انسخه الآن وأرسله لصاحبه؛ لن يظهر مرة أخرى.</div>
     <?php endif; ?>
+
+    <h3>إحصاءات المراجعة والتخزين</h3>
+    <table>
+      <thead><tr><th>ملاحظات مكتوبة</th><th>ملاحظات صوتية</th><th>مكتوبة وصوتية معًا</th><th>إجمالي مدة التسجيلات</th><th>مساحة الصوت المستخدمة</th><th>من الحصة</th></tr></thead>
+      <tbody><tr>
+        <td><?= (int) $stats['written_notes'] ?></td>
+        <td><?= (int) $stats['voice_notes'] ?></td>
+        <td><?= (int) $stats['combined_reviews'] ?></td>
+        <td><?= e(pilotDurationLabel($stats['total_duration_ms'])) ?></td>
+        <td><?= e(pilotBytesLabel($stats['total_bytes'])) ?></td>
+        <td><?= e((string) $stats['quota_percent']) ?>% من <?= e(pilotBytesLabel($stats['quota_bytes'])) ?><?php if ($stats['deleted_audio'] > 0): ?> · ملفات محذوفة: <?= (int) $stats['deleted_audio'] ?><?php endif; ?></td>
+      </tr></tbody>
+    </table>
+
+    <h3>إعدادات الصوت</h3>
+    <form method="post">
+      <?php controls('pilot_audio_settings'); ?>
+      <label>أقصى مدة للتسجيل (ثانية، 1 - 1800) <input type="number" name="audio_max_duration_seconds" min="1" max="1800" value="<?= (int) $settings['audio_max_duration_seconds'] ?>" required></label>
+      <label>أقصى حجم للملف (ميغابايت، 1 - 100) <input type="number" name="audio_max_mb" min="1" max="100" value="<?= (int) max(1, (int) round($settings['audio_max_bytes'] / 1048576)) ?>" required></label>
+      <label>حصة التخزين الصوتي (ميغابايت، حتى 10240) <input type="number" name="audio_quota_mb" min="1" max="10240" value="<?= (int) max(1, (int) round($settings['audio_quota_bytes'] / 1048576)) ?>" required></label>
+      <button>حفظ إعدادات الصوت</button>
+    </form>
+    <p>الملفات الصوتية تُحفظ خارج مجلد الموقع في <bdi>.madar-admin/pilot-audio/</bdi> بأسماء مولّدة من الخادم وبصلاحيات 0600. الحد الافتراضي: 10 دقائق و15 ميغابايت لكل تسجيل.</p>
+
     <h3>المفاتيح</h3>
     <form method="post">
       <?php controls('pilot_key_create'); ?>
@@ -371,6 +454,7 @@ function pilotAdminView(PDO $db): void
       <?php endforeach; ?>
       </tbody>
     </table>
+
     <h3>كلمة سر زر «إضافة درس»</h3>
     <p><?= pilotAddPasswordIsSet($db) ? 'كلمة السر مضبوطة.' : 'لم تُضبط بعد: الزر لا يعمل حتى تضبطها.' ?> تُحفظ مشفّرة ولا تظهر لأحد، وخمس محاولات خاطئة تقفل المفتاح 15 دقيقة.</p>
     <form method="post" autocomplete="off">
@@ -378,27 +462,65 @@ function pilotAdminView(PDO $db): void
       <label>كلمة سر جديدة <input type="password" name="password" minlength="6" required></label>
       <button>حفظ</button>
     </form>
+
     <h3>الدروس (<?= count($lessons) ?>)</h3>
     <table>
-      <thead><tr><th>الدرس</th><th>الإصدار</th><th>ملاحظات</th></tr></thead>
+      <thead><tr><th>الدرس</th><th>العنوان</th><th>الإصدار</th><th>الملاحظات</th></tr></thead>
       <tbody>
       <?php foreach ($lessons as $l):
-          $notes = array_filter($l['reviews'], static fn (array $r): bool => $r['notes'] !== null && $r['notes'] !== ''); ?>
+          $countRow = $db->prepare('SELECT COUNT(*) FROM lesson_reviews r LEFT JOIN pilot_audio_notes a ON a.review_id = r.id WHERE r.lesson_id = ? AND r.version = ?');
+          $countRow->execute([$l['lessonId'], $l['latestVersion']]);
+          $reviewCount = (int) $countRow->fetchColumn(); ?>
         <tr>
-          <td><a href="<?= e(route('pilot') . '&' . http_build_query(['lesson' => $l['id']])) ?>"><?= e(substr($l['id'], strrpos($l['id'], ':') + 1)) ?></a></td>
-          <td><?= (int) $l['version'] ?></td>
-          <td><?= count($notes) ?></td>
+          <td><code dir="ltr"><?= e($l['lessonId']) ?></code></td>
+          <td><?= e((string) ($l['title']['ar'] ?? $l['title']['en'] ?? '')) ?></td>
+          <td><?= (int) $l['latestVersion'] ?></td>
+          <td><a href="<?= e(route('pilot') . '&lesson=' . rawurlencode($l['lessonId']) . '#pilot-reviews') ?>"><?= $reviewCount ?> ملاحظة</a></td>
         </tr>
-        <?php if ($focus === $l['id']): ?>
-        <tr><td colspan="3">
-          <?php foreach ($l['reviews'] as $r): ?>
-            <p><strong><?= e($r['reviewer']) ?></strong> · <?= e(PILOT_DECISION_LABELS[$r['decision']] ?? $r['decision']) ?>
-              · <?= e(date('Y-m-d H:i', $r['at'])) ?><?= $r['notes'] !== null ? '<br>' . nl2br(e($r['notes'])) : '' ?></p>
-          <?php endforeach; ?>
-          <?php if ($l['reviews'] === []): ?><p>لا ملاحظات على هذا الإصدار بعد.</p><?php endif; ?>
-        </td></tr>
-        <?php endif; ?>
       <?php endforeach; ?>
+      </tbody>
+    </table>
+
+    <h3 id="pilot-reviews">سجل الملاحظات الصوتية والمكتوبة</h3>
+    <form method="get">
+      <input type="hidden" name="section" value="pilot">
+      <label>النوع <select name="review_type"><?php foreach (PILOT_REVIEW_TYPE_LABELS as $value => $label): ?><option value="<?= e($value) ?>"<?= $filters['review_type'] === $value ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
+      <label>المختبر <select name="reviewer"><option value="">الكل</option><?php foreach ($options['reviewers'] as $reviewer): ?><option value="<?= e($reviewer) ?>"<?= $filters['reviewer'] === $reviewer ? ' selected' : '' ?>><?= e($reviewer) ?></option><?php endforeach; ?></select></label>
+      <label>الدرس <select name="lesson"><option value="">الكل</option><?php foreach ($options['lessons'] as $lesson): ?><option value="<?= e($lesson['id']) ?>"<?= $filters['lesson'] === $lesson['id'] ? ' selected' : '' ?>><?= e(substr($lesson['id'], strrpos($lesson['id'], ':') + 1) . ' — ' . ($lesson['title']['ar'] ?? $lesson['title']['en'] ?? '')) ?></option><?php endforeach; ?></select></label>
+      <label>الإصدار <select name="version"><option value="">الكل</option><?php foreach ($options['versions'] as $version): ?><option value="<?= $version ?>"<?= $filters['version'] === $version ? ' selected' : '' ?>><?= $version ?></option><?php endforeach; ?></select></label>
+      <label>من تاريخ <input type="date" name="date_from" value="<?= e($filters['date_from']) ?>"></label>
+      <label>إلى تاريخ <input type="date" name="date_to" value="<?= e($filters['date_to']) ?>"></label>
+      <button>تصفية</button> <a href="<?= e(route('pilot')) ?>">مسح الفلاتر</a>
+    </form>
+    <table>
+      <thead><tr><th>الدرس</th><th>الإصدار</th><th>المختبر</th><th>التاريخ والوقت</th><th>النوع</th><th>الملاحظة المكتوبة</th><th>التسجيل الصوتي</th></tr></thead>
+      <tbody>
+      <?php foreach ($history as $r):
+          $title = $r['title']['ar'] ?? $r['title']['en'] ?? '';
+          $audio = $r['audio']; ?>
+        <tr>
+          <td><code dir="ltr"><?= e($r['lessonId']) ?></code><?php if ($title !== ''): ?><br><?= e((string) $title) ?><?php endif; ?></td>
+          <td><?= (int) $r['lessonVersion'] ?></td>
+          <td><?= e($r['reviewer']) ?></td>
+          <td><?= e(date('Y-m-d H:i', $r['at'])) ?></td>
+          <td><?= e(PILOT_REVIEW_TYPE_LABELS[$r['type']] ?? $r['type']) ?></td>
+          <td><?= $r['notes'] !== null ? nl2br(e($r['notes'])) : '—' ?></td>
+          <td>
+            <?php if ($audio === null): ?>
+              —
+            <?php elseif ($audio['status'] !== 'ready'): ?>
+              تم حذف الملف الصوتي<?= $audio['deletedAt'] !== null ? ' · ' . e(date('Y-m-d H:i', $audio['deletedAt'])) : '' ?><?= $audio['deletedBy'] !== null ? ' · ' . e($audio['deletedBy']) : '' ?>
+            <?php else:
+              $audioUrl = './?feed=pilot-audio-owner&id=' . rawurlencode($audio['id']); ?>
+              المدة <?= e(pilotDurationLabel($audio['durationMs'])) ?> · الحجم <?= e(pilotBytesLabel($audio['bytes'])) ?> · <?= e(strtoupper($audio['format'])) ?><br>
+              <audio controls preload="none" src="<?= e($audioUrl) ?>" aria-label="تشغيل الملاحظة الصوتية"></audio><br>
+              <a href="<?= e($audioUrl . '&download=1') ?>">تنزيل التسجيل</a>
+              <form method="post"><?php controls('pilot_audio_delete'); ?><input type="hidden" name="attachment_id" value="<?= e($audio['id']) ?>"><button>حذف الملف الصوتي</button></form>
+            <?php endif; ?>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if ($history === []): ?><tr><td colspan="7">لا ملاحظات مطابقة للفلاتر.</td></tr><?php endif; ?>
       </tbody>
     </table>
     <?php

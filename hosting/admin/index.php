@@ -59,6 +59,8 @@ try {
     // OAuth callback is handled after session_start() so state/PKCE can be verified safely.
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
     if (in_array($_GET['feed'] ?? '', ['pilot-lessons', 'pilot-review', 'pilot-add'], true)) servePilot($db, (string) $_GET['feed']);
+    if (($_GET['feed'] ?? '') === 'pilot-audio') servePilotAudioUpload($db);
+    if (($_GET['feed'] ?? '') === 'pilot-audio-play') servePilotReviewerAudio($db, $_GET);
     if (($_GET['feed'] ?? '') === 'tafsir-manifest') tafsirServeManifest($db);
     if (($_GET['feed'] ?? '') === 'tafsir') tafsirServeAyah($db);
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
@@ -117,7 +119,7 @@ try {
 }
 
 header('Cache-Control: no-store');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 header('Strict-Transport-Security: max-age=31536000');
 // Sessions live in the private storage folder with the same lifetime as a
 // sign-in, so shared-hosting cleanup cannot end them early and an open login
@@ -242,6 +244,10 @@ if ($active && $user === null) {
     // The account was disabled or removed: end this session.
     $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     $active = false;
+}
+if (($_GET['feed'] ?? '') === 'pilot-audio-owner') {
+    if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
+    servePilotOwnerAudio($db, $user, $_GET);
 }
 // OAuth requires an authenticated owner and a persisted session. A same-origin
 // POST/303/GET separates the form submission from the external navigation,

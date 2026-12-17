@@ -19,6 +19,7 @@ Future<void> main() async {
   final directory =
       await getExternalStorageDirectory() ??
       await getApplicationSupportDirectory();
+  final support = await getApplicationSupportDirectory();
   final preferences = await SharedPreferencesWithCache.create(
     cacheOptions: const SharedPreferencesWithCacheOptions(),
   );
@@ -27,6 +28,7 @@ Future<void> main() async {
       child: PilotApp(
         file: File('${directory.path}/$pilotFileName'),
         preferences: preferences,
+        audioDirectory: Directory('${support.path}/pilot-audio'),
       ),
     ),
   );

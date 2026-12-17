@@ -11,6 +11,7 @@ import '../core/theme/app_theme.dart';
 import '../features/journeys/domain/lesson_markup.dart';
 import '../features/journeys/presentation/journey_lesson_view.dart';
 import 'pilot_review.dart';
+import 'pilot_voice_composer.dart';
 
 const pilotFileName = 'pilot-lessons.json';
 
@@ -118,6 +119,7 @@ class PilotApp extends StatefulWidget {
     required this.preferences,
     this.client,
     this.refreshEvery = const Duration(seconds: 30),
+    this.audioDirectory,
     super.key,
   });
 
@@ -131,6 +133,9 @@ class PilotApp extends StatefulWidget {
   /// How often the open app asks the server for changes.
   final Duration refreshEvery;
 
+  /// Private application directory for unsent/offline voice recordings.
+  final Directory? audioDirectory;
+
   @override
   State<PilotApp> createState() => _PilotAppState();
 }
@@ -141,11 +146,15 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
   late var _scale = widget.preferences.getDouble('pilot.scale') ?? 1.0;
   late final http.Client _client = widget.client ?? http.Client();
   late final File _cache = File('${widget.file.parent.path}/pilot-cache.json');
+  late final Directory _audioDirectory =
+      widget.audioDirectory ??
+      Directory('${widget.file.parent.path}/pilot-audio');
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   Timer? _timer;
   var _busy = false;
   PilotPerson? _person;
   String? _status;
+  PilotAudioLimits _audioLimits = const PilotAudioLimits();
   List<PilotLesson> _lessons = const [];
 
   String? get _key => widget.preferences.getString('pilot.key');
@@ -179,6 +188,7 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
       final feed = PilotFeed.parse(_cache.readAsStringSync());
       if (feed != null) {
         _person = feed.person;
+        _audioLimits = feed.audioLimits;
         return [for (final item in feed.lessons) ?pilotLessonFromJson(item)];
       }
     }
@@ -209,6 +219,7 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
           }
           setState(() {
             _person = feed.person;
+            _audioLimits = feed.audioLimits;
             _lessons = [
               for (final item in feed.lessons) ?pilotLessonFromJson(item),
             ];
@@ -456,6 +467,43 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
     );
   }
 
+  Future<(Map<String, Object?>?, String?)> _uploadAudio({
+    required String lessonId,
+    required int version,
+    required String hash,
+    required String path,
+    required String idempotencyKey,
+    required String notes,
+    required void Function(int sent, int total) onProgress,
+  }) async {
+    final key = _key;
+    if (key == null) return (null, 'unauthorized');
+    final (json, error) = await PilotApi(_client, key).uploadAudio(
+      path: path,
+      lessonId: lessonId,
+      version: version,
+      hash: hash,
+      idempotencyKey: idempotencyKey,
+      notes: notes,
+      onProgress: onProgress,
+    );
+    if (json != null && mounted) {
+      final updated = pilotLessonFromJson(json);
+      if (updated != null) {
+        await widget.preferences.remove('pilot.etag');
+        if (!mounted) return (json, error);
+        setState(() {
+          _lessons = [
+            for (final lesson in _lessons)
+              lesson.id == updated.id ? updated : lesson,
+          ];
+        });
+        unawaited(_refresh(force: true));
+      }
+    }
+    return (json, error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ar = _language == 'ar';
@@ -633,7 +681,11 @@ class _PilotAppState extends State<PilotApp> with WidgetsBindingObserver {
               language: _language,
               preferences: widget.preferences,
               person: _person,
+              ownerKey: _key,
+              audioDirectory: _audioDirectory,
+              audioLimits: _audioLimits,
               onReview: (decision, notes) => _submit(lesson, decision, notes),
+              onUploadAudio: _uploadAudio,
             ),
           ),
         );
@@ -651,7 +703,11 @@ class PilotLessonPage extends StatefulWidget {
     required this.language,
     required this.preferences,
     this.person,
+    this.ownerKey,
+    this.audioDirectory,
+    this.audioLimits = const PilotAudioLimits(),
     this.onReview,
+    this.onUploadAudio,
     super.key,
   });
 
@@ -659,6 +715,9 @@ class PilotLessonPage extends StatefulWidget {
   final String language;
   final SharedPreferencesWithCache preferences;
   final PilotPerson? person;
+  final String? ownerKey;
+  final Directory? audioDirectory;
+  final PilotAudioLimits audioLimits;
 
   /// Sends a decision; returns the lesson as it now stands and an error text.
   final Future<(PilotLesson?, String?)> Function(
@@ -666,6 +725,9 @@ class PilotLessonPage extends StatefulWidget {
     String? notes,
   )?
   onReview;
+
+  /// Uploads a private voice note (optionally with written text).
+  final PilotVoiceUpload? onUploadAudio;
 
   @override
   State<PilotLessonPage> createState() => _PilotLessonPageState();
@@ -768,7 +830,15 @@ class _PilotLessonPageState extends State<PilotLessonPage> {
                 '${(pilotDecisionNames[review.decision] ?? pilotDecisionNames['note']!).let((n) => ar ? n.$1 : n.$2)}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              if (review.notes case final note?) Text(note),
+              if (review.notes case final note? when note.isNotEmpty)
+                Text(note),
+              if (review.audio case final audio?) ...[
+                const SizedBox(height: 6),
+                PilotServerAudioPlayer(
+                  audio: audio,
+                  ownerKey: widget.ownerKey ?? '',
+                ),
+              ],
             ],
             if (person != null && widget.onReview != null) ...[
               const SizedBox(height: 12),
@@ -798,6 +868,29 @@ class _PilotLessonPageState extends State<PilotLessonPage> {
                     child: Text(ar ? 'إضافة ملاحظة' : 'Add a note'),
                   ),
                 ],
+              ),
+            ],
+            if (person != null &&
+                widget.onUploadAudio != null &&
+                lesson.hash != null &&
+                widget.ownerKey != null &&
+                widget.audioDirectory != null) ...[
+              const SizedBox(height: 8),
+              PilotVoiceComposer(
+                lessonId: lesson.id,
+                lessonVersion: lesson.version,
+                lessonHash: lesson.hash!,
+                ownerKey: widget.ownerKey!,
+                limits: widget.audioLimits,
+                audioDirectory: widget.audioDirectory!,
+                preferences: widget.preferences,
+                onUpload: widget.onUploadAudio!,
+                onUploaded: (json) {
+                  final updated = pilotLessonFromJson(json);
+                  if (updated != null && mounted) {
+                    setState(() => _lesson = updated);
+                  }
+                },
               ),
             ],
           ],
