@@ -3,7 +3,7 @@ description: "Madar Al-Huda (مدار الهدى) — a free, bilingual Islamic 
 publish_to: 'none'
 
 # versionName+versionCode. Bump per release; see plan/PHASE_06_RELEASE.md.
-version: 0.1.0+1
+version: 0.1.0+4
 
 environment:
   sdk: ^3.14.0

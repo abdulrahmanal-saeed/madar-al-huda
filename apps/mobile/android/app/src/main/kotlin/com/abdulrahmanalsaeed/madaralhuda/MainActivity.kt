@@ -25,6 +25,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
     private val compass by lazy { CompassStream() }
+    private val pilotAudio by lazy { PilotAudioRecorder(this) }
     private var notificationRequest: MethodChannel.Result? = null
     private var feedbackImageRequest: MethodChannel.Result? = null
 
@@ -215,6 +216,7 @@ class MainActivity : AudioServiceActivity() {
                 result.error("storage", "Free space is unavailable", null)
             }
         }
+        MethodChannel(messenger, "madar/pilot_audio").setMethodCallHandler(pilotAudio)
         MethodChannel(messenger, "madar/geomagnetic").setMethodCallHandler { call, result ->            if (call.method != "declination") {
                 result.notImplemented()
                 return@setMethodCallHandler
@@ -286,6 +288,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 4412) ContentNews.refreshPermission(this)
+        if (requestCode == 4413) pilotAudio.onPermissionResult(requestCode, grantResults)
         if (requestCode == 4411) {
             val allowed = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
             notificationRequest?.success(UpdateNotifications.setEnabled(this, allowed))
@@ -294,6 +297,7 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onPause() {
+        pilotAudio.onHostPause()
         compass.pause()
         super.onPause()
     }
@@ -303,6 +307,8 @@ class MainActivity : AudioServiceActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         EventChannel(messenger, "madar/compass").setStreamHandler(null)
         MethodChannel(messenger, "madar/geomagnetic").setMethodCallHandler(null)
+        MethodChannel(messenger, "madar/pilot_audio").setMethodCallHandler(null)
+        pilotAudio.dispose()
         MethodChannel(messenger, "madar/share").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/storage").setMethodCallHandler(null)
         MethodChannel(messenger, "madar/updates").setMethodCallHandler(null)

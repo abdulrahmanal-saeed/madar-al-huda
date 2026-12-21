@@ -39,6 +39,7 @@ require __DIR__ . '/tafsir-admin.php';
 require_once __DIR__ . '/tafsir-journey-admin.php';
 require_once __DIR__ . '/journeys-admin.php';
 require_once __DIR__ . '/journeys-public.php';
+require_once __DIR__ . '/pilot-review.php';
 require_once __DIR__ . '/tafsir-public.php';
 require_once __DIR__ . '/hadith-feed.php';
 require_once __DIR__ . '/academy-feed.php';
@@ -59,6 +60,9 @@ try {
 
     // OAuth callback is handled after session_start() so state/PKCE can be verified safely.
     if (($_GET['feed'] ?? '') === 'content-news') serveContentNews($db);
+    if (in_array($_GET['feed'] ?? '', ['pilot-lessons', 'pilot-review', 'pilot-add'], true)) servePilot($db, (string) $_GET['feed']);
+    if (($_GET['feed'] ?? '') === 'pilot-audio') servePilotAudioUpload($db);
+    if (($_GET['feed'] ?? '') === 'pilot-audio-play') servePilotReviewerAudio($db, $_GET);
     if (($_GET['feed'] ?? '') === 'tafsir-manifest') tafsirServeManifest($db);
     if (($_GET['feed'] ?? '') === 'tafsir') tafsirServeAyah($db);
     if (($_GET['feed'] ?? '') === 'tafsir-search') tafsirServeSearch($db);
@@ -129,7 +133,7 @@ try {
 }
 
 header('Cache-Control: no-store');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 header('Strict-Transport-Security: max-age=31536000');
 // Sessions live in the private storage folder with the same lifetime as a
 // sign-in, so shared-hosting cleanup cannot end them early and an open login
@@ -226,7 +230,7 @@ $sections = [
     'users' => 'المستخدمون', 'audit' => 'سجل التعديلات', 'account' => 'حسابي', 'cloud' => 'التخزين السحابي',
     'catalog' => 'كتالوج المحتوى', 'relationships' => 'مدير العلاقات', 'topics' => 'الموضوعات والتصنيف',
     'graph' => 'مستكشف الشبكة المعرفية', 'import_center' => 'مركز الاستيراد',
-    'tafsir' => 'إدارة التفاسير',
+    'tafsir' => 'إدارة التفاسير', 'pilot' => 'مراجعة الدروس التجريبية',
 ];
 if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
 if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
@@ -291,6 +295,10 @@ if ($active && $user === null) {
 }
 if (($_GET['feed'] ?? '') === 'm3-preview') {
     m3ServePreviewResponse(m3PreviewResponse($db, is_string($_GET['token'] ?? null) ? $_GET['token'] : '', $user));
+}
+if (($_GET['feed'] ?? '') === 'pilot-audio-owner') {
+    if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
+    servePilotOwnerAudio($db, $user, $_GET);
 }
 // OAuth requires an authenticated owner and a persisted session. A same-origin
 // POST/303/GET separates the form submission from the external navigation,
@@ -577,6 +585,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($section !== 'review') throw new InvalidArgumentException('افتح قائمة المراجعة أولًا.');
             require_once __DIR__ . '/review-selection.php';
             $_SESSION['notice'] = reviewSelection($db, $user, $_POST);
+        } elseif (str_starts_with($action, 'pilot_')) {
+            if ($section !== 'pilot') throw new InvalidArgumentException('افتح صفحة مراجعة الدروس التجريبية أولًا.');
+            $result = pilotAdminAction($db, $user, $action);
+            audit($db, (string) $user['username'], $action, 'pilot', (string) $result['detail']);
+            header('Location: ' . route($section, $topic), true, 303);
+            exit;
         } elseif (str_starts_with($action, 'jrn_')) {
             if ($section !== 'journeys') throw new InvalidArgumentException('Invalid journeys section');
             $result = jrnAdminAction($db, $user, $action);
@@ -949,7 +963,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1105,14 +1119,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1327,6 +1341,8 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php qtjAdminView($db, $qtjPreview); ?>
     <?php elseif ($section === 'journeys'): ?>
       <?php jrnAdminView($db, $jrnPreview); ?>
+    <?php elseif ($section === 'pilot'): ?>
+      <?php pilotAdminView($db); ?>
     <?php elseif ($section === 'tafsir'): ?>
       <?php require __DIR__ . '/tafsir-admin-view.php'; ?>
     <?php elseif ($section === 'catalog' || $section === 'relationships' || $section === 'topics' || $section === 'graph' || $section === 'import_center'): ?>

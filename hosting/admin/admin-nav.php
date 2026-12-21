@@ -109,7 +109,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
 
     $areas = [
         'home' => ['اليوم' => [$page('home')]],
-        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('history')]],
+        'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('pilot'), $page('history')]],
         'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('widget_content')]],
         'library' => ['المكتبة' => $library],
         'journeys' => ['الرحلات الإيمانية' => [$journeysHub, $page('tafsir_journey')]],

@@ -566,12 +566,16 @@ function catalogProphetSource(PDO $db): array
  * Records the hadith encyclopedia owns. Read through the same tables the
  * hadith tools use; ids keep their stable form.
  */
-function catalogHadithSource(PDO $db): array
+function catalogHadithSource(PDO $db, ?array $ids = null, ?string $onlyKind = null): array
 {
     $has = $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'hadith_items'")->fetchColumn();
     if (!$has) return [];
     $out = [];
-    $rows = $db->query('SELECT id, kind, revision, status, published_revision, sort_order FROM hadith_items ORDER BY kind, sort_order, id')->fetchAll(PDO::FETCH_ASSOC);
+    if ($ids === []) return [];
+    $query = $db->prepare('SELECT id, kind, revision, status, published_revision, sort_order FROM hadith_items'
+        . ($ids === null ? '' : ' WHERE kind = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')') . ' ORDER BY kind, sort_order, id');
+    $query->execute($ids === null ? [] : array_merge([(string) $onlyKind], array_values($ids)));
+    $rows = $query->fetchAll(PDO::FETCH_ASSOC);
     foreach ($rows as $row) {
         $kind = (string) $row['kind'];
         $type = match ($kind) { 'book' => 'hadith_book', 'chapter' => 'hadith_chapter', 'hadith' => 'hadith', default => null };
@@ -591,6 +595,17 @@ function catalogHadithSource(PDO $db): array
             'status' => (string) $row['status'], 'revision' => (int) $row['revision'], 'publishedRevision' => $row['published_revision'] !== null ? (int) $row['published_revision'] : null];
     }
     return $out;
+}
+
+/** Hadith records for exact ids, without reading the tens of thousands of other hadiths. */
+function catalogHadithRecordsById(PDO $db, string $type, array $ids): array
+{
+    $records = [];
+    $kind = ['hadith' => 'hadith', 'hadith_book' => 'book', 'hadith_chapter' => 'chapter'][$type] ?? null;
+    foreach ($kind === null ? [] : catalogHadithSource($db, $ids, $kind) as $source) {
+        $records[] = catalogApplyOverlay(catalogHadithRecord($source), catalogOverlayRow($db, $type, $source['id']));
+    }
+    return $records;
 }
 
 function catalogHadithRecord(array $source): array
@@ -1057,7 +1072,9 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
             $records[] = $record + ($withText ? ['text' => catalogSourceText($row, $type)] : []);
         }
     }
-    foreach (catalogHadithSource($db) as $source) {
+    // Reading every hadith takes seconds and hundreds of megabytes: only when a hadith type was asked for.
+    $wantsHadith = $allowed === null || isset($allowed['hadith']) || isset($allowed['hadith_book']) || isset($allowed['hadith_chapter']);
+    foreach ($wantsHadith ? catalogHadithSource($db) : [] as $source) {
         if ($allowed !== null && !isset($allowed[$source['type']])) continue;
         $record = catalogApplyOverlay(catalogHadithRecord($source), $overlay[$source['type']][$source['id']] ?? null);
         $records[] = $record + ($withText ? ['text' => catalogSourceText($source['row'], $source['type'])] : []);
@@ -1073,8 +1090,9 @@ function catalogRecordsBuild(PDO $db, ?array $types = null, bool $withText = fal
         $record = catalogApplyOverlay(catalogFiqhIssueRecord($issue), $overlay['fiqh_issue'][$issue['id']] ?? null);
         $records[] = $record + ($withText ? ['text' => catalogSourceText($issue['body'], 'fiqh_issue')] : []);
     }
-    $academy = catalogAcademySource($db);
-    $academyMedia = catalogAcademyMediaIndex($db);
+    $wantsAcademy = $allowed === null || array_filter(array_keys($allowed), static fn (string $t): bool => str_starts_with($t, 'academy_')) !== [];
+    $academy = $wantsAcademy ? catalogAcademySource($db) : ['items' => [], 'levels' => [], 'tracks' => []];
+    $academyMedia = $wantsAcademy ? catalogAcademyMediaIndex($db) : [];
     foreach ($academy['items'] as $source) {
         if ($allowed !== null && !isset($allowed[$source['type']])) continue;
         $record = catalogApplyOverlay(catalogAcademyRecord($source), $overlay[$source['type']][$source['id']] ?? null);
@@ -1559,9 +1577,11 @@ function catalogResolveOne(PDO $db, string $reference, ?string $type = null, ?in
         return ['success' => true, 'record' => $record, 'resolvedBy' => 'store'];
     }
     $types = $type !== null ? [$type] : array_keys(catalogTypes());
-    $candidates = [];
-    foreach (catalogRecords($db, $types) as $record) {
-        if ($record['originalId'] === $reference) $candidates[] = $record;
+    $candidates = $type !== null && str_starts_with($type, 'hadith') ? catalogHadithRecordsById($db, $type, [$reference]) : [];
+    if ($candidates === [] && !($type === 'hadith' && catalogOverlayRow($db, $type, $reference) === null)) {
+        foreach (catalogRecords($db, $types) as $record) {
+            if ($record['originalId'] === $reference) $candidates[] = $record;
+        }
     }
     // A series episode was historically written as "<section>/<episode>"; accept the
     // three-part form and the declared type token ("seerah", "companions") as aliases.
@@ -1575,11 +1595,7 @@ function catalogResolveOne(PDO $db, string $reference, ?string $type = null, ?in
     // Old "mh:<collection>-<number>" references resolve through the real entry index.
     if ($candidates === [] && ($type === null || $type === 'hadith')) {
         $stableIds = catalogLegacyHadithStableIds($db, $reference);
-        if ($stableIds !== []) {
-            foreach (catalogRecords($db, ['hadith']) as $record) {
-                if (in_array($record['originalId'], $stableIds, true)) $candidates[] = $record;
-            }
-        }
+        if ($stableIds !== []) $candidates = catalogHadithRecordsById($db, 'hadith', $stableIds);
     }
     if ($candidates === [] && $type === null) {
         // A raw reference may match one type's grammar. Resolve only what the stores can confirm.
