@@ -211,7 +211,8 @@ class MushafFiles {
   Future<void> _delay(Duration wait) {
     final custom = _customDelay;
     if (custom != null) return custom(wait);
-    if (_disposed) return Future<void>.error(StateError('MushafFiles disposed'));
+    if (_disposed)
+      return Future<void>.error(StateError('MushafFiles disposed'));
     final completer = Completer<void>();
     late final Timer timer;
     timer = Timer(wait, () {
@@ -270,9 +271,7 @@ class MushafFiles {
         // A damaged copy is downloaded again.
       }
     }
-    final data = await _withRetry(
-      () => api.mushafPage(source.id, page),
-    );
+    final data = await _withRetry(() => api.mushafPage(source.id, page));
     parseQcfGlyphs(data, source, page);
     await _keep(dataName(source, page), utf8.encode(jsonEncode(data)));
     return data;
@@ -293,9 +292,7 @@ class MushafFiles {
       if (response.statusCode != 200) {
         throw MushafHttpException(
           response.statusCode,
-          retryAfter: parseRetryAfterHeader(
-            response.headers['retry-after'],
-          ),
+          retryAfter: parseRetryAfterHeader(response.headers['retry-after']),
           uri: uri,
         );
       }

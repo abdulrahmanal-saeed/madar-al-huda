@@ -36,14 +36,7 @@ abstract final class AppTheme {
     BrandSeason season = BrandSeason.regular,
     DesignRuntimeConfig? design,
     bool highContrast = false,
-  }) => _forMode(
-    false,
-    reduceMotion,
-    remote,
-    season,
-    design,
-    highContrast,
-  );
+  }) => _forMode(false, reduceMotion, remote, season, design, highContrast);
 
   static ThemeData dark({
     bool reduceMotion = false,
@@ -51,14 +44,7 @@ abstract final class AppTheme {
     BrandSeason season = BrandSeason.regular,
     DesignRuntimeConfig? design,
     bool highContrast = false,
-  }) => _forMode(
-    true,
-    reduceMotion,
-    remote,
-    season,
-    design,
-    highContrast,
-  );
+  }) => _forMode(true, reduceMotion, remote, season, design, highContrast);
 
   static ThemeData _forMode(
     bool dark,
@@ -499,20 +485,21 @@ abstract final class AppTheme {
       TextStyle? style,
       double height, [
       FontWeight weight = FontWeight.w600,
-    ]) => tune(
-      style,
-      height: tokens?.titleHeight ?? height,
-      weight: tokens?.titleWeight ?? weight,
-      size: tokens?.titleSize ?? 1,
-      family: headFont,
-    )?.copyWith(
-      fontFamilyFallback: const ['NotoSansArabic'],
-      fontVariations: [
-        FontVariation.weight(
-          (tokens?.titleWeight ?? weight).value.toDouble(),
-        ),
-      ],
-    );
+    ]) =>
+        tune(
+          style,
+          height: tokens?.titleHeight ?? height,
+          weight: tokens?.titleWeight ?? weight,
+          size: tokens?.titleSize ?? 1,
+          family: headFont,
+        )?.copyWith(
+          fontFamilyFallback: const ['NotoSansArabic'],
+          fontVariations: [
+            FontVariation.weight(
+              (tokens?.titleWeight ?? weight).value.toDouble(),
+            ),
+          ],
+        );
 
     return base.copyWith(
       displayLarge: heading(base.displayLarge, 1.25),

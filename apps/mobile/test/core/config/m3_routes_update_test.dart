@@ -19,34 +19,51 @@ import 'm3_test_fixture.dart';
 void main() {
   final nowSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
 
-  testWidgets('legacy Adhkar links redirect to canonical routes and real screens', (tester) async {
-    await pumpMadarApp(tester, initialLocation: '/adhkar/morning');
-    final morning = tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first);
-    expect(morning.destination, AdhkarDestination.morning);
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(MaterialApp)),
-    );
-    expect(
-      container.read(appRouterProvider).routeInformationProvider.value.uri.path,
-      '/worship/adhkar/morning',
-    );
+  testWidgets(
+    'legacy Adhkar links redirect to canonical routes and real screens',
+    (tester) async {
+      await pumpMadarApp(tester, initialLocation: '/adhkar/morning');
+      final morning = tester.widget<AdhkarScreen>(
+        find.byType(AdhkarScreen).first,
+      );
+      expect(morning.destination, AdhkarDestination.morning);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      expect(
+        container
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path,
+        '/worship/adhkar/morning',
+      );
 
-    await pumpMadarApp(tester, initialLocation: '/adhkar/listen?dua=evening');
-    expect(find.byType(ListeningDuasScreen), findsOneWidget);
-    final listenContainer = ProviderScope.containerOf(
-      tester.element(find.byType(MaterialApp)),
-    );
-    expect(
-      listenContainer.read(appRouterProvider).routeInformationProvider.value.uri.path,
-      '/worship/adhkar/listen',
-    );
+      await pumpMadarApp(tester, initialLocation: '/adhkar/listen?dua=evening');
+      expect(find.byType(ListeningDuasScreen), findsOneWidget);
+      final listenContainer = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      expect(
+        listenContainer
+            .read(appRouterProvider)
+            .routeInformationProvider
+            .value
+            .uri
+            .path,
+        '/worship/adhkar/listen',
+      );
 
-    await pumpMadarApp(tester, initialLocation: '/worship/adhkar/quran-duas');
-    final duas = tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first);
-    expect(duas.destination, AdhkarDestination.quranDuas);
-  });
+      await pumpMadarApp(tester, initialLocation: '/worship/adhkar/quran-duas');
+      final duas = tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first);
+      expect(duas.destination, AdhkarDestination.quranDuas);
+    },
+  );
 
-  testWidgets('canonical Adhkar sub-routes all resolve under the tab branch', (tester) async {
+  testWidgets('canonical Adhkar sub-routes all resolve under the tab branch', (
+    tester,
+  ) async {
     await pumpMadarApp(tester, initialLocation: '/worship/adhkar/morning');
     expect(
       tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first).destination,
@@ -59,13 +76,18 @@ void main() {
       tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first).destination,
       AdhkarDestination.quranDuas,
     );
-    await pumpMadarApp(tester, initialLocation: '/worship/adhkar/group/evening');
+    await pumpMadarApp(
+      tester,
+      initialLocation: '/worship/adhkar/group/evening',
+    );
     final group = tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first);
     expect(group.destination, AdhkarDestination.group);
     expect(group.groupId, 'evening');
   });
 
-  testWidgets('new signed config re-evaluates gates while inside a screen', (tester) async {
+  testWidgets('new signed config re-evaluates gates while inside a screen', (
+    tester,
+  ) async {
     final gen2 = jsonEncode(
       m3TestEnvelope(
         generation: 2,
@@ -122,7 +144,12 @@ void main() {
     expect(find.byType(GlobalSearchScreen), findsOneWidget);
     await container
         .read(m3ConfigControllerProvider.notifier)
-        .refresh(now: DateTime.fromMillisecondsSinceEpoch(nowSeconds * 1000, isUtc: true));
+        .refresh(
+          now: DateTime.fromMillisecondsSinceEpoch(
+            nowSeconds * 1000,
+            isUtc: true,
+          ),
+        );
     await tester.pumpAndSettle();
     expect(find.byType(GlobalSearchScreen), findsNothing);
     expect(find.byType(RouteUnavailableScreen), findsOneWidget);
@@ -133,16 +160,26 @@ void main() {
     );
   });
 
-  testWidgets('shared /app prefix resolves canonical routes and legacy aliases stay guarded', (tester) async {
-    await pumpMadarApp(tester, initialLocation: '/app/worship/adhkar/morning');
-    expect(
-      tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first).destination,
-      AdhkarDestination.morning,
-    );
-    await pumpMadarApp(tester, initialLocation: '/app/adhkar/quran-duas');
-    expect(
-      tester.widget<AdhkarScreen>(find.byType(AdhkarScreen).first).destination,
-      AdhkarDestination.quranDuas,
-    );
-  });
+  testWidgets(
+    'shared /app prefix resolves canonical routes and legacy aliases stay guarded',
+    (tester) async {
+      await pumpMadarApp(
+        tester,
+        initialLocation: '/app/worship/adhkar/morning',
+      );
+      expect(
+        tester
+            .widget<AdhkarScreen>(find.byType(AdhkarScreen).first)
+            .destination,
+        AdhkarDestination.morning,
+      );
+      await pumpMadarApp(tester, initialLocation: '/app/adhkar/quran-duas');
+      expect(
+        tester
+            .widget<AdhkarScreen>(find.byType(AdhkarScreen).first)
+            .destination,
+        AdhkarDestination.quranDuas,
+      );
+    },
+  );
 }

@@ -77,10 +77,11 @@ void main() {
     expect(journey.definition.title.ar, 'رحلة إلى رمضان');
     expect(journey.definition.title.en, 'Journey to Ramadan');
     expect(journey.definition.validate(), isEmpty);
-    expect(
-      journey.definition.phases.map((phase) => phase.id).toList(),
-      ['before', 'during', 'after'],
-    );
+    expect(journey.definition.phases.map((phase) => phase.id).toList(), [
+      'before',
+      'during',
+      'after',
+    ]);
     expect(
       journey.definition.phases.map((phase) => phase.sessions.length).toList(),
       [60, 30, 7],
@@ -95,20 +96,17 @@ void main() {
     expect(bef01.minutes, 5);
     expect(bef01.anchor?.event.id, 'ramadan-start');
     expect(bef01.anchor?.offsetDays, -60);
-    expect(
-      bef01.blocks.map((block) => block.type).toList(),
-      [
-        'overview',
-        'detailed',
-        'note',
-        'reflection',
-        'quran-range',
-        'article',
-        'article',
-        'hadith',
-        'academy-lesson',
-      ],
-    );
+    expect(bef01.blocks.map((block) => block.type).toList(), [
+      'overview',
+      'detailed',
+      'note',
+      'reflection',
+      'quran-range',
+      'article',
+      'article',
+      'hadith',
+      'academy-lesson',
+    ]);
     expect(
       bef01.blocks
           .where((block) => block.reference != null)
@@ -178,32 +176,43 @@ void main() {
 
     // A `lesson` document for RAM-BEF-01 is accepted per language; an
     // older client that does not know `lesson` keeps only the old kinds.
-    final withLesson = JourneySessionContent.parse({
-      ..._readJson(_sessionFixture),
-      'documents': [
-        ...(_readJson(_sessionFixture)['documents'] as List),
-        {
-          'kind': 'lesson',
-          'language': 'en',
-          'plainText': _placeholderLesson(title: 'RAM-BEF-01 placeholder lesson'),
-        },
-        {
-          'kind': 'lesson-v9',
-          'language': 'en',
-          'plainText': 'unknown future kind is skipped',
-        },
-      ],
-    }, journeyId: 'ramadan-v2', sessionId: 'RAM-BEF-01');
+    final withLesson = JourneySessionContent.parse(
+      {
+        ..._readJson(_sessionFixture),
+        'documents': [
+          ...(_readJson(_sessionFixture)['documents'] as List),
+          {
+            'kind': 'lesson',
+            'language': 'en',
+            'plainText': _placeholderLesson(
+              title: 'RAM-BEF-01 placeholder lesson',
+            ),
+          },
+          {
+            'kind': 'lesson-v9',
+            'language': 'en',
+            'plainText': 'unknown future kind is skipped',
+          },
+        ],
+      },
+      journeyId: 'ramadan-v2',
+      sessionId: 'RAM-BEF-01',
+    );
     expect(withLesson.lesson('en')?.title, 'RAM-BEF-01 placeholder lesson');
     expect(withLesson.lessonLanguage('en'), 'en');
     // A missing Arabic lesson is not replaced by the English one.
     expect(withLesson.lesson('ar'), isNull);
     expect(withLesson.lessonLanguage('ar'), 'ar');
-    expect(withLesson.text('overview', 'en'), contains('Begin a sincere return'));
+    expect(
+      withLesson.text('overview', 'en'),
+      contains('Begin a sincere return'),
+    );
   });
 
   test('R07 journeys and session cache, sync and offline through real loopback server', () async {
-    final temp = Directory.systemTemp.createTempSync('madar-r07-journey-cache-');
+    final temp = Directory.systemTemp.createTempSync(
+      'madar-r07-journey-cache-',
+    );
     addTearDown(() => temp.deleteSync(recursive: true));
     final journeysBytes = File(_journeysFixture).readAsBytesSync();
     final sessionBytes = File(_sessionFixture).readAsBytesSync();
@@ -281,32 +290,23 @@ void main() {
     expect(remote.single.id, 'ramadan-v2');
     expect(remote.single.offline, isTrue);
     expect(remote.single.homeVisible, isTrue);
-    final content = await online
-        .read(
-          journeySessionContentProvider((
-            journeyId: 'ramadan-v2',
-            sessionId: 'RAM-BEF-01',
-          )).future,
-        );
+    final content = await online.read(
+      journeySessionContentProvider((
+        journeyId: 'ramadan-v2',
+        sessionId: 'RAM-BEF-01',
+      )).future,
+    );
     expect(content, isNotNull);
     expect(content!.text('overview', 'en'), contains('Begin a sincere return'));
     expect(content.text('overview', 'ar'), contains('أن تبدأ توبة صادقة'));
+    expect(File('${temp.path}/madar-journeys-v1.json').existsSync(), isTrue);
     expect(
-      File('${temp.path}/madar-journeys-v1.json').existsSync(),
+      File('${temp.path}/madar-journey-ramadan-v2-RAM-BEF-01.json')
+          .existsSync(),
       isTrue,
     );
-    expect(
-      File('${temp.path}/madar-journey-ramadan-v2-RAM-BEF-01.json').existsSync(),
-      isTrue,
-    );
-    expect(
-      requests.where((r) => r.contains('feed=journeys')).length,
-      1,
-    );
-    expect(
-      requests.where((r) => r.contains('feed=journey-session')).length,
-      1,
-    );
+    expect(requests.where((r) => r.contains('feed=journeys')).length, 1);
+    expect(requests.where((r) => r.contains('feed=journey-session')).length, 1);
 
     // Sync: a fresh read revalidates against the server with ETag; 304 keeps
     // the cached validated copy and does not rewrite it.
@@ -319,23 +319,19 @@ void main() {
     final synced = makeContainer();
     addTearDown(synced.dispose);
     final syncedJourneys = await synced.read(remoteJourneysProvider.future);
-    final syncedContent = await synced
-        .read(
-          journeySessionContentProvider((
-            journeyId: 'ramadan-v2',
-            sessionId: 'RAM-BEF-01',
-          )).future,
-        );
+    final syncedContent = await synced.read(
+      journeySessionContentProvider((
+        journeyId: 'ramadan-v2',
+        sessionId: 'RAM-BEF-01',
+      )).future,
+    );
     expect(syncedJourneys.single.id, 'ramadan-v2');
-    expect(syncedContent?.text('overview', 'en'), content.text('overview', 'en'));
     expect(
-      requests.where((r) => r.contains('feed=journeys')).length,
-      2,
+      syncedContent?.text('overview', 'en'),
+      content.text('overview', 'en'),
     );
-    expect(
-      requests.where((r) => r.contains('feed=journey-session')).length,
-      2,
-    );
+    expect(requests.where((r) => r.contains('feed=journeys')).length, 2);
+    expect(requests.where((r) => r.contains('feed=journey-session')).length, 2);
     expect(journeyCacheFile.readAsStringSync(), journeysCachedBefore);
     expect(sessionCacheFile.readAsStringSync(), sessionCachedBefore);
 
@@ -349,13 +345,12 @@ void main() {
     expect(offlineJourneys, hasLength(1));
     expect(offlineJourneys.single.id, 'ramadan-v2');
     expect(offlineJourneys.single.offline, isTrue);
-    final offlineContent = await offline
-        .read(
-          journeySessionContentProvider((
-            journeyId: 'ramadan-v2',
-            sessionId: 'RAM-BEF-01',
-          )).future,
-        );
+    final offlineContent = await offline.read(
+      journeySessionContentProvider((
+        journeyId: 'ramadan-v2',
+        sessionId: 'RAM-BEF-01',
+      )).future,
+    );
     expect(offlineContent, isNotNull);
     expect(
       offlineContent!.text('overview', 'en'),
@@ -378,10 +373,7 @@ void main() {
           tester,
           store: store,
           deviceLocales: [locale],
-          initialLocation: AppRoutes.journeySession(
-            'ramadan-v2',
-            'RAM-BEF-01',
-          ),
+          initialLocation: AppRoutes.journeySession('ramadan-v2', 'RAM-BEF-01'),
           additionalOverrides: [
             journeyCatalogProvider.overrideWithValue([_ramadanEntry()]),
             journeySessionContentProvider.overrideWith(
@@ -390,7 +382,10 @@ void main() {
           ],
         );
         expect(find.byType(JourneySessionScreen), findsOneWidget);
-        expect(find.byKey(const ValueKey('journey-session-RAM-BEF-01')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('journey-session-RAM-BEF-01')),
+          findsOneWidget,
+        );
         expect(find.byKey(const ValueKey('journey-lesson')), findsNothing);
         expect(
           find.text(ar ? 'البداية مع التوبة' : 'Beginning with repentance'),
@@ -398,7 +393,9 @@ void main() {
         );
         expect(
           find.textContaining(
-            ar ? 'أن تبدأ توبة صادقة اليوم' : 'Begin a sincere return to Allah today',
+            ar
+                ? 'أن تبدأ توبة صادقة اليوم'
+                : 'Begin a sincere return to Allah today',
           ),
           findsOneWidget,
         );
@@ -416,9 +413,7 @@ void main() {
         );
         // Related material from the released definition is present.
         expect(find.text('FND-ETH-05'), findsNothing);
-        final complete = find.byKey(
-          const ValueKey('journey-session-complete'),
-        );
+        final complete = find.byKey(const ValueKey('journey-session-complete'));
         expect(complete, findsOneWidget);
         await tester.scrollUntilVisible(
           complete,
@@ -457,10 +452,7 @@ void main() {
           tester,
           store: store,
           deviceLocales: [locale],
-          initialLocation: AppRoutes.journeySession(
-            'ramadan-v2',
-            'RAM-BEF-01',
-          ),
+          initialLocation: AppRoutes.journeySession('ramadan-v2', 'RAM-BEF-01'),
           additionalOverrides: [
             journeyCatalogProvider.overrideWithValue([_ramadanEntry()]),
             journeySessionContentProvider.overrideWith(
@@ -472,7 +464,9 @@ void main() {
         expect(done, findsOneWidget);
         expect(
           find.textContaining(
-            ar ? 'أن تبدأ توبة صادقة اليوم' : 'Begin a sincere return to Allah today',
+            ar
+                ? 'أن تبدأ توبة صادقة اليوم'
+                : 'Begin a sincere return to Allah today',
           ),
           findsOneWidget,
         );
@@ -483,35 +477,36 @@ void main() {
       'R07 modern lesson view works for RAM-BEF-01 in ${locale.languageCode} with related material after notes',
       (tester) async {
         final ar = locale.languageCode == 'ar';
-        final lessonDoc = JourneySessionContent.parse({
-          ..._readJson(_sessionFixture),
-          'documents': [
-            ...(_readJson(_sessionFixture)['documents'] as List),
-            {
-              'kind': 'lesson',
-              'language': 'en',
-              'plainText': _placeholderLesson(
-                title: 'Placeholder RAM-BEF-01 lesson',
-              ),
-            },
-            {
-              'kind': 'lesson',
-              'language': 'ar',
-              'plainText': _placeholderLesson(
-                title: 'درس تجريبي لـ RAM-BEF-01',
-                language: 'ar',
-              ),
-            },
-          ],
-        }, journeyId: 'ramadan-v2', sessionId: 'RAM-BEF-01');
+        final lessonDoc = JourneySessionContent.parse(
+          {
+            ..._readJson(_sessionFixture),
+            'documents': [
+              ...(_readJson(_sessionFixture)['documents'] as List),
+              {
+                'kind': 'lesson',
+                'language': 'en',
+                'plainText': _placeholderLesson(
+                  title: 'Placeholder RAM-BEF-01 lesson',
+                ),
+              },
+              {
+                'kind': 'lesson',
+                'language': 'ar',
+                'plainText': _placeholderLesson(
+                  title: 'درس تجريبي لـ RAM-BEF-01',
+                  language: 'ar',
+                ),
+              },
+            ],
+          },
+          journeyId: 'ramadan-v2',
+          sessionId: 'RAM-BEF-01',
+        );
         await pumpMadarApp(
           tester,
           store: InMemoryKeyValueStore({firstRunDoneKey: true}),
           deviceLocales: [locale],
-          initialLocation: AppRoutes.journeySession(
-            'ramadan-v2',
-            'RAM-BEF-01',
-          ),
+          initialLocation: AppRoutes.journeySession('ramadan-v2', 'RAM-BEF-01'),
           additionalOverrides: [
             journeyCatalogProvider.overrideWithValue([_ramadanEntry()]),
             journeySessionContentProvider.overrideWith(
@@ -530,13 +525,24 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.byKey(const ValueKey('journey-lesson-practice')), findsOneWidget);
-        expect(find.byKey(const ValueKey('journey-lesson-quran-39:53')), findsOneWidget);
-        expect(find.byKey(const ValueKey('journey-lesson-related')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('journey-lesson-practice')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('journey-lesson-quran-39:53')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('journey-lesson-related')),
+          findsOneWidget,
+        );
         // A lesson replaces the session's short overview texts.
         expect(
           find.textContaining(
-            ar ? 'أن تبدأ توبة صادقة اليوم' : 'Begin a sincere return to Allah today',
+            ar
+                ? 'أن تبدأ توبة صادقة اليوم'
+                : 'Begin a sincere return to Allah today',
           ),
           findsNothing,
         );
@@ -551,54 +557,63 @@ void main() {
     );
   }
 
-  testWidgets('R07 legacy progress and pre-lesson data remain compatible on RAM-BEF-01', (tester) async {
-    // A progress record written before planId/definitionVersion/lesson kinds.
-    final legacyStore = InMemoryKeyValueStore({
-      firstRunDoneKey: true,
-      journeysStorageKey: jsonEncode({
-        'version': 1,
-        'journeys': {
-          'ramadan-v2': {
-            'journeyId': 'ramadan-v2',
-            'sessions': {
-              'RAM-BEF-01': {'completed': true},
+  testWidgets(
+    'R07 legacy progress and pre-lesson data remain compatible on RAM-BEF-01',
+    (tester) async {
+      // A progress record written before planId/definitionVersion/lesson kinds.
+      final legacyStore = InMemoryKeyValueStore({
+        firstRunDoneKey: true,
+        journeysStorageKey: jsonEncode({
+          'version': 1,
+          'journeys': {
+            'ramadan-v2': {
+              'journeyId': 'ramadan-v2',
+              'sessions': {
+                'RAM-BEF-01': {'completed': true},
+              },
+            },
+            'future-journey': {
+              'journeyId': 'future-journey',
+              'sessions': {
+                'X1': {'completed': true},
+              },
             },
           },
-          'future-journey': {
-            'journeyId': 'future-journey',
-            'sessions': {'X1': {'completed': true}},
-          },
-        },
-      }),
-    });
-    final enrollment = JourneysStore(legacyStore).read('ramadan-v2');
-    expect(enrollment, isNotNull);
-    expect(enrollment!.definitionVersion, 1);
-    expect(enrollment.planId, isNull);
-    expect(enrollment.completedSessions, contains('RAM-BEF-01'));
-    // Unknown journey records are kept as stored, not dropped.
-    final rawAfter = jsonDecode(legacyStore.getString(journeysStorageKey)!)
-        as Map<String, dynamic>;
-    expect((rawAfter['journeys'] as Map).containsKey('future-journey'), isTrue);
+        }),
+      });
+      final enrollment = JourneysStore(legacyStore).read('ramadan-v2');
+      expect(enrollment, isNotNull);
+      expect(enrollment!.definitionVersion, 1);
+      expect(enrollment.planId, isNull);
+      expect(enrollment.completedSessions, contains('RAM-BEF-01'));
+      // Unknown journey records are kept as stored, not dropped.
+      final rawAfter = jsonDecode(
+        legacyStore.getString(journeysStorageKey)!,
+      ) as Map<String, dynamic>;
+      expect(
+        (rawAfter['journeys'] as Map).containsKey('future-journey'),
+        isTrue,
+      );
 
-    await pumpMadarApp(
-      tester,
-      store: legacyStore,
-      deviceLocales: const [Locale('en')],
-      initialLocation: AppRoutes.journeySession('ramadan-v2', 'RAM-BEF-01'),
-      additionalOverrides: [
-        journeyCatalogProvider.overrideWithValue([_ramadanEntry()]),
-        journeySessionContentProvider.overrideWith(
-          (_, _) async => _actualProbe(),
-        ),
-      ],
-    );
-    expect(find.byType(JourneySessionScreen), findsOneWidget);
-    expect(find.textContaining('Begin a sincere return'), findsOneWidget);
-    final done = find.byKey(const ValueKey('journey-session-done'));
-    expect(done, findsOneWidget);
-    await tester.scrollUntilVisible(done, 300, scrollable: pageScrollable);
-    await tester.pumpAndSettle();
-    expect(done, findsOneWidget);
-  });
+      await pumpMadarApp(
+        tester,
+        store: legacyStore,
+        deviceLocales: const [Locale('en')],
+        initialLocation: AppRoutes.journeySession('ramadan-v2', 'RAM-BEF-01'),
+        additionalOverrides: [
+          journeyCatalogProvider.overrideWithValue([_ramadanEntry()]),
+          journeySessionContentProvider.overrideWith(
+            (_, _) async => _actualProbe(),
+          ),
+        ],
+      );
+      expect(find.byType(JourneySessionScreen), findsOneWidget);
+      expect(find.textContaining('Begin a sincere return'), findsOneWidget);
+      final done = find.byKey(const ValueKey('journey-session-done'));
+      expect(done, findsOneWidget);
+      await tester.scrollUntilVisible(done, 300, scrollable: pageScrollable);
+      await tester.pumpAndSettle();
+      expect(done, findsOneWidget);
+    },
+  );
 }

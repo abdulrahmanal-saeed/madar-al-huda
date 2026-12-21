@@ -26,8 +26,7 @@ Image m3ArtworkImage(
   final bytes = scope?.artwork[slot];
   if (ref != null && ref.isRemote) {
     final valid =
-        bytes != null &&
-        m3ValidateArtworkBytes(bytes, sha256: ref.sha256!).ok;
+        bytes != null && m3ValidateArtworkBytes(bytes, sha256: ref.sha256!).ok;
     if (valid) {
       return Image.memory(
         bytes,
@@ -42,8 +41,7 @@ Image m3ArtworkImage(
       );
     }
   }
-  final asset =
-      ref != null && !ref.isRemote
+  final asset = ref != null && !ref.isRemote
       ? ref.asset!
       : fallbackAsset ??
             artworkSet?.fallbackAsset(slot) ??
@@ -135,7 +133,9 @@ class M3ArtworkImage extends StatelessWidget {
               gaplessPlayback: true,
             )
           : Image.asset(
-              fallbackAsset ?? artworkSet?.fallbackAsset(slot) ?? m3ArtworkFallbacks[slot]!,
+              fallbackAsset ??
+                  artworkSet?.fallbackAsset(slot) ??
+                  m3ArtworkFallbacks[slot]!,
               width: width,
               height: height,
               fit: fit,

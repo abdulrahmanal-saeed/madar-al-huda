@@ -128,8 +128,7 @@ class _LabHttpClient implements HttpClient {
   @override
   int? get maxConnectionsPerHost => _inner.maxConnectionsPerHost;
   @override
-  set maxConnectionsPerHost(int? value) =>
-      _inner.maxConnectionsPerHost = value;
+  set maxConnectionsPerHost(int? value) => _inner.maxConnectionsPerHost = value;
 
   @override
   bool get autoUncompress => _inner.autoUncompress;

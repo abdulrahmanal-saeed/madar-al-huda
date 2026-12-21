@@ -73,12 +73,14 @@ GoRouter buildAppRouter({
       // Shared links are https://…/app/<route>; on the website the app
       // itself answers them. Strip the prefix and canonicalize legacy
       // aliases in the same step so no redirect loop or missing route occurs.
-      final path when path.startsWith('/app/') => state.uri
-          .replace(
-            path: m3CanonicalLegacyRoute(path.substring(4)) ??
-                path.substring(4),
-          )
-          .toString(),
+      final path when path.startsWith('/app/') =>
+        state.uri
+            .replace(
+              path:
+                  m3CanonicalLegacyRoute(path.substring(4)) ??
+                  path.substring(4),
+            )
+            .toString(),
       // The website has no background reminders or downloads.
       AppRoutes.reminders ||
       AppRoutes.downloads when !phoneOnlyFeatures => AppRoutes.settings,
@@ -91,9 +93,7 @@ GoRouter buildAppRouter({
       // Legacy remembrance links keep working but canonical paths live under
       // the Adhkar destination (/worship/adhkar/...).
       final path when m3CanonicalLegacyRoute(path) != null =>
-        state.uri
-            .replace(path: m3CanonicalLegacyRoute(path)!)
-            .toString(),
+        state.uri.replace(path: m3CanonicalLegacyRoute(path)!).toString(),
       AppRoutes.learning => AppRoutes.library,
       final path when path.startsWith('${AppRoutes.learning}/') =>
         state.uri
@@ -234,8 +234,9 @@ GoRouter buildAppRouter({
                   ),
                   GoRoute(
                     path: 'morning',
-                    builder: (_, _) =>
-                        const AdhkarScreen(destination: AdhkarDestination.morning),
+                    builder: (_, _) => const AdhkarScreen(
+                      destination: AdhkarDestination.morning,
+                    ),
                   ),
                   GoRoute(
                     path: 'quran-duas',

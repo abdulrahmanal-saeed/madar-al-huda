@@ -646,14 +646,15 @@ class _QuickAccess extends ConsumerWidget {
             // narrower or larger-text layouts wrap onto more rows instead of
             // hiding a primary action outside a horizontal scroll viewport.
             final gap = 6 * spacing;
-            final scale =
-                MediaQuery.textScalerOf(context).scale(12) / 12;
-            final minTileWidth =
-                (72.0 * spacing * scale).clamp(72.0, 180.0).toDouble();
-            final columns =
-                ((width + gap) / (minTileWidth + gap)).floor().clamp(1, 4);
-            final tileWidth =
-                ((width - gap * (columns - 1)) / columns).floorToDouble();
+            final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+            final minTileWidth = (72.0 * spacing * scale)
+                .clamp(72.0, 180.0)
+                .toDouble();
+            final columns = ((width + gap) / (minTileWidth + gap))
+                .floor()
+                .clamp(1, 4);
+            final tileWidth = ((width - gap * (columns - 1)) / columns)
+                .floorToDouble();
             return Wrap(
               key: const ValueKey('home-quick-access'),
               spacing: gap,

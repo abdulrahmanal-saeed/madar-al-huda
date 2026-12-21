@@ -47,7 +47,8 @@ String _envelopeRaw(String id) =>
 Uint8List _asset(String rel) => File('$_packDir/$rel').readAsBytesSync();
 
 Map<String, Object?> _assetMeta(String name) =>
-    (_meta['assets'] as Map).cast<String, Object?>()[name]! as Map<String, Object?>;
+    (_meta['assets'] as Map).cast<String, Object?>()[name]!
+        as Map<String, Object?>;
 
 Map<String, Uint8List> _artworkByUrl() {
   final raw = (_meta['artworkResponses'] as Map).cast<String, String>();
@@ -139,8 +140,7 @@ void main() {
 
   setUpAll(() {
     _packDir = packDir;
-    _meta = (jsonDecode(File('$_packDir/cases.json').readAsStringSync())
-            as Map)
+    _meta = (jsonDecode(File('$_packDir/cases.json').readAsStringSync()) as Map)
         .cast<String, Object?>();
     _cases = (_meta['cases'] as List)
         .map((item) => (item as Map).cast<String, Object?>())
@@ -158,14 +158,19 @@ void main() {
       (_meta['evaluatedAtEpoch'] as int) * 1000,
       isUtc: true,
     );
-    _validLightLogo = _asset(_assetMeta('r07-logo-light.png')['path'] as String);
+    _validLightLogo = _asset(
+      _assetMeta('r07-logo-light.png')['path'] as String,
+    );
     _validDarkLogo = _asset(_assetMeta('r07-logo-dark.png')['path'] as String);
-    _validV2LightLogo =
-        _asset(_assetMeta('r07-logo-v2-light.png')['path'] as String);
-    _validV2DarkLogo =
-        _asset(_assetMeta('r07-logo-v2-dark.png')['path'] as String);
-    _truncatedLogo =
-        _asset(_assetMeta('r07-logo-truncated.png')['path'] as String);
+    _validV2LightLogo = _asset(
+      _assetMeta('r07-logo-v2-light.png')['path'] as String,
+    );
+    _validV2DarkLogo = _asset(
+      _assetMeta('r07-logo-v2-dark.png')['path'] as String,
+    );
+    _truncatedLogo = _asset(
+      _assetMeta('r07-logo-truncated.png')['path'] as String,
+    );
   });
 
   tearDownAll(() {
@@ -184,74 +189,84 @@ void main() {
     }
   });
 
-  test('R07 pack metadata, public key pin, key disposal markers and build 306', () {
-    expect(_meta['packId'], 'madar-m3-r07-dev-pack-v1');
-    expect(_meta['privateKeyRetained'], isFalse);
-    expect(_meta['privateKeyDisposed'], isTrue);
-    expect(_meta['privateKeyTempDirEmpty'], isTrue);
-    expect(_meta['channel'], 'dev');
-    expect(_meta['platform'], 'android');
-    expect(_meta['renderer'], 'flutter');
-    expect(_meta['keyId'], 'dev-r07-local-01');
-    expect((_meta['clientContext'] as Map)['build'], 306);
-    expect(_client.build, 306);
-    expect(_meta['validUntilEpoch'] as int, greaterThan(_now.millisecondsSinceEpoch ~/ 1000 + 364 * 86400));
-    expect(
-      _publicJwk.keys.toSet(),
-      {'kid', 'kty', 'alg', 'use', 'n', 'e', 'channels'},
-    );
-    expect(_publicJwk['channels'], ['dev']);
-    expect(
-      _publicJwk.keys.where(
-        (key) =>
-            const {'d', 'p', 'q', 'dp', 'dq', 'qi', 'oth'}.contains(key),
-      ),
-      isEmpty,
-    );
-    expect(_keys.find('dev-r07-local-01'), isNotNull);
-    expect(_cases, hasLength(30));
-    for (final item in _cases) {
-      final file = File('$_packDir/${item['file']}');
-      expect(file.existsSync(), isTrue, reason: '${item['id']} file');
-      final bytes = file.readAsBytesSync();
+  test(
+    'R07 pack metadata, public key pin, key disposal markers and build 306',
+    () {
+      expect(_meta['packId'], 'madar-m3-r07-dev-pack-v1');
+      expect(_meta['privateKeyRetained'], isFalse);
+      expect(_meta['privateKeyDisposed'], isTrue);
+      expect(_meta['privateKeyTempDirEmpty'], isTrue);
+      expect(_meta['channel'], 'dev');
+      expect(_meta['platform'], 'android');
+      expect(_meta['renderer'], 'flutter');
+      expect(_meta['keyId'], 'dev-r07-local-01');
+      expect((_meta['clientContext'] as Map)['build'], 306);
+      expect(_client.build, 306);
       expect(
-        sha256.convert(bytes).toString(),
-        item['envelopeSha256'],
-        reason: '${item['id']} envelope hash',
+        _meta['validUntilEpoch'] as int,
+        greaterThan(_now.millisecondsSinceEpoch ~/ 1000 + 364 * 86400),
       );
-      final manifest = (item['manifest'] as Map).cast<String, Object?>();
-      expect(manifest['keyId'], 'dev-r07-local-01');
-      if (item['id'] != 'reject_wrong_channel') {
-        expect(manifest['channel'], 'dev');
-      }
-      if (item['id'] != 'reject_wrong_renderer') {
-        expect(manifest['renderer'], 'flutter');
-      }
-    }
-    final walk = Directory(_packDir)
-        .listSync(recursive: true)
-        .whereType<File>()
-        .where((file) => file.lengthSync() < 2000000);
-    for (final file in walk) {
-      final text = latin1.decode(file.readAsBytesSync(), allowInvalid: true);
+      expect(_publicJwk.keys.toSet(), {
+        'kid',
+        'kty',
+        'alg',
+        'use',
+        'n',
+        'e',
+        'channels',
+      });
+      expect(_publicJwk['channels'], ['dev']);
       expect(
-        text.contains('BEGIN PRIVATE KEY') ||
-            text.contains('BEGIN RSA PRIVATE KEY'),
-        isFalse,
-        reason: 'private key marker in ${file.path}',
+        _publicJwk.keys.where(
+          (key) => const {'d', 'p', 'q', 'dp', 'dq', 'qi', 'oth'}.contains(key),
+        ),
+        isEmpty,
       );
-    }
-    _results.add({
-      'id': 'pack_metadata',
-      'status': 'pass',
-      'caseCount': _cases.length,
-      'keyId': _meta['keyId'],
-      'publicKeyFingerprintSha256': _meta['publicKeyFingerprintSha256'],
-      'privateKeyDisposed': _meta['privateKeyDisposed'],
-      'clientBuild': _client.build,
-      'validUntilEpoch': _meta['validUntilEpoch'],
-    });
-  });
+      expect(_keys.find('dev-r07-local-01'), isNotNull);
+      expect(_cases, hasLength(30));
+      for (final item in _cases) {
+        final file = File('$_packDir/${item['file']}');
+        expect(file.existsSync(), isTrue, reason: '${item['id']} file');
+        final bytes = file.readAsBytesSync();
+        expect(
+          sha256.convert(bytes).toString(),
+          item['envelopeSha256'],
+          reason: '${item['id']} envelope hash',
+        );
+        final manifest = (item['manifest'] as Map).cast<String, Object?>();
+        expect(manifest['keyId'], 'dev-r07-local-01');
+        if (item['id'] != 'reject_wrong_channel') {
+          expect(manifest['channel'], 'dev');
+        }
+        if (item['id'] != 'reject_wrong_renderer') {
+          expect(manifest['renderer'], 'flutter');
+        }
+      }
+      final walk = Directory(_packDir)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.lengthSync() < 2000000);
+      for (final file in walk) {
+        final text = latin1.decode(file.readAsBytesSync(), allowInvalid: true);
+        expect(
+          text.contains('BEGIN PRIVATE KEY') ||
+              text.contains('BEGIN RSA PRIVATE KEY'),
+          isFalse,
+          reason: 'private key marker in ${file.path}',
+        );
+      }
+      _results.add({
+        'id': 'pack_metadata',
+        'status': 'pass',
+        'caseCount': _cases.length,
+        'keyId': _meta['keyId'],
+        'publicKeyFingerprintSha256': _meta['publicKeyFingerprintSha256'],
+        'privateKeyDisposed': _meta['privateKeyDisposed'],
+        'clientBuild': _client.build,
+        'validUntilEpoch': _meta['validUntilEpoch'],
+      });
+    },
+  );
 
   test('R07 signed functional variants, rejections, rollback, network loss and offline keep LKG', () async {
     final store = InMemoryKeyValueStore();
@@ -470,8 +485,10 @@ void main() {
     expect(state.generation, 11);
     expect(state.runtime.design.splash.durationMs, 600);
     expect(state.runtime.design.splash.transition, 'none');
-    expect(state.runtime.design.artwork.ref('splashLight').asset,
-        'assets/brand/ramadan-splash-light.png');
+    expect(
+      state.runtime.design.artwork.ref('splashLight').asset,
+      'assets/brand/ramadan-splash-light.png',
+    );
     expect(state.runtime.design.loader.style, 'static');
     _results.add({
       'id': 'feature_splash',
@@ -483,25 +500,25 @@ void main() {
     expect(state.generation, 12);
     expect(state.runtime.home.sections.first.titleEn, 'R07 Home');
     expect(state.runtime.home.sections[1].titleEn, 'R07 shortcuts');
+    expect(state.runtime.home.sections.map((section) => section.id).toList(), [
+      'header',
+      'quick_access',
+      'featured_card',
+      'prayer',
+      'ramadan',
+      'journeys',
+      'library_promo',
+      'dua_of_day',
+      'hadith_day',
+      'update_banner',
+      'announcement',
+      'web_banner',
+    ]);
     expect(
-      state.runtime.home.sections.map((section) => section.id).toList(),
-      [
-        'header',
-        'quick_access',
-        'featured_card',
-        'prayer',
-        'ramadan',
-        'journeys',
-        'library_promo',
-        'dua_of_day',
-        'hadith_day',
-        'update_banner',
-        'announcement',
-        'web_banner',
-      ],
-    );
-    expect(
-      state.runtime.home.shortcuts.take(4).map((shortcut) => shortcut.id).toList(),
+      state.runtime.home.shortcuts
+          .take(4)
+          .map((shortcut) => shortcut.id)
+          .toList(),
       ['reading', 'academy', 'qibla', 'radio'],
     );
     _results.add({
@@ -509,8 +526,10 @@ void main() {
       'status': 'pass',
       'generation': state.generation,
       'sections': state.runtime.home.sections.map((s) => s.id).toList(),
-      'shortcutsFirst4':
-          state.runtime.home.shortcuts.take(4).map((s) => s.id).toList(),
+      'shortcutsFirst4': state.runtime.home.shortcuts
+          .take(4)
+          .map((s) => s.id)
+          .toList(),
     });
 
     state = await pushCase('feature_flags');
@@ -531,13 +550,15 @@ void main() {
     expect(state.runtime.features.maintenance, hasLength(1));
     const installId = '0123456789abcdef0123456789abcdef';
     expect(
-      state.runtime.maintenanceFor(
-        feature: 'radio',
-        path: '/worship/cairo-radio',
-        context: _client,
-        now: _now,
-        installId: installId,
-      )?.id,
+      state.runtime
+          .maintenanceFor(
+            feature: 'radio',
+            path: '/worship/cairo-radio',
+            context: _client,
+            now: _now,
+            installId: installId,
+          )
+          ?.id,
       'r07-radio-maint',
     );
     expect(
@@ -766,7 +787,10 @@ void main() {
       expect(state.generation, 29, reason: 'HTTP $status');
       expect(state.runtime.home.sections.first.titleEn, 'Welcome');
       expect(state.artwork['logoLight'], _validLightLogo);
-      expect(await cache.readActiveEnvelope(), _envelopeRaw('rollback_art_high'));
+      expect(
+        await cache.readActiveEnvelope(),
+        _envelopeRaw('rollback_art_high'),
+      );
       _results.add({
         'id': 'service_http_$status',
         'status': 'pass',
@@ -853,14 +877,20 @@ void main() {
     // Allowed clock skew boundary: issuedAt - now <= 300s accepted.
     final skewAllowed = _verifyAt(_envelopeRaw('boundary_skew_300'), at(0));
     expect(skewAllowed.config.generation, 30);
-    final skewAllowedLater = _verifyAt(_envelopeRaw('boundary_skew_300'), at(1));
+    final skewAllowedLater = _verifyAt(
+      _envelopeRaw('boundary_skew_300'),
+      at(1),
+    );
     expect(skewAllowedLater.config.generation, 30);
     final skewRejected = _verifyError(
       _envelopeRaw('boundary_skew_301'),
       at: at(0),
     );
     expect(skewRejected, isA<FormatException>());
-    expect(skewRejected.toString(), contains('Configuration is issued in the future'));
+    expect(
+      skewRejected.toString(),
+      contains('Configuration is issued in the future'),
+    );
     final skewExact = _verifyAt(_envelopeRaw('boundary_skew_301'), at(1));
     expect(skewExact.config.generation, 31);
     final skewLater = _verifyAt(_envelopeRaw('boundary_skew_301'), at(2));
@@ -869,7 +899,10 @@ void main() {
       _envelopeRaw('boundary_skew_301'),
       at: at(-1),
     );
-    expect(skewPastBoundary.toString(), contains('Configuration is issued in the future'));
+    expect(
+      skewPastBoundary.toString(),
+      contains('Configuration is issued in the future'),
+    );
 
     // Expiry boundary: accepted at exact expiresAt second, rejected +1s.
     final expiryEdge = _verifyAt(_envelopeRaw('boundary_expiry_edge'), at(0));
@@ -893,25 +926,37 @@ void main() {
 
     // Expired and future-issued fixtures remain invalid throughout the window.
     for (final offset in [0, 1, 86400, 30 * 86400]) {
-      final expired = _verifyError(_envelopeRaw('reject_expired'), at: at(offset));
+      final expired = _verifyError(
+        _envelopeRaw('reject_expired'),
+        at: at(offset),
+      );
       expect(expired.toString(), contains('Configuration has expired'));
       final future = _verifyError(
         _envelopeRaw('reject_future_issued'),
         at: at(offset),
       );
-      expect(future.toString(), contains('Configuration is issued in the future'));
+      expect(
+        future.toString(),
+        contains('Configuration is issued in the future'),
+      );
     }
     final futureStill = _verifyError(
       _envelopeRaw('reject_future_issued'),
       at: at(300 * 86400),
     );
-    expect(futureStill.toString(), contains('Configuration is issued in the future'));
+    expect(
+      futureStill.toString(),
+      contains('Configuration is issued in the future'),
+    );
     const fiveYears = 5 * 365 * 86400;
     final futureTooEarly = _verifyError(
       _envelopeRaw('reject_future_issued'),
       at: at(fiveYears - 301),
     );
-    expect(futureTooEarly.toString(), contains('Configuration is issued in the future'));
+    expect(
+      futureTooEarly.toString(),
+      contains('Configuration is issued in the future'),
+    );
     final futureExactBoundary = _verifyAt(
       _envelopeRaw('reject_future_issued'),
       at(fiveYears - 300),
@@ -921,10 +966,7 @@ void main() {
     // Valid signed fixtures stay valid for the entire 365-day test window.
     final controlEarly = _verifyAt(_envelopeRaw('control'), at(0));
     expect(controlEarly.config.generation, 4);
-    final controlWindow = _verifyAt(
-      _envelopeRaw('control'),
-      at(364 * 86400),
-    );
+    final controlWindow = _verifyAt(_envelopeRaw('control'), at(364 * 86400));
     expect(controlWindow.config.generation, 4);
     final controlExactExpiry = _verifyAt(
       _envelopeRaw('control'),
@@ -1040,17 +1082,24 @@ void main() {
     // Only the active generation's two artwork files remain; superseded
     // generation 7 artwork was pruned safely after activation.
     expect(activeFiles, hasLength(2));
-    String artFileName(String key) =>
-        '${sha256.convert(utf8.encode(key))}.bin';
-    expect(activeFiles, contains(artFileName(m3ArtworkCacheKey(10, 'logoLight'))));
-    expect(activeFiles, contains(artFileName(m3ArtworkCacheKey(10, 'logoDark'))));
+    String artFileName(String key) => '${sha256.convert(utf8.encode(key))}.bin';
+    expect(
+      activeFiles,
+      contains(artFileName(m3ArtworkCacheKey(10, 'logoLight'))),
+    );
+    expect(
+      activeFiles,
+      contains(artFileName(m3ArtworkCacheKey(10, 'logoDark'))),
+    );
     expect(
       await liveCache.readArtwork(m3ArtworkCacheKey(7, 'logoLight'), lightSha),
       isNull,
     );
 
     // Corrupt on-disk cache bytes are refused on read; valid cache stays.
-    final darkFile = File('${artDir.path}/${artFileName(m3ArtworkCacheKey(10, 'logoDark'))}');
+    final darkFile = File(
+      '${artDir.path}/${artFileName(m3ArtworkCacheKey(10, 'logoDark'))}',
+    );
     expect(darkFile.existsSync(), isTrue);
     darkFile.writeAsBytesSync(<int>[1, 2, 3, 4]);
     expect(

@@ -49,51 +49,64 @@ void main() {
     );
   });
 
-  test('R07 lab loopback serves external artwork URL through production validator', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final requests = <Uri>[];
-    final image = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==',
-    );
-    final sub = server.listen((request) async {
-      requests.add(request.requestedUri);
-      if (request.uri.path == '/madar-web/test-logo.png') {
-        request.response.headers.contentType = ContentType('image', 'png');
-        request.response.add(image);
-      } else if (request.uri.path == '/bad-type.png') {
-        request.response.headers.contentType = ContentType.text;
-        request.response.write('not an image');
-      } else {
-        request.response.statusCode = HttpStatus.notFound;
+  test(
+    'R07 lab loopback serves external artwork URL through production validator',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final requests = <Uri>[];
+      final image = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4////fwAJ+wP9KobjigAAAABJRU5ErkJggg==',
+      );
+      final sub = server.listen((request) async {
+        requests.add(request.requestedUri);
+        if (request.uri.path == '/madar-web/test-logo.png') {
+          request.response.headers.contentType = ContentType('image', 'png');
+          request.response.add(image);
+        } else if (request.uri.path == '/bad-type.png') {
+          request.response.headers.contentType = ContentType.text;
+          request.response.write('not an image');
+        } else {
+          request.response.statusCode = HttpStatus.notFound;
+        }
+        await request.response.close();
+      });
+      addTearDown(() async {
+        await sub.cancel();
+        await server.close(force: true);
+      });
+      final previous = HttpOverrides.current;
+      HttpOverrides.global = LabHttpOverrides(localPort: server.port);
+      try {
+        final client = http.Client();
+        addTearDown(client.close);
+        final original = Uri.parse(
+          'https://quran.abdulrahmanalsaeed.com/madar-web/test-logo.png',
+        );
+        expect(await m3ReadArtwork(client, original), image);
+        expect(requests.single.host, '127.0.0.1');
+        expect(requests.single.port, server.port);
+        expect(requests.single.path, '/madar-web/test-logo.png');
+        expect(
+          await m3ReadArtwork(
+            client,
+            Uri.parse(
+              'http://quran.abdulrahmanalsaeed.com/madar-web/test-logo.png',
+            ),
+          ),
+          isNull,
+        );
+        expect(
+          await m3ReadArtwork(
+            client,
+            Uri.parse(
+              'https://quran.abdulrahmanalsaeed.com/madar-web/bad-type.png',
+            ),
+          ),
+          isNull,
+        );
+      } finally {
+        HttpOverrides.global = previous;
       }
-      await request.response.close();
-    });
-    addTearDown(() async {
-      await sub.cancel();
-      await server.close(force: true);
-    });
-    final previous = HttpOverrides.current;
-    HttpOverrides.global = LabHttpOverrides(localPort: server.port);
-    try {
-      final client = http.Client();
-      addTearDown(client.close);
-      final original = Uri.parse(
-        'https://quran.abdulrahmanalsaeed.com/madar-web/test-logo.png',
-      );
-      expect(await m3ReadArtwork(client, original), image);
-      expect(requests.single.host, '127.0.0.1');
-      expect(requests.single.port, server.port);
-      expect(requests.single.path, '/madar-web/test-logo.png');
-      expect(await m3ReadArtwork(client, Uri.parse('http://quran.abdulrahmanalsaeed.com/madar-web/test-logo.png')), isNull);
-      expect(
-        await m3ReadArtwork(
-          client,
-          Uri.parse('https://quran.abdulrahmanalsaeed.com/madar-web/bad-type.png'),
-        ),
-        isNull,
-      );
-    } finally {
-      HttpOverrides.global = previous;
-    }
-  });
+    },
+  );
 }

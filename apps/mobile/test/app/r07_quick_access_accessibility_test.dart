@@ -29,17 +29,53 @@ M3RuntimeConfig _runtime() {
   final home = m3TestHome(
     enabled: true,
     shortcuts: [
-      _shortcut('reading', 'menu_book', '/worship/daily-reading', 'Daily reading', 'وردك اليومي'),
+      _shortcut(
+        'reading',
+        'menu_book',
+        '/worship/daily-reading',
+        'Daily reading',
+        'وردك اليومي',
+      ),
       _shortcut('qibla', 'explore', '/worship/qibla', 'Qibla', 'القبلة'),
-      _shortcut('radio', 'radio', '/worship/cairo-radio', 'Quran radio', 'إذاعة القرآن'),
+      _shortcut(
+        'radio',
+        'radio',
+        '/worship/cairo-radio',
+        'Quran radio',
+        'إذاعة القرآن',
+      ),
       _shortcut('academy', 'school', '/academy', 'Academy', 'الأكاديمية'),
       _shortcut('fiqh', 'balance', '/library/fiqh', 'Fiqh', 'الفقه'),
       _shortcut('tasbih', 'touch_app', '/worship/tasbih', 'Tasbih', 'المسبحة'),
       _shortcut('memorize', 'psychology', '/memorize', 'Memorize', 'الحفظ'),
-      _shortcut('morning', 'wb_twilight', '/adhkar/morning', 'Morning adhkar', 'أذكار الصباح'),
-      _shortcut('hadith', 'format_quote', '/library/hadith', 'Hadith', 'الحديث'),
-      _shortcut('stories', 'auto_stories', '/library/prophet-stories', 'Prophet stories', 'قصص الأنبياء'),
-      _shortcut('reminders', 'notifications', '/settings/reminders', 'Reminders', 'التذكيرات'),
+      _shortcut(
+        'morning',
+        'wb_twilight',
+        '/adhkar/morning',
+        'Morning adhkar',
+        'أذكار الصباح',
+      ),
+      _shortcut(
+        'hadith',
+        'format_quote',
+        '/library/hadith',
+        'Hadith',
+        'الحديث',
+      ),
+      _shortcut(
+        'stories',
+        'auto_stories',
+        '/library/prophet-stories',
+        'Prophet stories',
+        'قصص الأنبياء',
+      ),
+      _shortcut(
+        'reminders',
+        'notifications',
+        '/settings/reminders',
+        'Reminders',
+        'التذكيرات',
+      ),
     ],
   );
   return M3RuntimeConfig.fromPayload(
@@ -98,89 +134,108 @@ void main() {
             for (final width in _widths) {
               for (final scale in _scales) {
                 tester.platformDispatcher.textScaleFactorTestValue = scale;
-              final runtime = layout == 'custom' ? _runtime() : null;
-              await pumpMadarApp(
-                tester,
-                size: Size(width, 780),
-                deviceLocales: [locale],
-                store: InMemoryKeyValueStore({firstRunDoneKey: true}),
-                additionalOverrides: [
-                  if (runtime != null)
-                    m3RuntimeOverrideProvider.overrideWithValue(runtime),
-                  if (runtime != null)
-                    m3ClientContextProvider.overrideWithValue(
-                      const M3ClientContext(
-                        platform: 'android',
-                        channel: 'dev',
-                        build: 306,
-                      ),
-                    ),
-                ],
-              );
-              expect(
-                Directionality.of(tester.element(find.byType(HomeScreen))),
-                locale.languageCode == 'ar'
-                    ? TextDirection.rtl
-                    : TextDirection.ltr,
-                reason: '$layout $locale $width $scale',
-              );
-              expect(tester.takeException(), isNull, reason: '$layout $locale $width $scale');
-              final quick = find.byKey(const ValueKey('home-quick-access'));
-              if (quick.evaluate().isEmpty) {
-                await tester.scrollUntilVisible(
-                  quick,
-                  180,
-                  scrollable: find.descendant(
-                    of: find.byType(HomeScreen),
-                    matching: find.byType(Scrollable),
-                  ).first,
-                );
-                await tester.pumpAndSettle();
-              }
-              expect(tester.takeException(), isNull, reason: '$layout $locale $width $scale');
-              final keys = layout == 'custom'
-                  ? [
-                      for (final entry in _customLabels.entries)
-                        (
-                          key: ValueKey('m3-shortcut-${entry.key}'),
-                          label: locale.languageCode == 'ar'
-                              ? entry.value.ar
-                              : entry.value.en,
-                        ),
-                    ]
-                  : [
-                      (
-                        key: const ValueKey('quick-access-reading'),
-                        label: lookupAppLocalizations(locale).homeWird,
-                      ),
-                      (
-                        key: const ValueKey('quick-access-AppSection.qibla'),
-                        label: lookupAppLocalizations(locale).sectionQiblaTitle,
-                      ),
-                      (
-                        key: const ValueKey('home-radio'),
-                        label: lookupAppLocalizations(locale).homeRadio,
-                      ),
-                      (
-                        key: const ValueKey('quick-access-academy'),
-                        label: lookupAppLocalizations(locale).navAcademy,
-                      ),
-                    ];
-              for (final item in keys) {
-                final finder = find.byKey(item.key);
-                expect(finder, findsOneWidget, reason: '${item.key} $layout $locale $width $scale');
-                await tester.ensureVisible(finder);
-                await tester.pumpAndSettle();
-                expect(tester.takeException(), isNull, reason: '${item.key} $layout $locale $width $scale');
-                _checkTile(
+                final runtime = layout == 'custom' ? _runtime() : null;
+                await pumpMadarApp(
                   tester,
-                  finder,
-                  width: width,
-                  expectedLabel: item.label,
+                  size: Size(width, 780),
+                  deviceLocales: [locale],
+                  store: InMemoryKeyValueStore({firstRunDoneKey: true}),
+                  additionalOverrides: [
+                    if (runtime != null)
+                      m3RuntimeOverrideProvider.overrideWithValue(runtime),
+                    if (runtime != null)
+                      m3ClientContextProvider.overrideWithValue(
+                        const M3ClientContext(
+                          platform: 'android',
+                          channel: 'dev',
+                          build: 306,
+                        ),
+                      ),
+                  ],
                 );
+                expect(
+                  Directionality.of(tester.element(find.byType(HomeScreen))),
+                  locale.languageCode == 'ar'
+                      ? TextDirection.rtl
+                      : TextDirection.ltr,
+                  reason: '$layout $locale $width $scale',
+                );
+                expect(
+                  tester.takeException(),
+                  isNull,
+                  reason: '$layout $locale $width $scale',
+                );
+                final quick = find.byKey(const ValueKey('home-quick-access'));
+                if (quick.evaluate().isEmpty) {
+                  await tester.scrollUntilVisible(
+                    quick,
+                    180,
+                    scrollable: find
+                        .descendant(
+                          of: find.byType(HomeScreen),
+                          matching: find.byType(Scrollable),
+                        )
+                        .first,
+                  );
+                  await tester.pumpAndSettle();
+                }
+                expect(
+                  tester.takeException(),
+                  isNull,
+                  reason: '$layout $locale $width $scale',
+                );
+                final keys = layout == 'custom'
+                    ? [
+                        for (final entry in _customLabels.entries)
+                          (
+                            key: ValueKey('m3-shortcut-${entry.key}'),
+                            label: locale.languageCode == 'ar'
+                                ? entry.value.ar
+                                : entry.value.en,
+                          ),
+                      ]
+                    : [
+                        (
+                          key: const ValueKey('quick-access-reading'),
+                          label: lookupAppLocalizations(locale).homeWird,
+                        ),
+                        (
+                          key: const ValueKey('quick-access-AppSection.qibla'),
+                          label: lookupAppLocalizations(locale)
+                              .sectionQiblaTitle,
+                        ),
+                        (
+                          key: const ValueKey('home-radio'),
+                          label: lookupAppLocalizations(locale).homeRadio,
+                        ),
+                        (
+                          key: const ValueKey('quick-access-academy'),
+                          label: lookupAppLocalizations(locale).navAcademy,
+                        ),
+                      ];
+                for (final item in keys) {
+                  final finder = find.byKey(item.key);
+                  expect(
+                    finder,
+                    findsOneWidget,
+                    reason: '${item.key} $layout $locale $width $scale',
+                  );
+                  await tester.ensureVisible(finder);
+                  await tester.pumpAndSettle();
+                  expect(
+                    tester.takeException(),
+                    isNull,
+                    reason: '${item.key} $layout $locale $width $scale',
+                  );
+                  _checkTile(
+                    tester,
+                    finder,
+                    width: width,
+                    expectedLabel: item.label,
+                  );
+                }
               }
             }
-          }
           } finally {
             semantics.dispose();
           }

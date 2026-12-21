@@ -16,9 +16,7 @@ String? m3RouteRedirect(BuildContext context, String path, {DateTime? now}) {
   final container = ProviderScope.containerOf(context, listen: false);
   final runtime = container.read(m3RuntimeConfigProvider);
   final client = container.read(m3ClientContextProvider);
-  final installId = container
-      .read(m3ConfigControllerProvider)
-      .installId;
+  final installId = container.read(m3ConfigControllerProvider).installId;
   if (runtime.isRouteAllowed(
     path,
     context: client,
@@ -44,7 +42,9 @@ class RouteUnavailableScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final message = switch (feature) {
       'prayer' =>
-        ar ? 'مواعيد الصلاة غير متاحة مؤقتًا بسبب صيانة.' : 'Prayer times are temporarily unavailable for maintenance.',
+        ar
+            ? 'مواعيد الصلاة غير متاحة مؤقتًا بسبب صيانة.'
+            : 'Prayer times are temporarily unavailable for maintenance.',
       'search' =>
         ar ? 'البحث غير متاح مؤقتًا.' : 'Search is temporarily unavailable.',
       'qibla' =>
@@ -52,14 +52,20 @@ class RouteUnavailableScreen extends StatelessWidget {
       'radio' =>
         ar ? 'الإذاعة غير متاحة مؤقتًا.' : 'Radio is temporarily unavailable.',
       'hadith' =>
-        ar ? 'قسم الحديث غير متاح مؤقتًا.' : 'Hadith is temporarily unavailable.',
+        ar
+            ? 'قسم الحديث غير متاح مؤقتًا.'
+            : 'Hadith is temporarily unavailable.',
       'stories' =>
-        ar ? 'قصص الأنبياء غير متاحة مؤقتًا.' : 'Prophet stories are temporarily unavailable.',
+        ar
+            ? 'قصص الأنبياء غير متاحة مؤقتًا.'
+            : 'Prophet stories are temporarily unavailable.',
       _ =>
         ar ? 'هذا القسم غير متاح مؤقتًا. المحتوى المحلي المحفوظ يظل متاحًا.' : 'This section is temporarily unavailable. Your saved local content stays accessible.',
     };
     return Scaffold(
-      appBar: AppBar(title: Text(ar ? 'غير متاح مؤقتًا' : 'Temporarily unavailable')),
+      appBar: AppBar(
+        title: Text(ar ? 'غير متاح مؤقتًا' : 'Temporarily unavailable'),
+      ),
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -67,7 +73,11 @@ class RouteUnavailableScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.construction_outlined, size: 48, color: theme.colorScheme.primary),
+                Icon(
+                  Icons.construction_outlined,
+                  size: 48,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   message,

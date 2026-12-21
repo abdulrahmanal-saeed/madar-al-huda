@@ -61,17 +61,17 @@ class GlobalSearchIndex {
              for (final entry in group.entries)
                if (!excludedIds.contains(entry.id))
                  (
-               group: group,
-               entry: entry,
-               text: [
-                 normalizeSearch(entry.title.ar),
-                 normalizeSearch(entry.title.en),
-                 normalizeSearch(group.title.ar),
-                 normalizeSearch(group.title.en),
-                 if (entry.wording case final wording?)
-                   quranSearchText(wording),
-               ],
-             ),
+                   group: group,
+                   entry: entry,
+                   text: [
+                     normalizeSearch(entry.title.ar),
+                     normalizeSearch(entry.title.en),
+                     normalizeSearch(group.title.ar),
+                     normalizeSearch(group.title.en),
+                     if (entry.wording case final wording?)
+                       quranSearchText(wording),
+                   ],
+                 ),
        ];
 
   final MushafEdition edition;

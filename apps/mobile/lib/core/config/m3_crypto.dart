@@ -245,9 +245,7 @@ class M3PinnedKey {
 /// new key id in the signed manifest while both pins remain compiled in.
 class M3KeyRegistry {
   M3KeyRegistry(Iterable<M3PinnedKey> keys)
-    : keys = Map.unmodifiable({
-        for (final key in keys) key.keyId: key,
-      });
+    : keys = Map.unmodifiable({for (final key in keys) key.keyId: key});
 
   const M3KeyRegistry.empty() : keys = const {};
 

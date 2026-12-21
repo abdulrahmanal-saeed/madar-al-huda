@@ -88,8 +88,18 @@ Duration? parseRetryAfterHeader(String? raw) {
   ).firstMatch(value);
   if (match == null) return null;
   const months = {
-    'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,
-    'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12,
+    'Jan': 1,
+    'Feb': 2,
+    'Mar': 3,
+    'Apr': 4,
+    'May': 5,
+    'Jun': 6,
+    'Jul': 7,
+    'Aug': 8,
+    'Sep': 9,
+    'Oct': 10,
+    'Nov': 11,
+    'Dec': 12,
   };
   final month = months[match.group(2)];
   if (month == null) return null;
@@ -180,10 +190,9 @@ class QuranApi {
 
   Future<Map<String, dynamic>> mushafPage(int edition, int page) async {
     final uri = _uri('mushaf', {'edition': '$edition', 'page': '$page'});
-    final response = await _client.get(
-      uri,
-      headers: {'Authorization': 'Bearer $_key', 'apikey': _key},
-    ).timeout(const Duration(seconds: 12));
+    final response = await _client
+        .get(uri, headers: {'Authorization': 'Bearer $_key', 'apikey': _key})
+        .timeout(const Duration(seconds: 12));
     if (response.statusCode != 200) {
       throw MushafHttpException(
         response.statusCode,

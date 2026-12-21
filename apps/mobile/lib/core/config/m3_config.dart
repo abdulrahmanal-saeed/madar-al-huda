@@ -124,10 +124,12 @@ String? m3FeatureForPath(String path) {
 bool m3IsKnownRoute(String route) {
   if (route.contains('..') || route.contains('/./')) return false;
   if (m3RouteFeatures.containsKey(route)) return true;
-  if (RegExp(r'^/academy/(level|quiz|exam)/[A-Za-z0-9._-]{1,64}$').hasMatch(route)) {
+  if (RegExp(r'^/academy/(level|quiz|exam)/[A-Za-z0-9._-]{1,64}$')
+      .hasMatch(route)) {
     return true;
   }
-  if (RegExp(r'^/academy/track/[A-Za-z0-9._-]{1,32}/[A-Za-z0-9._-]{1,64}$').hasMatch(route)) {
+  if (RegExp(r'^/academy/track/[A-Za-z0-9._-]{1,32}/[A-Za-z0-9._-]{1,64}$')
+      .hasMatch(route)) {
     return true;
   }
   if (RegExp(r'^/academy/lesson/[A-Za-z0-9._-]{1,64}$').hasMatch(route)) {
@@ -139,7 +141,9 @@ bool m3IsKnownRoute(String route) {
   if (RegExp(r'^/library/s/[A-Za-z0-9._-]{1,64}$').hasMatch(route)) {
     return true;
   }
-  if (RegExp(r'^/journeys/[A-Za-z0-9._-]{1,64}(?:/(?:plan|session/[A-Za-z0-9._-]{1,64}))?$').hasMatch(route)) {
+  if (RegExp(
+    r'^/journeys/[A-Za-z0-9._-]{1,64}(?:/(?:plan|session/[A-Za-z0-9._-]{1,64}))?$',
+  ).hasMatch(route)) {
     return true;
   }
   return false;
@@ -149,7 +153,12 @@ bool m3IsKnownRoute(String route) {
 /// place lets direct links, notifications and back-stack targets agree.
 String? m3CanonicalLegacyRoute(String path) {
   if (path == '/adhkar') return '/worship/adhkar';
-  for (final suffix in const ['/morning', '/listen', '/quran-duas', '/group/']) {
+  for (final suffix in const [
+    '/morning',
+    '/listen',
+    '/quran-duas',
+    '/group/',
+  ]) {
     if (path.startsWith('/adhkar$suffix')) {
       return '/worship/adhkar${path.substring('/adhkar'.length)}';
     }
@@ -235,17 +244,14 @@ class M3ClientContext {
     final channel = definedChannel.isEmpty ? fallbackChannel : definedChannel;
     const buildText = String.fromEnvironment('MADAR_BUILD', defaultValue: '1');
     final build = int.tryParse(buildText) ?? 1;
-    return M3ClientContext(
-      platform: platform,
-      channel: channel,
-      build: build,
-    );
+    return M3ClientContext(platform: platform, channel: channel, build: build);
   }
 }
 
 int m3CohortBucket(String installId, String campaign) {
   final digest = sha256.convert(utf8.encode('$installId:$campaign')).bytes;
-  final first = (digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3];
+  final first =
+      (digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3];
   return first % 100;
 }
 
@@ -338,48 +344,202 @@ class M3HomeSpec {
   static const defaults = M3HomeSpec(
     enabled: false,
     sections: [
-      M3HomeSection(id: 'header', component: 'header', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'update_banner', component: 'update_banner', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'announcement', component: 'announcement', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'prayer', component: 'prayer', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'ramadan', component: 'ramadan', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'journeys', component: 'journeys', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'quick_access', component: 'quick_access', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'web_banner', component: 'web_banner', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'library_promo', component: 'library_promo', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'dua_of_day', component: 'dua_of_day', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'featured_card', component: 'featured_card', visible: true, titleAr: '', titleEn: ''),
-      M3HomeSection(id: 'hadith_day', component: 'hadith_day', visible: true, titleAr: '', titleEn: ''),
+      M3HomeSection(
+        id: 'header',
+        component: 'header',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'update_banner',
+        component: 'update_banner',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'announcement',
+        component: 'announcement',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'prayer',
+        component: 'prayer',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'ramadan',
+        component: 'ramadan',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'journeys',
+        component: 'journeys',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'quick_access',
+        component: 'quick_access',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'web_banner',
+        component: 'web_banner',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'library_promo',
+        component: 'library_promo',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'dua_of_day',
+        component: 'dua_of_day',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'featured_card',
+        component: 'featured_card',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
+      M3HomeSection(
+        id: 'hadith_day',
+        component: 'hadith_day',
+        visible: true,
+        titleAr: '',
+        titleEn: '',
+      ),
     ],
     shortcuts: [
-      M3HomeShortcut(id: 'reading', labelAr: 'وردك اليومي', labelEn: 'Daily reading', icon: 'menu_book', route: '/worship/daily-reading', visible: true),
-      M3HomeShortcut(id: 'qibla', labelAr: 'القبلة', labelEn: 'Qibla', icon: 'explore', route: '/worship/qibla', visible: true),
-      M3HomeShortcut(id: 'radio', labelAr: 'إذاعة القرآن', labelEn: 'Quran radio', icon: 'radio', route: '/worship/cairo-radio', visible: true),
-      M3HomeShortcut(id: 'academy', labelAr: 'الأكاديمية', labelEn: 'Academy', icon: 'school', route: '/academy', visible: true),
-      M3HomeShortcut(id: 'fiqh', labelAr: 'الفقه', labelEn: 'Fiqh', icon: 'balance', route: '/library/fiqh', visible: true),
-      M3HomeShortcut(id: 'tasbih', labelAr: 'المسبحة', labelEn: 'Tasbih', icon: 'touch_app', route: '/worship/tasbih', visible: true),
-      M3HomeShortcut(id: 'memorize', labelAr: 'الحفظ', labelEn: 'Memorize', icon: 'psychology', route: '/memorize', visible: true),
-      M3HomeShortcut(id: 'morning', labelAr: 'أذكار الصباح', labelEn: 'Morning adhkar', icon: 'wb_twilight', route: '/adhkar/morning', visible: true),
-      M3HomeShortcut(id: 'hadith', labelAr: 'الحديث', labelEn: 'Hadith', icon: 'format_quote', route: '/library/hadith', visible: true),
-      M3HomeShortcut(id: 'stories', labelAr: 'قصص الأنبياء', labelEn: 'Prophet stories', icon: 'auto_stories', route: '/library/prophet-stories', visible: true),
-      M3HomeShortcut(id: 'reminders', labelAr: 'التذكيرات', labelEn: 'Reminders', icon: 'notifications', route: '/settings/reminders', visible: true),
+      M3HomeShortcut(
+        id: 'reading',
+        labelAr: 'وردك اليومي',
+        labelEn: 'Daily reading',
+        icon: 'menu_book',
+        route: '/worship/daily-reading',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'qibla',
+        labelAr: 'القبلة',
+        labelEn: 'Qibla',
+        icon: 'explore',
+        route: '/worship/qibla',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'radio',
+        labelAr: 'إذاعة القرآن',
+        labelEn: 'Quran radio',
+        icon: 'radio',
+        route: '/worship/cairo-radio',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'academy',
+        labelAr: 'الأكاديمية',
+        labelEn: 'Academy',
+        icon: 'school',
+        route: '/academy',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'fiqh',
+        labelAr: 'الفقه',
+        labelEn: 'Fiqh',
+        icon: 'balance',
+        route: '/library/fiqh',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'tasbih',
+        labelAr: 'المسبحة',
+        labelEn: 'Tasbih',
+        icon: 'touch_app',
+        route: '/worship/tasbih',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'memorize',
+        labelAr: 'الحفظ',
+        labelEn: 'Memorize',
+        icon: 'psychology',
+        route: '/memorize',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'morning',
+        labelAr: 'أذكار الصباح',
+        labelEn: 'Morning adhkar',
+        icon: 'wb_twilight',
+        route: '/adhkar/morning',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'hadith',
+        labelAr: 'الحديث',
+        labelEn: 'Hadith',
+        icon: 'format_quote',
+        route: '/library/hadith',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'stories',
+        labelAr: 'قصص الأنبياء',
+        labelEn: 'Prophet stories',
+        icon: 'auto_stories',
+        route: '/library/prophet-stories',
+        visible: true,
+      ),
+      M3HomeShortcut(
+        id: 'reminders',
+        labelAr: 'التذكيرات',
+        labelEn: 'Reminders',
+        icon: 'notifications',
+        route: '/settings/reminders',
+        visible: true,
+      ),
     ],
     cards: [],
   );
 
-  static M3HomeSpec parse(
-    Object? value, {
-    bool allowPreviewTabs = false,
-  }) {
+  static M3HomeSpec parse(Object? value, {bool allowPreviewTabs = false}) {
     final map = m3Object(value, 'Home');
-    m3ExactKeys(map, const {'enabled', 'sections', 'shortcuts', 'cards', 'tabs'}, 'Home');
+    m3ExactKeys(map, const {
+      'enabled',
+      'sections',
+      'shortcuts',
+      'cards',
+      'tabs',
+    }, 'Home');
     final enabled = m3Bool(map['enabled'], 'Home enabled');
     final rawTabs = m3Array(map['tabs'], 'Home tabs');
     final tabs = <String>[];
     for (final raw in rawTabs) {
       final tab = m3String(raw, 'Home tab', maxBytes: 20);
       if (!m3HomeTabOrder.contains(tab) || tabs.contains(tab)) {
-        throw const FormatException('Home tabs must be a permutation of the five destinations');
+        throw const FormatException(
+          'Home tabs must be a permutation of the five destinations',
+        );
       }
       tabs.add(tab);
     }
@@ -398,7 +558,9 @@ class M3HomeSpec {
     }
     final rawSections = m3Array(map['sections'], 'Home sections');
     if (rawSections.isEmpty || rawSections.length > 20) {
-      throw const FormatException('Home sections must be a bounded non-empty list');
+      throw const FormatException(
+        'Home sections must be a bounded non-empty list',
+      );
     }
     final seenIds = <String>{};
     final counts = <String, int>{};
@@ -406,14 +568,25 @@ class M3HomeSpec {
     final sections = <M3HomeSection>[];
     for (final raw in rawSections) {
       final item = m3Object(raw, 'Home section');
-      m3ExactKeys(item, const {'id', 'component', 'visible', 'title'}, 'Home section');
+      m3ExactKeys(item, const {
+        'id',
+        'component',
+        'visible',
+        'title',
+      }, 'Home section');
       final id = m3String(item['id'], 'Home section id', maxBytes: 64);
       if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) || !seenIds.add(id)) {
         throw const FormatException('Home section id is invalid or duplicated');
       }
-      final component = m3String(item['component'], 'Home component', maxBytes: 64);
+      final component = m3String(
+        item['component'],
+        'Home component',
+        maxBytes: 64,
+      );
       if (!m3HomeComponents.contains(component)) {
-        throw const FormatException('Home section uses an unregistered component');
+        throw const FormatException(
+          'Home section uses an unregistered component',
+        );
       }
       final count = (counts[component] ?? 0) + 1;
       counts[component] = count;
@@ -422,8 +595,21 @@ class M3HomeSpec {
       }
       final visible = m3Bool(item['visible'], 'Home section visible');
       if (visible) visibleSections++;
-      final title = m3Bilingual(item['title'], 'Home section title', 160, required: false);
-      sections.add(M3HomeSection(id: id, component: component, visible: visible, titleAr: title['ar']!, titleEn: title['en']!));
+      final title = m3Bilingual(
+        item['title'],
+        'Home section title',
+        160,
+        required: false,
+      );
+      sections.add(
+        M3HomeSection(
+          id: id,
+          component: component,
+          visible: visible,
+          titleAr: title['ar']!,
+          titleEn: title['en']!,
+        ),
+      );
     }
     if (visibleSections < 1) {
       throw const FormatException('Home must keep one visible section');
@@ -437,43 +623,67 @@ class M3HomeSpec {
     final shortcuts = <M3HomeShortcut>[];
     for (final raw in rawShortcuts) {
       final item = m3Object(raw, 'Home shortcut');
-      m3ExactKeys(item, const {'id', 'label', 'icon', 'route', 'visible'}, 'Home shortcut');
+      m3ExactKeys(item, const {
+        'id',
+        'label',
+        'icon',
+        'route',
+        'visible',
+      }, 'Home shortcut');
       final id = m3String(item['id'], 'Home shortcut id', maxBytes: 64);
-      if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) || !seenShortcuts.add(id)) {
-        throw const FormatException('Home shortcut id is invalid or duplicated');
+      if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) ||
+          !seenShortcuts.add(id)) {
+        throw const FormatException(
+          'Home shortcut id is invalid or duplicated',
+        );
       }
       final label = m3Bilingual(item['label'], 'Home shortcut label', 80);
       final icon = m3String(item['icon'], 'Home shortcut icon', maxBytes: 40);
       if (!m3ShortcutIcons.contains(icon)) {
         throw const FormatException('Home shortcut icon is not registered');
       }
-      final route = m3String(item['route'], 'Home shortcut route', maxBytes: 200);
+      final route = m3String(
+        item['route'],
+        'Home shortcut route',
+        maxBytes: 200,
+      );
       if (!m3IsKnownRoute(route)) {
-        throw const FormatException('Home shortcut targets an unavailable destination');
+        throw const FormatException(
+          'Home shortcut targets an unavailable destination',
+        );
       }
-      shortcuts.add(M3HomeShortcut(
-        id: id,
-        labelAr: label['ar']!,
-        labelEn: label['en']!,
-        icon: icon,
-        route: route,
-        visible: m3Bool(item['visible'], 'Home shortcut visible'),
-      ));
+      shortcuts.add(
+        M3HomeShortcut(
+          id: id,
+          labelAr: label['ar']!,
+          labelEn: label['en']!,
+          icon: icon,
+          route: route,
+          visible: m3Bool(item['visible'], 'Home shortcut visible'),
+        ),
+      );
     }
 
     final rawCards = m3Array(map['cards'], 'Home cards');
-    if (rawCards.length > 16) throw const FormatException('Home cards exceed quota');
+    if (rawCards.length > 16)
+      throw const FormatException('Home cards exceed quota');
     final seenCards = <String>{};
     final cards = <M3HomeCard>[];
     for (final raw in rawCards) {
       final item = m3Object(raw, 'Home card');
-      m3ExactKeys(
-        item,
-        const {'id', 'slot', 'title', 'body', 'asset', 'route', 'visible', 'expiresAt'},
-        'Home card',
-      );
+      m3ExactKeys(item, const {
+        'id',
+        'slot',
+        'title',
+        'body',
+        'asset',
+        'route',
+        'visible',
+        'expiresAt',
+      }, 'Home card');
       final id = m3String(item['id'], 'Home card id', maxBytes: 64);
-      if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) || !seenCards.add(id)) {
+      if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) ||
+          !seenCards.add(id)) {
         throw const FormatException('Home card id is invalid or duplicated');
       }
       final slot = m3String(item['slot'], 'Home card slot', maxBytes: 20);
@@ -481,27 +691,44 @@ class M3HomeSpec {
         throw const FormatException('Home card slot is not registered');
       }
       final title = m3Bilingual(item['title'], 'Home card title', 160);
-      final body = m3Bilingual(item['body'], 'Home card body', 480, required: false);
+      final body = m3Bilingual(
+        item['body'],
+        'Home card body',
+        480,
+        required: false,
+      );
       final asset = m3ParseArtworkRef(item['asset'], 'Home card asset');
       final route = m3String(item['route'], 'Home card route', maxBytes: 200);
       if (!m3IsKnownRoute(route)) {
-        throw const FormatException('Home card targets an unavailable destination');
+        throw const FormatException(
+          'Home card targets an unavailable destination',
+        );
       }
-      final expires = m3OptionalInt(item['expiresAt'], 1, 4102444800, 'Home card expiry');
-      cards.add(M3HomeCard(
-        id: id,
-        slot: slot,
-        titleAr: title['ar']!,
-        titleEn: title['en']!,
-        bodyAr: body['ar']!,
-        bodyEn: body['en']!,
-        asset: asset,
-        route: route,
-        visible: m3Bool(item['visible'], 'Home card visible'),
-        expiresAt: expires == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true),
-      ));
+      final expires = m3OptionalInt(
+        item['expiresAt'],
+        1,
+        4102444800,
+        'Home card expiry',
+      );
+      cards.add(
+        M3HomeCard(
+          id: id,
+          slot: slot,
+          titleAr: title['ar']!,
+          titleEn: title['en']!,
+          bodyAr: body['ar']!,
+          bodyEn: body['en']!,
+          asset: asset,
+          route: route,
+          visible: m3Bool(item['visible'], 'Home card visible'),
+          expiresAt: expires == null
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(
+                  expires * 1000,
+                  isUtc: true,
+                ),
+        ),
+      );
     }
     return M3HomeSpec(
       enabled: enabled,
@@ -517,7 +744,10 @@ class M3HomeSpec {
     required bool Function(String route) routeEnabled,
   }) => [
     for (final shortcut in shortcuts)
-      if (shortcut.visible && routeAllowed(shortcut.route) && routeEnabled(shortcut.route)) shortcut,
+      if (shortcut.visible &&
+          routeAllowed(shortcut.route) &&
+          routeEnabled(shortcut.route))
+        shortcut,
   ];
 
   List<M3HomeCard> activeCards(String slot, DateTime now) => [
@@ -566,7 +796,8 @@ class M3MaintenanceRule {
     if (seconds < startAt || seconds >= endAt) return false;
     if (!channels.contains(context.channel)) return false;
     if (!platforms.contains(context.platform)) return false;
-    if (context.build < minBuild || (maxBuild != null && context.build > maxBuild!)) {
+    if (context.build < minBuild ||
+        (maxBuild != null && context.build > maxBuild!)) {
       return false;
     }
     if (!m3CohortEligible(installId, 'maintenance:$id', cohortPercent)) {
@@ -599,7 +830,11 @@ class M3FeatureSpec {
 
   static M3FeatureSpec parse(Object? value) {
     final map = m3Object(value, 'Features');
-    m3ExactKeys(map, const {'flags', 'emergencyDisabled', 'maintenance'}, 'Features');
+    m3ExactKeys(map, const {
+      'flags',
+      'emergencyDisabled',
+      'maintenance',
+    }, 'Features');
     final rawFlags = m3Object(map['flags'], 'Feature flags');
     final flags = <String, bool>{};
     for (final entry in rawFlags.entries) {
@@ -608,7 +843,10 @@ class M3FeatureSpec {
       }
       flags[entry.key] = m3Bool(entry.value, 'Feature flag ${entry.key}');
     }
-    final rawEmergency = m3Array(map['emergencyDisabled'], 'Emergency disabled');
+    final rawEmergency = m3Array(
+      map['emergencyDisabled'],
+      'Emergency disabled',
+    );
     final emergency = <String>{};
     for (final raw in rawEmergency) {
       final key = m3String(raw, 'Emergency feature', maxBytes: 64);
@@ -624,69 +862,102 @@ class M3FeatureSpec {
     final rules = <M3MaintenanceRule>[];
     for (final raw in rawMaintenance) {
       final rule = m3Object(raw, 'Maintenance rule');
-      m3ExactKeys(
-        rule,
-        const {
-          'id',
-          'scope',
-          'target',
-          'startAt',
-          'endAt',
-          'channels',
-          'platforms',
-          'minBuild',
-          'maxBuild',
-          'cohortPercent',
-          'message',
-        },
-        'Maintenance rule',
-      );
+      m3ExactKeys(rule, const {
+        'id',
+        'scope',
+        'target',
+        'startAt',
+        'endAt',
+        'channels',
+        'platforms',
+        'minBuild',
+        'maxBuild',
+        'cohortPercent',
+        'message',
+      }, 'Maintenance rule');
       final id = m3String(rule['id'], 'Maintenance id', maxBytes: 64);
       if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(id) || !seenIds.add(id)) {
         throw const FormatException('Maintenance id is invalid or duplicated');
       }
       final scope = m3String(rule['scope'], 'Maintenance scope', maxBytes: 20);
-      final target = m3String(rule['target'], 'Maintenance target', maxBytes: 200);
+      final target = m3String(
+        rule['target'],
+        'Maintenance target',
+        maxBytes: 200,
+      );
       if (scope == 'feature') {
         if (!m3FeatureKeys.contains(target)) {
           throw const FormatException('Maintenance targets an unknown feature');
         }
       } else if (scope == 'route') {
         if (!m3IsKnownRoute(target)) {
-          throw const FormatException('Maintenance targets an unavailable route');
+          throw const FormatException(
+            'Maintenance targets an unavailable route',
+          );
         }
       } else {
         throw const FormatException('Unknown maintenance scope');
       }
-      final start = m3IntRange(rule['startAt'], 0, 4102444800, 'Maintenance start');
+      final start = m3IntRange(
+        rule['startAt'],
+        0,
+        4102444800,
+        'Maintenance start',
+      );
       final end = m3IntRange(rule['endAt'], 1, 4102444800, 'Maintenance end');
-      if (end <= start) throw const FormatException('Maintenance window is empty');
-      final channels = m3Array(rule['channels'], 'Maintenance channels').map((item) => m3String(item, 'Maintenance channel', maxBytes: 20)).toSet();
-      final platforms = m3Array(rule['platforms'], 'Maintenance platforms').map((item) => m3String(item, 'Maintenance platform', maxBytes: 20)).toSet();
-      if (channels.isEmpty || !m3ReleaseChannels.containsAll(channels) ||
-          platforms.isEmpty || !m3ReleasePlatforms.containsAll(platforms)) {
-        throw const FormatException('Maintenance targets invalid channels or platforms');
+      if (end <= start)
+        throw const FormatException('Maintenance window is empty');
+      final channels = m3Array(rule['channels'], 'Maintenance channels')
+          .map((item) => m3String(item, 'Maintenance channel', maxBytes: 20))
+          .toSet();
+      final platforms = m3Array(rule['platforms'], 'Maintenance platforms')
+          .map((item) => m3String(item, 'Maintenance platform', maxBytes: 20))
+          .toSet();
+      if (channels.isEmpty ||
+          !m3ReleaseChannels.containsAll(channels) ||
+          platforms.isEmpty ||
+          !m3ReleasePlatforms.containsAll(platforms)) {
+        throw const FormatException(
+          'Maintenance targets invalid channels or platforms',
+        );
       }
-      final minBuild = m3IntRange(rule['minBuild'], 0, 2100000000, 'Maintenance minBuild');
-      final maxBuild = m3OptionalInt(rule['maxBuild'], 0, 2100000000, 'Maintenance maxBuild');
+      final minBuild = m3IntRange(
+        rule['minBuild'],
+        0,
+        2100000000,
+        'Maintenance minBuild',
+      );
+      final maxBuild = m3OptionalInt(
+        rule['maxBuild'],
+        0,
+        2100000000,
+        'Maintenance maxBuild',
+      );
       if (maxBuild != null && maxBuild < minBuild) {
         throw const FormatException('Maintenance build window is empty');
       }
       final message = m3Bilingual(rule['message'], 'Maintenance message', 600);
-      rules.add(M3MaintenanceRule(
-        id: id,
-        scope: scope,
-        target: target,
-        startAt: start,
-        endAt: end,
-        channels: channels,
-        platforms: platforms,
-        minBuild: minBuild,
-        maxBuild: maxBuild,
-        cohortPercent: m3IntRange(rule['cohortPercent'], 0, 100, 'Maintenance cohort'),
-        messageAr: message['ar']!,
-        messageEn: message['en']!,
-      ));
+      rules.add(
+        M3MaintenanceRule(
+          id: id,
+          scope: scope,
+          target: target,
+          startAt: start,
+          endAt: end,
+          channels: channels,
+          platforms: platforms,
+          minBuild: minBuild,
+          maxBuild: maxBuild,
+          cohortPercent: m3IntRange(
+            rule['cohortPercent'],
+            0,
+            100,
+            'Maintenance cohort',
+          ),
+          messageAr: message['ar']!,
+          messageEn: message['en']!,
+        ),
+      );
     }
     return M3FeatureSpec(
       flags: Map.unmodifiable(flags),
@@ -817,23 +1088,50 @@ class M3UpdatePolicy {
 
   static M3UpdatePolicy parse(Object? value) {
     final map = m3Object(value, 'Update policy');
-    m3ExactKeys(
-      map,
-      const {'playOnly', 'minSupportedBuild', 'recommendedBuild', 'mandatoryFrom', 'expiresAt', 'offlineGraceHours'},
-      'Update policy',
-    );
+    m3ExactKeys(map, const {
+      'playOnly',
+      'minSupportedBuild',
+      'recommendedBuild',
+      'mandatoryFrom',
+      'expiresAt',
+      'offlineGraceHours',
+    }, 'Update policy');
     if (m3Bool(map['playOnly'], 'Update playOnly') != true) {
       throw const FormatException('Updates must remain Play-only');
     }
-    final min = m3IntRange(map['minSupportedBuild'], 0, 2100000000, 'Minimum supported build');
-    final recommended = m3IntRange(map['recommendedBuild'], 0, 2100000000, 'Recommended build');
+    final min = m3IntRange(
+      map['minSupportedBuild'],
+      0,
+      2100000000,
+      'Minimum supported build',
+    );
+    final recommended = m3IntRange(
+      map['recommendedBuild'],
+      0,
+      2100000000,
+      'Recommended build',
+    );
     if (recommended != 0 && recommended < min) {
-      throw const FormatException('Recommended build cannot be below the minimum');
+      throw const FormatException(
+        'Recommended build cannot be below the minimum',
+      );
     }
-    final mandatory = m3OptionalInt(map['mandatoryFrom'], 1, 4102444800, 'Mandatory-from time');
-    final expires = m3OptionalInt(map['expiresAt'], 1, 4102444800, 'Policy expiry');
+    final mandatory = m3OptionalInt(
+      map['mandatoryFrom'],
+      1,
+      4102444800,
+      'Mandatory-from time',
+    );
+    final expires = m3OptionalInt(
+      map['expiresAt'],
+      1,
+      4102444800,
+      'Policy expiry',
+    );
     if (mandatory != null && expires != null && expires <= mandatory) {
-      throw const FormatException('Update policy expires before it becomes mandatory');
+      throw const FormatException(
+        'Update policy expires before it becomes mandatory',
+      );
     }
     return M3UpdatePolicy(
       playOnly: true,
@@ -845,7 +1143,12 @@ class M3UpdatePolicy {
       expiresAt: expires == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(expires * 1000, isUtc: true),
-      offlineGraceHours: m3IntRange(map['offlineGraceHours'], 0, 168, 'Offline grace hours'),
+      offlineGraceHours: m3IntRange(
+        map['offlineGraceHours'],
+        0,
+        168,
+        'Offline grace hours',
+      ),
     );
   }
 
@@ -884,12 +1187,13 @@ class M3UpdatePolicy {
     }
     final belowFloor = build < minSupportedBuild;
     final belowRecommended = recommendedBuild > 0 && build < recommendedBuild;
-    final mandatoryDue =
-        mandatoryFrom == null || !utc.isBefore(mandatoryFrom!);
+    final mandatoryDue = mandatoryFrom == null || !utc.isBefore(mandatoryFrom!);
     final required = belowFloor && mandatoryDue;
-    final optional = !required && (belowRecommended || (belowFloor && !mandatoryDue));
+    final optional =
+        !required && (belowRecommended || (belowFloor && !mandatoryDue));
     final grace = Duration(hours: offlineGraceHours);
-    final inGrace = required &&
+    final inGrace =
+        required &&
         !online &&
         lastVerifiedAt != null &&
         utc.difference(lastVerifiedAt.toUtc()).abs() <= grace &&
@@ -909,7 +1213,9 @@ class M3UpdatePolicy {
       policyExpired: false,
       playOnly: true,
       reason: required
-          ? (online ? 'mandatory_update' : (inGrace ? 'offline_grace' : 'offline_grace_expired'))
+          ? (online
+                ? 'mandatory_update'
+                : (inGrace ? 'offline_grace' : 'offline_grace_expired'))
           : (optional ? 'optional_update' : null),
     );
   }
@@ -930,7 +1236,8 @@ class M3SearchSpec {
     m3ExactKeys(map, const {'hiddenIds', 'withdrawnIds'}, 'Search gates');
     Set<String> parseList(String key) {
       final list = m3Array(map[key], 'Search $key');
-      if (list.length > 500) throw const FormatException('Search gate list exceeds quota');
+      if (list.length > 500)
+        throw const FormatException('Search gate list exceeds quota');
       final out = <String>{};
       for (final raw in list) {
         final id = m3String(raw, 'Search gate id', maxBytes: 120);
@@ -940,7 +1247,11 @@ class M3SearchSpec {
       }
       return Set.unmodifiable(out);
     }
-    return M3SearchSpec(hiddenIds: parseList('hiddenIds'), withdrawnIds: parseList('withdrawnIds'));
+
+    return M3SearchSpec(
+      hiddenIds: parseList('hiddenIds'),
+      withdrawnIds: parseList('withdrawnIds'),
+    );
   }
 }
 
@@ -955,7 +1266,11 @@ class M3RolloutSpec {
   static M3RolloutSpec parse(Object? value) {
     final map = m3Object(value, 'Rollout');
     m3ExactKeys(map, const {'campaign', 'percent'}, 'Rollout');
-    final campaign = m3String(map['campaign'], 'Rollout campaign', maxBytes: 64);
+    final campaign = m3String(
+      map['campaign'],
+      'Rollout campaign',
+      maxBytes: 64,
+    );
     if (!RegExp(r'^[A-Za-z0-9._-]{3,64}$').hasMatch(campaign)) {
       throw const FormatException('Rollout campaign id is invalid');
     }
@@ -965,7 +1280,8 @@ class M3RolloutSpec {
     );
   }
 
-  bool eligible(String installId) => m3CohortEligible(installId, campaign, percent);
+  bool eligible(String installId) =>
+      m3CohortEligible(installId, campaign, percent);
 }
 
 class M3RuntimeConfig {
@@ -1030,7 +1346,11 @@ class M3RuntimeConfig {
           useBundledHighContrast: true,
         ),
         artwork: artwork,
-        splash: const M3SplashSpec(durationMs: 1800, skippable: true, transition: 'fade'),
+        splash: const M3SplashSpec(
+          durationMs: 1800,
+          skippable: true,
+          transition: 'fade',
+        ),
         loader: const M3LoaderSpec(enabled: false, style: 'orbit'),
       ),
       home: M3HomeSpec.defaults,
@@ -1045,33 +1365,32 @@ class M3RuntimeConfig {
     Map<String, Object?> payload, {
     required DateTime now,
   }) {
-    m3ExactKeys(
-      payload,
-      const {
-        'schemaVersion',
-        'kind',
-        'generation',
-        'preview',
-        'design',
-        'appearance',
-        'home',
-        'features',
-        'updatePolicy',
-        'search',
-        'rollout',
-      },
-      'Payload',
-    );
-    if (payload['schemaVersion'] != m3SchemaVersion || payload['kind'] != 'madar-config') {
+    m3ExactKeys(payload, const {
+      'schemaVersion',
+      'kind',
+      'generation',
+      'preview',
+      'design',
+      'appearance',
+      'home',
+      'features',
+      'updatePolicy',
+      'search',
+      'rollout',
+    }, 'Payload');
+    if (payload['schemaVersion'] != m3SchemaVersion ||
+        payload['kind'] != 'madar-config') {
       throw const FormatException('Unsupported configuration payload schema');
     }
-    final generation = m3IntRange(payload['generation'], 0, 2100000000, 'Payload generation');
+    final generation = m3IntRange(
+      payload['generation'],
+      0,
+      2100000000,
+      'Payload generation',
+    );
     final preview = m3Bool(payload['preview'], 'Payload preview');
     final design = M3DesignSpec.parse(payload, now: now);
-    final home = M3HomeSpec.parse(
-      payload['home'],
-      allowPreviewTabs: preview,
-    );
+    final home = M3HomeSpec.parse(payload['home'], allowPreviewTabs: preview);
     final features = M3FeatureSpec.parse(payload['features']);
     final updatePolicy = M3UpdatePolicy.parse(payload['updatePolicy']);
     final search = M3SearchSpec.parse(payload['search']);
@@ -1157,7 +1476,9 @@ abstract final class M3EnvelopeVerifier {
     DateTime? now,
   }) {
     if (rawJson.isEmpty || rawJson.length > 600000) {
-      throw const FormatException('Configuration envelope is empty or too large');
+      throw const FormatException(
+        'Configuration envelope is empty or too large',
+      );
     }
     final decoded = jsonDecode(rawJson);
     return verifyMap(
@@ -1193,13 +1514,17 @@ abstract final class M3EnvelopeVerifier {
       throw const FormatException('Unsupported envelope version');
     }
     if (preview && !allowPreview) {
-      throw const FormatException('Preview envelopes are not accepted as published configuration');
+      throw const FormatException(
+        'Preview envelopes are not accepted as published configuration',
+      );
     }
     final manifest = m3Object(envelope['manifest'], 'Manifest');
     final payload = m3Object(envelope['payload'], 'Payload');
     final previewManifest = manifest['preview'] == true;
     if (previewManifest != preview) {
-      throw const FormatException('Preview flags disagree between envelope and manifest');
+      throw const FormatException(
+        'Preview flags disagree between envelope and manifest',
+      );
     }
     final manifestKeys = preview
         ? const {
@@ -1236,10 +1561,17 @@ abstract final class M3EnvelopeVerifier {
         manifest['kind'] != 'madar-config-manifest') {
       throw const FormatException('Unsupported manifest schema');
     }
-    final generation = m3IntRange(manifest['generation'], 0, 2100000000, 'Manifest generation');
+    final generation = m3IntRange(
+      manifest['generation'],
+      0,
+      2100000000,
+      'Manifest generation',
+    );
     if (!preview) {
       if (generation < 1 || generation <= maxGeneration) {
-        throw FormatException('Configuration replay or lower generation rejected ($generation <= $maxGeneration)');
+        throw FormatException(
+          'Configuration replay or lower generation rejected ($generation <= $maxGeneration)',
+        );
       }
     } else if (generation != 0) {
       throw const FormatException('Preview generation must be zero');
@@ -1253,41 +1585,77 @@ abstract final class M3EnvelopeVerifier {
       }
       if (manifest['platform'] != context.platform ||
           manifest['channel'] != context.channel) {
-        throw const FormatException('Configuration targets another platform or channel');
+        throw const FormatException(
+          'Configuration targets another platform or channel',
+        );
       }
       if (!m3ReleaseChannels.contains(manifest['channel']) ||
           !m3ReleasePlatforms.contains(manifest['platform'])) {
         throw const FormatException('Manifest channel or platform is unknown');
       }
-      final minBuild = m3IntRange(manifest['minAppBuild'], 0, 2100000000, 'Minimum app build');
-      final maxBuild = m3OptionalInt(manifest['maxAppBuild'], 0, 2100000000, 'Maximum app build');
-      if (context.build < minBuild || (maxBuild != null && context.build > maxBuild)) {
-        throw const FormatException('Installed build is outside the manifest compatibility range');
+      final minBuild = m3IntRange(
+        manifest['minAppBuild'],
+        0,
+        2100000000,
+        'Minimum app build',
+      );
+      final maxBuild = m3OptionalInt(
+        manifest['maxAppBuild'],
+        0,
+        2100000000,
+        'Maximum app build',
+      );
+      if (context.build < minBuild ||
+          (maxBuild != null && context.build > maxBuild)) {
+        throw const FormatException(
+          'Installed build is outside the manifest compatibility range',
+        );
       }
     }
-    final requiredCapabilities = m3Array(manifest['requiredCapabilities'], 'Required capabilities')
-        .map((item) => m3String(item, 'Capability', maxBytes: 80))
-        .toSet();
+    final requiredCapabilities = m3Array(
+      manifest['requiredCapabilities'],
+      'Required capabilities',
+    ).map((item) => m3String(item, 'Capability', maxBytes: 80)).toSet();
     if (!m3SupportedCapabilities.containsAll(requiredCapabilities)) {
-      throw const FormatException('Configuration requires an unknown renderer capability');
+      throw const FormatException(
+        'Configuration requires an unknown renderer capability',
+      );
     }
     if (!context.capabilities.containsAll(requiredCapabilities)) {
-      throw const FormatException('Installed build lacks a required capability');
+      throw const FormatException(
+        'Installed build lacks a required capability',
+      );
     }
     if (!requiredCapabilities.contains('renderer-flutter-v1')) {
-      throw const FormatException('Manifest does not declare a renderer capability');
+      throw const FormatException(
+        'Manifest does not declare a renderer capability',
+      );
     }
     if (preview && !requiredCapabilities.contains('preview-tab-order-v1')) {
       throw const FormatException(
         'Preview manifest must declare the preview tab-order capability',
       );
     }
-    final payloadHash = m3String(manifest['payloadSha256'], 'Payload digest', maxBytes: 64);
+    final payloadHash = m3String(
+      manifest['payloadSha256'],
+      'Payload digest',
+      maxBytes: 64,
+    );
     if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(payloadHash)) {
       throw const FormatException('Payload digest is invalid');
     }
-    final issuedAt = m3IntRange(manifest['issuedAt'], 1, 4102444800, 'Manifest issuedAt');
-    final expiresAt = m3OptionalInt(manifest['expiresAt'], 1, 4102444800, 'Manifest expiresAt');
+    final issuedAt = m3IntRange(
+      manifest['issuedAt'],
+      1,
+      4102444800,
+      'Manifest issuedAt',
+    );
+    final expiresAt = m3OptionalInt(
+      manifest['expiresAt'],
+      1,
+      4102444800,
+      'Manifest expiresAt',
+    );
     if (expiresAt != null && at.millisecondsSinceEpoch ~/ 1000 > expiresAt) {
       throw const FormatException('Configuration has expired');
     }
@@ -1297,9 +1665,18 @@ abstract final class M3EnvelopeVerifier {
     String? keyId;
     final signature = envelope['signature'];
     if (preview) {
-      if (signature != null) throw const FormatException('Preview must not carry a release signature');
-      final draftRevision = m3IntRange(manifest['draftRevision'], 1, 2100000000, 'Preview draft revision');
-      if (draftRevision < 1) throw const FormatException('Invalid preview revision');
+      if (signature != null)
+        throw const FormatException(
+          'Preview must not carry a release signature',
+        );
+      final draftRevision = m3IntRange(
+        manifest['draftRevision'],
+        1,
+        2100000000,
+        'Preview draft revision',
+      );
+      if (draftRevision < 1)
+        throw const FormatException('Invalid preview revision');
     } else {
       keyId = m3String(manifest['keyId'], 'Manifest keyId', maxBytes: 64);
       final sig = m3String(signature, 'Signature', maxBytes: 4096);
@@ -1311,16 +1688,22 @@ abstract final class M3EnvelopeVerifier {
         channel: context.channel,
         now: at,
       )) {
-        throw const M3SignatureException('Manifest signature is not valid for a pinned key');
+        throw const M3SignatureException(
+          'Manifest signature is not valid for a pinned key',
+        );
       }
     }
     final computedPayloadHash = M3CanonicalJson.sha256Hex(payload);
     if (computedPayloadHash != payloadHash) {
-      throw const FormatException('Payload digest does not match the signed manifest');
+      throw const FormatException(
+        'Payload digest does not match the signed manifest',
+      );
     }
     final config = M3RuntimeConfig.fromPayload(payload, now: at);
     if (config.generation != generation || config.preview != preview) {
-      throw const FormatException('Payload generation or preview flag does not match the manifest');
+      throw const FormatException(
+        'Payload generation or preview flag does not match the manifest',
+      );
     }
     return M3VerifiedEnvelope(
       manifest: manifest,

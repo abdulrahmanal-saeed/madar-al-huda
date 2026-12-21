@@ -67,7 +67,8 @@ bool m3DeepEquals(Object? a, Object? b) {
   if (a is Map && b is Map) {
     if (a.length != b.length) return false;
     for (final entry in a.entries) {
-      if (!b.containsKey(entry.key) || !m3DeepEquals(entry.value, b[entry.key])) {
+      if (!b.containsKey(entry.key) ||
+          !m3DeepEquals(entry.value, b[entry.key])) {
         return false;
       }
     }

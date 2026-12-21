@@ -54,7 +54,8 @@ class _StartupSplashState extends State<StartupSplash> {
       _startedAt = now;
     }
     final start = _startedAt ??= now;
-    final deadline = start +
+    final deadline =
+        start +
         (runtime?.design.splash.duration ?? const Duration(milliseconds: 1800));
     // Late cache hydration may shorten startup, never restart or prolong it.
     if (!enteringPreview && _deadline != null && deadline >= _deadline!) return;
@@ -124,8 +125,8 @@ class _SplashScreen extends StatelessWidget {
     final forceStill = custom?.splash.transition == 'none';
     final slot = dark ? 'splashDark' : 'splashLight';
     final ref = custom?.artwork.ref(slot);
-    final override = ref != null &&
-        (ref.isRemote || ref.asset != m3ArtworkFallbacks[slot]);
+    final override =
+        ref != null && (ref.isRemote || ref.asset != m3ArtworkFallbacks[slot]);
     const imageKey = ValueKey('approved-startup-splash');
     return Material(
       color: background,

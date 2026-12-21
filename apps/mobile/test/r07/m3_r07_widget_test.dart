@@ -81,61 +81,66 @@ void main() {
     return envelope.config;
   }
 
-  testWidgets('R07 pack theme applies to the renderer then reverts to control', (
-    tester,
-  ) async {
-    await pumpMadarApp(
-      tester,
-      store: InMemoryKeyValueStore({firstRunDoneKey: true}),
-      deviceLocales: const [Locale('en', 'US')],
-      additionalOverrides: [
-        m3ClientContextProvider.overrideWithValue(packClient),
-        m3RuntimeOverrideProvider.overrideWithValue(
-          runtimeFor('feature_theme'),
-        ),
-      ],
-    );
-    var context = tester.element(find.byType(HomeScreen));
-    expect(
-      Theme.of(context).colorScheme.primary,
-      BrandColors.palettes['ramadan-light']!['primary'],
-    );
-    expect(
-      MadarDesignExtension.tokensOf(context).baseTextScale,
-      closeTo(1.12, 0.0001),
-    );
-    expect(
-      MadarDesignExtension.tokensOf(context).cardRadius,
-      closeTo(22, 0.0001),
-    );
-    final themePrimary =
-        Theme.of(context).colorScheme.primary.toARGB32() & 0xFFFFFF;
+  testWidgets(
+    'R07 pack theme applies to the renderer then reverts to control',
+    (tester) async {
+      await pumpMadarApp(
+        tester,
+        store: InMemoryKeyValueStore({firstRunDoneKey: true}),
+        deviceLocales: const [Locale('en', 'US')],
+        additionalOverrides: [
+          m3ClientContextProvider.overrideWithValue(packClient),
+          m3RuntimeOverrideProvider.overrideWithValue(
+            runtimeFor('feature_theme'),
+          ),
+        ],
+      );
+      var context = tester.element(find.byType(HomeScreen));
+      expect(
+        Theme.of(context).colorScheme.primary,
+        BrandColors.palettes['ramadan-light']!['primary'],
+      );
+      expect(
+        MadarDesignExtension.tokensOf(context).baseTextScale,
+        closeTo(1.12, 0.0001),
+      );
+      expect(
+        MadarDesignExtension.tokensOf(context).cardRadius,
+        closeTo(22, 0.0001),
+      );
+      final themePrimary =
+          Theme.of(context).colorScheme.primary.toARGB32() & 0xFFFFFF;
 
-    await pumpMadarApp(
-      tester,
-      store: InMemoryKeyValueStore({firstRunDoneKey: true}),
-      deviceLocales: const [Locale('en', 'US')],
-      additionalOverrides: [
-        m3ClientContextProvider.overrideWithValue(packClient),
-        m3RuntimeOverrideProvider.overrideWithValue(runtimeFor('control')),
-      ],
-    );
-    context = tester.element(find.byType(HomeScreen));
-    expect(
-      Theme.of(context).colorScheme.primary,
-      BrandColors.palettes['regular-light']!['primary'],
-    );
-    expect(MadarDesignExtension.tokensOf(context).baseTextScale, closeTo(1, 0.0001));
-    final controlPrimary =
-        Theme.of(context).colorScheme.primary.toARGB32() & 0xFFFFFF;
-    expect(themePrimary, isNot(controlPrimary));
-    results.add({
-      'id': 'widget_theme_change_and_revert',
-      'status': 'pass',
-      'themePrimary': '#${themePrimary.toRadixString(16).padLeft(6, '0')}',
-      'controlPrimary': '#${controlPrimary.toRadixString(16).padLeft(6, '0')}',
-    });
-  });
+      await pumpMadarApp(
+        tester,
+        store: InMemoryKeyValueStore({firstRunDoneKey: true}),
+        deviceLocales: const [Locale('en', 'US')],
+        additionalOverrides: [
+          m3ClientContextProvider.overrideWithValue(packClient),
+          m3RuntimeOverrideProvider.overrideWithValue(runtimeFor('control')),
+        ],
+      );
+      context = tester.element(find.byType(HomeScreen));
+      expect(
+        Theme.of(context).colorScheme.primary,
+        BrandColors.palettes['regular-light']!['primary'],
+      );
+      expect(
+        MadarDesignExtension.tokensOf(context).baseTextScale,
+        closeTo(1, 0.0001),
+      );
+      final controlPrimary =
+          Theme.of(context).colorScheme.primary.toARGB32() & 0xFFFFFF;
+      expect(themePrimary, isNot(controlPrimary));
+      results.add({
+        'id': 'widget_theme_change_and_revert',
+        'status': 'pass',
+        'themePrimary': '#${themePrimary.toRadixString(16).padLeft(6, '0')}',
+        'controlPrimary':
+            '#${controlPrimary.toRadixString(16).padLeft(6, '0')}',
+      });
+    },
+  );
 
   testWidgets('R07 pack Home order, flags and dev-build maintenance gating', (
     tester,
@@ -181,7 +186,9 @@ void main() {
       deviceLocales: const [Locale('en', 'US')],
       additionalOverrides: [
         m3ClientContextProvider.overrideWithValue(packClient),
-        m3RuntimeOverrideProvider.overrideWithValue(runtimeFor('feature_flags')),
+        m3RuntimeOverrideProvider.overrideWithValue(
+          runtimeFor('feature_flags'),
+        ),
       ],
     );
     expect(find.byKey(const ValueKey('home-search')), findsNothing);
@@ -194,7 +201,9 @@ void main() {
       initialLocation: AppRoutes.search,
       additionalOverrides: [
         m3ClientContextProvider.overrideWithValue(packClient),
-        m3RuntimeOverrideProvider.overrideWithValue(runtimeFor('feature_flags')),
+        m3RuntimeOverrideProvider.overrideWithValue(
+          runtimeFor('feature_flags'),
+        ),
       ],
     );
     expect(find.byType(RouteUnavailableScreen), findsOneWidget);
@@ -234,66 +243,75 @@ void main() {
     });
   });
 
-  testWidgets('R07 Academy quick-access is fully visible at 360dp and 125% text with pack config', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 1.25;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpMadarApp(
-      tester,
-      size: const Size(360, 780),
-      store: InMemoryKeyValueStore({firstRunDoneKey: true}),
-      deviceLocales: const [Locale('en', 'US')],
-      additionalOverrides: [
-        m3ClientContextProvider.overrideWithValue(packClient),
-        m3RuntimeOverrideProvider.overrideWithValue(
-          runtimeFor('feature_remote_art_v2'),
-        ),
-      ],
-    );
-    expect(tester.takeException(), isNull);
-    final quick = find.byKey(const ValueKey('home-quick-access'));
-    expect(quick, findsOneWidget);
-    await tester.ensureVisible(quick);
-    await tester.pumpAndSettle();
-    expect(tester.widget(quick), isA<Wrap>());
-    final quickRect = tester.getRect(quick);
-    for (final key in const [
-      ValueKey('m3-shortcut-reading'),
-      ValueKey('m3-shortcut-academy'),
-      ValueKey('m3-shortcut-qibla'),
-      ValueKey('m3-shortcut-radio'),
-    ]) {
-      final tile = find.byKey(key);
-      expect(tile, findsOneWidget, reason: '$key');
-      await tester.ensureVisible(tile);
+  testWidgets(
+    'R07 Academy quick-access is fully visible at 360dp and 125% text with pack config',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.25;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpMadarApp(
+        tester,
+        size: const Size(360, 780),
+        store: InMemoryKeyValueStore({firstRunDoneKey: true}),
+        deviceLocales: const [Locale('en', 'US')],
+        additionalOverrides: [
+          m3ClientContextProvider.overrideWithValue(packClient),
+          m3RuntimeOverrideProvider.overrideWithValue(
+            runtimeFor('feature_remote_art_v2'),
+          ),
+        ],
+      );
+      expect(tester.takeException(), isNull);
+      final quick = find.byKey(const ValueKey('home-quick-access'));
+      expect(quick, findsOneWidget);
+      await tester.ensureVisible(quick);
       await tester.pumpAndSettle();
-      final rect = tester.getRect(tile);
-      expect(rect.left, greaterThanOrEqualTo(quickRect.left - 0.01), reason: '$key');
-      expect(rect.right, lessThanOrEqualTo(quickRect.right + 0.01), reason: '$key');
-      expect(rect.left, greaterThanOrEqualTo(0), reason: '$key');
-      expect(rect.right, lessThanOrEqualTo(360), reason: '$key');
-      expect(rect.width, greaterThanOrEqualTo(48), reason: '$key');
-      expect(rect.height, greaterThanOrEqualTo(48), reason: '$key');
-      expect(tile.hitTestable(), findsOneWidget, reason: '$key');
-    }
-    final academyRect = tester.getRect(
-      find.byKey(const ValueKey('m3-shortcut-academy')),
-    );
-    expect(academyRect.width, greaterThanOrEqualTo(48));
-    final scale =
-        MediaQuery.textScalerOf(tester.element(find.byType(HomeScreen)))
-                .scale(10) /
-            10;
-    expect(scale, closeTo(1.25, 0.001));
-    results.add({
-      'id': 'widget_quick_access_360_125',
-      'status': 'pass',
-      'viewportWidth': 360,
-      'textScale': scale,
-      'academyWidth': academyRect.width,
-      'academyVisibleWidth': academyRect.width,
-      'quickWidth': quickRect.width,
-    });
-  });
+      expect(tester.widget(quick), isA<Wrap>());
+      final quickRect = tester.getRect(quick);
+      for (final key in const [
+        ValueKey('m3-shortcut-reading'),
+        ValueKey('m3-shortcut-academy'),
+        ValueKey('m3-shortcut-qibla'),
+        ValueKey('m3-shortcut-radio'),
+      ]) {
+        final tile = find.byKey(key);
+        expect(tile, findsOneWidget, reason: '$key');
+        await tester.ensureVisible(tile);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(tile);
+        expect(
+          rect.left,
+          greaterThanOrEqualTo(quickRect.left - 0.01),
+          reason: '$key',
+        );
+        expect(
+          rect.right,
+          lessThanOrEqualTo(quickRect.right + 0.01),
+          reason: '$key',
+        );
+        expect(rect.left, greaterThanOrEqualTo(0), reason: '$key');
+        expect(rect.right, lessThanOrEqualTo(360), reason: '$key');
+        expect(rect.width, greaterThanOrEqualTo(48), reason: '$key');
+        expect(rect.height, greaterThanOrEqualTo(48), reason: '$key');
+        expect(tile.hitTestable(), findsOneWidget, reason: '$key');
+      }
+      final academyRect = tester.getRect(
+        find.byKey(const ValueKey('m3-shortcut-academy')),
+      );
+      expect(academyRect.width, greaterThanOrEqualTo(48));
+      final scale =
+          MediaQuery.textScalerOf(tester.element(find.byType(HomeScreen)))
+              .scale(10) /
+          10;
+      expect(scale, closeTo(1.25, 0.001));
+      results.add({
+        'id': 'widget_quick_access_360_125',
+        'status': 'pass',
+        'viewportWidth': 360,
+        'textScale': scale,
+        'academyWidth': academyRect.width,
+        'academyVisibleWidth': academyRect.width,
+        'quickWidth': quickRect.width,
+      });
+    },
+  );
 }

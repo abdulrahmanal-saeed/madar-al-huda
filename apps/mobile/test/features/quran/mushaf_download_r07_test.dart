@@ -45,10 +45,7 @@ void main() {
   test('R07 font validator rejects truncated, corrupt and non-font bytes', () {
     expect(isValidMushafFont(_font()), isTrue);
     expect(isValidMushafFont(Uint8List(0)), isFalse);
-    expect(
-      isValidMushafFont(Uint8List.fromList(List.filled(64, 7))),
-      isFalse,
-    );
+    expect(isValidMushafFont(Uint8List.fromList(List.filled(64, 7))), isFalse);
     expect(isValidMushafFont(_font(tables: 0)), isFalse);
     final truncated = Uint8List.sublistView(_font(), 0, 24);
     expect(isValidMushafFont(truncated), isFalse);
@@ -70,49 +67,59 @@ void main() {
     );
   });
 
-  test('R07 429 honors Retry-After then succeeds; exhausted 429 stays incomplete', () async {
-    final waits = <Duration>[];
-    var pageRequests = 0;
-    final cache = MemoryMushafCache();
-    final client = MockClient((request) async {
-      if (_isPageRequest(request)) {
-        pageRequests++;
-        if (pageRequests == 1) {
-          return http.Response('slow down', 429, headers: {'retry-after': '2'});
+  test(
+    'R07 429 honors Retry-After then succeeds; exhausted 429 stays incomplete',
+    () async {
+      final waits = <Duration>[];
+      var pageRequests = 0;
+      final cache = MemoryMushafCache();
+      final client = MockClient((request) async {
+        if (_isPageRequest(request)) {
+          pageRequests++;
+          if (pageRequests == 1) {
+            return http.Response(
+              'slow down',
+              429,
+              headers: {'retry-after': '2'},
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(_page(_pageOf(request)))),
+            200,
+          );
         }
-        return http.Response.bytes(utf8.encode(jsonEncode(_page(_pageOf(request)))), 200);
-      }
-      return http.Response.bytes(_font(), 200);
-    });
-    final files = MushafFiles(
-      cache,
-      QuranApi(client, 'https://example.test/quran', 'test-public'),
-      client,
-      delay: (duration) async => waits.add(duration),
-    );
-    expect(await files.save(MushafSource.tajweed, 1), isTrue);
-    expect(waits, [const Duration(seconds: 2)]);
-    expect(pageRequests, 2);
-    expect(await files.savedPages(MushafSource.tajweed), 1);
+        return http.Response.bytes(_font(), 200);
+      });
+      final files = MushafFiles(
+        cache,
+        QuranApi(client, 'https://example.test/quran', 'test-public'),
+        client,
+        delay: (duration) async => waits.add(duration),
+      );
+      expect(await files.save(MushafSource.tajweed, 1), isTrue);
+      expect(waits, [const Duration(seconds: 2)]);
+      expect(pageRequests, 2);
+      expect(await files.savedPages(MushafSource.tajweed), 1);
 
-    final exhaustedWaits = <Duration>[];
-    var attempts = 0;
-    final always429 = MockClient((request) async {
-      attempts++;
-      return http.Response('slow down', 429, headers: {'retry-after': '0'});
-    });
-    final failed = MushafFiles(
-      MemoryMushafCache(),
-      QuranApi(always429, 'https://example.test/quran', 'test-public'),
-      always429,
-      delay: (duration) async => exhaustedWaits.add(duration),
-      maxAttempts: 3,
-    );
-    expect(await failed.save(MushafSource.tajweed, 1), isFalse);
-    expect(attempts, 3);
-    expect(exhaustedWaits, [Duration.zero, Duration.zero]);
-    expect(await failed.savedPages(MushafSource.tajweed), 0);
-  });
+      final exhaustedWaits = <Duration>[];
+      var attempts = 0;
+      final always429 = MockClient((request) async {
+        attempts++;
+        return http.Response('slow down', 429, headers: {'retry-after': '0'});
+      });
+      final failed = MushafFiles(
+        MemoryMushafCache(),
+        QuranApi(always429, 'https://example.test/quran', 'test-public'),
+        always429,
+        delay: (duration) async => exhaustedWaits.add(duration),
+        maxAttempts: 3,
+      );
+      expect(await failed.save(MushafSource.tajweed, 1), isFalse);
+      expect(attempts, 3);
+      expect(exhaustedWaits, [Duration.zero, Duration.zero]);
+      expect(await failed.savedPages(MushafSource.tajweed), 0);
+    },
+  );
 
   test('R07 503 retries, connection drop repairs only missing file, corrupt cache is incomplete', () async {
     final waits = <Duration>[];
@@ -123,7 +130,10 @@ void main() {
       if (_isPageRequest(request)) {
         apiRequests++;
         if (apiRequests == 1) return http.Response('unavailable', 503);
-        return http.Response.bytes(utf8.encode(jsonEncode(_page(_pageOf(request)))), 200);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(_page(_pageOf(request)))),
+          200,
+        );
       }
       fontRequests++;
       if (fontRequests == 1) throw http.ClientException('connection closed');
@@ -187,7 +197,10 @@ void main() {
     final fixClient = MockClient((request) async {
       if (_isPageRequest(request)) {
         fixPage++;
-        return http.Response.bytes(utf8.encode(jsonEncode(_page(_pageOf(request)))), 200);
+        return http.Response.bytes(
+          utf8.encode(jsonEncode(_page(_pageOf(request)))),
+          200,
+        );
       }
       fixFont++;
       return http.Response.bytes(_font(), 200);
@@ -207,113 +220,122 @@ void main() {
     expect(await fix.savedPages(MushafSource.tajweed), 3);
   });
 
-  test('R07 downloader completes 604 pages, skips valid pages and resumes cleanly', () async {
-    final cache = MemoryMushafCache();
-    var pageRequests = 0;
-    var fontRequests = 0;
-    final requestedPages = <int>[];
-    final client = MockClient((request) async {
-      if (_isPageRequest(request)) {
-        pageRequests++;
-        final page = _pageOf(request);
-        requestedPages.add(page);
-        return http.Response.bytes(utf8.encode(jsonEncode(_page(page))), 200);
-      }
-      fontRequests++;
-      return http.Response.bytes(_font(), 200);
-    });
-    void seedPage(int page) {
-      cache.write(
-        MushafFiles.dataName(MushafSource.tajweed, page),
-        Uint8List.fromList(utf8.encode(jsonEncode(_page(page)))),
-      );
-      cache.write(MushafFiles.fontName(MushafSource.tajweed, page), _font());
-    }
-
-    seedPage(1);
-    seedPage(2);
-    final files = MushafFiles(
-      cache,
-      QuranApi(client, 'https://example.test/quran', 'test-public'),
-      client,
-      delay: (_) async {},
-    );
-    final container = ProviderContainer(
-      overrides: [mushafFilesProvider.overrideWithValue(files)],
-    );
-    addTearDown(container.dispose);
-    final downloads = container.read(mushafDownloadProvider.notifier);
-    await downloads.refresh(MushafSource.tajweed);
-    expect(container.read(mushafDownloadProvider)[MushafSource.tajweed]?.saved, 2);
-
-    await downloads.start(MushafSource.tajweed);
-    final completed = container.read(mushafDownloadProvider)[MushafSource.tajweed];
-    expect(completed?.saved, mushafPageCount);
-    expect(completed?.running, isFalse);
-    expect(completed?.failed, isFalse);
-    expect(pageRequests, mushafPageCount - 2);
-    expect(fontRequests, mushafPageCount - 2);
-    expect(requestedPages, isNot(contains(1)));
-    expect(requestedPages, isNot(contains(2)));
-    // Healthy complete pages are never downloaded again.
-    await downloads.start(MushafSource.tajweed);
-    expect(pageRequests, mushafPageCount - 2);
-    expect(fontRequests, mushafPageCount - 2);
-    expect(completed?.saved, mushafPageCount);
-
-    // Stop after a few requests, then resume without re-downloading completed pages.
-    final resumeCache = MemoryMushafCache();
-    final firstRunPages = <int>[];
-    final secondRunPages = <int>[];
-    var run = 1;
-    late ProviderContainer resumeContainer;
-    final resumeClient = MockClient((request) async {
-      if (_isPageRequest(request)) {
-        final page = _pageOf(request);
-        (run == 1 ? firstRunPages : secondRunPages).add(page);
-        if (run == 1 && firstRunPages.length >= 2) {
-          resumeContainer
-              .read(mushafDownloadProvider.notifier)
-              .stop(MushafSource.tajweed);
+  test(
+    'R07 downloader completes 604 pages, skips valid pages and resumes cleanly',
+    () async {
+      final cache = MemoryMushafCache();
+      var pageRequests = 0;
+      var fontRequests = 0;
+      final requestedPages = <int>[];
+      final client = MockClient((request) async {
+        if (_isPageRequest(request)) {
+          pageRequests++;
+          final page = _pageOf(request);
+          requestedPages.add(page);
+          return http.Response.bytes(utf8.encode(jsonEncode(_page(page))), 200);
         }
-        return http.Response.bytes(
-          utf8.encode(jsonEncode(_page(page))),
-          200,
+        fontRequests++;
+        return http.Response.bytes(_font(), 200);
+      });
+      void seedPage(int page) {
+        cache.write(
+          MushafFiles.dataName(MushafSource.tajweed, page),
+          Uint8List.fromList(utf8.encode(jsonEncode(_page(page)))),
         );
+        cache.write(MushafFiles.fontName(MushafSource.tajweed, page), _font());
       }
-      return http.Response.bytes(_font(), 200);
-    });
-    final resumeFiles = MushafFiles(
-      resumeCache,
-      QuranApi(resumeClient, 'https://example.test/quran', 'test-public'),
-      resumeClient,
-      delay: (_) async {},
-    );
-    resumeContainer = ProviderContainer(
-      overrides: [mushafFilesProvider.overrideWithValue(resumeFiles)],
-    );
-    addTearDown(resumeContainer.dispose);
-    final resumed = resumeContainer.read(mushafDownloadProvider.notifier);
-    await resumed.start(MushafSource.tajweed);
-    final afterStop = resumeContainer.read(mushafDownloadProvider)[MushafSource.tajweed];
-    expect(afterStop?.saved, lessThan(mushafPageCount));
-    expect(afterStop?.running, isFalse);
-    final alreadyComplete = <int>{
-      for (var p = 1; p <= mushafPageCount; p++)
-        if (await resumeFiles.isComplete(MushafSource.tajweed, p)) p,
-    };
-    expect(alreadyComplete, isNotEmpty);
-    run = 2;
-    await resumed.start(MushafSource.tajweed);
-    final finalState = resumeContainer.read(mushafDownloadProvider)[MushafSource.tajweed];
-    expect(finalState?.saved, mushafPageCount);
-    expect(secondRunPages, isNotEmpty);
-    expect(
-      secondRunPages.toSet().intersection(alreadyComplete),
-      isEmpty,
-      reason: 'resume must skip pages that were already complete and valid',
-    );
-  });
+
+      seedPage(1);
+      seedPage(2);
+      final files = MushafFiles(
+        cache,
+        QuranApi(client, 'https://example.test/quran', 'test-public'),
+        client,
+        delay: (_) async {},
+      );
+      final container = ProviderContainer(
+        overrides: [mushafFilesProvider.overrideWithValue(files)],
+      );
+      addTearDown(container.dispose);
+      final downloads = container.read(mushafDownloadProvider.notifier);
+      await downloads.refresh(MushafSource.tajweed);
+      expect(
+        container.read(mushafDownloadProvider)[MushafSource.tajweed]?.saved,
+        2,
+      );
+
+      await downloads.start(MushafSource.tajweed);
+      final completed = container.read(
+        mushafDownloadProvider,
+      )[MushafSource.tajweed];
+      expect(completed?.saved, mushafPageCount);
+      expect(completed?.running, isFalse);
+      expect(completed?.failed, isFalse);
+      expect(pageRequests, mushafPageCount - 2);
+      expect(fontRequests, mushafPageCount - 2);
+      expect(requestedPages, isNot(contains(1)));
+      expect(requestedPages, isNot(contains(2)));
+      // Healthy complete pages are never downloaded again.
+      await downloads.start(MushafSource.tajweed);
+      expect(pageRequests, mushafPageCount - 2);
+      expect(fontRequests, mushafPageCount - 2);
+      expect(completed?.saved, mushafPageCount);
+
+      // Stop after a few requests, then resume without re-downloading completed pages.
+      final resumeCache = MemoryMushafCache();
+      final firstRunPages = <int>[];
+      final secondRunPages = <int>[];
+      var run = 1;
+      late ProviderContainer resumeContainer;
+      final resumeClient = MockClient((request) async {
+        if (_isPageRequest(request)) {
+          final page = _pageOf(request);
+          (run == 1 ? firstRunPages : secondRunPages).add(page);
+          if (run == 1 && firstRunPages.length >= 2) {
+            resumeContainer
+                .read(mushafDownloadProvider.notifier)
+                .stop(MushafSource.tajweed);
+          }
+          return http.Response.bytes(utf8.encode(jsonEncode(_page(page))), 200);
+        }
+        return http.Response.bytes(_font(), 200);
+      });
+      final resumeFiles = MushafFiles(
+        resumeCache,
+        QuranApi(resumeClient, 'https://example.test/quran', 'test-public'),
+        resumeClient,
+        delay: (_) async {},
+      );
+      resumeContainer = ProviderContainer(
+        overrides: [mushafFilesProvider.overrideWithValue(resumeFiles)],
+      );
+      addTearDown(resumeContainer.dispose);
+      final resumed = resumeContainer.read(mushafDownloadProvider.notifier);
+      await resumed.start(MushafSource.tajweed);
+      final afterStop = resumeContainer.read(
+        mushafDownloadProvider,
+      )[MushafSource.tajweed];
+      expect(afterStop?.saved, lessThan(mushafPageCount));
+      expect(afterStop?.running, isFalse);
+      final alreadyComplete = <int>{
+        for (var p = 1; p <= mushafPageCount; p++)
+          if (await resumeFiles.isComplete(MushafSource.tajweed, p)) p,
+      };
+      expect(alreadyComplete, isNotEmpty);
+      run = 2;
+      await resumed.start(MushafSource.tajweed);
+      final finalState = resumeContainer.read(
+        mushafDownloadProvider,
+      )[MushafSource.tajweed];
+      expect(finalState?.saved, mushafPageCount);
+      expect(secondRunPages, isNotEmpty);
+      expect(
+        secondRunPages.toSet().intersection(alreadyComplete),
+        isEmpty,
+        reason: 'resume must skip pages that were already complete and valid',
+      );
+    },
+  );
 
   test('R07 persistent 503 stops safely and other Quran services keep their behaviour', () async {
     var requests = 0;

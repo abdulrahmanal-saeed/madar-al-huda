@@ -134,7 +134,9 @@ class M3ArtworkSet {
 
   M3ArtworkRef ref(String slot) =>
       bySlot[slot] ??
-      M3ArtworkRef.bundled(m3ArtworkFallbacks[slot] ?? m3ArtworkFallbacks['logoLight']!);
+      M3ArtworkRef.bundled(
+        m3ArtworkFallbacks[slot] ?? m3ArtworkFallbacks['logoLight']!,
+      );
 
   String fallbackAsset(String slot) =>
       m3ArtworkFallbacks[slot] ?? m3ArtworkFallbacks['logoLight']!;
@@ -169,8 +171,8 @@ M3ArtworkRef m3ParseArtworkRef(Object? value, String label) {
       throw FormatException('$label uses a non-approved host');
     }
     if (!RegExp(
-      r'^/(madar-web|uploads/m3)/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)$',
-    ).hasMatch(uri.path) ||
+          r'^/(madar-web|uploads/m3)/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)$',
+        ).hasMatch(uri.path) ||
         uri.path.contains('..')) {
       throw FormatException('$label path is not approved');
     }
@@ -225,13 +227,25 @@ class M3ThemeDocument {
     final name = m3Bilingual(map['name'], 'Theme name', 120);
     m3Bilingual(map['tagline'], 'Theme tagline', 300, required: false);
     final baseProfile = m3String(map['baseProfile'], 'Theme baseProfile');
-    if (dark ? !baseProfile.endsWith('-dark') : !baseProfile.endsWith('-light')) {
-      throw const FormatException('Theme brightness does not match its side of the pair');
+    if (dark
+        ? !baseProfile.endsWith('-dark')
+        : !baseProfile.endsWith('-light')) {
+      throw const FormatException(
+        'Theme brightness does not match its side of the pair',
+      );
     }
     m3IntRange(map['radius'], 4, 32, 'Theme radius');
     m3IntRange(map['textScale'], 90, 125, 'Theme textScale');
     final typography = m3Object(map['typography'], 'Theme typography');
-    for (final key in const ['uiArabic', 'uiEnglish', 'wordmark', 'headings', 'quran', 'hadith', 'dedication']) {
+    for (final key in const [
+      'uiArabic',
+      'uiEnglish',
+      'wordmark',
+      'headings',
+      'quran',
+      'hadith',
+      'dedication',
+    ]) {
       final font = m3String(typography[key], 'Theme font $key', maxBytes: 80);
       if (!m3AllowedThemeFonts.contains(font)) {
         throw FormatException('Theme font $key is not bundled');
@@ -243,10 +257,17 @@ class M3ThemeDocument {
     final rights = m3Object(map['rights'], 'Theme rights');
     m3ExactKeys(rights, const {'status', 'expiresAt', 'note'}, 'Theme rights');
     final status = rights['status'];
-    if (status != 'internal_draft' && status != 'cleared' && status != 'pending') {
+    if (status != 'internal_draft' &&
+        status != 'cleared' &&
+        status != 'pending') {
       throw const FormatException('Theme rights status is invalid');
     }
-    final expires = m3OptionalInt(rights['expiresAt'], 1, 4102444800, 'Theme rights expiry');
+    final expires = m3OptionalInt(
+      rights['expiresAt'],
+      1,
+      4102444800,
+      'Theme rights expiry',
+    );
     if (expires != null && expires <= now.millisecondsSinceEpoch ~/ 1000) {
       throw const FormatException('Theme rights have expired');
     }
@@ -267,14 +288,20 @@ class M3ThemeDocument {
       final colors = <String, Color>{};
       final hex = <String, String>{};
       for (final role in expectedRoles) {
-        final normalized = _parseColorHex(palette[role], role, 'Theme $profile');
+        final normalized = _parseColorHex(
+          palette[role],
+          role,
+          'Theme $profile',
+        );
         hex[role] = normalized;
         final raw = int.parse(normalized.substring(1), radix: 16);
         colors[role] = Color(normalized.length == 9 ? raw : 0xFF000000 | raw);
       }
       for (final pair in BrandColors.contrastPairs) {
         if (_contrast(colors[pair.$1]!, colors[pair.$2]!) < 4.5) {
-          throw FormatException('Theme $profile fails contrast for ${pair.$1}/${pair.$2}');
+          throw FormatException(
+            'Theme $profile fails contrast for ${pair.$1}/${pair.$2}',
+          );
         }
       }
       profiles[profile] = colors;
@@ -336,23 +363,34 @@ M3LoaderSpec _parseLoader(Object? value) {
   if (style != 'orbit' && style != 'static') {
     throw const FormatException('Unknown loader style');
   }
-  return M3LoaderSpec(enabled: m3Bool(map['enabled'], 'Loader enabled'), style: style);
+  return M3LoaderSpec(
+    enabled: m3Bool(map['enabled'], 'Loader enabled'),
+    style: style,
+  );
 }
 
 DesignTokens _parseTokens(Object? value) {
   final map = m3Object(value, 'Design tokens');
-  m3ExactKeys(
-    map,
-    const {'baseTextScale', 'typography', 'radii', 'spacing', 'components', 'highContrast'},
-    'Design tokens',
-  );
+  m3ExactKeys(map, const {
+    'baseTextScale',
+    'typography',
+    'radii',
+    'spacing',
+    'components',
+    'highContrast',
+  }, 'Design tokens');
   final base = m3IntRange(map['baseTextScale'], 90, 125, 'Base text scale');
   final typo = m3Object(map['typography'], 'Typography');
-  m3ExactKeys(
-    typo,
-    const {'uiFont', 'headingFont', 'displayFont', 'quranFont', 'readingFont', 'sizes', 'weights', 'lineHeights'},
-    'Typography',
-  );
+  m3ExactKeys(typo, const {
+    'uiFont',
+    'headingFont',
+    'displayFont',
+    'quranFont',
+    'readingFont',
+    'sizes',
+    'weights',
+    'lineHeights',
+  }, 'Typography');
   String font(String key) {
     final name = m3String(typo[key], 'Typography $key', maxBytes: 64);
     if (!m3AllowedFonts.contains(name)) {
@@ -366,7 +404,11 @@ DesignTokens _parseTokens(Object? value) {
   final weights = m3Object(typo['weights'], 'Typography weights');
   m3ExactKeys(weights, const {'body', 'title', 'label'}, 'Typography weights');
   final heights = m3Object(typo['lineHeights'], 'Typography lineHeights');
-  m3ExactKeys(heights, const {'body', 'title', 'label'}, 'Typography lineHeights');
+  m3ExactKeys(heights, const {
+    'body',
+    'title',
+    'label',
+  }, 'Typography lineHeights');
   FontWeight weight(String key) {
     const allowed = {400, 500, 600, 700};
     final raw = weights[key];
@@ -377,15 +419,29 @@ DesignTokens _parseTokens(Object? value) {
   }
 
   final radii = m3Object(map['radii'], 'Radii');
-  m3ExactKeys(radii, const {'card', 'button', 'input', 'sheet', 'dialog', 'chip'}, 'Radii');
+  m3ExactKeys(radii, const {
+    'card',
+    'button',
+    'input',
+    'sheet',
+    'dialog',
+    'chip',
+  }, 'Radii');
   final spacing = m3Object(map['spacing'], 'Spacing');
   m3ExactKeys(spacing, const {'scale', 'density'}, 'Spacing');
   final density = m3String(spacing['density'], 'Spacing density');
-  if (density != 'compact' && density != 'standard' && density != 'comfortable') {
+  if (density != 'compact' &&
+      density != 'standard' &&
+      density != 'comfortable') {
     throw const FormatException('Unknown spacing density');
   }
   final components = m3Object(map['components'], 'Components');
-  m3ExactKeys(components, const {'cardStyle', 'buttonStyle', 'alignment', 'iconSize'}, 'Components');
+  m3ExactKeys(components, const {
+    'cardStyle',
+    'buttonStyle',
+    'alignment',
+    'iconSize',
+  }, 'Components');
   final cardStyle = m3String(components['cardStyle'], 'Card style');
   final buttonStyle = m3String(components['buttonStyle'], 'Button style');
   final alignment = m3String(components['alignment'], 'Alignment');
@@ -398,7 +454,8 @@ DesignTokens _parseTokens(Object? value) {
   m3ExactKeys(high, const {'pairId'}, 'High contrast');
   final pairId = high['pairId'];
   if (pairId != null &&
-      (pairId is! String || !RegExp(r'^[A-Za-z0-9._-]{3,64}$').hasMatch(pairId))) {
+      (pairId is! String ||
+          !RegExp(r'^[A-Za-z0-9._-]{3,64}$').hasMatch(pairId))) {
     throw const FormatException('Invalid high contrast pair id');
   }
   return DesignTokens(
@@ -415,20 +472,37 @@ DesignTokens _parseTokens(Object? value) {
     titleWeight: weight('title'),
     labelWeight: weight('label'),
     bodyHeight: m3IntRange(heights['body'], 120, 200, 'Body line height') / 100,
-    titleHeight: m3IntRange(heights['title'], 120, 200, 'Title line height') / 100,
-    labelHeight: m3IntRange(heights['label'], 120, 200, 'Label line height') / 100,
+    titleHeight:
+        m3IntRange(heights['title'], 120, 200, 'Title line height') / 100,
+    labelHeight:
+        m3IntRange(heights['label'], 120, 200, 'Label line height') / 100,
     cardRadius: m3IntRange(radii['card'], 0, 32, 'Card radius').toDouble(),
-    buttonRadius: m3IntRange(radii['button'], 0, 28, 'Button radius').toDouble(),
+    buttonRadius: m3IntRange(
+      radii['button'],
+      0,
+      28,
+      'Button radius',
+    ).toDouble(),
     inputRadius: m3IntRange(radii['input'], 0, 28, 'Input radius').toDouble(),
     sheetRadius: m3IntRange(radii['sheet'], 0, 36, 'Sheet radius').toDouble(),
-    dialogRadius: m3IntRange(radii['dialog'], 0, 36, 'Dialog radius').toDouble(),
+    dialogRadius: m3IntRange(
+      radii['dialog'],
+      0,
+      36,
+      'Dialog radius',
+    ).toDouble(),
     chipRadius: m3IntRange(radii['chip'], 0, 999, 'Chip radius').toDouble(),
     spacingScale: m3IntRange(spacing['scale'], 85, 115, 'Spacing scale') / 100,
     density: density,
     cardStyle: cardStyle,
     buttonStyle: buttonStyle,
     alignment: alignment,
-    iconSize: m3IntRange(components['iconSize'], 20, 28, 'Icon size').toDouble(),
+    iconSize: m3IntRange(
+      components['iconSize'],
+      20,
+      28,
+      'Icon size',
+    ).toDouble(),
   );
 }
 
@@ -484,24 +558,20 @@ class M3DesignSpec {
     required DateTime now,
   }) {
     final design = m3Object(payload['design'], 'Payload design');
-    m3ExactKeys(
-      design,
-      const {
-        'enabled',
-        'pairId',
-        'name',
-        'light',
-        'dark',
-        'mergedProfiles',
-        'highContrast',
-        'legacyAppearance',
-        'tokens',
-        'artwork',
-        'splash',
-        'loader',
-      },
-      'Payload design',
-    );
+    m3ExactKeys(design, const {
+      'enabled',
+      'pairId',
+      'name',
+      'light',
+      'dark',
+      'mergedProfiles',
+      'highContrast',
+      'legacyAppearance',
+      'tokens',
+      'artwork',
+      'splash',
+      'loader',
+    }, 'Payload design');
     final enabled = m3Bool(design['enabled'], 'Design enabled');
     final pairId = m3String(design['pairId'], 'Design pairId', maxBytes: 64);
     final name = m3Bilingual(design['name'], 'Design pair name', 160);
@@ -513,7 +583,10 @@ class M3DesignSpec {
             ? dark.colorHex[profile]!
             : light.colorHex[profile]!,
     };
-    final mergedRaw = m3Object(design['mergedProfiles'], 'Merged palette profiles');
+    final mergedRaw = m3Object(
+      design['mergedProfiles'],
+      'Merged palette profiles',
+    );
     if (mergedRaw.keys.toSet().length != m3ThemeProfiles.length ||
         !mergedRaw.keys.toSet().containsAll(m3ThemeProfiles)) {
       throw const FormatException('Merged palette projection is incomplete');
@@ -524,7 +597,9 @@ class M3DesignSpec {
         final value = incoming[role];
         if (value is! String ||
             value.toUpperCase() != expectedMerged[profile]![role]!) {
-          throw FormatException('Merged palette $profile does not match paired themes');
+          throw FormatException(
+            'Merged palette $profile does not match paired themes',
+          );
         }
       }
       if (incoming.length != expectedMerged[profile]!.length) {
@@ -532,17 +607,27 @@ class M3DesignSpec {
       }
     }
     final topAppearance = m3Object(payload['appearance'], 'Payload appearance');
-    m3ExactKeys(topAppearance, const {'theme', 'palettes'}, 'Payload appearance');
+    m3ExactKeys(topAppearance, const {
+      'theme',
+      'palettes',
+    }, 'Payload appearance');
     final legacy = m3Object(design['legacyAppearance'], 'Legacy appearance');
     m3ExactKeys(legacy, const {'theme', 'palettes'}, 'Legacy appearance');
     if (!m3DeepEquals(topAppearance, legacy)) {
-      throw const FormatException('Legacy appearance projection does not match design');
+      throw const FormatException(
+        'Legacy appearance projection does not match design',
+      );
     }
     final legacyPalettes = m3Object(legacy['palettes'], 'Legacy palettes');
-    m3ExactKeys(legacyPalettes, const {'version', 'profiles'}, 'Legacy palettes');
+    m3ExactKeys(legacyPalettes, const {
+      'version',
+      'profiles',
+    }, 'Legacy palettes');
     if (legacyPalettes['version'] != 1 ||
         !m3DeepEquals(legacyPalettes['profiles'], expectedMerged)) {
-      throw const FormatException('Legacy palette projection does not match paired themes');
+      throw const FormatException(
+        'Legacy palette projection does not match paired themes',
+      );
     }
 
     M3ThemeDocument? hcLight;
@@ -555,7 +640,9 @@ class M3DesignSpec {
       hcLight = M3ThemeDocument.parse(hc['light'], dark: false, now: now);
       hcDark = M3ThemeDocument.parse(hc['dark'], dark: true, now: now);
       if (!_highContrastValid(hcLight) || !_highContrastValid(hcDark)) {
-        throw const FormatException('High contrast pair must meet 7:1 contrast');
+        throw const FormatException(
+          'High contrast pair must meet 7:1 contrast',
+        );
       }
     }
     final tokens = _parseTokens(design['tokens']);

@@ -119,10 +119,13 @@ class DesignRuntimeConfig {
     bool highContrast = false,
   }) {
     if (highContrast) {
-      final hc = useBundledHighContrast || (highContrastLight == null && highContrastDark == null)
+      final hc =
+          useBundledHighContrast ||
+              (highContrastLight == null && highContrastDark == null)
           ? _bundledHighContrast(profile, darkMode)
-          : (darkMode ? highContrastDark : highContrastLight)
-                ?.paletteFor(profile);
+          : (darkMode ? highContrastDark : highContrastLight)?.paletteFor(
+              profile,
+            );
       if (hc != null) return hc;
     }
     final theme = darkMode ? dark : light;

@@ -42,8 +42,7 @@ void main() {
     cases = (meta['cases'] as List)
         .map((item) => (item as Map).cast<String, Object?>())
         .toList();
-    artworkByUrl =
-        (meta['artworkResponses'] as Map).cast<String, String>();
+    artworkByUrl = (meta['artworkResponses'] as Map).cast<String, String>();
     Map<String, Object?> caseById(String id) =>
         cases.firstWhere((item) => item['id'] == id);
     Uint8List assetBytes(String url) =>
@@ -120,8 +119,7 @@ void main() {
           return;
         }
         if (uri.path.startsWith('/madar-web/')) {
-          final url =
-              'https://quran.abdulrahmanalsaeed.com${uri.path}';
+          final url = 'https://quran.abdulrahmanalsaeed.com${uri.path}';
           final rel = artworkByUrl[url];
           if (rel == null) {
             request.response.statusCode = HttpStatus.notFound;
@@ -228,8 +226,7 @@ void main() {
     await pull('feature_remote_art', 7);
     await waitFor(
       container,
-      (s) =>
-          s.artwork['logoLight'] != null && s.artwork['logoDark'] != null,
+      (s) => s.artwork['logoLight'] != null && s.artwork['logoDark'] != null,
       reason: 'valid v1 artwork',
     );
     var state = container.read(m3ConfigControllerProvider);
@@ -237,11 +234,22 @@ void main() {
     expect(state.artwork['logoDark'], validDark);
     expect(artFiles(), hasLength(2));
     expect(
-      requests.any((r) => r.contains('127.0.0.1') && r.contains('/admin/?') && r.contains('build=306')),
+      requests.any(
+        (r) =>
+            r.contains('127.0.0.1') &&
+            r.contains('/admin/?') &&
+            r.contains('build=306'),
+      ),
       isTrue,
     );
-    expect(requests.any((r) => r.contains('/madar-web/r07-logo-light.png')), isTrue);
-    expect(requests.any((r) => r.contains('/madar-web/r07-logo-dark.png')), isTrue);
+    expect(
+      requests.any((r) => r.contains('/madar-web/r07-logo-light.png')),
+      isTrue,
+    );
+    expect(
+      requests.any((r) => r.contains('/madar-web/r07-logo-dark.png')),
+      isTrue,
+    );
     // Wrong MIME type at the approved URL is refused by the production reader.
     assetFault = 'wrong_mime';
     final clientHttp = http.Client();
@@ -441,9 +449,7 @@ void main() {
     expect(offlineState.generation, 29);
     await waitFor(
       offlineContainer,
-      (s) =>
-          s.artwork['logoLight'] != null &&
-          s.artwork['logoDark'] != null,
+      (s) => s.artwork['logoLight'] != null && s.artwork['logoDark'] != null,
       reason: 'offline restart cache artwork',
     );
     expect(
