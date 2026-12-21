@@ -136,6 +136,39 @@ if (searchForm && searchInput && searchList) {
   });
 }
 
+// Keyboard commands for the admin shell (M2): / focuses search, Alt+M toggles the menu,
+// Alt+T cycles light/dark/auto and Alt+L switches Arabic/English when the language control is present.
+document.addEventListener('keydown', (event) => {
+  const target = event.target;
+  const typing = target instanceof Element && (target.closest('input, textarea, select, [contenteditable="true"]') !== null);
+  if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && searchInput) {
+    event.preventDefault();
+    searchInput.focus();
+    return;
+  }
+  if (!event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 'm' && menu) {
+    event.preventDefault();
+    menu.click();
+  } else if (key === 't' && themeSwitch) {
+    event.preventDefault();
+    const order = ['light', 'dark', ''];
+    const choices = [...themeSwitch.querySelectorAll('[data-theme-choice]')];
+    const active = choices.find((button) => button.getAttribute('aria-pressed') === 'true');
+    const next = order[(order.indexOf(active?.dataset.themeChoice ?? '') + 1) % order.length];
+    const button = choices.find((item) => item.dataset.themeChoice === next);
+    if (button) button.click();
+  } else if (key === 'l') {
+    const switcher = document.querySelector('.m2-lang-switch');
+    if (switcher) {
+      const links = [...switcher.querySelectorAll('a')];
+      const next = links.find((link) => link.getAttribute('aria-current') !== 'true');
+      if (next) { event.preventDefault(); window.location.assign(next.href); }
+    }
+  }
+});
+
 const contentItems = document.querySelector('[data-content-items]');
 const entryFilter = contentItems?.querySelector('[data-entry-filter]');
 if (entryFilter) {

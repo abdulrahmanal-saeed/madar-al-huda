@@ -388,6 +388,10 @@ function academyGcRun(PDO $db, array $opts = []): array
         $out['actions'] = array_map(static fn (array $a): array => $a + ['result' => 'would_apply'], $plan);
         return $out;
     }
+    if (getenv('MADAR_M1') === '1') {
+        // The current GC plan cannot establish all retained and scheduled references.
+        throw new RuntimeException('Media dependency inventory incomplete. Preview only.');
+    }
     academyGcAssertIdle($db);
     $runId = academyGcRunStart($db, $actor, 'apply', json_encode(['actions' => $wanted, 'planned' => count($plan)], JSON_UNESCAPED_UNICODE) ?: '');
     $out['runId'] = $runId;
@@ -468,9 +472,58 @@ function academyGcRuns(PDO $db, int $limit = 20): array
     return $rows;
 }
 
+/** Check the audit sink before filesystem writes. Never overwrite a newer slot. */
+function academyGcAuditedRestore(PDO $db, array $item, string $dir, string $source): void
+{
+    $parts = explode('/', (string) $item['path']);
+    $target = $dir;
+    foreach ($parts as $part) {
+        if ($part === '' || $part === '.' || $part === '..' || strpbrk($part, "\\:") !== false) {
+            throw new RuntimeException('Invalid restoration path');
+        }
+        $target .= '/' . $part;
+        if (is_link($target)) throw new RuntimeException('Restore requires an unlinked target');
+    }
+    $digest = academyGcHash($source);
+    $created = false;
+    try {
+        academyTx($db, static function () use ($db, $item, $source, $target, $digest, &$created): void {
+            $mark = $db->prepare('UPDATE academy_media_gc_items SET restored_at=? WHERE id=? AND restored_at IS NULL');
+            $mark->execute([time(), $item['id']]);
+            if ($mark->rowCount() !== 1) throw new RuntimeException('Restore already claimed');
+            if ($item['action'] === 'repoint_slot' && (string) $item['slot_id'] !== '') {
+                $slot = $db->prepare('UPDATE academy_media SET file=?,updated_at=? WHERE id=? AND sha256=?');
+                $slot->execute([$item['path'], time(), $item['slot_id'], $digest]);
+                if ($slot->rowCount() !== 1) throw new RuntimeException('Restore target changed');
+            }
+            if (!file_exists($target)) {
+                if (!is_dir(dirname($target))) @mkdir(dirname($target), 0700, true);
+                $out = @fopen($target, 'xb');
+                if (!$out) throw new RuntimeException('Restore target unavailable');
+                $created = true;
+                try {
+                    @chmod($target, 0600);
+                    $in = @fopen($source, 'rb');
+                    if (!$in) throw new RuntimeException('Archived file unavailable');
+                    try { stream_copy_to_stream($in, $out); } finally { fclose($in); }
+                } finally { fclose($out); }
+            }
+            if (!hash_equals($digest, academyGcHash($target))) throw new RuntimeException('Restore content mismatch');
+        });
+    } catch (Throwable $e) {
+        if ($created) @unlink($target);
+        throw $e;
+    }
+}
+
 /** Puts a run's files back: the quarantined bytes return to their path and the database points at them again. */
 function academyGcRestore(PDO $db, string $actor, int $runId): array
 {
+    $audited = getenv('MADAR_M1') === '1';
+    if ($audited) {
+        require_once __DIR__ . '/m1.php';
+        m1Boot($db);
+    }
     $items = $db->prepare('SELECT * FROM academy_media_gc_items WHERE run_id = ? AND restored_at IS NULL ORDER BY id');
     $items->execute([$runId]);
     $restored = 0;
@@ -481,6 +534,11 @@ function academyGcRestore(PDO $db, string $actor, int $runId): array
         $source = (string) $item['quarantine'];
         if ($source === '' || !is_file($source)) { $failed++; $detail[] = basename((string) $item['path']) . ': the archived copy is missing'; continue; }
         if ($item['sha256'] !== '' && academyGcHash($source) !== $item['sha256']) { $failed++; $detail[] = basename((string) $item['path']) . ': the archived copy does not match its checksum'; continue; }
+        if ($audited) {
+            academyGcAuditedRestore($db, $item, $dir, $source);
+            $restored++;
+            continue;
+        }
         if ($item['action'] === 'repoint_slot') {
             $target = $dir . '/' . $item['path'];
             if (!is_dir(dirname($target))) @mkdir(dirname($target), 0700, true);

@@ -272,7 +272,7 @@ function serveAcademyV3(PDO $db, string $feed, array $query, string $method, ?st
     } catch (LengthException $error) {
         academyFeedRefuse('TOO_LARGE', $error->getMessage());
     } catch (Throwable $error) {
-        error_log('academy feed v3: ' . $error->getMessage());
+        error_log('academy feed v3: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
         academyFeedRefuse('SERVER_ERROR', 'The request could not be completed', 500);
     }
     academyV3Respond($body, $ifNoneMatch, true, null);

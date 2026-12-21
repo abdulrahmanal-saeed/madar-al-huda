@@ -7,10 +7,13 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'pilot'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
+    'm1_access' => ['owner'],
+    'm1_review' => ['owner','reviewer'],
+    'm1_text_restore' => ['owner','reviewer','editor'],
     'fiqh_draft_save' => ['owner', 'reviewer', 'editor'],
     'fiqh_autosave' => ['owner', 'reviewer', 'editor'],
     'fiqh_metadata_save' => ['owner', 'reviewer', 'editor'],
@@ -136,6 +139,74 @@ const ACTION_ROLES = [
     'tafsir_edit_save' => ['owner', 'reviewer'],
     'tafsir_edit_revert' => ['owner', 'reviewer'],
     'tafsir_export' => ['owner'],
+    // Read-only downloads are explicit actions under M1 so per-account denials and step-up apply.
+    'fiqh_export' => ['owner', 'reviewer', 'editor'],
+    'academy_errors' => ['owner', 'reviewer', 'editor'],
+    'hadith_review_export' => ['owner', 'reviewer'],
+    'hadith_export' => ['owner', 'reviewer', 'editor'],
+    'article_export' => ['owner', 'reviewer', 'editor'],
+    'report_image' => ['owner'],
+    // M2 draft-only administrative workspace, registry, bulk, recycle bin and Design Studio.
+    'm2_layout_import' => ['owner'],
+    'm2_layout_preview' => ['owner'],
+    'm2_workspace_save' => ['owner', 'reviewer', 'editor'],
+    'm2_workspace_autosave' => ['owner', 'reviewer', 'editor'],
+    'm2_workspace_undo' => ['owner', 'reviewer', 'editor'],
+    'm2_workspace_recovery_discard' => ['owner', 'reviewer', 'editor'],
+    'm2_bulk_preview' => ['owner', 'reviewer', 'editor'],
+    'm2_bulk_commit' => ['owner', 'reviewer', 'editor'],
+    'm2_bulk_retry' => ['owner', 'reviewer', 'editor'],
+    'm2_bulk_export' => ['owner', 'reviewer', 'editor'],
+    'm2_bulk_export_all' => ['owner'],
+    'm2_rights_set' => ['owner'],
+    'm2_registry_filter_save' => ['owner', 'reviewer', 'editor'],
+    'm2_registry_filter_delete' => ['owner', 'reviewer', 'editor'],
+    'm2_recycle_archive' => ['owner', 'reviewer', 'editor'],
+    'm2_recycle_restore' => ['owner', 'reviewer', 'editor'],
+    'm2_recycle_purge' => ['owner'],
+    'm2_theme_create' => ['owner'],
+    'm2_theme_update' => ['owner'],
+    'm2_theme_duplicate' => ['owner'],
+    'm2_theme_archive' => ['owner'],
+    'm2_theme_delete' => ['owner'],
+    'm2_theme_restore' => ['owner'],
+    'm2_theme_import' => ['owner'],
+    'm2_theme_import_preview' => ['owner'],
+    'm2_theme_export' => ['owner'],
+    'm2_theme_recover' => ['owner'],
+    'm2_theme_restore_revision' => ['owner'],
+    'm2_theme_reset' => ['owner'],
+    // M3 owner-only signed configuration, private preview and activation.
+    'm3_draft_save' => ['owner'],
+    'm3_preview_create' => ['owner'],
+    'm3_preview_view' => ['owner'],
+    'm3_key_register' => ['owner'],
+    'm3_key_status' => ['owner'],
+    'm3_key_rotate' => ['owner'],
+    'm3_pair_create' => ['owner'],
+    'm3_pair_activate' => ['owner'],
+    'm3_pair_deactivate' => ['owner'],
+    'm3_release_create' => ['owner'],
+    'm3_release_activate' => ['owner'],
+    'm3_release_rollback' => ['owner'],
+    'm3_release_revoke' => ['owner'],
+    'm3_asset_withdraw' => ['owner'],
+    'm3_home_move' => ['owner'],
+    'm3_home_toggle' => ['owner'],
+    'm3_home_duplicate' => ['owner'],
+    'm3_home_title' => ['owner'],
+    'm3_home_reset' => ['owner'],
+    'm3_home_list_save' => ['owner'],
+    'm3_home_enable' => ['owner'],
+    'm3_home_disable' => ['owner'],
+    'm3_design_tokens_save' => ['owner'],
+    'm3_design_artwork_save' => ['owner'],
+    'm3_design_splash_save' => ['owner'],
+    'm3_features_save' => ['owner'],
+    'm3_update_policy_save' => ['owner'],
+    'm3_search_save' => ['owner'],
+    'm3_rollout_save' => ['owner'],
+    'm3_preview_revoke' => ['owner'],
 ];
 
 function canSee(array $user, string $section): bool
@@ -152,6 +223,12 @@ function canSee(array $user, string $section): bool
 function allowedAction(array $user, string $action, string $section): bool
 {
     if ((str_starts_with($action, 'hadith_') || str_starts_with($action, 'academy_')) && !isset(ACTION_ROLES[$action])) return false;
+    if (str_starts_with($action, 'm1_') && (!function_exists('m1Enabled') || !m1Enabled())) return false;
+    if (str_starts_with($action, 'm2_') && (!function_exists('m2Enabled') || !m2Enabled())) return false;
+    if (str_starts_with($action, 'm3_') && (!function_exists('m3Enabled') || !m3Enabled())) return false;
+    if (function_exists('m1Enabled') && m1Enabled() && !isset(ACTION_ROLES[$action]) &&
+        !in_array($action, M1_OWNER_ACTIONS, true)) return false;
+    if (in_array($action, $user['denied'] ?? [], true)) return false;
     $roles = ACTION_ROLES[$action] ?? ['owner'];
     // Account actions work from any page; the rest need the page too.
     $anywhere = in_array($action, ['logout', 'password_change', 'totp_enable', 'totp_disable'], true);
@@ -172,7 +249,8 @@ function audit(PDO $db, string $user, string $action, string $section, string $d
         $db->prepare('INSERT INTO audit (at, user, action, section, detail) VALUES (?, ?, ?, ?, ?)')
             ->execute([time(), $user, $action, $section, mb_substr($detail, 0, 300)]);
     } catch (Throwable $failure) {
-        error_log('Madar audit: ' . $failure->getMessage());
+        // Never copy exception text (which may contain values from the query) into a log.
+        error_log('Madar audit: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
     }
 }
 

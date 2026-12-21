@@ -22,10 +22,14 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
     <h3>ما سيتغيّر في التطبيق (<?= e(arabicDigits((string) count($changes))) ?>)</h3>
     <?php require __DIR__ . '/diff-view.php'; ?>
     <div class="row">
+      <?php if (m1Enabled()): ?>
+        <a href="<?= e(route('daily')) ?>">فتح النسخة الحالية في المكتبة لمراجعتها</a>
+      <?php else: ?>
       <form method="post"><?php controls('agent_publish_approve'); ?>
         <input type="hidden" name="request" value="<?= e($pending['id']) ?>">
         <button class="primary">موافقة ونشر للتطبيق</button>
       </form>
+      <?php endif; ?>
       <form method="post"><?php controls('agent_publish_reject'); ?>
         <input type="hidden" name="request" value="<?= e($pending['id']) ?>">
         <button class="quiet danger">رفض</button>
@@ -35,6 +39,9 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
 <?php endif; ?>
 <section class="panel">
   <h2>ربط ChatGPT أو Claude بلوحة الإدارة</h2>
+  <?php if (m1Enabled()): ?>
+    <p>الاتصال الحالي للمسودات والقراءة حسب الصلاحيات. لا يمكن للموصل اعتماد نسخة أو نشرها أو استخراج مفاتيح. إدارة الأسرار خارج اللوحة.</p>
+  <?php else: ?>
   <p>يستطيع ChatGPT أو Claude من خلال هذا الرابط قراءة المحتوى وإضافته وتعديله وحذفه في المسودة، ثم النشر بالطريقة المختارة أدناه. ولا يصل إلى المستخدمين أو كلمات المرور أو الإصدارات.</p>
   <form method="post" class="editor">
     <?php controls('agent_publish_mode'); ?>
@@ -87,6 +94,7 @@ $activity = $db->query('SELECT l.*, k.label FROM agent_log l LEFT JOIN agent_key
       <li>في Claude Code: <bdi dir="ltr">claude mcp add --transport http madar &lt;الرابط&gt;</bdi></li>
     </ol>
   </details>
+  <?php endif; ?>
 </section>
 <section class="panel">
   <h2>الروابط</h2>

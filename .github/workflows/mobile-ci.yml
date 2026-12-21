@@ -254,8 +254,21 @@ jobs:
       - name: Test
         run: flutter test --coverage
 
+      - name: Verify M3 build flags and isolated PHP to Flutter contract
+        run: |
+          python3 -B tool/test_m3_build_config.py
+          python3 -B ../../hosting/tests/m3_interop_test.py
+
       - name: Build for the web (the website runs the same app)
-        run: flutter build web --release --base-href / --no-wasm-dry-run --dart-define=MADAR_MANAGED_RELEASE=true
+        env:
+          MADAR_F1_ENABLED: ${{ vars.MADAR_F1_ENABLED }}
+          MADAR_CONFIG_KEYS: ${{ vars.MADAR_CONFIG_KEYS }}
+          MADAR_CHANNEL: web
+          MADAR_MANAGED_RELEASE: 'true'
+        run: |
+          config="$RUNNER_TEMP/madar-ci-web-config.json"
+          python3 tool/write_m3_config.py "$config"
+          flutter build web --release --base-href / --no-wasm-dry-run --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_CHANNEL=web --dart-define-from-file="$config"
 
       - name: Test worship and the reader with signed Dev feature flags
         run: |
@@ -328,7 +341,13 @@ jobs:
         if: github.event_name == 'pull_request' && github.head_ref == 'feature/islamic-articles-upgrade'
         env:
           MADAR_CHANNEL: preview
-        run: flutter build apk --release --dart-define=MADAR_MANAGED_RELEASE=true
+          MADAR_MANAGED_RELEASE: 'true'
+          MADAR_F1_ENABLED: ${{ vars.MADAR_F1_ENABLED }}
+          MADAR_CONFIG_KEYS: ${{ vars.MADAR_CONFIG_KEYS }}
+        run: |
+          config="$RUNNER_TEMP/madar-ci-preview-config.json"
+          python3 tool/write_m3_config.py "$config"
+          flutter build apk --release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_CHANNEL=preview --dart-define-from-file="$config"
 
       - name: Upload release-mode preview APK (not published)
         if: github.event_name == 'pull_request' && github.head_ref == 'feature/islamic-articles-upgrade'

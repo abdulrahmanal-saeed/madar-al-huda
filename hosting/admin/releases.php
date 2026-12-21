@@ -215,6 +215,16 @@ function changeRelease(PDO $db, string $action): string
             !is_file(releaseFile($channel, $code))) {
             throw new InvalidArgumentException('اختر مسودة برقم بناء أكبر من الإصدار المنشور.');
         }
+        if (getenv('MADAR_M1') === '1') {
+            $file = releaseFile($channel, $code);
+            $check = $db->prepare('SELECT sha256 FROM app_releases WHERE channel=? AND code=? AND published=0');
+            $check->execute([$channel, $code]);
+            $digest = $check->fetchColumn();
+            if (!is_string($digest) || is_link($file) || !hash_equals($digest, (string) hash_file('sha256', $file))
+                || !apkMatchesChannelSigner($file, $channel)) {
+                throw new InvalidArgumentException('تعذّر إثبات سلامة الملف وتوقيع القناة.');
+            }
+        }
         $query = $db->prepare('UPDATE app_releases SET published = 1 WHERE channel = ? AND code = ? AND published = 0');
         $query->execute([$channel, $code]);
         if ($query->rowCount() !== 1) {

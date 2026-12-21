@@ -75,67 +75,69 @@ void main() {
     }
   });
 
-  testWidgets('quick access scrolls horizontally beneath the prayer card', (
-    tester,
-  ) async {
-    await pumpMadarApp(
-      tester,
-      managedLibrary: {
-        'app': {
-          'promo': {'enabled': false},
-        },
-        'appearance': {
-          'sections': [
-            {
-              'id': 's-01a2e7096093',
-              'kind': 'links',
-              'title': {'ar': 'قصص الصحابة', 'en': 'Companion stories'},
-              'items': [
-                {
-                  'title': {
-                    'ar': 'سلسلة تجريبية',
-                    'en': 'Companion series fixture',
+  testWidgets(
+    'quick access wraps responsively beneath the prayer card without hiding primary actions',
+    (tester) async {
+      await pumpMadarApp(
+        tester,
+        managedLibrary: {
+          'app': {
+            'promo': {'enabled': false},
+          },
+          'appearance': {
+            'sections': [
+              {
+                'id': 's-01a2e7096093',
+                'kind': 'links',
+                'title': {'ar': 'قصص الصحابة', 'en': 'Companion stories'},
+                'items': [
+                  {
+                    'title': {
+                      'ar': 'سلسلة تجريبية',
+                      'en': 'Companion series fixture',
+                    },
+                    'url': 'https://example.com/companion-fixture',
                   },
-                  'url': 'https://example.com/companion-fixture',
-                },
-              ],
-            },
-          ],
+                ],
+              },
+            ],
+          },
         },
-      },
-    );
-    final shortcuts = find.byKey(const ValueKey('home-quick-access'));
-    final prayer = find.byKey(const Key('prayer-setup-hero'));
-    expect(
-      tester.getTopLeft(shortcuts).dy,
-      greaterThan(tester.getBottomLeft(prayer).dy),
-    );
-    expect(
-      tester.widget<SingleChildScrollView>(shortcuts).scrollDirection,
-      Axis.horizontal,
-    );
-    expect(find.text(l10n.homeContinueTitle), findsNothing);
-    for (final label in [
-      l10n.homeRadio,
-      l10n.navAcademy,
-      l10n.sectionFiqhTitle,
-    ]) {
-      expect(
-        find.descendant(of: shortcuts, matching: find.text(label)),
-        findsOneWidget,
       );
-    }
-    final companions = find.descendant(
-      of: shortcuts,
-      matching: find.text('Companion stories'),
-    );
-    expect(companions.hitTestable(), findsNothing);
-    await tester.drag(shortcuts, const Offset(-290, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(companions);
-    await tester.pumpAndSettle();
-    expect(find.text('Companion series fixture'), findsOneWidget);
-  });
+      final shortcuts = find.byKey(const ValueKey('home-quick-access'));
+      final prayer = find.byKey(const Key('prayer-setup-hero'));
+      expect(
+        tester.getTopLeft(shortcuts).dy,
+        greaterThan(tester.getBottomLeft(prayer).dy),
+      );
+      expect(tester.widget(shortcuts), isA<Wrap>());
+      expect(find.text(l10n.homeContinueTitle), findsNothing);
+      for (final key in const [
+        ValueKey('quick-access-reading'),
+        ValueKey('quick-access-AppSection.qibla'),
+        ValueKey('home-radio'),
+        ValueKey('quick-access-academy'),
+      ]) {
+        final tile = find.byKey(key);
+        expect(tile, findsOneWidget);
+        final rect = tester.getRect(tile);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(tester.view.physicalSize.width));
+        expect(rect.width, greaterThanOrEqualTo(48));
+        expect(rect.height, greaterThanOrEqualTo(48));
+      }
+      final companions = find.descendant(
+        of: shortcuts,
+        matching: find.text('Companion stories'),
+      );
+      expect(companions, findsOneWidget);
+      await tester.ensureVisible(companions);
+      await tester.pumpAndSettle();
+      await tester.tap(companions);
+      await tester.pumpAndSettle();
+      expect(find.text('Companion series fixture'), findsOneWidget);
+    },
+  );
 
   group('Academy account note', () {
     final academyOn = {

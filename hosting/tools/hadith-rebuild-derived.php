@@ -20,6 +20,10 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === __FILE__) {
     $db = new PDO('sqlite:' . $argv[1], null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA busy_timeout = 30000');
     try {
+        if (getenv('MADAR_M1') === '1') {
+            require_once __DIR__ . '/../admin/m1.php';
+            m1CliWriter($db, 'hadith.rebuild');
+        }
         $result = hadithRebuildDerived($db);
     } catch (Throwable $error) {
         fwrite(STDERR, 'Rebuild failed (nothing in the records was changed): ' . $error->getMessage() . "\n");

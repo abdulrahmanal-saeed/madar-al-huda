@@ -121,6 +121,12 @@ function academyMediaDuration(mixed $value): ?int
 /** Moves a verified file into place and fills its slot. Returns the slot and any duplicate warning. */
 function academyMediaAttach(PDO $db, string $actor, array $slot, string $path, string $sha256, int $bytes, ?int $duration, bool $moveFile): array
 {
+    if (getenv('MADAR_M1') === '1') {
+        $previous = academyMediaSlot($db, $slot['id']);
+        if (!$previous || (!empty($previous['file']) && $previous['sha256'] !== $sha256)) {
+            throw new RuntimeException('Cannot replace a slot with unresolved references.');
+        }
+    }
     $duplicate = $db->prepare('SELECT id FROM academy_media WHERE sha256 = ? AND id <> ?');
     $duplicate->execute([$sha256, $slot['id']]);
     $duplicateOf = $duplicate->fetchColumn() ?: null;

@@ -57,6 +57,24 @@ foreach ($db->query('SELECT series, COUNT(*) AS n FROM episode_texts WHERE draft
           <p>لحذف النص من التطبيق امسح الخانتين ثم احفظ وانشر.</p>
           <button class="primary">حفظ في المسودة</button>
         </form>
+        <?php if (function_exists('m1Enabled') && m1Enabled() && allowedAction($user, 'm1_text_restore', 'episode_texts')):
+            $versions = $db->prepare('SELECT id,at FROM m1_texts WHERE series=? AND episode=? ORDER BY id DESC');
+            $versions->execute([$current['id'], $number]);
+            $history = $versions->fetchAll(PDO::FETCH_ASSOC);
+            if (count($history) > 1): ?>
+              <form method="post" action="<?= e($link(['series' => $current['id'], 'episode' => $number])) ?>">
+                <?php controls('m1_text_restore'); ?>
+                <input type="hidden" name="series" value="<?= e($current['id']) ?>">
+                <input type="hidden" name="episode" value="<?= e($number) ?>">
+                <input type="hidden" name="latest" value="<?= e($history[0]['id']) ?>">
+                <select name="history_id" aria-label="نسخة النص">
+                  <?php foreach (array_slice($history, 1) as $version): ?>
+                    <option value="<?= e($version['id']) ?>">#<?= e($version['id']) ?> · <?= e(publishedLabel((int) $version['at'])) ?></option>
+                  <?php endforeach; ?>
+                </select>
+                <button>استعادة إلى المسودة فقط</button>
+              </form>
+            <?php endif; endif; ?>
       </details>
     <?php endforeach; ?>
   </section>

@@ -269,7 +269,7 @@ function tafsirRefreshManifestIfPublished(PDO $db): void
         }
         tafsirWithLock(fn (): array => tafsirWriteManifest($db));
     } catch (Throwable $failure) {
-        error_log('Madar tafsir manifest refresh: ' . $failure->getMessage());
+        error_log('Madar tafsir manifest refresh: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
     }
 }
 

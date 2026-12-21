@@ -44,6 +44,7 @@ class GlobalSearchIndex {
     required this.shortcuts,
     this.adhkar,
     this.hadith,
+    this.excludedIds = const {},
   }) : _verses = [
          for (final verse in edition.verses) quranVerseSearchText(verse.text),
        ],
@@ -54,34 +55,34 @@ class GlobalSearchIndex {
              normalizeSearch(surah.englishName),
            ),
        ],
-       _shortcuts = [
-         for (final shortcut in shortcuts)
-           [for (final name in shortcut.names) normalizeSearch(name)],
-       ],
        _dhikr = [
          for (final group in adhkar?.groups ?? const <DhikrGroup>[])
-           for (final entry in group.entries)
-             (
-               group: group,
-               entry: entry,
-               text: [
-                 normalizeSearch(entry.title.ar),
-                 normalizeSearch(entry.title.en),
-                 normalizeSearch(group.title.ar),
-                 normalizeSearch(group.title.en),
-                 if (entry.wording case final wording?)
-                   quranSearchText(wording),
-               ],
-             ),
+           if (!excludedIds.contains(group.id))
+             for (final entry in group.entries)
+               if (!excludedIds.contains(entry.id))
+                 (
+                   group: group,
+                   entry: entry,
+                   text: [
+                     normalizeSearch(entry.title.ar),
+                     normalizeSearch(entry.title.en),
+                     normalizeSearch(group.title.ar),
+                     normalizeSearch(group.title.en),
+                     if (entry.wording case final wording?)
+                       quranSearchText(wording),
+                   ],
+                 ),
        ];
 
   final MushafEdition edition;
   final List<SearchShortcut> shortcuts;
   final AdhkarCatalog? adhkar;
   final HadithCatalog? hadith;
+
+  /// Hidden or withdrawn content ids removed from the local search index.
+  final Set<String> excludedIds;
   final List<String> _verses;
   final List<(String, String)> _surahs;
-  final List<List<String>> _shortcuts;
   final List<({DhikrGroup group, DhikrEntry entry, List<String> text})> _dhikr;
 
   SearchResults search(String query, {int verseLimit = 30}) {
@@ -119,8 +120,12 @@ class GlobalSearchIndex {
     final seen = <String>{};
     return SearchResults(
       shortcuts: [
-        for (var i = 0; i < shortcuts.length; i++)
-          if (_shortcuts[i].any((name) => name.contains(words))) shortcuts[i],
+        for (final shortcut in shortcuts)
+          if (!excludedIds.contains(shortcut.id) &&
+              shortcut.names.any(
+                (name) => normalizeSearch(name).contains(words),
+              ))
+            shortcut,
       ],
       surahs: [
         for (var i = 0; i < _surahs.length; i++)
@@ -139,7 +144,9 @@ class GlobalSearchIndex {
       ].take(20).toList(),
       hadithTopics: [
         for (final topic in hadith?.categories ?? const <HadithCategory>[])
-          if (normalizeSearch(topic.title).contains(words)) topic,
+          if (!excludedIds.contains(topic.id) &&
+              normalizeSearch(topic.title).contains(words))
+            topic,
       ].take(20).toList(),
     );
   }

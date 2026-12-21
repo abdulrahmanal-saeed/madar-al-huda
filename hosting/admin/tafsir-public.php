@@ -107,7 +107,7 @@ function tafsirServeAyah(PDO $db): never
     try {
         $result = tafsirRead($db, $bookId, $ayah);
     } catch (Throwable $failure) {
-        error_log('Madar tafsir feed: ' . $failure->getMessage());
+        error_log('Madar tafsir feed: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
         tafsirPublicFail(503, 'unavailable', 'The tafsir could not be read.');
     }
     if ($result === null) {
@@ -135,7 +135,7 @@ function tafsirServeSearch(PDO $db): never
     } catch (InvalidArgumentException $failure) {
         tafsirPublicFail(400, 'invalid_parameters', $failure->getMessage());
     } catch (Throwable $failure) {
-        error_log('Madar tafsir search: ' . $failure->getMessage());
+        error_log('Madar tafsir search: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
         tafsirPublicFail(503, 'unavailable', 'The search could not run.');
     }
     tafsirPublicRespond(200, $result, hash('sha256', encode($result)), 60);

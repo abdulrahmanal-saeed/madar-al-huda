@@ -319,6 +319,9 @@ function academyMediaVariantDownload(PDO $db, AcademyDriveClient $drive, array $
     if (!$complete) return ['done' => false, 'bytes' => $got, 'detail' => sprintf('%d of %d bytes; call again to continue', $have, $expected)];
     if ($expected > 0 && $have !== $expected) { @unlink($part); throw new InvalidArgumentException("size {$have} differs from Drive ({$expected})"); }
     $facts = academyMediaVariantVerify($part, $v);
+    if (getenv('MADAR_M1') === '1' && !empty(academyMediaVariant($db, (string) $v['media_id'])['path'])) {
+        throw new RuntimeException('Retained variant requires a new version');
+    }
     $name = 'V-' . bin2hex(random_bytes(16)) . '.' . ($v['type'] === 'subtitle' ? 'vtt' : preg_replace('/[^a-z0-9]/', '', (string) $v['ext']));
     $target = academyMediaVariantDirectory() . '/' . $name;
     if ($v['type'] === 'subtitle') {
@@ -599,6 +602,9 @@ function academyMediaFillSlot(PDO $db, string $actor, array $v): ?string
         $row = academyMediaSlot($db, $slot['id']);
     }
     if ($row['sha256'] === $v['sha256'] && is_string($row['file'])) return $slot['id'];
+    if (getenv('MADAR_M1') === '1' && !empty($row['file'])) {
+        throw new RuntimeException('Cannot replace a slot with unresolved references.');
+    }
     $source = academyMediaDirectory() . '/' . $v['path'];
     if (!is_file($source) || is_link($source)) throw new RuntimeException('stored file missing for ' . $v['media_id']);
     // Hostinger's PHP disables link(), so the old code copied the whole file for every slot: two physical files for

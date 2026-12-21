@@ -74,7 +74,7 @@ function serveJourneysFeed(PDO $db, string $feed, array $query): never
     try {
         $payload = jrnPublicPayload($db, $feed, $query);
     } catch (Throwable $error) {
-        error_log('Madar journeys feed: ' . $error->getMessage());
+        error_log('Madar journeys feed: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
         http_response_code(503);
         exit;
     }

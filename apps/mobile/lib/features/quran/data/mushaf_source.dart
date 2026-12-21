@@ -126,42 +126,153 @@ Map<String, String> parseQcfGlyphs(
   return glyphs;
 }
 
+/// Bounded SFNT/TTF structure check for a page font. Rejects empty,
+/// truncated, non-font and malformed table-directory bytes before they can
+/// be treated as a completed download. Real fonts stay well inside limits.
+bool isValidMushafFont(Uint8List bytes) {
+  if (bytes.length < 12 || bytes.length > 1024 * 1024) return false;
+  final data = ByteData.sublistView(bytes);
+  final version = data.getUint32(0);
+  const trueType = 0x00010000;
+  const openTypeCff = 0x4F54544F; // OTTO
+  const appleTrue = 0x74727565; // true
+  const typeOne = 0x74797031; // typ1
+  if (version != trueType &&
+      version != openTypeCff &&
+      version != appleTrue &&
+      version != typeOne) {
+    return false;
+  }
+  final tables = data.getUint16(4);
+  if (tables < 1 || tables > 128) return false;
+  final directoryEnd = 12 + tables * 16;
+  if (directoryEnd > bytes.length) return false;
+  var nonEmptyTables = 0;
+  for (var i = 0; i < tables; i++) {
+    final record = 12 + i * 16;
+    final offset = data.getUint32(record + 8);
+    final length = data.getUint32(record + 12);
+    if (offset < directoryEnd || offset > bytes.length) return false;
+    if (length > bytes.length - offset) return false;
+    if (length > 0) nonEmptyTables++;
+  }
+  return nonEmptyTables > 0;
+}
+
 final mushafFilesProvider = Provider<MushafFiles>((ref) {
   final client = http.Client();
   ref.onDispose(client.close);
-  return MushafFiles(
+  final files = MushafFiles(
     ref.watch(mushafCacheProvider),
     ref.watch(quranApiProvider),
     client,
   );
+  ref.onDispose(files.dispose);
+  return files;
 });
 
+typedef MushafDelay = Future<void> Function(Duration duration);
+
 /// Page data and page fonts, from the device first, else the network (and
-/// then kept on the device).
+/// then kept on the device). Only complete, valid pairs count as saved.
 class MushafFiles {
-  MushafFiles(this.cache, this.api, this.client);
+  MushafFiles(
+    this.cache,
+    this.api,
+    this.client, {
+    MushafDelay? delay,
+    int maxAttempts = 4,
+  }) : _customDelay = delay,
+       _maxAttempts = maxAttempts < 1 ? 1 : maxAttempts;
 
   final MushafCache cache;
   final QuranApi api;
   final http.Client client;
+  final MushafDelay? _customDelay;
+  final int _maxAttempts;
+  final Map<Timer, Completer<void>> _pendingDelays = {};
+  bool _disposed = false;
+
+  static const _maxFontBytes = 1024 * 1024;
+  static const _maxRetryAfter = Duration(minutes: 5);
+
+  /// Cancels pending retry delays so a disposed screen never leaves timers
+  /// running or retries against a closed client.
+  void dispose() {
+    _disposed = true;
+    final pending = _pendingDelays.entries.toList();
+    _pendingDelays.clear();
+    for (final entry in pending) {
+      entry.key.cancel();
+      if (!entry.value.isCompleted) entry.value.complete();
+    }
+  }
+
+  Future<void> _delay(Duration wait) {
+    final custom = _customDelay;
+    if (custom != null) return custom(wait);
+    if (_disposed) {
+      return Future<void>.error(StateError('MushafFiles disposed'));
+    }
+    final completer = Completer<void>();
+    late final Timer timer;
+    timer = Timer(wait, () {
+      _pendingDelays.remove(timer);
+      if (!completer.isCompleted) completer.complete();
+    });
+    _pendingDelays[timer] = completer;
+    return completer.future;
+  }
 
   static String dataName(MushafSource source, int page) =>
       '${source.folder}/p$page.json';
   static String fontName(MushafSource source, int page) =>
       '${source.folder}/p$page.ttf';
 
+  Future<T> _withRetry<T>(Future<T> Function() request) async {
+    Object? last;
+    for (var attempt = 0; attempt < _maxAttempts; attempt++) {
+      if (_disposed) throw StateError('MushafFiles disposed');
+      try {
+        return await request();
+      } on MushafHttpException catch (error) {
+        last = error;
+        final retryable = error.statusCode == 429 || error.statusCode >= 500;
+        if (!retryable || attempt + 1 >= _maxAttempts) rethrow;
+        final wait = error.statusCode == 429
+            ? error.retryAfter ?? const Duration(seconds: 1)
+            : Duration(milliseconds: 250 * (1 << attempt));
+        await _delay(wait > _maxRetryAfter ? _maxRetryAfter : wait);
+        if (_disposed) throw StateError('MushafFiles disposed');
+      } on FormatException {
+        rethrow;
+      } on StateError {
+        rethrow;
+      } on Object catch (error) {
+        last = error;
+        if (attempt + 1 >= _maxAttempts) rethrow;
+        await _delay(Duration(milliseconds: 250 * (1 << attempt)));
+        if (_disposed) throw StateError('MushafFiles disposed');
+      }
+    }
+    throw last!;
+  }
+
   Future<Map<String, dynamic>> pageData(MushafSource source, int page) async {
     final saved = await cache.read(dataName(source, page));
     if (saved != null) {
       try {
-        final data = jsonDecode(utf8.decode(saved)) as Map<String, dynamic>;
-        parseQcfGlyphs(data, source, page);
-        return data;
+        final decoded = jsonDecode(utf8.decode(saved));
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Unexpected Mushaf page JSON');
+        }
+        parseQcfGlyphs(decoded, source, page);
+        return decoded;
       } on Object {
         // A damaged copy is downloaded again.
       }
     }
-    final data = await api.mushafPage(source.id, page);
+    final data = await _withRetry(() => api.mushafPage(source.id, page));
     parseQcfGlyphs(data, source, page);
     await _keep(dataName(source, page), utf8.encode(jsonEncode(data)));
     return data;
@@ -169,23 +280,48 @@ class MushafFiles {
 
   Future<Uint8List> pageFont(MushafSource source, int page) async {
     final saved = await cache.read(fontName(source, page));
-    if (saved != null && saved.length > 12) return saved;
+    if (saved != null && isValidMushafFont(saved)) return saved;
     final version = source == MushafSource.tajweed ? 'v4/colrv1' : 'v2';
-    final response = await client
-        .get(
-          Uri.https(
-            'verses.quran.foundation',
-            '/fonts/quran/hafs/$version/ttf/p$page.ttf',
-          ),
-        )
-        .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200 ||
-        response.bodyBytes.length > 1024 * 1024 ||
-        response.bodyBytes.isEmpty) {
-      throw const FormatException('Quran Foundation font unavailable');
+    final uri = Uri.https(
+      'verses.quran.foundation',
+      '/fonts/quran/hafs/$version/ttf/p$page.ttf',
+    );
+    final bytes = await _withRetry(() async {
+      final response = await client
+          .get(uri)
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        throw MushafHttpException(
+          response.statusCode,
+          retryAfter: parseRetryAfterHeader(response.headers['retry-after']),
+          uri: uri,
+        );
+      }
+      final body = response.bodyBytes;
+      if (body.length > _maxFontBytes ||
+          body.isEmpty ||
+          !isValidMushafFont(body)) {
+        throw const FormatException('Quran Foundation font unavailable');
+      }
+      return body;
+    });
+    await _keep(fontName(source, page), bytes);
+    return bytes;
+  }
+
+  /// True only when both the page JSON and its TTF are present and valid.
+  Future<bool> isComplete(MushafSource source, int page) async {
+    final raw = await cache.read(dataName(source, page));
+    if (raw == null) return false;
+    try {
+      final decoded = jsonDecode(utf8.decode(raw));
+      if (decoded is! Map<String, dynamic>) return false;
+      parseQcfGlyphs(decoded, source, page);
+    } on Object {
+      return false;
     }
-    await _keep(fontName(source, page), response.bodyBytes);
-    return response.bodyBytes;
+    final font = await cache.read(fontName(source, page));
+    return font != null && isValidMushafFont(font);
   }
 
   /// Saves both files of a page; false when either could not be fetched.
@@ -193,15 +329,20 @@ class MushafFiles {
     try {
       await pageData(source, page);
       await pageFont(source, page);
-      return true;
+      return await isComplete(source, page);
     } on Object {
       return false;
     }
   }
 
-  /// Pages with both files on the device.
-  Future<int> savedPages(MushafSource source) async =>
-      (await cache.count('${source.folder}/')) ~/ 2;
+  /// Pages with both required files complete and valid on the device.
+  Future<int> savedPages(MushafSource source) async {
+    var complete = 0;
+    for (var page = 1; page <= mushafPageCount; page++) {
+      if (await isComplete(source, page)) complete++;
+    }
+    return complete;
+  }
 
   Future<int> savedBytes(MushafSource source) =>
       cache.size('${source.folder}/');
@@ -342,11 +483,7 @@ class MushafDownloader extends Notifier<Map<MushafSource, MushafDownload>> {
     Future<void> worker() async {
       while (next <= mushafPageCount && !_stop.contains(source)) {
         final page = next++;
-        final had =
-            await files.cache.read(MushafFiles.fontName(source, page)) !=
-                null &&
-            await files.cache.read(MushafFiles.dataName(source, page)) != null;
-        if (had) continue;
+        if (await files.isComplete(source, page)) continue;
         if (await files.save(source, page)) {
           saved++;
           if (saved % 8 == 0) publish(running: true);

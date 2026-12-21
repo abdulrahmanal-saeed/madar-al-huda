@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/m3_config.dart';
+import '../../../core/config/m3_config_controller.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
@@ -194,22 +196,45 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     AdhkarCatalog? adhkar,
     HadithCatalog? hadith,
     AppSettings settings,
+    M3RuntimeConfig runtime,
+    M3ClientContext client,
+    String installId,
+    DateTime now,
   ) {
     if (edition == null) return null;
-    final key = (edition, adhkar, hadith, settings.hidden.join());
+    final key = (
+      edition,
+      adhkar,
+      hadith,
+      settings.hidden.join(),
+      runtime.generation,
+      runtime.search.excludedIds.join(','),
+    );
     if (key != _indexKey) {
       final names = [
         lookupAppLocalizations(const Locale('ar')),
         lookupAppLocalizations(const Locale('en')),
       ];
+      bool routeAllowed(String route) => runtime.isRouteAllowed(
+        route,
+        context: client,
+        now: now,
+        installId: installId,
+      );
+      bool placeAllowed(_Place place) {
+        final feature = _featureOf(place.id);
+        return (feature == null || settings.shows(feature)) &&
+            routeAllowed(place.route);
+      }
+
       _index = GlobalSearchIndex(
         edition: edition,
         adhkar: adhkar,
         hadith: hadith,
+        excludedIds: runtime.search.excludedIds,
         shortcuts: [
           for (final place in _places)
-            if (_featureOf(place.id) case final feature
-                when feature == null || settings.shows(feature))
+            if (placeAllowed(place))
               (id: place.id, names: [for (final l in names) place.label(l)]),
         ],
       );
@@ -229,6 +254,11 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
     final language = Localizations.localeOf(context).languageCode;
     final numbers = decimalFormat(language);
     final settings = ref.watch(appSettingsProvider);
+    final runtime = ref.watch(m3RuntimeConfigProvider);
+    final client = ref.watch(m3ClientContextProvider);
+    final installId = ref.watch(
+      m3ConfigControllerProvider.select((state) => state.installId),
+    );
     final edition = ref.watch(mushafEditionProvider).asData?.value;
     final adhkar = ref.watch(adhkarCatalogProvider).asData?.value;
     final hadith = ref.watch(hadithCatalogProvider(language)).asData?.value;
@@ -237,6 +267,10 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
       adhkar,
       settings.shows(AppFeature.hadith) ? hadith : null,
       settings,
+      runtime,
+      client,
+      installId,
+      DateTime.now(),
     );
     final results = index?.search(_query, verseLimit: _allVerses ? 300 : 20);
 

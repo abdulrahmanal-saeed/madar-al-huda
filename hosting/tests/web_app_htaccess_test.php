@@ -25,6 +25,10 @@ whCheck(strpos($block, 'RewriteRule ^tafsir-journey-(data|media)') < strpos($blo
 foreach (['admin', 'app', 'Prophet\sStories', 'privacy', '\.well-known', 'madar-web', 'download'] as $kept) {
     whCheck(str_contains($block, $kept), "excludes $kept");
 }
+$appHtaccess = str_replace("\r\n", "\n", (string) file_get_contents(__DIR__ . '/../web-app/app.htaccess'));
+whCheck(str_contains($block, 'Header set Referrer-Policy "no-referrer"'), 'root web app forces no-referrer');
+whCheck(str_contains($appHtaccess, 'Header set Referrer-Policy "no-referrer"') && !str_contains($appHtaccess, 'strict-origin-when-cross-origin'), 'web-app assets force no-referrer (preview token never leaks)');
+whCheck(strpos($block, 'RewriteRule ^(admin|app|') < strpos($block, 'RewriteRule ^ /web-app/index.html'), 'reserved /app/ shared-link landing stays outside SPA fallback');
 try { madarMergeHtaccess('', 'RewriteEngine On'); throw new LogicException('accepted a block without markers'); }
 catch (InvalidArgumentException) {}
 echo "web app htaccess: ok\n";

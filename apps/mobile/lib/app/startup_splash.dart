@@ -3,11 +3,12 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config/m3_design.dart' show m3ArtworkFallbacks;
+import '../core/config/m3_runtime_scope.dart';
 import '../core/localization/l10n_extension.dart';
 import '../core/theme/brand_colors.dart';
 import '../core/theme/brand_palette.dart';
 import '../core/theme/brand_season.dart';
-import '../core/widgets/madar_loader.dart';
 
 class StartupSplash extends StatefulWidget {
   const StartupSplash({
@@ -32,24 +33,48 @@ class StartupSplash extends StatefulWidget {
 }
 
 class _StartupSplashState extends State<StartupSplash> {
-  late final Timer _timer;
+  Timer? _timer;
+  Duration? _startedAt;
+  Duration? _deadline;
+  bool _previewShown = false;
   bool _visible = true;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer(const Duration(milliseconds: 1800), _dismiss);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final runtime = M3RuntimeScope.maybeOf(context)?.runtime;
+    // A private draft arrives asynchronously. Render its splash once even
+    // when the bundled splash already ended. Normal startup never waits.
+    final enteringPreview = runtime?.preview == true && !_previewShown;
+    if (!_visible && !enteringPreview) return;
+    final now = WidgetsBinding.instance.currentFrameTimeStamp;
+    if (enteringPreview) {
+      _previewShown = true;
+      _visible = true;
+      _startedAt = now;
+    }
+    final start = _startedAt ??= now;
+    final deadline =
+        start +
+        (runtime?.design.splash.duration ?? const Duration(milliseconds: 1800));
+    // Late cache hydration may shorten startup, never restart or prolong it.
+    if (!enteringPreview && _deadline != null && deadline >= _deadline!) return;
+    _deadline = deadline;
+    _timer?.cancel();
+    // A zero duration means no mandatory wait: the timer fires on the next
+    // event-loop turn rather than blocking the first frame.
+    _timer = Timer(deadline - now, _dismiss);
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
   void _dismiss() {
     if (!_visible) return;
-    _timer.cancel();
+    _timer?.cancel();
     setState(() => _visible = false);
     widget.onDismissed();
   }
@@ -96,6 +121,13 @@ class _SplashScreen extends StatelessWidget {
     final background =
         Theme.of(context).extension<BrandChrome>()?.splash ??
         BrandColors.fallback(season.profile(dark: dark)).chrome.splash;
+    final custom = M3RuntimeScope.maybeOf(context)?.runtime.design;
+    final forceStill = custom?.splash.transition == 'none';
+    final slot = dark ? 'splashDark' : 'splashLight';
+    final ref = custom?.artwork.ref(slot);
+    final override =
+        ref != null && (ref.isRemote || ref.asset != m3ArtworkFallbacks[slot]);
+    const imageKey = ValueKey('approved-startup-splash');
     return Material(
       color: background,
       child: Semantics(
@@ -107,15 +139,23 @@ class _SplashScreen extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: onContinue,
-          child: season == BrandSeason.regular
-              ? _AnimatedLogo(dark: dark)
+          child: !override && season == BrandSeason.regular
+              ? _AnimatedLogo(dark: dark, forceStill: forceStill)
               : _FadeIn(
-                  child: Image.asset(
-                    season.asset('splash', dark: dark),
-                    key: const ValueKey('approved-startup-splash'),
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
+                  forceStill: forceStill,
+                  child: override
+                      ? m3ArtworkImage(
+                          context,
+                          slot: slot,
+                          key: imageKey,
+                          fallbackAsset: season.asset('splash', dark: dark),
+                        )
+                      : Image.asset(
+                          season.asset('splash', dark: dark),
+                          key: imageKey,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                        ),
                 ),
         ),
       ),
@@ -126,9 +166,10 @@ class _SplashScreen extends StatelessWidget {
 /// The approved logo, put together piece by piece: the emblem with a light
 /// running round its orbit, then the wordmark, the verse and the dedication.
 class _AnimatedLogo extends StatefulWidget {
-  const _AnimatedLogo({required this.dark});
+  const _AnimatedLogo({required this.dark, this.forceStill = false});
 
   final bool dark;
+  final bool forceStill;
 
   @override
   State<_AnimatedLogo> createState() => _AnimatedLogoState();
@@ -145,7 +186,9 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final still =
+        widget.forceStill ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (still) {
       _controller.value = 1;
     } else if (_controller.value == 0 && !_controller.isAnimating) {
@@ -209,20 +252,20 @@ class _AnimatedLogoState extends State<_AnimatedLogo>
                 const SizedBox(height: 20),
                 rise(
                   wordmark,
-                  Image.asset(
-                    'assets/brand/wordmark-$mode.png',
+                  m3ArtworkImage(
+                    context,
+                    slot: mode == 'dark' ? 'wordmarkDark' : 'wordmarkLight',
                     key: const ValueKey('approved-startup-splash'),
                     width: 230,
-                    excludeFromSemantics: true,
                   ),
                 ),
                 const SizedBox(height: 36),
                 rise(
                   verse,
-                  Image.asset(
-                    'assets/brand/splash-ayah-$mode.png',
+                  m3ArtworkImage(
+                    context,
+                    slot: mode == 'dark' ? 'ayahDark' : 'ayahLight',
                     width: 260,
-                    excludeFromSemantics: true,
                   ),
                   offset: .4,
                 ),
@@ -275,13 +318,14 @@ class _SplashEmblem extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final emblem = dark ? const Color(0xFFF3F0FA) : const Color(0xFF2B1F6B);
-    Widget orbit(double opacity) => Image.asset(
-      MadarLoader.orbitAsset,
-      width: _width,
-      height: _height,
-      opacity: AlwaysStoppedAnimation(opacity),
-      excludeFromSemantics: true,
-      gaplessPlayback: true,
+    Widget orbit(double opacity) => Opacity(
+      opacity: opacity,
+      child: m3ArtworkImage(
+        context,
+        slot: 'orbit',
+        width: _width,
+        height: _height,
+      ),
     );
     return AnimatedBuilder(
       animation: progress,
@@ -295,14 +339,13 @@ class _SplashEmblem extends StatelessWidget {
             height: _height,
             child: Stack(
               children: [
-                Image.asset(
-                  MadarLoader.emblemAsset,
+                m3ArtworkImage(
+                  context,
+                  slot: 'emblem',
                   width: _width,
                   height: _height,
                   color: emblem,
                   colorBlendMode: BlendMode.srcIn,
-                  excludeFromSemantics: true,
-                  gaplessPlayback: true,
                 ),
                 orbit(.25 + .75 * lit),
                 if (t < 1)
@@ -357,16 +400,18 @@ class _RingsPainter extends CustomPainter {
 
 /// Fades the seasonal artwork in.
 class _FadeIn extends StatelessWidget {
-  const _FadeIn({required this.child});
+  const _FadeIn({required this.child, this.forceStill = false});
 
   final Widget child;
+  final bool forceStill;
 
   @override
   Widget build(BuildContext context) {
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final still =
+        forceStill || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: still ? 1.0 : 0.0, end: 1),
-      duration: const Duration(milliseconds: 600),
+      duration: still ? Duration.zero : const Duration(milliseconds: 600),
       curve: Curves.easeOut,
       builder: (context, value, child) => Opacity(
         opacity: value,

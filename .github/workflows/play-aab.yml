@@ -37,6 +37,8 @@ jobs:
           MADAR_FIREBASE_PROJECT_ID: ${{ vars.MADAR_FIREBASE_PROJECT_ID }}
           MADAR_QURAN_API_URL: ${{ vars.MADAR_QURAN_API_URL }}
           MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
+          MADAR_PLAY_F1_ENABLED: ${{ vars.MADAR_PLAY_F1_ENABLED }}
+          MADAR_PLAY_CONFIG_KEYS: ${{ vars.MADAR_PLAY_CONFIG_KEYS }}
         run: |
           set -euo pipefail
           for name in KEY_B64 KEY_PASSWORD KEY_ALIAS MADAR_QURAN_API_URL MADAR_SUPABASE_ANON_KEY; do
@@ -45,6 +47,17 @@ jobs:
               exit 1
             fi
           done
+          # F1 builds must carry pinned public config-signing keys. Fail loudly
+          # instead of silently building a bundle with remote config disabled.
+          # These Play-only variables are separate from the Dev/Web/Preview ones.
+          if [[ "$MADAR_PLAY_F1_ENABLED" != true ]]; then
+            echo "::error::MADAR_PLAY_F1_ENABLED must be true for a Play F1 build"
+            exit 1
+          fi
+          if [[ -z "$MADAR_PLAY_CONFIG_KEYS" ]]; then
+            echo "::error::MADAR_PLAY_CONFIG_KEYS (public JWKs for channel play) is missing"
+            exit 1
+          fi
           [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,9}$ ]]
           (( VERSION_CODE <= 2100000000 ))
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -73,6 +86,9 @@ jobs:
           MADAR_QURAN_API_URL: ${{ vars.MADAR_QURAN_API_URL }}
           MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
           VERSION_CODE: ${{ inputs.version_code }}
+          MADAR_F1_ENABLED: ${{ vars.MADAR_PLAY_F1_ENABLED }}
+          MADAR_CONFIG_KEYS: ${{ vars.MADAR_PLAY_CONFIG_KEYS }}
+          MADAR_MANAGED_RELEASE: 'true'
         run: |
           set -euo pipefail
           umask 077
@@ -82,7 +98,10 @@ jobs:
           test "$cert" != 6c7046d0f47791452da955c39b1710addd2fa042373c29782e692a08042f3ee3
           config="$RUNNER_TEMP/madar-play-config.json"
           python3 tool/write_quran_config.py "$config"
-          flutter build appbundle --release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=$VERSION_CODE" "--build-number=$VERSION_CODE" --dart-define-from-file="$config"
+          # Config-signing keys stay on the PHP server; this binds only public
+          # verification keys into the bundle, separately from APK/AAB signing.
+          python3 tool/write_m3_config.py "$config"
+          flutter build appbundle --release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_CHANNEL=play --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=$VERSION_CODE" "--build-number=$VERSION_CODE" --dart-define-from-file="$config"
       - name: Remove private signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/madar-play.p12" "$RUNNER_TEMP/madar-play-config.json"

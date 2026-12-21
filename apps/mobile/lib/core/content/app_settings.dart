@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/m3_config_controller.dart';
 import 'feature_preview.dart';
 import 'library_promo.dart';
 import 'managed_library.dart';
@@ -161,12 +162,61 @@ class AppSettings {
   final RamadanDates ramadan;
 
   bool shows(AppFeature feature) => !hidden.contains(feature);
+
+  /// Merges effective remote feature decisions with M2 feed visibility.
+  AppSettings withHidden(Iterable<AppFeature> extra) {
+    final merged = {...hidden, ...extra};
+    if (merged.length == hidden.length) return this;
+    return AppSettings(
+      hidden: merged,
+      announcement: announcement,
+      radioStream: radioStream,
+      prayerVerses: prayerVerses,
+      promo: promo,
+      academyEnabled: academyEnabled,
+      androidWidgetContent: androidWidgetContent,
+      homeWidgetContent: homeWidgetContent,
+      ramadan: ramadan,
+    );
+  }
 }
+
+String m3FeatureKeyForAppFeature(AppFeature feature) => switch (feature) {
+  AppFeature.search => 'search',
+  AppFeature.khatma => 'khatma',
+  AppFeature.memorize => 'memorize',
+  AppFeature.stats => 'stats',
+  AppFeature.zakat => 'zakat',
+  AppFeature.tasbih => 'tasbih',
+  AppFeature.radio => 'radio',
+  AppFeature.ramadan => 'ramadan',
+  AppFeature.hadith => 'hadith',
+  AppFeature.stories => 'stories',
+  AppFeature.qibla => 'qibla',
+  AppFeature.journeys => 'journeys',
+};
 
 final appSettingsProvider = Provider<AppSettings>((ref) {
   if (!managedReleaseEnabled) return const AppSettings();
-  return AppSettings.fromFeed(
+  final base = AppSettings.fromFeed(
     ref.watch(managedLibraryProvider).asData?.value,
     DateTime.now(),
   );
+  final runtime = ref.watch(m3RuntimeConfigProvider);
+  final context = ref.watch(m3ClientContextProvider);
+  final installId = ref.watch(
+    m3ConfigControllerProvider.select((state) => state.installId),
+  );
+  final now = DateTime.now();
+  final hiddenByM3 = <AppFeature>{
+    for (final feature in AppFeature.values)
+      if (!runtime.isFeatureEnabled(
+        m3FeatureKeyForAppFeature(feature),
+        context: context,
+        now: now,
+        installId: installId,
+      ))
+        feature,
+  };
+  return base.withHidden(hiddenByM3);
 });

@@ -146,6 +146,11 @@ function apkSignerDigests(string $file): array
 function apkMatchesChannelSigner(string $file, string $channel): bool
 {
     $expected = APK_CHANNEL_SIGNERS[$channel] ?? null;
+    if ($expected === null && getenv('MADAR_M1') === '1') {
+        $pin = getenv('MADAR_PREVIEW_SIGNER_SHA256');
+        if ($channel !== 'preview' || !is_string($pin) || !preg_match('/^[a-f0-9]{64}$/D', $pin)) return false;
+        $expected = $pin;
+    }
     if ($expected === null) {
         return true;
     }

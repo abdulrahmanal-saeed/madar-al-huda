@@ -1,0 +1,70 @@
+/* M2-R03 shared M2 administration UX/accessibility improvements. */
+.m2-center-page, .m2-registry, .m2-editor-panel, .m2-recovery-panel { min-inline-size: 0; }
+.m2-table th, .m2-table td { overflow-wrap: anywhere; vertical-align: top; }
+.m2-table th { white-space: nowrap; }
+.m2-table .badge { margin-block: .1rem; }
+.m2-empty, .empty-state { padding: .9rem 1rem; border: 1px dashed var(--line); border-radius: .75rem; background: var(--surface-2); color: var(--muted); text-align: center; }
+.m2-recovery-list { display: grid; gap: .75rem; margin-block-start: .75rem; }
+.m2-recovery-card { display: grid; gap: .5rem; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--paper); min-inline-size: 0; }
+.m2-recovery-card.warn { border-color: var(--warning); background: var(--warn-soft); color: var(--warn-ink); }
+.m2-recovery-card > header { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.m2-recovery-card small { color: var(--muted); }
+.m2-recovery-card.warn small { color: inherit; }
+.m2-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.m2-recovery-actions form { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; }
+.m2-recovery-actions .check { margin: 0; }
+.m2-local-recovery { display: grid; gap: .5rem; margin-block: .6rem; }
+.m2-local-recovery h3 { margin: 0; font-size: 1rem; }
+.m2-conflict p, .m2-revision p { overflow-wrap: anywhere; }
+.m2-editor input, .m2-editor textarea, .m2-editor select, .m2-filters input, .m2-filters select, .m2-table-wrap { max-inline-size: 100%; }
+.m2-editor input, .m2-editor textarea, .m2-editor select { min-block-size: 2.7rem; }
+.m2-editor textarea { min-block-size: 5.5rem; }
+.m2-editor label, .m2-filters label, .m2-form-grid label { min-inline-size: 0; }
+.m2-editor .check, .m2-filters .check, .m2-form-grid .check { min-block-size: 2.2rem; align-items: center; }
+.m2-bulk-preview-total { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-block: .5rem; }
+.m2-batch-summary { margin-block: .7rem; }
+.m2-batch-summary .m2-table { min-inline-size: 28rem; }
+.m2-bulk-preview-items { margin-block-start: .7rem; }
+.m2-bulk-preview-items summary, .m2-revision summary, .m2-conflict summary { cursor: pointer; min-block-size: 2.25rem; display: flex; align-items: center; gap: .35rem; font-weight: 650; }
+.m2-inline-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.m2-filters { display: flex; flex-wrap: wrap; gap: .55rem; align-items: end; }
+.m2-filters label { display: grid; gap: .2rem; flex: 1 1 10rem; min-inline-size: 8rem; }
+.m2-filters label.check { flex: 0 1 auto; min-inline-size: 0; display: flex; align-items: center; gap: .4rem; }
+.m2-filters input, .m2-filters select { min-block-size: 2.7rem; }
+.m2-saved-filters { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin-block: .6rem; }
+.m2-saved-filters form { margin: 0; display: inline-flex; align-items: center; gap: .25rem; }
+.m2-stats > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.m2-table-wrap { overflow-x: auto; border-radius: .65rem; }
+.m2-table { inline-size: 100%; }
+.m2-registry .badge, .m2-recycle .badge { white-space: normal; }
+.m2-recycle form.inline { flex-wrap: wrap; align-items: center; }
+.m2-recycle .check { margin-block: .2rem; }
+.m2-editor-panel .alert, .m2-recovery-panel .alert, .m2-recycle .alert { overflow-wrap: anywhere; }
+.m2-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.m2-section-heading h2 { margin: 0; }
+.m2-section-heading p { margin: 0; }
+.m2-recovery-panel .m2-recovery-card details p { margin-block: .25rem; }
+.m2-muted { color: var(--muted); font-size: .86rem; }
+.m2-editor input, .m2-editor textarea, .m2-editor select, .m2-filters input, .m2-filters select, .m2-form-grid input, .m2-form-grid select { min-block-size: 2.75rem; }
+.m2-editor a:focus-visible, .m2-filters a:focus-visible, .m2-recovery-card button:focus-visible, .m2-recovery-card a:focus-visible,
+.m2-design-root a:focus-visible, .m2-design-root summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.m2-category-preview, .m2-category-results { margin-block: .85rem; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface-2); overflow-wrap: anywhere; }
+.m2-category-preview h3, .m2-category-results h3 { margin: .1rem 0 .45rem; font-size: 1rem; line-height: 1.45; }
+.m2-category-counts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-block: .25rem .6rem; }
+.m2-category-preview .m2-table, .m2-category-results .m2-table { margin-block-start: .35rem; }
+html[lang="en"] .m2-category-preview, html[lang="en"] .m2-category-results { line-height: 1.55; }
+.m2-recovery-panel form.inline, .m2-recycle form.inline { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+@media (max-width: 68rem) {
+  .m2-filters { align-items: stretch; }
+  .m2-filters label, .m2-filters label.check { flex: 1 1 100%; }
+  .m2-filters button, .m2-filters .button { flex: 1 1 auto; }
+}
+@media (max-width: 43rem) {
+  .m2-theme-tools, .m2-recovery-actions, .m2-recovery-actions form { align-items: stretch; }
+  .m2-theme-tools > *, .m2-recovery-actions > * { flex: 1 1 auto; }
+  .m2-recovery-actions form input { flex: 1 1 100%; }
+  .m2-table td[data-label]::before { content: attr(data-label) ' · '; font-weight: 700; color: var(--muted); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m2-design-root *, .m2-design-root *::before, .m2-design-root *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}

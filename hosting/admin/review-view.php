@@ -43,7 +43,7 @@ $reviewAdd = static function (string $title, string $href, string $about, callab
         $rows = array_slice($rows, ($page - 1) * $size, $size);
         $reviewGroups[] = compact('title','href','about','count','total','allRows','size','rows','kind','journey','key','page','pages');
     } catch (Throwable $error) {
-        error_log('review queue: ' . $title . ': ' . $error->getMessage());
+        error_log('review queue: ' . $title . ': ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
         $reviewFailed[] = ['title' => $title, 'href' => $href];
     }
 };
@@ -162,7 +162,7 @@ if (jrnAdminEnabled() && canSee($user, 'journeys')) {
             }, 'journey', $journey + ['stamp' => reviewJourneyStamp($db, $jid)]);
         }
     } catch (Throwable $err) {
-        error_log('Journey queue: ' . $err->getMessage());
+        error_log('Journey queue: ' . get_class($err) . ' at ' . basename($err->getFile()) . ':' . $err->getLine());
         $reviewFailed[] = ['title' => 'جلسات الرحلات', 'href' => $reviewLink('journeys')];
     }
 }

@@ -25,6 +25,10 @@ try {
     $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $db->exec('PRAGMA busy_timeout = 5000');
     $db->exec('PRAGMA foreign_keys = ON');
+    if (getenv('MADAR_M1') === '1') {
+        require_once __DIR__ . '/../admin/m1.php';
+        m1CliWriter($db, 'qtj.' . $operation);
+    }
     if ($operation === 'migrate') {
         qtjMigrate($db);
         echo "Journey draft storage is ready.\n";

@@ -76,6 +76,9 @@ abstract final class AppRoutes {
   static const String feedback = '$settings/feedback';
   static const String widgetContent = '/widget-content';
 
+  /// Safe destination for a route disabled by signed remote configuration.
+  static const String unavailable = '/unavailable';
+
   /// Tab roots in navigation order.
   static const List<String> tabs = [home, quran, adhkar, academy, library];
 

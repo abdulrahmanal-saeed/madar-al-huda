@@ -63,13 +63,14 @@ function adminNavHref(string $section, array $query = []): string
  * @param array<string, string> $academyTabs the academy page's tabs (key => label)
  * @return array<string, array{label: string, icon: string, href: string, groups: array<string, list<array>>}>
  */
-function adminNavigation(array $sections, array $librarySections, callable $canSee, array $academyTabs = []): array
+function adminNavigation(array $sections, array $librarySections, callable $canSee, array $academyTabs = [], string $lang = 'ar'): array
 {
-    $link = static function (string $section, string $id = '', array $query = [], ?string $label = null) use ($sections): array {
+    $tr = static fn (string $label): string => adminTranslateLabel($label, $lang);
+    $link = static function (string $section, string $id = '', array $query = [], ?string $label = null) use ($sections, $tr): array {
         $id = $id === '' ? $section : $id;
         return [
             'id' => $id, 'section' => $section,
-            'label' => $label ?? ADMIN_NAV_LABELS[$id] ?? $sections[$section] ?? $section,
+            'label' => $tr($label ?? ADMIN_NAV_LABELS[$id] ?? $sections[$section] ?? $section),
             'href' => adminNavHref($section, $query), 'children' => [], 'hidden' => false, 'extra' => false,
         ];
     };
@@ -78,7 +79,7 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
 
     // «المكتبة»: one link per section, as the app orders them.
     $library = [];
-    foreach ($librarySections as $entry) {
+        foreach ($librarySections as $entry) {
         if (!is_array($entry) || !is_string($entry['id'] ?? null)) continue;
         $id = $entry['id'];
         if (($entry['kind'] ?? '') === 'builtin') {
@@ -87,7 +88,8 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
             if ($id === 'stories') $item['children'] = [$page('story_titles'), $page('episode_texts')];
             if ($id === 'fiqh') $item['children'] = [$page('fiqh')];
         } elseif (($entry['kind'] ?? '') === 'links') {
-            $item = $link('library_sections', 'library_sections:' . $id, ['edit' => $id], (string) ($entry['title']['ar'] ?? $id));
+            $customTitle = $lang === 'en' ? (string) ($entry['title']['en'] ?? $entry['title']['ar'] ?? $id) : (string) ($entry['title']['ar'] ?? $id);
+            $item = $link('library_sections', 'library_sections:' . $id, ['edit' => $id], $customTitle);
         } else {
             continue;
         }
@@ -117,6 +119,13 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
         'app' => ['التطبيق' => [$page('appearance'), $page('app_settings'), $page('releases')]],
         'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
+    if (function_exists('m2Enabled') && m2Enabled()) {
+        $areas['review']['المراجعة والنشر'][] = $page('workspace');
+        $areas['review']['المراجعة والنشر'][] = $page('recycle_bin');
+        $areas['knowledge']['المعرفة والعلاقات'][] = $page('cms_registry');
+        $areas['import']['الاستيراد'][] = $page('bulk_center');
+        $areas['app']['التطبيق'][] = $page('design_studio');
+    }
 
     $visible = static function (array $item) use ($sections, $canSee): bool {
         return isset($sections[$item['section']]) && $canSee($item['section']);
@@ -129,11 +138,11 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
             foreach ($items as &$item) $item['children'] = array_values(array_filter($item['children'], $visible));
             unset($item);
             // An academy tab is shown only when the academy page itself exists.
-            if ($items !== [] && array_filter($items, static fn (array $i): bool => !$i['extra']) !== []) $kept[$label] = $items;
+            if ($items !== [] && array_filter($items, static fn (array $i): bool => !$i['extra']) !== []) $kept[$tr($label)] = $items;
         }
         if ($kept === []) continue;
         $first = array_values($kept)[0][0];
-        $navigation[$area] = ['label' => ADMIN_AREAS[$area][0], 'icon' => ADMIN_AREAS[$area][1], 'href' => $first['href'], 'groups' => $kept];
+        $navigation[$area] = ['label' => $tr(ADMIN_AREAS[$area][0]), 'icon' => ADMIN_AREAS[$area][1], 'href' => $first['href'], 'groups' => $kept];
     }
     return $navigation;
 }
@@ -215,4 +224,47 @@ function adminTheme(array $cookies): string
 {
     $theme = $cookies['madar_admin_theme'] ?? '';
     return in_array($theme, ['light', 'dark'], true) ? $theme : '';
+}
+
+/** M2 bilingual shell language: Arabic RTL by default, English LTR when chosen. */
+function adminLanguage(array $cookies, array $query = []): string
+{
+    $requested = is_string($query['lang'] ?? null) ? $query['lang'] : '';
+    if (in_array($requested, ['ar','en'], true)) return $requested;
+    return ($cookies['madar_admin_lang'] ?? '') === 'en' ? 'en' : 'ar';
+}
+
+const ADMIN_SHELL_EN = [
+    'الرئيسية' => 'Home', 'المراجعة' => 'Review', 'الأذكار والأدعية' => 'Adhkar & Duas',
+    'المكتبة' => 'Library', 'الرحلات الإيمانية' => 'Faith Journeys', 'الأكاديمية' => 'Academy',
+    'المعرفة' => 'Knowledge', 'الاستيراد' => 'Import', 'التطبيق' => 'App', 'النظام' => 'System',
+    'اليوم' => 'Today', 'المراجعة والنشر' => 'Review & publishing', 'المعرفة والعلاقات' => 'Knowledge & relationships',
+    'المنهج والدروس' => 'Curriculum & lessons', 'الامتحانات' => 'Exams', 'الوسائط والروابط' => 'Media & links',
+    'المتابعة والتخزين' => 'Tracking & storage',
+    'قائمة المراجعة' => 'Review queue', 'معالج الاستيراد' => 'Import wizard', 'أذكار اليوم' => 'Today adhkar',
+    'دعاء اليوم' => 'Dua of the day', 'فضائل الذكر' => 'Merits of dhikr', 'حصن المسلم' => 'Hisn al-Muslim',
+    'الأدعية القرآنية' => 'Quranic duas', 'قصص الأنبياء' => 'Prophet stories', 'سجل النشر' => 'Publication history',
+    'الفقه المقارن' => 'Comparative Fiqh', 'إدارة الفقه المقارن' => 'Fiqh admin', 'موسوعة الحديث النبوي' => 'Hadith encyclopedia',
+    'المقالات' => 'Articles', 'أسماء الله الحسنى' => 'Names of Allah', 'القراء' => 'Reciters',
+    'الثيم والألوان' => 'Theme & colors', 'أقسام المكتبة' => 'Library sections', 'إصدارات التطبيق' => 'App releases',
+    'إعدادات التطبيق' => 'App settings', 'محتوى الويدجت' => 'Widget content', 'بطاقات المكتبة' => 'Library cards',
+    'عناوين القصص' => 'Story titles', 'نصوص الحلقات' => 'Episode texts', 'مجموعات الأذكار' => 'Adhkar groups',
+    'البلاغات والاقتراحات' => 'Reports & feedback', 'ChatGPT و Claude' => 'ChatGPT & Claude',
+    'المستخدمون' => 'Users', 'سجل التعديلات' => 'Audit log', 'حسابي' => 'My account', 'التخزين السحابي' => 'Cloud storage',
+    'كتالوج المحتوى' => 'Content catalog', 'مدير العلاقات' => 'Relationship manager', 'الموضوعات والتصنيف' => 'Topics & taxonomy',
+    'مستكشف الشبكة المعرفية' => 'Knowledge graph explorer', 'مركز الاستيراد' => 'Import center', 'إدارة التفاسير' => 'Tafsir admin',
+    'ختمة التفسير' => 'Tafsir Journey', 'مراجعة الرحلات' => 'Journeys review', 'ترتيب أقسام المكتبة' => 'Library section order',
+    'المسائل المنشورة' => 'Published issues', 'عناوين الحلقات' => 'Episode titles', 'طلبات ChatGPT و Claude' => 'ChatGPT & Claude requests',
+    'الأكاديمية من Drive' => 'Academy from Drive', 'استيراد الأكاديمية' => 'Academy import',
+    'الحديث' => 'Hadith', 'الأقسام' => 'Sections', 'خروج' => 'Log out', 'الموقع' => 'Website',
+    'فاتح' => 'Light', 'داكن' => 'Dark', 'تلقائي' => 'Auto', 'قسم جديد' => 'New section',
+    'انتقل إلى المحتوى' => 'Skip to content', 'المالك' => 'Owner', 'مراجع علمي' => 'Scholarly reviewer', 'محرر' => 'Editor',
+    'استوديو التصميم' => 'Design Studio', 'مساحة التحرير' => 'Editing workspace', 'العمليات الجماعية' => 'Bulk operations',
+    'الأرشيف وسلة المحذوفات' => 'Archive & recycle bin', 'سجل المحتوى الموحد' => 'Unified content registry',
+];
+
+function adminTranslateLabel(string $label, string $lang): string
+{
+    if ($lang !== 'en') return $label;
+    return ADMIN_SHELL_EN[$label] ?? $label;
 }

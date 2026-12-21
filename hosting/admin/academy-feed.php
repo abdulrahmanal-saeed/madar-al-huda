@@ -360,7 +360,7 @@ function serveAcademyFeed(PDO $db, string $feed, array $query, string $method, ?
     } catch (RuntimeException | LengthException $error) {
         academyFeedRefuse('SERVER_ERROR', 'The request could not be completed', 409);
     } catch (Throwable $error) {
-        error_log('academy feed: ' . $error->getMessage());
+        error_log('academy feed: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
         academyFeedRefuse('SERVER_ERROR', 'The request could not be completed');
     }
     if ($etag) {

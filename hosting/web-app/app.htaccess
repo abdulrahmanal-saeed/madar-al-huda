@@ -9,7 +9,7 @@ Options -Indexes
 <IfModule mod_headers.c>
   Header set Cache-Control "no-cache"
   Header set X-Content-Type-Options "nosniff"
-  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set Referrer-Policy "no-referrer"
 </IfModule>
 <Files ".htaccess">
   Require all denied

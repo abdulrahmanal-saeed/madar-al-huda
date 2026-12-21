@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../config/m3_runtime_scope.dart';
 import '../localization/l10n_extension.dart';
 
 /// The app's loading indicator: the Madar Al-Huda emblem, standing still,
@@ -42,7 +43,10 @@ class _MadarLoaderState extends State<MadarLoader>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final loader = M3RuntimeScope.maybeOf(context)?.runtime.design.loader;
+    final still =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        (loader != null && loader.enabled && loader.style == 'static');
     if (still) {
       _controller.stop();
     } else if (!_controller.isAnimating) {
@@ -59,11 +63,15 @@ class _MadarLoaderState extends State<MadarLoader>
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final loader = M3RuntimeScope.maybeOf(context)?.runtime.design.loader;
+    final customBranding = loader != null && loader.enabled;
     final emblem =
         widget.color ??
         (dark ? const Color(0xFFF3F0FA) : const Color(0xFF2B1F6B));
     final orbitTint = widget.color;
-    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final still =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        (customBranding && loader.style == 'static');
     return Semantics(
       label: context.l10n.loadingLabel,
       child: LayoutBuilder(
@@ -79,33 +87,57 @@ class _MadarLoaderState extends State<MadarLoader>
             if (!width.isFinite || width <= 0 || width > 96) width = 64;
           }
           final height = width * MadarLoader._aspect;
-          Widget orbit({double opacity = 1}) => Image.asset(
-            MadarLoader.orbitAsset,
-            width: width,
-            height: height,
-            color: orbitTint?.withValues(alpha: opacity),
-            colorBlendMode: orbitTint == null ? null : BlendMode.srcIn,
-            opacity: orbitTint == null && opacity < 1
-                ? AlwaysStoppedAnimation(opacity)
-                : null,
-            excludeFromSemantics: true,
-            gaplessPlayback: true,
-          );
+          Widget orbit({double opacity = 1}) {
+            if (customBranding) {
+              return Opacity(
+                opacity: opacity,
+                child: M3ArtworkImage(
+                  slot: 'orbit',
+                  width: width,
+                  height: height,
+                  color: orbitTint?.withValues(alpha: opacity),
+                  colorBlendMode: orbitTint == null ? null : BlendMode.srcIn,
+                ),
+              );
+            }
+            return Image.asset(
+              MadarLoader.orbitAsset,
+              width: width,
+              height: height,
+              color: orbitTint?.withValues(alpha: opacity),
+              colorBlendMode: orbitTint == null ? null : BlendMode.srcIn,
+              opacity: orbitTint == null && opacity < 1
+                  ? AlwaysStoppedAnimation(opacity)
+                  : null,
+              excludeFromSemantics: true,
+              gaplessPlayback: true,
+            );
+          }
+
+          final emblemWidget = customBranding
+              ? M3ArtworkImage(
+                  slot: 'emblem',
+                  width: width,
+                  height: height,
+                  color: emblem,
+                  colorBlendMode: BlendMode.srcIn,
+                )
+              : Image.asset(
+                  MadarLoader.emblemAsset,
+                  width: width,
+                  height: height,
+                  color: emblem,
+                  colorBlendMode: BlendMode.srcIn,
+                  excludeFromSemantics: true,
+                  gaplessPlayback: true,
+                );
           return RepaintBoundary(
             child: SizedBox(
               width: width,
               height: height,
               child: Stack(
                 children: [
-                  Image.asset(
-                    MadarLoader.emblemAsset,
-                    width: width,
-                    height: height,
-                    color: emblem,
-                    colorBlendMode: BlendMode.srcIn,
-                    excludeFromSemantics: true,
-                    gaplessPlayback: true,
-                  ),
+                  emblemWidget,
                   if (still)
                     orbit()
                   else ...[

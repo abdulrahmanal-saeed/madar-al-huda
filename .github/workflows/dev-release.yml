@@ -119,6 +119,9 @@ jobs:
       - name: Build signed dev APK
         env:
           MADAR_CHANNEL: dev
+          MADAR_MANAGED_RELEASE: 'true'
+          MADAR_F1_ENABLED: ${{ vars.MADAR_F1_ENABLED }}
+          MADAR_CONFIG_KEYS: ${{ vars.MADAR_CONFIG_KEYS }}
           JOURNEY_PREVIEW: ${{ inputs.verify_only && inputs.tafsir_journey_preview }}
           MADAR_FIREBASE_APP_ID: ${{ vars.MADAR_DEV_FIREBASE_APP_ID }}
           MADAR_FIREBASE_API_KEY: ${{ vars.MADAR_DEV_FIREBASE_API_KEY }}
@@ -132,15 +135,17 @@ jobs:
           MADAR_SIGNING_KEY_ALIAS: ${{ secrets.MADAR_DEV_KEY_ALIAS }}
           MADAR_SIGNING_KEY_PASSWORD: ${{ secrets.MADAR_DEV_KEYSTORE_PASSWORD }}
         run: |
-          build_args=(--release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=${{ steps.version.outputs.code }}" "--build-number=${{ steps.version.outputs.code }}")
+          build_args=(--release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_CHANNEL=dev --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=${{ steps.version.outputs.code }}" "--build-number=${{ steps.version.outputs.code }}")
           if [[ "$JOURNEY_PREVIEW" == true ]]; then
             build_args+=(--dart-define=MADAR_TAFSIR_JOURNEY_PREVIEW=true)
           fi
+          config="$RUNNER_TEMP/madar-public-config.json"
+          rm -f "$config"
           if [[ -n "$MADAR_QURAN_API_URL" || -n "$MADAR_SUPABASE_ANON_KEY" ]]; then
-            config="$RUNNER_TEMP/madar-public-config.json"
             python3 tool/write_quran_config.py "$config"
-            build_args+=(--dart-define-from-file="$config")
           fi
+          python3 tool/write_m3_config.py "$config"
+          build_args+=(--dart-define-from-file="$config")
           flutter build apk "${build_args[@]}"
 
       - name: Verify package, version and signature

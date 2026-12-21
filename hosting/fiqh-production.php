@@ -16,6 +16,10 @@ function fiqhProductionMigrate(string $source,string $backup,array $seed):array
     fiqhStageIntegrity($before);
     $before=null;
     $db=fiqhStageConnection($src);
+    if (getenv('MADAR_M1') === '1') {
+        require_once __DIR__ . '/admin/m1.php';
+        m1CliWriter($db, 'fiqh.migrate');
+    }
     return fiqhTransaction($db,function() use($db,$seed):array {
         fiqhStageIntegrity($db);
         $exists=(bool)$db->query("SELECT 1 FROM sqlite_master WHERE name='fiqh_migrations'")->fetchColumn();

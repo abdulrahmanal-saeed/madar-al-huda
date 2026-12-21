@@ -6,6 +6,8 @@ on:
     paths:
       - 'hosting/admin/**'
       - 'hosting/prepare_admin.py'
+      - 'hosting/build_m2_assets.py'
+      - 'design/brand/**'
       - 'hosting/fiqh-stage.php'
       - 'hosting/fiqh-production.php'
       - 'docs/content/fiqh/seed.json'
@@ -49,6 +51,7 @@ jobs:
           python3 hosting/prepare_admin.py "$RUNNER_TEMP/madar-admin" --update
           test ! -e "$RUNNER_TEMP/madar-admin/seed.php"
           test ! -e "$RUNNER_TEMP/madar-admin/setup-config.php"
+          test -f "$RUNNER_TEMP/madar-admin/m2-brand-assets.php"
           for file in "$RUNNER_TEMP/madar-admin/"*.php; do
             php -l "$file"
           done

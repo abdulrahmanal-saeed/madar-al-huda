@@ -148,6 +148,21 @@ function reviewSelection(PDO $db, array $user, array $post): string
         if (!is_string($item) || $item === '' || strlen($item) > 512) throw new InvalidArgumentException('اختيار غير صالح.');
     }
     if (count(array_unique($selected)) !== count($selected)) throw new InvalidArgumentException('تكرّر اختيار عنصر.');
+    // The queue is another entry point to the same domain permissions.
+    if (getenv('MADAR_M1') === '1') {
+        $required = match ($kind) {
+            'academy' => ['academy_publish'],
+            'fiqh' => ['fiqh_publish', 'fiqh_publish_bulk'],
+            'relations' => $publish ? ['relationship_review','relationship_bulk_publish'] : ['relationship_review'],
+            'tafsir' => ['tafsir_publish'],
+            'journey' => $publish ? ['jrn_review','jrn_release'] : ['jrn_review'],
+            'hadith' => ['review_selected'],
+            default => throw new InvalidArgumentException('نوع غير مدعوم.'),
+        };
+        if (array_intersect([...$required,'review_selected'], $user['denied'] ?? [])) {
+            throw new InvalidArgumentException('صلاحيات الحساب لا تسمح بهذا القرار.');
+        }
+    }
     $actor = 'user:' . (int) $user['id'];
     if ($kind === 'journey' && is_string($post['journey'] ?? null) && is_string($post['stamp'] ?? null)) {
         return reviewJourneySelection($db, $post['journey'], $selected, $post['stamp'], trim($note), $publish, $actor);

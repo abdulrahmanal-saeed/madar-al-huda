@@ -180,7 +180,7 @@ function mailReport(PDO $db, string $kind, string $message, string $contact, str
     try {
         @mail($to, $subject, chunk_split(base64_encode($body)), $headers);
     } catch (Throwable $failure) {
-        error_log('Madar report mail: ' . $failure->getMessage());
+        error_log('Madar report mail: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
     }
 }
 

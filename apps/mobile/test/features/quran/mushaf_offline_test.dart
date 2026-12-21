@@ -12,6 +12,17 @@ import 'package:madar_al_huda/features/quran/data/mushaf_source.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
 import 'package:madar_al_huda/features/quran/data/tajweed_palette.dart';
 
+Uint8List _validFont() {
+  final bytes = Uint8List(64);
+  final data = ByteData.sublistView(bytes);
+  data.setUint32(0, 0x00010000);
+  data.setUint16(4, 1);
+  bytes.setRange(12, 16, 'head'.codeUnits);
+  data.setUint32(20, 28);
+  data.setUint32(24, 4);
+  return bytes;
+}
+
 Map<String, dynamic> _page(int page) => {
   'edition': MushafSource.tajweed.id,
   'page': page,
@@ -49,7 +60,7 @@ void main() {
     final client = MockClient((request) async {
       requests++;
       if (request.url.host == 'verses.quran.foundation') {
-        return http.Response.bytes(List.filled(64, 7), 200);
+        return http.Response.bytes(_validFont(), 200);
       }
       return http.Response.bytes(utf8.encode(jsonEncode(_page(3))), 200);
     });

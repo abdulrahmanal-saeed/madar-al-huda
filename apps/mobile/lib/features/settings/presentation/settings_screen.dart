@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart'
     show AppFeature, appSettingsProvider;
 import '../../../core/content/content_news.dart';
@@ -44,6 +45,8 @@ class SettingsScreen extends ConsumerWidget {
     }
 
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final m3Design = M3RuntimeScope.maybeOf(context)?.runtime.design;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: MadarBackdrop(
@@ -57,6 +60,18 @@ class SettingsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: AppSpacing.sm),
+                    if (m3Design != null && m3Design.enabled)
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                          child: M3ArtworkImage(
+                            slot: dark ? 'logoDark' : 'logoLight',
+                            width: 112,
+                            height: 112,
+                            semanticLabel: l10n.appTitle,
+                          ),
+                        ),
+                      ),
                     const MadarCard(
                       padding: EdgeInsets.zero,
                       child: SettingsAccount(),

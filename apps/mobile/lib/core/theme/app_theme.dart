@@ -4,6 +4,7 @@ import 'app_tokens.dart';
 import 'brand_colors.dart';
 import 'brand_palette.dart';
 import 'brand_season.dart';
+import 'design_contract.dart';
 import 'remote_theme.dart';
 
 /// Builds the Madar Al-Huda light and dark themes.
@@ -33,33 +34,51 @@ abstract final class AppTheme {
     bool reduceMotion = false,
     RemoteTheme? remote,
     BrandSeason season = BrandSeason.regular,
-  }) => _forMode(false, reduceMotion, remote, season);
+    DesignRuntimeConfig? design,
+    bool highContrast = false,
+  }) => _forMode(false, reduceMotion, remote, season, design, highContrast);
 
   static ThemeData dark({
     bool reduceMotion = false,
     RemoteTheme? remote,
     BrandSeason season = BrandSeason.regular,
-  }) => _forMode(true, reduceMotion, remote, season);
+    DesignRuntimeConfig? design,
+    bool highContrast = false,
+  }) => _forMode(true, reduceMotion, remote, season, design, highContrast);
 
   static ThemeData _forMode(
     bool dark,
     bool reduceMotion,
     RemoteTheme? remote,
     BrandSeason season,
+    DesignRuntimeConfig? design,
+    bool highContrast,
   ) {
     final profile = season.profile(dark: dark);
-    final palette = remote?.palettes[profile] ?? BrandColors.fallback(profile);
+    final palette = design != null
+        ? design.paletteFor(
+            darkMode: dark,
+            profile: profile,
+            highContrast: highContrast,
+          )
+        : highContrast
+        ? bundledHighContrastPalette(profile, dark: dark)
+        : remote?.palettes[profile] ?? BrandColors.fallback(profile);
     final legacy =
+        design == null &&
+        !highContrast &&
         remote != null &&
         remote.palettes.isEmpty &&
         season == BrandSeason.regular;
+    final tokens = design?.tokens;
     return _build(
       legacy
           ? (dark ? _remoteDark(remote) : _remoteLight(remote))
           : palette.scheme,
       reduceMotion: reduceMotion,
-      radius: remote?.radius,
+      radius: tokens?.cardRadius ?? remote?.radius,
       chrome: palette.chrome,
+      tokens: tokens,
     );
   }
 
@@ -137,14 +156,20 @@ abstract final class AppTheme {
     required bool reduceMotion,
     double? radius,
     required BrandChrome chrome,
+    DesignTokens? tokens,
   }) {
     final base = ThemeData(
       useMaterial3: true,
-      extensions: [chrome],
+      extensions: [chrome, if (tokens != null) MadarDesignExtension(tokens)],
       colorScheme: scheme,
-      fontFamily: fontFamily,
+      fontFamily: tokens?.uiFont ?? fontFamily,
+      iconTheme: IconThemeData(size: tokens?.iconSize ?? 24),
       scaffoldBackgroundColor: scheme.surface,
-      visualDensity: VisualDensity.standard,
+      visualDensity: switch (tokens?.density) {
+        'compact' => VisualDensity.compact,
+        'comfortable' => VisualDensity.comfortable,
+        _ => VisualDensity.standard,
+      },
       materialTapTargetSize: MaterialTapTargetSize.padded,
     );
     // ThemeData().textTheme has colours but no sizes (geometry is applied
@@ -153,7 +178,10 @@ abstract final class AppTheme {
     final text = _textTheme(
       Typography.englishLike2021.merge(base.textTheme),
       scheme,
+      tokens,
     );
+    final buttonRadius = tokens?.buttonRadius ?? 14.0;
+    final inputRadius = tokens?.inputRadius ?? 14.0;
 
     return base.copyWith(
       textTheme: text,
@@ -182,13 +210,24 @@ abstract final class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: scheme.surfaceContainerLow,
+        color: switch (tokens?.cardStyle) {
+          'filled' => scheme.surfaceContainerHigh,
+          'elevated' => scheme.surfaceContainerLow,
+          _ => scheme.surfaceContainerLow,
+        },
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        elevation: tokens?.cardStyle == 'elevated' ? 1 : 0,
+        shadowColor: tokens?.cardStyle == 'elevated'
+            ? scheme.shadow.withValues(alpha: .22)
+            : null,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius ?? 18),
-          side: BorderSide(color: scheme.outlineVariant),
+          side: tokens?.cardStyle == 'outlined'
+              ? BorderSide(color: scheme.outlineVariant)
+              : tokens?.cardStyle == null
+              ? BorderSide(color: scheme.outlineVariant)
+              : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,
       ),
@@ -253,7 +292,11 @@ abstract final class AppTheme {
       // filled with the ink colour.
       chipTheme: ChipThemeData(
         side: BorderSide(color: scheme.outlineVariant),
-        shape: const StadiumBorder(),
+        shape: tokens == null
+            ? const StadiumBorder()
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.chipRadius),
+              ),
         backgroundColor: scheme.surfaceContainerLow,
         selectedColor: scheme.onSurface,
         checkmarkColor: scheme.surface,
@@ -277,8 +320,10 @@ abstract final class AppTheme {
           side: WidgetStatePropertyAll(
             BorderSide(color: scheme.outlineVariant),
           ),
-          shape: const WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(buttonRadius),
+            ),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
@@ -296,8 +341,21 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 48),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
+          backgroundColor: switch (tokens?.buttonStyle) {
+            'tonal' => scheme.secondaryContainer,
+            'outlined' => scheme.surfaceContainerLow,
+            _ => scheme.primary,
+          },
+          foregroundColor: switch (tokens?.buttonStyle) {
+            'tonal' => scheme.onSecondaryContainer,
+            'outlined' => scheme.onSurface,
+            _ => scheme.onPrimary,
+          },
+          side: tokens?.buttonStyle == 'outlined'
+              ? BorderSide(color: scheme.outlineVariant)
+              : null,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
           ),
           textStyle: text.labelLarge?.copyWith(
             fontSize: 15,
@@ -310,8 +368,8 @@ abstract final class AppTheme {
           minimumSize: const Size(64, 48),
           foregroundColor: scheme.onSurface,
           side: BorderSide(color: scheme.outlineVariant),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius),
           ),
           textStyle: text.labelLarge?.copyWith(
             fontSize: 15,
@@ -349,15 +407,15 @@ abstract final class AppTheme {
         fillColor: scheme.surfaceContainerLow,
         hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
         border: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderRadius: BorderRadius.circular(inputRadius),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderRadius: BorderRadius.circular(inputRadius),
           borderSide: BorderSide(color: scheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderRadius: BorderRadius.circular(inputRadius),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
       ),
@@ -366,15 +424,19 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         dragHandleColor: scheme.outlineVariant,
         dragHandleSize: const Size(40, 4),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(tokens?.sheetRadius ?? 26),
+          ),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(
+            Radius.circular(tokens?.dialogRadius ?? 24),
+          ),
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -398,19 +460,46 @@ abstract final class AppTheme {
 
   /// Slightly more generous line heights than the Material defaults: Arabic
   /// script with diacritics needs vertical room, and it reads calmer in Latin.
-  static TextTheme _textTheme(TextTheme base, ColorScheme scheme) {
-    TextStyle? tune(TextStyle? s, {double? height, FontWeight? weight}) =>
-        s?.copyWith(
-          height: height,
-          fontWeight: weight,
-          color: scheme.onSurface,
-          fontFamily: fontFamily,
-        );
+  static TextTheme _textTheme(
+    TextTheme base,
+    ColorScheme scheme, [
+    DesignTokens? tokens,
+  ]) {
+    final bodyFont = tokens?.uiFont ?? fontFamily;
+    final headFont = tokens?.headingFont ?? headingFontFamily;
+    final bodyWeight = tokens?.bodyWeight;
+    TextStyle? tune(
+      TextStyle? s, {
+      double? height,
+      FontWeight? weight,
+      double size = 1,
+      String? family,
+    }) => s?.copyWith(
+      height: height,
+      fontSize: (s.fontSize ?? 14) * size,
+      fontWeight: weight,
+      color: scheme.onSurface,
+      fontFamily: family ?? bodyFont,
+    );
     TextStyle? heading(
       TextStyle? style,
       double height, [
       FontWeight weight = FontWeight.w600,
-    ]) => tune(style, height: height)?.merge(headingStyle(weight));
+    ]) =>
+        tune(
+          style,
+          height: tokens?.titleHeight ?? height,
+          weight: tokens?.titleWeight ?? weight,
+          size: tokens?.titleSize ?? 1,
+          family: headFont,
+        )?.copyWith(
+          fontFamilyFallback: const ['NotoSansArabic'],
+          fontVariations: [
+            FontVariation.weight(
+              (tokens?.titleWeight ?? weight).value.toDouble(),
+            ),
+          ],
+        );
 
     return base.copyWith(
       displayLarge: heading(base.displayLarge, 1.25),
@@ -422,12 +511,42 @@ abstract final class AppTheme {
       titleLarge: heading(base.titleLarge, 1.4),
       titleMedium: heading(base.titleMedium, 1.45),
       titleSmall: heading(base.titleSmall, 1.45, FontWeight.w500),
-      bodyLarge: tune(base.bodyLarge, height: 1.6),
-      bodyMedium: tune(base.bodyMedium, height: 1.75),
-      bodySmall: tune(base.bodySmall, height: 1.55),
-      labelLarge: tune(base.labelLarge, height: 1.4, weight: FontWeight.w500),
-      labelMedium: tune(base.labelMedium, height: 1.4),
-      labelSmall: tune(base.labelSmall, height: 1.4),
+      bodyLarge: tune(
+        base.bodyLarge,
+        height: tokens?.bodyHeight ?? 1.6,
+        weight: bodyWeight,
+        size: tokens?.bodySize ?? 1,
+      ),
+      bodyMedium: tune(
+        base.bodyMedium,
+        height: tokens?.bodyHeight ?? 1.75,
+        weight: bodyWeight,
+        size: tokens?.bodySize ?? 1,
+      ),
+      bodySmall: tune(
+        base.bodySmall,
+        height: tokens?.bodyHeight ?? 1.55,
+        weight: bodyWeight,
+        size: tokens?.bodySize ?? 1,
+      ),
+      labelLarge: tune(
+        base.labelLarge,
+        height: tokens?.labelHeight ?? 1.4,
+        weight: tokens?.labelWeight ?? FontWeight.w500,
+        size: tokens?.labelSize ?? 1,
+      ),
+      labelMedium: tune(
+        base.labelMedium,
+        height: tokens?.labelHeight ?? 1.4,
+        weight: tokens?.labelWeight,
+        size: tokens?.labelSize ?? 1,
+      ),
+      labelSmall: tune(
+        base.labelSmall,
+        height: tokens?.labelHeight ?? 1.4,
+        weight: tokens?.labelWeight,
+        size: tokens?.labelSize ?? 1,
+      ),
     );
   }
 }

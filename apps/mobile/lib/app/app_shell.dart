@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/audio/audio_mini_player.dart';
+import '../core/config/m3_runtime_scope.dart';
 import '../core/connectivity/offline_banner.dart';
 import '../core/localization/l10n_extension.dart';
 import '../core/routing/app_routes.dart';
@@ -18,25 +19,31 @@ class _Destination {
   final String Function(BuildContext) label;
 }
 
-final List<_Destination> _destinations = [
-  _Destination(Icons.home_outlined, Icons.home, (c) => c.l10n.navHome),
-  _Destination(
+const _defaultTabOrder = ['home', 'quran', 'adhkar', 'academy', 'library'];
+
+final Map<String, _Destination> _destinationsById = {
+  'home': _Destination(Icons.home_outlined, Icons.home, (c) => c.l10n.navHome),
+  'quran': _Destination(
     Icons.menu_book_outlined,
     Icons.menu_book,
     (c) => c.l10n.navQuran,
   ),
-  _Destination(
+  'adhkar': _Destination(
     Icons.wb_twilight_outlined,
     Icons.wb_twilight,
     (c) => c.l10n.navAdhkar,
   ),
-  _Destination(Icons.school_outlined, Icons.school, (c) => c.l10n.navAcademy),
-  _Destination(
+  'academy': _Destination(
+    Icons.school_outlined,
+    Icons.school,
+    (c) => c.l10n.navAcademy,
+  ),
+  'library': _Destination(
     Icons.local_library_outlined,
     Icons.local_library,
     (c) => c.l10n.navLibrary,
   ),
-];
+};
 
 /// Five-tab shell. Each tab keeps its own navigation stack and scroll state
 /// (StatefulShellRoute.indexedStack). Uses a bottom bar on phones and a
@@ -86,6 +93,23 @@ class AppNavigationFrame extends StatelessWidget {
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.medium;
     final select =
         onSelect ?? (int position) => context.go(AppRoutes.tabs[position]);
+    final scope = M3RuntimeScope.maybeOf(context);
+    final home = scope?.runtime.home;
+    // Custom/beta tab ordering is private-preview-only in M3. Even if a test
+    // constructs a runtime directly, published builds never reorder the dock.
+    final order =
+        home != null &&
+            home.enabled &&
+            scope!.runtime.preview &&
+            scope.runtime.preview
+        ? home.tabs
+        : _defaultTabOrder;
+    final display = <(int, _Destination)>[
+      for (final id in order)
+        if (_destinationsById[id] case final destination?)
+          (_defaultTabOrder.indexOf(id), destination),
+    ];
+    final selectedDisplay = display.indexWhere((item) => item.$1 == index);
 
     if (wide) {
       return Scaffold(
@@ -96,16 +120,17 @@ class AppNavigationFrame extends StatelessWidget {
               left: false,
               child: NavigationRail(
                 key: AppShell.navigationRailKey,
-                selectedIndex: index,
-                onDestinationSelected: select,
+                selectedIndex: selectedDisplay < 0 ? 0 : selectedDisplay,
+                onDestinationSelected: (position) =>
+                    select(display[position].$1),
                 labelType: NavigationRailLabelType.all,
                 groupAlignment: -0.85,
                 destinations: [
-                  for (final d in _destinations)
+                  for (final item in display)
                     NavigationRailDestination(
-                      icon: Icon(d.icon),
-                      selectedIcon: Icon(d.selectedIcon),
-                      label: Text(d.label(context)),
+                      icon: Icon(item.$2.icon),
+                      selectedIcon: Icon(item.$2.selectedIcon),
+                      label: Text(item.$2.label(context)),
                     ),
                 ],
               ),
@@ -148,15 +173,15 @@ class AppNavigationFrame extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                 child: Row(
                   children: [
-                    for (final (position, destination) in _destinations.indexed)
+                    for (final item in display)
                       Expanded(
                         child: _DockTab(
-                          label: destination.label(context),
-                          icon: position == index
-                              ? destination.selectedIcon
-                              : destination.icon,
-                          current: position == index,
-                          select: () => select(position),
+                          label: item.$2.label(context),
+                          icon: item.$1 == index
+                              ? item.$2.selectedIcon
+                              : item.$2.icon,
+                          current: item.$1 == index,
+                          select: () => select(item.$1),
                         ),
                       ),
                   ],

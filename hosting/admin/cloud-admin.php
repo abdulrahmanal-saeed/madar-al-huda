@@ -30,7 +30,9 @@ function cloudAdminOverview(PDO $db): array
         'manifests' => $manCounts,
         'verified_bytes' => $bytes,
         'last_ok' => $lastOk,
-        'last_fail' => $lastFail,
+        'last_fail' => is_array($lastFail) ? array_merge($lastFail, [
+            'last_error' => cloudSafeErrorLabel((string) ($lastFail['last_error'] ?? '')),
+        ]) : null,
         'paths' => $paths,
         'fingerprint' => is_file(cloudConfigPath('vault.key')) ? cloudKeyFingerprint() : '',
         'has_wrap' => cloudHasPassphraseWrap(),
@@ -118,7 +120,11 @@ function cloudHandleAction(PDO $db, string $action, array $user): array
         case 'cloud_run_worker':
             $done = cloudWorkerTick($db, 1);
             cloudAudit($db, $actor, 'cloud_run_worker', json_encode($done, JSON_UNESCAPED_UNICODE));
-            return ['ok'=>true,'message'=>'Worker: '.(empty($done)?'لا توجد مهام جاهزة':json_encode($done, JSON_UNESCAPED_UNICODE))];
+            $safeDone = array_map(static function (array $item): array {
+                if (isset($item['error'])) $item['error'] = cloudSafeErrorLabel((string) $item['error']);
+                return $item;
+            }, $done);
+            return ['ok'=>true,'message'=>'Worker: '.(empty($safeDone)?'لا توجد مهام جاهزة':json_encode($safeDone, JSON_UNESCAPED_UNICODE))];
         case 'cloud_scan_existing':
             $count = cloudWithWorkerLock(fn()=>cloudScanExistingBackups($db, $actor));
             return ['ok'=>true,'message'=>'تمت إضافة '.$count.' عنصرًا قديمًا إلى طابور الترحيل (بدون حذف).'];
@@ -150,6 +156,7 @@ function cloudScanExistingBackups(PDO $db, string $actor, int $limit = 50): int
         foreach ($roots as $kind => $dir) {
             $root = storage().'/'.$dir;
             if (!is_dir($root) || is_link($root)) continue;
+            $rootNormalized = rtrim(str_replace('\\', '/', $root), '/');
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $f) {
                 if (!$f->isFile() || $f->isLink()) continue;
@@ -158,8 +165,13 @@ function cloudScanExistingBackups(PDO $db, string $actor, int $limit = 50): int
                 $mtime = $f->getMTime();
                 if ($mtime > time()-3600) continue;
                 $path = $f->getPathname();
-                $rel = $dir.'/'.substr($path,strlen($root)+1);
-                try { if (cloudMigrationSource($rel) !== $path) continue; } catch (InvalidArgumentException) { continue; }
+                $pathNormalized = str_replace('\\', '/', $path);
+                if (!str_starts_with($pathNormalized, $rootNormalized.'/')) continue;
+                $rel = $dir.'/'.substr($pathNormalized, strlen($rootNormalized) + 1);
+                try {
+                    $expected = cloudMigrationSource($rel);
+                    if (rtrim(str_replace('\\', '/', $expected), '/') !== $pathNormalized) continue;
+                } catch (InvalidArgumentException) { continue; }
                 $size = $f->getSize();
                 $st->execute([$rel,$mtime,$size]);
                 if ($st->fetchColumn()) continue;
@@ -226,7 +238,7 @@ function cloudPendingAuthorizationUrl(array $user): string
 /** Never expose or log OAuth tokens, authorization URLs, request bodies or raw upstream errors. */
 function cloudOauthDiagnostic(string $stage, Throwable $failure): string
 {
-    if ($failure instanceof InvalidArgumentException) return $failure->getMessage();
+    if ($failure instanceof InvalidArgumentException) return cloudSafeErrorLabel($failure->getMessage());
     $message = $failure->getMessage();
     $safe = match ($message) {
         'The cloud storage folder is unavailable' => 'مجلد إعدادات السحابة غير متاح.',

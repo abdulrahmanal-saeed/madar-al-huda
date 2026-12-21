@@ -36,6 +36,10 @@ try {
         $db->exec('VACUUM INTO ' . $db->quote($backup));
         $copy = new PDO('sqlite:' . $backup);
         if ($copy->query('PRAGMA quick_check')->fetchColumn() !== 'ok') throw new RuntimeException('Backup integrity check failed');
+        if (getenv('MADAR_M1') === '1') {
+            require_once __DIR__ . '/admin/m1.php';
+            m1CliWriter($db, 'academy.migrate');
+        }
         academyMigrate($db);
         $report['mode'] = 'applied';
         $report['backup'] = basename($backup);
