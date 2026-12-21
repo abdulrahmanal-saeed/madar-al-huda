@@ -2854,6 +2854,7 @@ function m2WorkspacePostInput(): array
         if (array_key_exists($field, $_POST)) $input[$field] = $_POST[$field] === '' ? null : (string) $_POST[$field];
     }
     if (array_key_exists('order', $_POST)) $input['order'] = (int) $_POST['order'];
-    if (array_key_exists('featured', $_POST)) $input['featured'] = $_POST['featured'] === '1';
+    // An unchecked checkbox is absent from the POST; the hidden marker tells us the form was submitted.
+    if (array_key_exists('featured', $_POST) || array_key_exists('featured_present', $_POST)) $input['featured'] = ($_POST['featured'] ?? '') === '1';
     return $input;
 }

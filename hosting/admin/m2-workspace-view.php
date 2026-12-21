@@ -99,7 +99,7 @@ function m2WorkspaceView(PDO $db, array $user, int $revision, array $viewData = 
             </div>
             <div class="m2-field-pair">
               <label><?= e(m2L('الترتيب', 'Order')) ?><input type="number" name="order" min="0" value="<?= e((string) ($use['order'] ?? 0)) ?>"></label>
-              <label class="check"><input type="checkbox" name="featured" value="1" <?= !empty($use['featured']) ? 'checked' : '' ?>><?= e(m2L('مقال مميز', 'Featured')) ?></label>
+              <label class="check"><input type="hidden" name="featured_present" value="1"><input type="checkbox" name="featured" value="1" <?= !empty($use['featured']) ? 'checked' : '' ?>><?= e(m2L('مقال مميز', 'Featured')) ?></label>
             </div>
             <label class="check"><input type="checkbox" data-m2-autosave-toggle checked> <?= e(m2L('تفعيل الحفظ التلقائي في المسودة', 'Enable draft autosave')) ?></label>
             <p class="hint"><?= e(m2L('سياسة النسخة المحلية: تُحفظ حقول المسودة القابلة للتحرير فقط، بمفتاح منفصل لكل مستخدم/مقال/مراجعة/جلسة تبويب، ولا تُستعاد الحقول المخفية أو بيانات المراجعة أو الأمان من المتصفح. لا تُشارك النسخة عبر الأجهزة ولا تُحذف نسخ التبويبات الأخرى تلقائيًا؛ يمكنك مقارنتها ثم استردادها أو تجاهلها صراحة.', 'Local draft privacy: only editable draft fields are stored, keyed per user/article/revision/tab session; hidden, security or review fields are never restored from the browser. The copy stays on this device and other tabs\' copies are not auto-deleted; compare, recover or discard explicitly.')) ?></p>

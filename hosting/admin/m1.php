@@ -180,6 +180,7 @@ const M1_OWNER_ACTIONS = [
     'relationship_remediation_batch_skip', 'relationship_remediation_close',
     'relationship_remediation_commit', 'relationship_remediation_preview',
     'relationship_remediation_rollback', 'relationship_remediation_rollback_preview',
+    'pilot_key_create', 'pilot_key_revoke', 'pilot_add_password', 'pilot_audio_settings', 'pilot_audio_delete',
 ];
 
 function m1Authorize(PDO $db, string $action, string $section): void
