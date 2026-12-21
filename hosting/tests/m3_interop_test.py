@@ -52,7 +52,10 @@ def main() -> int:
             cwd=ROOT / "apps/mobile", env=env, capture_output=True, text=True,
         )
         print(result.stdout)
-        if result.returncode != 0 or "All tests passed!" not in result.stdout:
+        # The default reporter prints "All tests passed!"; the GitHub reporter used
+        # on Actions prints "1 test passed." Both mean the single interop case ran.
+        passed = "All tests passed!" in result.stdout or "1 test passed" in result.stdout
+        if result.returncode != 0 or not passed:
             print(result.stderr, file=sys.stderr)
             return result.returncode or 1
         if "~1" in result.stdout and "skipped" in result.stdout:
