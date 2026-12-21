@@ -57,7 +57,13 @@ require_once $adminDir . '/academy-media-gc.php';
 
 $db = new PDO('sqlite:' . $dbPath, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('PRAGMA busy_timeout = 10000');
+$auditWrites = getenv('MADAR_M1') === '1' && in_array($mode, ['apply', 'restore'], true);
+if ($auditWrites) {
+    require_once $adminDir . '/m1.php';
+    m1CliWriter($db, 'academy.gc.' . $mode);
+}
 academyMigrate($db);
+if ($auditWrites) m1AttachAudit($db);
 $actor = (string) ($options['actor'] ?? 'cli');
 
 $json = isset($options['json']);

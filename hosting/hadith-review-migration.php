@@ -36,6 +36,10 @@ try {
         $db->rollBack();
         $report['confirmation'] = hadithHash($report);
     } else {
+        if (getenv('MADAR_M1') === '1') {
+            require_once __DIR__ . '/admin/m1.php';
+            m1CliWriter($db, 'hadith.migrate');
+        }
         $report = hadithMigrationRun($db, $confirmation);
     }
     unset($report['drafts']);

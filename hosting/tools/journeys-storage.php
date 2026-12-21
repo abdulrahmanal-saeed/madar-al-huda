@@ -41,6 +41,10 @@ try {
     $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $db->exec('PRAGMA busy_timeout = 5000');
     $db->exec('PRAGMA foreign_keys = ON');
+    if ($operation !== 'status' && getenv('MADAR_M1') === '1') {
+        require_once __DIR__ . '/../admin/m1.php';
+        m1CliWriter($db, 'journeys.' . $operation);
+    }
     if ($operation === 'status') {
         echo catalogJson(jrnTableCounts($db)) . PHP_EOL;
     } elseif ($operation === 'migrate') {

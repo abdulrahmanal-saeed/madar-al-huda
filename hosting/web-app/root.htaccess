@@ -1,6 +1,12 @@
 # BEGIN Madar web app
 # The website is the app (Flutter web), built into /web-app/ and served at /.
 # Managed by .github/workflows/web-app-deploy.yml; edit hosting/web-app/root.htaccess.
+<IfModule mod_headers.c>
+  # A private preview token may appear in this document's query string; never
+  # send it in Referer to the preview API or any requested asset.
+  Header set Referrer-Policy "no-referrer"
+  Header set X-Content-Type-Options "nosniff"
+</IfModule>
 <IfModule mod_rewrite.c>
 RewriteEngine On
 # The native and web readers interpret 404 as an unreleased unit. An HTML

@@ -13,6 +13,7 @@ import 'app/first_run.dart';
 import 'core/audio/audio_handler.dart';
 import 'core/audio/audio_playback.dart';
 import 'core/auth/google_account.dart';
+import 'core/config/m3_config_controller.dart';
 import 'core/content/content_news.dart';
 import 'core/content/feature_preview.dart';
 import 'core/diagnostics/error_log.dart';
@@ -176,6 +177,10 @@ final Set<String> storageAllowList = {
   journeyProgressKey,
   journeysStorageKey,
   journeyCalendarStorageKey,
+  m3ConfigCacheKeys.active,
+  m3ConfigCacheKeys.previous,
+  m3ConfigCacheKeys.meta,
+  m3ConfigCacheKeys.installId,
 };
 
 /// Opens on-device preferences. If the platform store is unavailable the app

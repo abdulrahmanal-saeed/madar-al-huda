@@ -179,10 +179,19 @@ auditTable($http);
 $secret = agentKeyCreate($http, 'http', ['rate' => 60, 'concurrent' => 2, 'large' => false]);
 $bigSecret = agentKeyCreate($http, 'http large', ['rate' => 3000, 'concurrent' => 2, 'large' => true]);
 $port = random_int(20000, 40000);
-$cmd = sprintf('PHP_CLI_SERVER_WORKERS=8 AGENT_TEST_DB=%s %s -S 127.0.0.1:%d %s', escapeshellarg($file), escapeshellarg(PHP_BINARY), $port, escapeshellarg(__DIR__ . '/agent_limits_router.php'));
-$proc = proc_open($cmd . ' >' . escapeshellarg(getenv('AGENT_TEST_LOG') ?: '/dev/null') . ' 2>&1', [], $pipes);
+$env = getenv();
+$env['AGENT_TEST_DB'] = $file;
+if (PHP_OS_FAMILY !== 'Windows') $env['PHP_CLI_SERVER_WORKERS'] = '8';
+$log = getenv('AGENT_TEST_LOG') ?: (PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null');
+$proc = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", __DIR__ . '/agent_limits_router.php'],
+    [1 => ['file', $log, 'a'], 2 => ['redirect', 1]], $pipes, null, $env);
 register_shutdown_function(static function () use ($proc, $file): void {
-    if (is_resource($proc)) { $st = proc_get_status($proc); proc_terminate($proc); if (!empty($st['pid'])) { @exec('pkill -P ' . (int) $st['pid'] . ' 2>/dev/null'); } }
+    if (is_resource($proc)) {
+        $st = proc_get_status($proc);
+        if (PHP_OS_FAMILY !== 'Windows' && !empty($st['pid'])) @exec('pkill -P ' . (int) $st['pid'] . ' 2>/dev/null');
+        proc_terminate($proc);
+        proc_close($proc);
+    }
     @unlink($file);
 });
 for ($i = 0; $i < 50; $i++) {

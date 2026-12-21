@@ -60,6 +60,8 @@ function cloudEnsureTables(PDO $db): void
         action TEXT NOT NULL,
         detail TEXT NOT NULL
     )');
+    // Install connection-local audit guards for these tables on connections that created them after boot.
+    if (function_exists('m1Boot') && function_exists('m1Enabled') && m1Enabled()) m1Boot($db);
 }
 
 function cloudJobId(): string { return 'cj_' . gmdate('Ymd_His') . '_' . bin2hex(random_bytes(4)); }

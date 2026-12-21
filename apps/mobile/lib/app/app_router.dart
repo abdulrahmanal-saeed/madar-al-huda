@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config/m3_config.dart';
+import '../core/config/m3_config_controller.dart';
 import '../core/platform/web_app.dart';
 import '../core/routing/app_routes.dart';
 import '../features/academy/presentation/academy_exam_screen.dart';
@@ -47,6 +49,7 @@ import '../features/worship/presentation/worship_hub_screen.dart';
 import '../features/zakat/presentation/zakat_screen.dart';
 import 'app_shell.dart';
 import 'not_found_screen.dart';
+import 'route_unavailable_screen.dart';
 
 /// Route path → screen for one sub-route, relative to its tab root.
 GoRoute _child(String fullPath, String parent, Widget screen) => GoRoute(
@@ -55,18 +58,27 @@ GoRoute _child(String fullPath, String parent, Widget screen) => GoRoute(
 );
 
 /// Builds the app's router. Exposed for tests (custom [initialLocation]).
-GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
+GoRouter buildAppRouter({
+  String initialLocation = AppRoutes.home,
+  Listenable? refreshListenable,
+}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: initialLocation,
+    refreshListenable: refreshListenable,
     errorBuilder: (_, _) => const NotFoundScreen(),
-    redirect: (_, state) => switch (state.uri.path) {
+    redirect: (context, state) => switch (state.uri.path) {
       '/' || '/app' || '/app/' => AppRoutes.home,
       // Shared links are https://…/app/<route>; on the website the app
-      // itself answers them.
-      final path when path.startsWith('/app/') =>
-        state.uri.replace(path: path.substring(4)).toString(),
+      // itself answers them. Strip the prefix and canonicalize legacy
+      // aliases in the same step so no redirect loop or missing route occurs.
+      final path when path.startsWith('/app/') => state.uri
+          .replace(
+            path: m3CanonicalLegacyRoute(path.substring(4)) ??
+                path.substring(4),
+          )
+          .toString(),
       // The website has no background reminders or downloads.
       AppRoutes.reminders ||
       AppRoutes.downloads when !phoneOnlyFeatures => AppRoutes.settings,
@@ -76,7 +88,12 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
       AppRoutes.mushaf ||
       AppRoutes.recitations ||
       AppRoutes.tafsir => state.uri.replace(path: AppRoutes.quran).toString(),
-      // Lessons and stories moved under the library; old links still work.
+      // Legacy remembrance links keep working but canonical paths live under
+      // the Adhkar destination (/worship/adhkar/...).
+      final path when m3CanonicalLegacyRoute(path) != null =>
+        state.uri
+            .replace(path: m3CanonicalLegacyRoute(path)!)
+            .toString(),
       AppRoutes.learning => AppRoutes.library,
       final path when path.startsWith('${AppRoutes.learning}/') =>
         state.uri
@@ -85,7 +102,7 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                   AppRoutes.library + path.substring(AppRoutes.learning.length),
             )
             .toString(),
-      _ => null,
+      final path => m3RouteRedirect(context, path),
     },
     routes: [
       StatefulShellRoute.indexedStack(
@@ -215,15 +232,14 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
                       initialId: state.uri.queryParameters['dua'],
                     ),
                   ),
-                  _child(
-                    AppRoutes.morningAdhkar,
-                    AppRoutes.adhkar,
-                    const AdhkarScreen(destination: AdhkarDestination.morning),
+                  GoRoute(
+                    path: 'morning',
+                    builder: (_, _) =>
+                        const AdhkarScreen(destination: AdhkarDestination.morning),
                   ),
-                  _child(
-                    AppRoutes.quranDuas,
-                    AppRoutes.adhkar,
-                    const AdhkarScreen(
+                  GoRoute(
+                    path: 'quran-duas',
+                    builder: (_, _) => const AdhkarScreen(
                       destination: AdhkarDestination.quranDuas,
                     ),
                   ),
@@ -372,6 +388,11 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
         builder: (_, _) => const GlobalSearchScreen(),
       ),
       GoRoute(
+        path: AppRoutes.unavailable,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const RouteUnavailableScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.widgetContent,
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, state) => WidgetContentScreen(
@@ -408,9 +429,20 @@ GoRouter buildAppRouter({String initialLocation = AppRoutes.home}) {
   );
 }
 
-/// The app router; created once per ProviderScope.
+/// The app router; created once per ProviderScope. Signed configuration
+/// changes refresh the router so a screen already on the stack is re-evaluated
+/// against the newly activated gates.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final router = buildAppRouter();
-  ref.onDispose(router.dispose);
+  final refresh = _RouterRefreshNotifier();
+  final router = buildAppRouter(refreshListenable: refresh);
+  ref.listen(m3ConfigControllerProvider, (_, _) => refresh.notify());
+  ref.onDispose(() {
+    refresh.dispose();
+    router.dispose();
+  });
   return router;
 });
+
+class _RouterRefreshNotifier extends ChangeNotifier {
+  void notify() => notifyListeners();
+}

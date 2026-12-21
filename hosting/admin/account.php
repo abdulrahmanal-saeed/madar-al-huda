@@ -151,6 +151,9 @@ function signIn(PDO $db): ?array
                 . 'ON CONFLICT(bucket) DO UPDATE SET started = excluded.started, count = excluded.count')
                 ->execute([$bucket, $recent ? (int) $row['started'] : $now, $recent ? (int) $row['count'] + 1 : 1]);
         }
+        if ($ok && function_exists('m1Enabled') && m1Enabled()) {
+            $user['generation'] = m1Epoch($db, (int) $user['id']);
+        }
         return $ok ? $user : null;
     });
 }
@@ -185,6 +188,9 @@ function changeAccount(PDO $db, array $user, string $action): string
         return 'تم تغيير كلمة المرور.';
     }
     if ($action === 'totp_enable') {
+        if (function_exists('m1Enabled') && m1Enabled() && $user['totp_secret']) {
+            throw new InvalidArgumentException('التحقق مفعّل بالفعل.');
+        }
         $secret = $_SESSION['totp_pending'] ?? '';
         if (!is_string($secret) || $secret === '') {
             throw new InvalidArgumentException('ابدأ إعداد التحقق بخطوتين من جديد.');

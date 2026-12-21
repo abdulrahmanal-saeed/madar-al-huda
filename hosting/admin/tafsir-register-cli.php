@@ -35,7 +35,9 @@ $storageRoot = isset($options['storage']) ? (string) $options['storage'] : null;
 
 try {
     $db = database();
+    m1CliWriter($db, 'tafsir.register');
     tafsirMigrate($db);
+    if (m1Enabled()) m1AttachAudit($db);
     $user = ['id' => 0, 'role' => 'owner', 'username' => 'cli'];
     $results = tafsirRegisterRelease($db, $user, $release, $storageRoot, $public);
     $failed = 0;
@@ -51,6 +53,6 @@ try {
     fwrite(STDOUT, sprintf("registered %d book(s), %d failed\n", count($results), $failed));
     exit($failed === 0 ? 0 : 1);
 } catch (Throwable $failure) {
-    fwrite(STDERR, 'registration failed: ' . $failure->getMessage() . "\n");
+    fwrite(STDERR, 'registration failed: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine() . "\n");
     exit(1);
 }

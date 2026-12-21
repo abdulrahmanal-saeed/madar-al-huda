@@ -86,6 +86,7 @@ function postedRamadanDates(): array
 function changeAppSettings(array $content, array $ayahCounts): array
 {
     $radio = field('radio_url');
+    if (function_exists('m1Enabled') && m1Enabled()) m1Radio($radio);
     if ($radio !== '' && (!preg_match('~\Ahttps://[^\s]+\z~', $radio) || mb_strlen($radio) > 500)) {
         throw new InvalidArgumentException('رابط بث الإذاعة يجب أن يبدأ بـ https://');
     }

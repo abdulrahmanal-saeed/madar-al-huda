@@ -45,7 +45,13 @@ function storeLibraryMedia(string $tmp, string $format, bool $uploaded): array
         throw new RuntimeException('Media upload failed');
     }
     chmod($target, 0600);
-    return ['file' => $name, 'bytes' => $bytes];
+    $digest = hash_file('sha256', $target);
+    if (!is_string($digest) || !preg_match('/^[a-f0-9]{64}$/D', $digest)) {
+        @unlink($target);
+        throw new RuntimeException('Media integrity check failed');
+    }
+    // New references carry their content digest; legacy references without it remain readable.
+    return ['file' => $name, 'bytes' => $bytes, 'sha256' => $digest];
 }
 
 function uploadLibraryMedia(string $format): array
@@ -311,6 +317,209 @@ function libraryByteRange(string $range, int $size): ?array
     return $start < $size && $start <= $end ? [$start, $end] : null;
 }
 
+/**
+ * Lightweight process counters for isolated regression/benchmark tests.
+ * They never decide whether media is served; they only measure work done.
+ */
+function &libraryMediaStatsRef(): array
+{
+    static $stats = [
+        'hash_calls' => 0, 'hash_bytes' => 0,
+        'cache_hits' => 0, 'cache_misses' => 0,
+        'request_hits' => 0, 'legacy_checks' => 0,
+    ];
+    return $stats;
+}
+
+function libraryMediaValidationStats(bool $reset = false): array
+{
+    $stats = &libraryMediaStatsRef();
+    if ($reset) {
+        foreach ($stats as $key => $_) $stats[$key] = 0;
+    }
+    return $stats;
+}
+
+function libraryMediaStatMeta(array $stat): array
+{
+    return [
+        'dev' => (string) ($stat['dev'] ?? ''),
+        'ino' => (string) ($stat['ino'] ?? ''),
+        'mtime' => (int) ($stat['mtime'] ?? 0),
+        'ctime' => (int) ($stat['ctime'] ?? 0),
+        'bytes' => (int) ($stat['size'] ?? 0),
+    ];
+}
+
+function libraryMediaMetaMatches(array $a, array $b): bool
+{
+    return $a['dev'] === $b['dev'] && $a['ino'] === $b['ino']
+        && $a['mtime'] === $b['mtime'] && $a['ctime'] === $b['ctime']
+        && $a['bytes'] === $b['bytes'];
+}
+
+/** Ensure the additive media-validation cache exists without requiring the M1 runtime switch. */
+function libraryMediaCacheTable(PDO $db): bool
+{
+    static $checked = null;
+    if ($checked === null) $checked = new WeakMap();
+    if (isset($checked[$db])) return $checked[$db];
+    $ok = false;
+    try {
+        $db->query('SELECT 1 FROM m1_media_cache LIMIT 0');
+        $ok = true;
+    } catch (Throwable) {
+        try {
+            $db->exec('CREATE TABLE IF NOT EXISTS m1_media_cache (
+                file TEXT PRIMARY KEY, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL,
+                dev TEXT NOT NULL, ino TEXT NOT NULL, mtime INTEGER NOT NULL, ctime INTEGER NOT NULL,
+                validated_at INTEGER NOT NULL)');
+            $ok = true;
+        } catch (Throwable) {
+            $ok = false;
+        }
+    }
+    $checked[$db] = $ok;
+    return $ok;
+}
+
+/** Drop a cached verification row; the next request hashes the file again. */
+function libraryMediaCacheForget(PDO $db, string $name): void
+{
+    if (!libraryMediaCacheTable($db)) return;
+    try {
+        $db->prepare('DELETE FROM m1_media_cache WHERE file = ?')->execute([$name]);
+    } catch (Throwable) {
+        // Cache is an optimisation only; integrity checks still run on a miss.
+    }
+}
+
+function libraryMediaHashHandle($handle): array
+{
+    $stats = &libraryMediaStatsRef();
+    $stats['hash_calls']++;
+    $hash = hash_init('sha256');
+    $bytes = 0;
+    if (fseek($handle, 0) !== 0) return [null, 0];
+    while (!feof($handle)) {
+        $chunk = fread($handle, 1048576);
+        if ($chunk === false) return [null, 0];
+        if ($chunk === '') {
+            if (feof($handle)) break;
+            continue;
+        }
+        $length = strlen($chunk);
+        $bytes += $length;
+        $stats['hash_bytes'] += $length;
+        hash_update($hash, $chunk);
+    }
+    return [hash_final($hash), $bytes];
+}
+
+/**
+ * Inspect one media reference and return its actual SHA-256 when required.
+ * Metadata cache entries are trusted only when device, inode, size, mtime and
+ * ctime all match, the stored hash is well formed, and validation happened in
+ * a later second than the file metadata (so same-second rewrites cannot hide).
+ *
+ * @return array{ok:bool, reason:string, actual:?string, meta?:array}
+ */
+function libraryMediaInspect(PDO $db, string $name, array $reference, bool $forceHash = false, bool $digestLegacy = false): array
+{
+    $stats = &libraryMediaStatsRef();
+    $bytes = $reference['bytes'] ?? null;
+    if (!is_int($bytes) || $bytes < 1) return ['ok' => false, 'reason' => 'reference', 'actual' => null];
+    $dir = storage() . '/library-media';
+    $path = $dir . '/' . $name;
+    if (is_link($dir) || is_link($path) || !is_file($path)) return ['ok' => false, 'reason' => 'missing', 'actual' => null];
+    clearstatcache(true, $path);
+    $stat = @stat($path);
+    if (!is_array($stat) || (int) $stat['size'] !== $bytes) return ['ok' => false, 'reason' => 'size', 'actual' => null];
+    $hasDigest = array_key_exists('sha256', $reference) && $reference['sha256'] !== null;
+    if ($hasDigest && (!is_string($reference['sha256']) || !preg_match('/^[a-f0-9]{64}$/D', $reference['sha256']))) {
+        return ['ok' => false, 'reason' => 'reference', 'actual' => null];
+    }
+    if (!$hasDigest && !$digestLegacy) {
+        $stats['legacy_checks']++;
+        return ['ok' => true, 'reason' => 'legacy', 'actual' => null];
+    }
+    $meta = libraryMediaStatMeta($stat);
+    static $request = [];
+    $cached = $request[$name] ?? null;
+    if ($cached !== null && libraryMediaMetaMatches($cached['meta'], $meta) && (!$forceHash || $cached['fresh'])) {
+        $stats['request_hits']++;
+        return ['ok' => true, 'reason' => 'request', 'actual' => $cached['sha256'], 'meta' => $meta];
+    }
+    if (!$forceHash && libraryMediaCacheTable($db)) {
+        try {
+            $query = $db->prepare('SELECT bytes, sha256, dev, ino, mtime, ctime, validated_at FROM m1_media_cache WHERE file = ?');
+            $query->execute([$name]);
+            $row = $query->fetch(PDO::FETCH_ASSOC);
+            $query->closeCursor();
+            if ($row !== false && is_string($row['sha256'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $row['sha256'])) {
+                $rowMeta = [
+                    'dev' => (string) $row['dev'], 'ino' => (string) $row['ino'],
+                    'mtime' => (int) $row['mtime'], 'ctime' => (int) $row['ctime'], 'bytes' => (int) $row['bytes'],
+                ];
+                if (libraryMediaMetaMatches($rowMeta, $meta) &&
+                    (int) $row['validated_at'] > max((int) $row['mtime'], (int) $row['ctime'])) {
+                    $stats['cache_hits']++;
+                    $request[$name] = ['sha256' => $row['sha256'], 'meta' => $meta, 'fresh' => false];
+                    return ['ok' => true, 'reason' => 'cache', 'actual' => $row['sha256'], 'meta' => $meta];
+                }
+            }
+        } catch (Throwable) {
+            // Cache read failed: fall through to a full integrity hash.
+        }
+    }
+    $handle = @fopen($path, 'rb');
+    if ($handle === false) return ['ok' => false, 'reason' => 'missing', 'actual' => null];
+    $before = fstat($handle);
+    if (!is_array($before) || !libraryMediaMetaMatches(libraryMediaStatMeta($before), $meta)) {
+        fclose($handle);
+        return ['ok' => false, 'reason' => 'changed', 'actual' => null];
+    }
+    $stats['cache_misses']++;
+    [$actual, $readBytes] = libraryMediaHashHandle($handle);
+    $after = fstat($handle);
+    fclose($handle);
+    if (!is_string($actual) || $readBytes !== $bytes || !is_array($after) ||
+        !libraryMediaMetaMatches(libraryMediaStatMeta($after), $meta)) {
+        return ['ok' => false, 'reason' => 'changed', 'actual' => null];
+    }
+    if (libraryMediaCacheTable($db)) {
+        try {
+            $db->prepare('INSERT INTO m1_media_cache(file, bytes, sha256, dev, ino, mtime, ctime, validated_at)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(file) DO UPDATE SET
+                bytes=excluded.bytes, sha256=excluded.sha256, dev=excluded.dev, ino=excluded.ino,
+                mtime=excluded.mtime, ctime=excluded.ctime, validated_at=excluded.validated_at')
+                ->execute([$name, $bytes, $actual, $meta['dev'], $meta['ino'], $meta['mtime'], $meta['ctime'], time()]);
+        } catch (Throwable) {
+            // The verified bytes are still returned; only the cache write failed.
+        }
+    }
+    $request[$name] = ['sha256' => $actual, 'meta' => $meta, 'fresh' => true];
+    return ['ok' => true, 'reason' => 'hash', 'actual' => $actual, 'meta' => $meta];
+}
+
+/** Legacy references without sha256 are checked by size; new ones by SHA-256 too. */
+function libraryMediaFileValid(array $media, string $path, ?PDO $db = null, ?string $name = null, bool $forceHash = false): bool
+{
+    if (!isset($media['bytes']) || !is_int($media['bytes']) || $media['bytes'] < 1 ||
+        is_link(dirname($path)) || is_link($path) || !is_file($path) || filesize($path) !== $media['bytes']) {
+        return false;
+    }
+    if (!array_key_exists('sha256', $media) || $media['sha256'] === null) return true;
+    if (!is_string($media['sha256']) || !preg_match('/^[a-f0-9]{64}$/D', $media['sha256'])) return false;
+    if ($db !== null && $name !== null) {
+        $checked = libraryMediaInspect($db, $name, $media, $forceHash, false);
+        $actual = $checked['actual'] ?? null;
+    } else {
+        $actual = hash_file('sha256', $path);
+    }
+    return is_string($actual) && hash_equals($media['sha256'], $actual);
+}
+
 function serveLibraryMedia(PDO $db, mixed $name): never
 {
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
@@ -326,7 +535,7 @@ function serveLibraryMedia(PDO $db, mixed $name): never
     $body = $db->query('SELECT published FROM library WHERE id = 1')->fetchColumn();
     $media = is_string($body) ? publishedLibraryMedia(json_decode($body, true, 64, JSON_THROW_ON_ERROR), $name) : null;
     $path = libraryMediaDirectory() . '/' . $name;
-    if ($media === null || !is_file($path) || is_link($path) || filesize($path) !== $media['bytes']) {
+    if ($media === null || !libraryMediaFileValid($media, $path, $db, $name)) {
         http_response_code(404);
         exit;
     }

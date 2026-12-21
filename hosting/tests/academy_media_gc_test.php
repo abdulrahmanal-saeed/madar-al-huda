@@ -85,7 +85,24 @@ $quarantine = academyGcQuarantineDir() . '/' . $applied['runId'] . '/' . $copy;
 gcm(is_file($quarantine) && hash_file('sha256', $quarantine) === $slot['sha256'], 'the removed copy is in the quarantine, byte for byte');
 
 // ---- 3. Restore puts the file and the pointer back.
+$originalM1 = getenv('MADAR_M1');
+putenv('MADAR_M1=1');
+require_once __DIR__ . '/../admin/m1.php';
+m1Boot($db);
+$db->exec("CREATE TEMP TRIGGER reject_restore BEFORE INSERT ON m1_log
+    WHEN NEW.event='academy_media_gc_items.UPDATE' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END");
+gcmReject(fn()=>academyGcRestore($db, 'test', (int) $applied['runId']), 'audit unavailable');
+gcm(!file_exists($media . '/' . $copy), 'failed audit leaves disk alone');
+$db->exec('DROP TRIGGER reject_restore');
+file_put_contents($media . '/' . $copy, 'newer-file');
+gcmReject(fn()=>academyGcRestore($db, 'test', (int) $applied['runId']), 'content mismatch');
+gcm(file_get_contents($media . '/' . $copy) === 'newer-file', 'no overwrite on conflict');
+gcm(academyMediaSlot($db, 'FND-AQD-01-AR.mp3')['file'] === $variant['path'], 'restore conflict rolls back slot');
+unlink($media . '/' . $copy);
 $restore = academyGcRestore($db, 'test', (int) $applied['runId']);
+gcm((int)$db->query("SELECT COUNT(*) FROM m1_log WHERE event='academy_media_gc_items.UPDATE'")->fetchColumn() === 1,
+    'only the successful restore was committed');
+putenv($originalM1 === false ? 'MADAR_M1' : 'MADAR_M1=' . $originalM1);
 gcm($restore['restored'] === 1 && $restore['failed'] === 0, 'restore of one file');
 gcm(is_file($media . '/' . $copy), 'the file is back on disk');
 gcm(academyMediaSlot($db, 'FND-AQD-01-AR.mp3')['file'] === $copy, 'the slot points at the restored file again');

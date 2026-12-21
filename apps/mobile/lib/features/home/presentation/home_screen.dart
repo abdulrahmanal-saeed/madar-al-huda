@@ -9,6 +9,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/audio/audio_playback.dart';
 import '../../../core/audio/devotional_audio_button.dart';
+import '../../../core/config/m3_config.dart';
+import '../../../core/config/m3_config_controller.dart';
+import '../../../core/config/m3_runtime_scope.dart';
 import '../../../core/content/app_settings.dart';
 import '../../../core/content/feature_preview.dart';
 import '../../../core/localization/civil_hijri_date.dart';
@@ -19,6 +22,7 @@ import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/brand_season.dart';
+import '../../../core/theme/design_contract.dart';
 import '../../../core/widgets/madar_media.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
@@ -117,9 +121,244 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           );
     final dateLabel =
         hijri ?? DateFormat.yMMMMEEEEd(locale.toLanguageTag()).format(date);
+    final runtime = M3RuntimeScope.runtimeOf(context);
+    final homeLayout = runtime?.home;
+    final customHome =
+        runtime != null && homeLayout != null && homeLayout.enabled;
+    final spacing = MadarDesignExtension.tokensOf(context).spacingScale;
+    final m3Client = ref.read(m3ClientContextProvider);
+    final m3InstallId = ref.read(m3ConfigControllerProvider).installId;
+    bool routeOpen(String route) =>
+        runtime == null ||
+        runtime.isRouteAllowed(
+          route,
+          context: m3Client,
+          now: now,
+          installId: m3InstallId,
+        );
+    List<M3HomeCard> cardsFor(String slot) => homeLayout == null
+        ? const []
+        : [
+            for (final card in homeLayout.activeCards(slot, now))
+              if (routeOpen(card.route)) card,
+          ];
     var order = 0;
     Widget rise(Widget child) => RiseIn.stagger(index: order++, child: child);
-    const gap = SizedBox(height: AppSpacing.lg);
+    final gap = SizedBox(height: AppSpacing.lg * spacing);
+    final gapSm = SizedBox(height: AppSpacing.sm * spacing);
+    final gapXl = SizedBox(height: AppSpacing.xl * spacing);
+
+    Widget header({String titleOverride = ''}) => _HomeHeader(
+      season: season,
+      date: dateLabel,
+      city: city,
+      titleOverride: titleOverride,
+      actions: [
+        if (shows(AppFeature.stats) && routeOpen(AppRoutes.stats))
+          IconButton(
+            tooltip: l10n.statsTitle,
+            onPressed: () => context.push(AppRoutes.stats),
+            icon: const Icon(Icons.insights_outlined),
+          ),
+        if (shows(AppFeature.search) && routeOpen(AppRoutes.search))
+          IconButton(
+            key: const ValueKey('home-search'),
+            tooltip: l10n.searchTitle,
+            onPressed: () => context.push(AppRoutes.search),
+            icon: const Icon(Icons.search),
+          ),
+        const SettingsButton(),
+      ],
+    );
+
+    List<Widget> legacyChildren() => [
+      gapSm,
+      header(),
+      gap,
+      const HomeUpdateBanner(),
+      if (settings.announcement case final announcement?) ...[
+        _AnnouncementCard(announcement: announcement),
+        gap,
+      ],
+      if (schedule != null)
+        rise(
+          PrayerHeroCard(
+            schedule: schedule,
+            now: now,
+            iqama: pendingIqama(schedule, now, ref.watch(iqamaOffsetsProvider)),
+            onTap: () => context.push(AppRoutes.prayerTimes),
+            footer: moment == null
+                ? null
+                : WorshipNowCard(schedule: schedule, now: now, inHero: true),
+          ),
+        )
+      else if (showPrayer)
+        rise(const _PrayerSetupHero()),
+      if (schedule != null && shows(AppFeature.ramadan)) ...[
+        gap,
+        rise(RamadanHomeCard(now: now)),
+      ],
+      // Hides itself when no journey is open in this build.
+      const JourneysHomeSection(),
+      gap,
+      rise(_QuickAccess(settings: settings)),
+      const WebAppBanner(),
+      if (moment == null) ...[gap, rise(const LibraryPromoCarousel())],
+      if (edition != null && adhkarOpen) ...[gap, rise(_DuaOfDay(day: date))],
+      if (featured != null) ...[
+        gap,
+        HomeWidgetContentCard(
+          key: const Key('home-featured-content'),
+          item: featured,
+        ),
+      ] else if (shows(AppFeature.hadith) &&
+          (!AppSection.hadith.status.isGated || managedReleaseEnabled)) ...[
+        gap,
+        const HadithDayCard(
+          key: Key('home-hadith-day-slot'),
+          showLearning: false,
+        ),
+      ],
+      gapXl,
+    ];
+
+    List<Widget> customSectionWidgets(M3HomeSection item) {
+      final title = locale.languageCode == 'ar' ? item.titleAr : item.titleEn;
+      Widget titled(Widget child) => title.isEmpty
+          ? child
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [MadarSectionTitle(title), child],
+            );
+      switch (item.component) {
+        case 'header':
+          return [header(titleOverride: title)];
+        case 'update_banner':
+          return [
+            const HomeUpdateBanner(),
+            if (cardsFor('banner').isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              _M3HomeCards(cards: cardsFor('banner'), now: now),
+            ],
+          ];
+        case 'announcement':
+          final announcement = settings.announcement;
+          if (announcement == null) return const [];
+          return [_AnnouncementCard(announcement: announcement)];
+        case 'prayer':
+          if (!routeOpen(AppRoutes.prayerTimes)) return const [];
+          if (schedule != null) {
+            return [
+              rise(
+                PrayerHeroCard(
+                  schedule: schedule,
+                  now: now,
+                  iqama: pendingIqama(
+                    schedule,
+                    now,
+                    ref.watch(iqamaOffsetsProvider),
+                  ),
+                  onTap: () => context.push(AppRoutes.prayerTimes),
+                  footer: moment == null
+                      ? null
+                      : WorshipNowCard(
+                          schedule: schedule,
+                          now: now,
+                          inHero: true,
+                        ),
+                ),
+              ),
+            ];
+          }
+          if (showPrayer) return [rise(const _PrayerSetupHero())];
+          return const [];
+        case 'ramadan':
+          if (schedule == null ||
+              !shows(AppFeature.ramadan) ||
+              !routeOpen(AppRoutes.ramadan)) {
+            return const [];
+          }
+          return [titled(rise(RamadanHomeCard(now: now)))];
+        case 'journeys':
+          return [const JourneysHomeSection()];
+        case 'quick_access':
+          return [
+            rise(
+              _QuickAccess(
+                settings: settings,
+                layout: homeLayout,
+                runtime: runtime,
+                titleOverride: title,
+              ),
+            ),
+          ];
+        case 'web_banner':
+          return [const WebAppBanner()];
+        case 'library_promo':
+          return [titled(rise(const LibraryPromoCarousel()))];
+        case 'dua_of_day':
+          if (edition == null || !adhkarOpen || !routeOpen(AppRoutes.adhkar)) {
+            return const [];
+          }
+          return [titled(rise(_DuaOfDay(day: date)))];
+        case 'featured_card':
+          final widgets = <Widget>[];
+          if (featured != null) {
+            widgets.add(
+              HomeWidgetContentCard(
+                key: const Key('home-featured-content'),
+                item: featured,
+              ),
+            );
+          }
+          if (cardsFor('featured').isNotEmpty) {
+            if (widgets.isNotEmpty) {
+              widgets.add(const SizedBox(height: AppSpacing.md));
+            }
+            widgets.add(_M3HomeCards(cards: cardsFor('featured'), now: now));
+          }
+          if (widgets.isEmpty) return const [];
+          return [
+            titled(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: widgets,
+              ),
+            ),
+          ];
+        case 'hadith_day':
+          if (featured != null ||
+              !shows(AppFeature.hadith) ||
+              !routeOpen(AppRoutes.hadith) ||
+              (AppSection.hadith.status.isGated && !managedReleaseEnabled)) {
+            return const [];
+          }
+          return [
+            titled(
+              const HadithDayCard(
+                key: Key('home-hadith-day-slot'),
+                showLearning: false,
+              ),
+            ),
+          ];
+        default:
+          return const [];
+      }
+    }
+
+    List<Widget> customChildren() {
+      final list = <Widget>[gapSm];
+      for (final item in homeLayout!.sections) {
+        if (!item.visible) continue;
+        final widgets = customSectionWidgets(item);
+        if (widgets.isEmpty) continue;
+        if (list.length > 1) list.add(gap);
+        list.addAll(widgets);
+      }
+      list.add(gapXl);
+      return list;
+    }
+
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -143,91 +382,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 bottom: false,
                 sliver: SliverResponsiveContent(
                   sliver: SliverList.list(
-                    children: [
-                      const SizedBox(height: AppSpacing.sm),
-                      _HomeHeader(
-                        season: season,
-                        date: dateLabel,
-                        city: city,
-                        actions: [
-                          if (shows(AppFeature.stats))
-                            IconButton(
-                              tooltip: l10n.statsTitle,
-                              onPressed: () => context.push(AppRoutes.stats),
-                              icon: const Icon(Icons.insights_outlined),
-                            ),
-                          if (shows(AppFeature.search))
-                            IconButton(
-                              key: const ValueKey('home-search'),
-                              tooltip: l10n.searchTitle,
-                              onPressed: () => context.push(AppRoutes.search),
-                              icon: const Icon(Icons.search),
-                            ),
-                          const SettingsButton(),
-                        ],
-                      ),
-                      gap,
-                      const HomeUpdateBanner(),
-                      if (settings.announcement case final announcement?) ...[
-                        _AnnouncementCard(announcement: announcement),
-                        gap,
-                      ],
-                      if (schedule != null)
-                        rise(
-                          PrayerHeroCard(
-                            schedule: schedule,
-                            now: now,
-                            iqama: pendingIqama(
-                              schedule,
-                              now,
-                              ref.watch(iqamaOffsetsProvider),
-                            ),
-                            onTap: () => context.push(AppRoutes.prayerTimes),
-                            footer: moment == null
-                                ? null
-                                : WorshipNowCard(
-                                    schedule: schedule,
-                                    now: now,
-                                    inHero: true,
-                                  ),
-                          ),
-                        )
-                      else if (showPrayer)
-                        rise(const _PrayerSetupHero()),
-                      if (schedule != null && shows(AppFeature.ramadan)) ...[
-                        gap,
-                        rise(RamadanHomeCard(now: now)),
-                      ],
-                      // Hides itself when no journey is open in this build.
-                      const JourneysHomeSection(),
-                      gap,
-                      rise(_QuickAccess(settings: settings)),
-                      const WebAppBanner(),
-                      if (moment == null) ...[
-                        gap,
-                        rise(const LibraryPromoCarousel()),
-                      ],
-                      if (edition != null && adhkarOpen) ...[
-                        gap,
-                        rise(_DuaOfDay(day: date)),
-                      ],
-                      if (featured != null) ...[
-                        gap,
-                        HomeWidgetContentCard(
-                          key: const Key('home-featured-content'),
-                          item: featured,
-                        ),
-                      ] else if (shows(AppFeature.hadith) &&
-                          (!AppSection.hadith.status.isGated ||
-                              managedReleaseEnabled)) ...[
-                        gap,
-                        const HadithDayCard(
-                          key: Key('home-hadith-day-slot'),
-                          showLearning: false,
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xl),
-                    ],
+                    children: customHome ? customChildren() : legacyChildren(),
                   ),
                 ),
               ),
@@ -247,12 +402,14 @@ class _HomeHeader extends StatelessWidget {
     required this.season,
     required this.actions,
     this.city,
+    this.titleOverride = '',
   });
 
   final BrandSeason season;
   final String date;
   final String? city;
   final List<Widget> actions;
+  final String titleOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -280,11 +437,14 @@ class _HomeHeader extends StatelessWidget {
                 ),
               ),
               Text(
-                switch (season) {
-                  BrandSeason.regular => l10n.homeGreeting,
-                  BrandSeason.ramadan => ar ? 'رمضان كريم' : 'Ramadan Kareem',
-                  BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
-                },
+                titleOverride.isNotEmpty
+                    ? titleOverride
+                    : switch (season) {
+                        BrandSeason.regular => l10n.homeGreeting,
+                        BrandSeason.ramadan =>
+                          ar ? 'رمضان كريم' : 'Ramadan Kareem',
+                        BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',
+                      },
                 style: TextStyle(
                   fontFamily: AppTheme.displayFontFamily,
                   fontFamilyFallback: const [AppTheme.fontFamily],
@@ -314,10 +474,41 @@ class _HomeHeader extends StatelessWidget {
   }
 }
 
+IconData _m3ShortcutIcon(String name) => switch (name) {
+  'menu_book' => Icons.menu_book_outlined,
+  'explore' => Icons.explore_outlined,
+  'radio' => Icons.radio_outlined,
+  'school' => Icons.school_outlined,
+  'balance' => Icons.balance_outlined,
+  'people' => Icons.people_outline,
+  'touch_app' => Icons.touch_app_outlined,
+  'psychology' => Icons.psychology_outlined,
+  'wb_twilight' => Icons.wb_twilight,
+  'format_quote' => Icons.format_quote_outlined,
+  'auto_stories' => Icons.auto_stories_outlined,
+  'notifications' => Icons.notifications_none,
+  'search' => Icons.search,
+  'insights' => Icons.insights_outlined,
+  'calculate' => Icons.calculate_outlined,
+  'nightlight' => Icons.nightlight_outlined,
+  'book' => Icons.book_outlined,
+  'schedule' => Icons.schedule_outlined,
+  'headphones' => Icons.headphones_outlined,
+  _ => Icons.apps_outlined,
+};
+
 class _QuickAccess extends ConsumerWidget {
-  const _QuickAccess({required this.settings});
+  const _QuickAccess({
+    required this.settings,
+    this.layout,
+    this.runtime,
+    this.titleOverride = '',
+  });
 
   final AppSettings settings;
+  final M3HomeSpec? layout;
+  final M3RuntimeConfig? runtime;
+  final String titleOverride;
 
   /// Stable ID of the published Companions collection in the dashboard.
   static const _companionsSectionId = 's-01a2e7096093';
@@ -327,91 +518,278 @@ class _QuickAccess extends ConsumerWidget {
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final sections = ref.watch(librarySectionsProvider);
+    final activeRuntime = runtime ?? M3RuntimeScope.runtimeOf(context);
+    final client = ref.read(m3ClientContextProvider);
+    final installId = ref.read(m3ConfigControllerProvider).installId;
+    final now = DateTime.now();
+    bool routeOpen(String route) =>
+        activeRuntime == null ||
+        activeRuntime.isRouteAllowed(
+          route,
+          context: client,
+          now: now,
+          installId: installId,
+        );
     final companions = sections
         .whereType<LinksEntry>()
         .where((entry) => entry.id == _companionsSectionId)
         .firstOrNull;
-    final tiles = [
-      _HomeShortcut(
-        Icons.menu_book_outlined,
-        l10n.homeWird,
-        AppRoutes.dailyReading,
-      ),
-      if (settings.shows(AppFeature.qibla))
-        _HomeShortcut(
-          Icons.explore_outlined,
-          l10n.sectionQiblaTitle,
-          AppRoutes.qibla,
-          key: const ValueKey('quick-access-AppSection.qibla'),
-        ),
-      if (settings.shows(AppFeature.radio)) const _RadioTile(),
-      _HomeShortcut(Icons.school_outlined, l10n.navAcademy, AppRoutes.academy),
-      if (sections.any((entry) => entry is BuiltinEntry && entry.id == 'fiqh'))
-        _HomeShortcut(
-          Icons.balance_outlined,
-          l10n.sectionFiqhTitle,
-          AppRoutes.fiqh,
-        ),
-      if (companions != null)
-        _HomeShortcut(
-          Icons.people_outline,
-          companions.title.inLanguage(language),
-          AppRoutes.librarySection(companions.id),
-        ),
-      if (settings.shows(AppFeature.tasbih))
-        _HomeShortcut(
-          Icons.touch_app_outlined,
-          l10n.tasbihTitle,
-          AppRoutes.tasbih,
-          key: const ValueKey('quick-access-tasbih'),
-        ),
-      if (settings.shows(AppFeature.memorize))
-        _HomeShortcut(
-          Icons.psychology_outlined,
-          l10n.memorizeTitle,
-          AppRoutes.memorize,
-        ),
-      _HomeShortcut(
-        Icons.wb_twilight,
-        l10n.homeMorning,
-        AppRoutes.morningAdhkar,
-      ),
-      if (settings.shows(AppFeature.hadith))
-        _HomeShortcut(
-          Icons.format_quote_outlined,
-          l10n.sectionHadithTitle,
-          AppRoutes.hadith,
-        ),
-      if (settings.shows(AppFeature.stories))
-        _HomeShortcut(
-          Icons.auto_stories_outlined,
-          l10n.sectionStoriesTitle,
-          AppRoutes.stories,
-        ),
-      if (phoneOnlyFeatures)
-        _HomeShortcut(
-          Icons.notifications_none,
-          l10n.remindersTitle,
-          AppRoutes.reminders,
-        ),
-    ];
+    final List<Widget> tiles;
+    if (layout != null && layout!.enabled) {
+      tiles = [
+        for (final shortcut in layout!.shortcuts)
+          if (shortcut.visible && routeOpen(shortcut.route))
+            _HomeShortcut(
+              _m3ShortcutIcon(shortcut.icon),
+              language == 'ar' ? shortcut.labelAr : shortcut.labelEn,
+              shortcut.route,
+              key: ValueKey('m3-shortcut-${shortcut.id}'),
+            ),
+      ];
+    } else {
+      tiles = [
+        if (routeOpen(AppRoutes.dailyReading))
+          _HomeShortcut(
+            Icons.menu_book_outlined,
+            l10n.homeWird,
+            AppRoutes.dailyReading,
+            key: const ValueKey('quick-access-reading'),
+          ),
+        if (settings.shows(AppFeature.qibla) && routeOpen(AppRoutes.qibla))
+          _HomeShortcut(
+            Icons.explore_outlined,
+            l10n.sectionQiblaTitle,
+            AppRoutes.qibla,
+            key: const ValueKey('quick-access-AppSection.qibla'),
+          ),
+        if (settings.shows(AppFeature.radio) && routeOpen(AppRoutes.cairoRadio))
+          const _RadioTile(),
+        if (routeOpen(AppRoutes.academy))
+          _HomeShortcut(
+            Icons.school_outlined,
+            l10n.navAcademy,
+            AppRoutes.academy,
+            key: const ValueKey('quick-access-academy'),
+          ),
+        if (sections.any(
+              (entry) => entry is BuiltinEntry && entry.id == 'fiqh',
+            ) &&
+            routeOpen(AppRoutes.fiqh))
+          _HomeShortcut(
+            Icons.balance_outlined,
+            l10n.sectionFiqhTitle,
+            AppRoutes.fiqh,
+          ),
+        if (companions != null &&
+            routeOpen(AppRoutes.librarySection(companions.id)))
+          _HomeShortcut(
+            Icons.people_outline,
+            companions.title.inLanguage(language),
+            AppRoutes.librarySection(companions.id),
+          ),
+        if (settings.shows(AppFeature.tasbih) && routeOpen(AppRoutes.tasbih))
+          _HomeShortcut(
+            Icons.touch_app_outlined,
+            l10n.tasbihTitle,
+            AppRoutes.tasbih,
+            key: const ValueKey('quick-access-tasbih'),
+          ),
+        if (settings.shows(AppFeature.memorize) &&
+            routeOpen(AppRoutes.memorize))
+          _HomeShortcut(
+            Icons.psychology_outlined,
+            l10n.memorizeTitle,
+            AppRoutes.memorize,
+          ),
+        if (routeOpen(AppRoutes.morningAdhkar))
+          _HomeShortcut(
+            Icons.wb_twilight,
+            l10n.homeMorning,
+            AppRoutes.morningAdhkar,
+          ),
+        if (settings.shows(AppFeature.hadith) && routeOpen(AppRoutes.hadith))
+          _HomeShortcut(
+            Icons.format_quote_outlined,
+            l10n.sectionHadithTitle,
+            AppRoutes.hadith,
+          ),
+        if (settings.shows(AppFeature.stories) && routeOpen(AppRoutes.stories))
+          _HomeShortcut(
+            Icons.auto_stories_outlined,
+            l10n.sectionStoriesTitle,
+            AppRoutes.stories,
+          ),
+        if (phoneOnlyFeatures && routeOpen(AppRoutes.reminders))
+          _HomeShortcut(
+            Icons.notifications_none,
+            l10n.remindersTitle,
+            AppRoutes.reminders,
+          ),
+      ];
+    }
+    final spacing = MadarDesignExtension.tokensOf(context).spacingScale;
+    final title = titleOverride.isNotEmpty
+        ? titleOverride
+        : l10n.homeQuickAccess;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MadarSectionTitle(l10n.homeQuickAccess),
-        SingleChildScrollView(
-          key: const ValueKey('home-quick-access'),
-          scrollDirection: Axis.horizontal,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 6,
+        MadarSectionTitle(title),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            if (tiles.isEmpty || !width.isFinite || width <= 0) {
+              return const SizedBox.shrink();
+            }
+            // Keep the primary shortcuts on screen at every width and text
+            // scale. Up to four columns match the original single-row look;
+            // narrower or larger-text layouts wrap onto more rows instead of
+            // hiding a primary action outside a horizontal scroll viewport.
+            final gap = 6 * spacing;
+            final scale =
+                MediaQuery.textScalerOf(context).scale(12) / 12;
+            final minTileWidth =
+                (72.0 * spacing * scale).clamp(72.0, 180.0).toDouble();
+            final columns =
+                ((width + gap) / (minTileWidth + gap)).floor().clamp(1, 4);
+            final tileWidth =
+                ((width - gap * (columns - 1)) / columns).floorToDouble();
+            return Wrap(
+              key: const ValueKey('home-quick-access'),
+              spacing: gap,
+              runSpacing: 8 * spacing,
               children: [
-                for (final tile in tiles) SizedBox(width: 72, child: tile),
+                for (final tile in tiles)
+                  SizedBox(
+                    width: tileWidth,
+                    child: tile is _HomeShortcut
+                        ? Tooltip(
+                            message: tile.label,
+                            excludeFromSemantics: true,
+                            child: tile,
+                          )
+                        : tile,
+                  ),
               ],
-            ),
-          ),
+            );
+          },
         ),
+      ],
+    );
+  }
+}
+
+/// Approved remote Home banner/featured cards. Missing remote artwork falls
+/// back to the built-in image placeholder; every action passes through the central router gate.
+class _M3HomeCards extends StatelessWidget {
+  const _M3HomeCards({required this.cards, required this.now});
+
+  final List<M3HomeCard> cards;
+  final DateTime now;
+
+  bool _pushRoute(String route) =>
+      route.startsWith(AppRoutes.settings) ||
+      route == AppRoutes.dailyReading ||
+      route == AppRoutes.qibla ||
+      route == AppRoutes.worship ||
+      route == AppRoutes.tasbih ||
+      route == AppRoutes.memorize ||
+      route == AppRoutes.stats ||
+      route == AppRoutes.zakat ||
+      route == AppRoutes.ramadan ||
+      route == AppRoutes.widgetContent;
+
+  Widget _remoteCard(BuildContext context, M3HomeCard card) {
+    final scope = M3RuntimeScope.maybeOf(context);
+    final index = scope?.runtime.home.cards.indexWhere(
+      (item) => item.id == card.id,
+    );
+    final bytes = scope?.artwork['card$index'];
+    if (bytes == null) {
+      return const SizedBox.square(
+        dimension: 64,
+        child: Icon(Icons.image_outlined),
+      );
+    }
+    return Image.memory(
+      bytes,
+      width: 64,
+      height: 64,
+      fit: BoxFit.cover,
+      excludeFromSemantics: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (cards.isEmpty) return const SizedBox.shrink();
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
+    final theme = Theme.of(context);
+    return Column(
+      key: const ValueKey('m3-home-cards'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final card in cards)
+          if (card.visibleAt(now))
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: MadarCard(
+                key: ValueKey('m3-home-card-${card.id}'),
+                onTap: () {
+                  if (_pushRoute(card.route)) {
+                    context.push(card.route);
+                  } else {
+                    context.go(card.route);
+                  }
+                },
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: card.asset.isRemote
+                          ? _remoteCard(context, card)
+                          : Image.asset(
+                              card.asset.asset!,
+                              width: 64,
+                              height: 64,
+                              fit: BoxFit.cover,
+                              excludeFromSemantics: true,
+                            ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ar ? card.titleAr : card.titleEn,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          if ((ar ? card.bodyAr : card.bodyEn).isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              ar ? card.bodyAr : card.bodyEn,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Icon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? Icons.arrow_back
+                          : Icons.arrow_forward,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
       ],
     );
   }

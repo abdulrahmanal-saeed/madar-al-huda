@@ -117,3 +117,42 @@ foreach ($librarySections as $candidate) {
   </section>
 </div>
 <?php endif; ?>
+<?php if (m2Enabled() && isset($db) && $db instanceof PDO): $sectionSnapshot = m2SectionsSnapshot($db); $layoutPreview = (isset($m2ViewData) && is_array($m2ViewData['layout_preview'] ?? null)) ? $m2ViewData['layout_preview'] : null; ?>
+<section class="panel" id="m2-library-layout">
+  <h2>M2 — تصدير واستيراد ترتيب الأقسام والروابط (مسودة فقط)</h2>
+  <p>تصدير/استعادة JSON يحافظ على المعرّفات القديمة والأقسام الأساسية والأقسام الإضافية القائمة، ويرفض الحقول المجهولة والروابط غير الآمنة أو غير HTTPS وتعديل الموسومات/الحلقات/الوسائط (تبقى مملوكة للخادم) ويحافظ على المراجع. المعاينة تعرض الفروق والتبعيات قبل الحفظ. لا يُنشر شيء تلقائيًا.</p>
+  <details><summary>عرض JSON الحالي (مراجعة <?= e((string) $sectionSnapshot['revision']) ?>)</summary>
+    <textarea readonly dir="ltr" rows="12"><?= e(json_encode($sectionSnapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) ?></textarea>
+  </details>
+  <form method="post">
+    <?php controls('m2_layout_preview', $revision); ?>
+    <input type="hidden" name="library_revision" value="<?= e((string) $revision) ?>">
+    <label>حزمة JSON للترتيب والروابط<textarea name="layout_json" dir="ltr" rows="8" required></textarea></label>
+    <button class="primary">فحص الفروق والتبعيات (معاينة)</button>
+  </form>
+  <?php if ($layoutPreview !== null): ?>
+  <div class="alert <?= !empty($layoutPreview['destructive']) ? 'warn' : '' ?>" role="status">
+    <p><strong>معاينة قبل الحفظ</strong> — المراجعة <?= e((string) $layoutPreview['libraryRevision']) ?> · الأقسام: <?= e((string) $layoutPreview['counts']['before']) ?> ← <?= e((string) $layoutPreview['counts']['after']) ?> · التغييرات: <?= e((string) $layoutPreview['counts']['changed']) ?></p>
+    <?php if (!empty($layoutPreview['diff']['removed'])): ?><p><strong>محذوف:</strong> <?= e(implode('، ', $layoutPreview['diff']['removed'])) ?></p><?php endif; ?>
+    <?php if (!empty($layoutPreview['diff']['added'])): ?><p><strong>مضاف:</strong> <?= e(implode('، ', $layoutPreview['diff']['added'])) ?></p><?php endif; ?>
+    <?php if (!empty($layoutPreview['diff']['changes'])): ?>
+      <details open><summary>الفروق التفصيلية</summary>
+      <table class="m2-table"><thead><tr><th>القسم</th><th>النوع</th><th>الفروق</th></tr></thead><tbody>
+      <?php foreach ($layoutPreview['diff']['changes'] as $change): ?><tr><td><bdi><?= e((string) $change['id']) ?></bdi></td><td><?= e((string) $change['type']) ?></td><td><bdi dir="ltr"><?= e(json_encode($change['fields'] ?? ['order' => $change['order'] ?? null], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?></bdi></td></tr><?php endforeach; ?>
+      </tbody></table></details>
+    <?php endif; ?>
+    <details><summary>تبعيات الأقسام (روابط/مواسم/حلقات/وسائط)</summary>
+      <table class="m2-table"><thead><tr><th>القسم</th><th>روابط</th><th>مواسم</th><th>حلقات</th><th>وسائط</th></tr></thead><tbody>
+      <?php foreach ($layoutPreview['dependencies'] as $dep): ?><tr><td><bdi><?= e((string) $dep['id']) ?></bdi></td><td><?= e((string) $dep['items']) ?></td><td><?= e((string) $dep['seasons']) ?></td><td><?= e((string) $dep['episodes']) ?></td><td><?= e((string) $dep['media']) ?></td></tr><?php endforeach; ?>
+      </tbody></table></details>
+  </div>
+  <form method="post">
+    <?php controls('m2_layout_import', $revision); ?>
+    <input type="hidden" name="library_revision" value="<?= e((string) $layoutPreview['libraryRevision']) ?>">
+    <input type="hidden" name="layout_json" value="<?= e((string) ($m2ViewData['layout_raw'] ?? '')) ?>">
+    <label class="check"><input type="checkbox" name="confirm" value="yes" required> راجعت الفروق والتبعيات وأؤكد الحفظ في المسودة فقط دون نشر.</label>
+    <button class="primary">تطبيق التخطيط بعد المعاينة</button>
+  </form>
+  <?php endif; ?>
+</section>
+<?php endif; ?>

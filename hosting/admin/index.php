@@ -47,6 +47,8 @@ require_once __DIR__ . '/episode-texts.php';
 require_once __DIR__ . '/admin-nav.php';
 require_once __DIR__ . '/status-ui.php';
 require_once __DIR__ . '/import-wizard.php';
+require_once __DIR__ . '/m2.php';
+require_once __DIR__ . '/m3.php';
 
 try {
     $db = database();
@@ -84,8 +86,20 @@ try {
     if (($_GET['feed'] ?? '') === 'library') {
         serveFeed($db);
     }
+    if (($_GET['feed'] ?? '') === 'm3-config') {
+        $m3Build = filter_var($_GET['build'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 2100000000]]);
+        $m3Schema = filter_var($_GET['schema'] ?? M3_SCHEMA_VERSION, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 1000]]);
+        m3ServeConfigFeed($db, [
+            'channel' => is_string($_GET['channel'] ?? null) ? $_GET['channel'] : '',
+            'platform' => is_string($_GET['platform'] ?? null) ? $_GET['platform'] : '',
+            'renderer' => is_string($_GET['renderer'] ?? null) ? $_GET['renderer'] : 'flutter',
+            'build' => $m3Build === false ? -1 : $m3Build,
+            'schema' => $m3Schema === false ? 0 : $m3Schema,
+        ], (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), $_SERVER['HTTP_IF_NONE_MATCH'] ?? null, $_SERVER['HTTP_X_IF_NONE_MATCH'] ?? null);
+    }
     // The ChatGPT connector (/admin/mcp/<secret>, see .htaccess).
     if (is_string($_GET['mcp'] ?? null)) {
+        m1Boot($db);
         serveMcp($db, $_GET['mcp']);
     }
     if (isset($_GET['report'])) {
@@ -107,7 +121,7 @@ try {
         require __DIR__ . '/release-public.php';
     }
 } catch (Throwable $error) {
-    error_log('Madar admin storage: ' . $error->getMessage());
+    error_log('Madar admin storage: ' . get_class($error) . ' at ' . basename($error->getFile()) . ':' . $error->getLine());
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
     echo 'تعذّر فتح مخزن الإدارة.';
@@ -115,7 +129,7 @@ try {
 }
 
 header('Cache-Control: no-store');
-header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 header('Strict-Transport-Security: max-age=31536000');
 // Sessions live in the private storage folder with the same lifetime as a
 // sign-in, so shared-hosting cleanup cannot end them early and an open login
@@ -173,6 +187,20 @@ function controls(string $action, ?int $revision = null): void
     }
 }
 
+/** Downloads are explicit actions under M1: deny cleanly without exposing a stack trace. */
+function m1AdminDownloadAuthorized(PDO $db, string $action, string $section): void
+{
+    if (!m1Enabled()) return;
+    try {
+        m1Authorize($db, $action, $section);
+    } catch (InvalidArgumentException) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'غير مصرّح بهذا التنزيل.';
+        exit;
+    }
+}
+
 /** Requests from the upload page's script expect JSON, not a page. */
 function wantsJson(): bool
 {
@@ -202,6 +230,16 @@ $sections = [
 ];
 if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
 if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
+if (m2Enabled()) {
+    $sections['cms_registry'] = 'سجل المحتوى الموحد';
+    $sections['design_studio'] = 'استوديو التصميم';
+    $sections['workspace'] = 'مساحة التحرير';
+    $sections['bulk_center'] = 'العمليات الجماعية';
+    $sections['recycle_bin'] = 'الأرشيف وسلة المحذوفات';
+}
+if (m3Enabled()) {
+    $sections['m3_release'] = 'إصدار وتكوين Google Play';
+}
 $section = $_GET['section'] ?? 'home';
 if (!is_string($section) || !isset($sections[$section])) {
     $section = 'home';
@@ -210,10 +248,22 @@ $topic = $_GET['topic'] ?? 'forgiveness';
 if (!is_string($topic) || !isset(topics()[$topic])) {
     $topic = 'forgiveness';
 }
+usersTable($db);
+auditTable($db);
+m1Boot($db);
 $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
 $active = isset($_SESSION['signed_at'], $_SESSION['seen_at']) &&
     $_SESSION['signed_at'] >= time() - SESSION_LIFETIME &&
     $_SESSION['seen_at'] >= time() - SESSION_IDLE;
+if ($active && m1Enabled() && !m1Session($db)) {
+    $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
+    $active = false;
+}
+if ($active && m1Enabled() && empty($_SESSION['mfa_at']) &&
+    ($section !== 'account' || array_diff(array_keys($_GET), ['section']))) {
+    header('Location: ' . route('account'), true, 303);
+    exit;
+}
 if ($active) {
     $_SESSION['seen_at'] = time();
     if (is_string($_GET['job'] ?? null)) {
@@ -233,13 +283,14 @@ if ($active) {
     }
 }
 $setup = accountPassword($db) === false;
-usersTable($db);
-auditTable($db);
-$user = $active ? userById($db, (int) ($_SESSION['user'] ?? 1)) : null;
+$user = $active ? (m1Enabled() ? m1Session($db) : userById($db, (int) ($_SESSION['user'] ?? 1))) : null;
 if ($active && $user === null) {
     // The account was disabled or removed: end this session.
     $_SESSION = ['csrf' => bin2hex(random_bytes(32))];
     $active = false;
+}
+if (($_GET['feed'] ?? '') === 'm3-preview') {
+    m3ServePreviewResponse(m3PreviewResponse($db, is_string($_GET['token'] ?? null) ? $_GET['token'] : '', $user));
 }
 // OAuth requires an authenticated owner and a persisted session. A same-origin
 // POST/303/GET separates the form submission from the external navigation,
@@ -249,6 +300,10 @@ if (in_array($_GET['cloud_oauth'] ?? '', ['authorize', 'callback'], true)) {
         http_response_code(403);
         header('Content-Type: text/plain; charset=utf-8');
         echo 'سجّل الدخول بحساب المالك ثم أعد محاولة الربط.';
+        exit;
+    }
+    if (m1Enabled() && (empty($user['totp_secret']) || ($_SESSION['mfa_at'] ?? 0) < time()-600)) {
+        http_response_code(403);
         exit;
     }
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -278,15 +333,76 @@ if (isset($_GET['report_image'])) {
         http_response_code(404);
         exit;
     }
+    if ($active) m1AdminDownloadAuthorized($db, 'report_image', 'reports');
     serveReportImage($db, $_GET['report_image']);
 }
 if ($user !== null && !canSee($user, $section)) {
     $section = 'home';
 }
+if ($active && $user !== null && $section === 'design_studio' && isset($_GET['m2_theme_export'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    m1AdminDownloadAuthorized($db, 'm2_theme_export', $section);
+    $exportId = (string) $_GET['m2_theme_export'];
+    $bundle = m2ThemeExportJson($db, $user, $exportId);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="madar-theme-' . preg_replace('/[^A-Za-z0-9_.-]/', '', $exportId) . '.json"');
+    echo $bundle;
+    exit;
+}
+if ($active && $user !== null && $section === 'design_studio' && isset($_GET['m2_asset'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    if (!m2Protected() || !allowedAction($user, 'm2_theme_export', $section)) { http_response_code(403); exit; }
+    try {
+        $assetSvg = m2ThemeAssetSvg(is_string($_GET['m2_asset']) ? $_GET['m2_asset'] : '');
+    } catch (Throwable) {
+        http_response_code(404); exit;
+    }
+    header('Content-Type: image/svg+xml; charset=utf-8');
+    header('Cache-Control: private, no-store');
+    echo $assetSvg;
+    exit;
+}
+if ($active && $user !== null && $section === 'design_studio' && isset($_GET['m2_preview_css'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    $previewTheme = is_string($_GET['theme'] ?? null) ? $_GET['theme'] : '';
+    $doc = null;
+    if ($previewTheme !== '') {
+        try { $row = m2ThemeRow($db, $previewTheme); $doc = $row['body'] ?? null; } catch (Throwable) { $doc = null; }
+    }
+    header('Content-Type: text/css; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo m2ThemePreviewCss(is_array($doc) ? $doc : null, (string) ($_GET['profile'] ?? 'regular-light'), (string) ($_GET['lang'] ?? 'ar'), (string) ($_GET['mode'] ?? 'light'));
+    exit;
+}
+if ($active && $user !== null && $section === 'bulk_center' && isset($_GET['m2_bulk_export'])) {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    $mode = (string) $_GET['m2_bulk_export'];
+    if (!in_array($mode, ['rights', 'all'], true)) { http_response_code(400); exit; }
+    $exportAction = $mode === 'all' ? 'm2_bulk_export_all' : 'm2_bulk_export';
+    if (!allowedAction($user, $exportAction, $section)) { http_response_code(403); exit; }
+    m1AdminDownloadAuthorized($db, $exportAction, $section);
+    $filtered = $mode !== 'all';
+    try {
+        $bundle = m2ExportBundle($db, $user, 'article', $filtered);
+        $download = m2ExchangePrettyJson($bundle);
+    } catch (InvalidArgumentException $failure) {
+        http_response_code(422);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $failure instanceof M2CategoryLimitExceeded ? $failure->getMessage()
+            : m2L('تعذّر تجهيز ملف صالح للاستيراد. راجع بيانات المقالات وحدود الحزمة.',
+                'Cannot prepare an importable file. Check article data and bundle limits.');
+        exit;
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="madar-articles-' . ($filtered ? 'rights-filtered' : 'all') . '.json"');
+    echo $download;
+    exit;
+}
 if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh_export'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !fiqhAdminReady($db)) {
         http_response_code(404); exit;
     }
+    m1AdminDownloadAuthorized($db, 'fiqh_export', $section);
     $format=$_GET['fiqh_export'];
     $offset=filter_var($_GET['offset'] ?? 0,FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
     if (!in_array($format,['json','csv'],true)||$offset===false) { http_response_code(400); exit; }
@@ -304,6 +420,7 @@ if ($active && $user !== null && $section === 'fiqh_editor' && isset($_GET['fiqh
 if ($active && $user !== null && $section === 'academy' && isset($_GET['academy_errors'])) {
     // Error report download (read-only): CSV for spreadsheets, JSON for tools.
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    m1AdminDownloadAuthorized($db, 'academy_errors', $section);
     $format = $_GET['academy_errors'];
     $filter = [];
     if (is_string($_GET['category'] ?? null) && in_array($_GET['category'], ACADEMY_ERROR_CATEGORIES, true)) $filter['category'] = $_GET['category'];
@@ -322,12 +439,14 @@ if ($active && $user !== null && $section === 'academy' && isset($_GET['academy_
     exit;
 }
 if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['hadith_review_export'])) {
+    m1AdminDownloadAuthorized($db, 'hadith_review_export', $section);
     hadithMigrate($db);
     hadithReviewMigrate($db);
     hadithReviewServeExport($db, $user);
 }
 if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['hadith_export'])) {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') { http_response_code(405); exit; }
+    m1AdminDownloadAuthorized($db, 'hadith_export', $section);
     hadithMigrate($db);
     $format = $_GET['hadith_export'];
     $exportKind = is_string($_GET['kind'] ?? null) ? $_GET['kind'] : 'hadith';
@@ -346,6 +465,7 @@ if ($active && $user !== null && $section === 'hadith_editor' && isset($_GET['ha
 }
 if ($active && $user!==null && $section==='articles' && isset($_GET['article_export'])) {
     if (($_SERVER['REQUEST_METHOD']??'')!=='GET') { http_response_code(405);exit; }
+    m1AdminDownloadAuthorized($db, 'article_export', $section);
     $state=library($db);
     header('Content-Type: application/json; charset=utf-8');
     header('Content-Disposition: attachment; filename="articles-drafts.json"');
@@ -363,6 +483,7 @@ $hadithRelease = null;
 $academyPreview = null;
 $articleImportPreview = null;
 $catalogPackagePreview = null;
+$m2ViewData = null;
 $qtjPreview = null;
 $jrnPreview = null;
 $confirming = null;
@@ -399,6 +520,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ? 'انتهت صلاحية هذه الصفحة. حدّث الصفحة ثم أعد المحاولة.'
                 : 'انتهت صلاحية صفحة الدخول. أدخل كلمة المرور مرة أخرى.');
         }
+        if (m1Enabled() && $active && !in_array($action, ['setup','login'], true)) {
+            m1Authorize($db, $action, $section);
+        }
         if ($action === 'setup' || $action === 'login') {
             if ($action === 'setup') {
                 if (!authorize($db, $action, require __DIR__ . '/seed.php')) {
@@ -409,10 +533,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $signedIn = signIn($db);
             }
+            if (m1Enabled()) {
+                $loginTrace = bin2hex(random_bytes(12));
+                m1Log($db, (int) ($signedIn['id'] ?? 0), $signedIn ? 'login.ok' : 'login.failed', $loginTrace);
+            }
             if ($signedIn === null) {
                 throw new InvalidArgumentException('بيانات الدخول أو رمز التحقق غير صحيحة، أو تجاوزت عدد المحاولات.');
             }
             session_regenerate_id(true);
+            if (m1Enabled()) {
+                $_SESSION = ['m1_trace' => $loginTrace, 'generation' => $signedIn['generation'] ?? 0, 'mfa_at' => $signedIn['totp_secret'] ? time() : 0];
+            }
             $_SESSION['user'] = (int) $signedIn['id'];
             $_SESSION['signed_at'] = time();
             $_SESSION['seen_at'] = time();
@@ -507,6 +638,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $articleImportPreview=articleBatch($db,$ops,integer(field('revision'),1,PHP_INT_MAX),$token,'user:'.$user['id']);
             if ($token!==null) $_SESSION['notice']='حُفظت المقالات والتصنيفات في المسودة فقط.';
             }
+        } elseif ($action === 'm1_access' && $section === 'users') {
+            m1Manage($db, (int) field('user'), field('permission'), field('decision') === 'deny');
+            $_SESSION['notice'] = 'أُلغيت جلسات الحساب وحُدّثت صلاحياته.';
+        } elseif ($action === 'm1_review') {
+            locked($db, fn() => m1Review($db, $section, field('candidate'), false));
+            $_SESSION['notice'] = 'اعتمدت النسخة المحددة. يتطلب النشر حسابًا مخوّلًا آخر.';
+        } elseif ($action === 'm1_text_restore' && $section === 'episode_texts') {
+            m1RestoreText($db, field('series'), (int) field('episode'), (int) field('history_id'), (int) field('latest'));
+            $_SESSION['notice'] = 'استُعيد النص إلى المسودة فقط.';
+        } elseif (str_starts_with($action, 'm3_')) {
+            if (!m3Enabled()) throw new InvalidArgumentException('M3 is disabled.');
+            $_SESSION['notice'] = m3AdminAction($db, $user, $section, $action);
+        } elseif (str_starts_with($action, 'm2_')) {
+            if (!m2Enabled()) throw new InvalidArgumentException('ميزات M2 معطلة.');
+            $m2Result = m2AdminAction($db, $user, $section, $action);
+            $m2Audit = static function () use ($db, $user, $action, $section): void {
+                audit($db, (string) ($user['username'] ?? '?'), $action, $section, m1Enabled() ? '' : auditDetail($action));
+            };
+            if (isset($m2Result['json'])) {
+                $m2Audit();
+                header('Content-Type: application/json; charset=utf-8');
+                echo encode($m2Result['json']);
+                exit;
+            }
+            if (!empty($m2Result['stay'])) {
+                $m2ViewData = $m2Result['data'] ?? null;
+            } else {
+                $m2Audit();
+                $_SESSION['notice'] = $m2Result['notice'] ?? 'تم.';
+                $q = $m2Result['query'] ?? [];
+                $keepEdit = is_string($q['edit'] ?? null) ? $q['edit'] : '';
+                unset($q['edit']);
+                $target = route($m2Result['section'] ?? $section, $topic, $keepEdit);
+                if ($q !== []) $target .= '&' . http_build_query($q);
+                header('Location: ' . $target, true, 303);
+                exit;
+            }
         } elseif ($action === 'episode_text_save') {
             if ($section !== 'episode_texts') throw new InvalidArgumentException('Invalid episode text action');
             $saved = episodeTextSave($db, field('series'), (int) field('episode'),
@@ -551,12 +719,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 $cloudResult = cloudHandleAction($db, $action, $user ?? []);
             } catch (InvalidArgumentException $failure) {
-                throw $failure;
+                if (in_array($action, ['cloud_connect', 'cloud_save_config', 'cloud_test'], true)) {
+                    throw new InvalidArgumentException(cloudOauthDiagnostic($action, $failure));
+                }
+                throw new InvalidArgumentException(cloudSafeErrorLabel($failure->getMessage()));
             } catch (Throwable $failure) {
                 if (in_array($action, ['cloud_connect', 'cloud_save_config', 'cloud_test'], true)) {
                     throw new InvalidArgumentException(cloudOauthDiagnostic($action, $failure));
                 }
-                throw $failure;
+                throw new InvalidArgumentException(cloudSafeErrorLabel($failure->getMessage()));
             }
             if (!empty($cloudResult['redirect'])) {
                 if ($cloudResult['redirect'] !== '/admin/?section=cloud&cloud_oauth=authorize') {
@@ -697,9 +868,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($confirming === null && $action !== 'setup') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
-            audit($db, $who, $action, $section, auditDetail($action));
+            audit($db, $who, $action, $section, m1Enabled() ? '' : auditDetail($action));
         }
-        if ($confirming === null && wantsJson() && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -709,7 +880,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if ($confirming === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -735,6 +906,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . $target, true, 303);
             exit;
         }
+    } catch (M2ConflictException $failure) {
+        $error = $failure->getMessage();
+        if (wantsJson()) {
+            http_response_code(409);
+            header('Content-Type: application/json; charset=utf-8');
+            echo encode(['ok' => false, 'message' => $error, 'conflict' => true]);
+            exit;
+        }
     } catch (InvalidArgumentException $failure) {
         $error = $failure->getMessage();
         if (wantsJson()) {
@@ -746,7 +925,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (JsonException) {
         $error = 'راجع تنسيق المراجع أو التكرار.';
     } catch (Throwable $failure) {
-        error_log('Madar admin: ' . $failure->getMessage());
+        error_log('Madar admin: ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
         $error = 'تعذّر إتمام العملية. حاول مرة أخرى.';
         if (wantsJson()) {
             http_response_code(500);
@@ -770,7 +949,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -781,9 +960,14 @@ if ($active) {
         }
     }
 }
+$adminTheme = adminTheme($_COOKIE);
+$adminLang = m2Enabled() ? adminLanguage($_COOKIE, $_GET) : 'ar';
+if (m2Enabled() && in_array($_GET['lang'] ?? '', ['ar', 'en'], true)) {
+    setcookie('madar_admin_lang', (string) $_GET['lang'], ['expires' => time() + 31536000, 'path' => '/admin/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+}
+$adminText = static fn (string $label): string => adminTranslateLabel($label, $adminLang);
 ?><!doctype html>
-<?php $adminTheme = adminTheme($_COOKIE); ?>
-<html lang="ar" dir="rtl"<?= $adminTheme !== '' ? ' data-theme="' . e($adminTheme) . '"' : '' ?>>
+<html lang="<?= e($adminLang) ?>" dir="<?= $adminLang === 'en' ? 'ltr' : 'rtl' ?>"<?= $adminTheme !== '' ? ' data-theme="' . e($adminTheme) . '"' : '' ?>>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -794,6 +978,9 @@ if ($active) {
   <link rel="icon" href="/madar-web/mark.png" type="image/png">
   <link rel="stylesheet" href="/madar-web/brand.css">
   <link rel="stylesheet" href="dashboard.css?v=<?= e((string) @filemtime(__DIR__ . '/dashboard.css')) ?>">
+<?php if (m2Enabled()): ?><link rel="stylesheet" href="m2-r03.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-r03.css')) ?>"><?php endif; ?>
+<?php if (m2Enabled() && $section === 'design_studio'): ?><link rel="stylesheet" href="m2-design.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.css')) ?>"><?php endif; ?>
+<?php if (m3Enabled() && $section === 'm3_release'): ?><link rel="stylesheet" href="m3.css?v=<?= e((string) @filemtime(__DIR__ . '/m3.css')) ?>"><?php endif; ?>
 </head>
 <body>
 <?php if (!$active): ?>
@@ -822,13 +1009,14 @@ if ($active) {
   </section>
 </main>
 <?php else: ?>
-<a class="skip-link" href="#admin-content">انتقل إلى المحتوى</a>
+<a class="skip-link" href="#admin-content"><?= e($adminText('انتقل إلى المحتوى')) ?></a>
 <?php
   $adminNav = adminNavigation(
       $sections,
       currentSections($draft),
       static fn (string $key): bool => canSee($user, $key),
       ACADEMY_ADMIN_TABS,
+      $adminLang,
   );
   $adminLinks = adminNavLinks($adminNav);
   $adminCurrent = adminCurrentId($section, $_GET);
@@ -844,25 +1032,31 @@ if ($active) {
     </div>
     <form class="admin-search" role="search" method="get" action="./" data-admin-search>
       <input type="hidden" name="section" value="home">
-      <label class="visually-hidden" for="admin-search-input">ابحث في أقسام لوحة الإدارة</label>
-      <input id="admin-search-input" type="search" name="q" autocomplete="off" placeholder="ابحث في الأقسام…"
+      <label class="visually-hidden" for="admin-search-input"><?= e($adminLang === 'en' ? 'Search dashboard sections' : 'ابحث في أقسام لوحة الإدارة') ?></label>
+      <input id="admin-search-input" type="search" name="q" autocomplete="off" placeholder="<?= e($adminLang === 'en' ? 'Search sections…' : 'ابحث في الأقسام…') ?>"
         value="<?= e(is_string($_GET['q'] ?? null) ? $_GET['q'] : '') ?>"
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="admin-search-results" aria-describedby="admin-search-hint">
-      <kbd id="admin-search-hint" aria-label="اختصار البحث Ctrl K">Ctrl K</kbd>
-      <ul id="admin-search-results" class="admin-search-results" role="listbox" aria-label="نتائج البحث" hidden></ul>
+      <kbd id="admin-search-hint" aria-label="<?= e($adminLang === 'en' ? 'Search shortcut Ctrl K' : 'اختصار البحث Ctrl K') ?>">Ctrl K</kbd>
+      <ul id="admin-search-results" class="admin-search-results" role="listbox" aria-label="<?= e($adminLang === 'en' ? 'Search results' : 'نتائج البحث') ?>" hidden></ul>
     </form>
     <div class="top-actions">
       <button class="quiet menu-toggle" type="button" aria-expanded="false" aria-controls="admin-sidebar" hidden>
-        <span class="menu-glyph" aria-hidden="true"></span>الأقسام
+        <span class="menu-glyph" aria-hidden="true"></span><?= e($adminLang === 'en' ? 'Sections' : 'الأقسام') ?>
       </button>
-      <div class="theme-switch" role="group" aria-label="وضع العرض" data-theme-switch hidden>
-        <button type="button" data-theme-choice="light" aria-pressed="false">فاتح</button>
-        <button type="button" data-theme-choice="dark" aria-pressed="false">داكن</button>
-        <button type="button" data-theme-choice="" aria-pressed="false">تلقائي</button>
+      <div class="theme-switch" role="group" aria-label="<?= e($adminLang === 'en' ? 'Appearance' : 'وضع العرض') ?>" data-theme-switch hidden>
+        <button type="button" data-theme-choice="light" aria-pressed="false"><?= e($adminLang === 'en' ? 'Light' : 'فاتح') ?></button>
+        <button type="button" data-theme-choice="dark" aria-pressed="false"><?= e($adminLang === 'en' ? 'Dark' : 'داكن') ?></button>
+        <button type="button" data-theme-choice="" aria-pressed="false"><?= e($adminLang === 'en' ? 'Auto' : 'تلقائي') ?></button>
       </div>
-      <a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="حسابي"><bdi><?= e($user['username']) ?></bdi> · <?= e(ROLES[$user['role']] ?? $user['role']) ?></a>
-      <a class="site-link" href="/">الموقع</a>
-      <form method="post"><?php controls('logout'); ?><button class="quiet">خروج</button></form>
+      <?php if (m2Enabled()): ?>
+      <div class="m2-lang-switch" role="group" aria-label="Language / اللغة">
+        <a href="./?<?= e(http_build_query(['lang' => 'ar'] + $_GET)) ?>" <?= $adminLang === 'ar' ? 'aria-current="true"' : '' ?>>ع</a>
+        <a href="./?<?= e(http_build_query(['lang' => 'en'] + $_GET)) ?>" <?= $adminLang === 'en' ? 'aria-current="true"' : '' ?>>EN</a>
+      </div>
+      <?php endif; ?>
+      <a class="top-user" href="<?= e(adminNavHref('account')) ?>" title="<?= e($adminLang === 'en' ? 'My account' : 'حسابي') ?>"><bdi><?= e($user['username']) ?></bdi> · <?= e(adminTranslateLabel(ROLES[$user['role']] ?? $user['role'], $adminLang)) ?></a>
+      <a class="site-link" href="/"><?= e($adminLang === 'en' ? 'Website' : 'الموقع') ?></a>
+      <form method="post"><?php controls('logout'); ?><button class="quiet"><?= e($adminLang === 'en' ? 'Log out' : 'خروج') ?></button></form>
     </div>
   </div>
 </header>
@@ -910,18 +1104,28 @@ if ($active) {
   </nav>
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
-      <div><h1><?= e($sections[$section]) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
+      <div><h1><?= e($adminText($sections[$section])) ?></h1>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
+          <?php if (m1Enabled()): ?>
+            <input type="hidden" name="candidate" value="<?= e(m1Digest($db, $state)) ?>">
+            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+            <input type="hidden" name="revision" value="<?= e($revision) ?>">
+            <?php if (m1DualReview() && allowedAction($user, 'm1_review', $section)): ?>
+              <button name="action" value="m1_review">اعتماد هذه النسخة للمراجعة التقنية</button>
+            <?php endif; ?>
+            <button class="primary" name="action" value="publish"><?= m1DualReview() ? 'نشر النسخة المعتمدة بحساب آخر' : 'نشر النسخة المحددة' ?></button>
+          <?php else: ?>
           <?php controls('publish', $revision); ?><button class="primary">نشر المسودة للتطبيق</button>
+          <?php endif; ?>
         </form>
         <?php else: ?><p>النشر للمراجع الشرعي أو المالك.</p><?php endif; ?>
         <?php $changes = array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)); ?>
@@ -932,7 +1136,7 @@ if ($active) {
       <?php endif; ?>
     </header>
     <?php if ($notice): ?><p class="alert" role="status"><?= e($notice) ?></p><?php endif; ?>
-    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
+    <?php if (!in_array($section, ['stories', 'releases', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true) && strlen($state['draft']) > FEED_LEGACY_BYTES): ?>
       <p class="alert warn" role="status"><?= strlen($state['draft']) > libraryPublishLimit()
           ? 'حجم المسودة تجاوز حد النشر الحالي؛ راجع إعداد المزامنة وحجم المحتوى.'
           : (strlen($state['draft']) > FEED_MAX_BYTES
@@ -946,7 +1150,7 @@ if ($active) {
         <h2 id="confirm-title">تأكيد الإجراء</h2>
         <p><?= e($confirming['message']) ?></p>
         <?php if ($confirming['action'] === 'publish'): ?>
-          <?php $changes = libraryDiff($publishedPayload, $publishableDraft); ?>
+          <?php $changes = array_merge(libraryDiff($publishedPayload, $publishableDraft), episodeTextChanges($db)); ?>
           <h3>ما سيتغيّر في التطبيق</h3>
           <?php require __DIR__ . '/diff-view.php'; ?>
         <?php endif; ?>
@@ -1125,8 +1329,12 @@ if ($active) {
       <?php jrnAdminView($db, $jrnPreview); ?>
     <?php elseif ($section === 'tafsir'): ?>
       <?php require __DIR__ . '/tafsir-admin-view.php'; ?>
-    <?php elseif (in_array($section, ['catalog', 'relationships', 'topics', 'graph', 'import_center'], true)): ?>
+    <?php elseif ($section === 'catalog' || $section === 'relationships' || $section === 'topics' || $section === 'graph' || $section === 'import_center'): ?>
       <?php catalogAdminView($db, $user, $section, $catalogPackagePreview); ?>
+    <?php elseif ($section === 'm3_release'): ?>
+      <?php require_once __DIR__ . '/m3-view.php'; m3RenderSection($db, $user, $section); ?>
+    <?php elseif (in_array($section, ['design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release'], true)): ?>
+      <?php require_once __DIR__ . '/m2-view.php'; m2RenderSection($db, $user, $section, $revision, $m2ViewData ?? []); ?>
     <?php elseif ($section === 'articles'): ?>
       <?php require __DIR__.'/articles-view.php'; ?>
     <?php elseif ($section === 'episode_texts'): ?>
@@ -1323,5 +1531,7 @@ if ($active) {
 <script src="admin.js?v=<?= e((string) @filemtime(__DIR__ . '/admin.js')) ?>" defer></script>
 <script src="academy-editor.js?v=<?= e((string) @filemtime(__DIR__ . '/academy-editor.js')) ?>" defer></script>
 <script src="bulk-select.js?v=<?= e((string) @filemtime(__DIR__ . '/bulk-select.js')) ?>" defer></script>
+<?php if (m2Enabled()): ?><script src="m2.js?v=<?= e((string) @filemtime(__DIR__ . '/m2.js')) ?>" defer></script><?php endif; ?>
+<?php if (m2Enabled() && $section === 'design_studio'): ?><script src="m2-design.js?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.js')) ?>" defer></script><?php endif; ?>
 </body>
 </html>

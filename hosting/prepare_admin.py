@@ -29,6 +29,31 @@ def seed() -> dict:
     return {"library": {"version": 1, "adhkar": adhkar, "duas": duas}, "ayahCounts": counts}
 
 
+def m1_inventory(destination: Path) -> None:
+    """Source checkout only. This is not an assertion about installed builds."""
+    mobile = ROOT / "apps/mobile"
+    reader = (mobile / "lib/features/quran/data/mushaf_edition.dart").read_text(encoding="utf8")
+    evidence = {}
+    for file, constant in (("uthmani.txt", "textSha256"), ("metadata.xml", "metadataSha256")):
+        pin = re.search(rf"static const {constant}\s*=\s*'([0-9a-f]{{64}})'", reader)
+        digest = hashlib.sha256((mobile / "assets/quran" / file).read_bytes()).hexdigest()
+        if not pin or digest != pin[1]:
+            raise ValueError(f"Source integrity check failed for {file}")
+        evidence[file] = digest
+    for protocol, file in (("library", "managed_library.dart"), ("academy", "academy_v3.dart")):
+        source = (mobile / "lib/core/content" / file).read_text(encoding="utf8")
+        schema = re.search(r"static const schema = (\d+);", source)
+        if not schema:
+            raise ValueError(f"Unknown {protocol} schema")
+        evidence[protocol] = int(schema[1])
+    for name in ("quran-uthmani.php", "tafsir-journey-metadata.php"):
+        evidence[name] = hashlib.sha256((destination / name).read_bytes()).hexdigest()
+    (destination / "m1-inventory.php").write_text(
+        "<?php\nreturn json_decode('" + json.dumps(evidence) + "', true, 8, JSON_THROW_ON_ERROR);\n",
+        encoding="utf8",
+    )
+
+
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
@@ -55,6 +80,10 @@ def main() -> None:
     (args.destination / "quran-uthmani.php").write_bytes(
         b"<?php\nreturn <<<'MADAR_QURAN_TEXT'\n" + quran.rstrip(b"\n") + b"\nMADAR_QURAN_TEXT;\n"
     )
+    # M2-R03-03: carry the approved brand assets inside the prepared package as a generated PHP resource.
+    from build_m2_assets import write_bundle
+    write_bundle(ROOT, args.destination / "m2-brand-assets.php")
+    m1_inventory(args.destination)
     if args.update:
         return
 

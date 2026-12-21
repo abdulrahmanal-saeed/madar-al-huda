@@ -72,7 +72,9 @@ jobs:
           KEY_B64: ${{ secrets.MADAR_PLAY_KEYSTORE_BASE64 }}
           MADAR_QURAN_API_URL: ${{ vars.MADAR_QURAN_API_URL }}
           MADAR_SUPABASE_ANON_KEY: ${{ vars.MADAR_SUPABASE_ANON_KEY }}
-          VERSION_CODE: ${{ inputs.version_code }}
+          MADAR_F1_ENABLED: ${{ vars.MADAR_F1_ENABLED }}
+          MADAR_CONFIG_KEYS: ${{ vars.MADAR_CONFIG_KEYS }}
+          MADAR_MANAGED_RELEASE: 'true'
         run: |
           set -euo pipefail
           umask 077
@@ -82,7 +84,10 @@ jobs:
           test "$cert" != 6c7046d0f47791452da955c39b1710addd2fa042373c29782e692a08042f3ee3
           config="$RUNNER_TEMP/madar-play-config.json"
           python3 tool/write_quran_config.py "$config"
-          flutter build appbundle --release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=$VERSION_CODE" "--build-number=$VERSION_CODE" --dart-define-from-file="$config"
+          # Config-signing keys stay on the PHP server; this binds only public
+          # verification keys into the bundle, separately from APK/AAB signing.
+          python3 tool/write_m3_config.py "$config"
+          flutter build appbundle --release --dart-define=MADAR_MANAGED_RELEASE=true --dart-define=MADAR_CHANNEL=play --dart-define=MADAR_JOURNEYS_HOME=true --dart-define=MADAR_TAFSIR_JOURNEY_RELEASE=true "--dart-define=MADAR_BUILD=$VERSION_CODE" "--build-number=$VERSION_CODE" --dart-define-from-file="$config"
       - name: Remove private signing material
         if: always()
         run: rm -f "$RUNNER_TEMP/madar-play.p12" "$RUNNER_TEMP/madar-play-config.json"

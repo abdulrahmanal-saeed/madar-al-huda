@@ -28,6 +28,12 @@ if (!$allowLive && preg_match('#(^|/)(data|private)/[^/]*\.(sqlite|db)$#', $file
     exit(2);
 }
 $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+if (!$dry && getenv('MADAR_M1') === '1') {
+    require_once __DIR__ . '/../admin/m1.php';
+    m1CliWriter($db, 'lessons.import');
+    lessonMigrate($db);
+    m1AttachAudit($db);
+}
 $failed = 0;
 $report = [];
 foreach (array_slice($args, 2) as $dir) {

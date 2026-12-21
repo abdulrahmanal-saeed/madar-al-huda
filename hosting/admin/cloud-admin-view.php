@@ -78,8 +78,8 @@ $level = $pct >= 95 ? 'خطر حرج' : ($pct >= 90 ? 'حرج' : ($pct >= 80 ? '
 <section class="panel">
   <h3>أحدث المهام</h3>
   <div class="table-wrap"><table class="table"><thead><tr><th>ID</th><th>النوع</th><th>الحالة</th><th>محاولات</th><th>آخر خطأ</th><th>تحديث</th></tr></thead><tbody>
-  <?php foreach ($cloudJobs as $j): ?>
-    <tr><td><code><?= $e($j['id']) ?></code></td><td><?= $e($j['kind']) ?></td><td><?= $e($j['status']) ?></td><td><?= $e((int)$j['attempts']) ?>/<?= $e((int)$j['max_attempts']) ?></td><td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="<?= $e($j['last_error']) ?>"><?= $e($j['last_error']) ?></td><td><?= $e(date('Y-m-d H:i', (int)$j['updated_at'])) ?></td></tr>
+  <?php foreach ($cloudJobs as $j): $safeError = cloudSafeErrorPresentation((string) ($j['last_error'] ?? '')); ?>
+    <tr><td><code><?= $e($j['id']) ?></code></td><td><?= $e($j['kind']) ?></td><td><?= $e($j['status']) ?></td><td><?= $e((int)$j['attempts']) ?>/<?= $e((int)$j['max_attempts']) ?></td><td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="<?= $e($safeError['label']) ?>"><?= $e($safeError['label']) ?></td><td><?= $e(date('Y-m-d H:i', (int)$j['updated_at'])) ?></td></tr>
   <?php endforeach; if (empty($cloudJobs)): ?><tr><td colspan="6" class="muted">لا توجد مهام بعد.</td></tr><?php endif; ?>
   </tbody></table></div>
 </section>

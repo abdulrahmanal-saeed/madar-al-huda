@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/m1.php';
 require_once __DIR__.'/fiqh-agent.php';
 require_once __DIR__.'/articles-agent.php';
 require_once __DIR__.'/hadith-agent.php';
@@ -111,6 +112,7 @@ class AgentError extends RuntimeException
  */
 function agentPublishMode(PDO $db): string
 {
+    if (m1Enabled()) return 'dashboard';
     return adminSetting($db, 'agent_publish_mode') === 'dashboard' ? 'dashboard' : 'chat';
 }
 
@@ -410,7 +412,7 @@ function agentTools(string $mode = 'chat'): array
 {
     $sectionProp = ['type' => 'string', 'enum' => array_keys(AGENT_SECTIONS)];
     $topicProp = ['type' => 'string', 'enum' => array_keys(topics()), 'description' => 'duas only.'];
-    return [
+    $tools = [
         ...agentLibraryTools(),
         ...agentEpisodeTextTools(),
         ...fiqhAgentTools(),
@@ -490,10 +492,40 @@ function agentTools(string $mode = 'chat'): array
             'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false],
         ],
     ];
+    return m1Enabled() ? array_values(array_filter($tools, 'm1AgentTool')) : $tools;
+}
+
+function m1AgentTool(array $tool): bool
+{
+    // Fail closed for new write tools until their effects have been reviewed.
+    if (in_array($tool['name'], ['publish','approve','agent_publish_approve'], true)) return false;
+    return ($tool['annotations']['readOnlyHint'] ?? false) === true ||
+        in_array($tool['name'], [
+            'save_item', 'update_episode_text', 'bulk_update_episode_texts', 'update_episode',
+            'bulk_update_episode_titles', 'article_commit_import', 'fiqh_commit_import',
+            'academy_commit_import', 'request_publish', 'widget_content_add',
+        ], true);
 }
 
 function agentCall(PDO $db, array $key, string $tool, array $args): array
 {
+    if (m1Enabled()) {
+        $definition = array_column(agentTools('dashboard'), null, 'name')[$tool] ?? null;
+        if (!$definition) throw new AgentError('Tool unavailable in restricted mode.');
+        $q = $db->prepare('SELECT scope FROM agent_keys WHERE id=? AND revoked_at IS NULL');
+        $q->execute([(int) ($key['id'] ?? 0)]);
+        $scope = $q->fetchColumn();
+        $q->closeCursor();
+        if (!in_array($scope, ['read_only','draft_write'], true)) {
+            throw new AgentError('Connector unavailable.');
+        }
+        if (($definition['annotations']['readOnlyHint'] ?? false) !== true) {
+            if ($scope !== 'draft_write' || ($key['scope'] ?? '') !== 'draft_write') {
+                throw new AgentError('Draft permission required.');
+            }
+            m1Log($db, 0, 'connector.' . $tool, (string) $key['id']);
+        }
+    }
     if (in_array($tool, ['widget_content_list', 'widget_content_add'], true)) return widgetContentAgentCall($db, $key, $tool, $args);
     if (str_starts_with($tool,'fiqh_')) return fiqhAgentCall($db,$key,$tool,$args);
     if (str_starts_with($tool,'article_')) return articleAgentCall($db,$key,$tool,$args);
@@ -784,6 +816,9 @@ function serveMcp(PDO $db, string $secret): never
     if ($method === 'tools/call') {
         // The call is taken from the allowance now, atomically, before the tool runs; the numbers below include it.
         $tool = is_array($request['params'] ?? null) ? (string) ($request['params']['name'] ?? '') : '';
+        if (m1Enabled() && !in_array($tool, array_column(agentTools('dashboard'), 'name'), true)) {
+            $tool = 'unregistered';
+        }
         $status = agentRateReserve($db, $key, $tool);
         header('X-RateLimit-Remaining: ' . $status['remaining']);
         header('X-RateLimit-Reset: ' . $status['resetAt']);
@@ -806,7 +841,7 @@ function serveMcp(PDO $db, string $secret): never
                 'capabilities' => ['tools' => ['listChanged' => false]],
                 // The version changes with the tool list, so a client that caches tool definitions sees that it must refresh them.
                 'serverInfo' => ['name' => 'Madar Al-Huda dashboard', 'version' => '2.0.0+' . substr(hash('sha256', (string) json_encode(agentTools(agentPublishMode($db)))), 0, 12)],
-                'instructions' => 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
+                'instructions' => m1Enabled() ? 'Use only tools/list. Read or prepare drafts within key scope. Confirm changes with the owner first. Publication requests are advisory only. Only authorized humans can approve and publish in the dashboard.' : 'Edit the content of the Madar Al-Huda app (adhkar, duas, Hisn al-Muslim, Names of Allah, articles, fiqh, custom library episode titles, and the readable text of episodes of prophet stories, the Seerah and other series). '
                     . 'Call list_sections first. Every content edit goes to the DRAFT only. Before save_item, attach_dua_audio, delete_item, update_episode, bulk_update_episode_titles, update_episode_text, bulk_update_episode_texts or article_commit_import, fiqh_commit_import, fiqh_create_source, fiqh_update_source or fiqh_bulk_upsert_sources (commit), show the owner exactly what you will write and wait for approval. Articles require article_preview_import before article_commit_import and dashboard approval for publishing. Structured fiqh requires fiqh_preview_import before fiqh_commit_import; it cannot be approved or published by MCP, including general publish. For the hadith encyclopedia (hadith_*), read with hadith_import_contract and hadith_get_coverage, find gaps and records with hadith_find_hadiths (by source, narrator, topic or a missing field), read up to 50 records at once with hadith_get_items (when a call is answered 429, wait the Retry-After seconds) and see who changed what with hadith_list_revisions, propose with hadith_preview_import, save actual draft fields with hadith_commit_import with confirmDraft=true and the preview token; patches require the exact current revision (stable ids and shown numbers are permanent: never change them; a different wording needs a different record; Hisn al-Muslim is not imported here); registered source licences and explicit publication are managed by people in the dashboard, and you must never invent hadith text, numbers, takhrij or gradings. For the Islamic Academy (academy_*), read academy_contract and academy_overview first, validate with academy_validate_package, show the owner academy_preview_import, then academy_commit_import with the preview token and ownerConfirmed=true; everything saved is a draft, there is no way to approve or publish by MCP, stable lesson, question and option ids are never renamed, and you must never write or alter lesson, quiz or source text yourself: carry what the owner\'s documents contain. '
                     . 'From Google Drive (academy_drive_*, read-only): academy_drive_status, academy_drive_scan with academy_drive_job_step until done, academy_drive_reclassify after a rule change, academy_drive_extract per lesson (importable must be true), academy_error_report for what stops a file, then academy_drive_import_preview (or academy_bulk_import_preview per level, academy_complete_missing for incomplete lessons) and commit the finished preview with its token and either ownerConfirmed=true or a grantId from academy_grant_status. A lesson first saved from an MCP package is completed, not replaced: missing parts are added and its existing text, questions, links and media slots are kept (the preview lists them under completion); never use force for that. A grant only waives the per-call confirmation inside its scope; it never allows force, approving or publishing, and you cannot create or widen one. Media: academy_media_variants, academy_media_import_from_drive, academy_media_select_active (never pick a version the owner did not choose or a grant does not allow), academy_subtitles_status, academy_images_status. Exams: academy_exams_status, academy_exam_extract, academy_exam_import; answer keys never leave the server and you must never write or change exam questions or keys. '
                     . 'For the universal catalog and knowledge graph (catalog_*, relationships_*, topics_*, knowledge_graph_*), start with catalog_list_types, catalog_overview and relationships_list_types. Resolve every source and target with catalog_resolve_id before proposing a link; an unresolved id is reported (NOT_FOUND, AMBIGUOUS, UNPUBLISHED, REVISION_MISMATCH) and is never replaced by a made-up record. Relationships are not all equal: thematic is not evidence, and supporting_evidence needs its own evidence. Thematic is never promoted automatically. Existing hadith and academy relationships appear read-only with readOnly=true in their original ids; never create a second copy of one. Every write follows validate/preview then commit with the preview token and explicit ownerConfirmed=true, and saves DRAFTS only; there is no MCP publish, approval, withdrawal or source-text edit. Package imports accept only the documented contract and queue unresolved identifiers. Coverage reports carry numerator and denominator; absence of a relationship is not proof that one is required. Knowledge Graph packages can be read from a Drive folder with catalog_drive_status, catalog_drive_inventory, catalog_drive_preview_import, then catalog_drive_commit_import with the token and ownerConfirmed=true; Drive is read-only and the same draft-only importer applies. To correct, replace, merge or retire an existing relationship use relationships_preview_remediation and then relationships_commit_remediation with an idempotencyKey; do not create a second copy with relationships_commit_create. This connector cannot change published or archived records: it stages drafts and the owner finishes in the dashboard. '
@@ -825,7 +860,7 @@ function serveMcp(PDO $db, string $secret): never
         case 'tools/list':
             $reply($id, ['result' => ['tools' => agentTools(agentPublishMode($db))]]);
         case 'tools/call':
-            $tool = (string) ($params['name'] ?? '');
+            if (!m1Enabled()) $tool = (string) ($params['name'] ?? '');
             $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
             // A key may be limited to reading: every tool that can write is refused for it, whichever family it belongs to.
             $definitions = array_column(agentTools(agentPublishMode($db)), null, 'name');
@@ -835,12 +870,12 @@ function serveMcp(PDO $db, string $secret): never
             }
             try {
                 $out = agentCall($db, $key, $tool, $args);
-                agentLogFinish($db, (int) $reservation, $tool, true, (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
+                agentLogFinish($db, (int) $reservation, $tool, true, m1Enabled() ? '' : (string) ($args['section'] ?? '') . ' ' . (string) ($args['id'] ?? ''));
             } catch (AgentError $failure) {
-                agentLogFinish($db, (int) $reservation, $tool, false, $failure->getMessage());
+                agentLogFinish($db, (int) $reservation, $tool, false, m1Enabled() ? 'refused' : $failure->getMessage());
                 $reply($id, ['result' => ['content' => [['type' => 'text', 'text' => $failure->getMessage()]], 'isError' => true]]);
             } catch (Throwable $failure) {
-                error_log('Madar MCP ' . $tool . ': ' . $failure->getMessage());
+                error_log('Madar MCP ' . $tool . ': ' . get_class($failure) . ' at ' . basename($failure->getFile()) . ':' . $failure->getLine());
                 agentLogFinish($db, (int) $reservation, $tool, false, 'server error');
                 // A busy database is a passing condition the caller may retry; it is not "not found".
                 $text = agentIsBusyFailure($failure) ? 'TIMEOUT: the database was busy; retry the same call shortly.' : 'Something went wrong on the server.';
@@ -866,6 +901,9 @@ function agentPendingCount(PDO $db): int
 function changeAgent(PDO $db, array $user, string $action): string
 {
     agentTables($db);
+    if (m1Enabled() && in_array($action, ['agent_key_create','agent_publish_mode','agent_publish_approve'], true)) {
+        throw new InvalidArgumentException('هذا الإجراء غير متاح في الوضع المقيّد.');
+    }
     if ($action === 'agent_key_limits') {
         agentLimitsSave($db, (int) field('key'), ['rate' => field('rate'), 'concurrent' => field('concurrent'),
             'large' => field('large') === '1', 'scope' => field('scope')]);

@@ -436,12 +436,16 @@ class MadarToolTile extends StatelessWidget {
     final tint = category?.colors(theme.brightness);
     return Semantics(
       button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
       child: InkWell(
         borderRadius: AppRadii.lgAll,
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               MadarBadge(
                 icon: icon,
@@ -451,17 +455,15 @@ class MadarToolTile extends StatelessWidget {
                 foreground: tint?.foreground,
               ),
               const SizedBox(height: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: theme.colorScheme.onSurface,
-                  ),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: theme.colorScheme.onSurface,
                 ),
               ),
             ],

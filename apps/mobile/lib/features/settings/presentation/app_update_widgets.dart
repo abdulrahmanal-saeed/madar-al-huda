@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/m3_config.dart';
+import '../../../core/config/m3_config_controller.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../application/app_updates.dart';
 
@@ -139,7 +141,9 @@ class AppUpdateGate extends ConsumerStatefulWidget {
 
 class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
   AppUpdateStatus? _status;
+  int _checkSerial = 0;
   late final AppLifecycleListener _lifecycle;
+  Timer? _policyTimer;
 
   @override
   void initState() {
@@ -150,13 +154,45 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
 
   @override
   void dispose() {
+    _policyTimer?.cancel();
     _lifecycle.dispose();
     super.dispose();
   }
 
+  void _schedulePolicyBoundary(M3UpdatePolicy policy, DateTime now) {
+    _policyTimer?.cancel();
+    final boundaries = <DateTime>[
+      if (policy.mandatoryFrom != null && policy.mandatoryFrom!.isAfter(now))
+        policy.mandatoryFrom!,
+      if (policy.expiresAt != null && policy.expiresAt!.isAfter(now))
+        policy.expiresAt!,
+    ]..sort();
+    if (boundaries.isEmpty) return;
+    final wait = boundaries.first.difference(now);
+    _policyTimer = Timer(
+      Duration(milliseconds: wait.inMilliseconds.clamp(1, 86400000)),
+      () {
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
   Future<void> _refresh() async {
-    final status = await widget.check();
-    if (!mounted || status == null) return;
+    final serial = ++_checkSerial;
+    // An unavailable platform channel or a pending check cannot prove connectivity.
+    if (_status?.channel == 'play') setState(() => _status = null);
+    AppUpdateStatus? status;
+    try {
+      // The HTTP check owns its timeout. Pending checks keep the reader available.
+      status = await widget.check();
+    } on Object {
+      status = null;
+    }
+    if (!mounted || serial != _checkSerial) return;
+    if (status == null) {
+      setState(() => _status = null);
+      return;
+    }
     final store = ref.read(keyValueStoreProvider);
     var effective = status;
     try {
@@ -190,14 +226,58 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
     } on Object {
       // Storage problems never block the app.
     }
-    if (mounted) setState(() => _status = effective);
+    if (mounted && serial == _checkSerial) setState(() => _status = effective);
   }
 
   @override
   Widget build(BuildContext context) {
     final status = _status;
-    if (status == null || !status.forced) return widget.child;
-    return ForcedUpdateScreen(status: status, onRetry: _refresh);
+    final runtime = ref.watch(m3RuntimeConfigProvider);
+    final client = ref.watch(m3ClientContextProvider);
+    final configState = ref.watch(m3ConfigControllerProvider);
+    final installed = status?.installed ?? client.build;
+    final channel = status?.channel ?? client.channel;
+    final online = status != null && !status.unreachable;
+    final now = DateTime.now();
+    final policy = runtime.updatePolicy;
+    _schedulePolicyBoundary(policy, now);
+    final decision = policy.evaluate(
+      build: installed,
+      channel: channel,
+      online: online,
+      now: now,
+      lastVerifiedAt: configState.lastVerifiedAt,
+    );
+    // Unify the legacy minimumCode feed and the M3 policy:
+    // - Play: once an M3 policy is configured it is authoritative. It blocks
+    //   only online when below the mandatory floor, never through an expired
+    //   policy, an offline grace window or a stale legacy minimum. With no M3
+    //   policy configured, existing Play behaviour is kept for compatibility.
+    // - Dev/Preview: updates remain legacy APK updates; the saved minimum is
+    //   still enforced offline (old behaviour), while M3 policy stays Play-only.
+    AppUpdateStatus? forced;
+    if (channel == 'play') {
+      if (policy.isConfigured) {
+        if (decision.blocking) {
+          forced = AppUpdateStatus(
+            channel,
+            status?.notifications ?? false,
+            null,
+            false,
+            installed: installed,
+            minimumCode: policy.minSupportedBuild,
+          );
+        }
+      } else if (online && status.forced) {
+        forced = status;
+      }
+    } else if (status != null && status.forced) {
+      forced = status;
+    }
+    if (forced != null) {
+      return ForcedUpdateScreen(status: forced, onRetry: _refresh);
+    }
+    return widget.child;
   }
 }
 

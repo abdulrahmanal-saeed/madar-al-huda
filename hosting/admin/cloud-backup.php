@@ -215,6 +215,92 @@ function cloudRunUploadManifest(PDO $db, array $job): void
     if ($plainTmp !== '' && is_file($plainTmp)) @unlink($plainTmp);
 }
 
+/** Keep raw upstream/exception text out of stored job errors, responses and worker logs. */
+function cloudFailureText(Throwable $e): string
+{
+    return get_class($e) . ' at ' . basename($e->getFile()) . ':' . $e->getLine();
+}
+
+/**
+ * Present known safe cloud diagnostics and classify unknown/historical raw
+ * errors without echoing their contents. Stored rows stay untouched.
+ *
+ * @return array{code:string,label:string}
+ */
+function cloudSafeErrorPresentation(string $raw): array
+{
+    $raw = trim($raw);
+    if ($raw === '') return ['code' => 'none', 'label' => ''];
+    $known = [
+        'Temp folder is unavailable' => 'مجلد الملفات المؤقتة غير متاح.',
+        'Invalid cloud worker lock' => 'قفل عامل السحابة غير صالح.',
+        'Cloud worker lock unavailable' => 'تعذّر الحصول على قفل عامل السحابة.',
+        'Database snapshot quick_check failed' => 'فشل فحص سلامة لقطة قاعدة البيانات.',
+        'Backup account changed; reconnect original account before retrying' => 'تغيّر حساب النسخ الاحتياطي؛ أعد ربط الحساب الأصلي.',
+        'Migration source unavailable or invalid' => 'ملف النسخة التاريخي غير متاح أو غير صالح.',
+        'Migration source changed; original retained' => 'تغيّر ملف النسخة التاريخي؛ الأصل محفوظ.',
+        'Migration source changed during encryption; original retained' => 'تغيّر ملف النسخة التاريخي أثناء التشفير؛ الأصل محفوظ.',
+        'Encrypted temp file missing; do not silently substitute a newer database' => 'ملف النسخة المشفّر المؤقت مفقود؛ لم تُستبدل بقاعدة أحدث.',
+        'Drive object identity or encrypted size mismatch; original retained' => 'عدم تطابق هوية ملف النسخ على Drive أو حجمه المشفّر؛ الأصل محفوظ.',
+        'Verification failed: decrypted hash mismatch' => 'فشل التحقق: بصمة النسخة المفكوكة غير مطابقة.',
+        'Google Drive is not connected' => 'Google Drive غير مرتبط.',
+        'Google OAuth returned no refresh token' => 'لم يُرجع Google رمز تجديد.',
+        'Google OAuth returned no access token' => 'لم يُرجع Google رمز وصول.',
+        'Google Drive account verification failed' => 'تعذّر التحقق من حساب Google Drive.',
+        'The cloud storage folder is unavailable' => 'مجلد تخزين السحابة غير متاح.',
+        'Cloud config could not be encoded' => 'تعذّر ترميز إعدادات السحابة.',
+        'Cloud config could not be written' => 'تعذّر كتابة إعدادات السحابة.',
+        'Cloud config could not be stored' => 'تعذّر تخزين إعدادات السحابة.',
+        'Cloud OAuth client is not configured' => 'عميل OAuth للسحابة غير مُهيّأ.',
+        'HTTP client could not be initialized' => 'تعذّر تهيئة عميل HTTP.',
+        'Invalid recovery record' => 'سجل الاستعادة غير صالح.',
+        'Invalid DEK length' => 'طول مفتاح التشفير غير صالح.',
+        'The recovery key could not be wrapped' => 'تعذّر تغليف مفتاح الاستعادة.',
+        'The recovery passphrase must be at least 12 characters' => 'عبارة مرور الاستعادة يجب أن تكون ١٢ حرفًا على الأقل.',
+        'Invalid historical source' => 'مسار نسخة تاريخية غير صالح.',
+        'Invalid historical path component' => 'مكوّن مسار نسخة تاريخية غير صالح.',
+        'Historical symlinks are not allowed' => 'الروابط الرمزية التاريخية غير مسموحة.',
+        'Invalid migration kind' => 'نوع ترحيل تاريخي غير صالح.',
+        'Historical kind and path mismatch' => 'نوع النسخة التاريخية لا يطابق مسارها.',
+        'Client ID غير صالح. الصقه كما هو من Google Cloud (وينتهي بـ apps.googleusercontent.com) ولا تضع البريد الإلكتروني أو رابطًا.' => 'Client ID غير صالح؛ استخدم القيمة من Google Cloud ولا تضع بريدًا أو رابطًا.',
+        'Redirect URI غير صالح. استخدم الرابط المعروض حرفيًا.' => 'Redirect URI غير صالح؛ استخدم الرابط المعروض حرفيًا.',
+        'أدخل Client ID و Client Secret ثم اضغط «حفظ وربط Google Drive».' => 'أدخل Client ID و Client Secret ثم اضغط «حفظ وربط Google Drive».',
+        'لم يتم ربط Google Drive بعد. أكمل التفويض أولًا.' => 'لم يتم ربط Google Drive بعد؛ أكمل التفويض أولًا.',
+        'أدخل عبارة مرور للاستعادة.' => 'أدخل عبارة مرور للاستعادة.',
+        'إجراء سحابي غير معروف' => 'إجراء سحابي غير معروف.',
+        'ربط السحابة متاح للمالك فقط.' => 'ربط السحابة متاح للمالك فقط.',
+        'أدخل Client ID و Client Secret أولًا.' => 'أدخل Client ID و Client Secret أولًا.',
+        'جلسة تفويض Google غير صالحة أو منتهية. اضغط «حفظ وربط Google Drive» من جديد.' => 'جلسة تفويض Google غير صالحة أو منتهية؛ ابدأ الربط من جديد.',
+        'عامل السحابة يعمل بالفعل؛ أعد المحاولة لاحقًا.' => 'عامل السحابة يعمل بالفعل؛ أعد المحاولة لاحقًا.',
+        'اربط حساب Google Drive واحفظ غلاف الاستعادة أولًا.' => 'اربط حساب Google Drive واحفظ غلاف الاستعادة أولًا.',
+    ];
+    if (isset($known[$raw])) return ['code' => 'known', 'label' => $known[$raw]];
+    if (preg_match('/^Google OAuth (?:exchange|refresh) rejected: ([a-z_]+) HTTP ([0-9]{3})$/D', $raw, $m)) {
+        return ['code' => 'oauth', 'label' => 'رفض Google تفويض OAuth (' . $m[1] . '، HTTP ' . $m[2] . ').'];
+    }
+    if (preg_match('/^Google Drive account verification failed HTTP ([0-9]{3})$/D', $raw, $m)) {
+        return ['code' => 'oauth', 'label' => 'تعذّر التحقق من حساب Google Drive (HTTP ' . $m[1] . ').'];
+    }
+    if (preg_match('/^Drive [A-Za-z ]+ failed \(([0-9]{3})\)/', $raw, $m)) {
+        return ['code' => 'drive', 'label' => 'فشل طلب Google Drive (HTTP ' . $m[1] . ').'];
+    }
+    if (str_starts_with($raw, 'Unknown cloud job kind:')) {
+        return ['code' => 'job_kind', 'label' => 'نوع مهمة سحابية غير معروف.'];
+    }
+    if (str_starts_with($raw, 'Manifest not found:')) {
+        return ['code' => 'manifest', 'label' => 'الـmanifest المطلوب غير موجود.'];
+    }
+    if (preg_match('/^(RuntimeException|InvalidArgumentException|PDOException|JsonException|LogicException|Error|TypeError|Exception) at (cloud-(?:admin|backup|drive-api|jobs|oauth|vault|worker)\.php|index\.php|storage\.php):([0-9]{1,7})$/D', $raw, $m)) {
+        return ['code' => 'class', 'label' => 'فشل تقني (' . $m[1] . '، ' . $m[2] . ':' . $m[3] . ').'];
+    }
+    return ['code' => 'unclassified', 'label' => 'فشل غير مصنّف — التفاصيل الأصلية محفوظة في قاعدة البيانات ولا تُعرض.'];
+}
+
+function cloudSafeErrorLabel(string $raw): string
+{
+    return cloudSafeErrorPresentation($raw)['label'];
+}
+
 function cloudRunJob(PDO $db, array $job): void
 {
     $kind = (string) $job['kind'];
@@ -265,8 +351,9 @@ function cloudWorkerTickUnlocked(PDO $db, int $maxJobs): array
             cloudJobComplete($db, $id, $owner);
             $done[] = ['id' => $id, 'status' => 'done'];
         } catch (Throwable $e) {
-            cloudJobFail($db, $id, $owner, $e->getMessage());
-            $done[] = ['id' => $id, 'status' => (string)(cloudJobGet($db,$id)['status'] ?? 'failed'), 'error' => $e->getMessage()];
+            $failure = cloudFailureText($e);
+            cloudJobFail($db, $id, $owner, $failure);
+            $done[] = ['id' => $id, 'status' => (string)(cloudJobGet($db,$id)['status'] ?? 'failed'), 'error' => $failure];
         }
     }
     return $done;

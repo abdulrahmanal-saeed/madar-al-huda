@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/m1.php';
 require_once __DIR__ . '/bulk.php';
 require_once __DIR__ . '/fiqh-legacy.php';
 require_once __DIR__ . '/articles-model.php';
@@ -95,6 +96,8 @@ function database(): PDO
     }
     // Hisn al-Muslim topics keep a stable id; the stored library is completed once (idempotent).
     hisnIdsMigrate($db);
+    // Every connection using database() gets the connection-local audit guards while M1 is enabled.
+    if (function_exists('m1Enabled') && m1Enabled()) m1Boot($db);
     return $db;
 }
 
@@ -207,6 +210,7 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
         $draft = $row['draft'];
         if ($action === 'publish') {
             $payload = json_decode($draft, true, 64, JSON_THROW_ON_ERROR);
+            if (m1Enabled()) m1Review($db, $section, field('candidate'), true);
             assertReadableTheme($payload);
             articleValidatePublication($payload,json_decode($row['published']??'null',true,64,JSON_THROW_ON_ERROR));
             // Freeze legacy fiqh at its already-published value; new structured fiqh is separate.

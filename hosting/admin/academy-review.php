@@ -138,10 +138,25 @@ function academyPublicationBundle(PDO $db, string $lessonId): array
             throw new InvalidArgumentException('Quiz references a missing or unrelated question');
         }
     }
-    return array_map(static fn(array $r): array => [
+    $bundle = array_map(static fn(array $r): array => [
         'kind' => (string) $r['kind'], 'id' => (string) $r['id'], 'revision' => (int) $r['revision'],
         'hash' => (string) $r['content_hash'], 'published' => $r['published_revision'] === null ? null : (int) $r['published_revision'],
     ], array_merge([$lesson], $rows));
+    if (getenv('MADAR_M1') === '1') {
+        // Bind the existing selection token to the served media and resolved links too.
+        $deps = [];
+        foreach ([
+            "SELECT id,file,sha256,bytes,status,duration_seconds FROM academy_media WHERE lesson_id=? ORDER BY id",
+            "SELECT id,target_type,target_ref,status FROM academy_relationships WHERE from_id=? ORDER BY id",
+            "SELECT media_id,path,sha256,status FROM academy_media_variants WHERE lesson_id=? AND is_active=1 ORDER BY media_id",
+        ] as $sql) {
+            $query = $db->prepare($sql);
+            $query->execute([$lessonId]);
+            $deps[] = $query->fetchAll(PDO::FETCH_NUM);
+        }
+        $bundle[0]['dependencies'] = hash('sha256', json_encode($deps, JSON_THROW_ON_ERROR));
+    }
+    return $bundle;
 }
 
 function academyPublicationSnapshot(array $bundle): string

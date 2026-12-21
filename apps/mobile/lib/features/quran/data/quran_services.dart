@@ -60,6 +60,51 @@ class VerseTimingUnavailable implements Exception {
   const VerseTimingUnavailable();
 }
 
+/// A failed Mushaf request. Kept distinct from other Quran services so their
+/// existing behaviour is unchanged; [retryAfter] carries HTTP Retry-After.
+class MushafHttpException implements Exception {
+  const MushafHttpException(this.statusCode, {this.retryAfter, this.uri});
+
+  final int statusCode;
+  final Duration? retryAfter;
+  final Uri? uri;
+
+  @override
+  String toString() => 'MushafHttpException($statusCode)';
+}
+
+/// Parses Retry-After as delay-seconds or an IMF-fixdate HTTP date.
+Duration? parseRetryAfterHeader(String? raw) {
+  if (raw == null) return null;
+  final value = raw.trim();
+  if (value.isEmpty) return null;
+  final seconds = int.tryParse(value);
+  if (seconds != null) {
+    return seconds < 0 ? null : Duration(seconds: seconds);
+  }
+  final match = RegExp(
+    r'^[A-Za-z]{3},\s+(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+'
+    r'(\d{2}):(\d{2}):(\d{2})\s+GMT$',
+  ).firstMatch(value);
+  if (match == null) return null;
+  const months = {
+    'Jan': 1, 'Feb': 2, 'Mar': 3, 'Apr': 4, 'May': 5, 'Jun': 6,
+    'Jul': 7, 'Aug': 8, 'Sep': 9, 'Oct': 10, 'Nov': 11, 'Dec': 12,
+  };
+  final month = months[match.group(2)];
+  if (month == null) return null;
+  final at = DateTime.utc(
+    int.parse(match.group(3)!),
+    month,
+    int.parse(match.group(1)!),
+    int.parse(match.group(4)!),
+    int.parse(match.group(5)!),
+    int.parse(match.group(6)!),
+  );
+  final wait = at.difference(DateTime.now().toUtc());
+  return wait.isNegative ? Duration.zero : wait;
+}
+
 class QuranApi {
   const QuranApi(this._client, this._base, this._key);
   final http.Client _client;
@@ -133,8 +178,25 @@ class QuranApi {
     return (url: url, starts: starts);
   }
 
-  Future<Map<String, dynamic>> mushafPage(int edition, int page) =>
-      _get('mushaf', {'edition': '$edition', 'page': '$page'});
+  Future<Map<String, dynamic>> mushafPage(int edition, int page) async {
+    final uri = _uri('mushaf', {'edition': '$edition', 'page': '$page'});
+    final response = await _client.get(
+      uri,
+      headers: {'Authorization': 'Bearer $_key', 'apikey': _key},
+    ).timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200) {
+      throw MushafHttpException(
+        response.statusCode,
+        retryAfter: parseRetryAfterHeader(response.headers['retry-after']),
+        uri: uri,
+      );
+    }
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Unrecognized Mushaf page');
+    }
+    return decoded;
+  }
 
   Future<Map<String, dynamic>> _recitation(
     int surah,
@@ -158,10 +220,7 @@ class QuranApi {
     return uri;
   }
 
-  Future<Map<String, dynamic>> _get(
-    String route,
-    Map<String, String> parameters,
-  ) async {
+  Uri _uri(String route, Map<String, String> parameters) {
     final base = Uri.tryParse(_base);
     if (base == null ||
         base.scheme != 'https' ||
@@ -169,7 +228,7 @@ class QuranApi {
         _key.isEmpty) {
       throw StateError('Quran service is not configured');
     }
-    final uri = base.replace(
+    return base.replace(
       pathSegments: [
         ...base.pathSegments.where((s) => s.isNotEmpty),
         'v1',
@@ -177,6 +236,13 @@ class QuranApi {
       ],
       queryParameters: parameters,
     );
+  }
+
+  Future<Map<String, dynamic>> _get(
+    String route,
+    Map<String, String> parameters,
+  ) async {
+    final uri = _uri(route, parameters);
     final response = await _client
         .get(uri, headers: {'Authorization': 'Bearer $_key', 'apikey': _key})
         .timeout(const Duration(seconds: 12));

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/config/m3_config_controller.dart';
+import '../core/config/m3_runtime_scope.dart';
 import '../core/content/content_news.dart';
 import '../core/content/feature_preview.dart';
 import '../core/localization/app_locales.dart';
@@ -32,17 +34,44 @@ import 'first_run.dart';
 import 'startup_splash.dart';
 
 /// Root widget. Wires settings (language, theme, motion) into MaterialApp.
-class MadarApp extends ConsumerWidget {
+class MadarApp extends ConsumerStatefulWidget {
   const MadarApp({this.showStartupSplash = true, super.key});
 
   final bool showStartupSplash;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MadarApp> createState() => _MadarAppState();
+}
+
+class _MadarAppState extends ConsumerState<MadarApp> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        unawaited(ref.read(m3ConfigControllerProvider.notifier).onAppResumed());
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsControllerProvider);
     final router = ref.watch(appRouterProvider);
     final remote = ref.watch(remoteThemeProvider);
     final season = ref.watch(brandSeasonProvider);
+    final m3Runtime = ref.watch(m3RuntimeConfigProvider);
+    final m3State = ref.watch(m3ConfigControllerProvider);
+    final m3Design = m3Runtime.design.enabled ? m3Runtime.design.runtime : null;
+    final highContrast = MediaQuery.maybeOf(context)?.highContrast ?? false;
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
@@ -63,15 +92,19 @@ class MadarApp extends ConsumerWidget {
         reduceMotion: settings.reduceMotion,
         remote: remote,
         season: season,
+        design: m3Design,
+        highContrast: highContrast,
       ),
       darkTheme: AppTheme.dark(
         reduceMotion: settings.reduceMotion,
         remote: remote,
         season: season,
+        design: m3Design,
+        highContrast: highContrast,
       ),
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        final scale = remote?.textScale ?? 1;
+        final scale = m3Design?.tokens.baseTextScale ?? remote?.textScale ?? 1;
         final content = settings.reduceMotion || scale != 1
             ? MediaQuery(
                 data: media.copyWith(
@@ -130,17 +163,36 @@ class MadarApp extends ConsumerWidget {
                 ],
               );
         // A required update blocks everything, the first run included.
-        if (!showStartupSplash) return AppUpdateGate(child: decorated);
+        final scope = M3RuntimeScope(
+          runtime: m3Runtime,
+          artwork: m3State.artwork,
+          child: decorated,
+        );
+        if (!widget.showStartupSplash) {
+          return M3RuntimeScope(
+            runtime: m3Runtime,
+            artwork: m3State.artwork,
+            child: AppUpdateGate(child: scope),
+          );
+        }
         // First-run setup waits under the splash. Later launches only refresh
         // the location.
         final returning = firstRunDone(ref.read(keyValueStoreProvider));
-        return StartupSplash(
-          season: season,
-          onDismissed: () {
-            if (returning) unawaited(_setUpLocation(context, ref));
-          },
-          child: AppUpdateGate(
-            child: returning ? decorated : FirstRunGate(child: decorated),
+        return M3RuntimeScope(
+          runtime: m3Runtime,
+          artwork: m3State.artwork,
+          child: StartupSplash(
+            season: season,
+            onDismissed: () {
+              if (returning &&
+                  !m3State.isPreview &&
+                  !Uri.base.queryParameters.containsKey('m3_preview')) {
+                unawaited(_setUpLocation(context, ref));
+              }
+            },
+            child: AppUpdateGate(
+              child: returning ? decorated : FirstRunGate(child: decorated),
+            ),
           ),
         );
       },

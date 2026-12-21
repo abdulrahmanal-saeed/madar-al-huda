@@ -227,7 +227,10 @@ void main() {
         tester.getBottomLeft(preview).dy,
         lessThan(tester.getTopLeft(subject).dy),
       );
-      await tester.ensureVisible(preview);
+      // Variable-height home cards can leave the tap target at the viewport edge.
+      await Scrollable.ensureVisible(tester.element(preview), alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(preview.hitTestable(), findsOneWidget);
       await tester.tap(preview);
       await tester.pumpAndSettle();
       final full = tester.widget<SelectableText>(
