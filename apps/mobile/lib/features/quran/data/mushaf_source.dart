@@ -211,8 +211,9 @@ class MushafFiles {
   Future<void> _delay(Duration wait) {
     final custom = _customDelay;
     if (custom != null) return custom(wait);
-    if (_disposed)
+    if (_disposed) {
       return Future<void>.error(StateError('MushafFiles disposed'));
+    }
     final completer = Completer<void>();
     late final Timer timer;
     timer = Timer(wait, () {

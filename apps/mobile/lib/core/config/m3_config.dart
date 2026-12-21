@@ -665,8 +665,9 @@ class M3HomeSpec {
     }
 
     final rawCards = m3Array(map['cards'], 'Home cards');
-    if (rawCards.length > 16)
+    if (rawCards.length > 16) {
       throw const FormatException('Home cards exceed quota');
+    }
     final seenCards = <String>{};
     final cards = <M3HomeCard>[];
     for (final raw in rawCards) {
@@ -905,8 +906,9 @@ class M3FeatureSpec {
         'Maintenance start',
       );
       final end = m3IntRange(rule['endAt'], 1, 4102444800, 'Maintenance end');
-      if (end <= start)
+      if (end <= start) {
         throw const FormatException('Maintenance window is empty');
+      }
       final channels = m3Array(rule['channels'], 'Maintenance channels')
           .map((item) => m3String(item, 'Maintenance channel', maxBytes: 20))
           .toSet();
@@ -1236,8 +1238,9 @@ class M3SearchSpec {
     m3ExactKeys(map, const {'hiddenIds', 'withdrawnIds'}, 'Search gates');
     Set<String> parseList(String key) {
       final list = m3Array(map[key], 'Search $key');
-      if (list.length > 500)
+      if (list.length > 500) {
         throw const FormatException('Search gate list exceeds quota');
+      }
       final out = <String>{};
       for (final raw in list) {
         final id = m3String(raw, 'Search gate id', maxBytes: 120);
@@ -1665,18 +1668,20 @@ abstract final class M3EnvelopeVerifier {
     String? keyId;
     final signature = envelope['signature'];
     if (preview) {
-      if (signature != null)
+      if (signature != null) {
         throw const FormatException(
           'Preview must not carry a release signature',
         );
+      }
       final draftRevision = m3IntRange(
         manifest['draftRevision'],
         1,
         2100000000,
         'Preview draft revision',
       );
-      if (draftRevision < 1)
+      if (draftRevision < 1) {
         throw const FormatException('Invalid preview revision');
+      }
     } else {
       keyId = m3String(manifest['keyId'], 'Manifest keyId', maxBytes: 64);
       final sig = m3String(signature, 'Signature', maxBytes: 4096);
