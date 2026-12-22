@@ -197,11 +197,11 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
   return cards;
 });
 
-/// Shown in place of the remembrance cards between remembrance times: the
-/// library's cards, turning by themselves every few seconds (set on the
-/// dashboard). A touch pauses it; reduced motion keeps it still.
+/// A slim strip of the library's cards, turning by themselves every few
+/// seconds (set on the dashboard). A touch pauses it; reduced motion keeps
+/// it still.
 class LibraryPromoCarousel extends ConsumerStatefulWidget {
-  const LibraryPromoCarousel({this.height = 168, super.key});
+  const LibraryPromoCarousel({this.height = 88, super.key});
 
   /// At the usual text size; larger text makes the cards taller.
   final double height;
@@ -257,14 +257,12 @@ class _LibraryPromoCarouselState extends ConsumerState<LibraryPromoCarousel> {
     final still = MediaQuery.of(context).disableAnimations;
     if (_index >= cards.length) _index = 0;
     _schedule(cards.length, promo.seconds, still);
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
+    return SizedBox(
       key: const Key('library-promo'),
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: math.max(widget.height, textRoom(context, widget.height)),
-          child: Listener(
+      height: math.max(widget.height, textRoom(context, widget.height)),
+      child: Stack(
+        children: [
+          Listener(
             onPointerDown: (_) =>
                 _pausedUntil = DateTime.now().add(const Duration(seconds: 6)),
             child: PageView.builder(
@@ -288,50 +286,63 @@ class _LibraryPromoCarouselState extends ConsumerState<LibraryPromoCarousel> {
               },
             ),
           ),
-        ),
-        if (cards.length > 1) ...[
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < cards.length; i++)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: i == _index ? 18 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i == _index ? scheme.primary : scheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+          if (cards.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 6,
+              child: IgnorePointer(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < cards.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        width: i == _index ? 12 : 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          // White with a dark edge, seen on every card.
+                          color: Colors.white.withValues(
+                            alpha: i == _index ? .95 : .5,
+                          ),
+                          border: Border.all(
+                            color: Colors.black.withValues(alpha: .3),
+                            width: .5,
+                          ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
         ],
-      ],
+      ),
     );
   }
 }
 
-/// The shared frame of a card: colours, a kicker line and a call to action.
+/// The shared frame of a card: an icon, a kicker over one line of title, and
+/// a small call to action.
 class _Frame extends StatelessWidget {
   const _Frame({
     required this.kicker,
-    required this.child,
+    required this.title,
     required this.background,
     required this.foreground,
     required this.icon,
-    this.action,
-    this.radius = 24,
+    required this.action,
+    this.titleStyle,
   });
 
   final String kicker;
-  final Widget child;
+  final String title;
   final Gradient background;
   final Color foreground;
   final IconData icon;
-  final String? action;
-  final double radius;
+  final String action;
+  final TextStyle? titleStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -339,79 +350,66 @@ class _Frame extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: background,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Stack(
-        children: [
-          // A large faint icon gives each kind its own silhouette.
-          PositionedDirectional(
-            end: -14,
-            bottom: -18,
-            child: Icon(
-              icon,
-              size: 120,
-              color: foreground.withValues(alpha: .1),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(color: foreground),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 26, color: foreground),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(icon, size: 16, color: foreground),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          kicker,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelMedium?.copyWith(
-                            color: foreground.withValues(alpha: .85),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // Text taller than its place is drawn smaller, never over
-                  // the action under it.
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, place) => FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.topStart,
-                        child: SizedBox(width: place.maxWidth, child: child),
-                      ),
+                  Text(
+                    kicker,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: foreground.withValues(alpha: .85),
                     ),
                   ),
-                  // Under the text, clear of the faint icon at the far corner.
-                  if (action case final action?)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: foreground.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          action,
-                          style: text.labelLarge?.copyWith(color: foreground),
-                        ),
-                      ),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800)
+                          .merge(titleStyle)
+                          .copyWith(color: foreground),
                     ),
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            // About a third of the screen at most, so a long action never hides the title.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * .34,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: foreground.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  action,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium?.copyWith(color: foreground),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -442,27 +440,11 @@ class _NameCard extends StatelessWidget {
         ],
       ),
       action: ar ? 'تعرّف على معناه' : 'Read its meaning',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            name.vocalized.isNotEmpty ? name.vocalized : name.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: AppTheme.quranFontFamily,
-              fontSize: 30,
-              height: 1.3,
-              color: scheme.onPrimary,
-            ),
-          ),
-          Text(
-            ar ? name.meaningAr : name.meaningEn,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: scheme.onPrimary.withValues(alpha: .9)),
-          ),
-        ],
+      title: name.vocalized.isNotEmpty ? name.vocalized : name.name,
+      titleStyle: const TextStyle(
+        fontFamily: AppTheme.quranFontFamily,
+        fontSize: 22,
+        height: 1.3,
       ),
     );
   }
@@ -478,12 +460,10 @@ class _StoryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ar = _ar(context);
-    final number = decimalFormat(ar ? 'ar' : 'en').format;
     return _Frame(
       kicker: ar ? 'قصص الأنبياء' : 'Stories of the prophets',
       icon: Icons.history_edu_outlined,
       foreground: scheme.onSecondaryContainer,
-      radius: 32,
       background: LinearGradient(
         colors: [
           scheme.secondaryContainer,
@@ -491,25 +471,7 @@ class _StoryCard extends StatelessWidget {
         ],
       ),
       action: ar ? 'اسمع أو اقرأ' : 'Listen or read',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            story.title(ar ? 'ar' : 'en'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: scheme.onSecondaryContainer,
-            ),
-          ),
-          Text(
-            ar
-                ? '${number(story.episodes.length)} حلقة'
-                : '${number(story.episodes.length)} episodes',
-          ),
-        ],
-      ),
+      title: story.title(ar ? 'ar' : 'en'),
     );
   }
 }
@@ -524,49 +486,15 @@ class _FiqhCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final ar = _ar(context);
-    const schools = [
-      Color(0xFF1E7A6E),
-      Color(0xFF4C5BD4),
-      Color(0xFFB26B12),
-      Color(0xFFB4475E),
-    ];
     return _Frame(
       kicker: ar ? 'مسألة من الفقه المقارن' : 'Comparative fiqh',
       icon: Icons.balance_outlined,
       foreground: scheme.onSurface,
-      radius: 18,
       background: LinearGradient(
         colors: [scheme.surfaceContainerHigh, scheme.surfaceContainerHighest],
       ),
       action: ar ? 'أقوال المذاهب' : 'See the four schools',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            fiqhText(issue['title'], ar),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              for (final color in schools)
-                Container(
-                  margin: const EdgeInsetsDirectional.only(end: 4),
-                  width: 22,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
+      title: fiqhText(issue['title'], ar),
     );
   }
 }
@@ -594,7 +522,6 @@ class _ArticleCard extends StatelessWidget {
           : 'Article · ${category.isEmpty ? 'Library' : category}',
       icon: Icons.article_outlined,
       foreground: scheme.onTertiaryContainer,
-      radius: 12,
       background: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
@@ -606,16 +533,7 @@ class _ArticleCard extends StatelessWidget {
       action: ar
           ? 'اقرأ، ${number(minutes)} د'
           : 'Read · ${number(minutes)} min',
-      child: Text(
-        articleText(article['title'], ar),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w800,
-          color: scheme.onTertiaryContainer,
-          height: 1.4,
-        ),
-      ),
+      title: articleText(article['title'], ar),
     );
   }
 }
@@ -630,44 +548,21 @@ class _SeriesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ar = _ar(context);
     final language = ar ? 'ar' : 'en';
-    final number = decimalFormat(language).format;
     const ink = Color(0xFF1B1530);
     final season = this.season;
-    final count = season?.episodes.length ?? section.links.length;
     return _Frame(
       kicker: section.title.inLanguage(language),
       icon: Icons.video_library_outlined,
       foreground: Colors.white,
-      radius: 28,
       background: const LinearGradient(
         begin: AlignmentDirectional.topStart,
         end: AlignmentDirectional.bottomEnd,
         colors: [ink, Color(0xFF3A2A6B)],
       ),
       action: ar ? 'شاهد الآن' : 'Watch now',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            season?.title(language) ?? section.title.inLanguage(language),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          if (count > 0)
-            Text(
-              ar
-                  ? '${number(count)} ${season == null ? 'رابط' : 'حلقة'}'
-                  : '${number(count)} ${season == null ? 'links' : 'episodes'}',
-            ),
-        ],
-      ),
+      title: season?.title(language) ?? section.title.inLanguage(language),
     );
   }
 }
@@ -692,30 +587,7 @@ class _RadioCard extends ConsumerWidget {
         ],
       ),
       action: playing ? (ar ? 'إيقاف' : 'Stop') : (ar ? 'استمع' : 'Listen'),
-      child: Row(
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: const BoxDecoration(
-              color: Color(0xFFE5484D),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              ar ? 'إذاعة القرآن الكريم من القاهرة' : 'Cairo Holy Quran Radio',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
-          ),
-        ],
-      ),
+      title: ar ? 'إذاعة القرآن الكريم من القاهرة' : 'Cairo Holy Quran Radio',
     );
   }
 }
@@ -748,32 +620,15 @@ class _CustomCard extends StatelessWidget {
       3 => (const Color(0xFF1B1530), Colors.white),
       _ => (scheme.primary, scheme.onPrimary),
     };
-    final subtitle = card.subtitle(language);
     return _Frame(
       kicker: ar ? 'من مدار الهدى' : 'From Madar Al-Huda',
       icon: promoIcons[card.icon] ?? Icons.star_outline,
       foreground: foreground,
-      radius: 22,
       background: LinearGradient(
         colors: [background, Color.lerp(background, Colors.black, .25)!],
       ),
       action: ar ? 'افتح' : 'Open',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            card.title(language),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: foreground,
-            ),
-          ),
-          if (subtitle.isNotEmpty)
-            Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-        ],
-      ),
+      title: card.title(language),
     );
   }
 }

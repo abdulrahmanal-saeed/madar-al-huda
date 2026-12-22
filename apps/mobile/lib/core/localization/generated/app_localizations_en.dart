@@ -1030,7 +1030,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get increaseReadingPace => 'More pages per session';
 
   @override
-  String get homeApproximateHijriDate => 'Approximate civil Hijri date';
+  String get homeApproximateHijriDate => 'Hijri date, Umm al-Qura calendar';
 
   @override
   String get radioPlay => 'Play live radio';
@@ -1100,7 +1100,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeNowAfterPrayer => 'Right after the prayer';
 
   @override
-  String get homeNowEvening => 'After Isha · time for the evening remembrance';
+  String get homeNowEvening =>
+      'After Maghrib · time for the evening remembrance';
 
   @override
   String get homeNowBedtime => 'Before you sleep';
@@ -1152,7 +1153,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get remindersEvening => 'Evening remembrance';
 
   @override
-  String get remindersEveningSubtitle => '15 minutes after Isha';
+  String get remindersEveningSubtitle => '15 minutes after Maghrib';
 
   @override
   String get remindersAfterPrayer => 'Remembrance after prayer';
@@ -1370,7 +1371,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ramadanImsakNote =>
-      'Imsak is 10 minutes before Fajr. Days follow the civil Hijri calendar and may differ by a day from local moon sighting.';
+      'Imsak is 10 minutes before Fajr. Days follow the Umm al-Qura calendar and may differ by a day from local moon sighting.';
 
   @override
   String get ramadanColumnDay => 'Day';
@@ -3793,7 +3794,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remindersSeasonsSubtitle =>
-      'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar';
+      'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the Umm al-Qura calendar';
 
   @override
   String get widgetStyleTitle => 'Home-screen widget style';

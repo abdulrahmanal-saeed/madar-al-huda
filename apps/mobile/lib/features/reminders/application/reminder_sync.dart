@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../app/app_router.dart';
 import '../../../core/audio/devotional_recording.dart';
 import '../../../core/content/app_settings.dart';
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -165,6 +166,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
     final place = ref.watch(prayerPlaceProvider);
     final hanafi = ref.watch(hanafiAsrProvider);
     final iqama = ref.watch(iqamaOffsetsProvider);
+    final hijriAdjust = ref.watch(hijriAdjustProvider);
     // Prayer notifications show a verse too, so they need the Mushaf text.
     final edition =
         settings.dailyDua ||
@@ -283,6 +285,7 @@ class _ReminderSyncState extends ConsumerState<ReminderSync> {
           days: 32,
           iqama: iqama,
           journey: journey,
+          hijriAdjust: hijriAdjust,
           duaIds: dailyDuas.map((dua) => dua.id).toList(),
           hadithIds: hadithIds,
           hadithTitles: hadithTitles,

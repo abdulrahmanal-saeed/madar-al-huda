@@ -31,12 +31,12 @@ void main() {
     expect(fastingDayOn(gregorian(1, 9), all), FastingDay.tasua);
     expect(fastingDayOn(gregorian(1, 10), all), FastingDay.ashura);
     expect(fastingDayOn(gregorian(6, 14), all), FastingDay.whiteDay);
-    // 23 November 2026 is a Monday outside the white days.
-    expect(fastingDayOn(DateTime.utc(2026, 11, 23), all), FastingDay.monday);
-    // 26 November is 15 Jumada II (a white day); 3 December is not.
-    expect(fastingDayOn(DateTime.utc(2026, 11, 26), all), FastingDay.whiteDay);
+    // 30 November 2026 is a Monday outside the white days.
+    expect(fastingDayOn(DateTime.utc(2026, 11, 30), all), FastingDay.monday);
+    // 25 November is 15 Jumada II (a white day); 3 December is not.
+    expect(fastingDayOn(DateTime.utc(2026, 11, 25), all), FastingDay.whiteDay);
     expect(fastingDayOn(DateTime.utc(2026, 12, 3), all), FastingDay.thursday);
-    // Saturday 28 November (17 Jumada II) offers nothing.
+    // Saturday 28 November (18 Jumada II) offers nothing.
     expect(fastingDayOn(DateTime.utc(2026, 11, 28), all), isNull);
   });
 

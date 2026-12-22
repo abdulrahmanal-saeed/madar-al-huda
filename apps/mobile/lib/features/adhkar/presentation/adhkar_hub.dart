@@ -13,6 +13,7 @@ import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../library/presentation/library_promo_carousel.dart';
+import '../../prayer/domain/prayer_schedule.dart';
 import '../../tasbih/application/tasbih_controller.dart';
 import '../../worship/application/current_worship_moment.dart';
 import '../data/adhkar_catalog.dart';
@@ -92,10 +93,7 @@ class AdhkarHub extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Between remembrance times the library fills the card.
-                  if (current == null)
-                    const LibraryPromoCarousel(height: 190)
-                  else
+                  if (current != null) ...[
                     _NowHero(
                       kicker: l10n.adhkarToday,
                       title: current.title.inLanguage(language),
@@ -103,6 +101,9 @@ class AdhkarHub extends ConsumerWidget {
                       goal: progress.groupGoal(current),
                       onOpen: () => _openGroup(context, current),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  const LibraryPromoCarousel(),
                   MadarSectionTitle(l10n.adhkarSectionsTitle),
                   _Grid(
                     children: [
@@ -201,13 +202,15 @@ class _NowHero extends StatelessWidget {
         spacing: 8,
         children: [
           Text(kicker, style: theme.textTheme.bodySmall?.copyWith(color: soft)),
-          Text(
-            title,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 22,
-              height: 1.35,
-              fontWeight: FontWeight.w700,
+          FitLongestWord(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: ink,
+                fontSize: 22,
+                height: 1.35,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           Text(
@@ -506,61 +509,56 @@ DhikrGroup meritGroup(DhikrEntry entry) =>
 Future<void> _openGroup(BuildContext context, DhikrGroup group) =>
     openAdhkarPage(context, adhkarGroupPage(group));
 
-/// The page that opens a remembrance group: after-prayer groups first ask
-/// which prayer, the others open the reader directly.
+/// The page that opens a remembrance group. The after-prayer group opens on
+/// the prayer whose time began last.
 Widget adhkarGroupPage(DhikrGroup group) => group.isAfterPrayer
-    ? _PrayerSessions(group: group)
+    ? _AfterPrayerReader(group: group)
     : DhikrReader(group: group);
 
-class _PrayerSessions extends ConsumerWidget {
-  const _PrayerSessions({required this.group});
+class _AfterPrayerReader extends ConsumerStatefulWidget {
+  const _AfterPrayerReader({required this.group});
 
   final DhikrGroup group;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AfterPrayerReader> createState() => _AfterPrayerReaderState();
+}
+
+class _AfterPrayerReaderState extends ConsumerState<_AfterPrayerReader> {
+  late final _last = ref.read(lastPrayerProvider);
+  late String _prayer = _last.slot.name;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final locale = context.adhkarLanguage;
-    final number = decimalFormat(locale).format;
-    final names = [
-      l10n.prayerFajr,
-      l10n.prayerDhuhr,
-      l10n.prayerAsr,
-      l10n.prayerMaghrib,
-      l10n.prayerIsha,
-    ];
-    final day = adhkarDayKey(DateTime.now());
-    final progress = ref.watch(adhkarProgressProvider);
-    return AdhkarPage(
-      title: group.title.inLanguage(locale),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          for (var i = 0; i < DhikrGroup.prayers.length; i++)
-            Card(
-              child: ListTile(
-                title: Text(names[i]),
-                subtitle: Text(
-                  l10n.adhkarPosition(
-                    number(
-                      progress.completedEntries(
-                        day,
-                        group.prayerSession(DhikrGroup.prayers[i]),
-                      ),
-                    ),
-                    number(group.entries.length),
-                  ),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openAdhkarPage(
-                  context,
-                  DhikrReader(
-                    group: group.prayerSession(DhikrGroup.prayers[i]),
-                  ),
-                ),
+    final names = {
+      PrayerSlot.fajr: l10n.prayerFajr,
+      PrayerSlot.dhuhr: l10n.prayerDhuhr,
+      PrayerSlot.asr: l10n.prayerAsr,
+      PrayerSlot.maghrib: l10n.prayerMaghrib,
+      PrayerSlot.isha: l10n.prayerIsha,
+    };
+    return DhikrReader(
+      key: ValueKey('after-prayer-$_prayer'),
+      group: widget.group.prayerSession(_prayer),
+      day: _last.day,
+      header: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            for (final MapEntry(key: slot, value: name) in names.entries)
+              ChoiceChip(
+                key: ValueKey('after-prayer-choice-${slot.name}'),
+                label: Text(name),
+                selected: slot.name == _prayer,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => setState(() => _prayer = slot.name),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

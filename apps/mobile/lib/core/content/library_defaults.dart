@@ -211,6 +211,11 @@ final libraryDefaultsProvider = Provider<LibraryDefaults>(
       LibraryDefaults.parse(ref.watch(managedLibraryProvider).asData?.value),
 );
 
+/// The days the owner moved the Hijri calendar by after sighting.
+final hijriAdjustProvider = Provider<int>(
+  (ref) => ref.watch(libraryDefaultsProvider.select((d) => d.calendar.adjust)),
+);
+
 /// The defaults of this run of the app: the first ones read, then kept, so a
 /// publication never changes a page, a counter or a sound someone is using.
 /// A later one takes effect the next time the app starts.

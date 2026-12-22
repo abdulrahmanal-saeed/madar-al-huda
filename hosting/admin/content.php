@@ -132,6 +132,29 @@ function dhikr(string $id, array $ayahCounts): array
     return $data;
 }
 
+/** The five prayers, in the app's names (DhikrGroup.prayers). */
+const DHIKR_PRAYERS = ['fajr' => 'الفجر', 'dhuhr' => 'الظهر', 'asr' => 'العصر', 'maghrib' => 'المغرب', 'isha' => 'العشاء'];
+
+/**
+ * The prayers a dhikr of «أذكار بعد الصلاة» is said after; none means all five. An editor that does not know the
+ * field (an older connector) does not send it, and the saved choice stays.
+ */
+function dhikrPrayers(array $item, array $previous): array
+{
+    if (!isset($_POST['prayers'])) {
+        return isset($previous['prayers']) ? $item + ['prayers' => $previous['prayers']] : $item;
+    }
+    if (!is_array($_POST['prayers']) || array_filter($_POST['prayers'], fn ($prayer) => !is_string($prayer)) !== []) {
+        throw new InvalidArgumentException('اختيار الصلوات غير صالح.');
+    }
+    $chosen = array_filter($_POST['prayers'], fn ($prayer) => $prayer !== '');
+    if (array_diff($chosen, array_keys(DHIKR_PRAYERS)) !== []) {
+        throw new InvalidArgumentException('اختيار الصلوات غير صالح.');
+    }
+    $prayers = array_values(array_intersect(array_keys(DHIKR_PRAYERS), $chosen));
+    return $prayers === [] || count($prayers) === count(DHIKR_PRAYERS) ? $item : $item + ['prayers' => $prayers];
+}
+
 /** The «المصدر» line shown under an own dhikr, e.g. «رواه مسلم». */
 function sourceLabel(): ?array
 {
@@ -341,6 +364,9 @@ function changeContent(array $payload, array $ayahCounts, string $section, strin
             default => dhikr($original ?: field('id'), $ayahCounts),
         };
         $previous = $position === null ? [] : $rows[$position];
+        if ($section === 'daily') {
+            $item = dhikrPrayers($item, $previous);
+        }
         if (in_array($section, ['daily', 'merits', 'daily_duas'], true)) {
             $item = devotionalEntryAudio($item, $previous, 'main');
         } elseif ($section === 'hisn' && isset($item['entries'])) {

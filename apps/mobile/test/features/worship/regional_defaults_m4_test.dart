@@ -361,7 +361,7 @@ void main() {
         final upcomingOnFirst = ramadanDates(first, upcoming: true)!;
         expect(upcomingOnEve, upcomingOnFirst);
         expect(upcomingOnEve.first, DateTime.utc(2027, 2, 8));
-        expect(upcomingOnEve.length, 30);
+        expect(upcomingOnEve.length, 29);
         expect(
           ramadanDates(eve),
           isNull,

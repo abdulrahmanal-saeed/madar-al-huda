@@ -296,8 +296,8 @@ void main() {
     testWidgets('labels in both languages', (tester) async {
       final before = at(DateTime(2027, 1, 26, 12));
       final night5 = at(DateTime(2027, 2, 12, 12));
-      final eid = at(DateTime(2027, 3, 10, 12));
-      final eid2 = at(DateTime(2027, 3, 11, 12));
+      final eid = at(DateTime(2027, 3, 9, 12));
+      final eid2 = at(DateTime(2027, 3, 10, 12));
       final pre = at(DateTime(2027, 2, 6, 12));
       const ar = Locale('ar');
 

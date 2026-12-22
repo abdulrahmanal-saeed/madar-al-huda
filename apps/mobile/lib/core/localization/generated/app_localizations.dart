@@ -1928,10 +1928,10 @@ abstract class AppLocalizations {
   /// **'More pages per session'**
   String get increaseReadingPace;
 
-  /// Tooltip for the approximate civil Hijri date.
+  /// Tooltip for the Hijri date.
   ///
   /// In en, this message translates to:
-  /// **'Approximate civil Hijri date'**
+  /// **'Hijri date, Umm al-Qura calendar'**
   String get homeApproximateHijriDate;
 
   /// Play live radio
@@ -2057,7 +2057,7 @@ abstract class AppLocalizations {
   /// Home now card, evening.
   ///
   /// In en, this message translates to:
-  /// **'After Isha · time for the evening remembrance'**
+  /// **'After Maghrib · time for the evening remembrance'**
   String get homeNowEvening;
 
   /// Home now card, bedtime.
@@ -2153,7 +2153,7 @@ abstract class AppLocalizations {
   /// Reminder toggle subtitle.
   ///
   /// In en, this message translates to:
-  /// **'15 minutes after Isha'**
+  /// **'15 minutes after Maghrib'**
   String get remindersEveningSubtitle;
 
   /// Reminder toggle.
@@ -2513,7 +2513,7 @@ abstract class AppLocalizations {
   /// Imsakiya note.
   ///
   /// In en, this message translates to:
-  /// **'Imsak is 10 minutes before Fajr. Days follow the civil Hijri calendar and may differ by a day from local moon sighting.'**
+  /// **'Imsak is 10 minutes before Fajr. Days follow the Umm al-Qura calendar and may differ by a day from local moon sighting.'**
   String get ramadanImsakNote;
 
   /// Table column.
@@ -6521,7 +6521,7 @@ abstract class AppLocalizations {
   /// Subtitle of the seasons reminder.
   ///
   /// In en, this message translates to:
-  /// **'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar'**
+  /// **'Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the Umm al-Qura calendar'**
   String get remindersSeasonsSubtitle;
 
   /// Settings label for the home-screen widget colours.

@@ -99,9 +99,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final hijri = civilHijriDate(
       date,
       locale.languageCode,
-      adjust: ref.watch(
-        libraryDefaultsProvider.select((d) => d.calendar.adjust),
-      ),
+      adjust: ref.watch(hijriAdjustProvider),
     );
     final edition = showMushaf
         ? ref.watch(mushafEditionProvider).asData?.value
@@ -118,8 +116,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .watch(worshipLocationProvider)
         .place
         ?.label(locale.languageCode);
-    // The remembrance due now rides at the foot of the prayer card; between
-    // remembrance times the library cards take its place below.
+    // The remembrance due now rides at the foot of the prayer card.
     final moment = schedule == null || !adhkarOpen
         ? null
         : worshipMomentAt(
@@ -202,6 +199,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )
       else if (showPrayer)
         rise(const _PrayerSetupHero()),
+      gap,
+      rise(const LibraryPromoCarousel()),
       if (schedule != null && shows(AppFeature.ramadan)) ...[
         gap,
         rise(RamadanHomeCard(now: now)),
@@ -211,7 +210,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       gap,
       rise(_QuickAccess(settings: settings)),
       const WebAppBanner(),
-      if (moment == null) ...[gap, rise(const LibraryPromoCarousel())],
       if (edition != null && adhkarOpen) ...[gap, rise(_DuaOfDay(day: date))],
       if (featured != null) ...[
         gap,

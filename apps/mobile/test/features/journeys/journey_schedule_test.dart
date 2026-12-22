@@ -66,8 +66,8 @@ Map<String, Object?> calendarJourney({
 JourneyDefinition definition([Map<String, Object?>? raw]) =>
     JourneyDefinition.parse(jsonDecode(jsonEncode(raw ?? calendarJourney())))!;
 
-/// 1448's civil Ramadan begins on 8 February 2027 and the civil calendar
-/// gives it 30 days, so the civil Eid is 10 March 2027.
+/// 1448's Ramadan begins on 8 February 2027 and the Umm al-Qura calendar
+/// gives it 29 days, so the expected Eid is 9 March 2027.
 final ramadanStart = DateTime.utc(2027, 2, 8);
 
 /// A made-up sunset at 18:00 UTC on every day.
@@ -80,18 +80,19 @@ JourneyEnrollment enrolled() => const JourneyEnrollment(
 
 void main() {
   group('calendar', () {
-    test('civil month dates, with the 30-year cycle', () {
+    test('Umm al-Qura month dates', () {
       const calendar = JourneyCalendar();
       final ramadan = calendar.month(1448, 9)!;
       expect(ramadan.start, ramadanStart);
-      expect(ramadan.length, 30);
+      expect(ramadan.length, 29);
       expect(ramadan.source, JourneyDateSource.expected);
       expect(ramadan.lengthConfirmed, isFalse);
       expect(
         calendar.eventDay(JourneyCalendarEvent.eidAlFitr, 1448),
-        DateTime.utc(2027, 3, 10),
+        DateTime.utc(2027, 3, 9),
       );
       expect(calendar.month(1447, 9)!.start, DateTime.utc(2026, 2, 18));
+      expect(calendar.month(1447, 9)!.length, 30);
       expect(calendar.month(1449, 12), isNotNull);
       expect(calendar.month(0, 9), isNull);
       expect(calendar.month(1448, 13), isNull);
@@ -210,13 +211,31 @@ void main() {
       expect(schedule.slot('PRE3')!.day, DateTime.utc(2027, 2, 5));
       expect(schedule.slot('NIGHT-1')!.day, ramadanStart);
       expect(schedule.slot('NIGHT-30')!.day, DateTime.utc(2027, 3, 9));
-      expect(schedule.slot('EID-0')!.day, DateTime.utc(2027, 3, 10));
+      expect(schedule.slot('EID-0')!.day, DateTime.utc(2027, 3, 9));
       expect(schedule.slot('NIGHT-1')!.dateExpected, isTrue);
       expect(schedule.slot('NIGHT-30')!.mayNotApply, isTrue);
+      // Expected to have 29 days: the thirtieth night waits for a sighting
+      // and is not asked for.
+      expect(schedule.slot('NIGHT-30')!.state, JourneySlotState.skipped);
       expect(
-        schedule.slots.every((s) => s.state == JourneySlotState.upcoming),
+        schedule.slots
+            .where((s) => s.session.id != 'NIGHT-30')
+            .every((s) => s.state == JourneySlotState.upcoming),
         isTrue,
       );
+      expect(schedule.requiredIds, isNot(contains('NIGHT-30')));
+    });
+
+    test('a Ramadan expected to have 30 days asks for the last night', () {
+      final schedule = JourneySchedule.build(
+        definition(),
+        enrolled(),
+        now: DateTime.utc(2026, 2, 1, 12),
+        maghribOn: sunset,
+      );
+      expect(schedule.hijriYear, 1447);
+      expect(schedule.slot('NIGHT-30')!.state, JourneySlotState.upcoming);
+      expect(schedule.slot('NIGHT-30')!.mayNotApply, isTrue);
       expect(schedule.requiredIds, contains('NIGHT-30'));
     });
 
@@ -283,10 +302,10 @@ void main() {
         now: now,
         maghribOn: sunset,
       ).slot('EID-1')!;
-      final before = slot(DateTime.utc(2027, 3, 10, 9));
-      expect(before.day, DateTime.utc(2027, 3, 11));
+      final before = slot(DateTime.utc(2027, 3, 9, 9));
+      expect(before.day, DateTime.utc(2027, 3, 10));
       expect(before.state, JourneySlotState.upcoming);
-      final on = slot(DateTime.utc(2027, 3, 11, 9));
+      final on = slot(DateTime.utc(2027, 3, 10, 9));
       expect(on.state, JourneySlotState.due);
       expect(on.dateExpected, isTrue);
     });

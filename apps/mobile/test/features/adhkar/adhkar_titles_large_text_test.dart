@@ -12,6 +12,7 @@ import 'package:madar_al_huda/features/adhkar/data/adhkar_catalog.dart';
 import 'package:madar_al_huda/features/home/presentation/worship_now_card.dart';
 import 'package:madar_al_huda/features/prayer/domain/prayer_schedule.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
+import 'package:madar_al_huda/features/worship/application/current_worship_moment.dart';
 import 'package:madar_al_huda/features/worship/domain/worship_moment.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,6 +68,28 @@ void main() {
         _wordsWhole(tester, group.title.inLanguage(language));
       }
     });
+
+    for (final now in WorshipMoment.values) {
+      testWidgets('the hub at ${now.name}, large text: $language', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpMadarApp(
+          tester,
+          initialLocation: AppRoutes.adhkar,
+          deviceLocales: [Locale(language)],
+          size: const Size(360, 1800),
+          additionalOverrides: [
+            currentWorshipMomentProvider.overrideWithValue(now),
+          ],
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('adhkar-now')), findsOneWidget);
+        final group = catalog.groups.firstWhere((g) => g.id == now.groupId);
+        _wordsWhole(tester, group.title.inLanguage(language));
+      });
+    }
 
     for (final inHero in [true, false]) {
       testWidgets('the home card at large text: $language, hero $inHero', (

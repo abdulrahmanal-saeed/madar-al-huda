@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/advanced.php';
+require_once __DIR__ . '/hijri-calendar.php';
 
 /*
  * M4-06: the defaults the owner may set for reading, memorising, audio playback, prayer methods and iqama by region, qibla guidance and the
@@ -113,7 +114,7 @@ function defaultsOccasions(): array
     ];
 }
 
-// ---- The tabular Hijri calendar the app uses (civil_hijri_date.dart), ported so a date can be checked here ----------------------------------
+// ---- The Hijri calendar the app uses (hijri-calendar.php), so a date can be checked here -------------------------------------------------
 
 function defaultsEpochDays(string $ymd): int
 {
@@ -125,23 +126,13 @@ function defaultsEpochDays(string $ymd): int
 /** @return array{year:int, month:int, day:int}|null */
 function defaultsHijri(string $ymd): ?array
 {
-    if (!preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $ymd)) return null;
-    $elapsed = defaultsEpochDays($ymd);
-    if ($elapsed < 0) return null;
-    $year = intdiv(30 * $elapsed + 10646, 10631);
-    $dayOfYear = $elapsed - (($year - 1) * 354 + intdiv(3 + 11 * $year, 30));
-    $monthIndex = min(11, intdiv(2 * $dayOfYear, 59));
-    return ['year' => $year, 'month' => $monthIndex + 1, 'day' => $dayOfYear - intdiv(59 * $monthIndex + 1, 2) + 1];
+    return preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $ymd) ? hijriOf($ymd) : null;
 }
 
-/** The Gregorian date (Y-m-d) of a tabular Hijri day, or null when it does not exist. */
+/** The Gregorian date (Y-m-d) of a Hijri day, or null when it does not exist. */
 function defaultsGregorian(int $year, int $month, int $day): ?string
 {
-    if ($year < 1 || $month < 1 || $month > 12 || $day < 1 || $day > 30) return null;
-    $elapsed = ($year - 1) * 354 + intdiv(3 + 11 * $year, 30) + intdiv(59 * ($month - 1) + 1, 2) + $day - 1;
-    $date = (new DateTimeImmutable('0622-07-19', new DateTimeZone('UTC')))->modify(($elapsed >= 0 ? '+' : '') . $elapsed . ' days')->format('Y-m-d');
-    $back = defaultsHijri($date);
-    return $back === ['year' => $year, 'month' => $month, 'day' => $day] ? $date : null;
+    return hijriToCivil($year, $month, $day);
 }
 
 function defaultsAddDays(string $ymd, int $days): string
@@ -377,7 +368,7 @@ function defaultsCalendarValidate(array $in): array
     return ['hijriAdjust' => $adjust, 'hidden' => $hidden, 'overrides' => $overrides];
 }
 
-/** A date given for an occasion after moon sighting. It must be real and within two days of the tabular date. */
+/** A date given for an occasion after moon sighting. It must be real and within two days of the calculated date. */
 function defaultsOverrideValidate(array $row): array
 {
     defaultsNoExtra($row, ['id', 'hijriYear', 'gregorian'], 'تاريخ المناسبة');
@@ -389,8 +380,8 @@ function defaultsOverrideValidate(array $row): array
     if ($date === null) defaultsFail('اكتب التاريخ الميلادي بصيغة سنة-شهر-يوم وليكن يومًا حقيقيًا.');
     $o = defaultsOccasions()[$id];
     $tabular = defaultsGregorian($year, $o['month'], $o['day']);
-    if ($tabular === null) defaultsFail('تعذّر حساب التاريخ الجدولي لهذه المناسبة.');
-    if (abs(defaultsDayDiff($date, $tabular)) > DEFAULTS_OVERRIDE_DAYS) defaultsFail('التاريخ يبعد أكثر من يومين عن الحساب الجدولي (' . $tabular . ')؛ راجع التاريخ أو السنة الهجرية.');
+    if ($tabular === null) defaultsFail('تعذّر حساب تاريخ أم القرى لهذه المناسبة.');
+    if (abs(defaultsDayDiff($date, $tabular)) > DEFAULTS_OVERRIDE_DAYS) defaultsFail('التاريخ يبعد أكثر من يومين عن حساب أم القرى (' . $tabular . ')؛ راجع التاريخ أو السنة الهجرية.');
     return ['id' => $id, 'hijriYear' => $year, 'gregorian' => $date];
 }
 
@@ -401,7 +392,7 @@ function defaultsCalendarSet(array $payload, array $in): array
     return defaultsStoreWrite($payload, $store);
 }
 
-/** The Ramadan journey dates the installed app already reads (`app.ramadan`): a start within three days of the tabular one. */
+/** The Ramadan journey dates the installed app already reads (`app.ramadan`): a start within three days of the calculated one. */
 function defaultsRamadanProblems(?array $payload): array
 {
     $r = $payload['app']['ramadan'] ?? null;
@@ -416,7 +407,7 @@ function defaultsRamadanProblems(?array $payload): array
         if ($g !== null && ($best === null || abs(defaultsDayDiff($start, $g)) < abs(defaultsDayDiff($start, $best)))) $best = $g;
     }
     return $best !== null && abs(defaultsDayDiff($start, $best)) > DEFAULTS_RAMADAN_DAYS
-        ? ['أول رمضان (' . $start . ') يبعد أكثر من ' . DEFAULTS_RAMADAN_DAYS . ' أيام عن الحساب الجدولي (' . $best . ').'] : [];
+        ? ['أول رمضان (' . $start . ') يبعد أكثر من ' . DEFAULTS_RAMADAN_DAYS . ' أيام عن حساب أم القرى (' . $best . ').'] : [];
 }
 
 /** The Hijri date of a day under the owner's shift (only readers that understand `calendar` apply it). */
@@ -425,7 +416,7 @@ function defaultsHijriShifted(string $ymd, int $adjust): ?array
     return defaultsHijri(defaultsAddDays($ymd, $adjust));
 }
 
-/** The occasions in the year after [$today]: tabular date, the owner's date when given, whether it is hidden. */
+/** The occasions in the year after [$today]: calculated date, the owner's date when given, whether it is hidden. */
 function defaultsOccasionDates(array $payload, string $today): array
 {
     $store = defaultsStoreOf($payload)['calendar'];

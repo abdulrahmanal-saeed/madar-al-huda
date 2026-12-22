@@ -164,6 +164,11 @@ class DhikrEntry {
           (data['wording'] as Map<String, Object?>?)?['draftMeaningEn']
               as String?,
       meaning = (data['wording'] as Map<String, Object?>?)?['en'] as String?,
+      prayers = {
+        if (data['prayers'] case final List<Object?> prayers)
+          for (final prayer in prayers)
+            if (DhikrGroup.prayers.contains(prayer)) prayer! as String,
+      },
       source = _source(data['source']);
 
   static LocalizedLabel? _source(Object? value) {
@@ -187,6 +192,10 @@ class DhikrEntry {
   /// Where an own-text dhikr comes from, e.g. «رواه مسلم».
   final LocalizedLabel? source;
 
+  /// The prayers this dhikr is said after; empty for all five. It only
+  /// narrows the after-prayer group.
+  final Set<String> prayers;
+
   /// Favourites key: the narration, or this entry for an own-text dhikr.
   String savedKey(DhikrVariant variant) =>
       variant.hadith == null ? 'own:$id' : 'hadith:${variant.hadith}';
@@ -201,8 +210,12 @@ class DhikrGroup {
 
   bool get isAfterPrayer => id == 'after-prayer';
 
-  DhikrGroup prayerSession(String prayer) =>
-      DhikrGroup('$id-$prayer', title, entries);
+  /// What is said after one prayer: the group without the entries that
+  /// belong to other prayers.
+  DhikrGroup prayerSession(String prayer) => DhikrGroup('$id-$prayer', title, [
+    for (final entry in entries)
+      if (entry.prayers.isEmpty || entry.prayers.contains(prayer)) entry,
+  ]);
 
   static const prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 }

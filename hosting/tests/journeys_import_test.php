@@ -234,7 +234,7 @@ ji($withdrawn['withdrawn'] && jrnCurrentRelease($db, 'synthetic-third') === null
 ji(json_decode(jrnStageBundle($db)['files']['catalog.json'], true)['journeys'] === [], 'a withdrawn journey leaves the catalog');
 jiRejects(fn () => jrnWithdraw($db, 'synthetic-third', true, 'owner'), 'no release');
 
-// Calendar editions follow the app's tabular calendar and corrections.
+// Calendar editions follow the app's Umm al-Qura calendar and corrections.
 $calendar = ['id' => 'synthetic-season', 'version' => 1, 'title' => ['ar' => 'موسم', 'en' => 'Season'], 'category' => 'season',
     'publication' => 'draft', 'plans' => [['id' => 'year', 'strategy' => 'conditional-calendar']], 'phases' => [
         ['id' => 'before', 'sessions' => [['id' => 'B-01', 'anchor' => ['event' => 'ramadan-start', 'offsetDays' => -1]]]],
@@ -243,18 +243,18 @@ $calendar = ['id' => 'synthetic-season', 'version' => 1, 'title' => ['ar' => 'م
         ['id' => 'after', 'sessions' => [['id' => 'A-01', 'anchor' => ['event' => 'eid-al-fitr', 'offsetDays' => 0, 'unlock' => 'eve']]]]]];
 $calendar = jrnParseDefinition($calendar);
 ji(jrnValidateDefinition($calendar) === [], 'the synthetic calendar journey is valid');
-$edition = jrnCalendarEdition($calendar, 1448);
+$edition = jrnCalendarEdition($calendar, 1447);
 $dates = array_column($edition['sessions'], 'date', 'id');
-ji($edition['months']['1448-09']['start'] === '2027-02-08' && $dates['B-01'] === '2027-02-07' && $dates['D-01'] === '2027-02-08',
-    'Ramadan 1448 starts on the tabular date');
-ji($edition['months']['1448-09']['length'] === 30 && $dates['A-01'] === '2027-03-10', 'Eid follows a 30-day month');
+ji($edition['months']['1447-09']['start'] === '2026-02-18' && $dates['B-01'] === '2026-02-17' && $dates['D-01'] === '2026-02-18',
+    'Ramadan 1447 starts on the Umm al-Qura date');
+ji($edition['months']['1447-09']['length'] === 30 && $dates['A-01'] === '2026-03-20', 'Eid follows a 30-day month');
 $byId = array_column($edition['sessions'], null, 'id');
 ji($byId['D-30']['applies'] && $byId['D-30']['mayNotApply'] && $byId['A-01']['onEidDay'], 'the 30th day may not apply until confirmed');
-ji($byId['A-01']['opens'] === 'maghrib of 2027-03-09', 'an eve session opens the evening before');
-$short = jrnCalendarEdition($calendar, 1448, ['1448-09' => ['shift' => 1, 'length' => 29]]);
+ji($byId['A-01']['opens'] === 'maghrib of 2026-03-19', 'an eve session opens the evening before');
+$short = jrnCalendarEdition($calendar, 1447, ['1447-09' => ['shift' => 1, 'length' => 29]]);
 $byId = array_column($short['sessions'], null, 'id');
-ji($byId['D-01']['date'] === '2027-02-09' && !$byId['D-30']['applies'] && !$byId['D-30']['mayNotApply']
-    && $byId['A-01']['date'] === '2027-03-10' && $short['sessionsByPhase']['during'] === 1, 'a confirmed 29-day month skips day 30');
+ji($byId['D-01']['date'] === '2026-02-19' && !$byId['D-30']['applies'] && !$byId['D-30']['mayNotApply']
+    && $byId['A-01']['date'] === '2026-03-20' && $short['sessionsByPhase']['during'] === 1, 'a confirmed 29-day month skips day 30');
 jiRejects(fn () => jrnCalendarEdition($calendar, 1448, ['1448-09' => ['shift' => 2]]), 'shift');
 jiRejects(fn () => jrnCalendarEdition(jiDefinition(), 1448), 'not calendar-based');
 

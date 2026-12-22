@@ -1079,9 +1079,9 @@
   "@increaseReadingPace": {
     "description": "More pages per session"
   },
-  "homeApproximateHijriDate": "Approximate civil Hijri date",
+  "homeApproximateHijriDate": "Hijri date, Umm al-Qura calendar",
   "@homeApproximateHijriDate": {
-    "description": "Tooltip for the approximate civil Hijri date."
+    "description": "Tooltip for the Hijri date."
   },
   "radioPlay": "Play live radio",
   "@radioPlay": {
@@ -1163,7 +1163,7 @@
   "@homeNowMorning": {"description":"Home now card, morning."},
   "homeNowAfterPrayer": "Right after the prayer",
   "@homeNowAfterPrayer": {"description":"Home now card, after a prayer."},
-  "homeNowEvening": "After Isha · time for the evening remembrance",
+  "homeNowEvening": "After Maghrib · time for the evening remembrance",
   "@homeNowEvening": {"description":"Home now card, evening."},
   "homeNowBedtime": "Before you sleep",
   "@homeNowBedtime": {"description":"Home now card, bedtime."},
@@ -1195,7 +1195,7 @@
   "@remindersMorningSubtitle": {"description":"Reminder toggle subtitle."},
   "remindersEvening": "Evening remembrance",
   "@remindersEvening": {"description":"Reminder toggle and notification title."},
-  "remindersEveningSubtitle": "15 minutes after Isha",
+  "remindersEveningSubtitle": "15 minutes after Maghrib",
   "@remindersEveningSubtitle": {"description":"Reminder toggle subtitle."},
   "remindersAfterPrayer": "Remembrance after prayer",
   "@remindersAfterPrayer": {"description":"Reminder toggle."},
@@ -1315,7 +1315,7 @@
   "@ramadanImsak": {"description":"Time of imsak.","placeholders":{"time":{"type":"String"}}},
   "ramadanImsakiya": "Imsakiya",
   "@ramadanImsakiya": {"description":"Ramadan timetable title."},
-  "ramadanImsakNote": "Imsak is 10 minutes before Fajr. Days follow the civil Hijri calendar and may differ by a day from local moon sighting.",
+  "ramadanImsakNote": "Imsak is 10 minutes before Fajr. Days follow the Umm al-Qura calendar and may differ by a day from local moon sighting.",
   "@ramadanImsakNote": {"description":"Imsakiya note."},
   "ramadanColumnDay": "Day",
   "@ramadanColumnDay": {"description":"Table column."},
@@ -2683,7 +2683,7 @@
   "@remindersDuhaSubtitle": {"description":"Subtitle of the Duha reminder."},
   "remindersSeasons": "Islamic seasons",
   "@remindersSeasons": {"description":"Reminder setting for Dhul-Hijjah, Eid and the last ten of Ramadan."},
-  "remindersSeasonsSubtitle": "Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the calculated Hijri calendar",
+  "remindersSeasonsSubtitle": "Dhul-Hijjah, Arafah, the two Eids and the last ten of Ramadan, by the Umm al-Qura calendar",
   "@remindersSeasonsSubtitle": {"description":"Subtitle of the seasons reminder."},
   "widgetStyleTitle": "Home-screen widget style",
   "@widgetStyleTitle": {"description":"Settings label for the home-screen widget colours."},

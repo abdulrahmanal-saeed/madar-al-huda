@@ -57,10 +57,10 @@ class AdhkarProgress {
 
   int completedInGroup(String day, DhikrGroup group) => group.isAfterPrayer
       ? DhikrGroup.prayers
+            .map(group.prayerSession)
             .where(
-              (prayer) =>
-                  completedEntries(day, group.prayerSession(prayer)) ==
-                  group.entries.length,
+              (session) =>
+                  completedEntries(day, session) == session.entries.length,
             )
             .length
       : completedEntries(day, group);

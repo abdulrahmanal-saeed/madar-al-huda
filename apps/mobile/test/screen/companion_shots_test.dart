@@ -1,0 +1,124 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:madar_al_huda/core/content/app_settings.dart';
+import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/features/settings/data/settings_repository.dart';
+import 'package:madar_al_huda/features/worship/application/current_worship_moment.dart';
+import 'package:madar_al_huda/features/worship/application/worship_location.dart';
+import 'package:madar_al_huda/features/worship/domain/worship_moment.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/pump_app.dart';
+
+/// Writes PNG pictures of the daily-companion screens for review. Off by
+/// default; run with
+/// `MADAR_SCREENSHOTS=/some/folder flutter test test/screen/companion_shots_test.dart`.
+final _folder = Platform.environment['MADAR_SCREENSHOTS'];
+
+Future<void> _loadFonts() async {
+  final manifest =
+      jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
+  for (final family in manifest.cast<Map<String, dynamic>>()) {
+    final loader = FontLoader(family['family'] as String);
+    for (final font in (family['fonts'] as List).cast<Map<String, dynamic>>()) {
+      loader.addFont(rootBundle.load(font['asset'] as String));
+    }
+    await loader.load();
+  }
+  final sdk = Platform.environment['FLUTTER_ROOT'] ?? '';
+  for (final (family, file) in [
+    ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+    ('Roboto', 'Roboto-Regular.ttf'),
+  ]) {
+    final path = File('$sdk/bin/cache/artifacts/material_fonts/$file');
+    if (!path.existsSync()) continue;
+    final bytes = path.readAsBytesSync();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  }
+}
+
+Future<void> _save(WidgetTester tester, String name) async {
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer! as OffsetLayer;
+  final image = await tester.runAsync(
+    () => layer.toImage(Offset.zero & view.size, pixelRatio: 2),
+  );
+  final png = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.png),
+  );
+  image!.dispose();
+  File('$_folder/$name.png')
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(png!.buffer.asUint8List());
+}
+
+void main() {
+  setUpAll(() async {
+    if (_folder != null) await _loadFonts();
+  });
+
+  void shot(
+    String name,
+    String route, {
+    List<Override> overrides = const [],
+    double height = 915,
+  }) {
+    for (final (tag, language, theme) in [
+      ('ar-light', 'ar', 'light'),
+      ('en-dark', 'en', 'dark'),
+    ]) {
+      testWidgets('$name $tag', skip: _folder == null, (tester) async {
+        await pumpMadarApp(
+          tester,
+          store: InMemoryKeyValueStore({
+            SettingsRepository.themeKey: theme,
+            WorshipLocationController.cityKey: 'dubai',
+          }),
+          deviceLocales: [Locale(language)],
+          initialLocation: route,
+          size: Size(412, height),
+          additionalOverrides: [
+            appSettingsProvider.overrideWithValue(
+              AppSettings.fromFeed({
+                'app': {
+                  'promo': {
+                    'custom': [
+                      for (var i = 1; i <= 3; i++)
+                        {
+                          'ar': 'بطاقة تجريبية بعنوان طويل $i',
+                          'en': 'A sample card with a longer title $i',
+                          'tone': i,
+                          'route': 'quran',
+                        },
+                    ],
+                  },
+                },
+              }, DateTime.now()),
+            ),
+            ...overrides,
+          ],
+        );
+        await _save(tester, '$name-$tag');
+      });
+    }
+  }
+
+  shot('home', AppRoutes.home, height: 1500);
+  for (final moment in [null, WorshipMoment.evening]) {
+    shot(
+      'adhkar-${moment?.name ?? 'between'}',
+      AppRoutes.adhkar,
+      overrides: [currentWorshipMomentProvider.overrideWithValue(moment)],
+    );
+  }
+  shot('after-prayer', AppRoutes.adhkarGroup('after-prayer'));
+}

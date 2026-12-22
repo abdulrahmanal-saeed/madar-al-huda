@@ -1,5 +1,5 @@
 {
-    "note": "Pinned from the shipped adhan_dart 2.0.1 and civilHijri on 2026-12-21; a regression fixture, not an authority statement.",
+    "note": "Pinned from the shipped adhan_dart 2.0.1 and, for the Hijri dates, ICU's islamic-umalqura calendar on 2026-12-22; a regression fixture, not an authority statement.",
     "methods": {
         "egyptian": {
             "fajrAngle": 19.5,
@@ -295,12 +295,12 @@
         "2026-12-21": {
             "year": 1448,
             "month": 7,
-            "day": 11
+            "day": 12
         },
         "2027-02-07": {
             "year": 1448,
             "month": 8,
-            "day": 29
+            "day": 30
         },
         "2027-02-08": {
             "year": 1448,
@@ -309,23 +309,23 @@
         },
         "2027-03-09": {
             "year": 1448,
-            "month": 9,
-            "day": 30
+            "month": 10,
+            "day": 1
         },
         "2027-03-10": {
             "year": 1448,
             "month": 10,
-            "day": 1
+            "day": 2
         },
         "2027-05-16": {
             "year": 1448,
             "month": 12,
-            "day": 9
+            "day": 10
         },
         "2027-05-17": {
             "year": 1448,
             "month": 12,
-            "day": 10
+            "day": 11
         },
         "2027-06-06": {
             "year": 1449,
@@ -335,7 +335,7 @@
         "2027-08-16": {
             "year": 1449,
             "month": 3,
-            "day": 13
+            "day": 14
         }
     },
     "countries": {
