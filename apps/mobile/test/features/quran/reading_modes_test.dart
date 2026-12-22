@@ -1,6 +1,9 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:madar_al_huda/app/app_shell.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/quran/application/reading_preferences.dart';
@@ -158,5 +161,196 @@ void main() {
     await tester.drag(flip, const Offset(40, 0));
     await tester.pumpAndSettle();
     expect(controller.page, 0);
+  });
+
+  group('on a computer', () {
+    double page(WidgetTester tester) =>
+        tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+
+    Future<void> wheel(
+      WidgetTester tester,
+      Offset delta, {
+      required Duration at,
+    }) async {
+      final mouse = TestPointer(9, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(
+        mouse.hover(tester.getCenter(find.byType(PageView)), timeStamp: at),
+      );
+      await tester.sendEventToBinding(mouse.scroll(delta, timeStamp: at));
+    }
+
+    double scale(WidgetTester tester) => tester
+        .widget<InteractiveViewer>(find.byType(InteractiveViewer).first)
+        .transformationController!
+        .value
+        .getMaxScaleOnAxis();
+
+    testWidgets('the arrows and the page keys turn whole pages', (
+      tester,
+    ) async {
+      final store = _store(ReadingMode.page);
+      await pumpMadarApp(
+        tester,
+        store: store,
+        initialLocation: AppRoutes.quran,
+      );
+      await tester.pumpAndSettle();
+      for (final (key, expected) in [
+        (LogicalKeyboardKey.arrowRight, 0),
+        (LogicalKeyboardKey.arrowLeft, 1),
+        (LogicalKeyboardKey.pageDown, 2),
+        (LogicalKeyboardKey.pageUp, 1),
+        (LogicalKeyboardKey.arrowRight, 0),
+        (LogicalKeyboardKey.arrowLeft, 1),
+      ]) {
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(page(tester), expected, reason: key.keyLabel);
+      }
+      expect(_savedPage(store), 2);
+      // Alt with an arrow is the browser's own Back.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(page(tester), 1);
+    });
+
+    testWidgets('keys do nothing behind another tab, and work on return', (
+      tester,
+    ) async {
+      await pumpMadarApp(
+        tester,
+        store: _store(ReadingMode.page),
+        initialLocation: AppRoutes.quran,
+      );
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<PageView>(find.byType(PageView))
+          .controller!;
+      Finder tab(String label) => find.descendant(
+        of: find.byKey(AppShell.navigationBarKey),
+        matching: find.byTooltip(label),
+      );
+      await tester.tap(tab('Library'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(controller.page, 0);
+      await tester.tap(tab('Quran'));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(controller.page, 1);
+    });
+
+    testWidgets('a flick of the wheel turns one page and never enlarges it', (
+      tester,
+    ) async {
+      await pumpMadarApp(
+        tester,
+        store: _store(ReadingMode.page),
+        initialLocation: AppRoutes.quran,
+      );
+      await tester.pumpAndSettle();
+      for (final ms in [1000, 1030, 1060, 1090]) {
+        await wheel(
+          tester,
+          const Offset(0, 100),
+          at: Duration(milliseconds: ms),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(page(tester), 1);
+      await wheel(tester, const Offset(0, 100), at: const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(page(tester), 2);
+      await wheel(
+        tester,
+        const Offset(0, -100),
+        at: const Duration(seconds: 3),
+      );
+      await tester.pumpAndSettle();
+      expect(page(tester), 1);
+      expect(scale(tester), 1);
+    });
+
+    testWidgets('an enlarged page holds still until a double click', (
+      tester,
+    ) async {
+      await pumpMadarApp(
+        tester,
+        store: _store(ReadingMode.page),
+        initialLocation: AppRoutes.quran,
+      );
+      await tester.pumpAndSettle();
+      final centre = tester.getCenter(find.byType(PageView));
+      final mouse = TestPointer(9, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(mouse.hover(centre));
+      await tester.sendEventToBinding(mouse.scale(2));
+      await tester.pumpAndSettle();
+      expect(scale(tester), closeTo(2, .001));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await wheel(tester, const Offset(0, 100), at: const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(page(tester), 0);
+      await tester.tapAt(centre, kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(centre, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(scale(tester), closeTo(1, .001));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(page(tester), 1);
+    });
+
+    for (final mode in [ReadingMode.page, ReadingMode.swipe]) {
+      testWidgets('${mode.name}: dragging with the mouse turns the page', (
+        tester,
+      ) async {
+        await pumpMadarApp(
+          tester,
+          store: _store(mode),
+          initialLocation: AppRoutes.quran,
+        );
+        await tester.pumpAndSettle();
+        // Slowly, a few pixels at a time, and in one quick pull.
+        for (final (steps, expected) in [(60, 1), (3, 2)]) {
+          final hand = await tester.startGesture(
+            tester.getCenter(find.byType(PageView)) - const Offset(200, 0),
+            kind: PointerDeviceKind.mouse,
+          );
+          for (var i = 0; i < steps; i++) {
+            await hand.moveBy(Offset(420 / steps, 0));
+            await tester.pump(const Duration(milliseconds: 8));
+          }
+          await hand.up();
+          await tester.pumpAndSettle();
+          expect(page(tester), expected);
+        }
+      });
+    }
+
+    testWidgets('flip: the arrows turn the page like paper', (tester) async {
+      final store = _store(ReadingMode.flip);
+      await pumpMadarApp(
+        tester,
+        store: store,
+        initialLocation: AppRoutes.quran,
+      );
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<PageFlipView>(find.byType(PageFlipView))
+          .controller;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(controller.page, 1);
+      expect(_savedPage(store), 2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(controller.page, 0);
+    });
   });
 }

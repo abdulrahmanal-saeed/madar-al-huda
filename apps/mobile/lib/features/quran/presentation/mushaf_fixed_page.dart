@@ -254,6 +254,37 @@ class _MushafFixedPageState extends State<MushafFixedPage> {
     _hold(false);
   }
 
+  Drag? _mouseDrag;
+
+  /// The zoom would claim a mouse drag before the pages see it, though it has
+  /// no use for one until the page is enlarged. Here the drag goes to them.
+  Widget _mouseTurns(Widget child) => RawGestureDetector(
+    excludeFromSemantics: true,
+    gestures: {
+      if (!_holding)
+        HorizontalDragGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<
+              HorizontalDragGestureRecognizer
+            >(
+              () => HorizontalDragGestureRecognizer(
+                debugOwner: this,
+                supportedDevices: const {PointerDeviceKind.mouse},
+              ),
+              (recognizer) => recognizer
+                ..onStart = (details) {
+                  _mouseDrag = Scrollable.maybeOf(
+                    context,
+                    axis: Axis.horizontal,
+                  )?.position.drag(details, () => _mouseDrag = null);
+                }
+                ..onUpdate = ((details) => _mouseDrag?.update(details))
+                ..onEnd = ((details) => _mouseDrag?.end(details))
+                ..onCancel = () => _mouseDrag?.cancel(),
+            ),
+    },
+    child: child,
+  );
+
   LongPressGestureRecognizer _recognizer(AyahRef ref) =>
       _recognizers.putIfAbsent(ref, LongPressGestureRecognizer.new)
         ..onLongPress = () => widget.onVerse(ref);
@@ -329,6 +360,10 @@ class _MushafFixedPageState extends State<MushafFixedPage> {
               },
               onPointerUp: (_) => _lifted(),
               onPointerCancel: (_) => _lifted(),
+              // A trackpad pinch enlarges without a finger on the screen.
+              onPointerSignal: (event) {
+                if (event is PointerScaleEvent) _hold(_zoomed);
+              },
               child: GestureDetector(
                 onDoubleTap: _holding ? _reset : null,
                 child: InteractiveViewer(
@@ -336,25 +371,29 @@ class _MushafFixedPageState extends State<MushafFixedPage> {
                   minScale: 1,
                   maxScale: 4,
                   panEnabled: _holding,
-                  child: LayoutBuilder(
-                    builder: (context, box) => switch (printed) {
-                      final page? when page.lines.isNotEmpty => _printedPage(
-                        context,
-                        box.biggest,
-                        page,
-                        family!,
-                      ),
-                      _ when printed != null || fallback => _TextPage(
-                        verses: verses,
-                        edition: widget.edition,
-                        size: box.biggest,
-                        colors: widget.colors,
-                        highlight: widget.highlight,
-                        selected: widget.selected,
-                        recognizer: _recognizer,
-                      ),
-                      _ => const SizedBox.expand(),
-                    },
+                  // The mouse wheel turns pages, it does not enlarge them.
+                  scaleFactor: double.infinity,
+                  child: _mouseTurns(
+                    LayoutBuilder(
+                      builder: (context, box) => switch (printed) {
+                        final page? when page.lines.isNotEmpty => _printedPage(
+                          context,
+                          box.biggest,
+                          page,
+                          family!,
+                        ),
+                        _ when printed != null || fallback => _TextPage(
+                          verses: verses,
+                          edition: widget.edition,
+                          size: box.biggest,
+                          colors: widget.colors,
+                          highlight: widget.highlight,
+                          selected: widget.selected,
+                          recognizer: _recognizer,
+                        ),
+                        _ => const SizedBox.expand(),
+                      },
+                    ),
                   ),
                 ),
               ),

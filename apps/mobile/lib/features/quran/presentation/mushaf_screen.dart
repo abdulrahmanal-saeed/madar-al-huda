@@ -39,6 +39,7 @@ import '../domain/quran_storage_contracts.dart';
 import 'mushaf_index.dart';
 import 'mushaf_page_view.dart';
 import 'page_flip_view.dart';
+import 'page_turn_input.dart';
 import 'quran_meaning_view.dart';
 import 'reading_settings_sheet.dart';
 import 'recitation_player.dart';
@@ -373,6 +374,26 @@ class _ReaderState extends ConsumerState<_Reader> {
     if (_scroll.isAttached) _scroll.jumpTo(index: item);
     if (_swipe?.hasClients ?? false) _swipe!.jumpToPage(item);
     _flip?.jumpToPage(item);
+  }
+
+  /// Turns one item forward or back, for a mouse wheel or a key.
+  void _turnPage(ReadingMode mode, int by, int items) {
+    if (_pagesHeld) return;
+    if (mode == ReadingMode.flip) return _flip?.turn(by);
+    final swipe = _swipe;
+    if (swipe == null || !swipe.hasClients) return;
+    final item = (swipe.page!.round() + by).clamp(0, items - 1);
+    if (MediaQuery.of(context).disableAnimations) {
+      swipe.jumpToPage(item);
+    } else {
+      unawaited(
+        swipe.animateToPage(
+          item,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
   }
 
   /// A page turned in the swipe or flip mode becomes the reading position.
@@ -842,56 +863,64 @@ class _ReaderState extends ConsumerState<_Reader> {
           child: Column(
             children: [
               Expanded(
-                child: switch (reading.mode) {
-                  ReadingMode.page => Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: PageView.builder(
-                      key: ValueKey('page-$spread$division'),
-                      controller: _swipeFor(spread),
-                      physics: _pagesHeld
-                          ? const NeverScrollableScrollPhysics()
-                          : null,
-                      // The next and previous pages are ready before the turn.
-                      allowImplicitScrolling: true,
+                child: PageTurnInput(
+                  onTurn: reading.mode == ReadingMode.scroll
+                      ? null
+                      : (by) => _turnPage(reading.mode, by, items),
+                  wholePages: reading.mode == ReadingMode.page,
+                  child: switch (reading.mode) {
+                    ReadingMode.page => Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: PageView.builder(
+                        key: ValueKey('page-$spread$division'),
+                        controller: _swipeFor(spread),
+                        physics: _pagesHeld
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
+                        // The next and previous pages are ready before the turn.
+                        allowImplicitScrolling: true,
+                        itemCount: items,
+                        onPageChanged: _pageTurned,
+                        itemBuilder: item,
+                      ),
+                    ),
+                    ReadingMode.scroll => ScrollablePositionedList.builder(
+                      // A new list when the spread changes (rotation), opened
+                      // where the reader is.
+                      key: ValueKey('scroll-$spread$division'),
+                      initialScrollIndex:
+                          widget.edition.pageOf(_current) ~/ spread,
+                      itemScrollController: _scroll,
+                      itemPositionsListener: _positions,
                       itemCount: items,
-                      onPageChanged: _pageTurned,
                       itemBuilder: item,
                     ),
-                  ),
-                  ReadingMode.scroll => ScrollablePositionedList.builder(
-                    // A new list when the spread changes (rotation), opened
-                    // where the reader is.
-                    key: ValueKey('scroll-$spread$division'),
-                    initialScrollIndex:
-                        widget.edition.pageOf(_current) ~/ spread,
-                    itemScrollController: _scroll,
-                    itemPositionsListener: _positions,
-                    itemCount: items,
-                    itemBuilder: item,
-                  ),
-                  // The Mushaf reads right to left in every app language.
-                  ReadingMode.swipe => Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: PageView.builder(
-                      key: ValueKey('swipe-$spread$division'),
-                      controller: _swipeFor(spread),
+                    // The Mushaf reads right to left in every app language.
+                    ReadingMode.swipe => Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: PageView.builder(
+                        key: ValueKey('swipe-$spread$division'),
+                        controller: _swipeFor(spread),
+                        itemCount: items,
+                        onPageChanged: _pageTurned,
+                        itemBuilder: (context, index) =>
+                            SingleChildScrollView(child: item(context, index)),
+                      ),
+                    ),
+                    ReadingMode.flip => PageFlipView(
+                      key: ValueKey('flip-$spread$division'),
+                      controller: _flipFor(spread),
                       itemCount: items,
                       onPageChanged: _pageTurned,
-                      itemBuilder: (context, index) =>
-                          SingleChildScrollView(child: item(context, index)),
+                      itemBuilder: (context, index) => ColoredBox(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        child: SingleChildScrollView(
+                          child: item(context, index),
+                        ),
+                      ),
                     ),
-                  ),
-                  ReadingMode.flip => PageFlipView(
-                    key: ValueKey('flip-$spread$division'),
-                    controller: _flipFor(spread),
-                    itemCount: items,
-                    onPageChanged: _pageTurned,
-                    itemBuilder: (context, index) => ColoredBox(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      child: SingleChildScrollView(child: item(context, index)),
-                    ),
-                  ),
-                },
+                  },
+                ),
               ),
               if (!focused && widget.editionUnavailable)
                 _NoticeStrip(
