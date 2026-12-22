@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../core/learning/spaced_review.dart';
+import '../core/storage/sync_rows.dart' show SyncRow;
 import '../features/academy/data/academy_user_store.dart';
 import '../features/academy/domain/academy_review.dart';
 
@@ -299,4 +300,11 @@ class MemoryLearner implements AcademyUserStore {
     _earned.clear();
     _certificates.clear();
   }
+
+  /// The preview has no account.
+  @override
+  Future<List<Map<String, Object?>>> syncRows(String table) async => const [];
+
+  @override
+  Future<void> applySyncRows(String table, List<SyncRow> changes) async {}
 }
