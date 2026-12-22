@@ -648,7 +648,7 @@ class AcademySource extends _TablesSource {
   ];
 
   @override
-  Future<List<_Json>?> rows(String table) async =>
+  Future<List<Map<String, Object?>>?> rows(String table) async =>
       (await _open())?.syncRows(table);
 
   @override
@@ -714,7 +714,7 @@ class HadithSource extends _TablesSource {
   ];
 
   @override
-  Future<List<_Json>?> rows(String table) async =>
+  Future<List<Map<String, Object?>>?> rows(String table) async =>
       (await _open())?.syncRows(table);
 
   @override
