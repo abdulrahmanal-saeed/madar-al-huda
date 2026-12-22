@@ -9,11 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/content/app_settings.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
 import 'package:madar_al_huda/features/settings/data/settings_repository.dart';
 import 'package:madar_al_huda/features/worship/application/current_worship_moment.dart';
 import 'package:madar_al_huda/features/worship/application/worship_location.dart';
 import 'package:madar_al_huda/features/worship/domain/worship_moment.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../helpers/pump_app.dart';
 
@@ -81,7 +81,7 @@ void main() {
           tester,
           store: InMemoryKeyValueStore({
             SettingsRepository.themeKey: theme,
-            WorshipLocationController.cityKey: 'dubai',
+            WorshipLocationController.cityKey: ManualCity.dubai.id,
           }),
           deviceLocales: [Locale(language)],
           initialLocation: route,
@@ -121,4 +121,6 @@ void main() {
     );
   }
   shot('after-prayer', AppRoutes.adhkarGroup('after-prayer'));
+  shot('prayer', AppRoutes.prayerTimes, height: 1700);
+  shot('prayer-month', AppRoutes.prayerMonth, height: 1700);
 }

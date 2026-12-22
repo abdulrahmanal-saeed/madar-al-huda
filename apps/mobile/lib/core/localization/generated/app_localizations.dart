@@ -3092,11 +3092,107 @@ abstract class AppLocalizations {
   /// **'Radio'**
   String get homeRadio;
 
-  /// Prayer settings header.
+  /// Heading over the night times card on the prayer page
   ///
   /// In en, this message translates to:
-  /// **'Calculation'**
-  String get prayerSettingsTitle;
+  /// **'Night and disapproved times'**
+  String get nightTimesTitle;
+
+  /// Label: the middle of the night
+  ///
+  /// In en, this message translates to:
+  /// **'Middle of the night'**
+  String get nightMiddle;
+
+  /// Label: start of the last third of the night
+  ///
+  /// In en, this message translates to:
+  /// **'Last third'**
+  String get nightLastThird;
+
+  /// Heading over the times voluntary prayer is not offered
+  ///
+  /// In en, this message translates to:
+  /// **'When voluntary prayer is not offered'**
+  String get disapprovedTitle;
+
+  /// Row: from sunrise until the sun is up
+  ///
+  /// In en, this message translates to:
+  /// **'As the sun rises'**
+  String get disapprovedAfterSunrise;
+
+  /// Row: while the sun stands at midday
+  ///
+  /// In en, this message translates to:
+  /// **'Just before Dhuhr'**
+  String get disapprovedMidday;
+
+  /// Row: while the sun sets
+  ///
+  /// In en, this message translates to:
+  /// **'As the sun sets'**
+  String get disapprovedBeforeSunset;
+
+  /// Badge on the span running now
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get disapprovedNow;
+
+  /// Source and limits of the disapproved times
+  ///
+  /// In en, this message translates to:
+  /// **'Sahih Muslim 831. The minutes are estimates. It also covers the time after the Fajr prayer until the sun has risen, and after the Asr prayer until sunset (Al-Bukhari 586). A missed obligatory prayer is made up at any time.'**
+  String get disapprovedNote;
+
+  /// Row and sheet title for method, Asr and iqama settings
+  ///
+  /// In en, this message translates to:
+  /// **'Times and iqama settings'**
+  String get prayerSettingsRow;
+
+  /// Title of the monthly timetable page
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly prayer times'**
+  String get prayerMonthTitle;
+
+  /// Subtitle of the row that opens the monthly timetable
+  ///
+  /// In en, this message translates to:
+  /// **'A Gregorian or Hijri table to read and share'**
+  String get prayerMonthSubtitle;
+
+  /// Tooltip: share the month as a picture
+  ///
+  /// In en, this message translates to:
+  /// **'Share the table'**
+  String get prayerMonthShare;
+
+  /// Tooltip: previous month
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get prayerMonthPrevious;
+
+  /// Tooltip: next month
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get prayerMonthNext;
+
+  /// Choice: Gregorian months
+  ///
+  /// In en, this message translates to:
+  /// **'Gregorian'**
+  String get calendarGregorian;
+
+  /// Choice: Hijri months
+  ///
+  /// In en, this message translates to:
+  /// **'Hijri'**
+  String get calendarHijri;
 
   /// Timetable navigation.
   ///

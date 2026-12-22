@@ -1511,8 +1511,74 @@
   "@homeQuickAccess": {"description":"Home shortcuts header."},
   "homeRadio": "Radio",
   "@homeRadio": {"description":"Short radio shortcut label."},
-  "prayerSettingsTitle": "Calculation",
-  "@prayerSettingsTitle": {"description":"Prayer settings header."},
+  "nightTimesTitle": "Night and disapproved times",
+  "@nightTimesTitle": {
+    "description": "Heading over the night times card on the prayer page"
+  },
+  "nightMiddle": "Middle of the night",
+  "@nightMiddle": {
+    "description": "Label: the middle of the night"
+  },
+  "nightLastThird": "Last third",
+  "@nightLastThird": {
+    "description": "Label: start of the last third of the night"
+  },
+  "disapprovedTitle": "When voluntary prayer is not offered",
+  "@disapprovedTitle": {
+    "description": "Heading over the times voluntary prayer is not offered"
+  },
+  "disapprovedAfterSunrise": "As the sun rises",
+  "@disapprovedAfterSunrise": {
+    "description": "Row: from sunrise until the sun is up"
+  },
+  "disapprovedMidday": "Just before Dhuhr",
+  "@disapprovedMidday": {
+    "description": "Row: while the sun stands at midday"
+  },
+  "disapprovedBeforeSunset": "As the sun sets",
+  "@disapprovedBeforeSunset": {
+    "description": "Row: while the sun sets"
+  },
+  "disapprovedNow": "Now",
+  "@disapprovedNow": {
+    "description": "Badge on the span running now"
+  },
+  "disapprovedNote": "Sahih Muslim 831. The minutes are estimates. It also covers the time after the Fajr prayer until the sun has risen, and after the Asr prayer until sunset (Al-Bukhari 586). A missed obligatory prayer is made up at any time.",
+  "@disapprovedNote": {
+    "description": "Source and limits of the disapproved times"
+  },
+  "prayerSettingsRow": "Times and iqama settings",
+  "@prayerSettingsRow": {
+    "description": "Row and sheet title for method, Asr and iqama settings"
+  },
+  "prayerMonthTitle": "Monthly prayer times",
+  "@prayerMonthTitle": {
+    "description": "Title of the monthly timetable page"
+  },
+  "prayerMonthSubtitle": "A Gregorian or Hijri table to read and share",
+  "@prayerMonthSubtitle": {
+    "description": "Subtitle of the row that opens the monthly timetable"
+  },
+  "prayerMonthShare": "Share the table",
+  "@prayerMonthShare": {
+    "description": "Tooltip: share the month as a picture"
+  },
+  "prayerMonthPrevious": "Previous month",
+  "@prayerMonthPrevious": {
+    "description": "Tooltip: previous month"
+  },
+  "prayerMonthNext": "Next month",
+  "@prayerMonthNext": {
+    "description": "Tooltip: next month"
+  },
+  "calendarGregorian": "Gregorian",
+  "@calendarGregorian": {
+    "description": "Choice: Gregorian months"
+  },
+  "calendarHijri": "Hijri",
+  "@calendarHijri": {
+    "description": "Choice: Hijri months"
+  },
   "prayerPreviousDay": "Previous day",
   "@prayerPreviousDay": {"description":"Timetable navigation."},
   "prayerNextDay": "Next day",

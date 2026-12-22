@@ -4,6 +4,7 @@ import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../hadith/domain/hadith_day.dart';
 import '../../prayer/domain/iqama.dart';
+import '../../prayer/domain/night_times.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../ramadan/domain/ramadan.dart' show imsakMinutes;
 import '../../worship/domain/worship_moment.dart';
@@ -540,11 +541,7 @@ List<PlannedReminder> planReminders({
         settings.fastWhiteDays ||
         settings.fastOccasions) {
       final tomorrow = DateTime.utc(date.year, date.month, date.day + 1);
-      final fast = fastingDayOn(
-        tomorrow,
-        settings,
-        hijriAdjust: hijriAdjust,
-      );
+      final fast = fastingDayOn(tomorrow, settings, hijriAdjust: hijriAdjust);
       if (fast != null) {
         add(
           37,
@@ -716,15 +713,9 @@ List<PlannedReminder> planReminders({
           ? scheduleOn?.call(date.add(const Duration(days: 1)))
           : null;
       if (nextDay != null) {
-        final maghrib = at(PrayerSlot.maghrib);
-        final fajr = nextDay.today
-            .firstWhere((event) => event.slot == PrayerSlot.fajr)
-            .time;
-        // The night runs from Maghrib to Fajr; its last third begins two
-        // thirds of the way through.
         add(
           66,
-          maghrib.add(fajr.difference(maghrib) * 2 ~/ 3),
+          NightTimes.between(schedule, nextDay).lastThird,
           ReminderKind.qiyam,
           texts.qiyamTitle,
           texts.qiyamBody,
@@ -732,7 +723,11 @@ List<PlannedReminder> planReminders({
         );
       }
       if (settings.seasons) {
-        if (seasonOn(date, hijriAdjust: hijriAdjust) case (:final season, :final slot, :final minutes)) {
+        if (seasonOn(date, hijriAdjust: hijriAdjust) case (
+          :final season,
+          :final slot,
+          :final minutes,
+        )) {
           add(
             68,
             slot == null

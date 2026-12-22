@@ -33,6 +33,7 @@ abstract final class AppRoutes {
 
   // Worship
   static const String prayerTimes = '$worship/prayer-times';
+  static const String prayerMonth = '$prayerTimes/month';
   static const String qibla = '$worship/qibla';
   static const String adhkar = '$worship/adhkar';
   static const String morningAdhkar = '$adhkar/morning';

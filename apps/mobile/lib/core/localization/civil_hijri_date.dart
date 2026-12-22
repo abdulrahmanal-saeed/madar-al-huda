@@ -143,3 +143,12 @@ String? civilHijriDate(DateTime date, String language, {int adjust = 0}) {
   final era = language == 'ar' ? 'هـ' : 'AH';
   return '${numbers.format(dayOfMonth)} $name ${numbers.format(year)} $era';
 }
+
+/// The Hijri month and year of [date], such as «رجب ١٤٤٨ هـ».
+String civilHijriMonth(DateTime date, String language, {int adjust = 0}) {
+  final (:year, :month, day: _) = civilHijri(date, adjust: adjust)!;
+  final number = NumberFormat('0', numberLocale(language)).format(year);
+  return language == 'ar'
+      ? '${_arabicMonths[month - 1]} $number هـ'
+      : '${_englishMonths[month - 1]} $number AH';
+}

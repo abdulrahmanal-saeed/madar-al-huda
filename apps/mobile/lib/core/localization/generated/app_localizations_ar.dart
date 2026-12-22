@@ -1710,7 +1710,56 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeRadio => 'الإذاعة';
 
   @override
-  String get prayerSettingsTitle => 'إعدادات الحساب';
+  String get nightTimesTitle => 'أوقات الليل والنهي';
+
+  @override
+  String get nightMiddle => 'منتصف الليل';
+
+  @override
+  String get nightLastThird => 'الثلث الأخير';
+
+  @override
+  String get disapprovedTitle => 'أوقات النهي عن صلاة التطوع';
+
+  @override
+  String get disapprovedAfterSunrise => 'عند شروق الشمس';
+
+  @override
+  String get disapprovedMidday => 'قبيل الظهر';
+
+  @override
+  String get disapprovedBeforeSunset => 'عند غروب الشمس';
+
+  @override
+  String get disapprovedNow => 'الآن';
+
+  @override
+  String get disapprovedNote =>
+      'صحيح مسلم 831. والدقائق تقديرية. ويمتد النهي أيضًا من بعد صلاة الفجر إلى ارتفاع الشمس، ومن بعد صلاة العصر إلى الغروب (البخاري 586). أما الفريضة الفائتة فتُقضى في أي وقت.';
+
+  @override
+  String get prayerSettingsRow => 'إعدادات المواقيت والإقامة';
+
+  @override
+  String get prayerMonthTitle => 'مواقيت الشهر';
+
+  @override
+  String get prayerMonthSubtitle => 'جدول ميلادي أو هجري للقراءة والمشاركة';
+
+  @override
+  String get prayerMonthShare => 'مشاركة الجدول';
+
+  @override
+  String get prayerMonthPrevious => 'الشهر السابق';
+
+  @override
+  String get prayerMonthNext => 'الشهر التالي';
+
+  @override
+  String get calendarGregorian => 'ميلادي';
+
+  @override
+  String get calendarHijri => 'هجري';
 
   @override
   String get prayerPreviousDay => 'اليوم السابق';

@@ -1722,7 +1722,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRadio => 'Radio';
 
   @override
-  String get prayerSettingsTitle => 'Calculation';
+  String get nightTimesTitle => 'Night and disapproved times';
+
+  @override
+  String get nightMiddle => 'Middle of the night';
+
+  @override
+  String get nightLastThird => 'Last third';
+
+  @override
+  String get disapprovedTitle => 'When voluntary prayer is not offered';
+
+  @override
+  String get disapprovedAfterSunrise => 'As the sun rises';
+
+  @override
+  String get disapprovedMidday => 'Just before Dhuhr';
+
+  @override
+  String get disapprovedBeforeSunset => 'As the sun sets';
+
+  @override
+  String get disapprovedNow => 'Now';
+
+  @override
+  String get disapprovedNote =>
+      'Sahih Muslim 831. The minutes are estimates. It also covers the time after the Fajr prayer until the sun has risen, and after the Asr prayer until sunset (Al-Bukhari 586). A missed obligatory prayer is made up at any time.';
+
+  @override
+  String get prayerSettingsRow => 'Times and iqama settings';
+
+  @override
+  String get prayerMonthTitle => 'Monthly prayer times';
+
+  @override
+  String get prayerMonthSubtitle =>
+      'A Gregorian or Hijri table to read and share';
+
+  @override
+  String get prayerMonthShare => 'Share the table';
+
+  @override
+  String get prayerMonthPrevious => 'Previous month';
+
+  @override
+  String get prayerMonthNext => 'Next month';
+
+  @override
+  String get calendarGregorian => 'Gregorian';
+
+  @override
+  String get calendarHijri => 'Hijri';
 
   @override
   String get prayerPreviousDay => 'Previous day';
