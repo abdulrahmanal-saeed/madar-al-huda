@@ -11,9 +11,13 @@ import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
 import 'package:madar_al_huda/features/settings/data/settings_repository.dart';
+import 'package:madar_al_huda/features/travel/application/travel_mode.dart';
 import 'package:madar_al_huda/features/worship/application/current_worship_moment.dart';
 import 'package:madar_al_huda/features/worship/application/worship_location.dart';
 import 'package:madar_al_huda/features/worship/domain/worship_moment.dart';
+import 'package:madar_al_huda/features/worship_log/data/worship_log_store.dart';
+import 'package:madar_al_huda/features/worship_log/domain/worship_log.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../helpers/pump_app.dart';
 
@@ -61,6 +65,32 @@ Future<void> _save(WidgetTester tester, String name) async {
     ..writeAsBytesSync(png!.buffer.asUint8List());
 }
 
+/// Two weeks of a made-up log.
+Future<WorshipLogStore> _sampleLog() async {
+  sqfliteFfiInit();
+  final store = await WorshipLogStore.open(
+    databaseFactoryFfiNoIsolate,
+    inMemoryDatabasePath,
+  );
+  final now = DateTime.now();
+  for (var back = 1; back <= 14; back++) {
+    final day = DateTime(now.year, now.month, now.day - back);
+    for (final (index, slot) in dailyPrayers.indexed) {
+      if ((back + index) % 6 == 0) continue;
+      await store.put((
+        LogKind.prayer,
+        WorshipLog.prayerKey(day, slot),
+      ), PrayerMark.values[(back + index) % 3].name);
+    }
+    if (day.weekday == DateTime.monday) {
+      await store.put((LogKind.fast, logDay(day)), FastMark.voluntary.name);
+    }
+  }
+  await store.put((LogKind.qada, 'fajr/1'), '12');
+  await store.put((LogKind.qada, 'fast/1'), '3');
+  return store;
+}
+
 void main() {
   setUpAll(() async {
     if (_folder != null) await _loadFonts();
@@ -71,17 +101,21 @@ void main() {
     String route, {
     List<Override> overrides = const [],
     double height = 915,
+    bool log = false,
   }) {
     for (final (tag, language, theme) in [
       ('ar-light', 'ar', 'light'),
       ('en-dark', 'en', 'dark'),
     ]) {
       testWidgets('$name $tag', skip: _folder == null, (tester) async {
+        final tracker = log ? await tester.runAsync(_sampleLog) : null;
         await pumpMadarApp(
           tester,
+          worshipLog: tracker,
           store: InMemoryKeyValueStore({
             SettingsRepository.themeKey: theme,
             WorshipLocationController.cityKey: ManualCity.dubai.id,
+            if (route == AppRoutes.travel) TravelModeController.key: '{"on":true,"home":{"lat":30.04,"lng":31.24,"tz":"Africa/Cairo","cc":"EG","name":"Cairo","ar":"القاهرة"}}',
           }),
           deviceLocales: [Locale(language)],
           initialLocation: route,
@@ -107,7 +141,14 @@ void main() {
             ...overrides,
           ],
         );
+        if (tracker != null) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 80)),
+          );
+          await tester.pumpAndSettle();
+        }
         await _save(tester, '$name-$tag');
+        if (tracker != null) await tester.runAsync(tracker.close);
       });
     }
   }
@@ -123,4 +164,8 @@ void main() {
   shot('after-prayer', AppRoutes.adhkarGroup('after-prayer'));
   shot('prayer', AppRoutes.prayerTimes, height: 1700);
   shot('prayer-month', AppRoutes.prayerMonth, height: 1700);
+  shot('tools', AppRoutes.tools, height: 1900);
+  shot('travel', AppRoutes.travel, height: 1100);
+  shot('progress', AppRoutes.progress, height: 2300, log: true);
+  shot('home-log', AppRoutes.home, height: 1500, log: true);
 }

@@ -48,8 +48,11 @@ import '../features/tafsir_journey/data/journey_repository.dart';
 import '../features/tafsir_journey/domain/journey_progress.dart';
 import '../features/tafsir_journey/presentation/tafsir_journey_screen.dart';
 import '../features/tasbih/presentation/tasbih_screen.dart';
+import '../features/tools/presentation/tools_screen.dart';
+import '../features/travel/presentation/travel_screen.dart';
 import '../features/worship/presentation/daily_reading_card.dart';
 import '../features/worship/presentation/worship_hub_screen.dart';
+import '../features/worship_log/presentation/progress_screen.dart';
 import '../features/zakat/presentation/zakat_screen.dart';
 import 'app_shell.dart';
 import 'not_found_screen.dart';
@@ -397,6 +400,24 @@ GoRouter buildAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) =>
             const AppNavigationFrame(index: 4, child: StatsScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.progress,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: ProgressScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.travel,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: TravelScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.tools,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: ToolsScreen()),
       ),
       GoRoute(
         path: AppRoutes.memorize,

@@ -10,7 +10,6 @@ import '../../../core/content/app_settings.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
-import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -21,138 +20,9 @@ import '../../hadith/data/hadeeth_enc.dart';
 import '../../hadith/data/hadith_repository.dart';
 import '../../hadith/presentation/hadith_screen.dart';
 import '../../quran/data/mushaf_edition.dart';
+import '../../tools/domain/app_tools.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../domain/global_search.dart';
-
-typedef _Place = ({
-  String id,
-  String route,
-  bool push,
-  IconData icon,
-  String Function(AppLocalizations) label,
-});
-
-final List<_Place> _allPlaces = [
-  (
-    id: 'prayer',
-    route: AppRoutes.prayerTimes,
-    push: false,
-    icon: Icons.schedule,
-    label: (l) => l.sectionPrayerTimesTitle,
-  ),
-  (
-    id: 'qibla',
-    route: AppRoutes.qibla,
-    push: false,
-    icon: Icons.explore_outlined,
-    label: (l) => l.sectionQiblaTitle,
-  ),
-  (
-    id: 'wird',
-    route: AppRoutes.dailyReading,
-    push: true,
-    icon: Icons.menu_book_outlined,
-    label: (l) => l.dailyReadingTitle,
-  ),
-  (
-    id: 'tasbih',
-    route: AppRoutes.tasbih,
-    push: true,
-    icon: Icons.touch_app_outlined,
-    label: (l) => l.tasbihTitle,
-  ),
-  (
-    id: 'radio',
-    route: AppRoutes.cairoRadio,
-    push: true,
-    icon: Icons.radio_outlined,
-    label: (l) => l.radioTitle,
-  ),
-  (
-    id: 'morning',
-    route: AppRoutes.morningAdhkar,
-    push: false,
-    icon: Icons.wb_twilight,
-    label: (l) => l.homeMorning,
-  ),
-  (
-    id: 'hadith',
-    route: AppRoutes.hadith,
-    push: false,
-    icon: Icons.format_quote_outlined,
-    label: (l) => l.sectionHadithTitle,
-  ),
-  (
-    id: 'stories',
-    route: AppRoutes.stories,
-    push: false,
-    icon: Icons.auto_stories_outlined,
-    label: (l) => l.sectionStoriesTitle,
-  ),
-  (
-    id: 'duas',
-    route: AppRoutes.quranDuas,
-    push: false,
-    icon: Icons.volunteer_activism_outlined,
-    label: (l) => l.duaTitle,
-  ),
-  (
-    id: 'memorize',
-    route: AppRoutes.memorize,
-    push: true,
-    icon: Icons.psychology_outlined,
-    label: (l) => l.memorizeTitle,
-  ),
-  (
-    id: 'stats',
-    route: AppRoutes.stats,
-    push: true,
-    icon: Icons.insights_outlined,
-    label: (l) => l.statsTitle,
-  ),
-  (
-    id: 'zakat',
-    route: AppRoutes.zakat,
-    push: true,
-    icon: Icons.calculate_outlined,
-    label: (l) => l.zakatTitle,
-  ),
-  (
-    id: 'ramadan',
-    route: AppRoutes.ramadan,
-    push: true,
-    icon: Icons.nightlight_outlined,
-    label: (l) => l.ramadanTitle,
-  ),
-  (
-    id: 'reminders',
-    route: AppRoutes.reminders,
-    push: true,
-    icon: Icons.notifications_none,
-    label: (l) => l.remindersTitle,
-  ),
-  (
-    id: 'downloads',
-    route: AppRoutes.downloads,
-    push: true,
-    icon: Icons.download_for_offline_outlined,
-    label: (l) => l.downloadsTitle,
-  ),
-  (
-    id: 'settings',
-    route: AppRoutes.settings,
-    push: true,
-    icon: Icons.settings_outlined,
-    label: (l) => l.settingsTitle,
-  ),
-];
-
-/// The website leaves out the pages that need the phone app.
-List<_Place> get _places => [
-  for (final place in _allPlaces)
-    if (phoneOnlyFeatures || !{'reminders', 'downloads'}.contains(place.id))
-      place,
-];
 
 /// One search for the whole app: sections, surahs, verses, adhkar and
 /// hadith topics.
@@ -222,8 +92,8 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         now: now,
         installId: installId,
       );
-      bool placeAllowed(_Place place) {
-        final feature = _featureOf(place.id);
+      bool placeAllowed(AppTool place) {
+        final feature = place.feature;
         return (feature == null || settings.shows(feature)) &&
             routeAllowed(place.route);
       }
@@ -234,9 +104,12 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
         hadith: hadith,
         excludedIds: runtime.search.excludedIds,
         shortcuts: [
-          for (final place in _places)
+          for (final place in appTools)
             if (placeAllowed(place))
-              (id: place.id, names: [for (final l in names) place.label(l)]),
+              (
+                id: place.id,
+                names: [for (final l in names) place.label(l), ...place.words],
+              ),
         ],
       );
       _indexKey = key;
@@ -374,7 +247,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
                 runSpacing: AppSpacing.sm,
                 children: [
                   for (final hit in results.shortcuts)
-                    for (final place in _places.where((p) => p.id == hit.id))
+                    for (final place in appTools.where((p) => p.id == hit.id))
                       ActionChip(
                         avatar: Icon(place.icon, size: 18),
                         label: Text(place.label(l10n)),
@@ -618,18 +491,3 @@ class _Suggestions extends StatelessWidget {
 
 /// Which group of results is shown.
 enum _Filter { all, sections, quran, adhkar, hadith }
-
-/// The dashboard switch that hides a search shortcut, if any.
-AppFeature? _featureOf(String place) => switch (place) {
-  'qibla' => AppFeature.qibla,
-  'wird' => AppFeature.khatma,
-  'tasbih' => AppFeature.tasbih,
-  'radio' => AppFeature.radio,
-  'hadith' => AppFeature.hadith,
-  'stories' => AppFeature.stories,
-  'ramadan' => AppFeature.ramadan,
-  'memorize' => AppFeature.memorize,
-  'stats' => AppFeature.stats,
-  'zakat' => AppFeature.zakat,
-  _ => null,
-};

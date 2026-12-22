@@ -236,6 +236,7 @@ abstract interface class ReminderTexts {
 
   /// Button labels.
   String get prayerTimesAction;
+  String get logPrayerAction;
   String get openMushafAction;
   String get laterAction;
   String get continueReadingAction;
@@ -402,6 +403,7 @@ List<PlannedReminder> planReminders({
     final prayerTimes = [
       (label: texts.prayerTimesAction, route: AppRoutes.prayerTimes),
     ];
+    final logPrayer = (label: texts.logPrayerAction, route: AppRoutes.progress);
 
     // A verse about prayer under the title, different for each reminder;
     // without the Mushaf, a line that opens the prayer times.
@@ -427,7 +429,7 @@ List<PlannedReminder> planReminders({
             sound: slot == PrayerSlot.fajr
                 ? 'adhan_fajr'
                 : settings.adhanVoice.sound,
-            actions: prayerTimes,
+            actions: [...prayerTimes, logPrayer],
           );
         }
         if (settings.beforePrayer) {
@@ -464,6 +466,7 @@ List<PlannedReminder> planReminders({
             texts.afterPrayerTitle(name),
             texts.afterPrayerBody,
             AppRoutes.adhkarGroup(WorshipMoment.afterPrayer.groupId),
+            actions: [logPrayer],
           );
         }
       }

@@ -2912,5 +2912,346 @@
   "zakatReferenceUse": "Use this price",
   "@zakatReferenceUse": {"description": "Button that fills the price field."},
   "zakatReferenceOpen": "Open the source",
-  "@zakatReferenceOpen": {"description": "Button that opens the source of a price."}
+  "@zakatReferenceOpen": {"description": "Button that opens the source of a price."},
+  "logProgressTitle": "My progress",
+  "@logProgressTitle": {
+    "description": "Title of the page with the user's prayer and fasting log"
+  },
+  "logTodayTitle": "Today's prayers",
+  "@logTodayTitle": {
+    "description": "Heading of the five prayers to tick on Today"
+  },
+  "logPrivate": "What you note here is yours alone and is kept on your phone.",
+  "@logPrivate": {
+    "description": "Privacy line on the progress page"
+  },
+  "logUnavailable": "The tracker is not available on this device.",
+  "@logUnavailable": {
+    "description": "Shown when the log cannot be opened"
+  },
+  "logToday": "Today",
+  "@logToday": {
+    "description": "Name of the current day on the progress page"
+  },
+  "logDayBefore": "Previous day",
+  "@logDayBefore": {
+    "description": "Tooltip"
+  },
+  "logDayAfter": "Next day",
+  "@logDayAfter": {
+    "description": "Tooltip"
+  },
+  "logMonthBefore": "Previous month",
+  "@logMonthBefore": {
+    "description": "Tooltip"
+  },
+  "logMonthAfter": "Next month",
+  "@logMonthAfter": {
+    "description": "Tooltip"
+  },
+  "logMonthTitle": "Month",
+  "@logMonthTitle": {
+    "description": "Heading of the month grid"
+  },
+  "logOnTime": "On time",
+  "@logOnTime": {
+    "description": "How a prayer was prayed"
+  },
+  "logCongregation": "In congregation",
+  "@logCongregation": {
+    "description": "How a prayer was prayed"
+  },
+  "logLate": "Late",
+  "@logLate": {
+    "description": "How a prayer was prayed"
+  },
+  "logMissed": "Missed",
+  "@logMissed": {
+    "description": "How a prayer was prayed"
+  },
+  "logNotNoted": "Not noted",
+  "@logNotNoted": {
+    "description": "A prayer without a note"
+  },
+  "logNotYet": "Not yet due",
+  "@logNotYet": {
+    "description": "A prayer whose time has not come"
+  },
+  "logClear": "Remove the note",
+  "@logClear": {
+    "description": "Clears a prayer's note"
+  },
+  "logMissedSaved": "Noted. Add it to the ones to make up?",
+  "@logMissedSaved": {
+    "description": "Offer after noting a missed prayer or fast"
+  },
+  "logAddToQada": "Add to make up",
+  "@logAddToQada": {
+    "description": "Adds to the make-up counter"
+  },
+  "logMakeUpSaved": "Noted. Take a day off the ones to make up?",
+  "@logMakeUpSaved": {
+    "description": "Offer after noting a make-up fast"
+  },
+  "logTakeFromQada": "Take a day off",
+  "@logTakeFromQada": {
+    "description": "Takes one from the make-up counter"
+  },
+  "logSunnahHeading": "Voluntary prayers (optional)",
+  "@logSunnahHeading": {
+    "description": "Heading of the voluntary prayers of a day"
+  },
+  "logFastHeading": "Fasting",
+  "@logFastHeading": {
+    "description": "Heading of a day's fast"
+  },
+  "logFastRecommended": "Fasting is recommended on this day.",
+  "@logFastRecommended": {
+    "description": "Line under a recommended fasting day"
+  },
+  "logFastDays": "Days fasted: {count}",
+  "@logFastDays": {
+    "description": "Fasts in the month",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "logDayPrayers": "Prayers noted: {count}",
+  "@logDayPrayers": {
+    "description": "Spoken label of a day in the month grid",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "logExcused": "Excused day",
+  "@logExcused": {
+    "description": "A day without prayer or fasting for a valid excuse"
+  },
+  "logExcusedHint": "Its prayers are not counted as missed. Stays on this device.",
+  "@logExcusedHint": {
+    "description": "Hint under the excused day switch"
+  },
+  "logExcusedToday": "Today is an excused day.",
+  "@logExcusedToday": {
+    "description": "Shown in place of the five prayers"
+  },
+  "logAcademyLessons": "{count, plural, =0{No lessons completed yet} =1{1 lesson completed} other{{number} lessons completed}}",
+  "@logAcademyLessons": {
+    "description": "Completed Academy lessons",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "qadaTitle": "To make up",
+  "@qadaTitle": {
+    "description": "Heading of the make-up counters"
+  },
+  "qadaFast": "Fasting",
+  "@qadaFast": {
+    "description": "Fasting days to make up"
+  },
+  "qadaPrayers": "Prayers",
+  "@qadaPrayers": {
+    "description": "Choice in the calculator"
+  },
+  "qadaMadeUp": "Made one up",
+  "@qadaMadeUp": {
+    "description": "Takes one from a counter"
+  },
+  "qadaAddOne": "Add one",
+  "@qadaAddOne": {
+    "description": "Adds one to a counter"
+  },
+  "qadaCalculator": "Estimate calculator",
+  "@qadaCalculator": {
+    "description": "Opens the make-up calculator"
+  },
+  "qadaYears": "Years",
+  "@qadaYears": {
+    "description": "Calculator field"
+  },
+  "qadaMonths": "Months",
+  "@qadaMonths": {
+    "description": "Calculator field"
+  },
+  "qadaExcusedDays": "Excused days a month",
+  "@qadaExcusedDays": {
+    "description": "Calculator field"
+  },
+  "qadaLess": "Less: {label}",
+  "@qadaLess": {
+    "description": "Tooltip",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "qadaMore": "More: {label}",
+  "@qadaMore": {
+    "description": "Tooltip",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "qadaPrayerAmount": "Number for each of the five prayers",
+  "@qadaPrayerAmount": {
+    "description": "Editable estimate"
+  },
+  "qadaFastAmount": "Number of days",
+  "@qadaFastAmount": {
+    "description": "Editable estimate"
+  },
+  "qadaEstimateNote": "This only estimates the number, and you can change it before adding. For the ruling in your case, ask a scholar.",
+  "@qadaEstimateNote": {
+    "description": "Note under the estimate"
+  },
+  "fastRamadan": "Ramadan",
+  "@fastRamadan": {
+    "description": "Kind of fast"
+  },
+  "fastVoluntary": "Voluntary",
+  "@fastVoluntary": {
+    "description": "Kind of fast"
+  },
+  "fastMakeUp": "Make-up",
+  "@fastMakeUp": {
+    "description": "Kind of fast"
+  },
+  "fastMissed": "Did not fast",
+  "@fastMissed": {
+    "description": "Kind of fast"
+  },
+  "sunnahNowTitle": "Sunnahs of this time",
+  "@sunnahNowTitle": {
+    "description": "Heading of the voluntary acts on Today"
+  },
+  "sunnahDone": "Done",
+  "@sunnahDone": {
+    "description": "Notes a voluntary act"
+  },
+  "sunnahFastDay": "Fasting on {day}",
+  "@sunnahFastDay": {
+    "description": "A recommended fast; day is a weekday name",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "sunnahFajrRawatib": "Sunnah of Fajr",
+  "@sunnahFajrRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahDuha": "Duha prayer",
+  "@sunnahDuha": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahDhuhrRawatib": "Sunnah of Dhuhr",
+  "@sunnahDhuhrRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahMaghribRawatib": "Sunnah of Maghrib",
+  "@sunnahMaghribRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahIshaRawatib": "Sunnah of Isha",
+  "@sunnahIshaRawatib": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahWitr": "Witr",
+  "@sunnahWitr": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahNightPrayer": "Night prayer",
+  "@sunnahNightPrayer": {
+    "description": "Voluntary prayer"
+  },
+  "sunnahKahf": "Surah Al-Kahf",
+  "@sunnahKahf": {
+    "description": "Friday reading"
+  },
+  "reminderActionLogPrayer": "Note the prayer",
+  "@reminderActionLogPrayer": {
+    "description": "Notification button that opens the tracker"
+  },
+  "toolsTitle": "All tools",
+  "@toolsTitle": {
+    "description": "Title of the page with every tool"
+  },
+  "toolsAll": "All tools",
+  "@toolsAll": {
+    "description": "Button beside the Home shortcuts"
+  },
+  "toolsSearch": "Search for a tool or page",
+  "@toolsSearch": {
+    "description": "Search field hint"
+  },
+  "toolsNothing": "Nothing found. Try another word.",
+  "@toolsNothing": {
+    "description": "Empty search"
+  },
+  "toolsPrayer": "Prayer and fasting",
+  "@toolsPrayer": {
+    "description": "Group of tools"
+  },
+  "toolsLearning": "Learning",
+  "@toolsLearning": {
+    "description": "Group of tools"
+  },
+  "toolsMore": "More",
+  "@toolsMore": {
+    "description": "Group of tools"
+  },
+  "travelTitle": "Travel mode",
+  "@travelTitle": {
+    "description": "Title of the travel page"
+  },
+  "travelOn": "I am travelling",
+  "@travelOn": {
+    "description": "Switch"
+  },
+  "travelHint": "You switch it on and off. The app does not follow your location or decide that you are a traveller.",
+  "@travelHint": {
+    "description": "Hint under the switch"
+  },
+  "travelHere": "Where you are",
+  "@travelHere": {
+    "description": "Heading"
+  },
+  "travelHome": "Home",
+  "@travelHome": {
+    "description": "Heading"
+  },
+  "travelSetHome": "Set this place as home",
+  "@travelSetHome": {
+    "description": "Button"
+  },
+  "travelDuas": "Travel supplications",
+  "@travelDuas": {
+    "description": "Opens the travel topic of the Fortress of the Muslim"
+  },
+  "travelLogHint": "When you note a prayer in My progress you can say that you shortened or joined it.",
+  "@travelLogHint": {
+    "description": "Hint while travelling"
+  },
+  "travelShortened": "Shortened",
+  "@travelShortened": {
+    "description": "How a prayer was prayed on a journey"
+  },
+  "travelJoined": "Joined",
+  "@travelJoined": {
+    "description": "How a prayer was prayed on a journey"
+  }
 }

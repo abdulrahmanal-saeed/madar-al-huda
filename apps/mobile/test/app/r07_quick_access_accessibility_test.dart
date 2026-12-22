@@ -209,8 +209,8 @@ void main() {
                           label: lookupAppLocalizations(locale).homeRadio,
                         ),
                         (
-                          key: const ValueKey('quick-access-academy'),
-                          label: lookupAppLocalizations(locale).navAcademy,
+                          key: const ValueKey('quick-access-tasbih'),
+                          label: lookupAppLocalizations(locale).tasbihTitle,
                         ),
                       ];
                 for (final item in keys) {

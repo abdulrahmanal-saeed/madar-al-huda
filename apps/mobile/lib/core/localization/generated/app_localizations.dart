@@ -7099,6 +7099,468 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the source'**
   String get zakatReferenceOpen;
+
+  /// Title of the page with the user's prayer and fasting log
+  ///
+  /// In en, this message translates to:
+  /// **'My progress'**
+  String get logProgressTitle;
+
+  /// Heading of the five prayers to tick on Today
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s prayers'**
+  String get logTodayTitle;
+
+  /// Privacy line on the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'What you note here is yours alone and is kept on your phone.'**
+  String get logPrivate;
+
+  /// Shown when the log cannot be opened
+  ///
+  /// In en, this message translates to:
+  /// **'The tracker is not available on this device.'**
+  String get logUnavailable;
+
+  /// Name of the current day on the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get logToday;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Previous day'**
+  String get logDayBefore;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Next day'**
+  String get logDayAfter;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Previous month'**
+  String get logMonthBefore;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Next month'**
+  String get logMonthAfter;
+
+  /// Heading of the month grid
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get logMonthTitle;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'On time'**
+  String get logOnTime;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'In congregation'**
+  String get logCongregation;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get logLate;
+
+  /// How a prayer was prayed
+  ///
+  /// In en, this message translates to:
+  /// **'Missed'**
+  String get logMissed;
+
+  /// A prayer without a note
+  ///
+  /// In en, this message translates to:
+  /// **'Not noted'**
+  String get logNotNoted;
+
+  /// A prayer whose time has not come
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet due'**
+  String get logNotYet;
+
+  /// Clears a prayer's note
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the note'**
+  String get logClear;
+
+  /// Offer after noting a missed prayer or fast
+  ///
+  /// In en, this message translates to:
+  /// **'Noted. Add it to the ones to make up?'**
+  String get logMissedSaved;
+
+  /// Adds to the make-up counter
+  ///
+  /// In en, this message translates to:
+  /// **'Add to make up'**
+  String get logAddToQada;
+
+  /// Offer after noting a make-up fast
+  ///
+  /// In en, this message translates to:
+  /// **'Noted. Take a day off the ones to make up?'**
+  String get logMakeUpSaved;
+
+  /// Takes one from the make-up counter
+  ///
+  /// In en, this message translates to:
+  /// **'Take a day off'**
+  String get logTakeFromQada;
+
+  /// Heading of the voluntary prayers of a day
+  ///
+  /// In en, this message translates to:
+  /// **'Voluntary prayers (optional)'**
+  String get logSunnahHeading;
+
+  /// Heading of a day's fast
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get logFastHeading;
+
+  /// Line under a recommended fasting day
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting is recommended on this day.'**
+  String get logFastRecommended;
+
+  /// Fasts in the month
+  ///
+  /// In en, this message translates to:
+  /// **'Days fasted: {count}'**
+  String logFastDays(String count);
+
+  /// Spoken label of a day in the month grid
+  ///
+  /// In en, this message translates to:
+  /// **'Prayers noted: {count}'**
+  String logDayPrayers(String count);
+
+  /// A day without prayer or fasting for a valid excuse
+  ///
+  /// In en, this message translates to:
+  /// **'Excused day'**
+  String get logExcused;
+
+  /// Hint under the excused day switch
+  ///
+  /// In en, this message translates to:
+  /// **'Its prayers are not counted as missed. Stays on this device.'**
+  String get logExcusedHint;
+
+  /// Shown in place of the five prayers
+  ///
+  /// In en, this message translates to:
+  /// **'Today is an excused day.'**
+  String get logExcusedToday;
+
+  /// Completed Academy lessons
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No lessons completed yet} =1{1 lesson completed} other{{number} lessons completed}}'**
+  String logAcademyLessons(int count, String number);
+
+  /// Heading of the make-up counters
+  ///
+  /// In en, this message translates to:
+  /// **'To make up'**
+  String get qadaTitle;
+
+  /// Fasting days to make up
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting'**
+  String get qadaFast;
+
+  /// Choice in the calculator
+  ///
+  /// In en, this message translates to:
+  /// **'Prayers'**
+  String get qadaPrayers;
+
+  /// Takes one from a counter
+  ///
+  /// In en, this message translates to:
+  /// **'Made one up'**
+  String get qadaMadeUp;
+
+  /// Adds one to a counter
+  ///
+  /// In en, this message translates to:
+  /// **'Add one'**
+  String get qadaAddOne;
+
+  /// Opens the make-up calculator
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate calculator'**
+  String get qadaCalculator;
+
+  /// Calculator field
+  ///
+  /// In en, this message translates to:
+  /// **'Years'**
+  String get qadaYears;
+
+  /// Calculator field
+  ///
+  /// In en, this message translates to:
+  /// **'Months'**
+  String get qadaMonths;
+
+  /// Calculator field
+  ///
+  /// In en, this message translates to:
+  /// **'Excused days a month'**
+  String get qadaExcusedDays;
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Less: {label}'**
+  String qadaLess(String label);
+
+  /// Tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'More: {label}'**
+  String qadaMore(String label);
+
+  /// Editable estimate
+  ///
+  /// In en, this message translates to:
+  /// **'Number for each of the five prayers'**
+  String get qadaPrayerAmount;
+
+  /// Editable estimate
+  ///
+  /// In en, this message translates to:
+  /// **'Number of days'**
+  String get qadaFastAmount;
+
+  /// Note under the estimate
+  ///
+  /// In en, this message translates to:
+  /// **'This only estimates the number, and you can change it before adding. For the ruling in your case, ask a scholar.'**
+  String get qadaEstimateNote;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Ramadan'**
+  String get fastRamadan;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Voluntary'**
+  String get fastVoluntary;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Make-up'**
+  String get fastMakeUp;
+
+  /// Kind of fast
+  ///
+  /// In en, this message translates to:
+  /// **'Did not fast'**
+  String get fastMissed;
+
+  /// Heading of the voluntary acts on Today
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnahs of this time'**
+  String get sunnahNowTitle;
+
+  /// Notes a voluntary act
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sunnahDone;
+
+  /// A recommended fast; day is a weekday name
+  ///
+  /// In en, this message translates to:
+  /// **'Fasting on {day}'**
+  String sunnahFastDay(String day);
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Fajr'**
+  String get sunnahFajrRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Duha prayer'**
+  String get sunnahDuha;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Dhuhr'**
+  String get sunnahDhuhrRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Maghrib'**
+  String get sunnahMaghribRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Sunnah of Isha'**
+  String get sunnahIshaRawatib;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Witr'**
+  String get sunnahWitr;
+
+  /// Voluntary prayer
+  ///
+  /// In en, this message translates to:
+  /// **'Night prayer'**
+  String get sunnahNightPrayer;
+
+  /// Friday reading
+  ///
+  /// In en, this message translates to:
+  /// **'Surah Al-Kahf'**
+  String get sunnahKahf;
+
+  /// Notification button that opens the tracker
+  ///
+  /// In en, this message translates to:
+  /// **'Note the prayer'**
+  String get reminderActionLogPrayer;
+
+  /// Title of the page with every tool
+  ///
+  /// In en, this message translates to:
+  /// **'All tools'**
+  String get toolsTitle;
+
+  /// Button beside the Home shortcuts
+  ///
+  /// In en, this message translates to:
+  /// **'All tools'**
+  String get toolsAll;
+
+  /// Search field hint
+  ///
+  /// In en, this message translates to:
+  /// **'Search for a tool or page'**
+  String get toolsSearch;
+
+  /// Empty search
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found. Try another word.'**
+  String get toolsNothing;
+
+  /// Group of tools
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer and fasting'**
+  String get toolsPrayer;
+
+  /// Group of tools
+  ///
+  /// In en, this message translates to:
+  /// **'Learning'**
+  String get toolsLearning;
+
+  /// Group of tools
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get toolsMore;
+
+  /// Title of the travel page
+  ///
+  /// In en, this message translates to:
+  /// **'Travel mode'**
+  String get travelTitle;
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'I am travelling'**
+  String get travelOn;
+
+  /// Hint under the switch
+  ///
+  /// In en, this message translates to:
+  /// **'You switch it on and off. The app does not follow your location or decide that you are a traveller.'**
+  String get travelHint;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Where you are'**
+  String get travelHere;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get travelHome;
+
+  /// Button
+  ///
+  /// In en, this message translates to:
+  /// **'Set this place as home'**
+  String get travelSetHome;
+
+  /// Opens the travel topic of the Fortress of the Muslim
+  ///
+  /// In en, this message translates to:
+  /// **'Travel supplications'**
+  String get travelDuas;
+
+  /// Hint while travelling
+  ///
+  /// In en, this message translates to:
+  /// **'When you note a prayer in My progress you can say that you shortened or joined it.'**
+  String get travelLogHint;
+
+  /// How a prayer was prayed on a journey
+  ///
+  /// In en, this message translates to:
+  /// **'Shortened'**
+  String get travelShortened;
+
+  /// How a prayer was prayed on a journey
+  ///
+  /// In en, this message translates to:
+  /// **'Joined'**
+  String get travelJoined;
 }
 
 class _AppLocalizationsDelegate

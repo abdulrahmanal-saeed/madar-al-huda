@@ -34,6 +34,12 @@ abstract final class AppRoutes {
   // Worship
   static const String prayerTimes = '$worship/prayer-times';
   static const String prayerMonth = '$prayerTimes/month';
+
+  /// The user's own prayer and fasting log.
+  static const String progress = '$worship/progress';
+
+  /// The user's own journey: both timetables, qibla and travel supplications.
+  static const String travel = '$worship/travel';
   static const String qibla = '$worship/qibla';
   static const String adhkar = '$worship/adhkar';
   static const String morningAdhkar = '$adhkar/morning';
@@ -74,6 +80,9 @@ abstract final class AppRoutes {
   static const String search = '/search';
   static const String memorize = '/memorize';
   static const String stats = '/stats';
+
+  /// Every tool on one page.
+  static const String tools = '/tools';
   static const String zakat = '/zakat';
   static const String reminders = '$settings/reminders';
   static const String downloads = '$settings/downloads';

@@ -4178,4 +4178,259 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zakatReferenceOpen => 'Open the source';
+
+  @override
+  String get logProgressTitle => 'My progress';
+
+  @override
+  String get logTodayTitle => 'Today\'s prayers';
+
+  @override
+  String get logPrivate =>
+      'What you note here is yours alone and is kept on your phone.';
+
+  @override
+  String get logUnavailable => 'The tracker is not available on this device.';
+
+  @override
+  String get logToday => 'Today';
+
+  @override
+  String get logDayBefore => 'Previous day';
+
+  @override
+  String get logDayAfter => 'Next day';
+
+  @override
+  String get logMonthBefore => 'Previous month';
+
+  @override
+  String get logMonthAfter => 'Next month';
+
+  @override
+  String get logMonthTitle => 'Month';
+
+  @override
+  String get logOnTime => 'On time';
+
+  @override
+  String get logCongregation => 'In congregation';
+
+  @override
+  String get logLate => 'Late';
+
+  @override
+  String get logMissed => 'Missed';
+
+  @override
+  String get logNotNoted => 'Not noted';
+
+  @override
+  String get logNotYet => 'Not yet due';
+
+  @override
+  String get logClear => 'Remove the note';
+
+  @override
+  String get logMissedSaved => 'Noted. Add it to the ones to make up?';
+
+  @override
+  String get logAddToQada => 'Add to make up';
+
+  @override
+  String get logMakeUpSaved => 'Noted. Take a day off the ones to make up?';
+
+  @override
+  String get logTakeFromQada => 'Take a day off';
+
+  @override
+  String get logSunnahHeading => 'Voluntary prayers (optional)';
+
+  @override
+  String get logFastHeading => 'Fasting';
+
+  @override
+  String get logFastRecommended => 'Fasting is recommended on this day.';
+
+  @override
+  String logFastDays(String count) {
+    return 'Days fasted: $count';
+  }
+
+  @override
+  String logDayPrayers(String count) {
+    return 'Prayers noted: $count';
+  }
+
+  @override
+  String get logExcused => 'Excused day';
+
+  @override
+  String get logExcusedHint =>
+      'Its prayers are not counted as missed. Stays on this device.';
+
+  @override
+  String get logExcusedToday => 'Today is an excused day.';
+
+  @override
+  String logAcademyLessons(int count, String number) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$number lessons completed',
+      one: '1 lesson completed',
+      zero: 'No lessons completed yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get qadaTitle => 'To make up';
+
+  @override
+  String get qadaFast => 'Fasting';
+
+  @override
+  String get qadaPrayers => 'Prayers';
+
+  @override
+  String get qadaMadeUp => 'Made one up';
+
+  @override
+  String get qadaAddOne => 'Add one';
+
+  @override
+  String get qadaCalculator => 'Estimate calculator';
+
+  @override
+  String get qadaYears => 'Years';
+
+  @override
+  String get qadaMonths => 'Months';
+
+  @override
+  String get qadaExcusedDays => 'Excused days a month';
+
+  @override
+  String qadaLess(String label) {
+    return 'Less: $label';
+  }
+
+  @override
+  String qadaMore(String label) {
+    return 'More: $label';
+  }
+
+  @override
+  String get qadaPrayerAmount => 'Number for each of the five prayers';
+
+  @override
+  String get qadaFastAmount => 'Number of days';
+
+  @override
+  String get qadaEstimateNote =>
+      'This only estimates the number, and you can change it before adding. For the ruling in your case, ask a scholar.';
+
+  @override
+  String get fastRamadan => 'Ramadan';
+
+  @override
+  String get fastVoluntary => 'Voluntary';
+
+  @override
+  String get fastMakeUp => 'Make-up';
+
+  @override
+  String get fastMissed => 'Did not fast';
+
+  @override
+  String get sunnahNowTitle => 'Sunnahs of this time';
+
+  @override
+  String get sunnahDone => 'Done';
+
+  @override
+  String sunnahFastDay(String day) {
+    return 'Fasting on $day';
+  }
+
+  @override
+  String get sunnahFajrRawatib => 'Sunnah of Fajr';
+
+  @override
+  String get sunnahDuha => 'Duha prayer';
+
+  @override
+  String get sunnahDhuhrRawatib => 'Sunnah of Dhuhr';
+
+  @override
+  String get sunnahMaghribRawatib => 'Sunnah of Maghrib';
+
+  @override
+  String get sunnahIshaRawatib => 'Sunnah of Isha';
+
+  @override
+  String get sunnahWitr => 'Witr';
+
+  @override
+  String get sunnahNightPrayer => 'Night prayer';
+
+  @override
+  String get sunnahKahf => 'Surah Al-Kahf';
+
+  @override
+  String get reminderActionLogPrayer => 'Note the prayer';
+
+  @override
+  String get toolsTitle => 'All tools';
+
+  @override
+  String get toolsAll => 'All tools';
+
+  @override
+  String get toolsSearch => 'Search for a tool or page';
+
+  @override
+  String get toolsNothing => 'Nothing found. Try another word.';
+
+  @override
+  String get toolsPrayer => 'Prayer and fasting';
+
+  @override
+  String get toolsLearning => 'Learning';
+
+  @override
+  String get toolsMore => 'More';
+
+  @override
+  String get travelTitle => 'Travel mode';
+
+  @override
+  String get travelOn => 'I am travelling';
+
+  @override
+  String get travelHint =>
+      'You switch it on and off. The app does not follow your location or decide that you are a traveller.';
+
+  @override
+  String get travelHere => 'Where you are';
+
+  @override
+  String get travelHome => 'Home';
+
+  @override
+  String get travelSetHome => 'Set this place as home';
+
+  @override
+  String get travelDuas => 'Travel supplications';
+
+  @override
+  String get travelLogHint =>
+      'When you note a prayer in My progress you can say that you shortened or joined it.';
+
+  @override
+  String get travelShortened => 'Shortened';
+
+  @override
+  String get travelJoined => 'Joined';
 }

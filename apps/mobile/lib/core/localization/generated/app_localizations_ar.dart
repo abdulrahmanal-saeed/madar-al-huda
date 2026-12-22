@@ -4163,4 +4163,259 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get zakatReferenceOpen => 'افتح المصدر';
+
+  @override
+  String get logProgressTitle => 'تقدمي';
+
+  @override
+  String get logTodayTitle => 'صلوات اليوم';
+
+  @override
+  String get logPrivate => 'ما تسجله هنا لك وحدك، ويُحفظ على هاتفك.';
+
+  @override
+  String get logUnavailable => 'المتتبع غير متاح على هذا الجهاز.';
+
+  @override
+  String get logToday => 'اليوم';
+
+  @override
+  String get logDayBefore => 'اليوم السابق';
+
+  @override
+  String get logDayAfter => 'اليوم التالي';
+
+  @override
+  String get logMonthBefore => 'الشهر السابق';
+
+  @override
+  String get logMonthAfter => 'الشهر التالي';
+
+  @override
+  String get logMonthTitle => 'الشهر';
+
+  @override
+  String get logOnTime => 'في وقتها';
+
+  @override
+  String get logCongregation => 'جماعة';
+
+  @override
+  String get logLate => 'متأخرة';
+
+  @override
+  String get logMissed => 'فاتت';
+
+  @override
+  String get logNotNoted => 'لم تُسجَّل';
+
+  @override
+  String get logNotYet => 'لم يدخل وقتها';
+
+  @override
+  String get logClear => 'إزالة التسجيل';
+
+  @override
+  String get logMissedSaved => 'تم التسجيل. هل تضيفها إلى القضاء؟';
+
+  @override
+  String get logAddToQada => 'أضف إلى القضاء';
+
+  @override
+  String get logMakeUpSaved => 'تم التسجيل. هل تخصم يومًا من القضاء؟';
+
+  @override
+  String get logTakeFromQada => 'اخصم يومًا';
+
+  @override
+  String get logSunnahHeading => 'السنن والنوافل (اختياري)';
+
+  @override
+  String get logFastHeading => 'الصيام';
+
+  @override
+  String get logFastRecommended => 'هذا يوم يُستحب صيامه.';
+
+  @override
+  String logFastDays(String count) {
+    return 'أيام الصيام: $count';
+  }
+
+  @override
+  String logDayPrayers(String count) {
+    return 'صلوات مسجلة: $count';
+  }
+
+  @override
+  String get logExcused => 'يوم عذر';
+
+  @override
+  String get logExcusedHint => 'لا تُحسب صلواته فائتة، ويبقى على هذا الجهاز.';
+
+  @override
+  String get logExcusedToday => 'اليوم يوم عذر.';
+
+  @override
+  String logAcademyLessons(int count, String number) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أكملت $number درسًا',
+      few: 'أكملت $number دروس',
+      two: 'أكملت درسين',
+      one: 'أكملت درسًا واحدًا',
+      zero: 'لم تُكمل دروسًا بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get qadaTitle => 'القضاء';
+
+  @override
+  String get qadaFast => 'صيام';
+
+  @override
+  String get qadaPrayers => 'الصلوات';
+
+  @override
+  String get qadaMadeUp => 'قضيت واحدة';
+
+  @override
+  String get qadaAddOne => 'أضف واحدة';
+
+  @override
+  String get qadaCalculator => 'حاسبة تقديرية';
+
+  @override
+  String get qadaYears => 'سنوات';
+
+  @override
+  String get qadaMonths => 'شهور';
+
+  @override
+  String get qadaExcusedDays => 'أيام العذر في الشهر';
+
+  @override
+  String qadaLess(String label) {
+    return 'إنقاص: $label';
+  }
+
+  @override
+  String qadaMore(String label) {
+    return 'زيادة: $label';
+  }
+
+  @override
+  String get qadaPrayerAmount => 'العدد لكل صلاة من الخمس';
+
+  @override
+  String get qadaFastAmount => 'عدد الأيام';
+
+  @override
+  String get qadaEstimateNote =>
+      'هذا تقدير للعدد فقط، ويمكنك تعديله قبل الإضافة. لحكم القضاء في حالتك اسأل أهل العلم.';
+
+  @override
+  String get fastRamadan => 'رمضان';
+
+  @override
+  String get fastVoluntary => 'تطوع';
+
+  @override
+  String get fastMakeUp => 'قضاء';
+
+  @override
+  String get fastMissed => 'لم أصم';
+
+  @override
+  String get sunnahNowTitle => 'سنن هذا الوقت';
+
+  @override
+  String get sunnahDone => 'تم';
+
+  @override
+  String sunnahFastDay(String day) {
+    return 'صيام يوم $day';
+  }
+
+  @override
+  String get sunnahFajrRawatib => 'سنة الفجر';
+
+  @override
+  String get sunnahDuha => 'صلاة الضحى';
+
+  @override
+  String get sunnahDhuhrRawatib => 'سنة الظهر';
+
+  @override
+  String get sunnahMaghribRawatib => 'سنة المغرب';
+
+  @override
+  String get sunnahIshaRawatib => 'سنة العشاء';
+
+  @override
+  String get sunnahWitr => 'الوتر';
+
+  @override
+  String get sunnahNightPrayer => 'قيام الليل';
+
+  @override
+  String get sunnahKahf => 'سورة الكهف';
+
+  @override
+  String get reminderActionLogPrayer => 'سجّل الصلاة';
+
+  @override
+  String get toolsTitle => 'كل الأدوات';
+
+  @override
+  String get toolsAll => 'كل الأدوات';
+
+  @override
+  String get toolsSearch => 'ابحث عن أداة أو صفحة';
+
+  @override
+  String get toolsNothing => 'لا نتائج. جرّب كلمة أخرى.';
+
+  @override
+  String get toolsPrayer => 'الصلاة والصيام';
+
+  @override
+  String get toolsLearning => 'التعلم';
+
+  @override
+  String get toolsMore => 'المزيد';
+
+  @override
+  String get travelTitle => 'وضع السفر';
+
+  @override
+  String get travelOn => 'أنا مسافر';
+
+  @override
+  String get travelHint =>
+      'تشغّله وتوقفه بنفسك. التطبيق لا يتتبع موقعك ولا يحكم بأنك مسافر.';
+
+  @override
+  String get travelHere => 'مكانك الآن';
+
+  @override
+  String get travelHome => 'بلدك';
+
+  @override
+  String get travelSetHome => 'اجعل المكان الحالي بلدي';
+
+  @override
+  String get travelDuas => 'أدعية السفر';
+
+  @override
+  String get travelLogHint =>
+      'عند تسجيل صلاة في «تقدمي» يمكنك أن تذكر أنك قصرتها أو جمعتها.';
+
+  @override
+  String get travelShortened => 'قصر';
+
+  @override
+  String get travelJoined => 'جمع';
 }

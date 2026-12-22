@@ -656,6 +656,8 @@ class L10nReminderTexts implements ReminderTexts {
   @override
   String get prayerTimesAction => l10n.reminderActionPrayerTimes;
   @override
+  String get logPrayerAction => l10n.reminderActionLogPrayer;
+  @override
   String get openMushafAction => l10n.reminderActionOpenMushaf;
   @override
   String get laterAction => l10n.reminderActionLater;

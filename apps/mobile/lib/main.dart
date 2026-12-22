@@ -50,6 +50,7 @@ import 'features/tafsir/application/tafsir_providers.dart';
 import 'features/tafsir/presentation/tafsir_auto_download.dart';
 import 'features/tafsir_journey/domain/journey_progress.dart';
 import 'features/tasbih/application/tasbih_controller.dart';
+import 'features/travel/application/travel_mode.dart';
 import 'features/worship/application/worship_location.dart';
 import 'features/worship/data/daily_reading_plan.dart';
 import 'features/worship/data/khatma.dart';
@@ -138,6 +139,7 @@ final Set<String> storageAllowList = {
   ...SettingsRepository.keys,
   WorshipLocationController.cityKey,
   WorshipLocationController.placeKey,
+  TravelModeController.key,
   PrayerMethodChoice.key,
   WorshipLocationController.deviceLocationKey,
   WorshipLocationController.lastDevicePointKey,

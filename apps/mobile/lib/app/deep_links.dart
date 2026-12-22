@@ -22,6 +22,7 @@ const _linkable = [
   AppRoutes.search,
   AppRoutes.memorize,
   AppRoutes.stats,
+  AppRoutes.tools,
   AppRoutes.reminders,
   AppRoutes.downloads,
   AppRoutes.zakat,

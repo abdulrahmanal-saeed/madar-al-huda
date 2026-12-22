@@ -30,6 +30,8 @@ import 'package:madar_al_huda/features/quran/data/mushaf_edition.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
 import 'package:madar_al_huda/features/worship/application/cairo_radio_stream.dart';
 import 'package:madar_al_huda/features/worship/application/worship_location.dart';
+import 'package:madar_al_huda/features/worship_log/application/worship_log_controller.dart';
+import 'package:madar_al_huda/features/worship_log/data/worship_log_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'places.dart';
@@ -97,6 +99,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
   AcademyCatalog academyCatalog = AcademyCatalog.empty,
   AcademyUserStore? academyStore,
   AcademyMadeOutline? academyMade,
+  WorshipLogStore? worshipLog,
   List<Override> additionalOverrides = const [],
 }) async {
   final kv = store ?? InMemoryKeyValueStore();
@@ -137,6 +140,7 @@ Future<InMemoryKeyValueStore> pumpMadarApp(
         // Nothing published and no device database unless a test supplies them.
         academyCatalogProvider.overrideWith((_) => academyCatalog),
         academyUserStoreProvider.overrideWith((_) => academyStore),
+        worshipLogStoreProvider.overrideWith((_) => worshipLog),
         academyMadeProvider.overrideWith(
           () => LoadedAcademyMade(academyMade ?? AcademyMadeOutline.empty),
         ),
