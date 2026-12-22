@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/startup_splash.dart';
+
 /// Turns the pages of the Mushaf with a mouse or a keyboard, for readers on a
 /// computer: dragging with the mouse, the left and right arrows, and, where a
 /// page does not scroll itself, the wheel and Page Up / Page Down.
@@ -39,7 +41,10 @@ class _PageTurnInputState extends State<PageTurnInput> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final inView = TickerMode.valuesOf(context).enabled;
+    // The opening screen takes the focus away until it is gone.
+    final inView =
+        TickerMode.valuesOf(context).enabled &&
+        !StartupSplash.isVisibleOf(context);
     if (inView && !_inView) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _inView) _focus.requestFocus();

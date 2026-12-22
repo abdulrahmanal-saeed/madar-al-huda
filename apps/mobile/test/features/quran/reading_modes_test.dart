@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/app_shell.dart';
+import 'package:madar_al_huda/app/first_run.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/quran/application/reading_preferences.dart';
@@ -302,6 +303,64 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pumpAndSettle();
       expect(page(tester), 1);
+    });
+
+    testWidgets('the arrows work as soon as the opening screen is gone', (
+      tester,
+    ) async {
+      await pumpMadarApp(
+        tester,
+        initialLocation: AppRoutes.quran,
+        showStartupSplash: true,
+        store: InMemoryKeyValueStore({firstRunDoneKey: true}),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pumpAndSettle();
+      expect(page(tester), 1);
+    });
+
+    testWidgets('a mouse drag turns the page wherever it starts', (
+      tester,
+    ) async {
+      // Wide and low, so the page leaves room beside its lines.
+      await pumpMadarApp(
+        tester,
+        store: _store(ReadingMode.page),
+        initialLocation: AppRoutes.quran,
+        size: const Size(820, 520),
+      );
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<PageView>(find.byType(PageView))
+          .controller!;
+      final area = tester.getRect(find.byType(PageView));
+      for (final x in [.1, .3, .5]) {
+        for (final y in [.2, .31, .42, .53, .64, .75]) {
+          for (final (by, expected) in [(.4, 11), (-.4, 10)]) {
+            controller.jumpToPage(by > 0 ? 10 : 11);
+            await tester.pumpAndSettle();
+            final from =
+                area.topLeft +
+                Offset(area.width * (by > 0 ? x : x + .4), area.height * y);
+            final hand = await tester.startGesture(
+              from,
+              kind: PointerDeviceKind.mouse,
+            );
+            for (var i = 0; i < 20; i++) {
+              await hand.moveBy(
+                Offset(area.width * by / 20, 0),
+                timeStamp: Duration(milliseconds: i * 10),
+              );
+              await tester.pump(const Duration(milliseconds: 10));
+            }
+            await hand.up(timeStamp: const Duration(milliseconds: 200));
+            await tester.pumpAndSettle();
+            expect(controller.page, expected, reason: '$x, $y, $by');
+          }
+        }
+      }
     });
 
     for (final mode in [ReadingMode.page, ReadingMode.swipe]) {
