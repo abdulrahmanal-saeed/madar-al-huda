@@ -18,6 +18,8 @@ The Android preview uses the `quran` Edge Function. Offline reading uses the sep
 
 See [Quran Foundation authentication](https://api-docs.quran.com/docs/quickstart/), [Developer Terms](https://api-docs.quran.com/legal/developer-terms/) and [Supabase Edge secrets](https://supabase.com/docs/guides/functions/secrets).
 
+The website runs the same app in a browser and uses `quran-dev`. A browser asks with `OPTIONS` before it sends the Authorization header, so the function answers that request and names `https://quran.abdulrahmanalsaeed.com` as the allowed origin. No other site can read the answers from a browser. Phone apps are not affected.
+
 ## Live preview verification on 2026-11-23
 
 The connected prelive project returned Ibn Kathir (Abridged) in English and Mishari Alafasy. Requests for tafsir on 1:1 and 2:255 returned the requested verse, and both chapter files returned an HTTP 206 byte-range response with type `audio/mpeg` from the provider CDN. The catalog includes the environment and resource availability for the installed test build.
