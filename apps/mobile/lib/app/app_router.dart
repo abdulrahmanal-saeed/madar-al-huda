@@ -15,6 +15,7 @@ import '../features/academy/presentation/academy_made_screen.dart';
 import '../features/academy/presentation/academy_quiz_screen.dart';
 import '../features/academy/presentation/academy_screen.dart';
 import '../features/academy/presentation/academy_track_screen.dart';
+import '../features/account/presentation/account_backup_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
@@ -413,6 +414,11 @@ GoRouter buildAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) =>
             const AppNavigationFrame(index: 0, child: TravelScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.accountBackup,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) => const AccountBackupScreen(),
       ),
       GoRoute(
         path: AppRoutes.fajrAlarm,

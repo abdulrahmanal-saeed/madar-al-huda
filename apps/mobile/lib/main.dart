@@ -24,6 +24,9 @@ import 'core/theme/remote_theme.dart';
 import 'features/academy/data/academy_exam_drafts.dart';
 import 'features/academy/data/academy_reading.dart';
 import 'features/academy/presentation/academy_warm_up.dart';
+import 'features/account/application/account_name.dart';
+import 'features/account/application/account_sync.dart';
+import 'features/account/presentation/account_invite.dart';
 import 'features/adhkar/data/adhkar_layout.dart';
 import 'features/adhkar/data/adhkar_progress.dart';
 import 'features/articles/data/article_reading.dart';
@@ -152,6 +155,9 @@ final Set<String> storageAllowList = {
   WidgetStyleSetting.key,
   IqamaOverrides.key,
   HadithFavorites.key,
+  AccountSyncController.key,
+  AccountName.key,
+  AccountInviteDismissed.key,
   AcademyTextScale.key,
   AcademyExamDrafts.key,
   HadithTextScale.key,

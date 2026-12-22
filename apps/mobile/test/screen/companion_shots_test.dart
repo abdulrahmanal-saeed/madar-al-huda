@@ -6,9 +6,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:madar_al_huda/core/auth/google_account.dart';
 import 'package:madar_al_huda/core/content/app_settings.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/features/account/application/account_name.dart';
+import 'package:madar_al_huda/features/account/application/account_sync.dart';
 import 'package:madar_al_huda/features/qibla/domain/qibla_bearing.dart';
 import 'package:madar_al_huda/features/settings/data/settings_repository.dart';
 import 'package:madar_al_huda/features/travel/application/travel_mode.dart';
@@ -19,6 +22,8 @@ import 'package:madar_al_huda/features/worship_log/data/worship_log_store.dart';
 import 'package:madar_al_huda/features/worship_log/domain/worship_log.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../helpers/fake_auth.dart';
+import '../helpers/memory_sync_server.dart';
 import '../helpers/pump_app.dart';
 
 /// Writes PNG pictures of the daily-companion screens for review. Off by
@@ -65,6 +70,26 @@ Future<void> _save(WidgetTester tester, String name) async {
     ..writeAsBytesSync(png!.buffer.asUint8List());
 }
 
+/// An account whose copy was just brought up to date.
+class _Kept extends AccountSyncController {
+  @override
+  AccountSyncState build() => AccountSyncState(
+    user: 'me',
+    on: true,
+    lastSync: DateTime(2026, 12, 23, 9, 30),
+  );
+
+  @override
+  Future<void> syncNow() async {}
+}
+
+List<Override> _signedIn({required bool kept}) => [
+  googleAuthProvider.overrideWithValue(FakeAuth()..returnFromGoogle()),
+  syncServerProvider.overrideWithValue(MemorySyncServer()),
+  syncShadowProvider.overrideWith((_) => null),
+  if (kept) accountSyncProvider.overrideWith(_Kept.new),
+];
+
 /// Two weeks of a made-up log.
 Future<WorshipLogStore> _sampleLog() async {
   sqfliteFfiInit();
@@ -102,6 +127,7 @@ void main() {
     List<Override> overrides = const [],
     double height = 915,
     bool log = false,
+    bool named = false,
   }) {
     for (final (tag, language, theme) in [
       ('ar-light', 'ar', 'light'),
@@ -114,6 +140,7 @@ void main() {
           worshipLog: tracker,
           store: InMemoryKeyValueStore({
             SettingsRepository.themeKey: theme,
+            if (named) AccountName.key: 'عبد الله محمود',
             WorshipLocationController.cityKey: ManualCity.dubai.id,
             if (route == AppRoutes.travel) TravelModeController.key: '{"on":true,"home":{"lat":30.04,"lng":31.24,"tz":"Africa/Cairo","cc":"EG","name":"Cairo","ar":"القاهرة"}}',
           }),
@@ -169,4 +196,24 @@ void main() {
   shot('fajr-alarm', AppRoutes.fajrAlarm, height: 2300);
   shot('progress', AppRoutes.progress, height: 2300, log: true);
   shot('home-log', AppRoutes.home, height: 1500, log: true);
+  shot(
+    'account-ask',
+    AppRoutes.accountBackup,
+    height: 1300,
+    overrides: _signedIn(kept: false),
+  );
+  shot(
+    'account-kept',
+    AppRoutes.settings,
+    height: 2600,
+    named: true,
+    overrides: _signedIn(kept: true),
+  );
+  shot(
+    'account-invite',
+    AppRoutes.progress,
+    log: true,
+    overrides: _signedIn(kept: false),
+  );
+  shot('home-named', AppRoutes.home, named: true);
 }

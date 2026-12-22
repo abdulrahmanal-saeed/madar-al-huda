@@ -80,6 +80,9 @@ abstract final class AppRoutes {
 
   // Full-screen (outside the tab shell)
   static const String settings = '/settings';
+
+  /// Asks before any progress is kept in the user's account.
+  static const String accountBackup = '$settings/account';
   static const String search = '/search';
   static const String memorize = '/memorize';
   static const String stats = '/stats';

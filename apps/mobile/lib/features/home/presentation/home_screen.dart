@@ -30,6 +30,7 @@ import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
+import '../../account/application/account_name.dart';
 import '../../adhkar/data/quran_dua_index.dart';
 import '../../hadith/presentation/hadith_learning.dart';
 import '../../journeys/presentation/journeys_screens.dart';
@@ -167,6 +168,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       date: dateLabel,
       city: city,
       titleOverride: titleOverride,
+      name: ref.watch(accountNameProvider),
       actions: [
         if (shows(AppFeature.stats) && routeOpen(AppRoutes.stats))
           IconButton(
@@ -420,12 +422,16 @@ class _HomeHeader extends StatelessWidget {
     required this.season,
     required this.actions,
     this.city,
+    this.name,
     this.titleOverride = '',
   });
 
   final BrandSeason season;
   final String date;
   final String? city;
+
+  /// Who to greet, when the user gave a name.
+  final String? name;
   final List<Widget> actions;
   final String titleOverride;
 
@@ -459,7 +465,13 @@ class _HomeHeader extends StatelessWidget {
                   titleOverride.isNotEmpty
                       ? titleOverride
                       : switch (season) {
-                          BrandSeason.regular => l10n.homeGreeting,
+                          BrandSeason.regular => switch (name) {
+                            final name? => l10n.homeGreetingName(
+                              // Both halves of a name stay on one line.
+                              givenName(name).replaceAll(' ', '\u00A0'),
+                            ),
+                            null => l10n.homeGreeting,
+                          },
                           BrandSeason.ramadan =>
                             ar ? 'رمضان كريم' : 'Ramadan Kareem',
                           BrandSeason.eid => ar ? 'عيد مبارك' : 'Eid Mubarak',

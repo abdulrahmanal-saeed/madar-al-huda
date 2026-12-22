@@ -3503,7 +3503,7 @@ abstract class AppLocalizations {
   /// Privacy note.
   ///
   /// In en, this message translates to:
-  /// **'Worked out from what this phone keeps; nothing is sent anywhere.'**
+  /// **'Worked out on your phone from your own progress.'**
   String get statsPrivate;
 
   /// Section.
@@ -3821,7 +3821,7 @@ abstract class AppLocalizations {
   /// Short app introduction on the first-run account screen.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'**
+  /// **'Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.'**
   String get firstRunAccountBody;
 
   /// First run: proceed without signing in.
@@ -5321,7 +5321,7 @@ abstract class AppLocalizations {
   /// Exam start explanation.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.'**
+  /// **'{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept with your progress.'**
   String academyExamIntro(int count, int mark);
 
   /// Exam could not be reached.
@@ -5759,7 +5759,7 @@ abstract class AppLocalizations {
   /// Note under an open activity's answer boxes.
   ///
   /// In en, this message translates to:
-  /// **'What you write is saved on this device only, so you can come back to it.'**
+  /// **'What you write is saved on this device, and in your account if you keep your progress there.'**
   String get academyActivitySavedOnDevice;
 
   /// Hides an activity's model answer.
@@ -6149,7 +6149,7 @@ abstract class AppLocalizations {
   /// Body of the Academy guest account reminder.
   ///
   /// In en, this message translates to:
-  /// **'You can sign in with Google. Academy progress and certificates stay on this device.'**
+  /// **'Sign in with Google to keep your lessons, results and certificates and find them on any device. Nothing is uploaded until you agree.'**
   String get academyAccountPromptBody;
 
   /// Dismisses the one-time Academy account note.
@@ -7867,6 +7867,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Yes, I am up'**
   String get fajrAlarmAwake;
+
+  /// Title of the page that asks before anything is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your progress in your account'**
+  String get accountBackupTitle;
+
+  /// Why the account copy is useful
+  ///
+  /// In en, this message translates to:
+  /// **'Find your progress again on a new phone or a second device. Nothing is uploaded until you agree, and you can stop or delete it at any time.'**
+  String get accountBackupBody;
+
+  /// Heading of the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Kept in your account'**
+  String get accountBackupKept;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'The prayers, fasts, sunnahs and make-ups you note'**
+  String get accountBackupWorship;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Academy: lessons, your answers and what you wrote in them, exam results and certificates'**
+  String get accountBackupAcademy;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Quran: bookmarks and their notes, last position, khatma and memorization'**
+  String get accountBackupQuran;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress in adhkar, tasbih and journeys'**
+  String get accountBackupAdhkar;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Hadith, fiqh and articles: favorites, what you read and what you memorize'**
+  String get accountBackupReading;
+
+  /// Item in the list of what is uploaded
+  ///
+  /// In en, this message translates to:
+  /// **'Your name as shown in the app'**
+  String get accountBackupName;
+
+  /// Heading of the list of what stays on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Never uploaded'**
+  String get accountBackupNever;
+
+  /// What stays on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Your location and city, reminders and alarm, downloads, and display settings.'**
+  String get accountBackupNeverBody;
+
+  /// Separate switch for days noted with a valid excuse
+  ///
+  /// In en, this message translates to:
+  /// **'Keep excused days too'**
+  String get accountBackupExcuse;
+
+  /// Hint under the excused days switch
+  ///
+  /// In en, this message translates to:
+  /// **'They stay on this phone unless you turn this on.'**
+  String get accountBackupExcuseHint;
+
+  /// Plain statement of how the copy is protected
+  ///
+  /// In en, this message translates to:
+  /// **'Each account sees only its own data, and it is encrypted on the way. It is not end-to-end encrypted: the app\'s operator could technically reach it.'**
+  String get accountBackupProtection;
+
+  /// Warning before joining a second account's progress
+  ///
+  /// In en, this message translates to:
+  /// **'This phone\'s progress was kept in another account. If you agree, it is added to this one.'**
+  String get accountBackupOther;
+
+  /// Agrees to upload
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my progress'**
+  String get accountBackupAgree;
+
+  /// Declines to upload
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get accountBackupLater;
+
+  /// Opens the privacy page
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get accountPrivacyPolicy;
+
+  /// Settings row while the account copy is on
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress is kept in your account'**
+  String get accountSyncOn;
+
+  /// Settings row while the account copy is off
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress is on this phone only'**
+  String get accountSyncOff;
+
+  /// Hint under the off row
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to keep it in your account.'**
+  String get accountSyncOffHint;
+
+  /// While the account copy is being brought up to date
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get accountSyncRunning;
+
+  /// Before the first successful sync
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved yet.'**
+  String get accountSyncNever;
+
+  /// When the account copy was last brought up to date
+  ///
+  /// In en, this message translates to:
+  /// **'Last saved: {when}'**
+  String accountSyncLast(String when);
+
+  /// After a sync that did not finish
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save now. Your progress is on your phone and we will try again.'**
+  String get accountSyncFailed;
+
+  /// Runs a sync at once
+  ///
+  /// In en, this message translates to:
+  /// **'Save now'**
+  String get accountSyncNow;
+
+  /// Turns the account copy off
+  ///
+  /// In en, this message translates to:
+  /// **'Stop keeping it in the account'**
+  String get accountSyncStop;
+
+  /// Hint under the stop row
+  ///
+  /// In en, this message translates to:
+  /// **'What was saved before stays in your account.'**
+  String get accountSyncStopHint;
+
+  /// The excused days switch needs a connection
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t reach your account, so nothing changed. Try again.'**
+  String get accountExcuseFailed;
+
+  /// Settings row and dialog for the user's name
+  ///
+  /// In en, this message translates to:
+  /// **'Your name'**
+  String get accountNameTitle;
+
+  /// Where the name is used
+  ///
+  /// In en, this message translates to:
+  /// **'Shown in the greeting and suggested on your certificates.'**
+  String get accountNameHint;
+
+  /// Saves the name
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get accountNameSave;
+
+  /// Settings row that deletes the account
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account and data'**
+  String get accountDelete;
+
+  /// Title of the confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account for good?'**
+  String get accountDeleteTitle;
+
+  /// Body of the confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Your account and everything kept in it are deleted. This cannot be undone. Your progress stays on this phone.'**
+  String get accountDeleteBody;
+
+  /// Confirms the deletion
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get accountDeleteConfirm;
+
+  /// After the deletion
+  ///
+  /// In en, this message translates to:
+  /// **'Your account and what it held are deleted.'**
+  String get accountDeleteDone;
+
+  /// The deletion did not happen
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete the account. Check your connection and try again.'**
+  String get accountDeleteFailed;
+
+  /// Closes a dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get accountCancel;
+
+  /// One-time invitation on the progress page
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t lose your progress with your phone'**
+  String get accountInviteTitle;
+
+  /// Body of the invitation
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it in your Google account. It is optional, and everything works without it.'**
+  String get accountInviteBody;
+
+  /// Greeting on Today when the user's name is known
+  ///
+  /// In en, this message translates to:
+  /// **'Peace be upon you, {name}'**
+  String homeGreetingName(String name);
+
+  /// Privacy line on the progress page while the account copy is on
+  ///
+  /// In en, this message translates to:
+  /// **'What you note here is yours alone. It is kept on your phone and in your account.'**
+  String get logPrivateAccount;
+
+  /// Hint under the excused day switch while those days are kept in the account
+  ///
+  /// In en, this message translates to:
+  /// **'Its prayers are not counted as missed. Kept in your account, as you chose.'**
+  String get logExcusedHintAccount;
 }
 
 class _AppLocalizationsDelegate

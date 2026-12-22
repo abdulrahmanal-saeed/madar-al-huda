@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/auth/google_account.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/widgets/madar_surfaces.dart';
+import '../../account/application/account_sync.dart';
+import '../../account/presentation/account_rows.dart';
 
 class SettingsAccount extends ConsumerStatefulWidget {
   const SettingsAccount({super.key});
@@ -38,8 +40,7 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final auth = ref.watch(googleAuthProvider);
-    final state = ref.watch(googleAccountUserProvider);
-    final user = state.hasValue ? state.value : auth?.currentUser;
+    final user = ref.watch(signedInUserProvider);
     ref.listen(googleAccountUserProvider, (_, next) {
       if (next.hasError && auth?.currentUser == null) {
         _showError(l10n.settingsGoogleSignInError);
@@ -57,7 +58,11 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
               null => null,
             },
           ),
-          const _DeleteAccountTile(),
+          const AccountRows(),
+          if (ref.watch(syncServerProvider) == null)
+            const _DeleteAccountTile()
+          else
+            const DeleteAccountRow(),
           ListTile(
             leading: const MadarRowIcon(Icons.logout),
             title: Text(l10n.settingsGoogleSignOut),
@@ -94,6 +99,7 @@ class _SettingsAccountState extends ConsumerState<SettingsAccount> {
   }
 }
 
+/// The request page, for a build that cannot delete the account itself.
 class _DeleteAccountTile extends StatelessWidget {
   const _DeleteAccountTile();
 

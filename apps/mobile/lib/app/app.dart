@@ -20,6 +20,7 @@ import '../core/widgets/madar_media.dart';
 import '../features/academy/data/academy_made_data.dart';
 import '../features/academy/presentation/academy_names.dart';
 import '../features/academy/presentation/academy_warm_up.dart';
+import '../features/account/presentation/account_sync_runner.dart';
 import '../features/downloads/presentation/download_notice_sync.dart';
 import '../features/fajr_alarm/application/fajr_alarm_controller.dart';
 import '../features/hadith/presentation/hadith_auto_download.dart';
@@ -127,16 +128,18 @@ class _MadarAppState extends ConsumerState<MadarApp> {
             : child!;
         final synced = ContentNewsSync(
           child: DeepLinks(
-            child: ReminderSync(
-              child: FajrAlarmSync(
-                child: PrayerWidgetSync(
-                  child: MushafAutoDownload(
-                    child: HadithAutoDownload(
-                      child: TafsirAutoDownload(
-                        child: LibraryTextsSync(
-                          child: AcademyWarmUp(
-                            child: RecitationMemory(
-                              child: DownloadNoticeSync(child: content),
+            child: AccountSyncRunner(
+              child: ReminderSync(
+                child: FajrAlarmSync(
+                  child: PrayerWidgetSync(
+                    child: MushafAutoDownload(
+                      child: HadithAutoDownload(
+                        child: TafsirAutoDownload(
+                          child: LibraryTextsSync(
+                            child: AcademyWarmUp(
+                              child: RecitationMemory(
+                                child: DownloadNoticeSync(child: content),
+                              ),
                             ),
                           ),
                         ),

@@ -1,7 +1,8 @@
-/// The learner's own Academy data in `academy_user.db`, on this device only:
+/// The learner's own Academy data in `academy_user.db`, on this device:
 /// lesson progress and position, activity results, attempts pinned to the
 /// question revisions the learner saw, review cards, achievements and locally
-/// issued certificates. Nothing here is sent to any server.
+/// issued certificates. It leaves the device only for the learner's own
+/// account, once they choose to keep their progress there.
 ///
 /// Kept apart from the downloaded catalog so a content update, withdrawal or
 /// cache clear never touches it. Migrations only add; a corrupt file is set
@@ -14,6 +15,8 @@ import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../core/learning/spaced_review.dart';
+import '../../../core/storage/sync_rows.dart' as sync_rows;
+import '../../../core/storage/sync_rows.dart' show SyncRow;
 import '../domain/academy_review.dart';
 
 final List<Future<void> Function(DatabaseExecutor)> academyUserMigrations = [
@@ -772,6 +775,12 @@ class AcademyUserStore {
       throw const AcademyBackupException('The backup contains invalid data.');
     }
   }
+
+  /// A table as it is, for the learner's account.
+  Future<List<Map<String, Object?>>> syncRows(String table) => _db.query(table);
+
+  Future<void> applySyncRows(String table, List<SyncRow> changes) =>
+      sync_rows.applySyncRows(_db, table, changes);
 
   /// Removes all Academy progress from this device.
   Future<void> eraseAll() => _db.transaction((txn) async {

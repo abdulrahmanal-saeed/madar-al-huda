@@ -1681,7 +1681,7 @@
   "@memorizeRepeated": {"description":"Progress.","placeholders":{"count":{"type":"String"},"target":{"type":"String"}}},
   "statsTitle": "My statistics",
   "@statsTitle": {"description":"Statistics screen."},
-  "statsPrivate": "Worked out from what this phone keeps; nothing is sent anywhere.",
+  "statsPrivate": "Worked out on your phone from your own progress.",
   "@statsPrivate": {"description":"Privacy note."},
   "statsReading": "Quran reading",
   "@statsReading": {"description":"Section."},
@@ -1787,7 +1787,7 @@
   "@downloadsLibraryTab": {"description":"Downloads tab."},
   "firstRunAccountTitle": "Welcome to Madar Al-Huda",
   "@firstRunAccountTitle": {"description":"Welcome heading on the first-run account screen."},
-  "firstRunAccountBody": "Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.",
+  "firstRunAccountBody": "Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.",
   "@firstRunAccountBody": {"description":"Short app introduction on the first-run account screen."},
   "firstRunContinueAsGuest": "Continue as a guest",
   "@firstRunContinueAsGuest": {"description":"First run: proceed without signing in."},
@@ -2309,7 +2309,7 @@
   "@academyExamsHeading": {"description": "Heading of the exam list."},
   "academyStartExam": "Start exam",
   "@academyStartExam": {"description": "Button to start an online exam."},
-  "academyExamIntro": "{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept on this device only.",
+  "academyExamIntro": "{count, plural, =1{1 question} other{{count} questions}}. Pass mark {mark}. Taking the exam needs an internet connection; your result is kept with your progress.",
   "@academyExamIntro": {"description": "Exam start explanation.", "placeholders": {"count": {"type": "int"}, "mark": {"type": "int"}}},
   "academyExamOffline": "The exam needs an internet connection. Your answers are kept on this device; connect and try again.",
   "@academyExamOffline": {"description": "Exam could not be reached."},
@@ -2461,7 +2461,7 @@
   "@academyActivityOpenNote": {"description": "Note above an open or research activity without a model answer."},
   "academyActivityOpenNoteModel": "Open activity: there is no automatic grading. Write your answer, then compare it with the model answer.",
   "@academyActivityOpenNoteModel": {"description": "Note above an open activity that has a model answer."},
-  "academyActivitySavedOnDevice": "What you write is saved on this device only, so you can come back to it.",
+  "academyActivitySavedOnDevice": "What you write is saved on this device, and in your account if you keep your progress there.",
   "@academyActivitySavedOnDevice": {"description": "Note under an open activity's answer boxes."},
   "academyActivityHideKey": "Hide the model answer",
   "@academyActivityHideKey": {"description": "Hides an activity's model answer."},
@@ -2591,7 +2591,7 @@
   "@searchFilterQuran": {"description": "Search filter chip showing surahs and verses only."},
   "academyAccountPromptTitle": "Sign in to your account",
   "@academyAccountPromptTitle": {"description": "Heading of the Academy guest account reminder."},
-  "academyAccountPromptBody": "You can sign in with Google. Academy progress and certificates stay on this device.",
+  "academyAccountPromptBody": "Sign in with Google to keep your lessons, results and certificates and find them on any device. Nothing is uploaded until you agree.",
   "@academyAccountPromptBody": {"description": "Body of the Academy guest account reminder."},
   "academyAccountPromptLater": "Not now",
   "@academyAccountPromptLater": {"description": "Dismisses the one-time Academy account note."},
@@ -3477,5 +3477,191 @@
   "fajrAlarmAwake": "Yes, I am up",
   "@fajrAlarmAwake": {
     "description": "Notification button"
+  },
+  "accountBackupTitle": "Keep your progress in your account",
+  "@accountBackupTitle": {
+    "description": "Title of the page that asks before anything is uploaded"
+  },
+  "accountBackupBody": "Find your progress again on a new phone or a second device. Nothing is uploaded until you agree, and you can stop or delete it at any time.",
+  "@accountBackupBody": {
+    "description": "Why the account copy is useful"
+  },
+  "accountBackupKept": "Kept in your account",
+  "@accountBackupKept": {
+    "description": "Heading of the list of what is uploaded"
+  },
+  "accountBackupWorship": "The prayers, fasts, sunnahs and make-ups you note",
+  "@accountBackupWorship": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupAcademy": "Academy: lessons, your answers and what you wrote in them, exam results and certificates",
+  "@accountBackupAcademy": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupQuran": "Quran: bookmarks and their notes, last position, khatma and memorization",
+  "@accountBackupQuran": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupAdhkar": "Your progress in adhkar, tasbih and journeys",
+  "@accountBackupAdhkar": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupReading": "Hadith, fiqh and articles: favorites, what you read and what you memorize",
+  "@accountBackupReading": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupName": "Your name as shown in the app",
+  "@accountBackupName": {
+    "description": "Item in the list of what is uploaded"
+  },
+  "accountBackupNever": "Never uploaded",
+  "@accountBackupNever": {
+    "description": "Heading of the list of what stays on the phone"
+  },
+  "accountBackupNeverBody": "Your location and city, reminders and alarm, downloads, and display settings.",
+  "@accountBackupNeverBody": {
+    "description": "What stays on the phone"
+  },
+  "accountBackupExcuse": "Keep excused days too",
+  "@accountBackupExcuse": {
+    "description": "Separate switch for days noted with a valid excuse"
+  },
+  "accountBackupExcuseHint": "They stay on this phone unless you turn this on.",
+  "@accountBackupExcuseHint": {
+    "description": "Hint under the excused days switch"
+  },
+  "accountBackupProtection": "Each account sees only its own data, and it is encrypted on the way. It is not end-to-end encrypted: the app's operator could technically reach it.",
+  "@accountBackupProtection": {
+    "description": "Plain statement of how the copy is protected"
+  },
+  "accountBackupOther": "This phone's progress was kept in another account. If you agree, it is added to this one.",
+  "@accountBackupOther": {
+    "description": "Warning before joining a second account's progress"
+  },
+  "accountBackupAgree": "Keep my progress",
+  "@accountBackupAgree": {
+    "description": "Agrees to upload"
+  },
+  "accountBackupLater": "Not now",
+  "@accountBackupLater": {
+    "description": "Declines to upload"
+  },
+  "accountPrivacyPolicy": "Privacy policy",
+  "@accountPrivacyPolicy": {
+    "description": "Opens the privacy page"
+  },
+  "accountSyncOn": "Your progress is kept in your account",
+  "@accountSyncOn": {
+    "description": "Settings row while the account copy is on"
+  },
+  "accountSyncOff": "Your progress is on this phone only",
+  "@accountSyncOff": {
+    "description": "Settings row while the account copy is off"
+  },
+  "accountSyncOffHint": "Tap to keep it in your account.",
+  "@accountSyncOffHint": {
+    "description": "Hint under the off row"
+  },
+  "accountSyncRunning": "Saving…",
+  "@accountSyncRunning": {
+    "description": "While the account copy is being brought up to date"
+  },
+  "accountSyncNever": "Not saved yet.",
+  "@accountSyncNever": {
+    "description": "Before the first successful sync"
+  },
+  "accountSyncLast": "Last saved: {when}",
+  "@accountSyncLast": {
+    "description": "When the account copy was last brought up to date",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSyncFailed": "Couldn’t save now. Your progress is on your phone and we will try again.",
+  "@accountSyncFailed": {
+    "description": "After a sync that did not finish"
+  },
+  "accountSyncNow": "Save now",
+  "@accountSyncNow": {
+    "description": "Runs a sync at once"
+  },
+  "accountSyncStop": "Stop keeping it in the account",
+  "@accountSyncStop": {
+    "description": "Turns the account copy off"
+  },
+  "accountSyncStopHint": "What was saved before stays in your account.",
+  "@accountSyncStopHint": {
+    "description": "Hint under the stop row"
+  },
+  "accountExcuseFailed": "Couldn’t reach your account, so nothing changed. Try again.",
+  "@accountExcuseFailed": {
+    "description": "The excused days switch needs a connection"
+  },
+  "accountNameTitle": "Your name",
+  "@accountNameTitle": {
+    "description": "Settings row and dialog for the user's name"
+  },
+  "accountNameHint": "Shown in the greeting and suggested on your certificates.",
+  "@accountNameHint": {
+    "description": "Where the name is used"
+  },
+  "accountNameSave": "Save",
+  "@accountNameSave": {
+    "description": "Saves the name"
+  },
+  "accountDelete": "Delete account and data",
+  "@accountDelete": {
+    "description": "Settings row that deletes the account"
+  },
+  "accountDeleteTitle": "Delete your account for good?",
+  "@accountDeleteTitle": {
+    "description": "Title of the confirmation"
+  },
+  "accountDeleteBody": "Your account and everything kept in it are deleted. This cannot be undone. Your progress stays on this phone.",
+  "@accountDeleteBody": {
+    "description": "Body of the confirmation"
+  },
+  "accountDeleteConfirm": "Delete for good",
+  "@accountDeleteConfirm": {
+    "description": "Confirms the deletion"
+  },
+  "accountDeleteDone": "Your account and what it held are deleted.",
+  "@accountDeleteDone": {
+    "description": "After the deletion"
+  },
+  "accountDeleteFailed": "Couldn’t delete the account. Check your connection and try again.",
+  "@accountDeleteFailed": {
+    "description": "The deletion did not happen"
+  },
+  "accountCancel": "Cancel",
+  "@accountCancel": {
+    "description": "Closes a dialog"
+  },
+  "accountInviteTitle": "Don’t lose your progress with your phone",
+  "@accountInviteTitle": {
+    "description": "One-time invitation on the progress page"
+  },
+  "accountInviteBody": "Keep it in your Google account. It is optional, and everything works without it.",
+  "@accountInviteBody": {
+    "description": "Body of the invitation"
+  },
+  "homeGreetingName": "Peace be upon you, {name}",
+  "@homeGreetingName": {
+    "description": "Greeting on Today when the user's name is known",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "logPrivateAccount": "What you note here is yours alone. It is kept on your phone and in your account.",
+  "@logPrivateAccount": {
+    "description": "Privacy line on the progress page while the account copy is on"
+  },
+  "logExcusedHintAccount": "Its prayers are not counted as missed. Kept in your account, as you chose.",
+  "@logExcusedHintAccount": {
+    "description": "Hint under the excused day switch while those days are kept in the account"
   }
 }

@@ -1964,7 +1964,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get statsTitle => 'إحصائياتي';
 
   @override
-  String get statsPrivate => 'محسوبة مما يحفظه هاتفك فقط، ولا يُرسل منها شيء.';
+  String get statsPrivate => 'محسوبة على هاتفك من تقدمك أنت.';
 
   @override
   String get statsReading => 'قراءة القرآن';
@@ -2138,7 +2138,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get firstRunAccountBody =>
-      'سجّل الدخول لتحفظ تقدّمك في الأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.';
+      'سجّل الدخول لتحفظ تقدّمك في الصلاة والأكاديمية والختمة وتنقله إلى أي جهاز. يمكنك البدء كضيف وتسجيل الدخول لاحقًا.';
 
   @override
   String get firstRunContinueAsGuest => 'المتابعة كضيف';
@@ -3037,7 +3037,7 @@ class AppLocalizationsAr extends AppLocalizations {
       two: 'سؤالان',
       one: 'سؤال واحد',
     );
-    return '$_temp0. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ على هذا الجهاز فقط.';
+    return '$_temp0. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ مع تقدمك.';
   }
 
   @override
@@ -3303,7 +3303,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyActivitySavedOnDevice =>
-      'ما تكتبه يُحفظ على هذا الجهاز فقط لتعود إليه لاحقًا.';
+      'ما تكتبه يُحفظ على هذا الجهاز، وفي حسابك إذا اخترت حفظ تقدمك فيه.';
 
   @override
   String get academyActivityHideKey => 'أخفِ الإجابة النموذجية';
@@ -3556,7 +3556,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyAccountPromptBody =>
-      'يمكنك تسجيل الدخول بحساب Google. يبقى تقدّمك وشهاداتك في الأكاديمية على هذا الجهاز.';
+      'سجّل الدخول بحساب Google لتحفظ دروسك ونتائجك وشهاداتك وتجدها على أي جهاز. لا يُرفع شيء قبل أن توافق.';
 
   @override
   String get academyAccountPromptLater => 'ليس الآن';
@@ -4587,4 +4587,155 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fajrAlarmAwake => 'نعم، استيقظت';
+
+  @override
+  String get accountBackupTitle => 'احفظ تقدمك في حسابك';
+
+  @override
+  String get accountBackupBody =>
+      'تجد تقدمك إذا غيّرت هاتفك أو استخدمت جهازًا آخر. لا يُرفع شيء قبل أن توافق، ويمكنك الإيقاف أو الحذف متى شئت.';
+
+  @override
+  String get accountBackupKept => 'ما يُحفظ في حسابك';
+
+  @override
+  String get accountBackupWorship => 'ما تسجله من صلوات وصيام وقضاء وسنن';
+
+  @override
+  String get accountBackupAcademy =>
+      'الأكاديمية: الدروس، وإجاباتك وما كتبته فيها، ونتائج الاختبارات، والشهادات';
+
+  @override
+  String get accountBackupQuran =>
+      'القرآن: العلامات وملاحظاتها، وآخر موضع، والختمة، والحفظ';
+
+  @override
+  String get accountBackupAdhkar => 'تقدمك في الأذكار والتسبيح والرحلات';
+
+  @override
+  String get accountBackupReading =>
+      'الأحاديث والفقه والمقالات: المفضلة وما قرأته وما تحفظه';
+
+  @override
+  String get accountBackupName => 'اسمك كما يظهر في التطبيق';
+
+  @override
+  String get accountBackupNever => 'لا يُرفع أبدًا';
+
+  @override
+  String get accountBackupNeverBody =>
+      'موقعك ومدينتك، والتذكيرات والمنبه، والتنزيلات، وإعدادات العرض.';
+
+  @override
+  String get accountBackupExcuse => 'احفظ أيام العذر أيضًا';
+
+  @override
+  String get accountBackupExcuseHint =>
+      'تبقى على هذا الهاتف فقط ما لم تفعّل هذا.';
+
+  @override
+  String get accountBackupProtection =>
+      'كل حساب يرى بياناته وحده، وتُنقل مشفرة. لكنها ليست مشفرة من طرف إلى طرف، أي إن مشغّل التطبيق يستطيع تقنيًا الوصول إليها.';
+
+  @override
+  String get accountBackupOther =>
+      'كان تقدم هذا الهاتف محفوظًا في حساب آخر. إذا وافقت، فسيُضاف إلى هذا الحساب.';
+
+  @override
+  String get accountBackupAgree => 'احفظ تقدمي';
+
+  @override
+  String get accountBackupLater => 'ليس الآن';
+
+  @override
+  String get accountPrivacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get accountSyncOn => 'تقدمك محفوظ في حسابك';
+
+  @override
+  String get accountSyncOff => 'تقدمك على هذا الهاتف فقط';
+
+  @override
+  String get accountSyncOffHint => 'اضغط لتحفظه في حسابك.';
+
+  @override
+  String get accountSyncRunning => 'جارٍ الحفظ…';
+
+  @override
+  String get accountSyncNever => 'لم يُحفظ بعد.';
+
+  @override
+  String accountSyncLast(String when) {
+    return 'آخر حفظ: $when';
+  }
+
+  @override
+  String get accountSyncFailed =>
+      'تعذّر الحفظ الآن. تقدمك على هاتفك، وسنحاول مرة أخرى.';
+
+  @override
+  String get accountSyncNow => 'احفظ الآن';
+
+  @override
+  String get accountSyncStop => 'إيقاف الحفظ في الحساب';
+
+  @override
+  String get accountSyncStopHint => 'يبقى ما حُفظ من قبل في حسابك.';
+
+  @override
+  String get accountExcuseFailed =>
+      'تعذّر الوصول إلى حسابك، فلم يتغير شيء. حاول مرة أخرى.';
+
+  @override
+  String get accountNameTitle => 'اسمك';
+
+  @override
+  String get accountNameHint => 'يظهر في التحية ويُقترح على شهاداتك.';
+
+  @override
+  String get accountNameSave => 'حفظ';
+
+  @override
+  String get accountDelete => 'حذف الحساب والبيانات';
+
+  @override
+  String get accountDeleteTitle => 'حذف حسابك نهائيًا؟';
+
+  @override
+  String get accountDeleteBody =>
+      'يُحذف حسابك وكل ما حُفظ فيه، ولا يمكن التراجع. يبقى تقدمك على هذا الهاتف.';
+
+  @override
+  String get accountDeleteConfirm => 'احذف نهائيًا';
+
+  @override
+  String get accountDeleteDone => 'حُذف حسابك وما حُفظ فيه.';
+
+  @override
+  String get accountDeleteFailed =>
+      'تعذّر حذف الحساب. تحقق من الاتصال وحاول مرة أخرى.';
+
+  @override
+  String get accountCancel => 'إلغاء';
+
+  @override
+  String get accountInviteTitle => 'لا تفقد تقدمك إذا غيّرت هاتفك';
+
+  @override
+  String get accountInviteBody =>
+      'احفظه في حساب Google. اختياري، والتطبيق يعمل كاملًا من دونه.';
+
+  @override
+  String homeGreetingName(String name) {
+    return 'السلام عليكم يا $name';
+  }
+
+  @override
+  String get logPrivateAccount =>
+      'ما تسجله هنا لك وحدك، ويُحفظ على هاتفك وفي حسابك.';
+
+  @override
+  String get logExcusedHintAccount =>
+      'لا تُحسب صلواته فائتة، ويُحفظ في حسابك كما اخترت.';
 }

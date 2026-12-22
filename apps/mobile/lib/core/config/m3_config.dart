@@ -102,6 +102,7 @@ const m3RouteFeatures = <String, String>{
   '/library/prophet-stories': 'stories',
   '/journeys': 'journeys',
   '/settings': 'settings',
+  '/settings/account': 'settings',
   '/settings/reminders': 'reminders',
   '/settings/downloads': 'downloads',
   '/settings/feedback': 'feedback',

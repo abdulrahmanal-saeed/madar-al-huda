@@ -121,32 +121,17 @@ class WorshipLogStore {
         'deleted': value == null ? 1 : 0,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  /// Takes records from another device: the later change of each one stays.
-  Future<int> merge(Iterable<WorshipRecord> incoming) =>
+  /// Saves records as the user's account settled them.
+  Future<void> replace(Iterable<WorshipRecord> records) =>
       _db.transaction((txn) async {
-        var changed = 0;
-        for (final record in incoming) {
-          final at = record.updatedAt.toUtc().toIso8601String();
-          final mine = await txn.query(
-            'worship_log',
-            columns: ['updated_at'],
-            where: 'kind = ? AND key = ?',
-            whereArgs: [record.kind.name, record.key],
-          );
-          if (mine.isNotEmpty &&
-              !DateTime.parse(mine.first['updated_at']! as String)
-                  .isBefore(record.updatedAt.toUtc())) {
-            continue;
-          }
+        for (final record in records) {
           await txn.insert('worship_log', {
             'kind': record.kind.name,
             'key': record.key,
             'value': record.value,
-            'updated_at': at,
+            'updated_at': record.updatedAt.toUtc().toIso8601String(),
             'deleted': record.deleted ? 1 : 0,
           }, conflictAlgorithm: ConflictAlgorithm.replace);
-          changed++;
         }
-        return changed;
       });
 }

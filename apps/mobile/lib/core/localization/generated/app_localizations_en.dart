@@ -1971,8 +1971,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsTitle => 'My statistics';
 
   @override
-  String get statsPrivate =>
-      'Worked out from what this phone keeps; nothing is sent anywhere.';
+  String get statsPrivate => 'Worked out on your phone from your own progress.';
 
   @override
   String get statsReading => 'Quran reading';
@@ -2147,7 +2146,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunAccountBody =>
-      'Sign in to keep your Academy and khatma progress and take it to any device. You can start as a guest and sign in later.';
+      'Sign in to keep your prayer, Academy and khatma progress and take it to any device. You can start as a guest and sign in later.';
 
   @override
   String get firstRunContinueAsGuest => 'Continue as a guest';
@@ -3057,7 +3056,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count questions',
       one: '1 question',
     );
-    return '$_temp0. Pass mark $mark. Taking the exam needs an internet connection; your result is kept on this device only.';
+    return '$_temp0. Pass mark $mark. Taking the exam needs an internet connection; your result is kept with your progress.';
   }
 
   @override
@@ -3324,7 +3323,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyActivitySavedOnDevice =>
-      'What you write is saved on this device only, so you can come back to it.';
+      'What you write is saved on this device, and in your account if you keep your progress there.';
 
   @override
   String get academyActivityHideKey => 'Hide the model answer';
@@ -3577,7 +3576,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get academyAccountPromptBody =>
-      'You can sign in with Google. Academy progress and certificates stay on this device.';
+      'Sign in with Google to keep your lessons, results and certificates and find them on any device. Nothing is uploaded until you agree.';
 
   @override
   String get academyAccountPromptLater => 'Not now';
@@ -4605,4 +4604,159 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fajrAlarmAwake => 'Yes, I am up';
+
+  @override
+  String get accountBackupTitle => 'Keep your progress in your account';
+
+  @override
+  String get accountBackupBody =>
+      'Find your progress again on a new phone or a second device. Nothing is uploaded until you agree, and you can stop or delete it at any time.';
+
+  @override
+  String get accountBackupKept => 'Kept in your account';
+
+  @override
+  String get accountBackupWorship =>
+      'The prayers, fasts, sunnahs and make-ups you note';
+
+  @override
+  String get accountBackupAcademy =>
+      'Academy: lessons, your answers and what you wrote in them, exam results and certificates';
+
+  @override
+  String get accountBackupQuran =>
+      'Quran: bookmarks and their notes, last position, khatma and memorization';
+
+  @override
+  String get accountBackupAdhkar =>
+      'Your progress in adhkar, tasbih and journeys';
+
+  @override
+  String get accountBackupReading =>
+      'Hadith, fiqh and articles: favorites, what you read and what you memorize';
+
+  @override
+  String get accountBackupName => 'Your name as shown in the app';
+
+  @override
+  String get accountBackupNever => 'Never uploaded';
+
+  @override
+  String get accountBackupNeverBody =>
+      'Your location and city, reminders and alarm, downloads, and display settings.';
+
+  @override
+  String get accountBackupExcuse => 'Keep excused days too';
+
+  @override
+  String get accountBackupExcuseHint =>
+      'They stay on this phone unless you turn this on.';
+
+  @override
+  String get accountBackupProtection =>
+      'Each account sees only its own data, and it is encrypted on the way. It is not end-to-end encrypted: the app\'s operator could technically reach it.';
+
+  @override
+  String get accountBackupOther =>
+      'This phone\'s progress was kept in another account. If you agree, it is added to this one.';
+
+  @override
+  String get accountBackupAgree => 'Keep my progress';
+
+  @override
+  String get accountBackupLater => 'Not now';
+
+  @override
+  String get accountPrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get accountSyncOn => 'Your progress is kept in your account';
+
+  @override
+  String get accountSyncOff => 'Your progress is on this phone only';
+
+  @override
+  String get accountSyncOffHint => 'Tap to keep it in your account.';
+
+  @override
+  String get accountSyncRunning => 'Saving…';
+
+  @override
+  String get accountSyncNever => 'Not saved yet.';
+
+  @override
+  String accountSyncLast(String when) {
+    return 'Last saved: $when';
+  }
+
+  @override
+  String get accountSyncFailed =>
+      'Couldn’t save now. Your progress is on your phone and we will try again.';
+
+  @override
+  String get accountSyncNow => 'Save now';
+
+  @override
+  String get accountSyncStop => 'Stop keeping it in the account';
+
+  @override
+  String get accountSyncStopHint =>
+      'What was saved before stays in your account.';
+
+  @override
+  String get accountExcuseFailed =>
+      'Couldn’t reach your account, so nothing changed. Try again.';
+
+  @override
+  String get accountNameTitle => 'Your name';
+
+  @override
+  String get accountNameHint =>
+      'Shown in the greeting and suggested on your certificates.';
+
+  @override
+  String get accountNameSave => 'Save';
+
+  @override
+  String get accountDelete => 'Delete account and data';
+
+  @override
+  String get accountDeleteTitle => 'Delete your account for good?';
+
+  @override
+  String get accountDeleteBody =>
+      'Your account and everything kept in it are deleted. This cannot be undone. Your progress stays on this phone.';
+
+  @override
+  String get accountDeleteConfirm => 'Delete for good';
+
+  @override
+  String get accountDeleteDone => 'Your account and what it held are deleted.';
+
+  @override
+  String get accountDeleteFailed =>
+      'Couldn’t delete the account. Check your connection and try again.';
+
+  @override
+  String get accountCancel => 'Cancel';
+
+  @override
+  String get accountInviteTitle => 'Don’t lose your progress with your phone';
+
+  @override
+  String get accountInviteBody =>
+      'Keep it in your Google account. It is optional, and everything works without it.';
+
+  @override
+  String homeGreetingName(String name) {
+    return 'Peace be upon you, $name';
+  }
+
+  @override
+  String get logPrivateAccount =>
+      'What you note here is yours alone. It is kept on your phone and in your account.';
+
+  @override
+  String get logExcusedHintAccount =>
+      'Its prayers are not counted as missed. Kept in your account, as you chose.';
 }

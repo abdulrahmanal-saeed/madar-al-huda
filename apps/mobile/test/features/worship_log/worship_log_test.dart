@@ -54,35 +54,6 @@ void main() {
       },
     );
 
-    test('the later change wins when two phones meet', () async {
-      final mine = await open();
-      final other = await open('${folder.path}/other.db');
-      final early = DateTime.utc(2026, 12, 22, 8);
-      await mine.put(fajr, PrayerMark.missed.name, now: early);
-      await other.put(
-        fajr,
-        PrayerMark.late.name,
-        now: early.add(const Duration(minutes: 1)),
-      );
-      expect(await mine.merge(await other.records()), 1);
-      expect((await mine.load()).prayer(day, PrayerSlot.fajr), PrayerMark.late);
-      // The older one does not come back, and a second merge does nothing.
-      await other.put(fajr, PrayerMark.missed.name, now: early);
-      expect(await mine.merge(await other.records()), 0);
-      expect((await mine.load()).prayer(day, PrayerSlot.fajr), PrayerMark.late);
-    });
-
-    test('make-up counts from two phones add up', () async {
-      final mine = await open();
-      final other = await open('${folder.path}/other.db');
-      await mine.put((LogKind.qada, 'fajr/1'), '3');
-      await other.put((LogKind.qada, 'fajr/2'), '2');
-      await other.put((LogKind.qada, 'fast/3'), '7');
-      await mine.merge(await other.records());
-      final log = await mine.load();
-      expect((log.owed(Qada.fajr), log.owed(Qada.fast)), (5, 7));
-    });
-
     test('an unreadable file is set aside, not deleted', () async {
       File(path).writeAsStringSync('not a database' * 200);
       final store = await open();

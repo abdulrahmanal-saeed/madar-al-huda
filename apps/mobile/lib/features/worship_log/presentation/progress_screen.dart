@@ -15,6 +15,8 @@ import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../academy/data/academy_data.dart';
 import '../../academy/data/academy_user_store.dart';
+import '../../account/application/account_sync.dart';
+import '../../account/presentation/account_invite.dart';
 import '../../prayer/application/prayer_preferences.dart';
 import '../../prayer/domain/prayer_schedule.dart';
 import '../../prayer/presentation/next_prayer_card.dart';
@@ -73,6 +75,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         : logDayAt(schedule, now);
     final day = _day ?? today;
     final log = ref.watch(worshipLogProvider);
+    final inAccount = ref.watch(progressInAccountProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -96,12 +99,13 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 ...switch (log) {
                   AsyncData(value: final log?) => [
                     Text(
-                      l10n.logPrivate,
+                      inAccount ? l10n.logPrivateAccount : l10n.logPrivate,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
+                    const AccountInvite(),
                     _DayBar(
                       day: day,
                       today: today,
@@ -290,7 +294,11 @@ class _DayCard extends ConsumerWidget {
           SwitchListTile(
             key: const Key('log-excused'),
             title: Text(l10n.logExcused),
-            subtitle: Text(l10n.logExcusedHint),
+            subtitle: Text(
+              ref.watch(excusesInAccountProvider)
+                  ? l10n.logExcusedHintAccount
+                  : l10n.logExcusedHint,
+            ),
             value: excused,
             onChanged: (value) =>
                 save((log) => log.markExcused(day, excused: value)),

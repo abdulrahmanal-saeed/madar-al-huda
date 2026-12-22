@@ -525,7 +525,7 @@ function m3RouteRegistry(?PDO $db = null): array
         '/library/articles' => 'articles', '/library/names' => 'names',
         '/library/lessons' => 'library', '/library/prophet-stories' => 'stories',
         '/journeys' => 'journeys',
-        '/settings' => 'settings', '/settings/reminders' => 'reminders',
+        '/settings' => 'settings', '/settings/account' => 'settings', '/settings/reminders' => 'reminders',
         '/settings/downloads' => 'downloads', '/settings/feedback' => 'feedback',
         '/search' => 'search', '/memorize' => 'memorize', '/stats' => 'stats',
         '/zakat' => 'zakat', '/widget-content' => 'widgets',
