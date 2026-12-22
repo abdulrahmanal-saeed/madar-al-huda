@@ -242,6 +242,9 @@ acu(academyCurriculumUnits($fresh) === [] && (int) $fresh['version'] !== $versio
 
 // ---- 12. A database written before this schema opens cleanly and keeps every legacy fact.
 $legacy3 = academyCurriculumLegacyFingerprint($db);
+// Its own file and connection: Xdebug keeps the statements of recent exceptions open, and an open statement blocks DROP TABLE.
+copy($file, $file . '.old');
+$db = new PDO('sqlite:' . $file . '.old', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 foreach (['academy_curriculum_events', 'academy_curriculum_versions', 'academy_unit_keys'] as $table) $db->exec("DROP TABLE {$table}");
 $db->exec('DELETE FROM academy_migrations WHERE version = 14');
 acu(academyCurriculumReservedLessons($db) === [], 'no curriculum tables means nothing is reserved');
@@ -252,5 +255,6 @@ academyMigrate($db);
 acu((int) $db->query('SELECT MAX(version) FROM academy_migrations')->fetchColumn() === ACADEMY_SCHEMA_VERSION && ACADEMY_SCHEMA_VERSION >= 14, 'migration is idempotent');
 acu(count(m4PreviewCoverage()) >= 8 && m4PreviewCoverage()[0]['status'] === 'bound', 'coverage table lists the bound action');
 unset($db);
+@unlink($file . '.old');
 @unlink($file);
 echo "academy curriculum: all checks passed\n";
