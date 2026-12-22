@@ -18,6 +18,7 @@ import '../features/academy/presentation/academy_track_screen.dart';
 import '../features/adhkar/presentation/adhkar_screen.dart';
 import '../features/articles/presentation/articles_screen.dart';
 import '../features/downloads/presentation/download_center_screen.dart';
+import '../features/fajr_alarm/presentation/fajr_alarm_screen.dart';
 import '../features/feedback/feedback_screen.dart';
 import '../features/fiqh/presentation/fiqh_screen.dart';
 import '../features/hadith/presentation/hadith_screen.dart';
@@ -412,6 +413,12 @@ GoRouter buildAppRouter({
         parentNavigatorKey: rootNavigatorKey,
         builder: (_, _) =>
             const AppNavigationFrame(index: 0, child: TravelScreen()),
+      ),
+      GoRoute(
+        path: AppRoutes.fajrAlarm,
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (_, _) =>
+            const AppNavigationFrame(index: 0, child: FajrAlarmScreen()),
       ),
       GoRoute(
         path: AppRoutes.tools,

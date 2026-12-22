@@ -511,7 +511,7 @@ function m3RouteRegistry(?PDO $db = null): array
         '/quran/tafsir-journey' => 'journeys',
         '/worship' => 'prayer', '/worship/prayer-times' => 'prayer',
         '/worship/prayer-times/month' => 'prayer', '/worship/progress' => 'stats',
-        '/worship/travel' => 'prayer', '/tools' => 'home',
+        '/worship/travel' => 'prayer', '/worship/fajr-alarm' => 'prayer', '/tools' => 'home',
         '/worship/qibla' => 'qibla', '/worship/adhkar' => 'adhkar',
         '/worship/adhkar/morning' => 'adhkar', '/worship/adhkar/listen' => 'adhkar',
         '/worship/adhkar/quran-duas' => 'adhkar',

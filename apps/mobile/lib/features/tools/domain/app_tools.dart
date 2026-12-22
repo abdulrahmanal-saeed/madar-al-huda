@@ -89,6 +89,15 @@ final _all = [
     words: ['متتبع', 'قضاء', 'صيام', 'سنن', 'tracker', 'fasting', 'qada'],
   ),
   AppTool(
+    id: 'fajr-alarm',
+    group: ToolGroup.prayer,
+    route: AppRoutes.fajrAlarm,
+    icon: Icons.alarm_outlined,
+    label: (l) => l.fajrAlarmTitle,
+    phoneOnly: true,
+    words: ['منبه', 'صحيان', 'استيقاظ', 'alarm', 'wake'],
+  ),
+  AppTool(
     id: 'travel',
     group: ToolGroup.prayer,
     route: AppRoutes.travel,

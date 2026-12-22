@@ -3253,5 +3253,229 @@
   "travelJoined": "Joined",
   "@travelJoined": {
     "description": "How a prayer was prayed on a journey"
+  },
+  "fajrAlarmTitle": "Fajr alarm",
+  "@fajrAlarmTitle": {
+    "description": "Title of the alarm's page"
+  },
+  "fajrAlarmOn": "Turn the alarm on",
+  "@fajrAlarmOn": {
+    "description": "Switch"
+  },
+  "fajrAlarmHint": "It rings at alarm volume until you stop it, and is separate from the adhan reminder.",
+  "@fajrAlarmHint": {
+    "description": "Under the switch"
+  },
+  "fajrAlarmNext": "Next alarm: {when}",
+  "@fajrAlarmNext": {
+    "description": "When it rings next",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmNoDays": "Choose at least one day.",
+  "@fajrAlarmNoDays": {
+    "description": "No weekday is selected"
+  },
+  "fajrAlarmWhen": "Alarm time",
+  "@fajrAlarmWhen": {
+    "description": "Heading"
+  },
+  "fajrAlarmAtFajr": "At Fajr",
+  "@fajrAlarmAtFajr": {
+    "description": "Alarm time choice"
+  },
+  "fajrAlarmBeforeFajr": "Before Fajr",
+  "@fajrAlarmBeforeFajr": {
+    "description": "Alarm time choice"
+  },
+  "fajrAlarmBeforeSunrise": "Before sunrise",
+  "@fajrAlarmBeforeSunrise": {
+    "description": "Alarm time choice"
+  },
+  "fajrAlarmMinutes": "{count} minutes earlier",
+  "@fajrAlarmMinutes": {
+    "description": "Minutes before Fajr or sunrise",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmDays": "Days",
+  "@fajrAlarmDays": {
+    "description": "Heading of the weekday choices"
+  },
+  "fajrAlarmSound": "Sound",
+  "@fajrAlarmSound": {
+    "description": "Heading"
+  },
+  "fajrAlarmTone": "A short repeating tone",
+  "@fajrAlarmTone": {
+    "description": "Alarm sound"
+  },
+  "fajrAlarmAdhanFajr": "Fajr adhan, Malmö Mosque",
+  "@fajrAlarmAdhanFajr": {
+    "description": "Alarm sound"
+  },
+  "fajrAlarmPreview": "Listen",
+  "@fajrAlarmPreview": {
+    "description": "Plays a sound"
+  },
+  "fajrAlarmStopPreview": "Stop listening",
+  "@fajrAlarmStopPreview": {
+    "description": "Stops the sample sound"
+  },
+  "fajrAlarmGradual": "Grow louder gradually",
+  "@fajrAlarmGradual": {
+    "description": "Switch"
+  },
+  "fajrAlarmGradualHint": "Over half a minute",
+  "@fajrAlarmGradualHint": {
+    "description": "Under the gradual switch"
+  },
+  "fajrAlarmTask": "How to stop it",
+  "@fajrAlarmTask": {
+    "description": "Heading"
+  },
+  "fajrAlarmTaskNone": "A stop button",
+  "@fajrAlarmTaskNone": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskMaths": "A sum",
+  "@fajrAlarmTaskMaths": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskShake": "Shake the phone",
+  "@fajrAlarmTaskShake": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskPhrase": "Type a short dhikr",
+  "@fajrAlarmTaskPhrase": {
+    "description": "Way to stop the alarm"
+  },
+  "fajrAlarmTaskNote": "After a minute of ringing a plain stop button always appears.",
+  "@fajrAlarmTaskNote": {
+    "description": "Under the ways to stop"
+  },
+  "fajrAlarmSnoozes": "Snoozes allowed",
+  "@fajrAlarmSnoozes": {
+    "description": "Heading"
+  },
+  "fajrAlarmSnoozeNone": "None",
+  "@fajrAlarmSnoozeNone": {
+    "description": "No snoozing"
+  },
+  "fajrAlarmSnoozeHint": "Each snooze lasts {count} minutes",
+  "@fajrAlarmSnoozeHint": {
+    "description": "Under the snooze choices",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmAwakeCheck": "Ask me after I stop it",
+  "@fajrAlarmAwakeCheck": {
+    "description": "Switch"
+  },
+  "fajrAlarmAwakeCheckHint": "Asks after 5 minutes whether you are up, and rings once more if you do not answer within 3 minutes.",
+  "@fajrAlarmAwakeCheckHint": {
+    "description": "Under the switch"
+  },
+  "fajrAlarmTry": "Try the alarm now",
+  "@fajrAlarmTry": {
+    "description": "Button"
+  },
+  "fajrAlarmTryHint": "It rings on this phone for one minute at most.",
+  "@fajrAlarmTryHint": {
+    "description": "Under the trial button"
+  },
+  "fajrAlarmNeedsCity": "Choose your city so the time of Fajr is known.",
+  "@fajrAlarmNeedsCity": {
+    "description": "No city yet"
+  },
+  "fajrAlarmNeedsNotices": "Notifications are off for the app, so the alarm's screen will not appear.",
+  "@fajrAlarmNeedsNotices": {
+    "description": "Permission notice"
+  },
+  "fajrAlarmNeedsExact": "Without «Alarms & reminders» access the alarm may be late.",
+  "@fajrAlarmNeedsExact": {
+    "description": "Permission notice"
+  },
+  "fajrAlarmNeedsScreen": "Without full-screen access the alarm shows as a notice with sound and does not open over the lock.",
+  "@fajrAlarmNeedsScreen": {
+    "description": "Permission notice"
+  },
+  "fajrAlarmNoVolume": "The phone's alarm volume is zero, so you will not hear it. Raise it in the sound settings.",
+  "@fajrAlarmNoVolume": {
+    "description": "Volume notice"
+  },
+  "fajrAlarmAllow": "Allow",
+  "@fajrAlarmAllow": {
+    "description": "Button that asks for a permission"
+  },
+  "fajrAlarmRingingBody": "Prayer is better than sleep",
+  "@fajrAlarmRingingBody": {
+    "description": "Line on the ringing alarm"
+  },
+  "fajrAlarmStop": "Stop the alarm",
+  "@fajrAlarmStop": {
+    "description": "Button on the ringing alarm"
+  },
+  "fajrAlarmOpenTask": "Open the alarm",
+  "@fajrAlarmOpenTask": {
+    "description": "Notification button when a task is set"
+  },
+  "fajrAlarmSnoozeFor": "Snooze for {count} minutes",
+  "@fajrAlarmSnoozeFor": {
+    "description": "Button on the ringing alarm",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "fajrAlarmStopAnyway": "Stop without the task",
+  "@fajrAlarmStopAnyway": {
+    "description": "Button shown after a minute"
+  },
+  "fajrAlarmTryAgain": "Try again",
+  "@fajrAlarmTryAgain": {
+    "description": "Wrong answer"
+  },
+  "fajrAlarmDelete": "Delete a digit",
+  "@fajrAlarmDelete": {
+    "description": "Spoken name of a key"
+  },
+  "fajrAlarmConfirm": "Confirm",
+  "@fajrAlarmConfirm": {
+    "description": "Spoken name of a key"
+  },
+  "fajrAlarmShakeHint": "Shake the phone until the number reaches zero",
+  "@fajrAlarmShakeHint": {
+    "description": "Task on the ringing alarm"
+  },
+  "fajrAlarmWriteHint": "Type",
+  "@fajrAlarmWriteHint": {
+    "description": "Task on the ringing alarm"
+  },
+  "fajrAlarmPhrase": "La ilaha illa Allah",
+  "@fajrAlarmPhrase": {
+    "description": "Short dhikr to type"
+  },
+  "fajrAlarmQuestion": "Are you up?",
+  "@fajrAlarmQuestion": {
+    "description": "Notification after the alarm"
+  },
+  "fajrAlarmQuestionBody": "If you do not answer within 3 minutes the alarm rings again.",
+  "@fajrAlarmQuestionBody": {
+    "description": "Notification after the alarm"
+  },
+  "fajrAlarmAwake": "Yes, I am up",
+  "@fajrAlarmAwake": {
+    "description": "Notification button"
   }
 }

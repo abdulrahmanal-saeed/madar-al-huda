@@ -13,10 +13,10 @@ enum BrandSeason {
 
   static BrandSeason on(DateTime date, {int hijriAdjust = 0}) =>
       switch (civilHijri(date, adjust: hijriAdjust)) {
-    (month: 9, day: _, year: _) => ramadan,
-    (month: 10, day: 1, year: _) => eid,
-    _ => regular,
-  };
+        (month: 9, day: _, year: _) => ramadan,
+        (month: 10, day: 1, year: _) => eid,
+        _ => regular,
+      };
 
   String profile({required bool dark}) => '$name-${dark ? 'dark' : 'light'}';
 

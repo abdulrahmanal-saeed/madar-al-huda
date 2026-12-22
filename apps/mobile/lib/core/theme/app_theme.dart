@@ -309,7 +309,12 @@ abstract final class AppTheme {
         labelStyle: text.labelMedium?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w500,
-          color: scheme.onSurfaceVariant,
+          // Filter chips use this style when selected too, on [selectedColor].
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.surface
+                : scheme.onSurfaceVariant,
+          ),
         ),
         secondaryLabelStyle: text.labelMedium?.copyWith(
           fontSize: 13,

@@ -28,6 +28,8 @@ fi
 # P02-06 opt-in prayer and remembrance reminders at exact times.
 # M4-14 (owner decision, 2026-12-22): the download notification with its cancel button. The job runs only a download the
 # user started; the permission is granted at install, asks nothing and gives no access to data.
+# USE_FULL_SCREEN_INTENT and VIBRATE serve only the optional Fajr alarm, which the user turns on:
+# its screen over the lock, and vibration while it rings. Neither gives access to data.
 allowed_permissions=(
   android.permission.ACCESS_COARSE_LOCATION
   android.permission.ACCESS_FINE_LOCATION
@@ -39,6 +41,8 @@ allowed_permissions=(
   android.permission.RECEIVE_BOOT_COMPLETED
   android.permission.SCHEDULE_EXACT_ALARM
   android.permission.RUN_USER_INITIATED_JOBS
+  android.permission.USE_FULL_SCREEN_INTENT
+  android.permission.VIBRATE
 )
 manifest=android/app/src/main/AndroidManifest.xml
 while IFS= read -r perm; do

@@ -4418,4 +4418,173 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get travelJoined => 'جمع';
+
+  @override
+  String get fajrAlarmTitle => 'منبه الفجر';
+
+  @override
+  String get fajrAlarmOn => 'تشغيل المنبه';
+
+  @override
+  String get fajrAlarmHint =>
+      'يرن بصوت المنبه حتى توقفه، وهو منفصل عن تنبيه الأذان.';
+
+  @override
+  String fajrAlarmNext(String when) {
+    return 'المنبه القادم: $when';
+  }
+
+  @override
+  String get fajrAlarmNoDays => 'اختر يومًا واحدًا على الأقل.';
+
+  @override
+  String get fajrAlarmWhen => 'وقت المنبه';
+
+  @override
+  String get fajrAlarmAtFajr => 'مع أذان الفجر';
+
+  @override
+  String get fajrAlarmBeforeFajr => 'قبل الفجر';
+
+  @override
+  String get fajrAlarmBeforeSunrise => 'قبل الشروق';
+
+  @override
+  String fajrAlarmMinutes(String count) {
+    return 'بـ $count دقيقة';
+  }
+
+  @override
+  String get fajrAlarmDays => 'الأيام';
+
+  @override
+  String get fajrAlarmSound => 'الصوت';
+
+  @override
+  String get fajrAlarmTone => 'نغمة قصيرة متكررة';
+
+  @override
+  String get fajrAlarmAdhanFajr => 'أذان الفجر، مسجد مالمو';
+
+  @override
+  String get fajrAlarmPreview => 'استماع';
+
+  @override
+  String get fajrAlarmStopPreview => 'إيقاف الاستماع';
+
+  @override
+  String get fajrAlarmGradual => 'يعلو الصوت تدريجيًا';
+
+  @override
+  String get fajrAlarmGradualHint => 'خلال نصف دقيقة';
+
+  @override
+  String get fajrAlarmTask => 'طريقة الإيقاف';
+
+  @override
+  String get fajrAlarmTaskNone => 'زر إيقاف';
+
+  @override
+  String get fajrAlarmTaskMaths => 'مسألة جمع';
+
+  @override
+  String get fajrAlarmTaskShake => 'هز الهاتف';
+
+  @override
+  String get fajrAlarmTaskPhrase => 'كتابة ذكر قصير';
+
+  @override
+  String get fajrAlarmTaskNote =>
+      'بعد دقيقة من الرنين يظهر دائمًا زر إيقاف عادي.';
+
+  @override
+  String get fajrAlarmSnoozes => 'عدد مرات الغفوة';
+
+  @override
+  String get fajrAlarmSnoozeNone => 'بدون';
+
+  @override
+  String fajrAlarmSnoozeHint(String count) {
+    return 'كل غفوة $count دقائق';
+  }
+
+  @override
+  String get fajrAlarmAwakeCheck => 'اسألني بعد الإيقاف';
+
+  @override
+  String get fajrAlarmAwakeCheckHint =>
+      'يسألك بعد 5 دقائق إن كنت مستيقظًا، ويرن مرة أخرى إذا لم ترد خلال 3 دقائق.';
+
+  @override
+  String get fajrAlarmTry => 'جرّب المنبه الآن';
+
+  @override
+  String get fajrAlarmTryHint => 'يرن على هذا الهاتف دقيقة واحدة على الأكثر.';
+
+  @override
+  String get fajrAlarmNeedsCity => 'اختر مدينتك ليُعرف وقت الفجر.';
+
+  @override
+  String get fajrAlarmNeedsNotices =>
+      'إشعارات التطبيق متوقفة، فلن تظهر شاشة المنبه.';
+
+  @override
+  String get fajrAlarmNeedsExact =>
+      'بدون إذن «المنبّهات والتذكيرات» قد يتأخر المنبه.';
+
+  @override
+  String get fajrAlarmNeedsScreen =>
+      'بدون إذن الشاشة الكاملة يظهر المنبه كإشعار مع الصوت، ولا يفتح فوق القفل.';
+
+  @override
+  String get fajrAlarmNoVolume =>
+      'صوت المنبه في الهاتف صفر، فلن تسمعه. ارفعه من إعدادات الصوت.';
+
+  @override
+  String get fajrAlarmAllow => 'السماح';
+
+  @override
+  String get fajrAlarmRingingBody => 'الصلاة خير من النوم';
+
+  @override
+  String get fajrAlarmStop => 'إيقاف المنبه';
+
+  @override
+  String get fajrAlarmOpenTask => 'فتح المنبه';
+
+  @override
+  String fajrAlarmSnoozeFor(String count) {
+    return 'غفوة $count دقائق';
+  }
+
+  @override
+  String get fajrAlarmStopAnyway => 'إيقاف بدون المهمة';
+
+  @override
+  String get fajrAlarmTryAgain => 'حاول مرة أخرى';
+
+  @override
+  String get fajrAlarmDelete => 'مسح رقم';
+
+  @override
+  String get fajrAlarmConfirm => 'تأكيد';
+
+  @override
+  String get fajrAlarmShakeHint => 'هز الهاتف حتى يصل العدد إلى صفر';
+
+  @override
+  String get fajrAlarmWriteHint => 'اكتب';
+
+  @override
+  String get fajrAlarmPhrase => 'لا إله إلا الله';
+
+  @override
+  String get fajrAlarmQuestion => 'هل استيقظت؟';
+
+  @override
+  String get fajrAlarmQuestionBody =>
+      'إذا لم ترد خلال 3 دقائق سيرن المنبه مرة أخرى.';
+
+  @override
+  String get fajrAlarmAwake => 'نعم، استيقظت';
 }

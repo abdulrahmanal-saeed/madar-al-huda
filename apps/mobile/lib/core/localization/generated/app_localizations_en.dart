@@ -4433,4 +4433,176 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get travelJoined => 'Joined';
+
+  @override
+  String get fajrAlarmTitle => 'Fajr alarm';
+
+  @override
+  String get fajrAlarmOn => 'Turn the alarm on';
+
+  @override
+  String get fajrAlarmHint =>
+      'It rings at alarm volume until you stop it, and is separate from the adhan reminder.';
+
+  @override
+  String fajrAlarmNext(String when) {
+    return 'Next alarm: $when';
+  }
+
+  @override
+  String get fajrAlarmNoDays => 'Choose at least one day.';
+
+  @override
+  String get fajrAlarmWhen => 'Alarm time';
+
+  @override
+  String get fajrAlarmAtFajr => 'At Fajr';
+
+  @override
+  String get fajrAlarmBeforeFajr => 'Before Fajr';
+
+  @override
+  String get fajrAlarmBeforeSunrise => 'Before sunrise';
+
+  @override
+  String fajrAlarmMinutes(String count) {
+    return '$count minutes earlier';
+  }
+
+  @override
+  String get fajrAlarmDays => 'Days';
+
+  @override
+  String get fajrAlarmSound => 'Sound';
+
+  @override
+  String get fajrAlarmTone => 'A short repeating tone';
+
+  @override
+  String get fajrAlarmAdhanFajr => 'Fajr adhan, Malmö Mosque';
+
+  @override
+  String get fajrAlarmPreview => 'Listen';
+
+  @override
+  String get fajrAlarmStopPreview => 'Stop listening';
+
+  @override
+  String get fajrAlarmGradual => 'Grow louder gradually';
+
+  @override
+  String get fajrAlarmGradualHint => 'Over half a minute';
+
+  @override
+  String get fajrAlarmTask => 'How to stop it';
+
+  @override
+  String get fajrAlarmTaskNone => 'A stop button';
+
+  @override
+  String get fajrAlarmTaskMaths => 'A sum';
+
+  @override
+  String get fajrAlarmTaskShake => 'Shake the phone';
+
+  @override
+  String get fajrAlarmTaskPhrase => 'Type a short dhikr';
+
+  @override
+  String get fajrAlarmTaskNote =>
+      'After a minute of ringing a plain stop button always appears.';
+
+  @override
+  String get fajrAlarmSnoozes => 'Snoozes allowed';
+
+  @override
+  String get fajrAlarmSnoozeNone => 'None';
+
+  @override
+  String fajrAlarmSnoozeHint(String count) {
+    return 'Each snooze lasts $count minutes';
+  }
+
+  @override
+  String get fajrAlarmAwakeCheck => 'Ask me after I stop it';
+
+  @override
+  String get fajrAlarmAwakeCheckHint =>
+      'Asks after 5 minutes whether you are up, and rings once more if you do not answer within 3 minutes.';
+
+  @override
+  String get fajrAlarmTry => 'Try the alarm now';
+
+  @override
+  String get fajrAlarmTryHint =>
+      'It rings on this phone for one minute at most.';
+
+  @override
+  String get fajrAlarmNeedsCity =>
+      'Choose your city so the time of Fajr is known.';
+
+  @override
+  String get fajrAlarmNeedsNotices =>
+      'Notifications are off for the app, so the alarm\'s screen will not appear.';
+
+  @override
+  String get fajrAlarmNeedsExact =>
+      'Without «Alarms & reminders» access the alarm may be late.';
+
+  @override
+  String get fajrAlarmNeedsScreen =>
+      'Without full-screen access the alarm shows as a notice with sound and does not open over the lock.';
+
+  @override
+  String get fajrAlarmNoVolume =>
+      'The phone\'s alarm volume is zero, so you will not hear it. Raise it in the sound settings.';
+
+  @override
+  String get fajrAlarmAllow => 'Allow';
+
+  @override
+  String get fajrAlarmRingingBody => 'Prayer is better than sleep';
+
+  @override
+  String get fajrAlarmStop => 'Stop the alarm';
+
+  @override
+  String get fajrAlarmOpenTask => 'Open the alarm';
+
+  @override
+  String fajrAlarmSnoozeFor(String count) {
+    return 'Snooze for $count minutes';
+  }
+
+  @override
+  String get fajrAlarmStopAnyway => 'Stop without the task';
+
+  @override
+  String get fajrAlarmTryAgain => 'Try again';
+
+  @override
+  String get fajrAlarmDelete => 'Delete a digit';
+
+  @override
+  String get fajrAlarmConfirm => 'Confirm';
+
+  @override
+  String get fajrAlarmShakeHint =>
+      'Shake the phone until the number reaches zero';
+
+  @override
+  String get fajrAlarmWriteHint => 'Type';
+
+  @override
+  String get fajrAlarmPhrase => 'La ilaha illa Allah';
+
+  @override
+  String get fajrAlarmQuestion => 'Are you up?';
+
+  @override
+  String get fajrAlarmQuestionBody =>
+      'If you do not answer within 3 minutes the alarm rings again.';
+
+  @override
+  String get fajrAlarmAwake => 'Yes, I am up';
 }

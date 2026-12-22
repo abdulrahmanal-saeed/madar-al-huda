@@ -166,6 +166,7 @@ void main() {
   shot('prayer-month', AppRoutes.prayerMonth, height: 1700);
   shot('tools', AppRoutes.tools, height: 1900);
   shot('travel', AppRoutes.travel, height: 1100);
+  shot('fajr-alarm', AppRoutes.fajrAlarm, height: 2300);
   shot('progress', AppRoutes.progress, height: 2300, log: true);
   shot('home-log', AppRoutes.home, height: 1500, log: true);
 }

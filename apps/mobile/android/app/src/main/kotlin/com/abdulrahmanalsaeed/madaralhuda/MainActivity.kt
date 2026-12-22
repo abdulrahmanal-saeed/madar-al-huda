@@ -117,6 +117,33 @@ class MainActivity : AudioServiceActivity() {
             }
         }
         // Kept when the activity goes: the engine may go on downloading.
+        MethodChannel(messenger, "madar/fajr_alarm").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "plan" -> {
+                    FajrAlarm.replace(this, call.arguments<Map<String, Any?>>())
+                    result.success(null)
+                }
+                "status" -> result.success(FajrAlarm.status(this))
+                "try" -> {
+                    // The user pressed «try it»: the real screen and sound, for
+                    // a minute at most.
+                    FajrAlarm.trial = org.json.JSONObject(call.arguments<Map<String, Any?>>() ?: emptyMap<String, Any?>())
+                    FajrAlarm.ring(this, snoozes = 0, again = false, test = true)
+                    window.decorView.postDelayed({
+                        if (FajrAlarmService.ringing) startActivity(FajrAlarm.screen(this))
+                    }, 400)
+                    result.success(null)
+                }
+                "fullScreenSettings" -> {
+                    if (Build.VERSION.SDK_INT >= 34) runCatching {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            android.net.Uri.parse("package:$packageName")))
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         val downloads = MethodChannel(messenger, "madar/downloads")
         val app = applicationContext
         DownloadNotices.onStop = { downloads.invokeMethod("stop", null) }
@@ -299,6 +326,8 @@ class MainActivity : AudioServiceActivity() {
     override fun onResume() {
         super.onResume()
         compass.resume()
+        // Without notices the ringing alarm has no other way to be stopped.
+        if (FajrAlarmService.ringing) startActivity(FajrAlarm.screen(this))
         AppUpdater.resumePlayUpdate(this)
     }
 

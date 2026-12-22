@@ -40,6 +40,9 @@ abstract final class AppRoutes {
 
   /// The user's own journey: both timetables, qibla and travel supplications.
   static const String travel = '$worship/travel';
+
+  /// The optional alarm for Fajr.
+  static const String fajrAlarm = '$worship/fajr-alarm';
   static const String qibla = '$worship/qibla';
   static const String adhkar = '$worship/adhkar';
   static const String morningAdhkar = '$adhkar/morning';

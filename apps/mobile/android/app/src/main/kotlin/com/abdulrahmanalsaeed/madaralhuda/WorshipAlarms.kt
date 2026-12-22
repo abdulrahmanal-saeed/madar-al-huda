@@ -42,6 +42,9 @@ internal object WorshipAlarms {
     private const val PLAYING = "madar.worship.alarm.recording.v1"
     private const val UPCOMING = "madar.worship.prayer.status.v1"
     private const val STATUS_ID = 31_017
+
+    /** The app's own short tone, always there to fall back on. */
+    const val TONE = "worship_tone"
     private const val DELAY_LIMIT = 180_000L
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -263,6 +266,7 @@ internal object WorshipAlarms {
         "adhan_alternate" -> R.raw.adhan_alternate
         "adhan_makkah" -> R.raw.adhan_makkah
         "adhan_fajr" -> R.raw.adhan_fajr
+        TONE -> R.raw.worship_tone
         else -> 0
     }
 
@@ -294,7 +298,7 @@ internal object WorshipAlarms {
                 var audioStarted = false
                 for (event in due) {
                     val sound = event.optString("sound")
-                    val audioAllowed = !audioStarted && (rawId(sound) != 0 || file(context, sound) != null) &&
+                    val audioAllowed = !audioStarted && !FajrAlarmService.ringing && (rawId(sound) != 0 || file(context, sound) != null) &&
                         (Build.VERSION.SDK_INT < 31 || alarms(context).canScheduleExactAlarms())
                     if (audioAllowed) {
                         val intent = Intent(context, WorshipAudioService::class.java).putExtra("event", event.toString())
@@ -304,7 +308,7 @@ internal object WorshipAlarms {
                         }.isSuccess
                         if (!audioStarted) showShort(context, event)
                     } else {
-                        showShort(context, event, audible = !audioStarted)
+                        showShort(context, event, audible = !audioStarted && !FajrAlarmService.ringing)
                     }
                 }
             }

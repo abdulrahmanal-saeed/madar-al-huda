@@ -74,6 +74,7 @@ const m3RouteFeatures = <String, String>{
   '/worship/prayer-times/month': 'prayer',
   '/worship/progress': 'stats',
   '/worship/travel': 'prayer',
+  '/worship/fajr-alarm': 'prayer',
   '/tools': 'home',
   '/worship/qibla': 'qibla',
   '/worship/adhkar': 'adhkar',

@@ -7561,6 +7561,312 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Joined'**
   String get travelJoined;
+
+  /// Title of the alarm's page
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr alarm'**
+  String get fajrAlarmTitle;
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'Turn the alarm on'**
+  String get fajrAlarmOn;
+
+  /// Under the switch
+  ///
+  /// In en, this message translates to:
+  /// **'It rings at alarm volume until you stop it, and is separate from the adhan reminder.'**
+  String get fajrAlarmHint;
+
+  /// When it rings next
+  ///
+  /// In en, this message translates to:
+  /// **'Next alarm: {when}'**
+  String fajrAlarmNext(String when);
+
+  /// No weekday is selected
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one day.'**
+  String get fajrAlarmNoDays;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm time'**
+  String get fajrAlarmWhen;
+
+  /// Alarm time choice
+  ///
+  /// In en, this message translates to:
+  /// **'At Fajr'**
+  String get fajrAlarmAtFajr;
+
+  /// Alarm time choice
+  ///
+  /// In en, this message translates to:
+  /// **'Before Fajr'**
+  String get fajrAlarmBeforeFajr;
+
+  /// Alarm time choice
+  ///
+  /// In en, this message translates to:
+  /// **'Before sunrise'**
+  String get fajrAlarmBeforeSunrise;
+
+  /// Minutes before Fajr or sunrise
+  ///
+  /// In en, this message translates to:
+  /// **'{count} minutes earlier'**
+  String fajrAlarmMinutes(String count);
+
+  /// Heading of the weekday choices
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get fajrAlarmDays;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get fajrAlarmSound;
+
+  /// Alarm sound
+  ///
+  /// In en, this message translates to:
+  /// **'A short repeating tone'**
+  String get fajrAlarmTone;
+
+  /// Alarm sound
+  ///
+  /// In en, this message translates to:
+  /// **'Fajr adhan, Malmö Mosque'**
+  String get fajrAlarmAdhanFajr;
+
+  /// Plays a sound
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get fajrAlarmPreview;
+
+  /// Stops the sample sound
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get fajrAlarmStopPreview;
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'Grow louder gradually'**
+  String get fajrAlarmGradual;
+
+  /// Under the gradual switch
+  ///
+  /// In en, this message translates to:
+  /// **'Over half a minute'**
+  String get fajrAlarmGradualHint;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'How to stop it'**
+  String get fajrAlarmTask;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'A stop button'**
+  String get fajrAlarmTaskNone;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'A sum'**
+  String get fajrAlarmTaskMaths;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Shake the phone'**
+  String get fajrAlarmTaskShake;
+
+  /// Way to stop the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Type a short dhikr'**
+  String get fajrAlarmTaskPhrase;
+
+  /// Under the ways to stop
+  ///
+  /// In en, this message translates to:
+  /// **'After a minute of ringing a plain stop button always appears.'**
+  String get fajrAlarmTaskNote;
+
+  /// Heading
+  ///
+  /// In en, this message translates to:
+  /// **'Snoozes allowed'**
+  String get fajrAlarmSnoozes;
+
+  /// No snoozing
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get fajrAlarmSnoozeNone;
+
+  /// Under the snooze choices
+  ///
+  /// In en, this message translates to:
+  /// **'Each snooze lasts {count} minutes'**
+  String fajrAlarmSnoozeHint(String count);
+
+  /// Switch
+  ///
+  /// In en, this message translates to:
+  /// **'Ask me after I stop it'**
+  String get fajrAlarmAwakeCheck;
+
+  /// Under the switch
+  ///
+  /// In en, this message translates to:
+  /// **'Asks after 5 minutes whether you are up, and rings once more if you do not answer within 3 minutes.'**
+  String get fajrAlarmAwakeCheckHint;
+
+  /// Button
+  ///
+  /// In en, this message translates to:
+  /// **'Try the alarm now'**
+  String get fajrAlarmTry;
+
+  /// Under the trial button
+  ///
+  /// In en, this message translates to:
+  /// **'It rings on this phone for one minute at most.'**
+  String get fajrAlarmTryHint;
+
+  /// No city yet
+  ///
+  /// In en, this message translates to:
+  /// **'Choose your city so the time of Fajr is known.'**
+  String get fajrAlarmNeedsCity;
+
+  /// Permission notice
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for the app, so the alarm\'s screen will not appear.'**
+  String get fajrAlarmNeedsNotices;
+
+  /// Permission notice
+  ///
+  /// In en, this message translates to:
+  /// **'Without «Alarms & reminders» access the alarm may be late.'**
+  String get fajrAlarmNeedsExact;
+
+  /// Permission notice
+  ///
+  /// In en, this message translates to:
+  /// **'Without full-screen access the alarm shows as a notice with sound and does not open over the lock.'**
+  String get fajrAlarmNeedsScreen;
+
+  /// Volume notice
+  ///
+  /// In en, this message translates to:
+  /// **'The phone\'s alarm volume is zero, so you will not hear it. Raise it in the sound settings.'**
+  String get fajrAlarmNoVolume;
+
+  /// Button that asks for a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get fajrAlarmAllow;
+
+  /// Line on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Prayer is better than sleep'**
+  String get fajrAlarmRingingBody;
+
+  /// Button on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the alarm'**
+  String get fajrAlarmStop;
+
+  /// Notification button when a task is set
+  ///
+  /// In en, this message translates to:
+  /// **'Open the alarm'**
+  String get fajrAlarmOpenTask;
+
+  /// Button on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze for {count} minutes'**
+  String fajrAlarmSnoozeFor(String count);
+
+  /// Button shown after a minute
+  ///
+  /// In en, this message translates to:
+  /// **'Stop without the task'**
+  String get fajrAlarmStopAnyway;
+
+  /// Wrong answer
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get fajrAlarmTryAgain;
+
+  /// Spoken name of a key
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a digit'**
+  String get fajrAlarmDelete;
+
+  /// Spoken name of a key
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get fajrAlarmConfirm;
+
+  /// Task on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Shake the phone until the number reaches zero'**
+  String get fajrAlarmShakeHint;
+
+  /// Task on the ringing alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get fajrAlarmWriteHint;
+
+  /// Short dhikr to type
+  ///
+  /// In en, this message translates to:
+  /// **'La ilaha illa Allah'**
+  String get fajrAlarmPhrase;
+
+  /// Notification after the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'Are you up?'**
+  String get fajrAlarmQuestion;
+
+  /// Notification after the alarm
+  ///
+  /// In en, this message translates to:
+  /// **'If you do not answer within 3 minutes the alarm rings again.'**
+  String get fajrAlarmQuestionBody;
+
+  /// Notification button
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, I am up'**
+  String get fajrAlarmAwake;
 }
 
 class _AppLocalizationsDelegate
