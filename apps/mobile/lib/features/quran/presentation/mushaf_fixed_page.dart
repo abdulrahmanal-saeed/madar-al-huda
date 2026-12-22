@@ -259,6 +259,8 @@ class _MushafFixedPageState extends State<MushafFixedPage> {
   /// The zoom would claim a mouse drag before the pages see it, though it has
   /// no use for one until the page is enlarged. Here the drag goes to them.
   Widget _mouseTurns(Widget child) => RawGestureDetector(
+    // Also between the lines and beside them, where no word is under it.
+    behavior: HitTestBehavior.opaque,
     excludeFromSemantics: true,
     gestures: {
       if (!_holding)
