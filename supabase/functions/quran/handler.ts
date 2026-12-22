@@ -540,7 +540,25 @@ async function displayData(
   return { ...chapterAudio, verse, start_ms: startMs };
 }
 
+// The website runs the same app in a browser, which asks before it sends the
+// Authorization header and needs these headers on every answer, errors included.
+const websiteHeaders = {
+  "Access-Control-Allow-Origin": "https://quran.abdulrahmanalsaeed.com",
+  "Access-Control-Expose-Headers": "Retry-After",
+};
+
 export async function handleRequest(request: Request): Promise<Response> {
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...websiteHeaders,
+        "Access-Control-Allow-Methods": "GET",
+        "Access-Control-Allow-Headers": "authorization, apikey",
+        "Access-Control-Max-Age": "86400",
+      },
+    });
+  }
   try {
     if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
     const url = new URL(request.url);
@@ -553,14 +571,17 @@ export async function handleRequest(request: Request): Promise<Response> {
     return Response.json(
       await displayData(match[1] as Route, url.searchParams),
       {
-        headers: { "Cache-Control": "private, no-store" },
+        headers: { ...websiteHeaders, "Cache-Control": "private, no-store" },
       },
     );
   } catch (error) {
     const safe = error instanceof ApiError && error.status !== 401
       ? error
       : new ApiError(503, "service_unavailable");
-    const headers: Record<string, string> = { "Cache-Control": "no-store" };
+    const headers: Record<string, string> = {
+      ...websiteHeaders,
+      "Cache-Control": "no-store",
+    };
     if (safe.status === 429) headers["Retry-After"] = "60";
     return Response.json({ error: safe.code }, {
       status: safe.status,

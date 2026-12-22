@@ -37,6 +37,23 @@ Deno.test("route and input validation precede upstream calls", async () => {
   }
 });
 
+Deno.test("the website may call the service from a browser", async () => {
+  const url = "https://example.test/functions/v1/quran-dev/v1/mushaf";
+  const site = "https://quran.abdulrahmanalsaeed.com";
+  const asked = await handleRequest(new Request(url, { method: "OPTIONS" }));
+  equal(asked.status, 204);
+  equal(asked.headers.get("access-control-allow-origin"), site);
+  equal(asked.headers.get("access-control-allow-methods"), "GET");
+  equal(
+    asked.headers.get("access-control-allow-headers"),
+    "authorization, apikey",
+  );
+  // An answer the browser may not read would hide the reason from the reader.
+  const refused = await handleRequest(new Request(url));
+  equal(refused.status, 400);
+  equal(refused.headers.get("access-control-allow-origin"), site);
+});
+
 Deno.test("older builds get tafsir from Madar, never from a tafsir provider", async () => {
   const values = {
     QF_ENV: "prelive",
