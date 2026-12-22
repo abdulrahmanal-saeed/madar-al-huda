@@ -6,6 +6,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/feature_preview.dart';
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/civil_hijri_date.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
@@ -23,6 +24,7 @@ import '../application/prayer_preferences.dart';
 import '../domain/iqama.dart';
 import '../domain/prayer_schedule.dart';
 import 'next_prayer_card.dart';
+import 'occasions_tile.dart';
 import 'prayer_method_tile.dart';
 
 IconData prayerIcon(PrayerSlot slot) => switch (slot) {
@@ -175,6 +177,10 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
                       offset: _offset,
                       onChange: (offset) => setState(() => _offset = offset),
                     ),
+                    if (_offset == 0) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      OccasionsTile(today: shown.today.first.time),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     _Timetable(
                       schedule: shown,
@@ -258,7 +264,7 @@ class _PrayerTimesState extends ConsumerState<_PrayerTimes> {
   }
 }
 
-class _DayBar extends StatelessWidget {
+class _DayBar extends ConsumerWidget {
   const _DayBar({
     required this.date,
     required this.offset,
@@ -270,11 +276,17 @@ class _DayBar extends StatelessWidget {
   final ValueChanged<int> onChange;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context);
-    final hijri = civilHijriDate(date, locale.languageCode);
+    final hijri = civilHijriDate(
+      date,
+      locale.languageCode,
+      adjust: ref.watch(
+        libraryDefaultsProvider.select((d) => d.calendar.adjust),
+      ),
+    );
     final title = offset == 0
         ? l10n.prayerToday
         : DateFormat.MMMEd(locale.toLanguageTag()).format(date);

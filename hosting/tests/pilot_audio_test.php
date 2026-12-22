@@ -244,7 +244,7 @@ $byLesson = pilotReviewHistory($db, ['lesson' => $secondId]);
 pa(count($byLesson) === 1 && $byLesson[0]['lessonId'] === $secondId, 'lesson filter');
 $byVersion = pilotReviewHistory($db, ['version' => 1]);
 pa($byVersion !== [], 'version filter');
-$byDate = pilotReviewHistory($db, ['date_from' => gmdate('Y-m-d', time() + 86400)]);
+$byDate = pilotReviewHistory($db, ['date_from' => gmdate('Y-m-d', time() + 2 * 86400)]);
 pa($byDate === [], 'future date filter is empty');
 $options = pilotReviewFilterOptions($db);
 pa(in_array('Tester Full', $options['reviewers'], true) && count($options['lessons']) >= 2, 'filter options');

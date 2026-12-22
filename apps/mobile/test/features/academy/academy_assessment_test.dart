@@ -413,6 +413,15 @@ void main() {
         await tester.tap(find.byKey(AcademyExamScreen.submitKey));
         await settleNetwork(tester);
         expect(find.textContaining('Your answers are kept'), findsOneWidget);
+        // On screen where the learner pressed, not above a long exam.
+        final failure = find.byKey(AcademyExamScreen.failureKey);
+        expect(failure.hitTestable(), findsOneWidget);
+        // This exam is short, so being seen is not enough: it is right above.
+        expect(
+          tester.getTopLeft(find.byKey(AcademyExamScreen.submitKey)).dy -
+              tester.getBottomLeft(failure).dy,
+          inInclusiveRange(0, 24),
+        );
         expect(kv.getString(AcademyExamDrafts.key), contains('O01,O02'));
 
         // The app closes and opens again, online: the attempt is resumed.

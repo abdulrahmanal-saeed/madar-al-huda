@@ -22,6 +22,8 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   </nav>
 </section>
 
+<?php require __DIR__ . '/academy-admin-lifecycle-view.php'; ?>
+<?php if ($tab === 'builder') require __DIR__ . '/academy-admin-builder-view.php'; ?>
 <?php if ($tab === 'overview'): ?>
 <?php
   $counts = academyCounts($db);
@@ -96,6 +98,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <?php require __DIR__ . '/academy-admin-editor-view.php'; ?>
 <?php elseif ($tab === 'curriculum'): ?>
 <?php $tree = academyCurriculum($db); ?>
+<?php require __DIR__ . '/academy-admin-curriculum-view.php'; ?>
 <?php foreach (ACADEMY_LEVELS as $code => $planned): ?>
 <section class="panel">
   <h2><?= e($code) ?> <small>(<?= e(array_sum(array_map('count', $tree[$code] ?? []))) ?> / <?= e($planned) ?>)</small></h2>
@@ -155,38 +158,35 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <?php elseif ($kind === 'lesson' && $selection === ''): ?><p>يتعذر النشر: تحقق من ترابط أسئلة الاختبار.</p>
   <?php elseif ($needsPublish): ?>
     <form method="post">
-      <?php controls('academy_publish'); ?>
+      <?php controls('academy_publish_preview'); ?>
       <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>"><input type="hidden" name="revision" value="<?= e($item['revision']) ?>">
       <?php if ($kind === 'lesson'): ?>
         <input type="hidden" name="selected_lessons[]" value="<?= e($selection) ?>">
       <?php endif; ?>
-      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد نشر النسخة الحالية<?= $kind === 'lesson' ? ' مع ملحقات الدرس' : '' ?></label>
-      <button class="primary">نشر</button>
+      <p><small>تُعرض لك معاينة بما سيتغير قبل أي نشر.</small></p>
+      <button class="primary">معاينة النشر</button>
     </form>
   <?php else: ?><p>النسخة الحالية منشورة بالفعل.</p><?php endif; ?>
   <?php if ($item['status'] === 'published'): ?>
     <form method="post">
-      <?php controls('academy_unpublish'); ?>
+      <?php controls('academy_unpublish_preview'); ?>
       <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
       <label>السبب (اختياري) <input name="reason" maxlength="500"></label>
-      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد إلغاء النشر وإرجاعه مسودة</label>
-      <button class="quiet">إلغاء النشر</button>
+      <button class="quiet">معاينة إلغاء النشر</button>
     </form>
   <?php endif; ?>
   <?php if ($item['status'] === 'archived'): ?>
     <form method="post">
-      <?php controls('academy_restore'); ?>
+      <?php controls('academy_restore_preview'); ?>
       <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
-      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد إعادته مسودة</label>
-      <button class="quiet">إعادة من الأرشيف</button>
+      <button class="quiet">معاينة الإعادة من الأرشيف</button>
     </form>
   <?php else: ?>
     <form method="post">
-      <?php controls('academy_archive'); ?>
+      <?php controls('academy_archive_preview'); ?>
       <input type="hidden" name="kind" value="<?= e($kind) ?>"><input type="hidden" name="id" value="<?= e($itemId) ?>">
       <label>سبب الأرشفة <input name="reason" required minlength="3" maxlength="500"></label>
-      <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد الأرشفة (لا يُحذف شيء)</label>
-      <button class="danger">أرشفة</button>
+      <button class="danger">معاينة الأرشفة</button>
     </form>
   <?php endif; ?>
 </section>
@@ -287,7 +287,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
   <h2>نشر الدروس</h2>
   <p>اختر الدروس التي تريد نشرها. تُنشر المقالات والاختبارات والأسئلة والأنشطة والبطاقات المرتبطة بكل درس معًا. الامتحانات المستقلة لا تُنشر تلقائيًا.</p>
   <?php $tree = academyCurriculum($db); ?>
-  <?php if ($isOwner): ?><form method="post"><?php controls('academy_publish'); ?><?php endif; ?>
+  <?php if ($isOwner): ?><form method="post"><?php controls('academy_publish_preview'); ?><?php endif; ?>
   <?php foreach (ACADEMY_LEVELS as $code => $planned): ?>
     <details open><summary><?= e($code) ?> — <?= e(array_sum(array_map('count', $tree[$code] ?? []))) ?> درس</summary>
       <?php foreach ($tree[$code] ?? [] as $track => $lessons): ?>
@@ -309,8 +309,8 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
     </details>
   <?php endforeach; ?>
   <?php if ($isOwner): ?>
-    <label><input type="checkbox" name="academy_confirm" value="yes" required> أؤكد نشر الدروس المحددة وملحقاتها</label>
-    <button class="primary">نشر الدروس المحددة</button>
+    <p><small>تُعرض لك معاينة بما سيتغير قبل أي نشر.</small></p>
+    <button class="primary">معاينة نشر الدروس المحددة</button>
     </form>
   <?php endif; ?>
   <h3>الامتحانات المستقلة والسجلات الأخرى</h3>
@@ -321,6 +321,7 @@ $levelParam = is_string($_GET['level'] ?? null) && isset(ACADEMY_LEVELS[$_GET['l
 <?php endif; ?>
 
 <?php elseif ($tab === 'exams'): ?>
+<?php require __DIR__ . '/academy-admin-assessment-view.php'; ?>
 <?php
   $examId = is_string($_GET['exam'] ?? null) && preg_match('/^[A-Z0-9-]{3,40}$/', $_GET['exam']) === 1 ? $_GET['exam'] : '';
   $examItem = $examId !== '' ? academyItem($db, 'exam', $examId) : null;

@@ -1,6 +1,9 @@
-import 'package:intl/intl.dart' show NumberFormat;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -22,15 +25,16 @@ double parseAmount(String text) {
 }
 
 /// A simple zakat estimate on money, gold, silver and trade goods. Nothing
-/// typed here is saved.
-class ZakatScreen extends StatefulWidget {
+/// typed here is saved. A reference price from the owner is offered with its
+/// source and date; it is used only when the user takes it.
+class ZakatScreen extends ConsumerStatefulWidget {
   const ZakatScreen({super.key});
 
   @override
-  State<ZakatScreen> createState() => _ZakatScreenState();
+  ConsumerState<ZakatScreen> createState() => _ZakatScreenState();
 }
 
-class _ZakatScreenState extends State<ZakatScreen> {
+class _ZakatScreenState extends ConsumerState<ZakatScreen> {
   final _fields = <String, TextEditingController>{
     for (final key in [
       'cash',
@@ -46,7 +50,9 @@ class _ZakatScreenState extends State<ZakatScreen> {
     ])
       key: TextEditingController(),
   };
-  NisabBasis _basis = NisabBasis.gold;
+
+  /// Null until the user picks one.
+  NisabBasis? _chosenBasis;
 
   @override
   void dispose() {
@@ -65,6 +71,10 @@ class _ZakatScreenState extends State<ZakatScreen> {
     final scheme = theme.colorScheme;
     final language = Localizations.localeOf(context).languageCode;
     final money = NumberFormat('#,##0.##', numberLocale(language));
+    final owner = ref.watch(libraryDefaultsProvider);
+    final basis =
+        _chosenBasis ??
+        (owner.silverNisab ? NisabBasis.silver : NisabBasis.gold);
     final result = calculateZakat(
       ZakatInput(
         cash: _value('cash'),
@@ -77,7 +87,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
         debts: _value('debts'),
         goldPrice: _value('goldPrice'),
         silverPrice: _value('silverPrice'),
-        basis: _basis,
+        basis: basis,
       ),
     );
 
@@ -100,6 +110,59 @@ class _ZakatScreenState extends State<ZakatScreen> {
             ),
           ),
         );
+
+    /// The owner's price beside [key]: where it is from, how old it is, and a
+    /// button to use it. One past its age is shown, not offered.
+    Widget reference(String key, MetalPrice price) {
+      final now = DateTime.now();
+      final old = metalPriceIsOld(price, now);
+      final date = DateFormat.yMMMd(
+        Localizations.localeOf(context).toLanguageTag(),
+      ).format(price.asOf);
+      return Padding(
+        key: ValueKey('zakat-reference-$key'),
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.zakatReference(
+                isolate('${money.format(price.perGram)} ${price.currency}'),
+              ),
+              style: theme.textTheme.bodyMedium,
+            ),
+            Text(
+              l10n.zakatReferenceSource(price.source, date),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (old)
+              Text(
+                l10n.digits(l10n.zakatReferenceOld(metalPriceAge(price, now))),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            Wrap(
+              children: [
+                if (!old)
+                  TextButton(
+                    key: ValueKey('zakat-use-$key'),
+                    onPressed: () =>
+                        setState(() => _fields[key]!.text = '${price.perGram}'),
+                    child: Text(l10n.zakatReferenceUse),
+                  ),
+                if (price.link case final link?)
+                  TextButton(
+                    onPressed: () =>
+                        launchUrl(link, mode: LaunchMode.externalApplication),
+                    child: Text(l10n.zakatReferenceOpen),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
 
     Widget group(String title, List<Widget> children) => Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -193,17 +256,19 @@ class _ZakatScreenState extends State<ZakatScreen> {
                   label: Text(l10n.zakatBasisSilver),
                 ),
               ],
-              selected: {_basis},
+              selected: {basis},
               onSelectionChanged: (value) =>
-                  setState(() => _basis = value.single),
+                  setState(() => _chosenBasis = value.single),
             ),
             const SizedBox(height: AppSpacing.md),
             field('goldPrice', l10n.zakatGoldPrice, icon: Icons.sell_outlined),
+            if (owner.gold case final price?) reference('goldPrice', price),
             field(
               'silverPrice',
               l10n.zakatSilverPrice,
               icon: Icons.sell_outlined,
             ),
+            if (owner.silver case final price?) reference('silverPrice', price),
           ]),
           group(l10n.zakatAssets, [
             field(

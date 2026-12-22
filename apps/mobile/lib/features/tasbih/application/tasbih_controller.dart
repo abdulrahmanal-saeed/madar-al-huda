@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/storage/storage_providers.dart';
 
 /// Common phrases of remembrance; `null` counts without a phrase.
@@ -75,11 +76,26 @@ class TasbihController extends Notifier<TasbihState> {
   DateTime Function() clock = DateTime.now;
   Future<void> _save = Future.value();
 
+  /// Counted now and still being written.
+  TasbihState? _counted;
+
   @override
   TasbihState build() {
     final raw = ref.watch(keyValueStoreProvider).getString(key);
+    if (raw == null) {
+      // No counter on this device yet: it starts where the owner chose.
+      final owner = ref.watch(startingDefaultsProvider);
+      final phrase = owner.tasbihPhrase ?? 0;
+      final goal = owner.tasbihGoal ?? 33;
+      return _counted ??
+          TasbihState(
+            phrase: phrase < tasbihPhrases.length ? phrase : 0,
+            goal: tasbihGoals.contains(goal) ? goal : 33,
+            day: tasbihDay(clock()),
+          );
+    }
     try {
-      final data = jsonDecode(raw ?? '{}') as Map<String, Object?>;
+      final data = jsonDecode(raw) as Map<String, Object?>;
       int read(String name, int fallback, [bool Function(int)? valid]) {
         final value = data[name];
         return value is int && value >= 0 && (valid?.call(value) ?? true)
@@ -124,7 +140,7 @@ class TasbihController extends Notifier<TasbihState> {
   void chooseGoal(int goal) => _set(state.copyWith(goal: goal));
 
   void _set(TasbihState next) {
-    state = next;
+    state = _counted = next;
     final store = ref.read(keyValueStoreProvider);
     _save = _save
         .then(

@@ -5,6 +5,7 @@ import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
 import 'package:madar_al_huda/features/quran/application/reading_preferences.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
+import 'package:madar_al_huda/features/quran/presentation/mushaf_fixed_page.dart';
 import 'package:madar_al_huda/features/quran/presentation/mushaf_page_view.dart';
 import 'package:madar_al_huda/features/quran/presentation/page_flip_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,9 +41,80 @@ void main() {
     expect(find.byIcon(Icons.search), findsOneWidget);
   });
 
-  testWidgets('scroll stays the default reading mode', (tester) async {
+  testWidgets('a reader who chose nothing opens the whole page', (
+    tester,
+  ) async {
     await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
+    expect(find.byType(MushafFixedPage), findsWidgets);
+    expect(find.byType(ScrollablePositionedList), findsNothing);
+  });
+
+  testWidgets('the whole page leaves its bars to the reader bar, and has them '
+      'back in full screen', (tester) async {
+    await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
+    final inPage = find.descendant(
+      of: find.byType(MushafFixedPage),
+      matching: find.byIcon(Icons.more_horiz),
+    );
+    final inBar = find.byKey(const ValueKey('reader-page-actions'));
+    expect(inPage, findsNothing);
+    await tester.tap(inBar);
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reader-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reader-fullscreen')));
+    await tester.pumpAndSettle();
+    expect(inBar, findsNothing);
+    expect(inPage, findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('reader-exit-fullscreen')));
+    await tester.pumpAndSettle();
+    expect(inBar, findsOneWidget);
+  });
+
+  for (final language in ['ar', 'en']) {
+    for (final mode in [ReadingMode.page, ReadingMode.flip]) {
+      testWidgets('leaving full screen covers no part of the page row: '
+          '$language, ${mode.name}', (tester) async {
+        await pumpMadarApp(
+          tester,
+          store: _store(mode),
+          deviceLocales: [Locale(language)],
+          initialLocation: AppRoutes.quran,
+        );
+        await tester.tap(find.byKey(const ValueKey('reader-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('reader-fullscreen')));
+        await tester.pumpAndSettle();
+        final exit = find.byKey(const ValueKey('reader-exit-fullscreen'));
+        final button = tester.getRect(exit);
+        final more = find.byIcon(Icons.more_horiz).hitTestable();
+        expect(more, findsOneWidget);
+        final row = find.ancestor(of: more, matching: find.byType(Row)).first;
+        final title = find.descendant(
+          of: row,
+          matching: find.byWidgetPredicate(
+            (w) => w is Text && (w.data?.length ?? 0) > 3,
+          ),
+        );
+        expect(button.overlaps(tester.getRect(title)), isFalse);
+        expect(button.overlaps(tester.getRect(more)), isFalse);
+        await tester.tap(exit);
+        await tester.pumpAndSettle();
+      });
+    }
+  }
+
+  testWidgets('a saved scroll choice stays scroll', (tester) async {
+    await pumpMadarApp(
+      tester,
+      store: _store(ReadingMode.scroll),
+      initialLocation: AppRoutes.quran,
+    );
     expect(find.byType(ScrollablePositionedList), findsOneWidget);
+    expect(find.byType(MushafFixedPage), findsNothing);
     expect(find.byType(PageView), findsNothing);
     expect(find.byType(PageFlipView), findsNothing);
   });

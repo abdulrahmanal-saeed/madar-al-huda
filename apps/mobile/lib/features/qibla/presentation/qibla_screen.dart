@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/content/feature_preview.dart';
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_sections.dart';
@@ -112,6 +113,12 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
     final scheme = theme.colorScheme;
     final language = Localizations.localeOf(context).languageCode;
     final numbers = decimalFormat(language);
+    // Words only: nothing the owner writes reaches the direction.
+    final guidance = ref.watch(
+      libraryDefaultsProvider.select(
+        (d) => language == 'ar' ? d.qiblaAr : d.qiblaEn,
+      ),
+    );
     final rotation = bearing != null && trueHeading != null
         ? (bearing - trueHeading + 540) % 360 - 180
         : null;
@@ -277,6 +284,17 @@ class _QiblaScreenState extends ConsumerState<QiblaScreen> {
                             : Text(l10n.cityBearingApproximate),
                       ),
                     ),
+                    if (guidance.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      MadarCard(
+                        padding: EdgeInsets.zero,
+                        child: ListTile(
+                          key: const Key('qibla-guidance'),
+                          leading: const MadarRowIcon(Icons.lightbulb_outline),
+                          title: Text(guidance),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.md),
                   ],
                   const SizedBox(height: AppSpacing.xl),

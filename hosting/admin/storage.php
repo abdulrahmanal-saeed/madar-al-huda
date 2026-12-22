@@ -6,6 +6,8 @@ require_once __DIR__ . '/fiqh-legacy.php';
 require_once __DIR__ . '/articles-model.php';
 require_once __DIR__ . '/library-sync.php';
 require_once __DIR__ . '/hisn-ids.php';
+require_once __DIR__ . '/library-catalog.php';
+require_once __DIR__ . '/library-m4.php';
 
 const ROOT = __DIR__ . '/..';
 // The app refuses a library feed above this size (HostedFeed.maxBytes).
@@ -212,7 +214,20 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             $payload = json_decode($draft, true, 64, JSON_THROW_ON_ERROR);
             if (m1Enabled()) m1Review($db, $section, field('candidate'), true);
             assertReadableTheme($payload);
-            articleValidatePublication($payload,json_decode($row['published']??'null',true,64,JSON_THROW_ON_ERROR));
+            // M4-04: a published episode keeps the number its progress and text hang on, and no old name may lead to two series.
+            $livePayload = json_decode($row['published'] ?? 'null', true, 64, JSON_THROW_ON_ERROR);
+            libraryAssertPlaybackStable($payload, $livePayload);
+            if (($collisions = libraryAliasCollisions($payload)) !== []) {
+                throw new InvalidArgumentException('تعارض في أسماء السلاسل القديمة: «' . $collisions[0]['name'] . '». عالج التعارض قبل النشر.');
+            }
+            articleValidatePublication($payload,$livePayload);
+            if (isset($payload['library']['hadithProvider'])) hadithProviderValidate($payload['library']['hadithProvider']);
+            // M4-04: a publication that changes series, articles or the Hadith provider only runs with its previewed confirmation.
+            $m4Gated = libraryM4Areas($payload, $livePayload, $db) !== [];
+            if (in_array('quran', libraryM4Areas($payload, $livePayload), true)) quranResourcesValidate($payload);
+            if (in_array('defaults', libraryM4Areas($payload, $livePayload), true)) defaultsValidate($payload);
+            if (in_array('worship', libraryM4Areas($payload, $livePayload), true)) worshipValidate($payload, $livePayload);
+            libraryM4Gate($db, $user, field('m4_token'), $payload, $livePayload, $revision);
             // Freeze legacy fiqh at its already-published value; new structured fiqh is separate.
             $payload = fiqhGeneralPublication($payload,json_decode($row['published'] ?? 'null',true,64,JSON_THROW_ON_ERROR));
             $payload = hisnTopicsEnsureIds($payload);
@@ -225,10 +240,11 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             $current->execute([$draft]);
             // Episode texts are published together with the library.
             episodeTextsPublish($db);
+            if ($m4Gated) libraryM4Finish($db);
             $history = $db->prepare('INSERT OR IGNORE INTO publications (revision, body, published_at) VALUES (?, ?, ?)');
             $history->execute([$revision, $draft, time()]);
-            return field('send_content_news') === '1'
-                ? enqueueContentNews($db, $payload, $revision) : null;
+            // A notification is a separate live action with its own preview (m1NewsPublish), after the content is out.
+            return null;
         }
         if ($action === 'restore') {
             $old = $db->prepare('SELECT body FROM publications WHERE revision = ?');
@@ -266,6 +282,7 @@ function updateLibrary(PDO $db, string $action, array $seed, string $section, st
             } else {
                 $content = $apply($content);
             }
+            if ($section === 'library_sections') libraryAssertPlaybackStable($content, json_decode($row['published'] ?? 'null', true, 64, JSON_THROW_ON_ERROR));
             // A topic added or imported without an id gets one now; existing ids never change.
             $draft = encode(hisnTopicsEnsureIds($content));
         }
@@ -281,7 +298,7 @@ function libraryPublicPayload(PDO $db, array $payload): array
     $schema = hasOwnAdhkar($payload['library'] ?? $payload) ? FEED_SCHEMA_OWN_ADHKAR : FEED_SCHEMA_VERSION;
     $payload = ['schemaVersion' => $schema] + $payload;
     require_once __DIR__ . '/fiqh-public.php';
-    return articleVisiblePayload(fiqhLibraryFeedProjection($db, $payload));
+    return articleVisiblePayload(worshipProject(defaultsProject(quranResourcesProject(hadithProviderProject(fiqhLibraryFeedProjection($db, $payload))))));
 }
 
 function serveFeed(PDO $db): never

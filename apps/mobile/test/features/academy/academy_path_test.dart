@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:madar_al_huda/features/academy/domain/academy_made.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_models.dart';
 import 'package:madar_al_huda/features/academy/domain/academy_path.dart';
 
@@ -50,6 +51,67 @@ AcademyCatalog _catalog() => AcademyCatalog.fromFeed({
 void main() {
   final catalog = _catalog();
 
+  group('the owner’s rules on the built-in path', () {
+    test('lessons, subjects and levels open without an order', () {
+      final lessons = computeAcademyPath(
+        catalog: catalog,
+        core: const AcademyCore(lessonsInOrder: false),
+      );
+      expect(lessons.lesson('FND-AQD-03'), AcademyStepStatus.open);
+      expect(lessons.track('FND', 'PUR'), AcademyStepStatus.locked);
+      final subjects = computeAcademyPath(
+        catalog: catalog,
+        core: const AcademyCore(tracksInOrder: false),
+      );
+      expect(subjects.track('FND', 'SAL'), AcademyStepStatus.open);
+      expect(subjects.level('INT'), AcademyStepStatus.locked);
+      final levels = computeAcademyPath(
+        catalog: catalog,
+        core: const AcademyCore(levelsInOrder: false),
+      );
+      expect(levels.level('INT'), isNot(AcademyStepStatus.locked));
+    });
+
+    test('hiding and ordering subjects and levels', () {
+      final path = computeAcademyPath(
+        catalog: catalog,
+        core: const AcademyCore(
+          hiddenTracks: {'PUR'},
+          trackOrder: ['SAL', 'AQD', 'PUR'],
+          hiddenLevels: {'INT'},
+        ),
+      );
+      expect(path.levels, ['FND']);
+      expect(path.tracks['FND'], ['SAL', 'AQD']);
+      expect(path.currentLessonId, 'FND-SAL-01');
+    });
+
+    test('a stricter rule closes nothing the learner reached or finished', () {
+      // Reached while the subjects were free; the owner then orders them.
+      final path = computeAcademyPath(
+        catalog: catalog,
+        touched: {'FND-SAL-01'},
+        completed: {'FND-PUR-01'},
+        rememberedTracks: {'FND-AQD'},
+        core: const AcademyCore(trackDone: 'lessons_and_exam'),
+      );
+      expect(path.track('FND', 'AQD'), AcademyStepStatus.done);
+      expect(path.track('FND', 'SAL'), isNot(AcademyStepStatus.locked));
+      expect(path.lesson('FND-SAL-01'), isNot(AcademyStepStatus.locked));
+      expect(path.lesson('FND-PUR-01'), AcademyStepStatus.done);
+    });
+
+    test('a finished subject stays finished behind one that is not', () {
+      final path = computeAcademyPath(
+        catalog: catalog,
+        rememberedTracks: {'FND-SAL'},
+      );
+      expect(path.track('FND', 'PUR'), AcademyStepStatus.locked);
+      expect(path.track('FND', 'SAL'), AcademyStepStatus.done);
+      expect(path.lesson('FND-SAL-01'), isNot(AcademyStepStatus.locked));
+    });
+  });
+
   test('a new learner can open only the first lesson of the first track', () {
     final path = computeAcademyPath(catalog: catalog);
     expect(path.levels, ['FND', 'INT']);
@@ -92,7 +154,7 @@ void main() {
     expect(path.track('FND', 'PUR'), AcademyStepStatus.current);
     expect(path.lesson('FND-PUR-01'), AcademyStepStatus.current);
     expect(path.track('FND', 'SAL'), AcademyStepStatus.locked);
-    expect(path.clearedTracks, {'FND-AQD'});
+    expect(path.cleared, {'FND-AQD'});
   });
 
   test('passing the track exam skips it and opens all of its lessons', () {

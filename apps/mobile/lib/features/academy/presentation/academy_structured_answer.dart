@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/generated/app_localizations.dart';
+import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../domain/academy_models.dart';
 
@@ -119,7 +120,7 @@ class AcademyStructuredQuestionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$number. ${question.prompt.forLanguage(lang) ?? question.id}',
+              '${l10n.digits('$number.')} ${question.prompt.forLanguage(lang) ?? question.id}',
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.xs),
@@ -225,7 +226,7 @@ class _Ordering extends StatelessWidget {
       children: [
         for (final (i, id) in order.indexed)
           ListTile(
-            leading: CircleAvatar(child: Text('${i + 1}')),
+            leading: CircleAvatar(child: Text(l10n.digits('${i + 1}'))),
             title: Text(text(id)),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,

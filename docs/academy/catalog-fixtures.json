@@ -1,0 +1,1818 @@
+{
+    "about": "Written by hosting/tests/academy_catalog_fixtures_test.php --write; read by PHP and Dart tests. Synthetic.",
+    "outline": {
+        "schema": 1,
+        "minReader": 1,
+        "core": {
+            "levels": {},
+            "subjects": {},
+            "levelOrder": [
+                "FND",
+                "INT",
+                "ADV"
+            ],
+            "subjectOrder": [
+                "AQD",
+                "PUR",
+                "SAL",
+                "FST",
+                "ZAK",
+                "HAJ",
+                "ETH",
+                "QUR",
+                "HAD",
+                "USL"
+            ],
+            "rules": {
+                "lessonsInOrder": true,
+                "tracksInOrder": true,
+                "levelsInOrder": true,
+                "trackDone": "lessons_or_exam",
+                "levelDone": "tracks"
+            }
+        },
+        "certificate": null,
+        "attached": {
+            "FND": [
+                {
+                    "requires": [
+                        "FND-AQD"
+                    ],
+                    "certificate": false,
+                    "exams": [],
+                    "units": [
+                        {
+                            "ordered": false,
+                            "items": [
+                                {
+                                    "type": "lesson",
+                                    "id": "X-LS-00000091",
+                                    "title": {
+                                        "ar": "درس حر أول",
+                                        "en": "Lesson 91"
+                                    },
+                                    "description": {
+                                        "ar": "",
+                                        "en": ""
+                                    },
+                                    "minutes": 5,
+                                    "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                    "completion": "read",
+                                    "requires": [],
+                                    "quiz": null,
+                                    "media": []
+                                },
+                                {
+                                    "type": "lesson",
+                                    "id": "X-LS-00000092",
+                                    "title": {
+                                        "ar": "درس حر ثان",
+                                        "en": "Lesson 92"
+                                    },
+                                    "description": {
+                                        "ar": "",
+                                        "en": ""
+                                    },
+                                    "minutes": 5,
+                                    "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                    "completion": "read",
+                                    "requires": [],
+                                    "quiz": null,
+                                    "media": []
+                                }
+                            ],
+                            "optional": false,
+                            "minLessons": 0,
+                            "id": "X-UN-00000009",
+                            "title": {
+                                "ar": "وحدة مفتوحة",
+                                "en": "UN 9"
+                            },
+                            "description": {
+                                "ar": "",
+                                "en": ""
+                            },
+                            "requires": []
+                        }
+                    ],
+                    "id": "X-SB-00000009",
+                    "title": {
+                        "ar": "مادة داخل التأسيس",
+                        "en": "SB 9"
+                    },
+                    "description": {
+                        "ar": "",
+                        "en": ""
+                    },
+                    "ordered": true
+                }
+            ]
+        },
+        "levels": [
+            {
+                "certificate": true,
+                "exams": [
+                    {
+                        "type": "exam",
+                        "id": "X-EX-00000005",
+                        "title": {
+                            "ar": "امتحان المستوى",
+                            "en": "Exam 5"
+                        },
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                        "questionCount": 4,
+                        "passMark": 3,
+                        "required": true,
+                        "requires": [],
+                        "maxAttempts": 0,
+                        "cooldownHours": 0,
+                        "durationMinutes": 0
+                    }
+                ],
+                "subjects": [
+                    {
+                        "certificate": false,
+                        "exams": [
+                            {
+                                "maxAttempts": 2,
+                                "cooldownHours": 24,
+                                "durationMinutes": 30,
+                                "type": "exam",
+                                "id": "X-EX-00000004",
+                                "title": {
+                                    "ar": "امتحان المادة",
+                                    "en": "Exam 4"
+                                },
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                "questionCount": 4,
+                                "passMark": 3,
+                                "required": true,
+                                "requires": []
+                            }
+                        ],
+                        "units": [
+                            {
+                                "items": [
+                                    {
+                                        "type": "lesson",
+                                        "id": "X-LS-00000001",
+                                        "title": {
+                                            "ar": "الدرس الأول",
+                                            "en": "Lesson 1"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "requires": [],
+                                        "quiz": null,
+                                        "media": []
+                                    },
+                                    {
+                                        "type": "exam",
+                                        "id": "X-EX-00000001",
+                                        "title": {
+                                            "ar": "امتحان وسط الوحدة",
+                                            "en": "Exam 1"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                        "questionCount": 4,
+                                        "passMark": 3,
+                                        "required": true,
+                                        "requires": [],
+                                        "maxAttempts": 0,
+                                        "cooldownHours": 0,
+                                        "durationMinutes": 0
+                                    },
+                                    {
+                                        "completion": "quiz",
+                                        "quiz": {
+                                            "count": 2,
+                                            "passMark": 1
+                                        },
+                                        "type": "lesson",
+                                        "id": "X-LS-00000002",
+                                        "title": {
+                                            "ar": "الدرس الثاني",
+                                            "en": "Lesson 2"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "requires": [],
+                                        "media": []
+                                    },
+                                    {
+                                        "required": false,
+                                        "type": "exam",
+                                        "id": "X-EX-00000002",
+                                        "title": {
+                                            "ar": "تدريب اختياري",
+                                            "en": "Exam 2"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "rev": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                                        "questionCount": 4,
+                                        "passMark": 3,
+                                        "requires": [],
+                                        "maxAttempts": 0,
+                                        "cooldownHours": 0,
+                                        "durationMinutes": 0
+                                    },
+                                    {
+                                        "type": "lesson",
+                                        "id": "X-LS-00000003",
+                                        "title": {
+                                            "ar": "الدرس الثالث",
+                                            "en": "Lesson 3"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "requires": [],
+                                        "quiz": null,
+                                        "media": []
+                                    }
+                                ],
+                                "optional": false,
+                                "minLessons": 0,
+                                "id": "X-UN-00000001",
+                                "title": {
+                                    "ar": "الوحدة الأولى",
+                                    "en": "UN 1"
+                                },
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "requires": [],
+                                "ordered": true
+                            },
+                            {
+                                "optional": true,
+                                "items": [
+                                    {
+                                        "type": "lesson",
+                                        "id": "X-LS-00000004",
+                                        "title": {
+                                            "ar": "درس اختياري",
+                                            "en": "Lesson 4"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "requires": [],
+                                        "quiz": null,
+                                        "media": []
+                                    }
+                                ],
+                                "minLessons": 0,
+                                "id": "X-UN-00000002",
+                                "title": {
+                                    "ar": "وحدة اختيارية",
+                                    "en": "UN 2"
+                                },
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "requires": [],
+                                "ordered": true
+                            },
+                            {
+                                "minLessons": 2,
+                                "ordered": false,
+                                "items": [
+                                    {
+                                        "type": "lesson",
+                                        "id": "X-LS-00000005",
+                                        "title": {
+                                            "ar": "درس أ",
+                                            "en": "Lesson 5"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "requires": [],
+                                        "quiz": null,
+                                        "media": []
+                                    },
+                                    {
+                                        "type": "lesson",
+                                        "id": "X-LS-00000006",
+                                        "title": {
+                                            "ar": "درس ب",
+                                            "en": "Lesson 6"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "requires": [],
+                                        "quiz": null,
+                                        "media": []
+                                    },
+                                    {
+                                        "type": "lesson",
+                                        "id": "X-LS-00000007",
+                                        "title": {
+                                            "ar": "درس ج",
+                                            "en": "Lesson 7"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "requires": [],
+                                        "quiz": null,
+                                        "media": []
+                                    }
+                                ],
+                                "optional": false,
+                                "id": "X-UN-00000003",
+                                "title": {
+                                    "ar": "وحدة يكفي منها درسان",
+                                    "en": "UN 3"
+                                },
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "requires": []
+                            }
+                        ],
+                        "id": "X-SB-00000001",
+                        "title": {
+                            "ar": "المادة الأولى",
+                            "en": "SB 1"
+                        },
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "requires": [],
+                        "ordered": true
+                    },
+                    {
+                        "certificate": false,
+                        "exams": [],
+                        "units": [
+                            {
+                                "items": [
+                                    {
+                                        "requires": [
+                                            "X-LS-00000004"
+                                        ],
+                                        "type": "lesson",
+                                        "id": "X-LS-00000008",
+                                        "title": {
+                                            "ar": "الدرس الأخير",
+                                            "en": "Lesson 8"
+                                        },
+                                        "description": {
+                                            "ar": "",
+                                            "en": ""
+                                        },
+                                        "minutes": 5,
+                                        "rev": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                                        "completion": "read",
+                                        "quiz": null,
+                                        "media": []
+                                    }
+                                ],
+                                "optional": false,
+                                "minLessons": 0,
+                                "id": "X-UN-00000004",
+                                "title": {
+                                    "ar": "وحدة أخيرة",
+                                    "en": "UN 4"
+                                },
+                                "description": {
+                                    "ar": "",
+                                    "en": ""
+                                },
+                                "requires": [],
+                                "ordered": true
+                            }
+                        ],
+                        "id": "X-SB-00000002",
+                        "title": {
+                            "ar": "المادة الثانية",
+                            "en": "SB 2"
+                        },
+                        "description": {
+                            "ar": "",
+                            "en": ""
+                        },
+                        "requires": [],
+                        "ordered": true
+                    }
+                ],
+                "id": "X-LV-00000001",
+                "title": {
+                    "ar": "المستوى الأول",
+                    "en": "LV 1"
+                },
+                "description": {
+                    "ar": "",
+                    "en": ""
+                },
+                "requires": [],
+                "ordered": true
+            }
+        ]
+    },
+    "standing": [
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "open",
+                    "X-EX-00000001": "locked",
+                    "X-LS-00000002": "locked",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "locked",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000001": [
+                        "X-LS-00000001"
+                    ],
+                    "X-LS-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001"
+                    ],
+                    "X-EX-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-LS-00000003": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000001"
+            },
+            "name": "nobody has started",
+            "progress": {
+                "read": [],
+                "passed": [],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "open",
+                    "X-LS-00000002": "locked",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "locked",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000002": [
+                        "X-EX-00000001"
+                    ],
+                    "X-EX-00000002": [
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-LS-00000003": [
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-EX-00000001"
+            },
+            "name": "read the first lesson",
+            "progress": {
+                "read": [
+                    "X-LS-00000001"
+                ],
+                "passed": [],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "open",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "locked",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000002": [
+                        "X-LS-00000002"
+                    ],
+                    "X-LS-00000003": [
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000002"
+            },
+            "name": "passed the exam in the middle",
+            "progress": {
+                "read": [
+                    "X-LS-00000001"
+                ],
+                "passed": [
+                    "X-EX-00000001"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "open",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "locked",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000002": [
+                        "X-LS-00000002"
+                    ],
+                    "X-LS-00000003": [
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000002"
+            },
+            "name": "reading is not enough where the quiz is asked for",
+            "progress": {
+                "read": [
+                    "X-LS-00000001",
+                    "X-LS-00000002"
+                ],
+                "passed": [
+                    "X-EX-00000001"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "done",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "open",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000003"
+            },
+            "name": "passed the quiz; the optional exam holds nothing back",
+            "progress": {
+                "read": [
+                    "X-LS-00000001"
+                ],
+                "passed": [
+                    "X-EX-00000001",
+                    "X-LS-00000002"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "done",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "done",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "done",
+                    "X-UN-00000002": "open",
+                    "X-LS-00000004": "open",
+                    "X-UN-00000003": "open",
+                    "X-LS-00000005": "open",
+                    "X-LS-00000006": "open",
+                    "X-LS-00000007": "open",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000004"
+            },
+            "name": "the first unit is finished; the optional one does not hold back the third",
+            "progress": {
+                "read": [
+                    "X-LS-00000001",
+                    "X-LS-00000003"
+                ],
+                "passed": [
+                    "X-EX-00000001",
+                    "X-LS-00000002"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "done",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "done",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "done",
+                    "X-UN-00000002": "open",
+                    "X-LS-00000004": "open",
+                    "X-UN-00000003": "done",
+                    "X-LS-00000005": "done",
+                    "X-LS-00000006": "open",
+                    "X-LS-00000007": "done",
+                    "X-EX-00000004": "open",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000004"
+            },
+            "name": "two of three lessons are enough",
+            "progress": {
+                "read": [
+                    "X-LS-00000001",
+                    "X-LS-00000003",
+                    "X-LS-00000005",
+                    "X-LS-00000007"
+                ],
+                "passed": [
+                    "X-EX-00000001",
+                    "X-LS-00000002"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "done",
+                    "X-UN-00000001": "done",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "done",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "done",
+                    "X-UN-00000002": "open",
+                    "X-LS-00000004": "open",
+                    "X-UN-00000003": "done",
+                    "X-LS-00000005": "done",
+                    "X-LS-00000006": "open",
+                    "X-LS-00000007": "done",
+                    "X-EX-00000004": "done",
+                    "X-SB-00000002": "open",
+                    "X-UN-00000004": "open",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000008": [
+                        "X-LS-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000004"
+            },
+            "name": "the subject is finished; a condition from another unit still waits",
+            "progress": {
+                "read": [
+                    "X-LS-00000001",
+                    "X-LS-00000003",
+                    "X-LS-00000005",
+                    "X-LS-00000007"
+                ],
+                "passed": [
+                    "X-EX-00000001",
+                    "X-EX-00000004",
+                    "X-LS-00000002"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "done",
+                    "X-UN-00000001": "done",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "done",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "done",
+                    "X-UN-00000002": "done",
+                    "X-LS-00000004": "done",
+                    "X-UN-00000003": "done",
+                    "X-LS-00000005": "done",
+                    "X-LS-00000006": "open",
+                    "X-LS-00000007": "done",
+                    "X-EX-00000004": "done",
+                    "X-SB-00000002": "open",
+                    "X-UN-00000004": "open",
+                    "X-LS-00000008": "open",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000006"
+            },
+            "name": "the condition is met",
+            "progress": {
+                "read": [
+                    "X-LS-00000001",
+                    "X-LS-00000003",
+                    "X-LS-00000004",
+                    "X-LS-00000005",
+                    "X-LS-00000007"
+                ],
+                "passed": [
+                    "X-EX-00000001",
+                    "X-EX-00000004",
+                    "X-LS-00000002"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "done",
+                    "X-SB-00000001": "done",
+                    "X-UN-00000001": "done",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "done",
+                    "X-LS-00000002": "done",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "done",
+                    "X-UN-00000002": "done",
+                    "X-LS-00000004": "done",
+                    "X-UN-00000003": "done",
+                    "X-LS-00000005": "done",
+                    "X-LS-00000006": "done",
+                    "X-LS-00000007": "done",
+                    "X-EX-00000004": "done",
+                    "X-SB-00000002": "done",
+                    "X-UN-00000004": "done",
+                    "X-LS-00000008": "done",
+                    "X-EX-00000005": "done"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ]
+                },
+                "next": null
+            },
+            "name": "everything",
+            "progress": {
+                "read": [
+                    "X-LS-00000001",
+                    "X-LS-00000003",
+                    "X-LS-00000004",
+                    "X-LS-00000005",
+                    "X-LS-00000006",
+                    "X-LS-00000007",
+                    "X-LS-00000008"
+                ],
+                "passed": [
+                    "X-EX-00000001",
+                    "X-EX-00000004",
+                    "X-EX-00000005",
+                    "X-LS-00000002"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "open",
+                    "X-UN-00000009": "open",
+                    "X-LS-00000091": "open",
+                    "X-LS-00000092": "open",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "open",
+                    "X-EX-00000001": "locked",
+                    "X-LS-00000002": "locked",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "locked",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-EX-00000001": [
+                        "X-LS-00000001"
+                    ],
+                    "X-LS-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001"
+                    ],
+                    "X-EX-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-LS-00000003": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000091"
+            },
+            "name": "the core subject opens the attached one",
+            "progress": {
+                "core": [
+                    "FND-AQD"
+                ],
+                "read": [],
+                "passed": [],
+                "touched": [],
+                "kept": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "open",
+                    "X-EX-00000001": "locked",
+                    "X-LS-00000002": "locked",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "open",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000001": [
+                        "X-LS-00000001"
+                    ],
+                    "X-LS-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001"
+                    ],
+                    "X-EX-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000001"
+            },
+            "name": "opened before stays open",
+            "progress": {
+                "touched": [
+                    "X-LS-00000003"
+                ],
+                "read": [],
+                "passed": [],
+                "kept": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "done",
+                    "X-SB-00000001": "done",
+                    "X-UN-00000001": "done",
+                    "X-LS-00000001": "done",
+                    "X-EX-00000001": "open",
+                    "X-LS-00000002": "open",
+                    "X-EX-00000002": "open",
+                    "X-LS-00000003": "open",
+                    "X-UN-00000002": "open",
+                    "X-LS-00000004": "open",
+                    "X-UN-00000003": "open",
+                    "X-LS-00000005": "open",
+                    "X-LS-00000006": "open",
+                    "X-LS-00000007": "open",
+                    "X-EX-00000004": "open",
+                    "X-SB-00000002": "open",
+                    "X-UN-00000004": "open",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "open"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000008": [
+                        "X-LS-00000004"
+                    ]
+                },
+                "next": "X-EX-00000001"
+            },
+            "name": "finished before a new version stays finished, and what is new is open",
+            "progress": {
+                "kept": [
+                    "X-LV-00000001",
+                    "X-SB-00000001",
+                    "X-UN-00000001"
+                ],
+                "read": [
+                    "X-LS-00000001"
+                ],
+                "passed": [],
+                "touched": [],
+                "core": []
+            }
+        },
+        {
+            "expect": {
+                "status": {
+                    "X-SB-00000009": "locked",
+                    "X-UN-00000009": "locked",
+                    "X-LS-00000091": "locked",
+                    "X-LS-00000092": "locked",
+                    "X-LV-00000001": "open",
+                    "X-SB-00000001": "open",
+                    "X-UN-00000001": "open",
+                    "X-LS-00000001": "open",
+                    "X-EX-00000001": "locked",
+                    "X-LS-00000002": "locked",
+                    "X-EX-00000002": "locked",
+                    "X-LS-00000003": "locked",
+                    "X-UN-00000002": "locked",
+                    "X-LS-00000004": "locked",
+                    "X-UN-00000003": "locked",
+                    "X-LS-00000005": "locked",
+                    "X-LS-00000006": "locked",
+                    "X-LS-00000007": "locked",
+                    "X-EX-00000004": "locked",
+                    "X-SB-00000002": "locked",
+                    "X-UN-00000004": "locked",
+                    "X-LS-00000008": "locked",
+                    "X-EX-00000005": "locked"
+                },
+                "blockers": {
+                    "X-SB-00000009": [
+                        "FND-AQD"
+                    ],
+                    "X-UN-00000009": [
+                        "X-SB-00000009"
+                    ],
+                    "X-LS-00000091": [
+                        "X-UN-00000009"
+                    ],
+                    "X-LS-00000092": [
+                        "X-UN-00000009"
+                    ],
+                    "X-EX-00000001": [
+                        "X-LS-00000001"
+                    ],
+                    "X-LS-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001"
+                    ],
+                    "X-EX-00000002": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-LS-00000003": [
+                        "X-LS-00000001",
+                        "X-EX-00000001",
+                        "X-LS-00000002"
+                    ],
+                    "X-UN-00000002": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000004": [
+                        "X-UN-00000002"
+                    ],
+                    "X-UN-00000003": [
+                        "X-UN-00000001"
+                    ],
+                    "X-LS-00000005": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000006": [
+                        "X-UN-00000003"
+                    ],
+                    "X-LS-00000007": [
+                        "X-UN-00000003"
+                    ],
+                    "X-EX-00000004": [
+                        "X-UN-00000001",
+                        "X-UN-00000003"
+                    ],
+                    "X-SB-00000002": [
+                        "X-SB-00000001"
+                    ],
+                    "X-UN-00000004": [
+                        "X-SB-00000002"
+                    ],
+                    "X-LS-00000008": [
+                        "X-UN-00000004"
+                    ],
+                    "X-EX-00000005": [
+                        "X-SB-00000001",
+                        "X-SB-00000002"
+                    ]
+                },
+                "next": "X-LS-00000001"
+            },
+            "name": "ids this version does not have are ignored",
+            "progress": {
+                "read": [
+                    "X-LS-ZZZZZZZZ",
+                    "FND-AQD-01"
+                ],
+                "passed": [
+                    "X-EX-ZZZZZZZZ"
+                ],
+                "touched": [],
+                "kept": [],
+                "core": []
+            }
+        }
+    ],
+    "attempts": [
+        {
+            "maxAttempts": 0,
+            "cooldownHours": 0,
+            "starts": [],
+            "now": 100,
+            "expect": {
+                "allowed": true,
+                "left": null,
+                "retryAt": null
+            }
+        },
+        {
+            "maxAttempts": 0,
+            "cooldownHours": 0,
+            "starts": [
+                1,
+                2,
+                3
+            ],
+            "now": 100,
+            "expect": {
+                "allowed": true,
+                "left": null,
+                "retryAt": null
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [],
+            "now": 100,
+            "expect": {
+                "allowed": true,
+                "left": 2,
+                "retryAt": null
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                100
+            ],
+            "now": 200,
+            "expect": {
+                "allowed": true,
+                "left": 1,
+                "retryAt": null
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                100,
+                200
+            ],
+            "now": 300,
+            "expect": {
+                "allowed": false,
+                "left": 0,
+                "retryAt": 86600
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                100,
+                200
+            ],
+            "now": 86599,
+            "expect": {
+                "allowed": false,
+                "left": 0,
+                "retryAt": 86600
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                100,
+                200
+            ],
+            "now": 86600,
+            "expect": {
+                "allowed": true,
+                "left": 2,
+                "retryAt": null
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                100,
+                200,
+                86700
+            ],
+            "now": 86800,
+            "expect": {
+                "allowed": true,
+                "left": 1,
+                "retryAt": null
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                100,
+                200,
+                86700,
+                86800
+            ],
+            "now": 86900,
+            "expect": {
+                "allowed": false,
+                "left": 0,
+                "retryAt": 173200
+            }
+        },
+        {
+            "maxAttempts": 2,
+            "cooldownHours": 24,
+            "starts": [
+                5000,
+                100
+            ],
+            "now": 90000,
+            "expect": {
+                "allowed": false,
+                "left": 0,
+                "retryAt": 91400
+            }
+        },
+        {
+            "maxAttempts": 1,
+            "cooldownHours": 1,
+            "starts": [
+                100
+            ],
+            "now": -50,
+            "expect": {
+                "allowed": false,
+                "left": 0,
+                "retryAt": 3700
+            }
+        }
+    ]
+}

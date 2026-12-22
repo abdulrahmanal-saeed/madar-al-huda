@@ -3,15 +3,19 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/brand_colors.dart';
 
 /// Background of the Mushaf page, independent of the app theme.
 enum ReadingPaper { auto, light, warm, night, amber }
 
-/// How the Mushaf moves between pages: a continuous vertical scroll, a
-/// sideways swipe page by page, or a turning paper page.
-enum ReadingMode { scroll, swipe, flip }
+/// How the Mushaf is read: one whole page that fits the screen, a continuous
+/// vertical scroll, a sideways swipe page by page, or a turning paper page.
+enum ReadingMode { page, scroll, swipe, flip }
+
+/// How the Mushaf opens for someone who has never changed its settings.
+const defaultReadingMode = ReadingMode.page;
 
 typedef ReadingPreferences = ({
   double fontSize,
@@ -66,11 +70,20 @@ class ReadingPreferencesController extends Notifier<ReadingPreferences> {
   static const key = 'quran.reading.v1';
   Future<void> _save = Future.value();
 
+  /// Chosen now and still being written.
+  ReadingPreferences? _chosen;
+
   @override
   ReadingPreferences build() {
     final raw = ref.watch(keyValueStoreProvider).getString(key);
+    // Anything saved is a choice about all three; only a reader who never
+    // changed one starts from the owner's defaults.
+    if (raw == null) {
+      final fresh = _started(ref.watch(startingDefaultsProvider));
+      return _chosen ?? fresh;
+    }
     try {
-      final data = jsonDecode(raw ?? '{}') as Map<String, Object?>;
+      final data = jsonDecode(raw) as Map<String, Object?>;
       final size = data['fontSize'];
       return (
         fontSize: size is num
@@ -85,16 +98,25 @@ class ReadingPreferencesController extends Notifier<ReadingPreferences> {
             ReadingMode.values
                 .where((mode) => mode.name == data['mode'])
                 .firstOrNull ??
+            // Settings saved before there was a choice: that reader scrolls.
             ReadingMode.scroll,
       );
     } on Object {
-      return (
-        fontSize: defaultReadingFontSize,
-        paper: ReadingPaper.auto,
-        mode: ReadingMode.scroll,
-      );
+      return _fresh;
     }
   }
+
+  static ReadingPreferences _started(LibraryDefaults owner) => (
+    fontSize: owner.fontSize ?? _fresh.fontSize,
+    paper: ReadingPaper.values.asNameMap()[owner.paper] ?? _fresh.paper,
+    mode: ReadingMode.values.asNameMap()[owner.readingMode] ?? _fresh.mode,
+  );
+
+  static const ReadingPreferences _fresh = (
+    fontSize: defaultReadingFontSize,
+    paper: ReadingPaper.auto,
+    mode: defaultReadingMode,
+  );
 
   Future<void> setFontSize(double size) => _update((
     fontSize: size.clamp(minReadingFontSize, maxReadingFontSize),
@@ -109,7 +131,7 @@ class ReadingPreferencesController extends Notifier<ReadingPreferences> {
       _update((fontSize: state.fontSize, paper: state.paper, mode: mode));
 
   Future<void> _update(ReadingPreferences next) {
-    state = next;
+    state = _chosen = next;
     final store = ref.read(keyValueStoreProvider);
     final write = _save.then(
       (_) => store.setString(

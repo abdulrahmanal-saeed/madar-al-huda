@@ -427,4 +427,64 @@ void main() {
       );
     });
   });
+
+  // Two of the 97 Ramadan drafts quote one hadith twice: the lesson did not
+  // open at all (M4-14).
+  testWidgets('a lesson that quotes the same hadith or verse twice opens', (
+    tester,
+  ) async {
+    final text = lessonMarkup().replaceFirst(
+      '## Optional practical step',
+      [
+        '::hadith test:1 | Placeholder collection 1',
+        'Placeholder hadith words again',
+        '',
+        '::quran 1:1',
+        'Placeholder verse words',
+        '',
+        '## Optional practical step',
+        '',
+        '- An earlier placeholder step.',
+        '',
+        '## Another placeholder section',
+        '',
+        '## Optional practical step',
+      ].join('\n'),
+    );
+    await pumpMadarApp(
+      tester,
+      deviceLocales: const [Locale('en')],
+      initialLocation: AppRoutes.journeySession('test-remote', 'S1'),
+      additionalOverrides: [
+        journeyCatalogProvider.overrideWithValue([sequential]),
+        journeySessionContentProvider.overrideWith(
+          (_, key) async => lessonWords(key.journeyId, key.sessionId, en: text),
+        ),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    // Marking it done builds the page again: nothing is lost or doubled.
+    final complete = find.byKey(const ValueKey('journey-session-complete'));
+    await tester.scrollUntilVisible(
+      complete,
+      300,
+      scrollable: pageScrollable,
+      maxScrolls: 200,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(complete);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Placeholder hadith words'), findsNWidgets(2));
+    expect(find.textContaining('Placeholder verse words'), findsNWidgets(2));
+    expect(find.text('An earlier placeholder step.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('journey-lesson-hadith-test:1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('journey-lesson-practice')),
+      findsOneWidget,
+    );
+  });
 }

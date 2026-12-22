@@ -114,7 +114,7 @@ function changeStory(string $action): void
         if ($pending === false || !move_uploaded_file($file['tmp_name'], $pending)) {
             throw new RuntimeException('An upload staging path could not be created');
         }
-        publishStoryFile($pending, $file['name']);
+        publishStoryFile($pending, $file['name'], true);
         return;
     }
 
@@ -167,13 +167,26 @@ function storyMedia(): string
  * Checks a staged file and publishes it under [$name]. The staged file is
  * always gone afterwards.
  */
-function publishStoryFile(string $staged, string $name): void
+/** Where an upload that waits hidden is kept: the private archive, under the same name the restore preview reads. */
+function storyHoldTarget(string $archive, string $name): string
+{
+    foreach (listStoryFiles($archive, true) as $waiting) {
+        if (substr($waiting, 18) === $name) throw new InvalidArgumentException("التسجيل $name في الانتظار بالفعل. أظهره أو احذفه من الأرشيف أولًا.");
+    }
+    return $archive . '/' . bin2hex(random_bytes(8)) . '--' . $name;
+}
+
+function publishStoryFile(string $staged, string $name, bool $hold = false): void
 {
     try {
         $name = storyName($name);
         $target = storyMedia() . '/' . $name;
         if (file_exists($target) || is_link($target)) {
             throw new InvalidArgumentException("الملف $name موجود بالفعل. أرشف النسخة القديمة أولًا إذا كنت تستبدلها.");
+        }
+        if ($hold) {
+            // M4-04: an upload is a private draft. It waits in the private archive, hidden from the app, until its showing is previewed and confirmed.
+            $target = storyHoldTarget(storyStaging(), $name);
         }
         $size = filesize($staged);
         if ($size === false || $size < 1024 || $size > MAX_STORY_BYTES) {
@@ -241,6 +254,7 @@ function importDriveFile(
     string $job,
     ?callable $receive = null,
     int $maxBytes = MAX_STORY_BYTES,
+    bool $hold = false,
 ): string
 {
     $id = driveFileId($link);
@@ -322,7 +336,7 @@ function importDriveFile(
         }
         writeDriveJob($jobFile, ['state' => 'checking', 'received' => filesize($staged), 'total' => filesize($staged)]);
         if ($receive === null) {
-            publishStoryFile($staged, $name);
+            publishStoryFile($staged, $name, $hold);
         } else {
             $receive($staged, $name);
         }

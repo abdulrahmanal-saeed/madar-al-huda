@@ -14,6 +14,7 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
 import '../data/academy_data.dart';
+import '../data/academy_made_data.dart';
 import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_models.dart';
@@ -21,6 +22,7 @@ import '../domain/academy_path.dart';
 import 'academy_account_prompt.dart';
 import 'academy_certificates.dart';
 import 'academy_labels.dart';
+import 'academy_made_screen.dart';
 import 'academy_offline_card.dart';
 import 'academy_path_actions.dart';
 import 'academy_path_widgets.dart';
@@ -93,8 +95,12 @@ class AcademyScreen extends ConsumerWidget {
             children: [
               const AcademyAccountPrompt(),
               const AcademyCertificates(),
-              if (catalog.isEmpty)
+              if (catalog.isEmpty &&
+                  (ref.watch(academyMadeProvider).asData?.value.isEmpty ??
+                      true))
                 Text(l10n.academyNothingPublished)
+              else if (catalog.isEmpty)
+                const SizedBox.shrink()
               else if (path == null)
                 const Padding(
                   padding: EdgeInsets.all(AppSpacing.xxl),
@@ -102,6 +108,11 @@ class AcademyScreen extends ConsumerWidget {
                 )
               else
                 AcademyLevelPathView(catalog: catalog, path: path),
+              if (catalog.isEmpty || path != null)
+                AcademyMadeSection(
+                  levels: true,
+                  shown: path?.levels ?? const [],
+                ),
             ],
           );
         },
@@ -170,6 +181,7 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
         const <String, AcademyLessonProgress>{};
     final resume = _resume(progress);
     final resumeLesson = resume == null ? null : catalog.lessons[resume];
+    final core = ref.watch(academyCoreProvider);
     final levelIndex = path.levels.indexOf(level);
     final nextLevel = levelIndex + 1 < path.levels.length
         ? path.levels[levelIndex + 1]
@@ -197,9 +209,8 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
             number(cleared),
             number(tracks.length),
           ),
-          caption: l10n.academyLessonsProgress(
-            lessonsCleared,
-            lessonIds.length,
+          caption: l10n.digits(
+            l10n.academyLessonsProgress(lessonsCleared, lessonIds.length),
           ),
         ),
         if (resumeLesson != null &&
@@ -220,14 +231,21 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
                 l10n.academyLevelPathHeading(academyLevelTitle(l10n, level)),
               ),
             ),
-            Text(
-              l10n.academyInOrder,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            if (core.tracksInOrder)
+              Text(
+                l10n.academyInOrder,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
           ],
         ),
+        if (core.levelNotes[level]?.forLanguage(l10n.localeName)
+            case final note?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Text(note),
+          ),
         if (tracks.isEmpty)
           Text(l10n.academyNoLessonsYet)
         else
@@ -248,6 +266,7 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
           ),
         ],
         ..._exams(context, catalog, path, level),
+        AcademyMadeSection(level: level),
       ],
     );
   }
@@ -266,13 +285,15 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
     final done = ids.where((id) => path.lesson(id).isCleared).length;
     final caption = switch (status) {
       AcademyStepStatus.done =>
-        '${l10n.academyTrackStatusDone}${context.labelSeparator}${l10n.academyLessonCount(ids.length)}',
+        '${l10n.academyTrackStatusDone}${context.labelSeparator}${l10n.digits(l10n.academyLessonCount(ids.length))}',
       AcademyStepStatus.passedByExam => l10n.academyTrackStatusByExam,
       AcademyStepStatus.current =>
-        '${l10n.academyTrackStatusCurrent}${context.labelSeparator}${l10n.academyLessonsProgress(done, ids.length)}',
-      AcademyStepStatus.open => l10n.academyLessonsProgress(done, ids.length),
+        '${l10n.academyTrackStatusCurrent}${context.labelSeparator}${l10n.digits(l10n.academyLessonsProgress(done, ids.length))}',
+      AcademyStepStatus.open => l10n.digits(
+        l10n.academyLessonsProgress(done, ids.length),
+      ),
       AcademyStepStatus.locked =>
-        '${l10n.academyTrackStatusLocked}${context.labelSeparator}${l10n.academyLessonCount(ids.length)}',
+        '${l10n.academyTrackStatusLocked}${context.labelSeparator}${l10n.digits(l10n.academyLessonCount(ids.length))}',
     };
     return AcademyPathStop(
       key: ValueKey('academy-track-$level-$track'),
@@ -309,7 +330,7 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
     ];
     if (trackExams.isEmpty && finals.isEmpty) return const [];
     String passLine(String id) =>
-        l10n.academyPassMarkLine(catalog.exams[id]!.passMark);
+        l10n.digits(l10n.academyPassMarkLine(catalog.exams[id]!.passMark));
     return [
       AcademySectionHeading(l10n.academyExamsHeading),
       for (final id in trackExams)
@@ -326,7 +347,9 @@ class _AcademyLevelPathViewState extends ConsumerState<AcademyLevelPathView> {
           AcademyTile(
             icon: Icons.quiz_outlined,
             title: academyExamTitle(l10n, id),
-            subtitle: l10n.academyPassMarkLine(catalog.exams[id]!.passMark),
+            subtitle: l10n.digits(
+              l10n.academyPassMarkLine(catalog.exams[id]!.passMark),
+            ),
             route: AppRoutes.academyExam(id),
           )
         else

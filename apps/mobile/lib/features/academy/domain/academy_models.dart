@@ -470,6 +470,7 @@ final class AcademyExamAttempt {
     required this.passMark,
     required this.questions,
     this.attemptId,
+    this.endsAt,
     this.raw = const {},
   });
 
@@ -483,6 +484,9 @@ final class AcademyExamAttempt {
   /// with; null from servers that predate pinning. Grading with it is
   /// idempotent: the same answers return the same stored result.
   final String? attemptId;
+
+  /// When the time is over, on this device's clock; null without a limit.
+  final DateTime? endsAt;
 
   /// The attempt as the server sent it, kept so an unfinished attempt can be
   /// resumed after the app closes. Holds no keys (the server never sends any).
@@ -511,6 +515,12 @@ final class AcademyExamAttempt {
       attemptId: attemptId is String && attemptId.length <= 160
           ? attemptId
           : null,
+      endsAt: switch ((raw['startedHere'], raw['seconds'])) {
+        (final int start, final int seconds) =>
+          DateTime.fromMillisecondsSinceEpoch(start)
+              .add(Duration(seconds: seconds)),
+        _ => null,
+      },
       raw: {for (final e in raw.entries) '${e.key}': e.value},
     );
   }

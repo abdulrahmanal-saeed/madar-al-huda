@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/academy-storage.php';
+require_once __DIR__ . '/m1-publish-m4.php';
 
 /*
  * Academy package import. A package is plain JSON:
@@ -97,11 +98,15 @@ function academyImport(PDO $db, mixed $package, string $actor, bool $commit, boo
                 continue;
             }
             $db->prepare('INSERT OR IGNORE INTO academy_relationships(from_id, target_type, target_ref, status) VALUES (?,?,?,?)')
-                ->execute([$from, $target, $ref, academyRelationInitialStatus($target)]);
+                ->execute([$from, $target, $ref, m1AttachmentIsLive($db, $from) ? 'unresolved' : academyRelationInitialStatus($target)]);   // a link of a live lesson waits for the owner
             $report['relationships']++;
         }
+        $report['assessmentProblems'] = academyAssessmentPackageProblems($db, $report['items']);
         if ($strict && $report['quarantined'] > 0) {
             throw new InvalidArgumentException('Strict import refused: ' . $report['quarantined'] . ' record(s) were quarantined');
+        }
+        if ($strict && $report['assessmentProblems'] !== []) {
+            throw new InvalidArgumentException('Strict import refused: ' . count($report['assessmentProblems']) . ' assessment reference problem(s): ' . implode('; ', array_slice($report['assessmentProblems'], 0, 3)));
         }
         if ($commit) {
             $db->prepare('INSERT INTO academy_import_batches(id, package_hash, source, actor, created, updated, unchanged, quarantined, at) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -116,6 +121,35 @@ function academyImport(PDO $db, mixed $package, string $actor, bool $commit, boo
         return $report;
     };
     return academyTx($db, $run);
+}
+
+/**
+ * Reference problems of the quizzes this import saved (M4-02 / REQ-046), read after the records are written so questions
+ * that arrive in the same package count. Specific lines for the owner's report; a strict import refuses on any.
+ *
+ * @param list<array{kind: string, id: string, outcome: string}> $items the import report's items
+ * @return list<string>
+ */
+function academyAssessmentPackageProblems(PDO $db, array $items): array
+{
+    $problems = [];
+    foreach ($items as $entry) {
+        if (($entry['kind'] ?? '') !== 'quiz' || ($entry['outcome'] ?? 'quarantined') === 'quarantined') continue;
+        $id = (string) $entry['id'];
+        $body = academyLatestBody($db, 'quiz', $id);
+        if ($body === null) continue;
+        $ids = array_map('strval', (array) ($body['questionIds'] ?? []));
+        if ($ids === []) $problems[] = "{$id}: the quiz has no questions";
+        if (count($ids) !== count(array_unique($ids))) $problems[] = "{$id}: a question is listed twice";
+        foreach ($ids as $qid) {
+            if (academyItem($db, 'question', $qid) === null) $problems[] = "{$id}: names a missing question {$qid}";
+        }
+        if (isset($body['questionCount']) && (int) $body['questionCount'] !== count($ids)) $problems[] = "{$id}: questionCount says " . (int) $body['questionCount'] . ' but ' . count($ids) . ' questions are listed';
+        if (isset($body['passMark']) && (!is_int($body['passMark']) || $body['passMark'] < 1 || $body['passMark'] > max(1, count($ids)))) {
+            $problems[] = "{$id}: passMark must be a whole number between 1 and " . count($ids);
+        }
+    }
+    return array_values(array_unique($problems));
 }
 
 /** Whether [revision] of a record was written by a signed-in person (an owner edit), not by an import. */

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/localization/search_text.dart';
@@ -189,8 +190,13 @@ class MemorizeSession extends ConsumerStatefulWidget {
 class _MemorizeSessionState extends ConsumerState<MemorizeSession> {
   late int _first = 1;
   late int _last = math.min(widget.surah.verses.length, 5);
-  MemorizeView _view = MemorizeView.full;
-  int _target = 5;
+  // A session starts from the owner's defaults and is then the learner's.
+  late MemorizeView _view =
+      MemorizeView.values.asNameMap()[ref
+          .read(startingDefaultsProvider)
+          .memorizeView] ??
+      MemorizeView.full;
+  late int _target = ref.read(startingDefaultsProvider).memorizeTarget ?? 5;
   final _counts = <int, int>{};
   final _revealed = <int>{};
 

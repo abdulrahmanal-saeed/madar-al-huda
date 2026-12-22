@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/app/first_run.dart';
+import 'package:madar_al_huda/app/startup_splash.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/core/storage/key_value_store.dart';
@@ -46,6 +47,35 @@ void main() {
       );
     });
   }
+
+  testWidgets('starts when the first build comes before the first frame', (
+    tester,
+  ) async {
+    var dismissed = 0;
+    // As runApp does on a device: the tree is built outside any frame.
+    tester.binding.attachRootWidget(
+      tester.binding.wrapWithDefaultView(
+        MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          home: StartupSplash(
+            onDismissed: () => dismissed++,
+            child: const Text('app'),
+          ),
+        ),
+      ),
+    );
+    tester.binding.buildOwner!.buildScope(tester.binding.rootElement!);
+    expect(tester.takeException(), isNull);
+    await tester.pump();
+    expect(find.byType(StartupSplash), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1700));
+    expect(dismissed, 0);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(dismissed, 1);
+  });
 
   testWidgets('startup offers location and shares it with Prayer and Qibla', (
     tester,

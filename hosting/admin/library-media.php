@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bulk.php';
+require_once __DIR__ . '/library-catalog.php';
 
 const MAX_LIBRARY_SEASONS = 30;
 const MAX_SEASON_EPISODES = 200;
@@ -110,10 +111,19 @@ function changeLibrarySeason(array $section, string $operation, ?string $staged 
     } elseif ($operation === 'add_season') {
         if (count($seasons) >= MAX_LIBRARY_SEASONS) throw new InvalidArgumentException('وصلت للحد الأقصى للمواسم.');
         $seasons[] = ['id' => 'season-' . bin2hex(random_bytes(8)), 'title' => bilingual('season'), 'episodes' => []];
+    } elseif ($operation === 'episode_up' || $operation === 'episode_down') {
+        // M4-04: a new place for an episode. Its number, id, files, titles and text are not touched (see library-catalog.php).
+        seasonIndex($seasons, field('season'));
+        $section['seasons'] = $seasons;
+        return libraryEpisodeMove($section, field('season'), field('episode'), $operation === 'episode_up' ? 'up' : 'down');
     } else {
         $index = seasonIndex($seasons, field('season'));
         $season = &$seasons[$index];
-        if ($operation === 'rename_season') {
+        if ($operation === 'season_cover') {
+            // A cover is a reference to an HTTPS picture; the picture is not stored here. Showing it needs a newer app release.
+            if (trim(field('cover')) === '') unset($season['cover']);
+            else $season['cover'] = httpsLink('cover');
+        } elseif ($operation === 'rename_season') {
             $season['title'] = bilingual('season');
         } elseif ($operation === 'remove_season') {
             array_splice($seasons, $index, 1);

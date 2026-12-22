@@ -12,7 +12,7 @@ require_once __DIR__ . '/academy-model.php';
 
 const ACADEMY_ROLES_EDIT = ['owner', 'reviewer', 'editor'];
 
-const ACADEMY_SCHEMA_VERSION = 13;
+const ACADEMY_SCHEMA_VERSION = 16;
 
 /** Version => statements. Versions only ever add. */
 const ACADEMY_MIGRATIONS = [
@@ -220,6 +220,89 @@ const ACADEMY_MIGRATIONS = [
             parts TEXT NOT NULL, body TEXT NOT NULL, version TEXT NOT NULL, built_at INTEGER NOT NULL)",
         "CREATE INDEX academy_feed_cache_order ON academy_feed_cache(ordinal)",
         "CREATE INDEX academy_feed_cache_version ON academy_feed_cache(version)",
+    ],
+    14 => [
+        // M4-01 (REQ-044): versioned curriculum with optional units. Additive: nothing here is read by the legacy feeds.
+        // One open draft and one published version at a time; unit keys are stable and never reused for another subject.
+        "CREATE TABLE academy_curriculum_versions(
+            version INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL CHECK(status IN ('draft','published','archived')),
+            units TEXT NOT NULL, units_hash TEXT NOT NULL, base_hash TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+            note TEXT NOT NULL DEFAULT '', created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
+            updated_by TEXT NOT NULL, updated_at INTEGER NOT NULL,
+            published_at INTEGER, published_by TEXT, withdrawn_at INTEGER, withdrawn_by TEXT)",
+        "CREATE UNIQUE INDEX academy_curriculum_one_draft ON academy_curriculum_versions(status) WHERE status = 'draft'",
+        "CREATE UNIQUE INDEX academy_curriculum_one_published ON academy_curriculum_versions(status) WHERE status = 'published'",
+        "CREATE TABLE academy_curriculum_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, version INTEGER NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE INDEX academy_curriculum_events_version ON academy_curriculum_events(version, id)",
+        "CREATE TRIGGER academy_curriculum_events_no_update BEFORE UPDATE ON academy_curriculum_events
+            BEGIN SELECT RAISE(ABORT, 'academy curriculum events are immutable'); END",
+        "CREATE TRIGGER academy_curriculum_events_no_delete BEFORE DELETE ON academy_curriculum_events
+            BEGIN SELECT RAISE(ABORT, 'academy curriculum events are immutable'); END",
+        "CREATE TABLE academy_unit_keys(
+            unit_key TEXT PRIMARY KEY, level TEXT NOT NULL, track TEXT NOT NULL, first_version INTEGER NOT NULL, created_at INTEGER NOT NULL)",
+    ],
+    15 => [
+        // M4-02 (REQ-046/048/049): what an assessment was bound to when it was published, versioned certificate templates and one
+        // audit trail for both. Additive: no feed reads these tables.
+        "CREATE TABLE academy_assessment_pins(
+            kind TEXT NOT NULL, item_id TEXT NOT NULL, revision INTEGER NOT NULL, pins TEXT NOT NULL, pins_hash TEXT NOT NULL,
+            actor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(kind, item_id, revision))",
+        "CREATE TRIGGER academy_assessment_pins_no_update BEFORE UPDATE ON academy_assessment_pins
+            BEGIN SELECT RAISE(ABORT, 'academy assessment pins are immutable'); END",
+        "CREATE TRIGGER academy_assessment_pins_no_delete BEFORE DELETE ON academy_assessment_pins
+            BEGIN SELECT RAISE(ABORT, 'academy assessment pins are immutable'); END",
+        "CREATE TABLE academy_certificate_templates(
+            version INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL CHECK(status IN ('draft','published','archived')),
+            body TEXT NOT NULL, body_hash TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+            created_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_by TEXT NOT NULL, updated_at INTEGER NOT NULL,
+            published_at INTEGER, published_by TEXT, withdrawn_at INTEGER, withdrawn_by TEXT)",
+        "CREATE UNIQUE INDEX academy_certificate_one_draft ON academy_certificate_templates(status) WHERE status = 'draft'",
+        "CREATE UNIQUE INDEX academy_certificate_one_published ON academy_certificate_templates(status) WHERE status = 'published'",
+        "CREATE TABLE academy_m4_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, domain TEXT NOT NULL, subject TEXT NOT NULL, event TEXT NOT NULL, actor TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)",
+        "CREATE INDEX academy_m4_events_subject ON academy_m4_events(domain, subject, id)",
+        "CREATE TRIGGER academy_m4_events_no_update BEFORE UPDATE ON academy_m4_events
+            BEGIN SELECT RAISE(ABORT, 'academy m4 events are immutable'); END",
+        "CREATE TRIGGER academy_m4_events_no_delete BEFORE DELETE ON academy_m4_events
+            BEGIN SELECT RAISE(ABORT, 'academy m4 events are immutable'); END",
+    ],
+    16 => [
+        // M4-10 (REQ-044/046): levels, subjects, units, lessons, questions and exams made in the dashboard. Additive: the legacy
+        // feeds read none of these tables, and no id in them fits a legacy pattern. Revisions, contents and attempts are immutable.
+        "CREATE TABLE academy_catalog_items(
+            id TEXT PRIMARY KEY, kind TEXT NOT NULL, parent TEXT NOT NULL DEFAULT '', position INTEGER NOT NULL DEFAULT 0,
+            state TEXT NOT NULL CHECK(state IN ('draft','ready','archived')), revision INTEGER NOT NULL, body TEXT NOT NULL, hash TEXT NOT NULL,
+            created_by TEXT NOT NULL, created_at INTEGER NOT NULL, updated_by TEXT NOT NULL, updated_at INTEGER NOT NULL)",
+        "CREATE INDEX academy_catalog_items_parent ON academy_catalog_items(parent, kind, position)",
+        "CREATE TABLE academy_catalog_revisions(
+            id TEXT NOT NULL, revision INTEGER NOT NULL, body TEXT NOT NULL, hash TEXT NOT NULL, actor TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(id, revision))",
+        "CREATE TABLE academy_catalog_blobs(hash TEXT PRIMARY KEY, body TEXT NOT NULL)",
+        "CREATE TABLE academy_catalog_versions(
+            version INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL CHECK(status IN ('published','archived')),
+            outline TEXT NOT NULL, outline_hash TEXT NOT NULL, pins TEXT NOT NULL, source INTEGER,
+            published_at INTEGER NOT NULL, published_by TEXT NOT NULL, withdrawn_at INTEGER, withdrawn_by TEXT)",
+        "CREATE UNIQUE INDEX academy_catalog_one_published ON academy_catalog_versions(status) WHERE status = 'published'",
+        "CREATE TABLE academy_catalog_attempts(
+            attempt_id TEXT PRIMARY KEY, exam_id TEXT NOT NULL, version INTEGER NOT NULL, answers_sha256 TEXT NOT NULL, result TEXT NOT NULL, submitted_at INTEGER NOT NULL)",
+        "CREATE TABLE academy_catalog_media(
+            id TEXT PRIMARY KEY, lesson_id TEXT NOT NULL, language TEXT NOT NULL, type TEXT NOT NULL, file TEXT, sha256 TEXT, bytes INTEGER,
+            duration_seconds INTEGER, actor TEXT NOT NULL, created_at INTEGER NOT NULL, detached_at INTEGER)",
+        "CREATE INDEX academy_catalog_media_lesson ON academy_catalog_media(lesson_id)",
+        "CREATE TRIGGER academy_catalog_media_fixed BEFORE UPDATE OF id, lesson_id, file, sha256, bytes ON academy_catalog_media WHEN OLD.file IS NOT NULL
+            BEGIN SELECT RAISE(ABORT, 'a stored lesson file is never replaced'); END",
+        "CREATE TRIGGER academy_catalog_media_kept BEFORE DELETE ON academy_catalog_media WHEN OLD.file IS NOT NULL BEGIN SELECT RAISE(ABORT, 'a stored lesson file is never dropped'); END",
+        "CREATE TRIGGER academy_catalog_revisions_no_update BEFORE UPDATE ON academy_catalog_revisions BEGIN SELECT RAISE(ABORT, 'academy catalog revisions are immutable'); END",
+        "CREATE TRIGGER academy_catalog_revisions_no_delete BEFORE DELETE ON academy_catalog_revisions BEGIN SELECT RAISE(ABORT, 'academy catalog revisions are immutable'); END",
+        "CREATE TRIGGER academy_catalog_blobs_no_update BEFORE UPDATE ON academy_catalog_blobs BEGIN SELECT RAISE(ABORT, 'academy catalog contents are immutable'); END",
+        "CREATE TRIGGER academy_catalog_blobs_no_delete BEFORE DELETE ON academy_catalog_blobs BEGIN SELECT RAISE(ABORT, 'academy catalog contents are immutable'); END",
+        "CREATE TRIGGER academy_catalog_versions_no_change BEFORE UPDATE OF outline, outline_hash, pins, source ON academy_catalog_versions
+            BEGIN SELECT RAISE(ABORT, 'academy catalog versions are immutable'); END",
+        "CREATE TRIGGER academy_catalog_versions_no_delete BEFORE DELETE ON academy_catalog_versions BEGIN SELECT RAISE(ABORT, 'academy catalog versions are immutable'); END",
+        "CREATE TRIGGER academy_catalog_attempts_no_update BEFORE UPDATE ON academy_catalog_attempts BEGIN SELECT RAISE(ABORT, 'academy catalog attempts are immutable'); END",
+        "CREATE TRIGGER academy_catalog_attempts_no_delete BEFORE DELETE ON academy_catalog_attempts BEGIN SELECT RAISE(ABORT, 'academy catalog attempts are immutable'); END",
     ],
 ];
 

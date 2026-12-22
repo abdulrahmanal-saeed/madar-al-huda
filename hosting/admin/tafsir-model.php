@@ -263,6 +263,8 @@ function tafsirBookSave(PDO $db, array $user, array $input): string
  */
 function tafsirRefreshManifestIfPublished(PDO $db): void
 {
+    // A preview runs this save and rolls it back: the served manifest must not move with it.
+    if (function_exists('m1PublishIsTrial') && m1PublishIsTrial()) return;
     try {
         if (!is_file(tafsirPublicRoot() . '/manifest.json')) {
             return;

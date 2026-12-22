@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/generated/app_localizations.dart';
@@ -13,10 +14,13 @@ import '../../../core/widgets/responsive_content.dart';
 import '../data/academy_data.dart';
 import '../data/academy_exam_drafts.dart';
 import '../data/academy_exam_service.dart';
+import '../data/academy_made_data.dart';
 import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
+import '../domain/academy_made.dart';
 import '../domain/academy_models.dart';
 import 'academy_labels.dart';
+import 'academy_made_screen.dart';
 import 'academy_path_widgets.dart';
 import 'academy_question_card.dart';
 import 'academy_structured_answer.dart';
@@ -34,6 +38,7 @@ class AcademyExamScreen extends ConsumerStatefulWidget {
   static const Key submitKey = ValueKey('academy-exam-submit');
   static const Key lockedKey = ValueKey('academy-exam-locked');
   static const Key openedKey = ValueKey('academy-exam-opened');
+  static const Key failureKey = ValueKey('academy-exam-failure');
   static const Key resumedKey = ValueKey('academy-exam-resumed');
 
   @override
@@ -73,9 +78,12 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
     AcademyExamFailure.attemptNotFound,
     AcademyExamFailure.versionNotFound,
     AcademyExamFailure.alreadySubmitted,
+    AcademyExamFailure.expired,
     AcademyExamFailure.notPublished,
     AcademyExamFailure.notFound,
   };
+
+  bool get _made => isAcademyMadeId(widget.examId);
 
   Future<void> _start() async {
     setState(() {
@@ -94,6 +102,11 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
         _answers.clear();
       });
       await ref.read(academyExamDraftsProvider).save(attempt, _answers);
+      if (_made) {
+        final store = await ref.read(academyUserStoreProvider.future);
+        await store?.startExam(widget.examId);
+        if (mounted) ref.read(academyProgressVersionProvider.notifier).bump();
+      }
     } on AcademyExamException catch (e) {
       if (mounted) setState(() => _failure = e.failure);
     } finally {
@@ -162,25 +175,70 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final loading = ref.watch(academyCatalogProvider);
-    if (loading.hasError) {
-      return Scaffold(appBar: AppBar(), body: const AcademyRetry());
+    // An exam made in the dashboard is described by the made outline.
+    final outline = _made ? ref.watch(academyMadeProvider).asData?.value : null;
+    final standing = _made
+        ? ref.watch(academyMadeStandingProvider).asData?.value
+        : null;
+    final limit = _made
+        ? ref.watch(academyMadeAttemptsProvider(widget.examId)).asData?.value
+        : null;
+    final AcademyMadeNode? node = outline?.nodes[widget.examId];
+    ({int questionCount, int passMark})? blueprint;
+    if (_made) {
+      if (outline == null || standing == null || limit == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (node != null) {
+        blueprint = (
+          questionCount: node.questionCount,
+          passMark: node.passMark,
+        );
+      }
+    } else {
+      final loading = ref.watch(academyCatalogProvider);
+      if (loading.hasError) {
+        return Scaffold(appBar: AppBar(), body: const AcademyRetry());
+      }
+      final catalog = loading.asData?.value;
+      if (catalog == null) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: const Center(child: CircularProgressIndicator()),
+        );
+      }
+      final exam = catalog.exams[widget.examId];
+      if (exam != null) {
+        blueprint = (
+          questionCount: exam.questionCount,
+          passMark: exam.passMark,
+        );
+      }
     }
-    final catalog = loading.asData?.value;
-    if (catalog == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    final blueprint = catalog.exams[widget.examId];
     final attempt = _attempt;
     final result = _result;
     final theme = Theme.of(context);
     final failure = _failure == null
         ? null
         : academyExamFailureMessage(l10n, _failure!);
-    final path = ref.watch(academyPathProvider).asData?.value;
+    final failureNote = failure == null
+        ? null
+        : Padding(
+            key: AcademyExamScreen.failureKey,
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                failure,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ),
+          );
+    final path = _made ? null : ref.watch(academyPathProvider).asData?.value;
+    final retryAt = limit?.retryAt;
     final trackExam = RegExp(r'^([A-Z]{3})-([A-Z]{3})-EXAM$')
         .firstMatch(widget.examId);
     final examLevel = trackExam?[1];
@@ -192,8 +250,25 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
       if (i >= 0 && i + 1 < tracks.length) nextTrack = tracks[i + 1];
     }
     Widget body;
-    if (blueprint == null) {
+    if (blueprint == null && attempt == null) {
       body = Text(l10n.academyLessonUnavailable);
+    } else if (attempt == null && node != null && !standing!.isOpen(node.id)) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: AppSpacing.xl),
+          const Center(child: AcademyLockHeader()),
+          const SizedBox(height: AppSpacing.lg),
+          FilledButton(
+            key: AcademyExamScreen.lockedKey,
+            onPressed: () =>
+                openAcademyMade(context, outline!, standing, node.id),
+            child: Text(
+              l10n.academyMadeLockedTitle(node.name(l10n.localeName)),
+            ),
+          ),
+        ],
+      );
     } else if (attempt == null &&
         path != null &&
         !path.canTakeExam(widget.examId)) {
@@ -216,8 +291,27 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            l10n.academyExamIntro(blueprint.questionCount, blueprint.passMark),
+            l10n.digits(
+              l10n.academyExamIntro(
+                blueprint!.questionCount,
+                blueprint.passMark,
+              ),
+            ),
           ),
+          if (node?.description?.forLanguage(l10n.localeName)
+              case final note?) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(note),
+          ],
+          if (node != null && node.durationMinutes > 0) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l10n.academyExamTimeLimit(
+                l10n.digits(l10n.academyMadeMinutes(node.durationMinutes)),
+              ),
+            ),
+          ],
+          ..._limitNote(l10n, limit),
           if (examTrack != null) ...[
             const SizedBox(height: AppSpacing.lg),
             AcademyWayCard(
@@ -240,7 +334,7 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
             title: l10n.academyStartExam,
             subtitle: l10n.academyStartExamHint,
             busy: _busy,
-            onTap: () => unawaited(_start()),
+            onTap: retryAt == null ? () => unawaited(_start()) : null,
           ),
         ],
       );
@@ -280,9 +374,12 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
             ],
             if (!result.passed) ...[
               Text(l10n.academyExamProgressKept),
+              ..._limitNote(l10n, limit),
               const SizedBox(height: AppSpacing.sm),
               OutlinedButton.icon(
-                onPressed: _busy ? null : () => unawaited(_start()),
+                onPressed: _busy || retryAt != null
+                    ? null
+                    : () => unawaited(_start()),
                 icon: const Icon(Icons.refresh_rounded),
                 label: Text(l10n.academyTryAgain),
               ),
@@ -295,6 +392,8 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Text(l10n.academyExamResumed),
             ),
+          if (attempt.endsAt case final endsAt? when result == null)
+            _TimeLeft(key: ValueKey(endsAt), endsAt: endsAt),
           for (final (i, q) in attempt.questions.indexed)
             if (AcademyStructuredQuestionCard.types.contains(q.type))
               AcademyStructuredQuestionCard(
@@ -329,6 +428,8 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
                 answerKey: result == null ? null : _keyFromReview(result, q.id),
                 onSelect: (v) => _answer(q.id, v),
               ),
+          // Beside the button that failed: the top of a long exam is off screen.
+          if (result == null) ?failureNote,
           if (result == null)
             FilledButton(
               key: AcademyExamScreen.submitKey,
@@ -339,7 +440,11 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(academyExamTitle(l10n, widget.examId))),
+      appBar: AppBar(
+        title: Text(
+          node?.name(l10n.localeName) ?? academyExamTitle(l10n, widget.examId),
+        ),
+      ),
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -348,14 +453,7 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (failure != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: Text(
-                      failure,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ),
+                if (attempt == null || result != null) ?failureNote,
                 if (_busy) const LinearProgressIndicator(),
                 body,
               ],
@@ -364,6 +462,28 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
         ),
       ),
     );
+  }
+
+  List<Widget> _limitNote(
+    AppLocalizations l10n,
+    ({bool allowed, int? left, int? retryAt})? limit,
+  ) {
+    final retryAt = limit?.retryAt;
+    final left = limit?.left;
+    if (left == null) return const [];
+    return [
+      const SizedBox(height: AppSpacing.md),
+      Text(
+        retryAt == null
+            ? l10n.digits(l10n.academyExamAttemptsLeft(left))
+            : l10n.academyExamRetryAt(
+                DateFormat.yMMMd(l10n.localeName).add_jm().format(
+                  DateTime.fromMillisecondsSinceEpoch(retryAt * 1000),
+                ),
+              ),
+        key: const ValueKey('academy-exam-limit'),
+      ),
+    ];
   }
 
   AcademyReviewLine? _reviewLine(AcademyExamResult result, String id) {
@@ -388,6 +508,60 @@ class _AcademyExamScreenState extends ConsumerState<AcademyExamScreen> {
   }
 }
 
+/// The time left of an attempt, by this device's clock. The server decides
+/// with its own, and allows a little more for the connection.
+class _TimeLeft extends StatefulWidget {
+  const _TimeLeft({required this.endsAt, super.key});
+  final DateTime endsAt;
+
+  @override
+  State<_TimeLeft> createState() => _TimeLeftState();
+}
+
+class _TimeLeftState extends State<_TimeLeft> {
+  late final Timer _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final left = widget.endsAt.difference(DateTime.now());
+    final over = left <= Duration.zero;
+    final digits = NumberFormat('00', l10n.localeName);
+    final clock = [
+      if (left.inHours > 0) digits.format(left.inHours),
+      digits.format(left.inMinutes.remainder(60)),
+      digits.format(left.inSeconds.remainder(60)),
+    ].join(':');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Semantics(
+        liveRegion: over,
+        child: Text(
+          over
+              ? l10n.academyExamTimeOver
+              : l10n.digits(l10n.academyExamTimeLeft(clock)),
+          key: const ValueKey('academy-exam-time'),
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            color: over ? Theme.of(context).colorScheme.error : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The learner-facing reason for each exam failure, in the interface language.
 String academyExamFailureMessage(
   AppLocalizations l10n,
@@ -406,4 +580,5 @@ String academyExamFailureMessage(
   AcademyExamFailure.alreadySubmitted => l10n.academyExamAlreadySubmitted,
   AcademyExamFailure.prerequisitesNotMet => l10n.academyExamLockedNote,
   AcademyExamFailure.serverError => l10n.academyExamServerError,
+  AcademyExamFailure.expired => l10n.academyExamExpired,
 };

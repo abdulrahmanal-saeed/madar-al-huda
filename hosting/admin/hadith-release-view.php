@@ -31,12 +31,7 @@ $affected = count($hadithRelease['changed']);
       <?php endforeach; ?>
     </ul></details>
   <?php endif; ?>
-  <?php if ($previewing && $affected): ?>
-    <form method="post">
-      <?php controls('hadith_release_commit'); ?>
-      <input type="hidden" name="release_token" value="<?= e($hadithRelease['token']) ?>">
-      <button class="<?= $withdrawing ? 'danger' : 'primary' ?>"><?= $withdrawing ? 'تأكيد سحب' : 'تأكيد نشر' ?> <?= e($affected) ?> سجل</button>
-    </form>
+  <?php if ($previewing && $affected): m1PublishView($hadithRelease['m4']); ?>
   <?php elseif (isset($hadithRelease['packages'])): $delivery = $hadithRelease['packages']; ?>
     <h3>حزم التنزيل</h3>
     <p><?= e(count($delivery['built'])) ?> محدّثة · <?= e(count($delivery['unchanged'])) ?> دون تغيير</p>

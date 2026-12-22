@@ -11,11 +11,13 @@ import '../../../core/platform/web_app.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cover_image.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_panel.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/settings_button.dart';
+import '../../../core/widgets/text_room.dart';
 import '../../names/names_screen.dart';
 import '../../worship/application/cairo_radio_control.dart';
 import '../domain/library_sections.dart';
@@ -114,7 +116,7 @@ class LibraryHubScreen extends ConsumerWidget {
                   maxCrossAxisExtent: 220,
                   mainAxisSpacing: 10,
                   crossAxisSpacing: 10,
-                  mainAxisExtent: MediaQuery.textScalerOf(context).scale(144),
+                  mainAxisExtent: textRoom(context, 144),
                 ),
                 itemCount: tiles.length,
                 itemBuilder: (context, index) => tiles[index],
@@ -144,14 +146,16 @@ Widget? _tile(
     tone: tone,
   );
   return switch (entry) {
-    LinksEntry(:final id, :final title, :final subtitle) => _LibraryTile(
-      key: ValueKey('library-section-$id'),
-      route: AppRoutes.librarySection(id),
-      icon: Icons.video_library_outlined,
-      title: title.inLanguage(language),
-      subtitle: subtitle?.inLanguage(language) ?? '',
-      tone: 1,
-    ),
+    LinksEntry(:final id, :final title, :final subtitle, :final cover) =>
+      _LibraryTile(
+        key: ValueKey('library-section-$id'),
+        route: AppRoutes.librarySection(id),
+        icon: Icons.video_library_outlined,
+        title: title.inLanguage(language),
+        subtitle: subtitle?.inLanguage(language) ?? '',
+        cover: cover,
+        tone: 1,
+      ),
     BuiltinEntry(id: 'duas') => _LibraryTile(
       route: AppRoutes.quranDuas,
       icon: Icons.volunteer_activism_outlined,
@@ -306,9 +310,11 @@ class _LibraryTile extends StatelessWidget {
     required this.subtitle,
     this.tone = 0,
     this.push = false,
+    this.cover,
     super.key,
   });
 
+  final Uri? cover;
   final String route;
   final IconData icon;
   final String title;
@@ -326,18 +332,22 @@ class _LibraryTile extends StatelessWidget {
       1 => MadarCategory.library,
       _ => MadarCategory.academy,
     }.colors(theme.brightness);
+    final badge = MadarBadge(
+      icon: icon,
+      size: 40,
+      background: tint.background,
+      foreground: tint.foreground,
+    );
     return MadarCard(
       onTap: () => push ? context.push(route) : context.go(route),
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          MadarBadge(
-            icon: icon,
-            size: 40,
-            background: tint.background,
-            foreground: tint.foreground,
-          ),
+          if (cover case final cover?)
+            CoverImage(cover, width: 40, height: 40, orElse: badge)
+          else
+            badge,
           const Spacer(),
           Text(
             title,

@@ -217,7 +217,10 @@ class _ArticleBlock extends ConsumerWidget {
                 .where((row) => row['id'] == id && row['status'] == 'published')
                 .firstOrNull;
             final title = articleText(article?['title'], ar);
-            if (catalog == null || article == null || title.isEmpty) {
+            if (catalog == null ||
+                article == null ||
+                !articleReadableIn(article, ar) ||
+                title.isEmpty) {
               return const JourneyPartUnavailable();
             }
             return _LinkCard(
@@ -747,14 +750,11 @@ journeyLibraryTarget(
 ) {
   final parts = id.split('/');
   if (parts.length < 2 || parts.length > 3) return null;
-  final section = parts.first;
-  final entry = library
-      .whereType<sections.LinksEntry>()
-      .where((entry) => entry.id == section)
-      .firstOrNull;
+  final entry = sections.linksSectionNamed(library, parts.first);
   final appearance = feed?['appearance'];
   final raw = appearance is Map ? appearance['sections'] : null;
   if (entry == null || raw is! List) return null;
+  final section = entry.id;
   final rawSection = raw
       .whereType<Map<Object?, Object?>>()
       .where((item) => item['id'] == section)

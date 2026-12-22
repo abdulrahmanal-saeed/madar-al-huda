@@ -1,0 +1,413 @@
+{
+    "note": "Pinned from the shipped adhan_dart 2.0.1 and civilHijri on 2026-12-21; a regression fixture, not an authority statement.",
+    "methods": {
+        "egyptian": {
+            "fajrAngle": 19.5,
+            "ishaAngle": 17.5,
+            "ishaInterval": 0
+        },
+        "ummAlQura": {
+            "fajrAngle": 18.5,
+            "ishaAngle": 0.0,
+            "ishaInterval": 90
+        },
+        "dubai": {
+            "fajrAngle": 18.2,
+            "ishaAngle": 18.2,
+            "ishaInterval": 0
+        },
+        "qatar": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 0.0,
+            "ishaInterval": 90
+        },
+        "kuwait": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 17.5,
+            "ishaInterval": 0
+        },
+        "gulfRegion": {
+            "fajrAngle": 19.5,
+            "ishaAngle": 0.0,
+            "ishaInterval": 90
+        },
+        "jordan": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 18.0,
+            "ishaInterval": 0
+        },
+        "morocco": {
+            "fajrAngle": 19.0,
+            "ishaAngle": 17.0,
+            "ishaInterval": 0
+        },
+        "algerian": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 17.0,
+            "ishaInterval": 0
+        },
+        "tunisia": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 18.0,
+            "ishaInterval": 0
+        },
+        "turkiye": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 17.0,
+            "ishaInterval": 0
+        },
+        "karachi": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 18.0,
+            "ishaInterval": 0
+        },
+        "singapore": {
+            "fajrAngle": 20.0,
+            "ishaAngle": 18.0,
+            "ishaInterval": 0
+        },
+        "indonesian": {
+            "fajrAngle": 20.0,
+            "ishaAngle": 18.0,
+            "ishaInterval": 0
+        },
+        "northAmerica": {
+            "fajrAngle": 15.0,
+            "ishaAngle": 15.0,
+            "ishaInterval": 0
+        },
+        "moonsightingCommittee": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 18.0,
+            "ishaInterval": 0
+        },
+        "france": {
+            "fajrAngle": 12.0,
+            "ishaAngle": 12.0,
+            "ishaInterval": 0
+        },
+        "russia": {
+            "fajrAngle": 16.0,
+            "ishaAngle": 15.0,
+            "ishaInterval": 0
+        },
+        "muslimWorldLeague": {
+            "fajrAngle": 18.0,
+            "ishaAngle": 17.0,
+            "ishaInterval": 0
+        }
+    },
+    "samples": [
+        {
+            "place": "cairo",
+            "method": "egyptian",
+            "zone": "Africa/Cairo",
+            "latitude": 30.0626,
+            "longitude": 31.2497,
+            "now": "2027-03-10T22:00:00Z",
+            "times": {
+                "fajr": "2027-03-11T04:44:00.000+0200",
+                "sunrise": "2027-03-11T06:10:00.000+0200",
+                "dhuhr": "2027-03-11T12:06:00.000+0200",
+                "asr": "2027-03-11T15:29:00.000+0200",
+                "maghrib": "2027-03-11T18:00:00.000+0200",
+                "isha": "2027-03-11T19:18:00.000+0200"
+            }
+        },
+        {
+            "place": "cairo",
+            "method": "egyptian",
+            "zone": "Africa/Cairo",
+            "latitude": 30.0626,
+            "longitude": 31.2497,
+            "now": "2027-06-20T21:30:00Z",
+            "times": {
+                "fajr": "2027-06-21T04:08:00.000+0300",
+                "sunrise": "2027-06-21T05:54:00.000+0300",
+                "dhuhr": "2027-06-21T12:58:00.000+0300",
+                "asr": "2027-06-21T16:32:00.000+0300",
+                "maghrib": "2027-06-21T19:59:00.000+0300",
+                "isha": "2027-06-21T21:33:00.000+0300"
+            }
+        },
+        {
+            "place": "makkah",
+            "method": "ummAlQura",
+            "zone": "Asia/Riyadh",
+            "latitude": 21.4225,
+            "longitude": 39.8262,
+            "now": "2027-03-10T21:00:00Z",
+            "times": {
+                "fajr": "2027-03-11T05:17:00.000+0300",
+                "sunrise": "2027-03-11T06:33:00.000+0300",
+                "dhuhr": "2027-03-11T12:31:00.000+0300",
+                "asr": "2027-03-11T15:55:00.000+0300",
+                "maghrib": "2027-03-11T18:29:00.000+0300",
+                "isha": "2027-03-11T19:59:00.000+0300"
+            }
+        },
+        {
+            "place": "makkah",
+            "method": "ummAlQura",
+            "zone": "Asia/Riyadh",
+            "latitude": 21.4225,
+            "longitude": 39.8262,
+            "now": "2027-12-21T21:00:00Z",
+            "times": {
+                "fajr": "2027-12-22T05:32:00.000+0300",
+                "sunrise": "2027-12-22T06:54:00.000+0300",
+                "dhuhr": "2027-12-22T12:19:00.000+0300",
+                "asr": "2027-12-22T15:23:00.000+0300",
+                "maghrib": "2027-12-22T17:44:00.000+0300",
+                "isha": "2027-12-22T19:14:00.000+0300"
+            }
+        },
+        {
+            "place": "dubai",
+            "method": "dubai",
+            "zone": "Asia/Dubai",
+            "latitude": 25.0772,
+            "longitude": 55.3093,
+            "now": "2027-03-10T20:00:00Z",
+            "times": {
+                "fajr": "2027-03-11T05:16:00.000+0400",
+                "sunrise": "2027-03-11T06:29:00.000+0400",
+                "dhuhr": "2027-03-11T12:32:00.000+0400",
+                "asr": "2027-03-11T15:56:00.000+0400",
+                "maghrib": "2027-03-11T18:29:00.000+0400",
+                "isha": "2027-03-11T19:42:00.000+0400"
+            }
+        },
+        {
+            "place": "istanbul",
+            "method": "turkiye",
+            "zone": "Europe/Istanbul",
+            "latitude": 41.0082,
+            "longitude": 28.9784,
+            "now": "2027-03-10T21:00:00Z",
+            "times": {
+                "fajr": "2027-03-11T05:52:00.000+0300",
+                "sunrise": "2027-03-11T07:16:00.000+0300",
+                "dhuhr": "2027-03-11T13:19:00.000+0300",
+                "asr": "2027-03-11T16:36:00.000+0300",
+                "maghrib": "2027-03-11T19:13:00.000+0300",
+                "isha": "2027-03-11T20:32:00.000+0300"
+            }
+        },
+        {
+            "place": "paris",
+            "method": "france",
+            "zone": "Europe/Paris",
+            "latitude": 48.8566,
+            "longitude": 2.3522,
+            "now": "2027-03-27T23:30:00Z",
+            "times": {
+                "fajr": "2027-03-28T06:28:00.000+0200",
+                "sunrise": "2027-03-28T07:37:00.000+0200",
+                "dhuhr": "2027-03-28T13:56:00.000+0200",
+                "asr": "2027-03-28T17:26:00.000+0200",
+                "maghrib": "2027-03-28T20:15:00.000+0200",
+                "isha": "2027-03-28T21:25:00.000+0200"
+            }
+        },
+        {
+            "place": "paris",
+            "method": "france",
+            "zone": "Europe/Paris",
+            "latitude": 48.8566,
+            "longitude": 2.3522,
+            "now": "2027-03-28T00:30:00Z",
+            "times": {
+                "fajr": "2027-03-28T06:28:00.000+0200",
+                "sunrise": "2027-03-28T07:37:00.000+0200",
+                "dhuhr": "2027-03-28T13:56:00.000+0200",
+                "asr": "2027-03-28T17:26:00.000+0200",
+                "maghrib": "2027-03-28T20:15:00.000+0200",
+                "isha": "2027-03-28T21:25:00.000+0200"
+            }
+        },
+        {
+            "place": "paris",
+            "method": "france",
+            "zone": "Europe/Paris",
+            "latitude": 48.8566,
+            "longitude": 2.3522,
+            "now": "2027-10-30T23:30:00Z",
+            "times": {
+                "fajr": "2027-10-31T06:25:00.000+0100",
+                "sunrise": "2027-10-31T07:35:00.000+0100",
+                "dhuhr": "2027-10-31T12:34:00.000+0100",
+                "asr": "2027-10-31T15:05:00.000+0100",
+                "maghrib": "2027-10-31T17:32:00.000+0100",
+                "isha": "2027-10-31T18:43:00.000+0100"
+            }
+        },
+        {
+            "place": "newyork",
+            "method": "northAmerica",
+            "zone": "America/New_York",
+            "latitude": 40.7128,
+            "longitude": -74.006,
+            "now": "2027-03-14T04:30:00Z",
+            "times": {
+                "fajr": "2027-03-13T04:56:00.000-0500",
+                "sunrise": "2027-03-13T06:11:00.000-0500",
+                "dhuhr": "2027-03-13T12:06:00.000-0500",
+                "asr": "2027-03-13T15:26:00.000-0500",
+                "maghrib": "2027-03-13T18:00:00.000-0500",
+                "isha": "2027-03-13T19:16:00.000-0500"
+            }
+        },
+        {
+            "place": "newyork",
+            "method": "northAmerica",
+            "zone": "America/New_York",
+            "latitude": 40.7128,
+            "longitude": -74.006,
+            "now": "2027-03-14T05:30:00Z",
+            "times": {
+                "fajr": "2027-03-14T05:55:00.000-0400",
+                "sunrise": "2027-03-14T07:10:00.000-0400",
+                "dhuhr": "2027-03-14T13:06:00.000-0400",
+                "asr": "2027-03-14T16:26:00.000-0400",
+                "maghrib": "2027-03-14T19:02:00.000-0400",
+                "isha": "2027-03-14T20:17:00.000-0400"
+            }
+        },
+        {
+            "place": "newyork",
+            "method": "northAmerica",
+            "zone": "America/New_York",
+            "latitude": 40.7128,
+            "longitude": -74.006,
+            "now": "2027-11-07T04:30:00Z",
+            "times": {
+                "fajr": "2027-11-07T05:16:00.000-0500",
+                "sunrise": "2027-11-07T06:33:00.000-0500",
+                "dhuhr": "2027-11-07T11:41:00.000-0500",
+                "asr": "2027-11-07T14:22:00.000-0500",
+                "maghrib": "2027-11-07T16:46:00.000-0500",
+                "isha": "2027-11-07T18:03:00.000-0500"
+            }
+        }
+    ],
+    "hijri": {
+        "2026-12-21": {
+            "year": 1448,
+            "month": 7,
+            "day": 11
+        },
+        "2027-02-07": {
+            "year": 1448,
+            "month": 8,
+            "day": 29
+        },
+        "2027-02-08": {
+            "year": 1448,
+            "month": 9,
+            "day": 1
+        },
+        "2027-03-09": {
+            "year": 1448,
+            "month": 9,
+            "day": 30
+        },
+        "2027-03-10": {
+            "year": 1448,
+            "month": 10,
+            "day": 1
+        },
+        "2027-05-16": {
+            "year": 1448,
+            "month": 12,
+            "day": 9
+        },
+        "2027-05-17": {
+            "year": 1448,
+            "month": 12,
+            "day": 10
+        },
+        "2027-06-06": {
+            "year": 1449,
+            "month": 1,
+            "day": 1
+        },
+        "2027-08-16": {
+            "year": 1449,
+            "month": 3,
+            "day": 13
+        }
+    },
+    "countries": {
+        "AE": "dubai",
+        "AF": "karachi",
+        "AL": "muslimWorldLeague",
+        "AU": "muslimWorldLeague",
+        "AZ": "muslimWorldLeague",
+        "BA": "muslimWorldLeague",
+        "BD": "karachi",
+        "BE": "muslimWorldLeague",
+        "BH": "gulfRegion",
+        "BN": "singapore",
+        "CA": "northAmerica",
+        "DE": "muslimWorldLeague",
+        "DJ": "muslimWorldLeague",
+        "DZ": "algerian",
+        "EG": "egyptian",
+        "ES": "muslimWorldLeague",
+        "FR": "france",
+        "GB": "muslimWorldLeague",
+        "ID": "indonesian",
+        "IN": "karachi",
+        "IQ": "egyptian",
+        "IR": "muslimWorldLeague",
+        "IT": "muslimWorldLeague",
+        "JO": "jordan",
+        "KM": "muslimWorldLeague",
+        "KW": "kuwait",
+        "KZ": "muslimWorldLeague",
+        "LB": "egyptian",
+        "LY": "egyptian",
+        "MA": "morocco",
+        "MR": "muslimWorldLeague",
+        "MY": "singapore",
+        "NG": "muslimWorldLeague",
+        "NL": "muslimWorldLeague",
+        "NZ": "muslimWorldLeague",
+        "OM": "gulfRegion",
+        "PK": "karachi",
+        "PS": "jordan",
+        "QA": "qatar",
+        "RU": "russia",
+        "SA": "ummAlQura",
+        "SD": "egyptian",
+        "SE": "muslimWorldLeague",
+        "SG": "singapore",
+        "SN": "muslimWorldLeague",
+        "SO": "muslimWorldLeague",
+        "SS": "egyptian",
+        "SY": "egyptian",
+        "TJ": "muslimWorldLeague",
+        "TN": "tunisia",
+        "TR": "turkiye",
+        "US": "northAmerica",
+        "UZ": "muslimWorldLeague",
+        "XK": "muslimWorldLeague",
+        "YE": "ummAlQura",
+        "ZA": "muslimWorldLeague"
+    },
+    "iqamaAE": {
+        "fajr": 25,
+        "dhuhr": 20,
+        "asr": 20,
+        "maghrib": 10,
+        "isha": 20
+    },
+    "iqamaDefault": {
+        "fajr": 20,
+        "dhuhr": 15,
+        "asr": 15,
+        "maghrib": 10,
+        "isha": 15
+    }
+}

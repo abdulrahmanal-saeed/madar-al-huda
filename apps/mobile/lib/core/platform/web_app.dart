@@ -5,7 +5,11 @@ import 'package:url_launcher/url_launcher.dart';
 /// Features that need the phone app: background adhan and reminders, the
 /// home-screen widget, the download center and in-app updates. The website
 /// runs the same app without them.
-bool get phoneOnlyFeatures => !kIsWeb;
+bool get phoneOnlyFeatures => !kIsWeb || screenPreviewOfPhone;
+
+/// Set only by the dashboard's private screen preview (main_screen.dart),
+/// which shows in a browser what the phone app looks like.
+bool screenPreviewOfPhone = false;
 
 /// Where the website offers the Android app.
 final appDownloadPage = Uri.https('quran.abdulrahmanalsaeed.com', '/download/');

@@ -337,6 +337,48 @@ void main() {
     },
   );
 
+  test('the background download leaves a stopped edition alone', () async {
+    var requests = 0;
+    final client = MockClient((_) async {
+      requests++;
+      return http.Response('service unavailable', 503);
+    });
+    final container = ProviderContainer(
+      overrides: [
+        mushafFilesProvider.overrideWithValue(
+          MushafFiles(
+            MemoryMushafCache(),
+            QuranApi(client, 'https://example.test/quran', 'test-public'),
+            client,
+            delay: (_) async {},
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final downloads = container.read(mushafDownloadProvider.notifier);
+    const source = MushafSource.tajweed;
+    await downloads.start(source, automatic: true);
+    expect(downloads.automatic(source), isTrue);
+    expect(requests, isPositive);
+
+    // Losing Wi-Fi only pauses it.
+    downloads.pause(source);
+    requests = 0;
+    await downloads.start(source, automatic: true);
+    expect(requests, isPositive);
+
+    downloads.stop(source);
+    requests = 0;
+    await downloads.start(source, automatic: true);
+    expect(requests, 0);
+
+    // The user can always start it again, and then it is theirs.
+    await downloads.start(source);
+    expect(requests, isPositive);
+    expect(downloads.automatic(source), isFalse);
+  });
+
   test('R07 persistent 503 stops safely and other Quran services keep their behaviour', () async {
     var requests = 0;
     final client = MockClient((request) async {

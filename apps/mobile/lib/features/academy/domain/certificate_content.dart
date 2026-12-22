@@ -20,6 +20,10 @@ const certificateDisclaimerEn =
     "learner's own device. It is not an ijazah, not an accredited "
     'qualification and not a fatwa, and it cannot be verified centrally.';
 
+/// The wording the app prints when no template is applied.
+const certificateTitleAr = 'شهادة إتمام دراسة ذاتية';
+const certificateTitleEn = 'Self-study Completion Certificate';
+
 /// Everything printed on a certificate.
 final class CertificateContent {
   const CertificateContent({
@@ -29,7 +33,19 @@ final class CertificateContent {
     required this.scopeEn,
     this.learnerName,
     this.scoreLines = const [],
+    this.titleAr = certificateTitleAr,
+    this.titleEn = certificateTitleEn,
+    this.lineAr = '',
+    this.lineEn = '',
   });
+
+  /// The certificate's heading and an optional completion sentence under it,
+  /// in each language. Only a validated template changes them
+  /// (certificate_template.dart); the disclaimer below never changes.
+  final String titleAr;
+  final String titleEn;
+  final String lineAr;
+  final String lineEn;
 
   final String id;
   final DateTime issuedOn;

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/content/app_settings.dart';
+import '../../../core/content/library_defaults.dart';
 import '../../../core/content/widget_content.dart';
 import '../../../core/localization/app_locales.dart';
 import '../../../core/localization/civil_hijri_date.dart';
@@ -127,6 +128,7 @@ Map<String, Object?> homeWidgetData({
   required String place,
   required WidgetStyle style,
   IqamaOffsets? offsets,
+  int hijriAdjust = 0,
   List<ReminderVerse> verses = const [],
   WidgetContentPanel androidContent = const WidgetContentPanel.empty(),
 }) {
@@ -171,7 +173,7 @@ Map<String, Object?> homeWidgetData({
       'at': day.millisecondsSinceEpoch,
       'date': [
         weekday.format(day),
-        ?civilHijriDate(day, language),
+        ?civilHijriDate(day, language, adjust: hijriAdjust),
       ].join(labelSeparator(language)),
       'prayers': [
         for (final event in prayers)
@@ -300,6 +302,9 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
     final prayerPlace = ref.watch(prayerPlaceProvider);
     final hanafi = ref.watch(hanafiAsrProvider);
     final offsets = ref.watch(iqamaOffsetsProvider);
+    final hijriAdjust = ref.watch(
+      libraryDefaultsProvider.select((d) => d.calendar.adjust),
+    );
     final l10n = context.l10n;
     final language = Localizations.localeOf(context).languageCode;
     final accent = Theme.of(context).colorScheme.primary.toARGB32();
@@ -413,7 +418,9 @@ class _PrayerWidgetSyncState extends ConsumerState<PrayerWidgetSync> {
                 for (final day in days)
                   {
                     'at': day.millisecondsSinceEpoch,
-                    'label': civilHijriDate(day, language) ?? '',
+                    'label':
+                        civilHijriDate(day, language, adjust: hijriAdjust) ??
+                        '',
                   },
             ],
             // Each iqama is its own entry after its prayer, so the notice

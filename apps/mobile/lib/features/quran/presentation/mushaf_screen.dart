@@ -31,6 +31,8 @@ import '../application/reading_preferences.dart';
 import '../data/chapter_reciters.dart';
 import '../data/local_quran_bookmarks.dart';
 import '../data/mushaf_edition.dart';
+import '../data/mushaf_source.dart';
+import '../data/quran_enc.dart';
 import '../data/quran_services.dart';
 import '../data/verse_timings.dart';
 import '../domain/quran_storage_contracts.dart';
@@ -55,9 +57,13 @@ class MushafScreen extends ConsumerWidget {
     final source = ref.watch(_readingProvider);
     final l10n = context.l10n;
     return source.when(
+      // Changing the edition keeps the open reader, and so its place.
+      skipLoadingOnReload: true,
       data: (reading) => _Reader(
         key: ValueKey(initialVerse),
-        edition: reading.edition,
+        edition: reading.mushaf.edition,
+        source: reading.mushaf.source,
+        editionUnavailable: reading.mushaf.unavailable,
         position: initialVerse ?? reading.position?.ref,
       ),
       loading: () => Scaffold(
@@ -74,6 +80,7 @@ class MushafScreen extends ConsumerWidget {
               TextButton(
                 onPressed: () {
                   ref.invalidate(mushafEditionProvider);
+                  ref.invalidate(mushafReadingProvider);
                   ref.invalidate(_readingProvider);
                 },
                 child: Text(l10n.readerRetry),
@@ -88,18 +95,30 @@ class MushafScreen extends ConsumerWidget {
 
 final _readingProvider =
     FutureProvider.autoDispose<
-      ({MushafEdition edition, ReadingPosition? position})
+      ({MushafReading mushaf, ReadingPosition? position})
     >((ref) async {
       final position = ref.watch(quranPositionProvider).lastRead();
       return (
-        edition: await ref.watch(mushafEditionProvider.future),
+        mushaf: await ref.watch(mushafReadingProvider.future),
         position: await position,
       );
     });
 
 class _Reader extends ConsumerStatefulWidget {
-  const _Reader({super.key, required this.edition, required this.position});
+  const _Reader({
+    super.key,
+    required this.edition,
+    required this.source,
+    required this.editionUnavailable,
+    required this.position,
+  });
+
+  /// The text, divided into the pages of [source].
   final MushafEdition edition;
+  final MushafSource source;
+
+  /// The chosen edition could not be opened, so [source] is the default.
+  final bool editionUnavailable;
   final AyahRef? position;
 
   @override
@@ -142,6 +161,38 @@ class _ReaderState extends ConsumerState<_Reader> {
     // Leaving the app right after a scroll would skip the delayed save;
     // keep the place the reader is looking at now.
     _lifecycle = AppLifecycleListener(onInactive: _saveNow, onHide: _saveNow);
+  }
+
+  /// What the page numbers mean: installed editions share one division.
+  String _division(_Reader reader) =>
+      reader.source.hosted == null ? '' : '-${reader.source.folder}';
+
+  @override
+  void didUpdateWidget(_Reader old) {
+    super.didUpdateWidget(old);
+    if (_division(old) == _division(widget)) return;
+    // Another edition has other pages: reopen at the same verse.
+    _settle?.cancel();
+    _pagedSpread = null;
+    _pageKeys.clear();
+    _pagesHeld = false;
+    _scheduleReveal(_current);
+  }
+
+  /// Fingers are on an enlarged page: turning waits.
+  bool _pagesHeld = false;
+
+  void _holdPages(bool held) {
+    if (mounted && held != _pagesHeld) setState(() => _pagesHeld = held);
+  }
+
+  /// Counts a page just read in the daily plan, which is kept in the pages
+  /// of the bundled division whatever edition is open.
+  void _countPage(int page) {
+    final plan = ref.read(dailyReadingPlanProvider.notifier);
+    for (final standard in widget.edition.standardPagesEndingIn(page)) {
+      unawaited(plan.completePage(standard).catchError((Object _) {}));
+    }
   }
 
   late final AppLifecycleListener _lifecycle;
@@ -221,12 +272,7 @@ class _ReaderState extends ConsumerState<_Reader> {
       if (!mounted || first == _current) return;
       final previousPage = widget.edition.pageOf(_current);
       if (widget.edition.pageOf(first) == previousPage + 1) {
-        unawaited(
-          ref
-              .read(dailyReadingPlanProvider.notifier)
-              .completePage(previousPage + 1)
-              .catchError((Object _) {}),
-        );
+        _countPage(previousPage);
       }
       if (mounted) {
         setState(() {
@@ -323,6 +369,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   /// Brings a Mushaf page into view in whichever reading mode is on.
   void _showPage(int page) {
     final item = page ~/ _spread;
+    _pagesHeld = false;
     if (_scroll.isAttached) _scroll.jumpTo(index: item);
     if (_swipe?.hasClients ?? false) _swipe!.jumpToPage(item);
     _flip?.jumpToPage(item);
@@ -337,14 +384,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     );
     final first = widget.edition.page(page).first.ref;
     final previousPage = widget.edition.pageOf(_current);
-    if (page == previousPage + 1) {
-      unawaited(
-        ref
-            .read(dailyReadingPlanProvider.notifier)
-            .completePage(previousPage + 1)
-            .catchError((Object _) {}),
-      );
-    }
+    if (page == previousPage + 1) _countPage(previousPage);
     setState(() {
       _current = first;
       _selected = null;
@@ -477,6 +517,7 @@ class _ReaderState extends ConsumerState<_Reader> {
             _matches(catalog, verse.surah) ? catalog!.reciters : const [],
             published: selection.active,
             configured: selection.configured,
+            sources: ref.read(audioSourcesProvider),
           ),
           chapterCount: widget.edition.surahs[verse.surah - 1].verses.length,
           language: Localizations.localeOf(context).languageCode,
@@ -533,6 +574,7 @@ class _ReaderState extends ConsumerState<_Reader> {
       verifiedReciters,
       published: selection.active,
       configured: selection.configured,
+      sources: ref.watch(audioSourcesProvider),
     );
     final numbers = decimalFormat(language);
     final edition = widget.edition;
@@ -545,7 +587,11 @@ class _ReaderState extends ConsumerState<_Reader> {
         playing != null &&
         ref.watch(unavailableRecitationTimingProvider) == playing;
 
+    final division = _division(widget);
     final items = (widget.edition.pageStarts.length + spread - 1) ~/ spread;
+    // One whole page under the bar that already names it: nothing is said
+    // twice, and the page is as wide as it is in full screen.
+    final bare = reading.mode == ReadingMode.page && !focused && spread == 1;
     Widget item(BuildContext context, int index) {
       Widget page(int number) => MushafPageView(
         key: _pageKeys.putIfAbsent(number, GlobalKey<MushafPageViewState>.new),
@@ -555,30 +601,38 @@ class _ReaderState extends ConsumerState<_Reader> {
         onVerse: (verse) => _openTafsir(verse, data),
         onChooseVerse: () => _choosePageVerse(number, data),
         preferences: reading,
+        source: widget.source,
+        fixed: reading.mode == ReadingMode.page,
+        bare: bare,
+        // The surah's name stands beside the button that leaves full screen.
+        cornerRoom: focused ? 52 : 0,
+        onZoom: _holdPages,
       );
       if (spread == 1) return page(index);
       final first = index * 2;
       final pages = widget.edition.pageStarts.length;
       // A printed Mushaf spread: the earlier page on the right.
-      return IntrinsicHeight(
-        child: Row(
-          key: ValueKey('mushaf-spread-$index'),
-          textDirection: TextDirection.rtl,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: page(first)),
-            VerticalDivider(
-              width: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            Expanded(
-              child: first + 1 < pages
-                  ? page(first + 1)
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
+      final row = Row(
+        key: ValueKey('mushaf-spread-$index'),
+        textDirection: TextDirection.rtl,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: page(first)),
+          VerticalDivider(
+            width: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          Expanded(
+            child: first + 1 < pages
+                ? page(first + 1)
+                : const SizedBox.shrink(),
+          ),
+        ],
       );
+      // Fitted pages take the height of the screen; flowing ones their own.
+      return reading.mode == ReadingMode.page
+          ? row
+          : IntrinsicHeight(child: row);
     }
 
     return PopScope(
@@ -656,6 +710,14 @@ class _ReaderState extends ConsumerState<_Reader> {
                   icon: const Icon(Icons.text_fields),
                 ),
                 actions: [
+                  if (bare)
+                    IconButton(
+                      key: const ValueKey('reader-page-actions'),
+                      tooltip: l10n.readerPageActions,
+                      onPressed: () =>
+                          _choosePageVerse(edition.pageOf(_current), data),
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                    ),
                   PopupMenuButton<String>(
                     key: const ValueKey('reader-menu'),
                     tooltip: l10n.readerSources,
@@ -758,7 +820,13 @@ class _ReaderState extends ConsumerState<_Reader> {
                   ),
                 ],
               ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.startTop,
+        // Where the page's first row starts, away from the actions at its end.
+        // The whole page runs right to left in every language.
+        floatingActionButtonLocation:
+            reading.mode == ReadingMode.page &&
+                Directionality.of(context) == TextDirection.ltr
+            ? FloatingActionButtonLocation.endTop
+            : FloatingActionButtonLocation.startTop,
         floatingActionButton: focused
             ? Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -775,10 +843,25 @@ class _ReaderState extends ConsumerState<_Reader> {
             children: [
               Expanded(
                 child: switch (reading.mode) {
+                  ReadingMode.page => Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: PageView.builder(
+                      key: ValueKey('page-$spread$division'),
+                      controller: _swipeFor(spread),
+                      physics: _pagesHeld
+                          ? const NeverScrollableScrollPhysics()
+                          : null,
+                      // The next and previous pages are ready before the turn.
+                      allowImplicitScrolling: true,
+                      itemCount: items,
+                      onPageChanged: _pageTurned,
+                      itemBuilder: item,
+                    ),
+                  ),
                   ReadingMode.scroll => ScrollablePositionedList.builder(
                     // A new list when the spread changes (rotation), opened
                     // where the reader is.
-                    key: ValueKey(spread),
+                    key: ValueKey('scroll-$spread$division'),
                     initialScrollIndex:
                         widget.edition.pageOf(_current) ~/ spread,
                     itemScrollController: _scroll,
@@ -790,7 +873,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                   ReadingMode.swipe => Directionality(
                     textDirection: TextDirection.rtl,
                     child: PageView.builder(
-                      key: ValueKey('swipe-$spread'),
+                      key: ValueKey('swipe-$spread$division'),
                       controller: _swipeFor(spread),
                       itemCount: items,
                       onPageChanged: _pageTurned,
@@ -799,7 +882,7 @@ class _ReaderState extends ConsumerState<_Reader> {
                     ),
                   ),
                   ReadingMode.flip => PageFlipView(
-                    key: ValueKey('flip-$spread'),
+                    key: ValueKey('flip-$spread$division'),
                     controller: _flipFor(spread),
                     itemCount: items,
                     onPageChanged: _pageTurned,
@@ -810,38 +893,24 @@ class _ReaderState extends ConsumerState<_Reader> {
                   ),
                 },
               ),
+              if (!focused && widget.editionUnavailable)
+                _NoticeStrip(
+                  icon: Icons.menu_book_outlined,
+                  text: language == 'ar'
+                      ? 'تعذر فتح المصحف الذي اخترته الآن، واختيارك محفوظ.'
+                      : 'The Mushaf you chose could not be opened now. Your choice is kept.',
+                  onRetry: () => ref.invalidate(mushafReadingProvider),
+                ),
               if (!focused &&
                   !catalog.isLoading &&
                   verifiedReciters.isEmpty &&
                   !matched)
-                Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 16),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.cloud_off_outlined,
-                          size: 16,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            data?.isPreview == true && !matched
-                                ? l10n.readerPreliveCoverage
-                                : l10n.readerTafsirUnavailable,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () =>
-                              ref.invalidate(quranCatalogProvider(language)),
-                          child: Text(l10n.readerRetry),
-                        ),
-                      ],
-                    ),
-                  ),
+                _NoticeStrip(
+                  icon: Icons.cloud_off_outlined,
+                  text: data?.isPreview == true && !matched
+                      ? l10n.readerPreliveCoverage
+                      : l10n.readerTafsirUnavailable,
+                  onRetry: () => ref.invalidate(quranCatalogProvider(language)),
                 ),
               if (!focused)
                 RecitationPlayer(
@@ -851,6 +920,51 @@ class _ReaderState extends ConsumerState<_Reader> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A thin line above the player: something is missing, with a way to retry.
+class _NoticeStrip extends StatelessWidget {
+  const _NoticeStrip({
+    required this.icon,
+    required this.text,
+    required this.onRetry,
+  });
+
+  final IconData icon;
+  final String text;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 16),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: colors.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+            ),
+            // Large text needs the line for the message itself.
+            if (MediaQuery.textScalerOf(context).scale(1) > 1.3)
+              IconButton(
+                tooltip: context.l10n.readerRetry,
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+              )
+            else
+              TextButton(
+                onPressed: onRetry,
+                child: Text(context.l10n.readerRetry),
+              ),
+          ],
         ),
       ),
     );
@@ -1010,6 +1124,10 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final offered =
+        Localizations.localeOf(context).languageCode == 'en' &&
+        ref.watch(quranTranslationOfferProvider).on;
+    final showMeaning = _showMeaning && offered;
     final l10n = context.l10n;
     final bookmarks = ref.watch(quranBookmarkListProvider).asData?.value;
     final bookmark = bookmarks
@@ -1030,9 +1148,9 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (Localizations.localeOf(context).languageCode == 'en')
+              if (offered)
                 IconButton(
-                  tooltip: _showMeaning
+                  tooltip: showMeaning
                       ? l10n.readerTafsirFor(
                           decimalFormat(
                             Localizations.localeOf(context).languageCode,
@@ -1045,7 +1163,7 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
               const CloseButton(),
             ],
           ),
-          if (!_showMeaning) ...[
+          if (!showMeaning) ...[
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -1066,7 +1184,7 @@ class _TafsirSheetState extends ConsumerState<_TafsirSheet> {
             ),
           ],
           Expanded(
-            child: _showMeaning
+            child: showMeaning
                 ? ListView(
                     children: [
                       QuranMeaningView(

@@ -19,7 +19,13 @@ import 'journey_sections.dart';
 
 const _ramadanJourneyId = 'ramadan-v2';
 
-AssetImage? _cover(String id) => switch (id) {
+/// The card picture of [entry]: the owner's choice, then the one built in.
+ImageProvider? _cover(JourneyEntry entry) => switch (entry.cover) {
+  final url? => NetworkImage(url.toString()),
+  null => _bundledCover(entry.id),
+};
+
+AssetImage? _bundledCover(String id) => switch (id) {
   tafsirJourneyId => const AssetImage('assets/brand/tafsir-journey-hero.webp'),
   _ramadanJourneyId => const AssetImage(
     'assets/brand/ramadan-journey-hero.webp',
@@ -425,7 +431,7 @@ class JourneyHomeCard extends StatelessWidget {
     final count = started
         ? journeyProgressLabel(context, summary)
         : journeyCountLabel(context, summary.total, definition.category);
-    if (_cover(definition.id) case final image?) {
+    if (_cover(summary.entry) case final image?) {
       final tafsir = definition.id == tafsirJourneyId;
       final title = tafsir
           ? journeyCopy(context, 'رحلة مع القرآن', 'Quran Journey')
@@ -440,11 +446,13 @@ class JourneyHomeCard extends StatelessWidget {
                     'اقرأ الآيات وتدبّر معانيها في $count.',
                     'Read and reflect across $count.',
                   )
-                : journeyCopy(
+                : ramadanJourney(definition)
+                ? journeyCopy(
                     context,
                     '$count من الاستعداد لرمضان حتى ما بعد العيد.',
                     '$count from preparation to the days after Eid.',
                   )
+                : definition.description?.of(language) ?? count
           : count;
 
       void open() => context.push(summary.entry.route);
@@ -461,6 +469,7 @@ class JourneyHomeCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: JourneyBanner(
           image: image,
+          fallback: _bundledCover(definition.id),
           portrait: portrait,
           label: badge != null
               ? Text(badge, key: ValueKey('journey-badge-${definition.id}'))
@@ -728,7 +737,7 @@ class JourneyTile extends StatelessWidget {
     final tint = journeyTint(context, definition.category);
     final started = summary.state != JourneyEnrollmentState.notStarted;
     final key = ValueKey('journey-tile-${definition.id}');
-    if (_cover(definition.id) != null) {
+    if (_cover(summary.entry) != null) {
       return Stack(
         key: key,
         children: [

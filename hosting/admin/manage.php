@@ -624,12 +624,27 @@ function changeStoryTitles(array $content): array
     if (!isset(storyProphets($content)[$id])) {
         throw new InvalidArgumentException('اختر قصة صالحة.');
     }
+    if (field('op') === 'move_episode') {
+        // M4-04: a new place for one episode; recordings, titles and text stay exactly as they are (see library-catalog.php).
+        $known = [];
+        try {
+            foreach (groupStoryFiles(listStoryFiles(storyMedia(), false), false) as $episode) {
+                $identity = libraryStoryEpisode($episode['key'], $content);
+                if ($identity !== null && $identity['prophet'] === $id) $known[] = $identity['number'];
+            }
+        } catch (Throwable) {
+            // No media folder (a test or a fresh site): the titled episodes are the known ones.
+        }
+        return libraryStoryMove($content, $id, integer(field('number'), 1, 999999), field('direction'), $known);
+    }
     $entry = [
         'ar' => field('title_ar'), 'en' => field('title_en'),
         'descriptionAr' => field('description_ar'), 'descriptionEn' => field('description_en'),
         'hidden' => isset($_POST['hidden']),
         'episodes' => parseEpisodeTitles(field('episodes')),
     ];
+    // The owner's episode order (M4-04) is not part of this form; saving the titles keeps it.
+    if (isset($content['stories'][$id]['order'])) $entry['order'] = $content['stories'][$id]['order'];
     foreach (['ar', 'en'] as $key) {
         if (mb_strlen($entry[$key]) > 80) {
             throw new InvalidArgumentException('اختصر عنوان القصة.');

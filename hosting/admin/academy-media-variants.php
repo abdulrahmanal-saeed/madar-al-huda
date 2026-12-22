@@ -343,7 +343,14 @@ function academyMediaVariantDownload(PDO $db, AcademyDriveClient $drive, array $
             ->execute(['variants/' . $name, $facts['sha256'], $facts['mime'], $facts['bytes'], $facts['duration'] ?? 0, time(), $v['media_id']]);
         $db->prepare('UPDATE academy_drive_files SET imported_modified = modified_time, imported_sha256 = ? WHERE file_id = ?')->execute([$facts['sha256'], $v['drive_file_id']]);
         // A new copy of the active file refreshes the served slot.
-        if ($old !== null && (int) $old['is_active'] === 1) academyMediaFillSlot($db, 'drive-sync', academyMediaVariant($db, (string) $v['media_id']));
+        if ($old !== null && (int) $old['is_active'] === 1) {
+            // Learners already have this lesson: the slot keeps serving the previous file until the owner picks the new one.
+            if ($old['sha256'] !== $facts['sha256'] && m1AttachmentIsLive($db, (string) $v['lesson_id'])) {
+                $db->prepare('UPDATE academy_media_variants SET is_active = 0 WHERE media_id = ?')->execute([$v['media_id']]);
+            } else {
+                academyMediaFillSlot($db, 'drive-sync', academyMediaVariant($db, (string) $v['media_id']));
+            }
+        }
     });
     // Keep previous verified files on disk. Any future cleanup needs a separate audited retention operation.
     $dur = isset($facts['duration']) ? ', ' . $facts['duration'] . ' s' : '';
@@ -568,6 +575,7 @@ function academyMediaAutoActivate(PDO $db, string $actor, string $lesson, string
     $all = array_values(array_filter($all, static fn (array $r): bool => !academyMediaVariantExcluded($r)));
     $ready = array_values(array_filter($all, static fn (array $r): bool => $r['status'] === 'ready'));
     if (count($all) === 1 && count($ready) === 1) {
+        if (!m1PublishActive('academy.attachments') && m1AttachmentIsLive($db, $lesson)) return 'choice';   // the owner decides, after a preview
         academyMediaVariantSelect($db, $actor . ' (only candidate)', (string) $ready[0]['media_id']);
         return 'activated';
     }
@@ -602,6 +610,7 @@ function academyMediaFillSlot(PDO $db, string $actor, array $v): ?string
         $row = academyMediaSlot($db, $slot['id']);
     }
     if ($row['sha256'] === $v['sha256'] && is_string($row['file'])) return $slot['id'];
+    m1AttachmentAssert($db, (string) $slot['lessonId']);
     if (getenv('MADAR_M1') === '1' && !empty($row['file'])) {
         throw new RuntimeException('Cannot replace a slot with unresolved references.');
     }

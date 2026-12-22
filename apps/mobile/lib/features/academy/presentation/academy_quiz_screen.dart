@@ -156,7 +156,9 @@ class _AcademyQuizScreenState extends ConsumerState<AcademyQuizScreen> {
                 if (skipped > 0)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                    child: Text(l10n.academyQuestionsSkipped(skipped)),
+                    child: Text(
+                      l10n.digits(l10n.academyQuestionsSkipped(skipped)),
+                    ),
                   ),
                 for (final (i, q) in questions.indexed)
                   AcademyQuestionCard(

@@ -7,6 +7,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../data/academy_data.dart';
+import '../data/academy_made_data.dart';
 import '../data/academy_path_data.dart';
 import '../data/academy_user_store.dart';
 import '../domain/academy_lesson_state.dart';
@@ -79,7 +80,7 @@ class AcademyTrackScreen extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _TrackHeader(
+            AcademyTrackHeader(
               icon: academyTrackIcon(track),
               position: l10n.academyTrackPosition(
                 academyLevelTitle(l10n, level),
@@ -88,8 +89,8 @@ class AcademyTrackScreen extends ConsumerWidget {
               ),
               status: academyStatusLabel(context, status),
               facts: [
-                l10n.academyLessonCount(ids.length),
-                l10n.academyLessonsProgress(cleared, ids.length),
+                l10n.digits(l10n.academyLessonCount(ids.length)),
+                l10n.digits(l10n.academyLessonsProgress(cleared, ids.length)),
                 if (locked > 0)
                   '${number(locked)} ${l10n.academyTrackStatusLocked}',
               ],
@@ -111,6 +112,14 @@ class AcademyTrackScreen extends ConsumerWidget {
                 ),
               ),
             ],
+            if (ref
+                    .watch(academyCoreProvider)
+                    .trackNotes[track]
+                    ?.forLanguage(l10n.localeName)
+                case final note?) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(note),
+            ],
             if (exam != null) ...[
               const SizedBox(height: AppSpacing.md),
               AcademySkipExamCard(
@@ -128,7 +137,7 @@ class AcademyTrackScreen extends ConsumerWidget {
             ],
             const SizedBox(height: AppSpacing.md),
             for (final (i, id) in ids.indexed)
-              _LessonRow(
+              AcademyLessonRow(
                 number: number(i + 1),
                 title:
                     catalog.lessons[id]?.title?.forLanguage(l10n.localeName) ??
@@ -194,8 +203,9 @@ class AcademyTrackScreen extends ConsumerWidget {
   }
 }
 
-class _TrackHeader extends StatelessWidget {
-  const _TrackHeader({
+class AcademyTrackHeader extends StatelessWidget {
+  const AcademyTrackHeader({
+    super.key,
     required this.icon,
     required this.position,
     required this.status,
@@ -281,8 +291,9 @@ class _TrackHeader extends StatelessWidget {
 
 /// A lesson on the track's timeline: its status marker, title and caption.
 /// The current lesson is drawn as a card.
-class _LessonRow extends StatelessWidget {
-  const _LessonRow({
+class AcademyLessonRow extends StatelessWidget {
+  const AcademyLessonRow({
+    super.key,
     required this.number,
     required this.title,
     required this.caption,

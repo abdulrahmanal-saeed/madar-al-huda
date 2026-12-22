@@ -37,6 +37,11 @@ final class EditorialFeeds
             }
             $row = $current[$id];
             foreach (PublicPath::LOCALES as $locale) {
+                // A language the publisher's feed does not list for this article right now (withdrawn, embargoed, switched off)
+                // gets no page; a language that merely stands in for another in the feed is not a page of its own either.
+                if (is_array($published['locales'] ?? null) && !in_array($locale, $published['locales'], true)) {
+                    continue;
+                }
                 $title = self::localized($row, 'title', $locale);
                 $body = self::localized($row, 'body', $locale);
                 $references = self::localized($row, 'references', $locale);

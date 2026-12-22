@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../worship/application/worship_location.dart';
 import '../domain/prayer_method.dart';
@@ -49,7 +50,10 @@ class _MethodSheet extends ConsumerWidget {
     final place = ref.watch(worshipLocationProvider).place;
     final automatic = place == null
         ? null
-        : PrayerMethod.forCountry(place.country);
+        : automaticPrayerMethod(
+            ref.watch(libraryDefaultsProvider),
+            place.country,
+          );
 
     Future<void> select(PrayerMethod? method) async {
       final messenger = ScaffoldMessenger.of(context);

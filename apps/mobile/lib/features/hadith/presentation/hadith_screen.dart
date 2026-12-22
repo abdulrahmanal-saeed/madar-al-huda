@@ -14,9 +14,11 @@ import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/section_detail_scaffold.dart';
+import '../../../core/widgets/text_room.dart';
 import '../data/hadeeth_enc.dart';
 import '../data/hadith_app_data.dart';
 import '../data/hadith_favorites.dart';
+import '../data/hadith_repository.dart';
 import '../data/local/hadith_user_store.dart';
 import '../domain/hadith_grade.dart';
 import '../domain/hadith_records.dart';
@@ -81,9 +83,12 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
     final language = _language(context);
     final l10n = context.l10n;
     final favorites = ref.watch(hadithFavoritesProvider);
-    // Topics are the default entry point; books remain one tab away.
+    // Topics are the default entry point; books remain one tab away. The
+    // topics leave with their publisher when the owner stops it.
+    final topics = ref.watch(hadithTopicsProvider);
     return DefaultTabController(
-      length: 2,
+      key: ValueKey(topics),
+      length: topics ? 2 : 1,
       child: Scaffold(
         appBar: AppBar(
           title: Text(l10n.sectionHadithTitle),
@@ -104,35 +109,43 @@ class _HadithScreenState extends ConsumerState<HadithScreen> {
               ),
             ),
           ],
-          bottom: TabBar(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.xs,
-            ),
-            labelPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            dividerHeight: 0,
-            indicatorSize: TabBarIndicatorSize.tab,
-            splashBorderRadius: BorderRadius.circular(99),
-            indicator: BoxDecoration(
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            labelColor: Theme.of(context).colorScheme.onSecondaryContainer,
-            labelStyle: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
-            tabs: [
-              Tab(
-                key: const Key('hadith-tab-topics'),
-                text: l10n.hadithTabTopics,
-              ),
-              Tab(
-                key: const Key('hadith-tab-books'),
-                text: l10n.hadithTabBooks,
-              ),
-            ],
-          ),
+          bottom: !topics
+              ? null
+              : TabBar(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  labelPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  dividerHeight: 0,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  splashBorderRadius: BorderRadius.circular(99),
+                  indicator: BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  labelColor: Theme.of(context)
+                      .colorScheme
+                      .onSecondaryContainer,
+                  labelStyle: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                  tabs: [
+                    Tab(
+                      key: const Key('hadith-tab-topics'),
+                      text: l10n.hadithTabTopics,
+                    ),
+                    Tab(
+                      key: const Key('hadith-tab-books'),
+                      text: l10n.hadithTabBooks,
+                    ),
+                  ],
+                ),
         ),
-        body: const TabBarView(children: [_TopicsTab(), HadithBooksTab()]),
+        body: TabBarView(
+          children: [if (topics) const _TopicsTab(), const HadithBooksTab()],
+        ),
       ),
     );
   }
@@ -237,8 +250,7 @@ class _TopicsTabState extends ConsumerState<_TopicsTab> {
                         maxCrossAxisExtent: 240,
                         mainAxisSpacing: 10,
                         crossAxisSpacing: 10,
-                        mainAxisExtent: MediaQuery.textScalerOf(context)
-                            .scale(96),
+                        mainAxisExtent: textRoom(context, 96),
                       ),
                       itemCount: data.roots.length,
                       itemBuilder: (context, index) => _RootTopicCard(

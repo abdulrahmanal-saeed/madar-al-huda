@@ -95,6 +95,7 @@ Future<bool> openHadithRelationTarget(
 ) async {
   final id = relation.targetId;
   final navigator = Navigator.of(context);
+  final arabic = Localizations.localeOf(context).languageCode == 'ar';
   Future<void> push(Widget screen) =>
       navigator.push<void>(MaterialPageRoute(builder: (_) => screen));
   Map<String, Object?>? row(Map<String, Object?>? feed, String key) {
@@ -111,7 +112,11 @@ Future<bool> openHadithRelationTarget(
     case HadithTargetType.article:
       final catalog = await ref.read(articleCatalogProvider.future);
       final article = catalog?.articles.where((a) => a['id'] == id).firstOrNull;
-      if (catalog == null || article == null) return false;
+      if (catalog == null ||
+          article == null ||
+          !articleReadableIn(article, arabic)) {
+        return false;
+      }
       await push(ArticleDetailScreen(catalog: catalog, article: article));
     case HadithTargetType.lesson:
     case HadithTargetType.quiz:

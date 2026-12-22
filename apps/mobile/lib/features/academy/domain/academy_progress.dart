@@ -100,7 +100,8 @@ Set<String> earnedAchievements(AcademyStats stats) => {
 const academyLevelFinalIds = ['FND-FINAL', 'INT-FINAL', 'ADV-FINAL'];
 const academyFinalId = 'ACADEMY-FINAL';
 
-enum AcademyCertificateKind { track, level, academy }
+/// [made]: a level or a subject the owner made in the dashboard.
+enum AcademyCertificateKind { track, level, academy, made }
 
 /// A certificate the learner may issue now.
 final class AcademyCertificateOffer {

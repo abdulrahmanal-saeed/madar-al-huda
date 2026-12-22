@@ -4,7 +4,9 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../content/library_defaults.dart';
 import 'audio_handler.dart';
+import 'playback_speeds.dart';
 
 typedef PlaybackSource = ({Uri url, Duration? start});
 typedef QueuedAudio = ({MediaItem track, PlaybackSource source});
@@ -39,6 +41,10 @@ class AudioPlayback extends Notifier<Playback> {
   List<QueuedAudio> _queue = const [];
   DeferredAudio? Function()? _nextDeferred;
   bool _pauseAtEnd = false;
+
+  /// The speed for what is not live: the owner's default until the first
+  /// sound of this run starts, then whatever the listener left it at.
+  double? _speed;
 
   /// Changes only when a new queue starts or playback stops, unlike
   /// [_request], which pausing also moves.
@@ -171,6 +177,8 @@ class AudioPlayback extends Notifier<Playback> {
       await player.pause();
       if (!_isCurrent(request)) return;
       state = (track: null, pending: track, failedId: null);
+      await _setSpeed(player, live: track.isLive == true);
+      if (!_isCurrent(request)) return;
       try {
         final sources =
             sourcesFor?.call(queue) ??
@@ -208,6 +216,28 @@ class AudioPlayback extends Notifier<Playback> {
       state = (track: state.track, pending: null, failedId: track.id);
       rethrow;
     }
+  }
+
+  /// Nothing sounding is touched: this runs between two sounds. A live
+  /// broadcast always plays at its own pace.
+  Future<void> _setSpeed(AudioPlayer player, {required bool live}) async {
+    if (live) {
+      if (player.speed != 1) {
+        _speed = player.speed;
+        await player.setSpeed(1);
+      }
+      return;
+    }
+    final speed = _speed ?? (_speedStarted ? null : _ownerSpeed);
+    _speed = null;
+    _speedStarted = true;
+    if (speed != null && speed != player.speed) await player.setSpeed(speed);
+  }
+
+  bool _speedStarted = false;
+  double? get _ownerSpeed {
+    final speed = ref.read(startingDefaultsProvider).speed;
+    return playbackSpeeds.contains(speed) ? speed : null;
   }
 
   bool _isCurrent(int request) => ref.mounted && request == _request;

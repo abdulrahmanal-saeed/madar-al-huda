@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/fit_longest_word.dart';
 import '../application/reading_preferences.dart';
 import '../data/mushaf_source.dart';
 
@@ -29,6 +30,8 @@ class ReadingSettingsSheet extends ConsumerWidget {
     final preferences = ref.watch(readingPreferencesProvider);
     final controller = ref.read(readingPreferencesProvider.notifier);
     final source = ref.watch(mushafSourceProvider);
+    final editions = ref.watch(mushafCatalogProvider);
+    final wholePage = preferences.mode == ReadingMode.page;
     final papers = {
       ReadingPaper.auto: l10n.readerPaperAuto,
       ReadingPaper.light: l10n.readerPaperLight,
@@ -59,33 +62,66 @@ class ReadingSettingsSheet extends ConsumerWidget {
               SegmentedButton<ReadingMode>(
                 key: const Key('reading-mode'),
                 showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.sm,
+                  ),
+                ),
                 segments: [
-                  ButtonSegment(
-                    value: ReadingMode.scroll,
-                    icon: const Icon(Icons.swap_vert),
-                    label: Text(language == 'ar' ? 'تمرير' : 'Scroll'),
-                  ),
-                  ButtonSegment(
-                    value: ReadingMode.swipe,
-                    icon: const Icon(Icons.swipe),
-                    label: Text(language == 'ar' ? 'سحب' : 'Swipe'),
-                  ),
-                  ButtonSegment(
-                    value: ReadingMode.flip,
-                    icon: const Icon(Icons.auto_stories_outlined),
-                    label: Text(language == 'ar' ? 'تقليب' : 'Flip'),
-                  ),
+                  for (final (mode, icon, arabic, english) in const [
+                    (
+                      ReadingMode.page,
+                      Icons.fit_screen_outlined,
+                      'صفحة',
+                      'Page',
+                    ),
+                    (ReadingMode.scroll, Icons.swap_vert, 'تمرير', 'Scroll'),
+                    (ReadingMode.swipe, Icons.swipe, 'سحب', 'Swipe'),
+                    (
+                      ReadingMode.flip,
+                      Icons.auto_stories_outlined,
+                      'تقليب',
+                      'Flip',
+                    ),
+                  ])
+                    // Four names side by side have no room beside their
+                    // pictures on a narrow phone, so each stands under its own.
+                    ButtonSegment(
+                      value: mode,
+                      label: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: 20),
+                          const SizedBox(height: AppSpacing.xs),
+                          FitLongestWord(
+                            child: Text(
+                              language == 'ar' ? arabic : english,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
                 selected: {preferences.mode},
                 onSelectionChanged: (value) => controller.setMode(value.single),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(l10n.readerFontSize, style: theme.textTheme.titleSmall),
+              if (wholePage)
+                Text(
+                  language == 'ar'
+                      ? 'في وضع الصفحة يملأ المصحف الشاشة كما في المطبوع. للتكبير المؤقت استخدم إصبعين.'
+                      : 'In Page mode the whole printed page fills the screen. Pinch to enlarge it for a moment.',
+                  style: theme.textTheme.bodySmall,
+                ),
               Row(
                 children: [
                   IconButton(
                     tooltip: l10n.readerSmaller,
-                    onPressed: preferences.fontSize > minReadingFontSize
+                    onPressed:
+                        !wholePage && preferences.fontSize > minReadingFontSize
                         ? () => controller.setFontSize(preferences.fontSize - 2)
                         : null,
                     icon: const Icon(Icons.text_decrease),
@@ -99,12 +135,13 @@ class ReadingSettingsSheet extends ConsumerWidget {
                           .round(),
                       value: preferences.fontSize,
                       label: number(preferences.fontSize.round()),
-                      onChanged: controller.setFontSize,
+                      onChanged: wholePage ? null : controller.setFontSize,
                     ),
                   ),
                   IconButton(
                     tooltip: l10n.readerLarger,
-                    onPressed: preferences.fontSize < maxReadingFontSize
+                    onPressed:
+                        !wholePage && preferences.fontSize < maxReadingFontSize
                         ? () => controller.setFontSize(preferences.fontSize + 2)
                         : null,
                     icon: const Icon(Icons.text_increase),
@@ -157,16 +194,22 @@ class ReadingSettingsSheet extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               DropdownButtonFormField<MushafSource>(
-                initialValue: source,
+                key: ValueKey('mushaf-source-${source.folder}'),
+                initialValue: editions
+                    .where((edition) => edition.name == source.name)
+                    .firstOrNull,
                 isExpanded: true,
                 decoration: InputDecoration(
                   labelText: language == 'ar' ? 'مصدر المصحف' : 'Mushaf source',
                 ),
                 items: [
-                  for (final edition in MushafSource.selectable)
+                  for (final edition in editions)
                     DropdownMenuItem(
                       value: edition,
-                      child: Text(language == 'ar' ? edition.ar : edition.en),
+                      child: Text(
+                        language == 'ar' ? edition.ar : edition.en,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: (value) {
@@ -175,6 +218,16 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   }
                 },
               ),
+              if (ref.read(mushafSourceProvider.notifier).choiceStopped)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    language == 'ar'
+                        ? 'المصحف الذي اخترته متوقف الآن. اختيارك وما حمّلته محفوظان، ويعود تلقائيًا عند إتاحته.'
+                        : 'The Mushaf you chose is paused now. Your choice and downloads are kept, and it returns by itself when available.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               if (source == MushafSource.tajweed)
                 SwitchListTile(
                   key: const Key('tajweed-colors'),
@@ -194,6 +247,7 @@ class ReadingSettingsSheet extends ConsumerWidget {
                   child: TextButton.icon(
                     onPressed: () => showAboutMushafSource(
                       context,
+                      source: source,
                       arabic: language == 'ar',
                     ),
                     icon: const Icon(Icons.info_outline),
@@ -212,20 +266,28 @@ class ReadingSettingsSheet extends ConsumerWidget {
 
 Future<void> showAboutMushafSource(
   BuildContext context, {
+  required MushafSource source,
   required bool arabic,
 }) => showDialog<void>(
   context: context,
   builder: (dialogContext) => AlertDialog(
     title: Text(arabic ? 'مصدر المصحف' : 'Mushaf source'),
-    content: const Text('Quran data provided by Quran Foundation.'),
+    content: Text(switch (source.hosted) {
+      final edition? =>
+        arabic
+            ? '${edition.arabicAttribution}\n\nالترخيص: ${edition.license}'
+            : '${edition.englishAttribution}\n\nLicence: ${edition.license}',
+      null => 'Quran data provided by Quran Foundation.',
+    }),
     actions: [
-      TextButton(
-        onPressed: () => launchUrl(
-          Uri.https('quran.foundation'),
-          mode: LaunchMode.externalApplication,
+      if (source.hosted == null)
+        TextButton(
+          onPressed: () => launchUrl(
+            Uri.https('quran.foundation'),
+            mode: LaunchMode.externalApplication,
+          ),
+          child: Text(arabic ? 'الموقع' : 'Website'),
         ),
-        child: Text(arabic ? 'الموقع' : 'Website'),
-      ),
       TextButton(
         onPressed: () => Navigator.of(dialogContext).pop(),
         child: Text(MaterialLocalizations.of(dialogContext).closeButtonLabel),

@@ -145,7 +145,7 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
   y += 15;
   line(
     _text(
-      'شهادة إتمام دراسة ذاتية',
+      content.titleAr,
       size: 48,
       direction: TextDirection.rtl,
       weight: FontWeight.w700,
@@ -154,7 +154,7 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
   );
   line(
     _text(
-      'Self-study Completion Certificate',
+      content.titleEn,
       size: 27,
       direction: TextDirection.ltr,
       color: _accent,
@@ -172,6 +172,28 @@ Future<ui.Image> renderCertificateImage(CertificateContent content) async {
         maxLines: 2,
       ),
       gap: 9,
+    );
+  }
+  if (content.lineAr.isNotEmpty) {
+    line(
+      _text(
+        content.lineAr,
+        size: 24,
+        direction: TextDirection.rtl,
+        maxLines: 2,
+      ),
+      gap: 0,
+    );
+    line(
+      _text(
+        content.lineEn,
+        size: 19,
+        direction: TextDirection.ltr,
+        maxLines: 2,
+        color: _muted,
+        font: 'IBMPlexSansArabic',
+      ),
+      gap: 12,
     );
   }
   line(_text(content.scopeAr, size: 30, direction: TextDirection.rtl), gap: 0);

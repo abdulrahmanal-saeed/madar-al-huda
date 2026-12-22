@@ -714,19 +714,8 @@ function agentCall(PDO $db, array $key, string $tool, array $args): array
             if (!fiqhGeneralChanged($draft,$published) && !episodeTextsDirty($db)) {
                 throw new AgentError('The draft has no changes to publish.');
             }
-            $count = count(libraryDiff($published,$publishable)) + count(episodeTextChanges($db));
-            $_POST = ['revision' => (string) $state['revision']];
-            try {
-                updateLibrary($db, 'publish', require __DIR__ . '/seed.php', 'daily', 'forgiveness',
-                    ['id' => 0, 'username' => agentActor($key), 'role' => 'editor']);
-            } catch (InvalidArgumentException $failure) {
-                throw new AgentError($failure->getMessage());
-            } finally {
-                $_POST = [];
-            }
-            audit($db, agentActor($key), 'publish', 'chatgpt', mb_substr(trim((string) ($args['summary'] ?? '')), 0, 200));
-            $db->prepare("UPDATE publish_requests SET status = 'superseded' WHERE status = 'pending'")->execute();
-            return ['published' => true, 'changes' => $count, 'note' => 'Published. The app picks it up on its next refresh.'];
+            // A tool call cannot look at a before/after: every publication needs the owner's previewed confirmation.
+            throw new AgentError('Publishing changes what readers see, so it needs a preview and a one-time confirmation in the dashboard. Use request_publish; the owner previews and approves it there. Nothing was published.');
         case 'request_publish':
             if (!fiqhGeneralChanged($draft,$published) && !episodeTextsDirty($db)) {
                 throw new AgentError('The draft has no changes to publish.');

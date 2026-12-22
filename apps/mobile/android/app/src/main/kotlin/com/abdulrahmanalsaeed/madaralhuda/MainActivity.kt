@@ -116,6 +116,23 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Kept when the activity goes: the engine may go on downloading.
+        val downloads = MethodChannel(messenger, "madar/downloads")
+        val app = applicationContext
+        DownloadNotices.onStop = { downloads.invokeMethod("stop", null) }
+        downloads.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> {
+                    DownloadNotices.show(app, call.arguments<Map<String, Any?>>() ?: emptyMap())
+                    result.success(null)
+                }
+                "hide" -> {
+                    DownloadNotices.hide(app)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "madar/updates").setMethodCallHandler { call, result ->
             when (call.method) {
                 "installed" -> result.success(mapOf(

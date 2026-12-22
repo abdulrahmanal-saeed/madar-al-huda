@@ -26,6 +26,8 @@ fi
 # P01-06 media playback, P01-07/P01-08 optional foreground location.
 # P00-11 opt-in update notifications and scheduled checks after a reboot.
 # P02-06 opt-in prayer and remembrance reminders at exact times.
+# M4-14 (owner decision, 2026-12-22): the download notification with its cancel button. The job runs only a download the
+# user started; the permission is granted at install, asks nothing and gives no access to data.
 allowed_permissions=(
   android.permission.ACCESS_COARSE_LOCATION
   android.permission.ACCESS_FINE_LOCATION
@@ -36,6 +38,7 @@ allowed_permissions=(
   android.permission.POST_NOTIFICATIONS
   android.permission.RECEIVE_BOOT_COMPLETED
   android.permission.SCHEDULE_EXACT_ALARM
+  android.permission.RUN_USER_INITIATED_JOBS
 )
 manifest=android/app/src/main/AndroidManifest.xml
 while IFS= read -r perm; do

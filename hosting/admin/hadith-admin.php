@@ -10,6 +10,14 @@ require_once __DIR__ . '/hadith-review-admin.php';
 require_once __DIR__ . '/hadith-pipeline.php';
 require_once __DIR__ . '/hadith-workspace.php';
 require_once __DIR__ . '/hadith-release-admin.php';
+require_once __DIR__ . '/m1-publish-m4.php';
+
+/**
+ * Actions that can change what the app downloads or reads. Some usually do not (a source licence, a review decision, the
+ * completeness rules): the gate measures the effect and lets those run at once when nothing published moves.
+ */
+const HADITH_GATED_ACTIONS = ['hadith_publish', 'hadith_archive', 'hadith_bulk_publish', 'hadith_rollback', 'hadith_package_build',
+    'hadith_source_save', 'hadith_submit', 'hadith_approve', 'hadith_reject', 'hadith_bulk_submit', 'hadith_bulk_approve', 'hadith_editorial_commit', 'hadith_workspace_commit', 'hadith_workspace_policy', 'hadith_workspace_exception', 'hadith_workspace_enroll', 'hadith_editorial_ready'];
 
 /*
  * Dashboard actions for the hadith encyclopedia. Roles are checked twice:
@@ -108,11 +116,30 @@ function hadithAdminBulkItems(mixed $posted): array
     return $items;
 }
 
+/** What the publication gate needs to know about one hadith action. The action itself stays in hadithAdminChange. */
+function hadithAdminGate(array $user, string $action): array
+{
+    $workspace = $action === 'hadith_workspace_commit' ? ($_SESSION['hadith_workspace_preview'] ?? null) : null;
+    $items = match ($action) {
+        'hadith_bulk_publish', 'hadith_bulk_submit', 'hadith_bulk_approve' => hadithAdminBulkItems($_POST['items'] ?? null),
+        'hadith_workspace_commit' => array_map(static fn (int|string $id): array => ['kind' => 'hadith', 'id' => (string) $id], array_keys(is_array($workspace['items'] ?? null) ? $workspace['items'] : [])),
+        'hadith_publish', 'hadith_archive', 'hadith_rollback', 'hadith_submit', 'hadith_approve', 'hadith_reject' => [['kind' => hadithAdminKind(field('kind')), 'id' => field('id')]],
+        'hadith_workspace_exception', 'hadith_editorial_ready' => [['kind' => 'hadith', 'id' => field('id')]],
+        default => [],
+    };
+    return m1HadithSpec($action, match ($action) { 'hadith_archive' => 'withdraw', 'hadith_rollback' => 'rollback', 'hadith_bulk_publish' => 'bulk', default => 'publish' },
+        [$items, field('book'), $action === 'hadith_source_save' ? field('record') : ''], $items, static fn (PDO $db): string => hadithAdminChange($db, $user, $action),
+        ['request' => [m1PublishRequest($_POST), $workspace === null ? null : m1PublishHash($workspace)]]);
+}
+
 /** @return string notice shown after the action (every action is also logged by the dashboard's audit) */
 function hadithAdminChange(PDO $db, array $user, string $action): string
 {
     hadithMigrate($db);
     if (str_starts_with($action, 'hadith_review_')) return hadithReviewAdminChange($db, $user, $action);
+    if (in_array($action, HADITH_GATED_ACTIONS, true) && !m1PublishActive('hadith.publication')) {
+        return m1PublishRun($db, $user, hadithAdminGate($user, $action));
+    }
     $actor = hadithActor($user);
     $needConfirm = static function (): void {
         if (field('hadith_confirm') !== 'yes') throw new InvalidArgumentException('أكّد الإجراء أولًا.');

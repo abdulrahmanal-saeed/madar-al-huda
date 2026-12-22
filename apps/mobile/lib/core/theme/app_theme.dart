@@ -163,7 +163,12 @@ abstract final class AppTheme {
       extensions: [chrome, if (tokens != null) MadarDesignExtension(tokens)],
       colorScheme: scheme,
       fontFamily: tokens?.uiFont ?? fontFamily,
-      iconTheme: IconThemeData(size: tokens?.iconSize ?? 24),
+      // The colour is named because an icon theme without one draws every icon
+      // that does not set its own in black, also on the dark background.
+      iconTheme: IconThemeData(
+        size: tokens?.iconSize ?? 24,
+        color: scheme.onSurface,
+      ),
       scaffoldBackgroundColor: scheme.surface,
       visualDensity: switch (tokens?.density) {
         'compact' => VisualDensity.compact,

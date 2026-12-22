@@ -670,7 +670,7 @@ Future<void> downloadSeason(
   await manager.start(series.title(language), [
     for (final media in available)
       if (scope == 'both' || scope == media.format.name)
-        () => files.download(media),
+        () => files.download(media, stopped: () => manager.stopping),
   ]);
   if (context.mounted) ref.invalidate(lessonSavedProvider);
 }

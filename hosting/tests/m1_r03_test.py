@@ -395,6 +395,8 @@ def main():
         $db=database();
         $_SESSION=['user'=>1,'generation'=>m1Epoch($db,1),'mfa_at'=>time(),'csrf'=>'test-only'];
         $_POST=['candidate'=>$argv[1],'revision'=>$argv[2],'confirmed'=>'yes'];
+        // M4-09: each attempt confirms its own preview; only one may still win.
+        $_POST['m4_token']=libraryM4Preview($db, userById($db, 1))['confirmation']['token'] ?? '';
         try { updateLibrary($db, 'publish', [], 'daily', '', userById($db, 1)); echo 'ok'; }
         catch (Throwable $e) { echo 'blocked'; }
         """

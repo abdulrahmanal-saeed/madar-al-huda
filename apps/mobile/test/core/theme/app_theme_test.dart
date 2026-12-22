@@ -130,4 +130,48 @@ void main() {
     );
     expect(reduced.keys, containsAll(TargetPlatform.values));
   });
+
+  testWidgets('an icon without a colour of its own is seen in both themes', (
+    tester,
+  ) async {
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                const Icon(Icons.search),
+                IconButton(
+                  onPressed: () {},
+                  icon: const Icon(Icons.bookmark_border),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final page = theme.colorScheme.surface.computeLuminance();
+      for (final icon in [Icons.search, Icons.bookmark_border]) {
+        final drawn = tester
+            .widget<RichText>(
+              find.descendant(
+                of: find.byIcon(icon),
+                matching: find.byType(RichText),
+              ),
+            )
+            .text
+            .style!
+            .color!
+            .computeLuminance();
+        final (light, dark) = drawn > page ? (drawn, page) : (page, drawn);
+        expect(
+          (light + .05) / (dark + .05),
+          greaterThan(4.5),
+          reason: '$icon on ${theme.brightness}',
+        );
+      }
+    }
+  });
 }

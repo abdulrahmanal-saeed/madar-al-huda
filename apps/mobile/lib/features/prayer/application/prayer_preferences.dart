@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../worship/application/worship_location.dart';
 import '../domain/iqama.dart';
@@ -32,12 +33,17 @@ class IqamaOverrides extends Notifier<Map<PrayerSlot, int>> {
   }
 }
 
-/// The adhan-to-iqama gaps in effect: the country's, with the user's changes.
+/// The adhan-to-iqama gaps in effect: the country's, then the owner's for it,
+/// then the user's own changes.
 final iqamaOffsetsProvider = Provider<IqamaOffsets>((ref) {
   final country = ref.watch(
     worshipLocationProvider.select((l) => l.place?.country ?? ''),
   );
+  final regional = ref.watch(
+    libraryDefaultsProvider.select((d) => d.prayer[country]?.iqama),
+  );
   return IqamaOffsets.forCountry(country)
+      .merge({for (final slot in iqamaPrayers) slot: ?regional?[slot.name]})
       .merge(ref.watch(iqamaOverridesProvider));
 });
 
@@ -47,7 +53,18 @@ class HanafiAsr extends Notifier<bool> {
   static const key = 'worship.hanafiAsr';
 
   @override
-  bool build() => ref.watch(keyValueStoreProvider).getBool(key) ?? false;
+  bool build() {
+    final saved = ref.watch(keyValueStoreProvider).getBool(key);
+    if (saved != null) return saved;
+    final country = ref.watch(
+      worshipLocationProvider.select((l) => l.place?.country ?? ''),
+    );
+    return ref.watch(
+      libraryDefaultsProvider.select(
+        (d) => d.prayer[country]?.hanafiAsr ?? false,
+      ),
+    );
+  }
 
   Future<void> select(bool value) async {
     await ref.read(keyValueStoreProvider).setBool(key, value: value);

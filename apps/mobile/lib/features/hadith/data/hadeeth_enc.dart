@@ -124,6 +124,11 @@ class HadithDetail {
   }
 }
 
+/// The publisher no longer has what was asked for: a copy of it is not shown.
+class HadithWithdrawn implements Exception {
+  const HadithWithdrawn();
+}
+
 /// HadeethEnc's public API with a copy on the device, so topics already
 /// browsed and hadiths already read open without a connection.
 class HadeethEnc {
@@ -146,23 +151,9 @@ class HadeethEnc {
       }
     }
     try {
-      final response = await _client
-          .get(Uri.https('hadeethenc.com', '/api/v1/$path/', fields))
-          .timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) {
-        throw StateError('HadeethEnc unavailable');
-      }
-      final body = utf8.decode(response.bodyBytes);
-      final data = jsonDecode(body);
-      if (cache != null) {
-        try {
-          await cache.parent.create(recursive: true);
-          await cache.writeAsString(body);
-        } on Object {
-          // A full disk only costs the offline copy.
-        }
-      }
-      return data;
+      return await fetch(path, fields);
+    } on HadithWithdrawn {
+      rethrow;
     } on Object {
       if (cache != null) {
         final saved = await _read(cache);
@@ -170,6 +161,48 @@ class HadeethEnc {
       }
       rethrow;
     }
+  }
+
+  /// The publisher's answer now, kept on the device; never an older copy.
+  Future<Object?> fetch(String path, Map<String, String> fields) async {
+    final cache = await _cacheFile(path, fields);
+    final response = await _client
+        .get(Uri.https('hadeethenc.com', '/api/v1/$path/', fields))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode == 404 || response.statusCode == 410) {
+      try {
+        if (cache != null && await cache.exists()) await cache.delete();
+      } on Object {
+        // It is still not shown now.
+      }
+      throw const HadithWithdrawn();
+    }
+    if (response.statusCode != 200) {
+      throw StateError('HadeethEnc unavailable');
+    }
+    final body = utf8.decode(response.bodyBytes);
+    final data = jsonDecode(body);
+    if (cache != null) {
+      try {
+        await cache.parent.create(recursive: true);
+        await cache.writeAsString(body);
+      } on Object {
+        // A full disk only costs the offline copy.
+      }
+    }
+    return data;
+  }
+
+  /// The copy on the device when it is no older than [within], or null.
+  Future<Object?> saved(
+    String path,
+    Map<String, String> fields, {
+    required Duration within,
+  }) async {
+    final cache = await _cacheFile(path, fields);
+    if (cache == null || !await cache.exists()) return null;
+    final age = DateTime.now().difference(await cache.lastModified());
+    return age <= within ? _read(cache) : null;
   }
 
   Future<File?> _cacheFile(String path, Map<String, String> fields) async {
@@ -259,13 +292,45 @@ Future<HadithDetail> fetchHadeethEncDetail(
   required String language,
   required String id,
 }) async {
+  // A hadith's text does not change once published.
   final row = await api.get('hadeeths/one', {
     'language': language,
     'id': id,
-    // A hadith's text does not change once published.
-  }, fresh: const Duration(days: 365)) as Map<String, dynamic>;
+  }, fresh: hadeethEncCopyAge);
+  return _hadeethEncDetail(row, id);
+}
+
+/// How long a saved hadith may stand in for the publisher (cacheDays of the
+/// provider on the server).
+const hadeethEncCopyAge = Duration(days: 365);
+
+HadithDetail _hadeethEncDetail(Object? raw, String id) {
+  final row = raw as Map<String, dynamic>;
   if (row['id'].toString() != id) {
     throw const FormatException('Unexpected HadeethEnc hadith');
   }
   return HadithDetail.parse(row);
+}
+
+/// The publisher's answer now, never a saved copy.
+Future<HadithDetail> fetchHadeethEncLive(
+  HadeethEnc api, {
+  required String language,
+  required String id,
+}) async => _hadeethEncDetail(
+  await api.fetch('hadeeths/one', {'language': language, 'id': id}),
+  id,
+);
+
+/// The saved copy while it may still be shown, or null.
+Future<HadithDetail?> savedHadeethEncDetail(
+  HadeethEnc api, {
+  required String language,
+  required String id,
+}) async {
+  final row = await api.saved('hadeeths/one', {
+    'language': language,
+    'id': id,
+  }, within: hadeethEncCopyAge);
+  return row == null ? null : _hadeethEncDetail(row, id);
 }

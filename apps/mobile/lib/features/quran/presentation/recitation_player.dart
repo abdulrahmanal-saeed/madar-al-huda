@@ -12,6 +12,7 @@ import '../../../core/localization/search_text.dart';
 import '../../../core/platform/web_app.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cover_image.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../../../core/widgets/madar_surfaces.dart';
 import '../data/chapter_reciters.dart';
@@ -72,7 +73,7 @@ Future<void> playRecitation(
         artist: reader.name(language),
         album: reader.name(language),
         extras: {
-          ...recitationExtras(item.id, timing),
+          ...recitationExtras(item.id, reader.highlights ? timing : null),
           if (verse != null && item.id == surah.id) 'fromAyah': verse.ayah,
           if (verse == null && resumeAyah != null && item.id == surah.id)
             'fromAyah': resumeAyah,
@@ -94,7 +95,11 @@ Future<void> playRecitation(
     final firstFile = saved[surah.id];
     if (offlineOnly && firstFile == null) throw StateError('Download missing');
 
-    if (!offlineOnly && api != null && foundation != null) {
+    // The publisher first, when the owner prefers it and it has this reader.
+    final viaFoundation =
+        foundation != null &&
+        !(reader.publisherFirst && reader.publisherStream(surah.id) != null);
+    if (!offlineOnly && api != null && viaFoundation) {
       // Resolve and queue the next surah while the current one plays. Prefer
       // the provider that supplies timings for its actual recording.
       await playback.startDeferredQueue([
@@ -120,7 +125,7 @@ Future<void> playRecitation(
                   start: start,
                 );
               } catch (_) {
-                final publisher = reader.publisherAudio(item.id);
+                final publisher = reader.publisherStream(item.id);
                 if (publisher == null) rethrow;
                 // The timing lookup checks the actual URL before highlighting.
                 return (url: publisher, start: start);
@@ -133,13 +138,13 @@ Future<void> playRecitation(
 
     final first = track(surah);
     await playback.startQueue(first, () async {
-      final url = firstFile ?? reader.publisherAudio(surah.id);
+      final url = firstFile ?? reader.publisherStream(surah.id);
       if (url == null) throw StateError('Recording unavailable');
       return [
         (track: first, source: (url: url, start: resumeAt)),
         for (final item in chapters.skip(1))
           if ((saved[item.id] ??
-                  (offlineOnly ? null : reader.publisherAudio(item.id)))
+                  (offlineOnly ? null : reader.publisherStream(item.id)))
               case final url?)
             (track: track(item), source: (url: url, start: Duration.zero)),
       ];
@@ -218,10 +223,20 @@ class _RecitationPlayerState extends ConsumerState<RecitationPlayer> {
   }
 
   Future<void> _download(ChapterReciter reader) async {
+    final language = Localizations.localeOf(context).languageCode;
     try {
       await ref
           .read(audioDownloadProvider.notifier)
-          .download(reader, widget.surah.id);
+          .download(
+            reader,
+            widget.surah.id,
+            title: joinLabels(language, [
+              widget.surah.name(language),
+              reader.name(language),
+            ]),
+          );
+    } on DownloadStopped {
+      // The user asked for it: nothing to report.
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -505,6 +520,10 @@ class _ReciterSheetState extends State<_ReciterSheet> {
     final language = Localizations.localeOf(context).languageCode;
     final tint = MadarCategory.quran.colors(theme.brightness);
     final needle = normalizeSearch(_query);
+    const icon = MadarRowIcon(
+      Icons.record_voice_over_outlined,
+      category: MadarCategory.quran,
+    );
     final matches = needle.isEmpty
         ? widget.reciters
         : widget.reciters
@@ -556,10 +575,20 @@ class _ReciterSheetState extends State<_ReciterSheet> {
                 final selected = reader.key == widget.selected.key;
                 return ListTile(
                   key: ValueKey('reciter-${reader.key}'),
-                  leading: const MadarRowIcon(
-                    Icons.record_voice_over_outlined,
-                    category: MadarCategory.quran,
-                  ),
+                  leading: switch (reader.portrait) {
+                    final portrait? => CoverImage(
+                      portrait,
+                      width: 40,
+                      height: 40,
+                      borderRadius: BorderRadius.circular(20),
+                      orElse: icon,
+                    ),
+                    null => icon,
+                  },
+                  subtitle: switch (reader.otherRiwaya(language)) {
+                    final riwaya? => Text(riwaya),
+                    null => null,
+                  },
                   title: Text(
                     reader.name(language),
                     style: const TextStyle(
@@ -717,14 +746,18 @@ class _RecitationDownloadsState extends ConsumerState<_RecitationDownloads> {
                           final controller = ref.read(
                             audioDownloadProvider.notifier,
                           );
+                          final batch = ref.read(
+                            collectionDownloadsProvider.notifier,
+                          );
                           unawaited(
-                            ref
-                                .read(collectionDownloadsProvider.notifier)
-                                .start(selected.name(language), [
-                                  for (final surah in remaining)
-                                    () =>
-                                        controller.download(selected, surah.id),
-                                ]),
+                            batch.start(selected.name(language), [
+                              for (final surah in remaining)
+                                () => controller.download(
+                                  selected,
+                                  surah.id,
+                                  stopped: () => batch.stopping,
+                                ),
+                            ]),
                           );
                         },
                 ),

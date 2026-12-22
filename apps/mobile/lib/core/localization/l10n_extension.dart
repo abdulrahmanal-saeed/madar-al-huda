@@ -12,3 +12,9 @@ extension L10nContext on BuildContext {
   String get labelSeparator =>
       numbers.labelSeparator(Localizations.localeOf(this).languageCode);
 }
+
+extension LocalizedDigits on AppLocalizations {
+  /// [text] with its Latin digits written the way the app's language writes
+  /// them: messages that take whole numbers print them as Latin digits.
+  String digits(String text) => numbers.localizedDigits(text, localeName);
+}

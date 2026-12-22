@@ -7,6 +7,7 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/madar_loader.dart';
 import '../data/academy_data.dart';
+import '../data/academy_made_data.dart';
 import '../data/academy_overview.dart';
 import '../data/certificate_renderer.dart';
 import '../data/certificate_sharer.dart';
@@ -42,7 +43,12 @@ class _AcademyCertificatesState extends ConsumerState<AcademyCertificates> {
       if (name == null || !mounted) return;
       final store = await ref.read(academyUserStoreProvider.future);
       if (store == null) throw StateError('Certificate storage unavailable');
-      await issueCertificate(store, offer, name: name);
+      await issueCertificate(
+        store,
+        offer,
+        name: name,
+        outline: await ref.read(academyMadeProvider.future),
+      );
       if (mounted) ref.read(academyProgressVersionProvider.notifier).bump();
     } catch (_) {
       if (mounted) {
@@ -63,6 +69,7 @@ class _AcademyCertificatesState extends ConsumerState<AcademyCertificates> {
       return const SizedBox.shrink();
     }
     final l10n = context.l10n;
+    final outline = ref.watch(academyMadeProvider).asData?.value;
     return Padding(
       key: AcademyCertificates.sectionKey,
       padding: const EdgeInsets.only(bottom: AppSpacing.lg),
@@ -77,7 +84,12 @@ class _AcademyCertificatesState extends ConsumerState<AcademyCertificates> {
             ),
           for (final offer in certificates.offers)
             _CertificateCard(
-              title: academyCertificateScope(l10n, offer.kind, offer.scope),
+              title: academyCertificateScope(
+                l10n,
+                offer.kind,
+                offer.scope,
+                outline,
+              ),
               actions: [
                 FilledButton(
                   key: AcademyCertificates.issueKey,
@@ -89,6 +101,7 @@ class _AcademyCertificatesState extends ConsumerState<AcademyCertificates> {
                             l10n,
                             offer.kind,
                             offer.scope,
+                            outline,
                           ),
                         ),
                   child: Text(l10n.academyIssueCertificate),

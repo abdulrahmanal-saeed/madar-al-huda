@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import '../../../core/localization/numbers.dart';
 import '../../../core/routing/app_routes.dart';
 import '../../../core/routing/app_sections.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/text_room.dart';
 import '../../articles/data/article_catalog.dart';
 import '../../articles/presentation/articles_screen.dart';
 import '../../fiqh/data/fiqh_catalog.dart';
@@ -108,7 +110,14 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
         ));
       case PromoKind.article:
         if (!listed('articles') || !managedReleaseEnabled) continue;
-        final catalog = ref.watch(articleCatalogProvider).asData?.value;
+        // The cards are chosen before the language is known here, so only an
+        // article that reads in both is offered.
+        final catalog = ref
+            .watch(articleCatalogProvider)
+            .asData
+            ?.value
+            ?.inLanguage(true)
+            .inLanguage(false);
         if (catalog == null || catalog.articles.isEmpty) continue;
         final article = _pick(catalog.articles, pin, (a) => '${a['id']}', day);
         cards.add((
@@ -194,6 +203,7 @@ final libraryPromoCardsProvider = Provider.autoDispose<List<PromoCard>>((ref) {
 class LibraryPromoCarousel extends ConsumerStatefulWidget {
   const LibraryPromoCarousel({this.height = 168, super.key});
 
+  /// At the usual text size; larger text makes the cards taller.
   final double height;
 
   @override
@@ -253,7 +263,7 @@ class _LibraryPromoCarouselState extends ConsumerState<LibraryPromoCarousel> {
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: widget.height,
+          height: math.max(widget.height, textRoom(context, widget.height)),
           child: Listener(
             onPointerDown: (_) =>
                 _pausedUntil = DateTime.now().add(const Duration(seconds: 6)),
@@ -367,7 +377,17 @@ class _Frame extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Expanded(child: child),
+                  // Text taller than its place is drawn smaller, never over
+                  // the action under it.
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, place) => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.topStart,
+                        child: SizedBox(width: place.maxWidth, child: child),
+                      ),
+                    ),
+                  ),
                   // Under the text, clear of the faint icon at the far corner.
                   if (action case final action?)
                     Align(

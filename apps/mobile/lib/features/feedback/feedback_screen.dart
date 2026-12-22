@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/content/managed_library.dart';
 import '../../core/localization/l10n_extension.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/fit_longest_word.dart';
 import '../../core/widgets/madar_loader.dart';
 import '../../core/widgets/responsive_content.dart';
 
@@ -260,12 +261,16 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                             ButtonSegment(
                               value: FeedbackKind.problem,
                               icon: const Icon(Icons.report_problem_outlined),
-                              label: Text(l10n.feedbackProblem),
+                              label: FitLongestWord(
+                                child: Text(l10n.feedbackProblem),
+                              ),
                             ),
                             ButtonSegment(
                               value: FeedbackKind.suggestion,
                               icon: const Icon(Icons.lightbulb_outline),
-                              label: Text(l10n.feedbackSuggestion),
+                              label: FitLongestWord(
+                                child: Text(l10n.feedbackSuggestion),
+                              ),
                             ),
                           ],
                           selected: {_kind},

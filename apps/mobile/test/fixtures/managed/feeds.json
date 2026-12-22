@@ -1,0 +1,2364 @@
+{
+    "note": "Written by hosting/tests/m4_app_library.php from the real feeds; synthetic content only.",
+    "start": {
+        "library": {
+            "schemaVersion": 1,
+            "version": 1,
+            "library": {
+                "articles": [
+                    {
+                        "id": "both-stay",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "عنوان both-stay",
+                            "en": "Title both-stay"
+                        },
+                        "description": {
+                            "ar": "وصف عربي",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "نص عربي both-stay",
+                            "en": "English body both-stay"
+                        },
+                        "references": {
+                            "ar": "مرجع",
+                            "en": "Reference"
+                        },
+                        "locales": [
+                            "ar",
+                            "en"
+                        ]
+                    },
+                    {
+                        "id": "english-only",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "عنوان english-only",
+                            "en": "Title english-only"
+                        },
+                        "description": {
+                            "ar": "وصف عربي",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "نص عربي english-only",
+                            "en": "English body english-only"
+                        },
+                        "references": {
+                            "ar": "مرجع",
+                            "en": "Reference"
+                        },
+                        "locales": [
+                            "ar",
+                            "en"
+                        ]
+                    },
+                    {
+                        "id": "english-stands-in",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "عنوان english-stands-in",
+                            "en": "Title english-stands-in"
+                        },
+                        "description": {
+                            "ar": "وصف عربي",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "نص عربي english-stands-in",
+                            "en": "English body english-stands-in"
+                        },
+                        "references": {
+                            "ar": "مرجع",
+                            "en": "Reference"
+                        },
+                        "locales": [
+                            "ar",
+                            "en"
+                        ]
+                    }
+                ],
+                "articleCategories": [
+                    {
+                        "id": "repentance",
+                        "title": {
+                            "ar": "التوبة والاستغفار",
+                            "en": "Repentance & Forgiveness"
+                        },
+                        "order": 0,
+                        "visible": true
+                    },
+                    {
+                        "id": "patience",
+                        "title": {
+                            "ar": "الصبر والابتلاء",
+                            "en": "Patience & Trials"
+                        },
+                        "order": 1,
+                        "visible": true
+                    },
+                    {
+                        "id": "provision",
+                        "title": {
+                            "ar": "الرزق والتوكل",
+                            "en": "Provision & Reliance on Allah"
+                        },
+                        "order": 2,
+                        "visible": true
+                    },
+                    {
+                        "id": "heart",
+                        "title": {
+                            "ar": "إصلاح القلب",
+                            "en": "Purification of the Heart"
+                        },
+                        "order": 3,
+                        "visible": true
+                    },
+                    {
+                        "id": "family",
+                        "title": {
+                            "ar": "الأسرة وتربية الأبناء",
+                            "en": "Family & Parenting"
+                        },
+                        "order": 4,
+                        "visible": true
+                    },
+                    {
+                        "id": "finance",
+                        "title": {
+                            "ar": "المعاملات المالية",
+                            "en": "Islamic Financial Transactions"
+                        },
+                        "order": 5,
+                        "visible": true
+                    },
+                    {
+                        "id": "occasions",
+                        "title": {
+                            "ar": "المناسبات الدينية",
+                            "en": "Islamic Occasions"
+                        },
+                        "order": 6,
+                        "visible": true
+                    }
+                ],
+                "articleSchemaVersion": 1
+            },
+            "appearance": {
+                "sections": [
+                    {
+                        "id": "duas",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "names",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "hadith",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "fiqh",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "articles",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "stories",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "radio",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "s-seerah",
+                        "kind": "links",
+                        "visible": true,
+                        "title": {
+                            "ar": "السيرة",
+                            "en": "Seerah"
+                        },
+                        "items": [],
+                        "contentType": "seerah",
+                        "seasons": [
+                            {
+                                "id": "season-1111111111111111",
+                                "title": {
+                                    "ar": "الموسم الأول",
+                                    "en": "Season one"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-a",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "id": "ep-b",
+                                        "number": 2,
+                                        "title": {
+                                            "ar": "حلقة 2",
+                                            "en": "Episode 2"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "id": "ep-c",
+                                        "number": 3,
+                                        "title": {
+                                            "ar": "حلقة 3",
+                                            "en": "Episode 3"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-cccccccccccccccccccccccccccccccc.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                                            }
+                                        }
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "season-2222222222222222",
+                                "title": {
+                                    "ar": "الموسم الثاني",
+                                    "en": "Season two"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-d",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-dddddddddddddddddddddddddddddddd.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "id": "s-companions",
+                        "kind": "links",
+                        "visible": true,
+                        "title": {
+                            "ar": "الصحابة",
+                            "en": "Companions"
+                        },
+                        "items": [],
+                        "contentType": "companions",
+                        "seasons": [
+                            {
+                                "id": "season-3333333333333333",
+                                "title": {
+                                    "ar": "العشرة",
+                                    "en": "The ten"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-e",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "id": "ep-f",
+                                        "number": 2,
+                                        "title": {
+                                            "ar": "حلقة 2",
+                                            "en": "Episode 2"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-ffffffffffffffffffffffffffffffff.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        "articles": {
+            "schemaVersion": 1,
+            "kind": "published_articles",
+            "contentVersion": "e2e05cea19f1e68ff515b52d49f82d6e830e9bd93cb49844ef55f3e26f16169a",
+            "categories": [
+                {
+                    "id": "repentance",
+                    "title": {
+                        "ar": "التوبة والاستغفار",
+                        "en": "Repentance & Forgiveness"
+                    },
+                    "order": 0,
+                    "visible": true
+                },
+                {
+                    "id": "patience",
+                    "title": {
+                        "ar": "الصبر والابتلاء",
+                        "en": "Patience & Trials"
+                    },
+                    "order": 1,
+                    "visible": true
+                },
+                {
+                    "id": "provision",
+                    "title": {
+                        "ar": "الرزق والتوكل",
+                        "en": "Provision & Reliance on Allah"
+                    },
+                    "order": 2,
+                    "visible": true
+                },
+                {
+                    "id": "heart",
+                    "title": {
+                        "ar": "إصلاح القلب",
+                        "en": "Purification of the Heart"
+                    },
+                    "order": 3,
+                    "visible": true
+                },
+                {
+                    "id": "family",
+                    "title": {
+                        "ar": "الأسرة وتربية الأبناء",
+                        "en": "Family & Parenting"
+                    },
+                    "order": 4,
+                    "visible": true
+                },
+                {
+                    "id": "finance",
+                    "title": {
+                        "ar": "المعاملات المالية",
+                        "en": "Islamic Financial Transactions"
+                    },
+                    "order": 5,
+                    "visible": true
+                },
+                {
+                    "id": "occasions",
+                    "title": {
+                        "ar": "المناسبات الدينية",
+                        "en": "Islamic Occasions"
+                    },
+                    "order": 6,
+                    "visible": true
+                }
+            ],
+            "articles": [
+                {
+                    "id": "both-stay",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان both-stay",
+                        "en": "Title both-stay"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي both-stay",
+                        "en": "English body both-stay"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-only",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان english-only",
+                        "en": "Title english-only"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي english-only",
+                        "en": "English body english-only"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-stands-in",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان english-stands-in",
+                        "en": "Title english-stands-in"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي english-stands-in",
+                        "en": "English body english-stands-in"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                }
+            ]
+        },
+        "articlesOld": {
+            "schemaVersion": 1,
+            "kind": "published_articles",
+            "contentVersion": "e2e05cea19f1e68ff515b52d49f82d6e830e9bd93cb49844ef55f3e26f16169a",
+            "categories": [
+                {
+                    "id": "repentance",
+                    "title": {
+                        "ar": "التوبة والاستغفار",
+                        "en": "Repentance & Forgiveness"
+                    },
+                    "order": 0,
+                    "visible": true
+                },
+                {
+                    "id": "patience",
+                    "title": {
+                        "ar": "الصبر والابتلاء",
+                        "en": "Patience & Trials"
+                    },
+                    "order": 1,
+                    "visible": true
+                },
+                {
+                    "id": "provision",
+                    "title": {
+                        "ar": "الرزق والتوكل",
+                        "en": "Provision & Reliance on Allah"
+                    },
+                    "order": 2,
+                    "visible": true
+                },
+                {
+                    "id": "heart",
+                    "title": {
+                        "ar": "إصلاح القلب",
+                        "en": "Purification of the Heart"
+                    },
+                    "order": 3,
+                    "visible": true
+                },
+                {
+                    "id": "family",
+                    "title": {
+                        "ar": "الأسرة وتربية الأبناء",
+                        "en": "Family & Parenting"
+                    },
+                    "order": 4,
+                    "visible": true
+                },
+                {
+                    "id": "finance",
+                    "title": {
+                        "ar": "المعاملات المالية",
+                        "en": "Islamic Financial Transactions"
+                    },
+                    "order": 5,
+                    "visible": true
+                },
+                {
+                    "id": "occasions",
+                    "title": {
+                        "ar": "المناسبات الدينية",
+                        "en": "Islamic Occasions"
+                    },
+                    "order": 6,
+                    "visible": true
+                }
+            ],
+            "articles": [
+                {
+                    "id": "both-stay",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان both-stay",
+                        "en": "Title both-stay"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي both-stay",
+                        "en": "English body both-stay"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-only",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان english-only",
+                        "en": "Title english-only"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي english-only",
+                        "en": "English body english-only"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-stands-in",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان english-stands-in",
+                        "en": "Title english-stands-in"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي english-stands-in",
+                        "en": "English body english-stands-in"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                }
+            ]
+        }
+    },
+    "pictures": {
+        "appearance": {
+            "sections": [
+                {
+                    "id": "s-seerah",
+                    "kind": "links",
+                    "visible": true,
+                    "title": {
+                        "ar": "السيرة",
+                        "en": "Seerah"
+                    },
+                    "items": [],
+                    "contentType": "seerah",
+                    "seasons": [
+                        {
+                            "id": "season-1111111111111111",
+                            "title": {
+                                "ar": "الموسم الأول",
+                                "en": "Season one"
+                            },
+                            "episodes": [
+                                {
+                                    "id": "ep-a",
+                                    "number": 1,
+                                    "title": {
+                                        "ar": "حلقة 1",
+                                        "en": "Episode 1"
+                                    },
+                                    "media": {
+                                        "audio": {
+                                            "file": "Library-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+                                            "bytes": 2048,
+                                            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                                        }
+                                    },
+                                    "order": 2
+                                },
+                                {
+                                    "id": "ep-b",
+                                    "number": 2,
+                                    "title": {
+                                        "ar": "حلقة 2",
+                                        "en": "Episode 2"
+                                    },
+                                    "media": {
+                                        "audio": {
+                                            "file": "Library-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp3",
+                                            "bytes": 2048,
+                                            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                                        }
+                                    },
+                                    "order": 1
+                                },
+                                {
+                                    "id": "ep-c",
+                                    "number": 3,
+                                    "title": {
+                                        "ar": "حلقة 3",
+                                        "en": "Episode 3"
+                                    },
+                                    "media": {
+                                        "audio": {
+                                            "file": "Library-cccccccccccccccccccccccccccccccc.mp3",
+                                            "bytes": 2048,
+                                            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                                        }
+                                    },
+                                    "order": 3
+                                }
+                            ]
+                        },
+                        {
+                            "id": "season-2222222222222222",
+                            "title": {
+                                "ar": "الموسم الثاني",
+                                "en": "Season two"
+                            },
+                            "episodes": [
+                                {
+                                    "id": "ep-d",
+                                    "number": 1,
+                                    "title": {
+                                        "ar": "حلقة 1",
+                                        "en": "Episode 1"
+                                    },
+                                    "media": {
+                                        "audio": {
+                                            "file": "Library-dddddddddddddddddddddddddddddddd.mp3",
+                                            "bytes": 2048,
+                                            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    ],
+                    "aliases": [
+                        "old-seerah"
+                    ],
+                    "cover": "https://covers.example.test/seerah.jpg"
+                },
+                {
+                    "id": "s-companions",
+                    "kind": "links",
+                    "visible": true,
+                    "title": {
+                        "ar": "الصحابة",
+                        "en": "Companions"
+                    },
+                    "items": [],
+                    "contentType": "companions",
+                    "seasons": [
+                        {
+                            "id": "season-3333333333333333",
+                            "title": {
+                                "ar": "العشرة",
+                                "en": "The ten"
+                            },
+                            "episodes": [
+                                {
+                                    "id": "ep-e",
+                                    "number": 1,
+                                    "title": {
+                                        "ar": "حلقة 1",
+                                        "en": "Episode 1"
+                                    },
+                                    "media": {
+                                        "audio": {
+                                            "file": "Library-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.mp3",
+                                            "bytes": 2048,
+                                            "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+                                        }
+                                    },
+                                    "order": 2
+                                },
+                                {
+                                    "id": "ep-f",
+                                    "number": 2,
+                                    "title": {
+                                        "ar": "حلقة 2",
+                                        "en": "Episode 2"
+                                    },
+                                    "media": {
+                                        "audio": {
+                                            "file": "Library-ffffffffffffffffffffffffffffffff.mp3",
+                                            "bytes": 2048,
+                                            "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                                        }
+                                    },
+                                    "order": 1
+                                }
+                            ],
+                            "cover": "https://covers.example.test/ten.jpg"
+                        }
+                    ],
+                    "aliases": [
+                        "sahaba"
+                    ]
+                }
+            ]
+        },
+        "library": {
+            "quran": {
+                "readerLevel": 1,
+                "editions": [
+                    {
+                        "key": "tajweed",
+                        "id": 19,
+                        "available": true
+                    },
+                    {
+                        "key": "madinah",
+                        "id": 1,
+                        "available": true
+                    }
+                ],
+                "translations": [
+                    {
+                        "key": "quranenc:english_rwwad",
+                        "enabled": false,
+                        "language": "en",
+                        "name": {
+                            "ar": "ترجمة معاني القرآن الكريم إلى الإنجليزية (مركز رواد الترجمة)",
+                            "en": "English translation of the meanings (Rowwad Translation Center)"
+                        },
+                        "attribution": {
+                            "ar": "المصدر: موقع QuranEnc.com — مركز رواد الترجمة",
+                            "en": "Source: QuranEnc.com — Rowwad Translation Center"
+                        },
+                        "host": "quranenc.com"
+                    }
+                ],
+                "reciters": [
+                    {
+                        "id": "mp3quran-121",
+                        "riwaya": "warsh",
+                        "license": "verified",
+                        "timing": "none",
+                        "disabledSurahs": [
+                            2,
+                            18
+                        ],
+                        "portrait": "https://www.mp3quran.net/synthetic/reciter.jpg"
+                    }
+                ],
+                "audioSources": [
+                    {
+                        "key": "mp3quran",
+                        "enabled": true
+                    },
+                    {
+                        "key": "quran-foundation",
+                        "enabled": true
+                    }
+                ]
+            }
+        },
+        "reciters": null
+    },
+    "changed": {
+        "library": {
+            "schemaVersion": 1,
+            "version": 1,
+            "library": {
+                "articles": [
+                    {
+                        "id": "both-stay",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "عنوان both-stay",
+                            "en": "Title both-stay"
+                        },
+                        "description": {
+                            "ar": "وصف عربي",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "نص عربي both-stay",
+                            "en": "English body both-stay"
+                        },
+                        "references": {
+                            "ar": "مرجع",
+                            "en": "Reference"
+                        },
+                        "locales": [
+                            "ar",
+                            "en"
+                        ]
+                    },
+                    {
+                        "id": "english-stands-in",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "Title english-stands-in",
+                            "en": "Title english-stands-in"
+                        },
+                        "description": {
+                            "ar": "English description",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "English body english-stands-in",
+                            "en": "English body english-stands-in"
+                        },
+                        "references": {
+                            "ar": "Reference",
+                            "en": "Reference"
+                        },
+                        "updatedAt": 1797906816,
+                        "locales": [
+                            "en"
+                        ],
+                        "localeFallback": {
+                            "ar": "en"
+                        }
+                    }
+                ],
+                "articleCategories": [
+                    {
+                        "id": "repentance",
+                        "title": {
+                            "ar": "التوبة والاستغفار",
+                            "en": "Repentance & Forgiveness"
+                        },
+                        "order": 0,
+                        "visible": true
+                    },
+                    {
+                        "id": "patience",
+                        "title": {
+                            "ar": "الصبر والابتلاء",
+                            "en": "Patience & Trials"
+                        },
+                        "order": 1,
+                        "visible": true
+                    },
+                    {
+                        "id": "provision",
+                        "title": {
+                            "ar": "الرزق والتوكل",
+                            "en": "Provision & Reliance on Allah"
+                        },
+                        "order": 2,
+                        "visible": true
+                    },
+                    {
+                        "id": "heart",
+                        "title": {
+                            "ar": "إصلاح القلب",
+                            "en": "Purification of the Heart"
+                        },
+                        "order": 3,
+                        "visible": true
+                    },
+                    {
+                        "id": "family",
+                        "title": {
+                            "ar": "الأسرة وتربية الأبناء",
+                            "en": "Family & Parenting"
+                        },
+                        "order": 4,
+                        "visible": true
+                    },
+                    {
+                        "id": "finance",
+                        "title": {
+                            "ar": "المعاملات المالية",
+                            "en": "Islamic Financial Transactions"
+                        },
+                        "order": 5,
+                        "visible": true
+                    },
+                    {
+                        "id": "occasions",
+                        "title": {
+                            "ar": "المناسبات الدينية",
+                            "en": "Islamic Occasions"
+                        },
+                        "order": 6,
+                        "visible": true
+                    }
+                ],
+                "articleSchemaVersion": 1,
+                "hadithProvider": {
+                    "primary": "internal-archive",
+                    "secondary": null,
+                    "useCached": false,
+                    "providers": [
+                        {
+                            "id": "internal-archive",
+                            "kind": "internal",
+                            "label": {
+                                "ar": "أرشيف مدار الهدى الداخلي (الحزم المثبتة)",
+                                "en": "Madar Al-Huda internal archive (installed packages)"
+                            },
+                            "host": null,
+                            "attribution": {
+                                "ar": "تُعرض كل رواية بمصدرها ودرجتها المسجّلين في سجلها داخل الأرشيف.",
+                                "en": "Every record shows the source and grading recorded in its own archive entry."
+                            },
+                            "terms": {
+                                "ar": "شروط إتاحة كل مصدر مسجّلة في سجل المصدر داخل الأرشيف.",
+                                "en": "The availability terms of each source are recorded in its source record in the archive."
+                            }
+                        }
+                    ]
+                },
+                "quran": {
+                    "readerLevel": 1,
+                    "editions": [
+                        {
+                            "key": "tajweed",
+                            "id": 19,
+                            "available": true
+                        },
+                        {
+                            "key": "madinah",
+                            "id": 1,
+                            "available": true
+                        }
+                    ],
+                    "translations": [
+                        {
+                            "key": "quranenc:english_rwwad",
+                            "enabled": false,
+                            "language": "en",
+                            "name": {
+                                "ar": "ترجمة معاني القرآن الكريم إلى الإنجليزية (مركز رواد الترجمة)",
+                                "en": "English translation of the meanings (Rowwad Translation Center)"
+                            },
+                            "attribution": {
+                                "ar": "المصدر: موقع QuranEnc.com — مركز رواد الترجمة",
+                                "en": "Source: QuranEnc.com — Rowwad Translation Center"
+                            },
+                            "host": "quranenc.com"
+                        }
+                    ],
+                    "reciters": [
+                        {
+                            "id": "mp3quran-121",
+                            "riwaya": "warsh",
+                            "license": "verified",
+                            "timing": "none",
+                            "disabledSurahs": [
+                                2,
+                                18
+                            ]
+                        }
+                    ],
+                    "audioSources": [
+                        {
+                            "key": "mp3quran",
+                            "enabled": true
+                        },
+                        {
+                            "key": "quran-foundation",
+                            "enabled": true
+                        }
+                    ]
+                },
+                "defaults": {
+                    "readerLevel": 2,
+                    "reading": {
+                        "fontSize": 32,
+                        "paper": "warm",
+                        "mode": "swipe"
+                    },
+                    "memorize": {
+                        "target": 7,
+                        "view": "firstWord"
+                    },
+                    "playback": {
+                        "speed": 1.25
+                    },
+                    "qibla": {
+                        "guidanceAr": "ابتعد عن المعادن",
+                        "guidanceEn": "Stay away from metal"
+                    },
+                    "prayer": [
+                        {
+                            "country": "EG",
+                            "method": "muslimWorldLeague",
+                            "iqama": {
+                                "fajr": 33
+                            },
+                            "hanafiAsr": true
+                        }
+                    ],
+                    "calendar": {
+                        "hijriAdjust": 1,
+                        "hidden": [
+                            "islamic-new-year"
+                        ],
+                        "overrides": [
+                            {
+                                "id": "ramadan-start",
+                                "hijriYear": 1450,
+                                "gregorian": "2029-01-17"
+                            }
+                        ]
+                    }
+                },
+                "worship": {
+                    "readerLevel": 2,
+                    "zakat": {
+                        "basis": "silver",
+                        "gold": {
+                            "asOf": "2026-12-22",
+                            "currency": "EGP",
+                            "maxAgeDays": 30,
+                            "perGram": 5000.5,
+                            "source": "Synthetic source",
+                            "sourceUrl": "https://prices.example.test/"
+                        },
+                        "silver": {
+                            "asOf": "2026-12-22",
+                            "currency": "EGP",
+                            "maxAgeDays": 30,
+                            "perGram": 60,
+                            "source": "Synthetic source",
+                            "sourceUrl": "https://prices.example.test/"
+                        }
+                    },
+                    "defaults": {
+                        "khatma": {
+                            "pagesPerSession": 4
+                        },
+                        "tasbih": {
+                            "goal": 100,
+                            "phrase": 2
+                        }
+                    }
+                }
+            },
+            "appearance": {
+                "sections": [
+                    {
+                        "id": "duas",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "names",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "hadith",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "fiqh",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "articles",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "stories",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "radio",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "s-seerah",
+                        "kind": "links",
+                        "visible": true,
+                        "title": {
+                            "ar": "السيرة",
+                            "en": "Seerah"
+                        },
+                        "items": [],
+                        "contentType": "seerah",
+                        "seasons": [
+                            {
+                                "id": "season-1111111111111111",
+                                "title": {
+                                    "ar": "الموسم الأول",
+                                    "en": "Season one"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-a",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                                            }
+                                        },
+                                        "order": 2
+                                    },
+                                    {
+                                        "id": "ep-b",
+                                        "number": 2,
+                                        "title": {
+                                            "ar": "حلقة 2",
+                                            "en": "Episode 2"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                                            }
+                                        },
+                                        "order": 1
+                                    },
+                                    {
+                                        "id": "ep-c",
+                                        "number": 3,
+                                        "title": {
+                                            "ar": "حلقة 3",
+                                            "en": "Episode 3"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-cccccccccccccccccccccccccccccccc.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                                            }
+                                        },
+                                        "order": 3
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "season-2222222222222222",
+                                "title": {
+                                    "ar": "الموسم الثاني",
+                                    "en": "Season two"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-d",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-dddddddddddddddddddddddddddddddd.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "aliases": [
+                            "old-seerah"
+                        ]
+                    },
+                    {
+                        "id": "s-companions",
+                        "kind": "links",
+                        "visible": true,
+                        "title": {
+                            "ar": "الصحابة",
+                            "en": "Companions"
+                        },
+                        "items": [],
+                        "contentType": "companions",
+                        "seasons": [
+                            {
+                                "id": "season-3333333333333333",
+                                "title": {
+                                    "ar": "العشرة",
+                                    "en": "The ten"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-e",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+                                            }
+                                        },
+                                        "order": 2
+                                    },
+                                    {
+                                        "id": "ep-f",
+                                        "number": 2,
+                                        "title": {
+                                            "ar": "حلقة 2",
+                                            "en": "Episode 2"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-ffffffffffffffffffffffffffffffff.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                                            }
+                                        },
+                                        "order": 1
+                                    }
+                                ]
+                            }
+                        ],
+                        "aliases": [
+                            "sahaba"
+                        ]
+                    }
+                ]
+            }
+        },
+        "articles": {
+            "schemaVersion": 1,
+            "kind": "published_articles",
+            "contentVersion": "7109b2c58a0f28f4d438ff5a4180b0321ed2744e82125a1f83c83ab4c06c22b8",
+            "categories": [
+                {
+                    "id": "repentance",
+                    "title": {
+                        "ar": "التوبة والاستغفار",
+                        "en": "Repentance & Forgiveness"
+                    },
+                    "order": 0,
+                    "visible": true
+                },
+                {
+                    "id": "patience",
+                    "title": {
+                        "ar": "الصبر والابتلاء",
+                        "en": "Patience & Trials"
+                    },
+                    "order": 1,
+                    "visible": true
+                },
+                {
+                    "id": "provision",
+                    "title": {
+                        "ar": "الرزق والتوكل",
+                        "en": "Provision & Reliance on Allah"
+                    },
+                    "order": 2,
+                    "visible": true
+                },
+                {
+                    "id": "heart",
+                    "title": {
+                        "ar": "إصلاح القلب",
+                        "en": "Purification of the Heart"
+                    },
+                    "order": 3,
+                    "visible": true
+                },
+                {
+                    "id": "family",
+                    "title": {
+                        "ar": "الأسرة وتربية الأبناء",
+                        "en": "Family & Parenting"
+                    },
+                    "order": 4,
+                    "visible": true
+                },
+                {
+                    "id": "finance",
+                    "title": {
+                        "ar": "المعاملات المالية",
+                        "en": "Islamic Financial Transactions"
+                    },
+                    "order": 5,
+                    "visible": true
+                },
+                {
+                    "id": "occasions",
+                    "title": {
+                        "ar": "المناسبات الدينية",
+                        "en": "Islamic Occasions"
+                    },
+                    "order": 6,
+                    "visible": true
+                }
+            ],
+            "articles": [
+                {
+                    "id": "both-stay",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان both-stay",
+                        "en": "Title both-stay"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي both-stay",
+                        "en": "English body both-stay"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-only",
+                    "categoryId": "heart",
+                    "title": {
+                        "en": "Title english-only"
+                    },
+                    "description": {
+                        "en": "English description"
+                    },
+                    "body": {
+                        "en": "English body english-only"
+                    },
+                    "references": {
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906814,
+                    "locales": [
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-stands-in",
+                    "categoryId": "heart",
+                    "title": {
+                        "en": "Title english-stands-in"
+                    },
+                    "description": {
+                        "en": "English description"
+                    },
+                    "body": {
+                        "en": "English body english-stands-in"
+                    },
+                    "references": {
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906816,
+                    "locales": [
+                        "en"
+                    ],
+                    "localeFallback": {
+                        "ar": "en"
+                    },
+                    "status": "published",
+                    "sharePage": true
+                }
+            ]
+        },
+        "articlesOld": {
+            "schemaVersion": 1,
+            "kind": "published_articles",
+            "contentVersion": "a47269d11f8745cd56647c4edabebe4394335c289c4cb878d266396e94c7cfcc",
+            "categories": [
+                {
+                    "id": "repentance",
+                    "title": {
+                        "ar": "التوبة والاستغفار",
+                        "en": "Repentance & Forgiveness"
+                    },
+                    "order": 0,
+                    "visible": true
+                },
+                {
+                    "id": "patience",
+                    "title": {
+                        "ar": "الصبر والابتلاء",
+                        "en": "Patience & Trials"
+                    },
+                    "order": 1,
+                    "visible": true
+                },
+                {
+                    "id": "provision",
+                    "title": {
+                        "ar": "الرزق والتوكل",
+                        "en": "Provision & Reliance on Allah"
+                    },
+                    "order": 2,
+                    "visible": true
+                },
+                {
+                    "id": "heart",
+                    "title": {
+                        "ar": "إصلاح القلب",
+                        "en": "Purification of the Heart"
+                    },
+                    "order": 3,
+                    "visible": true
+                },
+                {
+                    "id": "family",
+                    "title": {
+                        "ar": "الأسرة وتربية الأبناء",
+                        "en": "Family & Parenting"
+                    },
+                    "order": 4,
+                    "visible": true
+                },
+                {
+                    "id": "finance",
+                    "title": {
+                        "ar": "المعاملات المالية",
+                        "en": "Islamic Financial Transactions"
+                    },
+                    "order": 5,
+                    "visible": true
+                },
+                {
+                    "id": "occasions",
+                    "title": {
+                        "ar": "المناسبات الدينية",
+                        "en": "Islamic Occasions"
+                    },
+                    "order": 6,
+                    "visible": true
+                }
+            ],
+            "articles": [
+                {
+                    "id": "both-stay",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان both-stay",
+                        "en": "Title both-stay"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي both-stay",
+                        "en": "English body both-stay"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-stands-in",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "Title english-stands-in",
+                        "en": "Title english-stands-in"
+                    },
+                    "description": {
+                        "ar": "English description",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "English body english-stands-in",
+                        "en": "English body english-stands-in"
+                    },
+                    "references": {
+                        "ar": "Reference",
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906816,
+                    "locales": [
+                        "en"
+                    ],
+                    "localeFallback": {
+                        "ar": "en"
+                    },
+                    "status": "published",
+                    "sharePage": true
+                }
+            ]
+        },
+        "ramadanTabular": "2029-01-16"
+    },
+    "back": {
+        "library": {
+            "schemaVersion": 1,
+            "version": 1,
+            "library": {
+                "articles": [
+                    {
+                        "id": "both-stay",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "عنوان both-stay",
+                            "en": "Title both-stay"
+                        },
+                        "description": {
+                            "ar": "وصف عربي",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "نص عربي both-stay",
+                            "en": "English body both-stay"
+                        },
+                        "references": {
+                            "ar": "مرجع",
+                            "en": "Reference"
+                        },
+                        "locales": [
+                            "ar",
+                            "en"
+                        ]
+                    },
+                    {
+                        "id": "english-only",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "عنوان english-only",
+                            "en": "Title english-only"
+                        },
+                        "description": {
+                            "ar": "وصف عربي",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "نص عربي english-only",
+                            "en": "English body english-only"
+                        },
+                        "references": {
+                            "ar": "مرجع",
+                            "en": "Reference"
+                        },
+                        "updatedAt": 1797906841,
+                        "locales": [
+                            "ar",
+                            "en"
+                        ]
+                    },
+                    {
+                        "id": "english-stands-in",
+                        "categoryId": "heart",
+                        "title": {
+                            "ar": "Title english-stands-in",
+                            "en": "Title english-stands-in"
+                        },
+                        "description": {
+                            "ar": "English description",
+                            "en": "English description"
+                        },
+                        "body": {
+                            "ar": "English body english-stands-in",
+                            "en": "English body english-stands-in"
+                        },
+                        "references": {
+                            "ar": "Reference",
+                            "en": "Reference"
+                        },
+                        "updatedAt": 1797906816,
+                        "locales": [
+                            "en"
+                        ],
+                        "localeFallback": {
+                            "ar": "en"
+                        }
+                    }
+                ],
+                "articleCategories": [
+                    {
+                        "id": "repentance",
+                        "title": {
+                            "ar": "التوبة والاستغفار",
+                            "en": "Repentance & Forgiveness"
+                        },
+                        "order": 0,
+                        "visible": true
+                    },
+                    {
+                        "id": "patience",
+                        "title": {
+                            "ar": "الصبر والابتلاء",
+                            "en": "Patience & Trials"
+                        },
+                        "order": 1,
+                        "visible": true
+                    },
+                    {
+                        "id": "provision",
+                        "title": {
+                            "ar": "الرزق والتوكل",
+                            "en": "Provision & Reliance on Allah"
+                        },
+                        "order": 2,
+                        "visible": true
+                    },
+                    {
+                        "id": "heart",
+                        "title": {
+                            "ar": "إصلاح القلب",
+                            "en": "Purification of the Heart"
+                        },
+                        "order": 3,
+                        "visible": true
+                    },
+                    {
+                        "id": "family",
+                        "title": {
+                            "ar": "الأسرة وتربية الأبناء",
+                            "en": "Family & Parenting"
+                        },
+                        "order": 4,
+                        "visible": true
+                    },
+                    {
+                        "id": "finance",
+                        "title": {
+                            "ar": "المعاملات المالية",
+                            "en": "Islamic Financial Transactions"
+                        },
+                        "order": 5,
+                        "visible": true
+                    },
+                    {
+                        "id": "occasions",
+                        "title": {
+                            "ar": "المناسبات الدينية",
+                            "en": "Islamic Occasions"
+                        },
+                        "order": 6,
+                        "visible": true
+                    }
+                ],
+                "articleSchemaVersion": 1,
+                "hadithProvider": {
+                    "primary": "hadeethenc",
+                    "secondary": "internal-archive",
+                    "useCached": true,
+                    "providers": [
+                        {
+                            "id": "hadeethenc",
+                            "kind": "external",
+                            "label": {
+                                "ar": "موسوعة الأحاديث النبوية (HadeethEnc)",
+                                "en": "HadeethEnc encyclopedia"
+                            },
+                            "host": "hadeethenc.com",
+                            "attribution": {
+                                "ar": "المصدر: موقع HadeethEnc.com، ويجب إظهار هذا العزو مع كل نص منه.",
+                                "en": "Source: HadeethEnc.com. This credit must be shown with every text from it."
+                            },
+                            "terms": {
+                                "ar": "يُستخدم عبر واجهته العامة وفق شروط الناشر المعلنة على موقعه.",
+                                "en": "Used through its public API under the publisher's terms stated on its site."
+                            }
+                        },
+                        {
+                            "id": "internal-archive",
+                            "kind": "internal",
+                            "label": {
+                                "ar": "أرشيف مدار الهدى الداخلي (الحزم المثبتة)",
+                                "en": "Madar Al-Huda internal archive (installed packages)"
+                            },
+                            "host": null,
+                            "attribution": {
+                                "ar": "تُعرض كل رواية بمصدرها ودرجتها المسجّلين في سجلها داخل الأرشيف.",
+                                "en": "Every record shows the source and grading recorded in its own archive entry."
+                            },
+                            "terms": {
+                                "ar": "شروط إتاحة كل مصدر مسجّلة في سجل المصدر داخل الأرشيف.",
+                                "en": "The availability terms of each source are recorded in its source record in the archive."
+                            }
+                        }
+                    ]
+                },
+                "quran": {
+                    "readerLevel": 1,
+                    "editions": [
+                        {
+                            "key": "tajweed",
+                            "id": 19,
+                            "available": true
+                        },
+                        {
+                            "key": "madinah",
+                            "id": 1,
+                            "available": true
+                        }
+                    ],
+                    "translations": [
+                        {
+                            "key": "quranenc:english_rwwad",
+                            "enabled": true,
+                            "language": "en",
+                            "name": {
+                                "ar": "ترجمة معاني القرآن الكريم إلى الإنجليزية (مركز رواد الترجمة)",
+                                "en": "English translation of the meanings (Rowwad Translation Center)"
+                            },
+                            "attribution": {
+                                "ar": "المصدر: موقع QuranEnc.com — مركز رواد الترجمة",
+                                "en": "Source: QuranEnc.com — Rowwad Translation Center"
+                            },
+                            "host": "quranenc.com"
+                        }
+                    ],
+                    "reciters": [
+                        {
+                            "id": "mp3quran-121",
+                            "riwaya": "hafs",
+                            "license": "verified",
+                            "timing": "inherit",
+                            "disabledSurahs": []
+                        }
+                    ],
+                    "audioSources": [
+                        {
+                            "key": "mp3quran",
+                            "enabled": true
+                        },
+                        {
+                            "key": "quran-foundation",
+                            "enabled": true
+                        }
+                    ]
+                },
+                "defaults": {
+                    "readerLevel": 2,
+                    "memorize": {
+                        "target": 7,
+                        "view": "firstWord"
+                    },
+                    "playback": {
+                        "speed": 1.25
+                    },
+                    "calendar": {
+                        "overrides": [
+                            {
+                                "id": "ramadan-start",
+                                "hijriYear": 1450,
+                                "gregorian": "2029-01-17"
+                            }
+                        ]
+                    }
+                },
+                "worship": {
+                    "readerLevel": 2,
+                    "zakat": {
+                        "gold": {
+                            "asOf": "2026-12-22",
+                            "currency": "EGP",
+                            "maxAgeDays": 30,
+                            "perGram": 5000.5,
+                            "source": "Synthetic source",
+                            "sourceUrl": "https://prices.example.test/"
+                        }
+                    }
+                }
+            },
+            "appearance": {
+                "sections": [
+                    {
+                        "id": "duas",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "names",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "hadith",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "fiqh",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "articles",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "stories",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "radio",
+                        "kind": "builtin",
+                        "visible": true
+                    },
+                    {
+                        "id": "s-seerah",
+                        "kind": "links",
+                        "visible": true,
+                        "title": {
+                            "ar": "السيرة",
+                            "en": "Seerah"
+                        },
+                        "items": [],
+                        "contentType": "seerah",
+                        "seasons": [
+                            {
+                                "id": "season-1111111111111111",
+                                "title": {
+                                    "ar": "الموسم الأول",
+                                    "en": "Season one"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-a",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                                            }
+                                        },
+                                        "order": 2
+                                    },
+                                    {
+                                        "id": "ep-b",
+                                        "number": 2,
+                                        "title": {
+                                            "ar": "حلقة 2",
+                                            "en": "Episode 2"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                                            }
+                                        },
+                                        "order": 1
+                                    },
+                                    {
+                                        "id": "ep-c",
+                                        "number": 3,
+                                        "title": {
+                                            "ar": "حلقة 3",
+                                            "en": "Episode 3"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-cccccccccccccccccccccccccccccccc.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                                            }
+                                        },
+                                        "order": 3
+                                    }
+                                ]
+                            },
+                            {
+                                "id": "season-2222222222222222",
+                                "title": {
+                                    "ar": "الموسم الثاني",
+                                    "en": "Season two"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-d",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-dddddddddddddddddddddddddddddddd.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                                            }
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "id": "s-companions",
+                        "kind": "links",
+                        "visible": true,
+                        "title": {
+                            "ar": "الصحابة",
+                            "en": "Companions"
+                        },
+                        "items": [],
+                        "contentType": "companions",
+                        "seasons": [
+                            {
+                                "id": "season-3333333333333333",
+                                "title": {
+                                    "ar": "العشرة",
+                                    "en": "The ten"
+                                },
+                                "episodes": [
+                                    {
+                                        "id": "ep-e",
+                                        "number": 1,
+                                        "title": {
+                                            "ar": "حلقة 1",
+                                            "en": "Episode 1"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+                                            }
+                                        },
+                                        "order": 2
+                                    },
+                                    {
+                                        "id": "ep-f",
+                                        "number": 2,
+                                        "title": {
+                                            "ar": "حلقة 2",
+                                            "en": "Episode 2"
+                                        },
+                                        "media": {
+                                            "audio": {
+                                                "file": "Library-ffffffffffffffffffffffffffffffff.mp3",
+                                                "bytes": 2048,
+                                                "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+                                            }
+                                        },
+                                        "order": 1
+                                    }
+                                ]
+                            }
+                        ],
+                        "aliases": [
+                            "sahaba"
+                        ]
+                    }
+                ]
+            }
+        },
+        "articles": {
+            "schemaVersion": 1,
+            "kind": "published_articles",
+            "contentVersion": "f8b5c4c8e52e4551f505e7393401c720627c68b984449a9f7838e719f40d800b",
+            "categories": [
+                {
+                    "id": "repentance",
+                    "title": {
+                        "ar": "التوبة والاستغفار",
+                        "en": "Repentance & Forgiveness"
+                    },
+                    "order": 0,
+                    "visible": true
+                },
+                {
+                    "id": "patience",
+                    "title": {
+                        "ar": "الصبر والابتلاء",
+                        "en": "Patience & Trials"
+                    },
+                    "order": 1,
+                    "visible": true
+                },
+                {
+                    "id": "provision",
+                    "title": {
+                        "ar": "الرزق والتوكل",
+                        "en": "Provision & Reliance on Allah"
+                    },
+                    "order": 2,
+                    "visible": true
+                },
+                {
+                    "id": "heart",
+                    "title": {
+                        "ar": "إصلاح القلب",
+                        "en": "Purification of the Heart"
+                    },
+                    "order": 3,
+                    "visible": true
+                },
+                {
+                    "id": "family",
+                    "title": {
+                        "ar": "الأسرة وتربية الأبناء",
+                        "en": "Family & Parenting"
+                    },
+                    "order": 4,
+                    "visible": true
+                },
+                {
+                    "id": "finance",
+                    "title": {
+                        "ar": "المعاملات المالية",
+                        "en": "Islamic Financial Transactions"
+                    },
+                    "order": 5,
+                    "visible": true
+                },
+                {
+                    "id": "occasions",
+                    "title": {
+                        "ar": "المناسبات الدينية",
+                        "en": "Islamic Occasions"
+                    },
+                    "order": 6,
+                    "visible": true
+                }
+            ],
+            "articles": [
+                {
+                    "id": "both-stay",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان both-stay",
+                        "en": "Title both-stay"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي both-stay",
+                        "en": "English body both-stay"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-only",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان english-only",
+                        "en": "Title english-only"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي english-only",
+                        "en": "English body english-only"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906841,
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-stands-in",
+                    "categoryId": "heart",
+                    "title": {
+                        "en": "Title english-stands-in"
+                    },
+                    "description": {
+                        "en": "English description"
+                    },
+                    "body": {
+                        "en": "English body english-stands-in"
+                    },
+                    "references": {
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906816,
+                    "locales": [
+                        "en"
+                    ],
+                    "localeFallback": {
+                        "ar": "en"
+                    },
+                    "status": "published",
+                    "sharePage": true
+                }
+            ]
+        },
+        "articlesOld": {
+            "schemaVersion": 1,
+            "kind": "published_articles",
+            "contentVersion": "f8b5c4c8e52e4551f505e7393401c720627c68b984449a9f7838e719f40d800b",
+            "categories": [
+                {
+                    "id": "repentance",
+                    "title": {
+                        "ar": "التوبة والاستغفار",
+                        "en": "Repentance & Forgiveness"
+                    },
+                    "order": 0,
+                    "visible": true
+                },
+                {
+                    "id": "patience",
+                    "title": {
+                        "ar": "الصبر والابتلاء",
+                        "en": "Patience & Trials"
+                    },
+                    "order": 1,
+                    "visible": true
+                },
+                {
+                    "id": "provision",
+                    "title": {
+                        "ar": "الرزق والتوكل",
+                        "en": "Provision & Reliance on Allah"
+                    },
+                    "order": 2,
+                    "visible": true
+                },
+                {
+                    "id": "heart",
+                    "title": {
+                        "ar": "إصلاح القلب",
+                        "en": "Purification of the Heart"
+                    },
+                    "order": 3,
+                    "visible": true
+                },
+                {
+                    "id": "family",
+                    "title": {
+                        "ar": "الأسرة وتربية الأبناء",
+                        "en": "Family & Parenting"
+                    },
+                    "order": 4,
+                    "visible": true
+                },
+                {
+                    "id": "finance",
+                    "title": {
+                        "ar": "المعاملات المالية",
+                        "en": "Islamic Financial Transactions"
+                    },
+                    "order": 5,
+                    "visible": true
+                },
+                {
+                    "id": "occasions",
+                    "title": {
+                        "ar": "المناسبات الدينية",
+                        "en": "Islamic Occasions"
+                    },
+                    "order": 6,
+                    "visible": true
+                }
+            ],
+            "articles": [
+                {
+                    "id": "both-stay",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان both-stay",
+                        "en": "Title both-stay"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي both-stay",
+                        "en": "English body both-stay"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-only",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "عنوان english-only",
+                        "en": "Title english-only"
+                    },
+                    "description": {
+                        "ar": "وصف عربي",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "نص عربي english-only",
+                        "en": "English body english-only"
+                    },
+                    "references": {
+                        "ar": "مرجع",
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906841,
+                    "locales": [
+                        "ar",
+                        "en"
+                    ],
+                    "status": "published",
+                    "sharePage": true
+                },
+                {
+                    "id": "english-stands-in",
+                    "categoryId": "heart",
+                    "title": {
+                        "ar": "Title english-stands-in",
+                        "en": "Title english-stands-in"
+                    },
+                    "description": {
+                        "ar": "English description",
+                        "en": "English description"
+                    },
+                    "body": {
+                        "ar": "English body english-stands-in",
+                        "en": "English body english-stands-in"
+                    },
+                    "references": {
+                        "ar": "Reference",
+                        "en": "Reference"
+                    },
+                    "updatedAt": 1797906816,
+                    "locales": [
+                        "en"
+                    ],
+                    "localeFallback": {
+                        "ar": "en"
+                    },
+                    "status": "published",
+                    "sharePage": true
+                }
+            ]
+        }
+    }
+}

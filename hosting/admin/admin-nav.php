@@ -32,7 +32,7 @@ const ADMIN_LIBRARY_PAGES = [
 ];
 
 const ADMIN_ACADEMY_GROUPS = [
-    'المنهج والدروس' => ['overview', 'curriculum', 'lessons', 'editor'],
+    'المنهج والدروس' => ['overview', 'builder', 'curriculum', 'lessons', 'editor'],
     'الامتحانات' => ['exams', 'bank'],
     'الوسائط والروابط' => ['media', 'links'],
     'المتابعة والتخزين' => ['center', 'storage'],
@@ -101,6 +101,9 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
     // Library management pages live with the library content.
     $library[] = $page('library_sections');
     $library[] = $page('library_promo');
+    // M4: the owner-only catalogue pages (series, articles and the Hadith provider; Quran resources).
+    $library[] = $page('library_catalog');
+    $library[] = $page('quran_catalog');
     $add = $link('library_sections', 'library_sections:new', [], '+ قسم جديد');
     $add['extra'] = true;
     $library[] = $add;
@@ -110,13 +113,13 @@ function adminNavigation(array $sections, array $librarySections, callable $canS
     $areas = [
         'home' => ['اليوم' => [$page('home')]],
         'review' => ['المراجعة والنشر' => [$page('review'), $page('chatgpt'), $page('journeys'), $page('pilot'), $page('history')]],
-        'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('widget_content')]],
+        'adhkar' => ['الأذكار والأدعية' => [$page('daily'), $page('adhkar_groups'), $page('daily_duas'), $page('merits'), $page('hisn'), $page('duas'), $page('worship_catalog'), $page('widget_content')]],
         'library' => ['المكتبة' => $library],
         'journeys' => ['الرحلات الإيمانية' => [$journeysHub, $page('tafsir_journey')]],
         'academy' => array_map(static fn (array $keys): array => array_map($tab, $keys), ADMIN_ACADEMY_GROUPS),
         'knowledge' => ['المعرفة والعلاقات' => [$page('catalog'), $page('relationships'), $page('topics'), $page('graph')]],
         'import' => ['الاستيراد' => [$page('import_wizard'), $page('import_center'), $tab('import'), $tab('drive')]],
-        'app' => ['التطبيق' => [$page('appearance'), $page('app_settings'), $page('releases')]],
+        'app' => ['التطبيق' => [$page('appearance'), $page('app_settings'), $page('defaults_catalog'), $page('releases')]],
         'system' => ['النظام' => [$page('reports'), $page('users'), $page('audit'), $page('cloud'), $page('account')]],
     ];
     if (function_exists('m2Enabled') && m2Enabled()) {
@@ -261,6 +264,11 @@ const ADMIN_SHELL_EN = [
     'انتقل إلى المحتوى' => 'Skip to content', 'المالك' => 'Owner', 'مراجع علمي' => 'Scholarly reviewer', 'محرر' => 'Editor',
     'استوديو التصميم' => 'Design Studio', 'مساحة التحرير' => 'Editing workspace', 'العمليات الجماعية' => 'Bulk operations',
     'الأرشيف وسلة المحذوفات' => 'Archive & recycle bin', 'سجل المحتوى الموحد' => 'Unified content registry',
+    'المكتبة: السلاسل والمقالات والحديث' => 'Library: series, articles & Hadith provider',
+    'منشئ المناهج' => 'Curriculum builder',
+    'القرآن: المصاحف والقراء والترجمات والخدمة' => 'Quran: editions, reciters, translations & service',
+    'الإعدادات الافتراضية والتقويم' => 'Defaults & calendar',
+    'الأذكار والأدعية والحصن والأسماء والزكاة' => 'Adhkar, duas, Hisn, Names & zakat',
 ];
 
 function adminTranslateLabel(string $label, string $lang): string

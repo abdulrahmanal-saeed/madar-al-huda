@@ -2,6 +2,8 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:madar_al_huda/core/audio/audio_playback.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
+import 'package:madar_al_huda/core/storage/key_value_store.dart';
+import 'package:madar_al_huda/features/quran/application/reading_preferences.dart';
 import 'package:madar_al_huda/features/quran/data/quran_services.dart';
 import 'package:madar_al_huda/features/quran/data/verse_timings.dart';
 import 'package:madar_al_huda/features/quran/presentation/mushaf_page_view.dart';
@@ -28,7 +30,10 @@ class _ChangingRecitation extends AudioPlayback {
 
 void main() {
   testWidgets('the Mushaf reopens where reading stopped', (tester) async {
-    final store = await pumpMadarApp(tester, initialLocation: AppRoutes.quran);
+    final store = InMemoryKeyValueStore({
+      ReadingPreferencesController.key: '{"mode":"scroll"}',
+    });
+    await pumpMadarApp(tester, initialLocation: AppRoutes.quran, store: store);
     for (var i = 0; i < 6; i++) {
       await tester.fling(
         find.byType(Scrollable).first,

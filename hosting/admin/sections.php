@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bulk.php';
+require_once __DIR__ . '/library-catalog.php';
 
 /*
  * Library sections managed from the dashboard: order, visibility, and new
@@ -161,9 +162,26 @@ function changeSections(array $payload, bool $delete, ?string $staged = null, ?s
             $index = sectionIndex($sections, $id);
             if ($sections[$index]['kind'] !== 'links') throw new InvalidArgumentException('النوع للأقسام الإضافية فقط.');
             $type = field('content_type');
-            if (!in_array($type, ['', 'seerah', 'companions'], true)) throw new InvalidArgumentException('نوع القسم غير صالح.');
+            if (!in_array($type, ['', ...LIBRARY_LINK_CONTENT_TYPES], true)) throw new InvalidArgumentException('نوع القسم غير صالح.');
             if ($type === '') unset($sections[$index]['contentType']);
             else $sections[$index]['contentType'] = $type;
+            break;
+        case 'aliases':
+            // M4-04: old names that still reach this series. Stored by stable id; a name another series or story owns is refused.
+            $index = sectionIndex($sections, $id);
+            if ($sections[$index]['kind'] !== 'links') throw new InvalidArgumentException('الأسماء القديمة للأقسام الإضافية فقط.');
+            $check = $payload;
+            $check['appearance']['sections'] = $sections;
+            $list = array_values(array_filter(array_map('trim', preg_split('/[\r\n,،]+/u', field('aliases')) ?: []), static fn (string $a): bool => $a !== ''));
+            $clean = libraryAssertAliases($check, $id, $list);
+            if ($clean === []) unset($sections[$index]['aliases']);
+            else $sections[$index]['aliases'] = $clean;
+            break;
+        case 'series_cover':
+            $index = sectionIndex($sections, $id);
+            if ($sections[$index]['kind'] !== 'links') throw new InvalidArgumentException('الغلاف للأقسام الإضافية فقط.');
+            if (trim(field('cover')) === '') unset($sections[$index]['cover']);
+            else $sections[$index]['cover'] = httpsLink('cover');
             break;
         case 'add_item':
             $index = sectionIndex($sections, $id);
@@ -188,6 +206,9 @@ function changeSections(array $payload, bool $delete, ?string $staged = null, ?s
         case 'remove_season':
         case 'season_up':
         case 'season_down':
+        case 'episode_up':
+        case 'episode_down':
+        case 'season_cover':
         case 'add_episode':
         case 'rename_episode':
         case 'remove_episode':

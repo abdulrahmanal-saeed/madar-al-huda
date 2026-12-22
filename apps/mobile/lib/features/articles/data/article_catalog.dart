@@ -30,6 +30,50 @@ bool _pair(Object? value) =>
     value.keys.every((key) => key == 'ar' || key == 'en') &&
     value.values.every((value) => value is String);
 
+/// The languages [article] really has. Both, unless the server says so.
+Set<String> _locales(ArticleRecord article) => switch (article['locales']) {
+  null => const {'ar', 'en'},
+  final value => articleStrings(value).toSet(),
+};
+
+/// The language [article] is read in for a reader of Arabic ([ar]) or
+/// English: its own, the one the owner lets stand in for it, or null when it
+/// is not offered in that language.
+String? articleReadingLanguage(ArticleRecord article, bool ar) {
+  final language = ar ? 'ar' : 'en';
+  final own = _locales(article);
+  if (own.contains(language)) return language;
+  final other = articleRecord(article['localeFallback'])[language];
+  return own.contains(other) ? other! as String : null;
+}
+
+bool articleReadableIn(ArticleRecord article, bool ar) =>
+    articleReadingLanguage(article, ar) != null;
+
+/// [row] with the text of the language that stands in for a missing one,
+/// where the owner allows it, and nothing at all in a language it does not
+/// have. Text of a withdrawn language is dropped even if it was sent.
+ArticleRecord _ownText(ArticleRecord row) {
+  if (row['locales'] == null) return row;
+  final reads = {
+    for (final ar in [true, false])
+      ar ? 'ar' : 'en': articleReadingLanguage(row, ar),
+  };
+  return {
+    ...row,
+    for (final field in ['title', 'description', 'body', 'references', 'tags'])
+      if (row[field] case final ArticleRecord value)
+        field: {
+          for (final MapEntry(key: language, value: from) in reads.entries)
+            if (from != null && value[from] != null) language: value[from],
+        },
+  };
+}
+
+bool _written(Object? value, Set<String> languages) =>
+    _pair(value) &&
+    languages.every((l) => articleText(value, l == 'ar').trim().isNotEmpty);
+
 bool _bilingual(Object? value) =>
     _pair(value) &&
     articleText(value, true).trim().isNotEmpty &&
@@ -66,7 +110,10 @@ class ArticleCatalog {
       throw const FormatException('Invalid article catalog');
     }
     final categories = rawCategories.whereType<ArticleRecord>().toList();
-    final articles = rawArticles.whereType<ArticleRecord>().toList();
+    final articles = rawArticles
+        .whereType<ArticleRecord>()
+        .map(_ownText)
+        .toList();
     if (categories.length != rawCategories.length ||
         articles.length != rawArticles.length) {
       throw const FormatException('Invalid article rows');
@@ -87,8 +134,10 @@ class ArticleCatalog {
       if (!_id(article['id']) ||
           !ids.add(article['id']) ||
           article['status'] != 'published' ||
-          !_bilingual(article['title']) ||
-          !_bilingual(article['body']) ||
+          _locales(article).isEmpty ||
+          !const {'ar', 'en'}.containsAll(_locales(article)) ||
+          !_written(article['title'], _locales(article)) ||
+          !_written(article['body'], _locales(article)) ||
           (categoryId != null && !categoryIds.contains(categoryId))) {
         throw const FormatException('Invalid article');
       }
@@ -146,6 +195,19 @@ class ArticleCatalog {
       version,
     );
   }
+
+  /// What a reader of this language is offered: an article withdrawn in it,
+  /// with nothing allowed to stand in for it, is not listed.
+  ArticleCatalog inLanguage(bool ar) =>
+      articles.every((row) => articleReadableIn(row, ar))
+      ? this
+      : ArticleCatalog._(
+          categories,
+          List.unmodifiable(
+            articles.where((row) => articleReadableIn(row, ar)),
+          ),
+          version,
+        );
 
   static int _ordered(ArticleRecord a, ArticleRecord b) {
     final order = ((a['order'] as int?) ?? 0).compareTo(
@@ -266,6 +328,7 @@ final articleCatalogProvider = FutureProvider.autoDispose<ArticleCatalog?>((
       .load<ArticleCatalog?>(
         url: Uri.https('quran.abdulrahmanalsaeed.com', '/admin/', {
           'feed': 'articles',
+          'reader': '2',
         }),
         cacheName: 'madar-articles-v1',
         decode: ArticleCatalog.decode,

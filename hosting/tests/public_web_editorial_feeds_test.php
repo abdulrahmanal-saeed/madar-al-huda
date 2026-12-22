@@ -78,6 +78,17 @@ check(array_column($articles, 'id') === ['first-article', 'first-article'], 'A h
 check(entries(EditorialFeeds::articles($articleFeed, PublishedLibrary::fromPublishedJson(json_encode($hiddenArticles, JSON_THROW_ON_ERROR)))) === [],
     'Articles must respect published library visibility');
 check(entries(EditorialFeeds::articles(['kind' => 'draft_articles'] + $articleFeed, $articleLibrary)) === [], 'Accepted a draft envelope');
+// M4-04: a language the publisher's feed does not list gets no page, and a withdrawn row in the snapshot is not a public row.
+$oneLanguage = ['locales' => ['ar'], 'localeFallback' => ['en' => 'ar']] + $article;
+$localeFeed = ['articles' => [$oneLanguage]] + $articleFeed;
+$localePages = entries(EditorialFeeds::articles($localeFeed, $articleLibrary));
+check(count($localePages) === 1 && $localePages[0]->locale === 'ar', 'A language withdrawn in the feed must not have a page');
+$withdrawn = $currentArticles;
+$withdrawn['library']['articles'][0]['lifecycle'] = ['state' => 'withdrawn'];
+check(entries(EditorialFeeds::articles($articleFeed, PublishedLibrary::fromPublishedJson(json_encode($withdrawn, JSON_THROW_ON_ERROR)))) === [], 'A withdrawn article stayed a public row');
+$approved = $currentArticles;
+$approved['library']['articles'][0]['lifecycle'] = ['state' => 'approved'];
+check(array_column(entries(EditorialFeeds::articles($articleFeed, PublishedLibrary::fromPublishedJson(json_encode($approved, JSON_THROW_ON_ERROR)))), 'id') === ['first-article', 'first-article'], 'An approved lifecycle must stay public');
 check(SourceLink::fromHttps(" \u{200B}", 'https://example.org/reference') === null, 'A source link must have a visible label');
 
 $position = [

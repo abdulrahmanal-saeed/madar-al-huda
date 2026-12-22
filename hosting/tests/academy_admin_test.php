@@ -67,15 +67,28 @@ $item = fn () => academyItem($db, 'lesson', 'FND-AQD-01');
 acaRejects(fn() => academyAdminChange($db, $owner, 'academy_review'), 'غير معروف');
 $selection = 'FND-AQD-01:' . academyPublicationSnapshot(academyPublicationBundle($db, 'FND-AQD-01'));
 $_POST = ['selected_lessons' => [$selection]];
-acaRejects(fn() => academyAdminChange($db, $owner, 'academy_publish'), 'أكّد');
+acaRejects(fn() => academyAdminChange($db, $owner, 'academy_publish'), 'علامة التأكيد');
 $_POST['academy_confirm'] = 'yes';
+acaRejects(fn() => academyAdminChange($db, $owner, 'academy_publish'), 'المعاينة مفقودة');   // a checkbox alone does nothing
 acaRejects(fn() => academyAdminChange($db, $reviewer, 'academy_publish'), 'role');
-aca(str_contains(academyAdminChange($db, $owner, 'academy_publish'), 'تم نشر') && $item()['published_revision'] == 1, 'owner publishes draft with confirmation');
+$lcToken = static function (string $action) use ($db, $owner): string {
+    $preview = academyAdminLifecyclePreview($db, $owner, $action)['lifecycle'];
+    aca($preview['confirmation'] !== null, 'the preview issued a confirmation: ' . implode(' ', $preview['simulation']['errors']));
+    return $preview['confirmation']['token'];
+};
+$beforePreview = $item();
+$_POST['token'] = $lcToken('academy_publish_preview');
+aca($item() === $beforePreview, 'previewing a publication changed nothing');
+aca(str_contains(academyAdminChange($db, $owner, 'academy_publish'), 'نُشر ما راجعته') && $item()['published_revision'] == 1, 'owner publishes draft after the preview and the confirmation');
+acaRejects(fn() => academyAdminChange($db, $owner, 'academy_publish'), 'لا يمكن تنفيذ هذا الإجراء');
 $_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'reason' => 'سبب'];
-acaRejects(fn() => academyAdminChange($db, $owner, 'academy_withdraw'), 'أكّد');
+$_POST['token'] = $lcToken('academy_archive_preview');
+acaRejects(fn() => academyAdminChange($db, $owner, 'academy_withdraw'), 'علامة التأكيد');
 $_POST['academy_confirm'] = 'yes';
-aca(str_contains(academyAdminChange($db, $owner, 'academy_withdraw'), 'أُرشف') && $item()['status'] === 'archived' && $item()['published_revision'] === null, 'the old withdraw action archives, with reason and confirmation');
-$_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'reason' => '', 'academy_confirm' => 'yes'];
+aca(str_contains(academyAdminChange($db, $owner, 'academy_withdraw'), 'أُرشف') && $item()['status'] === 'archived' && $item()['published_revision'] === null, 'the old withdraw action archives, with reason, preview and confirmation');
+$_POST = ['kind' => 'lesson', 'id' => 'FND-AQD-01', 'reason' => ''];
+$_POST['token'] = $lcToken('academy_restore_preview');
+$_POST['academy_confirm'] = 'yes';
 aca(str_contains(academyAdminChange($db, $owner, 'academy_restore'), 'مسودة') && $item()['status'] === 'draft', 'owner brings an archived lesson back to draft');
 acaRejects(fn() => academyAdminChange($db, $reviewer, 'academy_archive'), 'role');
 acaRejects(fn() => academyAdminChange($db, $owner, 'academy_nothing'), 'غير معروف');
@@ -104,11 +117,11 @@ aca(str_contains($html, 'FND') && str_contains($html, '/ 80') && str_contains($h
 $html = $render($reviewer, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
 aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والحالة'), 'reviewer has no review or publication form');
 $html = $render($owner, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(str_contains($html, 'النشر والحالة') && str_contains($html, 'name="action" value="academy_publish"') && !str_contains($html, 'تسجيل مراجعة'), 'owner can publish directly');
+aca(str_contains($html, 'النشر والحالة') && str_contains($html, 'value="academy_publish_preview"') && !str_contains($html, 'value="academy_publish"') && !str_contains($html, 'تسجيل مراجعة'), 'owner reaches publishing only through the preview');
 $html = $render($editor, ['tab' => 'review', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
 aca(!str_contains($html, 'تسجيل مراجعة') && !str_contains($html, 'النشر والحالة'), 'editor sees neither form');
 $html = $render($owner, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
-aca(str_contains($html, 'value="academy_item_save"') && str_contains($html, 'value="academy_archive"') && !str_contains($html, 'academy_withdraw')
+aca(str_contains($html, 'value="academy_item_save"') && str_contains($html, 'value="academy_archive_preview"') && !str_contains($html, 'academy_withdraw')
     && str_contains($html, 'الحالة الفنية والملاحظات'), 'lesson page: edit, archive, technical state; no withdraw');
 $html = $render($editor, ['tab' => 'lessons', 'kind' => 'lesson', 'id' => 'FND-AQD-01']);
 aca(!str_contains($html, 'academy_item_save') && !str_contains($html, 'academy_archive'), 'editor cannot edit or archive');

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:madar_al_huda/core/audio/audio_playback.dart';
+import 'package:madar_al_huda/core/content/managed_library.dart';
 import 'package:madar_al_huda/core/localization/app_locales.dart';
 import 'package:madar_al_huda/core/routing/app_routes.dart';
 import 'package:madar_al_huda/features/worship/application/cairo_radio_stream.dart';
@@ -112,6 +113,63 @@ void main() {
     expect(audio.events.last, 'stop:$cairoRadioMediaId');
     expect(find.byIcon(Icons.stop_circle_outlined), findsNothing);
   });
+
+  testWidgets(
+    "the owner's speed starts the first recording only; a broadcast plays at "
+    'its own pace and the listener keeps theirs',
+    (tester) async {
+      final audio = _AudioFixture();
+      addTearDown(audio.dispose);
+      Map<String, Object?> published(double speed) => {
+        'version': 1,
+        'library': {
+          'defaults': {
+            'readerLevel': 2,
+            'playback': {'speed': speed},
+          },
+        },
+      };
+      await pumpMadarApp(
+        tester,
+        initialLocation: AppRoutes.library,
+        cairoRadioStream: live,
+        audioPlayer: audio,
+        managedLibrary: published(1.25),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('library-radio'))),
+      );
+      final controller = container.read(audioPlaybackProvider.notifier);
+      Future<void> chapter(int number) => controller.start(
+        MediaItem(id: '$number:159', title: '$number'),
+        () async => (
+          url: Uri.https('recitation.example', '/$number.mp3'),
+          start: Duration.zero,
+        ),
+      );
+      Future<void> radio() async {
+        await tester.tap(find.byKey(const Key('library-radio-play')));
+        await tester.pumpAndSettle();
+      }
+
+      await radio();
+      expect(audio.speed, 1);
+      await chapter(1);
+      expect(audio.speed, 1.25);
+      // The listener chooses; nothing published touches it again.
+      await audio.setSpeed(2);
+      audio.events.clear();
+      container.invalidate(managedLibraryProvider);
+      await tester.pumpAndSettle();
+      expect(audio.events, isEmpty);
+      await chapter(2);
+      expect(audio.speed, 2);
+      await radio();
+      expect(audio.speed, 1);
+      await chapter(3);
+      expect(audio.speed, 2);
+    },
+  );
 }
 
 class _AudioFixture extends Fake implements AudioPlayer {
@@ -165,6 +223,15 @@ class _AudioFixture extends Fake implements AudioPlayer {
     events.add('load:$_id');
     _publish(false, ProcessingState.ready);
     return null;
+  }
+
+  @override
+  double speed = 1;
+
+  @override
+  Future<void> setSpeed(double speed) async {
+    this.speed = speed;
+    events.add('speed:$speed');
   }
 
   @override

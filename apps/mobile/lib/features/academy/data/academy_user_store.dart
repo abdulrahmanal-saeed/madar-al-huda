@@ -18,6 +18,7 @@ import '../domain/academy_review.dart';
 
 final List<Future<void> Function(DatabaseExecutor)> academyUserMigrations = [
   _v1,
+  _v2,
 ];
 
 int get academyUserSchemaVersion => academyUserMigrations.length;
@@ -69,6 +70,17 @@ Future<void> _v1(DatabaseExecutor db) async {
   ]) {
     await db.execute(statement);
   }
+}
+
+/// When each attempt at an exam with an attempt limit began.
+Future<void> _v2(DatabaseExecutor db) async {
+  await db.execute('''CREATE TABLE academy_exam_starts(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    exam_id TEXT NOT NULL,
+    started_at TEXT NOT NULL)''');
+  await db.execute(
+    'CREATE INDEX academy_exam_starts_exam ON academy_exam_starts(exam_id)',
+  );
 }
 
 enum AcademyLessonStatus { started, completed }
@@ -397,7 +409,9 @@ class AcademyUserStore {
     return [for (final row in rows) _attempt(row)];
   }
 
-  /// Best attempt per assessment id, for progress and certificate rules.
+  /// Best attempt per assessment id, for progress and certificate rules. One
+  /// that passed comes before a higher score that did not: a later version may
+  /// ask for more, and what was passed stays passed.
   Future<Map<String, AcademyAttempt>> bestAttempts(String kind) async {
     final best = <String, AcademyAttempt>{};
     for (final row in await _db.query(
@@ -407,11 +421,46 @@ class AcademyUserStore {
     )) {
       final attempt = _attempt(row);
       final current = best[attempt.assessmentId];
-      if (current == null || attempt.score > current.score) {
+      final passed = attempt.passed == true;
+      final had = current?.passed == true;
+      if (current == null ||
+          (passed && !had) ||
+          (passed == had && attempt.score > current.score)) {
         best[attempt.assessmentId] = attempt;
       }
     }
     return best;
+  }
+
+  /// Notes that an attempt at [examId] began.
+  Future<void> startExam(String examId, {DateTime? now}) => _db.insert(
+    'academy_exam_starts',
+    {'exam_id': examId, 'started_at': _iso(now ?? DateTime.now())},
+  );
+
+  /// The attempts begun since [examId] was last passed, oldest first, in
+  /// seconds.
+  Future<List<int>> examStarts(String examId) async {
+    final passes = await _db.query(
+      'academy_attempts',
+      columns: ['taken_at'],
+      where: "kind = 'exam' AND passed = 1 AND assessment_id = ?",
+      whereArgs: [examId],
+      orderBy: 'taken_at DESC',
+      limit: 1,
+    );
+    final since = passes.isEmpty ? '' : passes.first['taken_at']! as String;
+    final rows = await _db.query(
+      'academy_exam_starts',
+      where: 'exam_id = ? AND started_at > ?',
+      whereArgs: [examId, since],
+      orderBy: 'id ASC',
+    );
+    return [
+      for (final row in rows)
+        DateTime.parse(row['started_at']! as String).millisecondsSinceEpoch ~/
+            1000,
+    ];
   }
 
   AcademyAttempt _attempt(Map<String, Object?> row) {
@@ -637,7 +686,11 @@ class AcademyUserStore {
     'academy_review_cards',
     'academy_achievements',
     'academy_certificates',
+    'academy_exam_starts',
   ];
+
+  /// Tables a backup from an older version does not have.
+  static const _laterTables = {'academy_exam_starts'};
 
   /// Everything the learner has done, as one JSON document they can save and
   /// restore on another device. Contains private reflections: it is written
@@ -683,7 +736,9 @@ class AcademyUserStore {
     }
     final rowsByTable = <String, List<Map<String, Object?>>>{};
     for (final table in _tables) {
-      final rows = tables[table];
+      final rows = tables.containsKey(table) || !_laterTables.contains(table)
+          ? tables[table]
+          : const <Object?>[];
       if (rows is! List) {
         throw AcademyBackupException('The backup is missing $table.');
       }

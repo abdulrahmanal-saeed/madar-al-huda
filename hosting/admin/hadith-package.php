@@ -69,14 +69,14 @@ function hadithPackageEnsureMembers(PDO $db): void
     $tableExists = static fn (string $name): bool => (bool) $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = " . $db->quote($name))->fetchColumn();
     $ready = static function () use ($db, $tableExists): bool {
         $columns = array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-        return in_array('members_ready', $columns, true) && in_array('rels_ready', $columns, true) && $tableExists('hadith_package_members') && $tableExists('hadith_package_relationships')
+        return in_array('members_ready', $columns, true) && in_array('rels_ready', $columns, true) && in_array('reader_hash', $columns, true) && $tableExists('hadith_package_members') && $tableExists('hadith_package_relationships')
             && (int) $db->query('SELECT COUNT(*) FROM hadith_packages WHERE members_ready = 0 OR rels_ready = 0')->fetchColumn() === 0;
     };
     if ($ready()) return;
     $db->exec('BEGIN IMMEDIATE');
     try {
         $columns = array_column($db->query('PRAGMA table_info(hadith_packages)')->fetchAll(PDO::FETCH_ASSOC), 'name');
-        foreach (['source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'members_ready' => 'INTEGER NOT NULL DEFAULT 0', 'rel_source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'rels_ready' => 'INTEGER NOT NULL DEFAULT 0'] as $name => $type) {
+        foreach (['source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'members_ready' => 'INTEGER NOT NULL DEFAULT 0', 'rel_source_ids' => "TEXT NOT NULL DEFAULT '[]'", 'rels_ready' => 'INTEGER NOT NULL DEFAULT 0', 'reader_hash' => "TEXT NOT NULL DEFAULT ''"] as $name => $type) {
             if (!in_array($name, $columns, true)) $db->exec("ALTER TABLE hadith_packages ADD COLUMN $name $type");
         }
         // A table that was dropped means every package must be read again from its stored file.
@@ -317,6 +317,17 @@ function hadithPackageContentHash(array $package): string
         'topics' => $package['topics'], 'books' => $package['books'], 'titles' => $package['package']['titles'], 'relationships' => $package['relationships'] ?? []]);
 }
 
+/**
+ * The same content without the moment its revisions were written. Going back to an older text writes a new revision, so the
+ * preview and the confirmed run differ in that moment alone; the revision numbers, which are in the content, tell real changes.
+ */
+function hadithPackageReaderHash(array $package): string
+{
+    foreach ($package['hadiths'] as &$hadith) unset($hadith['updatedAt']);
+    unset($hadith);
+    return hadithPackageContentHash($package);
+}
+
 function hadithNextVersion(?string $last): string
 {
     if ($last === null) return '1.0.0';
@@ -364,9 +375,9 @@ function hadithBuildPackages(PDO $db, array $user): array
         }
         $relSources = [];
         foreach ($draft['package']['relationships'] ?? [] as $rel) foreach ($rel['evidence'] as $e) if (($e['sourceId'] ?? null) !== null) $relSources[$e['sourceId']] = true;
-        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at,source_ids,members_ready,rel_source_ids,rels_ready) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,1,?,1)')
+        $db->prepare('INSERT INTO hadith_packages(id,version,sha256,bytes,body,content_hash,hadith_count,entry_count,chapter_count,valid,built_by,built_at,source_ids,members_ready,rel_source_ids,rels_ready,reader_hash) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?,1,?,1,?)')
             ->execute([$bookId, $version, hash('sha256', $body), strlen($body), $body, $contentHash, $counts['hadiths'], $counts['entries'], $counts['chapters'], $actor, time(),
-                json_encode(array_column($draft['package']['sources'], 'id')), json_encode(array_keys($relSources))]);
+                json_encode(array_column($draft['package']['sources'], 'id')), json_encode(array_keys($relSources)), hadithPackageReaderHash($draft['package'])]);
         $memberRel = $db->prepare('INSERT INTO hadith_package_relationships(package_id, version, relationship_id, revision) VALUES (?,?,?,?)');
         foreach ($draft['package']['relationships'] ?? [] as $rel) $memberRel->execute([$bookId, $version, $rel['id'], $rel['revision']]);
         $member = $db->prepare('INSERT INTO hadith_package_members(package_id, version, stable_id, revision) VALUES (?,?,?,?)');

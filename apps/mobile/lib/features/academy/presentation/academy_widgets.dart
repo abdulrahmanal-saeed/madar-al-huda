@@ -99,11 +99,15 @@ class AcademyTile extends StatelessWidget {
     this.done = false,
     this.icon,
     this.leading,
+    this.onTap,
   });
 
   final String title;
   final String subtitle;
   final String route;
+
+  /// In place of opening [route].
+  final VoidCallback? onTap;
   final double? progress;
   final bool done;
 
@@ -124,7 +128,7 @@ class AcademyTile extends StatelessWidget {
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.push(route),
+          onTap: onTap ?? () => context.push(route),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(

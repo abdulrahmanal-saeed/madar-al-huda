@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../core/content/library_defaults.dart';
 import '../../../core/storage/key_value_store.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../../prayer/domain/prayer_method.dart';
@@ -302,7 +303,15 @@ class WorshipLocationController extends Notifier<WorshipLocation> {
   }
 }
 
-/// Null means the country's own method ([PrayerMethod.forCountry]).
+/// The method followed in [country] by someone who chose none: the owner's
+/// default for it, or the app's own.
+PrayerMethod automaticPrayerMethod(LibraryDefaults defaults, String country) {
+  final name = defaults.prayer[country]?.method;
+  return PrayerMethod.values.where((m) => m.name == name).firstOrNull ??
+      PrayerMethod.forCountry(country);
+}
+
+/// Null means the country's own method ([automaticPrayerMethod]).
 final prayerMethodProvider =
     NotifierProvider<PrayerMethodChoice, PrayerMethod?>(PrayerMethodChoice.new);
 
@@ -336,6 +345,10 @@ final prayerPlaceProvider = Provider<PrayerPlace?>((ref) {
     timeZone: place.timeZone,
     method:
         ref.watch(prayerMethodProvider) ??
-        PrayerMethod.forCountry(place.country),
+        ref.watch(
+          libraryDefaultsProvider.select(
+            (d) => automaticPrayerMethod(d, place.country),
+          ),
+        ),
   );
 });

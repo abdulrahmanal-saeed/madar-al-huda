@@ -177,3 +177,39 @@ function academyHash(array $body): string
 {
     return hash('sha256', academyCanonical($body));
 }
+
+// ---- Optional curriculum units (M4-01). Kept here so the legacy publish paths can refuse them without a circular include.
+/** The lesson an academy record id belongs to ("FND-AQD-101-Q01" -> "FND-AQD-101"), or null. */
+function academyLessonOfRecord(string $id): ?string
+{
+    return preg_match('/^((?:FND|INT|ADV)-(?:AQD|PUR|SAL|FST|ZAK|HAJ|ETH|QUR|HAD|USL)-\d{2,3})(?:-|$)/D', $id, $m) === 1 ? $m[1] : null;
+}
+
+/** @return array<string, string> lesson id => unit key, for every unit in an open draft or the published version */
+function academyCurriculumReservedLessons(PDO $db): array
+{
+    if (!academyCurriculumTablesExist($db)) return [];
+    $reserved = [];
+    foreach ($db->query("SELECT units FROM academy_curriculum_versions WHERE status IN ('draft','published') ORDER BY version")->fetchAll(PDO::FETCH_COLUMN) as $json) {
+        foreach ((array) json_decode((string) $json, true) as $unit) {
+            foreach ((array) ($unit['lessons'] ?? []) as $lesson) $reserved[(string) $lesson['id']] = (string) $unit['key'];
+        }
+    }
+    return $reserved;
+}
+
+function academyCurriculumTablesExist(PDO $db): bool
+{
+    return (bool) $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'academy_curriculum_versions'")->fetchColumn();
+}
+
+/** The legacy publish paths call this: a lesson (or any of its records) that belongs to an optional unit is not published the old way. */
+function academyAssertNotOptionalUnit(PDO $db, string $id): void
+{
+    $lesson = academyLessonOfRecord($id);
+    if ($lesson === null) return;
+    $unit = academyCurriculumReservedLessons($db)[$lesson] ?? null;
+    if ($unit !== null) {
+        throw new InvalidArgumentException("{$id} belongs to the optional unit {$unit}. It is published only through the curriculum version, so the required path stays unchanged.");
+    }
+}

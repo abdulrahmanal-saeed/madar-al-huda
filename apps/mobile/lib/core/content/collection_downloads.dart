@@ -16,6 +16,11 @@ final collectionDownloadsProvider =
       CollectionDownloads.new,
     );
 
+/// Thrown by a download that the user stopped before its end.
+class DownloadStopped implements Exception {
+  const DownloadStopped();
+}
+
 class CollectionDownloads extends Notifier<DownloadCollection?> {
   bool _cancel = false;
 
@@ -23,6 +28,10 @@ class CollectionDownloads extends Notifier<DownloadCollection?> {
   DownloadCollection? build() => null;
 
   void stop() => _cancel = true;
+
+  /// Whether the user asked to stop. Tasks pass it to their download, so a
+  /// long file ends now and not after its last byte.
+  bool get stopping => _cancel;
 
   Future<void> start(String label, List<Future<void> Function()> tasks) async {
     if (state?.running == true || tasks.isEmpty) return;

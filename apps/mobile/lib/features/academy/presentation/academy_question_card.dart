@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/generated/app_localizations.dart';
+import '../../../core/localization/l10n_extension.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../domain/academy_models.dart';
 
@@ -57,7 +58,7 @@ class AcademyQuestionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '$number. ${question.prompt.forLanguage(lang) ?? question.id}',
+              '${l10n.digits('$number.')} ${question.prompt.forLanguage(lang) ?? question.id}',
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -125,10 +126,11 @@ class AcademyScoreSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          l10n.academyScoreLine(score, total),
+          l10n.digits(l10n.academyScoreLine(score, total)),
           style: theme.textTheme.headlineSmall,
         ),
-        if (passMark != null) Text(l10n.academyPassMarkLine(passMark!)),
+        if (passMark != null)
+          Text(l10n.digits(l10n.academyPassMarkLine(passMark!))),
         if (passed != null)
           Text(
             passed! ? l10n.academyPassed : l10n.academyNotPassed,

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/academy-storage.php';
 require_once __DIR__ . '/library-media.php';
+require_once __DIR__ . '/m1-publish-m4.php';
 
 /*
  * Academy media manager. A lesson has up to four slots, one per language and
@@ -121,6 +122,7 @@ function academyMediaDuration(mixed $value): ?int
 /** Moves a verified file into place and fills its slot. Returns the slot and any duplicate warning. */
 function academyMediaAttach(PDO $db, string $actor, array $slot, string $path, string $sha256, int $bytes, ?int $duration, bool $moveFile): array
 {
+    if (($slot['sha256'] ?? null) !== $sha256) m1AttachmentAssert($db, (string) $slot['lesson_id']);
     if (getenv('MADAR_M1') === '1') {
         $previous = academyMediaSlot($db, $slot['id']);
         if (!$previous || (!empty($previous['file']) && $previous['sha256'] !== $sha256)) {
@@ -132,8 +134,11 @@ function academyMediaAttach(PDO $db, string $actor, array $slot, string $path, s
     $duplicateOf = $duplicate->fetchColumn() ?: null;
     $name = 'Academy-' . bin2hex(random_bytes(16)) . '.' . ($slot['type'] === 'audio' ? 'mp3' : 'mp4');
     $target = academyMediaDirectory() . '/' . $name;
-    if (!($moveFile ? rename($path, $target) : copy($path, $target))) throw new RuntimeException('Media file could not be stored');
-    chmod($target, 0600);
+    // A preview runs this and rolls it back: the row is written, the uploaded file stays where it is.
+    if (!m1PublishIsTrial()) {
+        if (!($moveFile ? rename($path, $target) : copy($path, $target))) throw new RuntimeException('Media file could not be stored');
+        chmod($target, 0600);
+    }
     try {
         $db->prepare("UPDATE academy_media SET file = ?, sha256 = ?, bytes = ?, duration_seconds = ?, status = 'ready', updated_at = ? WHERE id = ?")
             ->execute([$name, $sha256, $bytes, $duration, time(), $slot['id']]);
@@ -142,7 +147,7 @@ function academyMediaAttach(PDO $db, string $actor, array $slot, string $path, s
             audit($db, $actor, 'academy_media_attach', 'academy', $slot['id']);
         }
     } catch (Throwable $error) {
-        @unlink($target);
+        if (!m1PublishIsTrial()) @unlink($target);
         throw $error;
     }
     return ['slot' => $slot['id'], 'file' => $name, 'bytes' => $bytes, 'sha256' => $sha256, 'duplicateOf' => $duplicateOf];
@@ -255,6 +260,28 @@ function academyMediaUploadFinish(PDO $db, string $actor, string $id, mixed $dur
         return $result;
     } catch (InvalidArgumentException $error) {
         academyMediaDropUpload($db, $id);
+        throw $error;
+    }
+}
+
+/** The dashboard's finish step: for a lesson learners already have it shows the change first and keeps the upload waiting. */
+function academyMediaUploadFinishGated(PDO $db, array $user, string $id, mixed $duration = null): array
+{
+    academyMigrate($db);
+    $upload = academyMediaUpload($db, $id, academyActor($user));
+    $part = academyMediaUploadPath($id);
+    $stored = null;
+    try {
+        return m1PublishRun($db, $user, m1AttachmentsSpec('academy_media_finish', $id,
+            static fn (PDO $db): array => [array_diff_key($upload, ['updated_at' => 1]), academyMediaSlot($db, (string) $upload['slot_id'])],
+            static function (PDO $db) use ($user, $id, $duration, &$stored): array {
+                $done = academyMediaUploadFinish($db, academyActor($user), $id, $duration);
+                if (!m1PublishIsTrial()) $stored = academyMediaDirectory() . '/' . $done['file'];
+                return $done;
+            }));
+    } catch (Throwable $error) {
+        // The rows were rolled back after the file had moved: put it back, so the upload is still there to confirm again.
+        if ($stored !== null && !is_file($part) && is_file($stored)) @rename($stored, $part);
         throw $error;
     }
 }
@@ -399,6 +426,8 @@ function academyMediaStoredPath(string $file): ?string
 function academyMediaServable(PDO $db, string $slotId): ?array
 {
     // Audio/video slots, and subtitle slots (FND-AQD-01-AR.vtt) filled from an active subtitle file.
+    // A file of a lesson made in the dashboard has its own id and its own rule: the published version must name it.
+    if (function_exists('academyCatalogMediaServable') && str_starts_with($slotId, 'X-MD-')) return academyCatalogMediaServable($db, $slotId);
     $slot = academyMediaSlotFromName($slotId);
     $isSubtitle = preg_match('/\A(?:FND|INT|ADV)-[A-Z]{3}-\d{2,3}-(?:AR|EN)\.vtt\z/', $slotId) === 1;
     if (!$isSubtitle && ($slot === null || $slot['id'] !== $slotId)) return null;

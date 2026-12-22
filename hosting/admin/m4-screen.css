@@ -1,0 +1,14 @@
+/* The private screen preview (m4-screen-view.php). */
+.screen-page main { max-width: 1240px; margin-inline: auto; padding: 16px; }
+.screen-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.screen-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 12px; align-items: end; }
+.screen-settings input, .screen-settings select { width: 100%; }
+.screen-need { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 8px; }
+.screen-looks > li { margin-block: 12px; }
+.screen-looks form { display: inline-block; margin: 4px; }
+.screen-frames { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; margin-block: 16px; }
+.screen-frames figure { margin: 0; max-width: 100%; overflow-x: auto; }
+.screen-frames figcaption { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-block-end: 8px; font-weight: 700; }
+.screen-frames iframe { display: block; box-sizing: content-box; max-width: none; border: 1px solid currentColor; border-radius: 12px; background: #fff; }
+.screen-state { margin-block-start: 8px; font-size: .9rem; max-width: 60ch; }
+.screen-state p { margin: 2px 0; }

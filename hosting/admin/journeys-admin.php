@@ -19,6 +19,7 @@ require_once __DIR__ . '/status-ui.php';
  */
 
 require_once __DIR__ . '/journeys-imports.php';
+require_once __DIR__ . '/journeys-admin-m4.php';
 
 const JRN_PAGE_SIZE = 20;
 /** Every dashboard action. None of them publishes or deploys. */
@@ -40,6 +41,7 @@ function jrnAdminAction(PDO $db, array $user, string $action): array
     if (!jrnAdminEnabled() || ($user['role'] ?? null) !== 'owner') {
         throw new InvalidArgumentException('هذا الإجراء متاح لمالك الموقع فقط.');
     }
+    if (jrnM4Handles($action)) return jrnM4Action($db, $user, $action);
     if (!in_array($action, JRN_ADMIN_ACTIONS, true)) {
         throw new InvalidArgumentException('إجراء غير صالح للرحلات.');
     }
@@ -76,10 +78,9 @@ function jrnAdminAction(PDO $db, array $user, string $action): array
             }
             return jrnRollbackImport($db, field('digest'), $actor);
         case 'jrn_settings':
-            $priority = field('home_priority');
-            if (preg_match('/^\d{1,3}$/D', $priority) !== 1) throw new InvalidArgumentException('الترتيب رقم من 0 إلى 999.');
-            return jrnSaveSettings($db, $journey, ['enabled' => field('enabled') === 'yes', 'homeVisible' => field('home_visible') === 'yes',
-                'homePriority' => (int) $priority, 'offline' => field('offline') === 'yes', 'cover' => trim(field('cover')) ?: null], $actor);
+            // Saving the form only writes a private draft; what readers get changes after the preview and its confirmation.
+            jrnControlDraftSave($db, $user, $journey, jrnM4SettingsFromForm(), jrnM4Revision('base'), jrnM4DraftToken('draft_token'));
+            return ['journeyId' => $journey, 'draft' => true];
         case 'jrn_details':
             return jrnUpdateDetails($db, $journey, ['title' => ['ar' => trim(field('title_ar')), 'en' => trim(field('title_en'))],
                 'description' => ['ar' => trim(field('description_ar')), 'en' => trim(field('description_en'))],
@@ -91,9 +92,10 @@ function jrnAdminAction(PDO $db, array $user, string $action): array
             if (!$confirmed || preg_match('/^\d{1,9}$/D', field('revision')) !== 1) throw new InvalidArgumentException('أكّد استعادة هذه النسخة.');
             return jrnRevertDefinition($db, $journey, (int) field('revision'), $expected(), $actor);
         case 'jrn_release':
-            return jrnRelease($db, $journey, $expected(), $confirmed, $actor);
+            // The release itself needs the preview's single-use confirmation (M4-PRE); the old one-step form no longer exists.
+            return jrnControlReleaseConfirm($db, $user, 'release', $journey, $expected(), field('token'), $confirmed);
         case 'jrn_withdraw':
-            return jrnWithdraw($db, $journey, $confirmed, $actor);
+            return jrnControlReleaseConfirm($db, $user, 'withdraw', $journey, $expected(), field('token'), $confirmed);
         default:
             throw new InvalidArgumentException('إجراء غير صالح للرحلات.');
     }
@@ -124,11 +126,11 @@ function jrnAdminNotice(string $action, array $result): string
         'jrn_review' => ($result['decision'] ?? null) === 'approved' ? 'اعتُمدت هذه النسخة. لم يُنشر شيء.' : 'سُجّل طلب التعديل.',
         'jrn_import_commit' => !empty($result['replayed']) ? 'هذه الحزمة محفوظة من قبل.' : 'حُفظت الحزمة مسوداتٍ خاصة. لم يُنشر شيء.',
         'jrn_import_rollback' => 'استُعيدت المسودات السابقة لهذا الاستيراد.',
-        'jrn_settings' => 'حُفظت إعدادات الظهور. تسري بعد الإصدار فقط.',
+        'jrn_settings' => 'حُفظت مسودة خاصة لإعدادات الظهور. لم يتغيّر ما يراه المستخدمون؛ عاين الأثر في «التفعيل والظهور» ثم أكّد.',
         'jrn_details', 'jrn_move', 'jrn_revert' => !empty($result['saved']) ? 'حُفظت نسخة جديدة من تعريف الرحلة.' : 'لا تغيير.',
         'jrn_release' => 'سُجّل الإصدار. تظهر الرحلة للمستخدمين عند تفعيل إتاحتها.',
         'jrn_withdraw' => 'سُحب الإصدار.',
-        default => 'تم.',
+        default => jrnM4Notice($action, $result),
     };
 }
 
@@ -137,7 +139,9 @@ function jrnAdminViewAfter(string $action): string
     return match ($action) {
         'jrn_review' => 'review',
         'jrn_import_commit', 'jrn_import_rollback' => 'import',
-        default => 'manage',
+        'jrn_settings' => 'control',
+        'jrn_release', 'jrn_withdraw' => 'manage',
+        default => jrnM4Handles($action) ? jrnM4After($action, [])['view'] : 'manage',
     };
 }
 
@@ -169,17 +173,29 @@ function jrnAdminView(PDO $db, ?array $preview = null): void
         $journeyId = JRN_TAFSIR_ID;
         $entry = jrnDefinition($db, $journeyId);
     }
-    $view = $preview !== null ? 'import' : (in_array($_GET['view'] ?? null, ['review', 'manage', 'import'], true) ? $_GET['view'] : 'review');
+    $m4Preview = $preview !== null && isset($preview['simulation']) ? $preview : null;
+    $m4Kinds = ['control' => 'control', 'release' => 'manage', 'lesson' => 'explorer'];
+    $view = $m4Preview !== null ? $m4Kinds[$m4Preview['kind']] : ($preview !== null ? 'import'
+        : (in_array($_GET['view'] ?? null, ['review', 'manage', 'import', 'control', 'explorer'], true) ? $_GET['view'] : 'review'));
     ?>
     <nav aria-label="أقسام الرحلات">
-      <?php foreach (['review' => 'المراجعة', 'manage' => 'الإدارة والإصدار', 'import' => 'الاستيراد والسجل'] as $key => $label): ?>
+      <?php foreach (['review' => 'المراجعة', 'manage' => 'الإدارة والإصدار', 'control' => 'التفعيل والظهور', 'explorer' => 'المستكشف والمحرر', 'import' => 'الاستيراد والسجل'] as $key => $label): ?>
         <a href="?<?= e(http_build_query(['section' => 'journeys', 'journey' => $journeyId, 'view' => $key])) ?>"
           <?= $key === $view ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
       <?php endforeach ?>
     </nav>
     <?php
     if ($view === 'manage') {
+        if ($m4Preview !== null) jrnM4PreviewView($m4Preview);
         jrnManageView($db, $journeys, $journeyId, $entry);
+        return;
+    }
+    if ($view === 'control') {
+        jrnM4ControlView($db, $m4Preview);
+        return;
+    }
+    if ($view === 'explorer') {
+        jrnM4ExplorerView($db, $m4Preview);
         return;
     }
     if ($view === 'import') {
@@ -308,35 +324,36 @@ function jrnManageView(PDO $db, array $journeys, string $journeyId, array $entry
         <?= $readiness['readyForRelease'] ? 'لا شيء مفتوح في تقرير الجاهزية.' : 'تقرير الجاهزية فيه بنود مفتوحة، فالإصدار غير متاح.' ?></p>
       <?php if ($readiness['readyForRelease']): ?>
         <form method="post">
-          <?php controls('jrn_release'); ?>
+          <?php controls('jrn_release_preview'); ?>
           <input type="hidden" name="journey" value="<?= e($journeyId) ?>">
           <input type="hidden" name="expected" value="<?= $entry['revision'] ?>">
-          <p>الإصدار يحفظ النسخ المعتمدة الآن ويعرضها للمستخدمين إذا كانت الرحلة متاحة. تحكّم في الإتاحة من إعدادات الظهور.</p>
-          <?php jrnOwnerCheck('أوافق على إصدار هذه النسخ المعتمدة'); ?>
-          <button>تسجيل الإصدار</button>
+          <p>الإصدار يحفظ النسخ المعتمدة الآن ويعرضها للمستخدمين إذا كانت الرحلة متاحة. ستعاين أثره على كل جلسة قبل التأكيد.</p>
+          <button>معاينة الإصدار</button>
         </form>
       <?php endif ?>
       <?php if ($release !== null): ?>
         <form method="post">
-          <?php controls('jrn_withdraw'); ?>
+          <?php controls('jrn_withdraw_preview'); ?>
           <input type="hidden" name="journey" value="<?= e($journeyId) ?>">
-          <?php jrnOwnerCheck('أوافق على سحب الإصدار'); ?>
-          <button>سحب الإصدار</button>
+          <input type="hidden" name="expected" value="<?= $entry['revision'] ?>">
+          <button>معاينة سحب الإصدار</button>
         </form>
       <?php endif ?>
     </section>
     <section>
       <h4>الظهور</h4>
-      <p>تسري هذه الإعدادات بعد الإصدار فقط، ولا تنشر شيئًا.</p>
+      <p>حفظ هذا النموذج يكتب مسودة خاصة فقط. المعاينة والتأكيد في تبويب «التفعيل والظهور».</p>
       <form method="post">
         <?php controls('jrn_settings'); ?>
         <input type="hidden" name="journey" value="<?= e($journeyId) ?>">
+        <input type="hidden" name="base" value="<?= e(jrnControlRevision($db, $journeyId)) ?>">
+        <input type="hidden" name="draft_token" value="<?= e(jrnControlDraftToken(jrnControlDraft($db, $journeyId))) ?>">
         <label><input type="checkbox" name="enabled" value="yes" <?= $settings['enabled'] ? 'checked' : '' ?>> متاحة في التطبيق والموقع</label>
         <label><input type="checkbox" name="home_visible" value="yes" <?= $settings['homeVisible'] ? 'checked' : '' ?>> تظهر في «الرحلات الإيمانية» على الرئيسية</label>
         <label>الترتيب في الرئيسية (الأصغر أولًا) <input type="number" name="home_priority" min="0" max="999" value="<?= $settings['homePriority'] ?>"></label>
         <label><input type="checkbox" name="offline" value="yes" <?= $settings['offline'] ? 'checked' : '' ?>> يمكن تنزيلها للاستخدام دون إنترنت</label>
         <label>صورة الغلاف <input name="cover" dir="ltr" value="<?= e((string) $settings['cover']) ?>" placeholder="/journey-media/<?= e($journeyId) ?>/cover.webp"></label>
-        <button>حفظ الإعدادات</button>
+        <button>حفظ كمسودة خاصة</button>
       </form>
     </section>
     <section>

@@ -20,6 +20,7 @@ import '../domain/academy_lesson_state.dart';
 import '../domain/academy_models.dart';
 import '../domain/academy_path.dart';
 import 'academy_activity_panel.dart';
+import 'academy_blocks_view.dart';
 import 'academy_labels.dart';
 import 'academy_links_panel.dart';
 import 'academy_media_panel.dart';
@@ -337,52 +338,7 @@ class _AcademyLessonScreenState extends ConsumerState<AcademyLessonScreen> {
                           media: lesson.media,
                         ),
                       ),
-                    for (final block in blocks)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                        child: switch (block.kind) {
-                          AcademyBlockKind.heading => Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.md),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 4,
-                                  height: 28,
-                                  margin: const EdgeInsetsDirectional.only(
-                                    end: AppSpacing.md,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary,
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text(
-                                    block.text,
-                                    style: block.level <= 1
-                                        ? theme.textTheme.headlineSmall
-                                        : theme.textTheme.titleLarge,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          AcademyBlockKind.paragraph => Text(
-                            block.text,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              height: 1.9,
-                            ),
-                          ),
-                          AcademyBlockKind.table => SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Text(
-                              block.text,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                        },
-                      ),
+                    AcademyBlocksView(blocks),
                     if (lesson.activities.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),

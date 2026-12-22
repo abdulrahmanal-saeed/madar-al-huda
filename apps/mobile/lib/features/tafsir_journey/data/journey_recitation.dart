@@ -75,21 +75,21 @@ class JourneyRecitation {
     Uri? saved,
   }) async {
     if (!reader.covers(range.surah)) throw const VerseTimingUnavailable();
-    final publisher = reader.publisherAudio(range.surah);
+    // Saved recordings, or the publisher's own when they may be fetched.
+    final publisher = saved ?? reader.publisherStream(range.surah);
     final folder = reader.audioFolder;
     final completeChapter =
         range.first == 1 && range.last == range.chapterLength;
     if (publisher != null && completeChapter) {
-      return (
-        track: track,
-        url: saved ?? publisher,
-        start: Duration.zero,
-        end: null,
-      );
+      return (track: track, url: publisher, start: Duration.zero, end: null);
     }
     // Saved audio comes from the publisher. Apply only that recording's times.
     if (saved != null && publisher != null && folder != null) {
       final timed = await _publisherClip(folder, range, track, saved);
+      if (timed != null) return timed;
+    }
+    if (reader.publisherFirst && publisher != null && folder != null) {
+      final timed = await _publisherClip(folder, range, track, publisher);
       if (timed != null) return timed;
     }
     final foundation = reader.foundationId;
@@ -114,7 +114,9 @@ class JourneyRecitation {
         // Try the publisher with its own exact timing table.
       }
     }
-    final edition = reader.downloadBase == null ? reader.publisher : null;
+    final edition = reader.downloadBase == null && reader.streamsPublisher
+        ? reader.publisher
+        : null;
     if (edition != null) {
       final chapter = await timings.publisherChapter(
         edition,
@@ -140,12 +142,7 @@ class JourneyRecitation {
       }
     }
     if (publisher != null && folder != null) {
-      final timed = await _publisherClip(
-        folder,
-        range,
-        track,
-        saved ?? publisher,
-      );
+      final timed = await _publisherClip(folder, range, track, publisher);
       if (timed != null) return timed;
     }
     throw const VerseTimingUnavailable();

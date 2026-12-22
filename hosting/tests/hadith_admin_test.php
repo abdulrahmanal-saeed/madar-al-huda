@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/hadith_support.php';
 require_once __DIR__ . '/../admin/governance.php';
 require_once __DIR__ . '/../admin/hadith-admin.php';
+require_once __DIR__ . '/m1_publish_support.php';
 
 // The dashboard's own helpers live in index.php, which cannot be included.
 if (!function_exists('e')) {
@@ -64,13 +65,16 @@ $release = hadithAdminReleasePreview($db, $reviewer);
 hcheck(count($release['changed']) === 4 && $release['blocked'] === [] && hadithPublishedBody($db, 'hadith', 'mh:test-1') === null,
     'preview follows dependency order and rolls back');
 $_POST = ['release_token' => $release['token']];
+try { hadithAdminReleaseCommit($db, $reviewer); hcheck(false, 'released without its confirmation'); } catch (M1PublishPreview) { }
+hcheck(hadithPublishedBody($db, 'hadith', 'mh:test-1') === null, 'without the confirmation nothing is released');
+$_POST = m1gFields(['release_token' => $release['token']], $release['m4']);
 $released = hadithAdminReleaseCommit($db, $reviewer);
 hcheck(isset($released['changed']['hadith:mh:test-1']) && count($released['packages']['built']) === 1, 'published and built package');
 hact($db, $editor, 'hadith_save', ['kind' => 'hadith', 'record' => hadithJson(hhadith('mh:test-2', ['entries' => [['bookId' => 'test-book', 'number' => '2', 'order' => 2, 'edition' => '']]])), 'revision' => '0']);
 $_POST = ['items' => ['hadith|mh:test-2|1', 'hadith|mh:missing|1']];
 $release = hadithAdminReleasePreview($db, $reviewer);
 hcheck(count($release['changed']) === 1 && isset($release['blocked']['hadith:mh:missing']), 'preview reports what was skipped');
-$_POST = ['release_token' => $release['token']];
+$_POST = m1gFields(['release_token' => $release['token']], $release['m4']);
 hadithAdminReleaseCommit($db, $reviewer);
 hreject(fn () => hact($db, $reviewer, 'hadith_package_build', []), 'أكّد');
 hcheck(str_contains(hact($db, $reviewer, 'hadith_package_build', ['hadith_confirm' => 'yes']), 'دون تغيير 1'), 'manual package rebuild still available');

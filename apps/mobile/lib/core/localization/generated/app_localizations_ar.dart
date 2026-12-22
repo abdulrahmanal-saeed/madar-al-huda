@@ -2980,7 +2980,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String academyExamIntro(int count, int mark) {
-    return '$count سؤالًا. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ على هذا الجهاز فقط.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count سؤالًا',
+      few: '$count أسئلة',
+      two: 'سؤالان',
+      one: 'سؤال واحد',
+    );
+    return '$_temp0. درجة النجاح $mark. يحتاج الاختبار إلى اتصال بالإنترنت، ونتيجتك تُحفظ على هذا الجهاز فقط.';
   }
 
   @override
@@ -3188,6 +3196,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get academyActivityCheck => 'تحقّق من إجاباتي';
+
+  @override
+  String academyStepsDone(int done, int total) {
+    return 'اكتمل $done من $total';
+  }
 
   @override
   String academyActivityResult(int correct, int total) {
@@ -3952,4 +3965,153 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get lessonRelatedHeading => 'مواد مرتبطة (اختيارية، بعد الدرس)';
+
+  @override
+  String get academyMadeHeading => 'المزيد للدراسة';
+
+  @override
+  String academyMadeSubjects(String level) {
+    return 'مواد أخرى في $level';
+  }
+
+  @override
+  String get academyMadeOptional => 'اختياري';
+
+  @override
+  String academyMadeLockedTitle(String name) {
+    return '$name مغلق الآن';
+  }
+
+  @override
+  String get academyMadeLockedBody => 'أكمل ما يلي أولًا فيُفتح:';
+
+  @override
+  String academyMadeAlso(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'و$count غيرها',
+      few: 'و$count أخرى',
+      two: 'واثنان آخران',
+      one: 'وواحد آخر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String academyMadeMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count دقيقة',
+      few: '$count دقائق',
+      two: 'دقيقتان',
+      one: 'دقيقة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String academyMadeMinLessons(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أكمل $count درسًا منها',
+      few: 'أكمل $count دروس منها',
+      two: 'أكمل درسين منها',
+      one: 'أكمل درسًا واحدًا منها',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get academyMadeSources => 'المراجع';
+
+  @override
+  String academyExamTimeLimit(String time) {
+    return 'مدة الامتحان: $time، وتبدأ من لحظة بدء الامتحان.';
+  }
+
+  @override
+  String academyExamTimeLeft(String time) {
+    return 'الوقت المتبقي: $time';
+  }
+
+  @override
+  String get academyExamTimeOver => 'انتهى الوقت. أرسل إجاباتك الآن.';
+
+  @override
+  String get academyExamExpired =>
+      'انتهى وقت هذه المحاولة قبل وصول الإجابات. ابدأ محاولة جديدة.';
+
+  @override
+  String academyExamAttemptsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بقيت $count محاولة',
+      few: 'بقيت $count محاولات',
+      two: 'بقيت محاولتان',
+      one: 'بقيت محاولة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String academyExamRetryAt(String time) {
+    return 'استنفدت محاولاتك. يمكنك المحاولة من جديد في $time.';
+  }
+
+  @override
+  String get occasionsTitle => 'المناسبات القادمة';
+
+  @override
+  String get occasionsNote =>
+      'التواريخ محسوبة، وقد تختلف يومًا أو يومين حسب رؤية الهلال في بلدك.';
+
+  @override
+  String get occasionSighted => 'بعد ثبوت الرؤية';
+
+  @override
+  String occasionInDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'بعد $count يومًا',
+      few: 'بعد $count أيام',
+      two: 'بعد يومين',
+      one: 'غدًا',
+      zero: 'اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String zakatReference(String price) {
+    return 'سعر مرجعي للجرام: $price';
+  }
+
+  @override
+  String zakatReferenceSource(String source, String date) {
+    return 'المصدر: $source، بتاريخ $date';
+  }
+
+  @override
+  String zakatReferenceOld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'هذا السعر من $count يومًا',
+      few: 'هذا السعر من $count أيام',
+      two: 'هذا السعر من يومين',
+      one: 'هذا السعر من يوم مضى',
+    );
+    return '$_temp0؛ اكتب السعر الحالي.';
+  }
+
+  @override
+  String get zakatReferenceUse => 'استخدم هذا السعر';
+
+  @override
+  String get zakatReferenceOpen => 'افتح المصدر';
 }

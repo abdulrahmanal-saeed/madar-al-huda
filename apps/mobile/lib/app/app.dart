@@ -17,7 +17,10 @@ import '../core/theme/app_tokens.dart';
 import '../core/theme/brand_season.dart';
 import '../core/theme/remote_theme.dart';
 import '../core/widgets/madar_media.dart';
+import '../features/academy/data/academy_made_data.dart';
+import '../features/academy/presentation/academy_names.dart';
 import '../features/academy/presentation/academy_warm_up.dart';
+import '../features/downloads/presentation/download_notice_sync.dart';
 import '../features/hadith/presentation/hadith_auto_download.dart';
 import '../features/library/application/library_texts_sync.dart';
 import '../features/prayer/application/prayer_widget_sync.dart';
@@ -81,8 +84,8 @@ class _MadarAppState extends ConsumerState<MadarApp> {
       locale: settings.language.locale,
       supportedLocales: AppLocales.supported,
       // material_ui bundles the Material, Cupertino and Widgets delegates.
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
+      localizationsDelegates: [
+        AcademyNamesDelegate(ref.watch(academyCoreProvider)),
         ...GlobalMaterialLocalizations.delegates,
       ],
       localeListResolutionCallback: (deviceLocales, _) =>
@@ -130,7 +133,9 @@ class _MadarAppState extends ConsumerState<MadarApp> {
                     child: TafsirAutoDownload(
                       child: LibraryTextsSync(
                         child: AcademyWarmUp(
-                          child: RecitationMemory(child: content),
+                          child: RecitationMemory(
+                            child: DownloadNoticeSync(child: content),
+                          ),
                         ),
                       ),
                     ),

@@ -14,24 +14,14 @@
 ///   they already worked in stays open, and a track remembered as cleared
 ///   stays cleared when a lesson is added to it later (the new lesson simply
 ///   appears open).
+///
+/// The owner may choose other names, another order, hide a level or a subject,
+/// or pick another rule for each step ([AcademyCore]). The defaults are the
+/// rules above, and the last one holds whatever they choose.
 library;
 
+import 'academy_made.dart' show AcademyCore;
 import 'academy_models.dart';
-
-/// Curriculum orders. Anything the catalog has beyond them follows, sorted.
-const academyPathLevelOrder = ['FND', 'INT', 'ADV'];
-const academyPathTrackOrder = [
-  'AQD',
-  'PUR',
-  'SAL',
-  'FST',
-  'ZAK',
-  'HAJ',
-  'ETH',
-  'QUR',
-  'HAD',
-  'USL',
-];
 
 enum AcademyStepStatus {
   /// Cleared through its lessons (a track), or completed / quiz passed (a
@@ -103,8 +93,10 @@ final class AcademyPath {
   AcademyStepStatus lesson(String lessonId) =>
       _lesson[lessonId] ?? AcademyStepStatus.locked;
 
-  /// Track keys (`FND-AQD`) cleared now, to be remembered.
-  Set<String> get clearedTracks => {
+  /// Levels (`FND`) and tracks (`FND-AQD`) cleared now, to be remembered.
+  Set<String> get cleared => {
+    for (final e in _level.entries)
+      if (e.value.isCleared) e.key,
     for (final e in _track.entries)
       if (e.value.isCleared) e.key,
   };
@@ -174,7 +166,8 @@ final class AcademyPath {
 /// with any saved progress. [passedQuizzes]: lesson quiz ids whose best
 /// attempt passed (or that have no pass mark and were taken).
 /// [passedExams]: exam ids whose best attempt passed. [rememberedTracks]:
-/// track keys cleared before, kept cleared. [openAll]: nothing is locked,
+/// track and level keys cleared before, kept cleared. [core]: the owner's
+/// order, visibility and rules. [openAll]: nothing is locked,
 /// for where progress cannot be kept (the web build), so a learner is never
 /// held at a step they cannot record.
 AcademyPath computeAcademyPath({
@@ -184,6 +177,7 @@ AcademyPath computeAcademyPath({
   Set<String> passedQuizzes = const {},
   Set<String> passedExams = const {},
   Set<String> rememberedTracks = const {},
+  AcademyCore core = AcademyCore.standard,
   bool openAll = false,
 }) {
   bool lessonCleared(String id) {
@@ -194,19 +188,21 @@ AcademyPath computeAcademyPath({
 
   bool reached(String id) => touched.contains(id) || lessonCleared(id);
 
+  bool visible(MapEntry<String, List<String>> track) =>
+      track.value.isNotEmpty && !core.hiddenTracks.contains(track.key);
+
   final levels = _ordered(
     catalog.levels.entries
-        .where((e) => e.value.values.any((ids) => ids.isNotEmpty))
+        .where((e) => !core.hiddenLevels.contains(e.key))
+        .where((e) => e.value.entries.any(visible))
         .map((e) => e.key),
-    academyPathLevelOrder,
+    core.levelOrder,
   );
   final tracks = <String, List<String>>{
     for (final level in levels)
       level: _ordered(
-        catalog.levels[level]!.entries
-            .where((e) => e.value.isNotEmpty)
-            .map((e) => e.key),
-        academyPathTrackOrder,
+        catalog.levels[level]!.entries.where(visible).map((e) => e.key),
+        core.trackOrder,
       ),
   };
 
@@ -223,7 +219,8 @@ AcademyPath computeAcademyPath({
     final levelReached = levelTracks.any(
       (t) => catalog.levels[level]![t]!.any(reached),
     );
-    final levelOpen = openAll || previousLevelCleared || levelReached;
+    final levelOpen =
+        openAll || !core.levelsInOrder || previousLevelCleared || levelReached;
     var previousTrackCleared = true;
     var currentAssigned = false;
     var allTracksCleared = true;
@@ -236,16 +233,27 @@ AcademyPath computeAcademyPath({
         lessonTrack[id] = key;
       }
       final allCleared = ids.every(lessonCleared);
-      final byExam = passedExams.contains(academyTrackExamId(level, track));
+      final examId = academyTrackExamId(level, track);
+      final examPassed = passedExams.contains(examId);
+      final byExam = core.trackDone == 'lessons_or_exam' && examPassed;
+      // A track without a published exam cannot ask for it.
+      final needsExam =
+          core.trackDone == 'lessons_and_exam' &&
+          !examPassed &&
+          catalog.exams.containsKey(examId);
       final remembered = rememberedTracks.contains(key);
       final trackReached = ids.any(reached);
       final open =
-          levelOpen && (openAll || previousTrackCleared || trackReached);
+          levelOpen &&
+          (openAll ||
+              !core.tracksInOrder ||
+              previousTrackCleared ||
+              trackReached);
 
       final AcademyStepStatus status;
       if (!open && !remembered) {
         status = AcademyStepStatus.locked;
-      } else if (allCleared) {
+      } else if (allCleared && !needsExam) {
         status = AcademyStepStatus.done;
       } else if (byExam) {
         status = AcademyStepStatus.passedByExam;
@@ -271,7 +279,11 @@ AcademyPath computeAcademyPath({
           ls = AcademyStepStatus.locked;
         } else if (lessonCleared(id)) {
           ls = AcademyStepStatus.done;
-        } else if (openAll || cleared || previousLessonCleared || reached(id)) {
+        } else if (openAll ||
+            cleared ||
+            !core.lessonsInOrder ||
+            previousLessonCleared ||
+            reached(id)) {
           if (!cleared && !currentLessonInTrack) {
             ls = AcademyStepStatus.current;
             currentLessonInTrack = true;
@@ -285,23 +297,39 @@ AcademyPath computeAcademyPath({
         previousLessonCleared = ls == AcademyStepStatus.done;
       }
       if (status == AcademyStepStatus.current && currentLesson == null) {
-        currentLesson = ids.firstWhere(
-          (id) => lessonStatus[id] == AcademyStepStatus.current,
-          orElse: () => ids.firstWhere(
-            (id) => !lessonCleared(id),
-            orElse: () => ids.first,
-          ),
-        );
+        // None when only the track exam is left.
+        currentLesson =
+            ids
+                .where((id) => lessonStatus[id] == AcademyStepStatus.current)
+                .firstOrNull ??
+            ids.where((id) => !lessonCleared(id)).firstOrNull;
       }
     }
 
-    final levelCleared = levelOpen && allTracksCleared;
-    levelStatus[level] = !levelOpen
+    final finalId = '$level-FINAL';
+    final levelCleared =
+        rememberedTracks.contains(level) ||
+        (levelOpen &&
+            allTracksCleared &&
+            (core.levelDone != 'tracks_and_final' ||
+                passedExams.contains(finalId) ||
+                !catalog.exams.containsKey(finalId)));
+    levelStatus[level] = !levelOpen && !levelCleared
         ? AcademyStepStatus.locked
         : levelCleared
         ? AcademyStepStatus.done
         : AcademyStepStatus.current;
     previousLevelCleared = levelCleared;
+  }
+
+  // Hiding a level or a subject takes it off the path, not away from a
+  // learner who had started it.
+  for (final id in catalog.lessons.keys) {
+    if (!lessonStatus.containsKey(id) && reached(id)) {
+      lessonStatus[id] = lessonCleared(id)
+          ? AcademyStepStatus.done
+          : AcademyStepStatus.open;
+    }
   }
 
   return AcademyPath._(

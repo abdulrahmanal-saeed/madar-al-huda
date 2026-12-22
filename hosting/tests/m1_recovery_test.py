@@ -79,13 +79,20 @@ def main():
         $_SERVER['REQUEST_METHOD']='POST';
         $_SERVER['HTTP_ACCEPT']='application/json';
         $_POST=['csrf'=>$argv[2],'action'=>'publish','confirmed'=>'yes',
-                'revision'=>'1','candidate'=>$argv[3]];
+                'revision'=>'1','candidate'=>$argv[3],'m4_token'=>$argv[4] ?? ''];
         require 'index.php';
         """)
         check(not json.loads(php(post, "daily", "wrong", candidate))['ok'], 'csrf accepted')
-        check(not json.loads(php(post, "daily", "test-only", "0"*64))['ok'], 'stale accepted')
-        check(json.loads(php(post, "daily", "test-only", candidate))['ok'], 'sole owner publish failed')
-        check(not json.loads(php(post, "daily", "test-only", candidate))['ok'], 'replay accepted')
+        # M4-09: without a confirmation the answer is a preview and nothing goes live.
+        asked = json.loads(php(post, "daily", "test-only", candidate))
+        check(not asked['ok'] and asked['preview'], 'published without a preview')
+        with sqlite3.connect(private / "library.sqlite3") as db:
+            check(db.execute("SELECT COUNT(*) FROM publications").fetchone()[0] == 0, 'preview published')
+        db.close()
+        token = asked['m4_token'] or '0'*48
+        check(not json.loads(php(post, "daily", "test-only", "0"*64, token))['ok'], 'stale accepted')
+        check(json.loads(php(post, "daily", "test-only", candidate, token))['ok'], 'sole owner publish failed')
+        check(not json.loads(php(post, "daily", "test-only", candidate, token))['ok'], 'replay accepted')
         php("require_once 'storage.php'; require_once 'episode-texts.php'; $db=database(); m1Boot($db);"
             "episodeTextSave($db,'series',1,'after','','fixture');")
         media = private / "library-media" / ("Library-" + "a"*32 + ".mp3")
@@ -282,7 +289,9 @@ def main():
         $body=json_decode($state['draft'],true,64,JSON_THROW_ON_ERROR);
         $ref=['file'=>$argv[1],'bytes'=>(int)$argv[2]];
         if ($argv[3] !== '') $ref['sha256']=$argv[3];
-        $body['dailyDuas']=[['id'=>'synthetic-r02','title'=>['ar'=>'تجربة','en'=>'Test'],'recording'=>$ref]];
+        $body['dailyDuas']=[['id'=>'synthetic-r02','title'=>['ar'=>'تجربة','en'=>'Test'],'wording'=>['ar'=>'نص تجربة','en'=>'Test text'],'source'=>['ar'=>'مصدر تجربة','en'=>'Test source'],'recording'=>$ref]];
+        // The item is approved as on its page (M4-07): an unapproved one may not go live.
+        foreach (array_keys(worshipItems($body)) as $key) if (str_ends_with($key,'synthetic-r02')) $body=worshipApprove($body,$key,'fixture',time());
         $rev=(int)$state['revision']+1;
         $db->prepare('UPDATE library SET revision=?,draft=? WHERE id=1')->execute([$rev,encode($body)]);
         echo json_encode(['revision'=>$rev,'digest'=>m1Digest($db,library($db))]);
@@ -291,12 +300,17 @@ def main():
         $_SERVER['REQUEST_METHOD']='POST';
         $_SERVER['HTTP_ACCEPT']='application/json';
         $_POST=['csrf'=>$argv[2],'action'=>'publish','confirmed'=>'yes',
-                'revision'=>$argv[4],'candidate'=>$argv[3]];
+                'revision'=>$argv[4],'candidate'=>$argv[3],'m4_token'=>$argv[5] ?? ''];
         require 'index.php';
         """)
 
         def post_publish(candidate, revision):
-            return json.loads(php2(post2, "daily", "test-only", candidate, str(revision)))
+            # As on the page: the preview first, then its confirmation.
+            answer = json.loads(php2(post2, "daily", "test-only", candidate, str(revision)))
+            if not answer.get('preview'):
+                return answer
+            check(not answer['ok'], 'published without a confirmation')
+            return json.loads(php2(post2, "daily", "test-only", candidate, str(revision), answer['m4_token'] or '0'*48))
 
         def pub_state():
             with sqlite3.connect(private2 / "library.sqlite3") as db:
@@ -482,12 +496,19 @@ def main():
         $_SERVER['SCRIPT_NAME']='/admin/index.php';
         $_SERVER['HTTP_ACCEPT']='application/json';
         $_GET=['section'=>'daily'];
-        $_POST=['csrf'=>$argv[2],'action'=>'publish','confirmed'=>'yes','revision'=>$argv[4],'candidate'=>$argv[3]];
+        $_POST=['csrf'=>$argv[2],'action'=>'publish','confirmed'=>'yes','revision'=>$argv[4],'candidate'=>$argv[3],'m4_token'=>$argv[5] ?? ''];
         require 'index.php';
         """
-        rec_result = subprocess.run(["php", "-d", "log_errors=1", "-r", post_rec, "daily", "recovery-only",
-                                     rec_plan['digest'], str(rec_plan['revision'])],
-                                    cwd=rec_admin, env=env2, capture_output=True)
+
+        def recovered_publish(*token):
+            return subprocess.run(["php", "-d", "log_errors=1", "-r", post_rec, "daily", "recovery-only",
+                                   rec_plan['digest'], str(rec_plan['revision']), *token],
+                                  cwd=rec_admin, env=env2, capture_output=True)
+
+        # The preview first here too: a recovered site keeps the same gate.
+        rec_asked = json.loads(recovered_publish().stdout)
+        check(rec_asked.get('preview') and not rec_asked['ok'], 'recovered site published without a preview')
+        rec_result = recovered_publish(rec_asked['m4_token'] or '0'*48)
         check(not rec_result.returncode and not rec_result.stderr and json.loads(rec_result.stdout)['ok'],
               'recovered sole owner could not publish')
         with sqlite3.connect(rec_private / "library.sqlite3") as db:

@@ -36,13 +36,23 @@ LocalizedText? _localized(Object? value) {
 }
 
 class LessonEpisode {
-  const LessonEpisode(this.number, this.media, {this.title});
+  const LessonEpisode(this.number, this.media, {this.title, this.order});
 
+  /// What playback progress and the written text hang on; never the place.
   final int number;
   final Map<LessonFormat, LessonMedia> media;
 
   /// The title set in the dashboard, if any.
   final LocalizedText? title;
+
+  /// The place the owner gave it, when they moved it.
+  final int? order;
+
+  /// The owner's order; the number when none was given.
+  static int inOrder(LessonEpisode a, LessonEpisode b) {
+    final place = (a.order ?? a.number).compareTo(b.order ?? b.number);
+    return place != 0 ? place : a.number.compareTo(b.number);
+  }
 }
 
 class LearningSeries {
@@ -52,6 +62,7 @@ class LearningSeries {
     this.english,
     this.episodes, {
     this.description,
+    this.cover,
   });
 
   final String id;
@@ -59,14 +70,22 @@ class LearningSeries {
   final String english;
   final List<LessonEpisode> episodes;
   final LocalizedText? description;
+  final Uri? cover;
 
   String title(String language) => language == 'ar' ? arabic : english;
   String trackId(LessonEpisode episode) => 'learning:$id:${episode.number}';
 
-  List<LessonEpisode> queue(LessonFormat format, int from) => [
-    for (final episode in episodes)
-      if (episode.number >= from && episode.media.containsKey(format)) episode,
-  ];
+  /// The episodes that have [format], in the series' order, starting at
+  /// episode number [from] (all of them without it).
+  List<LessonEpisode> queue(LessonFormat format, [int? from]) {
+    final start = from == null
+        ? 0
+        : episodes.indexWhere((episode) => episode.number == from);
+    return [
+      for (final episode in episodes.skip(start < 0 ? episodes.length : start))
+        if (episode.media.containsKey(format)) episode,
+    ];
+  }
 }
 
 List<LearningSeries> parseLearningSeries(String source) =>

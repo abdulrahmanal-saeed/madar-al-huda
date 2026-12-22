@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../core/audio/playback_speeds.dart';
+import '../../../core/content/library_defaults.dart';
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/numbers.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -15,7 +17,7 @@ import '../data/learning_catalog.dart';
 import '../data/learning_files.dart';
 import 'learning_playback.dart';
 
-class EpisodeVideoScreen extends StatefulWidget {
+class EpisodeVideoScreen extends ConsumerStatefulWidget {
   const EpisodeVideoScreen({
     required this.title,
     required this.queue,
@@ -34,13 +36,13 @@ class EpisodeVideoScreen extends StatefulWidget {
   final LessonMedia? captions;
 
   @override
-  State<EpisodeVideoScreen> createState() => _EpisodeVideoScreenState();
+  ConsumerState<EpisodeVideoScreen> createState() => _EpisodeVideoScreenState();
 }
 
-class _EpisodeVideoScreenState extends State<EpisodeVideoScreen> {
+class _EpisodeVideoScreenState extends ConsumerState<EpisodeVideoScreen> {
   VideoPlayerController? _controller;
   int _index = 0;
-  double _speed = 1;
+  late double _speed = ref.read(startingDefaultsProvider).speed ?? 1;
   bool _loading = false;
   bool _failed = false;
 
