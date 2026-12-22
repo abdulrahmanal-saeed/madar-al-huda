@@ -69,6 +69,7 @@ function m4ActionClasses(): array
             agent_key_create agent_key_limits agent_publish_mode academy_grant_create academy_errors
             cloud_save_config cloud_connect cloud_disconnect cloud_test cloud_backup_now cloud_run_worker cloud_scan_existing cloud_set_wrap
             tafsir_export fiqh_export hadith_review_export hadith_export article_export report_image
+            media_scan media_verify media_folder media_file
             m2_bulk_export m2_bulk_export_all m2_registry_filter_save m2_registry_filter_delete m2_theme_export
             pilot_key_create pilot_add_password pilot_audio_settings pilot_audio_delete',
     ];

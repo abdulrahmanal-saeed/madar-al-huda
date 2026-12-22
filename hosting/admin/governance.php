@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 /** Sections only the owner manages. */
-const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
+const OWNER_SECTIONS = ['appearance', 'app_settings', 'widget_content', 'library_sections', 'reciters', 'releases', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'tafsir_journey', 'journeys', 'design_studio', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'];
 
 /** Actions and the roles allowed to take them. */
 const ACTION_ROLES = [
@@ -127,6 +127,7 @@ const ACTION_ROLES = [
     'academy_certificate_preview' => ['owner'],
     'academy_certificate_publish' => ['owner'],
     'academy_certificate_withdraw' => ['owner'],
+    'media_scan' => ['owner'], 'media_verify' => ['owner'], 'media_folder' => ['owner'], 'media_file' => ['owner'],
     'lib_publish_preview' => ['owner'],
     'lib_cancel' => ['owner', 'reviewer'],
     'lib_article_draft' => ['owner'],
@@ -368,6 +369,7 @@ const AUDIT_ACTIONS = [
     'm4_screen_confirm' => 'اعتماد شاشة في المعاينة الخاصة', 'm4_screen_close' => 'إغلاق المعاينة الخاصة وحذف نسختها',
     'm4_publish_preview' => 'معاينة إجراء يغيّر ما يراه المستخدمون (لم يُنفذ)', 'm4_publish_cancel' => 'إلغاء معاينة نشر بلا أثر',
     'review_selected' => 'قرار على العناصر المحددة في قائمة المراجعة', 'review_selected_preview' => 'معاينة نشر العناصر المحددة في قائمة المراجعة',
+    'media_scan' => 'فحص الوسائط', 'media_verify' => 'فحص بصمات الوسائط', 'media_folder' => 'تغيير مجلد عرض لملف', 'media_file' => 'فتح ملف من مركز الوسائط',
     'lib_publish_preview' => 'معاينة نشر المكتبة', 'lib_cancel' => 'إلغاء معاينة بلا أثر', 'lib_article_draft' => 'حفظ حالة مقال في المسودة', 'lib_article_preview' => 'معاينة سحب أو استعادة مقال', 'lib_article_apply' => 'سحب أو استعادة مقال بعد المعاينة',
     'lib_story_preview' => 'معاينة إخفاء أو إظهار تسجيلات القصص', 'lib_story_apply' => 'إخفاء أو إظهار تسجيلات القصص بعد المعاينة', 'lib_provider_save' => 'حفظ اختيار مزوّد الحديث في المسودة', 'lib_provider_clear' => 'إزالة اختيار مزوّد الحديث من المسودة',
     'qr_publish_preview' => 'معاينة نشر المكتبة (القرآن)', 'qr_cancel' => 'إلغاء معاينة القرآن بلا أثر', 'qr_edition_toggle' => 'إتاحة أو إيقاف طبعة مصحف في المسودة',

@@ -39,6 +39,7 @@ require __DIR__ . '/tafsir-admin.php';
 require_once __DIR__ . '/tafsir-journey-admin.php';
 require_once __DIR__ . '/journeys-admin.php';
 require_once __DIR__ . '/library-m4-admin.php';
+require_once __DIR__ . '/media-admin.php';
 require_once __DIR__ . '/quran-m4-admin.php';
 require_once __DIR__ . '/defaults-m4-admin.php';
 require_once __DIR__ . '/worship-m4-admin.php';
@@ -224,6 +225,7 @@ $sections = [
 if (qtjAdminEnabled()) $sections['tafsir_journey'] = 'ختمة التفسير';
 if (jrnAdminEnabled()) $sections['journeys'] = 'مراجعة الرحلات';
 $sections['library_catalog'] = 'المكتبة: السلاسل والمقالات والحديث';
+$sections['media_center'] = 'مركز الوسائط';
 $sections['quran_catalog'] = 'القرآن: المصاحف والقراء والترجمات والخدمة';
 $sections['defaults_catalog'] = 'الإعدادات الافتراضية والتقويم';
 $sections['worship_catalog'] = 'الأذكار والأدعية والحصن والأسماء والزكاة';
@@ -290,6 +292,11 @@ if (($_GET['feed'] ?? '') === 'm3-preview') {
 if (isset($_GET['quran_edition_preview'])) {
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
     serveQuranEditionPreview((string) (is_string($_GET['quran_edition_preview']) ? $_GET['quran_edition_preview'] : ''), is_string($_GET['key'] ?? null) ? $_GET['key'] : '', (int) (is_string($_GET['version'] ?? null) ? $_GET['version'] : 0), (int) (is_string($_GET['page'] ?? null) ? $_GET['page'] : 0));
+}
+if (($_GET['section'] ?? '') === 'media_center' && is_string($_GET['file'] ?? null)) {
+    if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
+    m1AdminDownloadAuthorized($db, 'media_file', 'media_center');
+    mediaServe($db, $_GET['file'], (int) (is_string($_GET['v'] ?? null) ? $_GET['v'] : ''), isset($_GET['download']));
 }
 if (($_GET['feed'] ?? '') === 'pilot-audio-owner') {
     if (!$active || $user === null || ($user['role'] ?? null) !== 'owner') { http_response_code(403); exit; }
@@ -612,6 +619,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['notice'] = jrnAdminNotice($action, $result);
                 header('Location: ' . route($section, $topic) . '&' . http_build_query(['journey' => $result['journeyId'] ?? field('journey'),
                     'view' => jrnAdminViewAfter($action)] + (isset($result['lesson']) && is_string($result['lesson']) ? ['lesson' => $result['lesson']] : [])), true, 303);
+                exit;
+            }
+        } elseif (mediaAdminHandles($action)) {
+            // M5: the media center. A step answers the page's script in JSON; without the script the same form returns to the page.
+            if ($section !== 'media_center') throw new InvalidArgumentException('افتح مركز الوسائط أولًا.');
+            if (in_array($action, MEDIA_ADMIN_JSON, true)) session_write_close();
+            $mediaResult = mediaAdminAction($db, $user, $action);
+            if (!in_array($action, MEDIA_ADMIN_JSON, true) || ($mediaResult['audit'] ?? false)) audit($db, (string) $user['username'], $action, $section, field('id'));
+            if (wantsJson() && isset($mediaResult['json'])) {
+                header('Content-Type: application/json; charset=utf-8');
+                header('Cache-Control: no-store');
+                echo json_encode($mediaResult['json'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+                exit;
+            }
+            if (isset($mediaResult['notice'])) {
+                if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+                $_SESSION['notice'] = $mediaResult['notice'];
+                header('Location: ' . mediaLink($mediaResult['to'] ?? []), true, 303);
                 exit;
             }
         } elseif (libM4Handles($action)) {
@@ -1062,7 +1087,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1091,6 +1116,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <link rel="icon" href="/madar-web/mark.png" type="image/png">
   <link rel="stylesheet" href="/madar-web/brand.css">
   <link rel="stylesheet" href="dashboard.css?v=<?= e((string) @filemtime(__DIR__ . '/dashboard.css')) ?>">
+<?php if ($section === 'media_center'): ?><link rel="stylesheet" href="media.css?v=<?= e((string) @filemtime(__DIR__ . '/media.css')) ?>"><?php endif; ?>
 <?php if (m2Enabled()): ?><link rel="stylesheet" href="m2-r03.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-r03.css')) ?>"><?php endif; ?>
 <?php if (m2Enabled() && $section === 'design_studio'): ?><link rel="stylesheet" href="m2-design.css?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.css')) ?>"><?php endif; ?>
 <?php if (m3Enabled() && $section === 'm3_release'): ?><link rel="stylesheet" href="m3.css?v=<?= e((string) @filemtime(__DIR__ . '/m3.css')) ?>"><?php endif; ?>
@@ -1218,14 +1244,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>
@@ -1436,6 +1462,8 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
       <?php qtjAdminView($db, $qtjPreview); ?>
     <?php elseif ($section === 'journeys'): ?>
       <?php jrnAdminView($db, $jrnPreview); ?>
+    <?php elseif ($section === 'media_center'): ?>
+      <?php mediaAdminView($db, $user, $mediaResult ?? null); ?>
     <?php elseif ($section === 'library_catalog'): ?>
       <?php libM4View($db, $user, $libResult ?? null); ?>
     <?php elseif ($section === 'quran_catalog'): ?>
@@ -1651,6 +1679,7 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
 <script src="academy-editor.js?v=<?= e((string) @filemtime(__DIR__ . '/academy-editor.js')) ?>" defer></script>
 <script src="academy-builder.js?v=<?= e((string) @filemtime(__DIR__ . '/academy-builder.js')) ?>" defer></script>
 <script src="bulk-select.js?v=<?= e((string) @filemtime(__DIR__ . '/bulk-select.js')) ?>" defer></script>
+<?php if ($section === 'media_center'): ?><script src="media.js?v=<?= e((string) @filemtime(__DIR__ . '/media.js')) ?>" defer></script><?php endif; ?>
 <?php if (m2Enabled()): ?><script src="m2.js?v=<?= e((string) @filemtime(__DIR__ . '/m2.js')) ?>" defer></script><?php endif; ?>
 <?php if (m2Enabled() && $section === 'design_studio'): ?><script src="m2-design.js?v=<?= e((string) @filemtime(__DIR__ . '/m2-design.js')) ?>" defer></script><?php endif; ?>
 </body>
