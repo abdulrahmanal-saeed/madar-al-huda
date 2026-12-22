@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,11 @@ class PageFlipController extends ChangeNotifier {
     _page = page;
     notifyListeners();
   }
+
+  ValueChanged<int>? _turner;
+
+  /// Turns one page like paper: 1 to the next page, -1 to the previous one.
+  void turn(int by) => _turner?.call(by);
 }
 
 /// Pages of a right-to-left book that turn like paper.
@@ -56,21 +62,29 @@ class _PageFlipViewState extends State<PageFlipView>
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_external);
+    widget.controller
+      ..addListener(_external)
+      .._turner = _turnBy;
   }
 
   @override
   void didUpdateWidget(PageFlipView old) {
     super.didUpdateWidget(old);
     if (old.controller != widget.controller) {
-      old.controller.removeListener(_external);
-      widget.controller.addListener(_external);
+      old.controller
+        ..removeListener(_external)
+        .._turner = null;
+      widget.controller
+        ..addListener(_external)
+        .._turner = _turnBy;
     }
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_external);
+    widget.controller
+      ..removeListener(_external)
+      .._turner = null;
     _turn.dispose();
     super.dispose();
   }
@@ -134,6 +148,11 @@ class _PageFlipViewState extends State<PageFlipView>
       widget.onPageChanged?.call(_page);
       setState(() {});
     }
+  }
+
+  void _turnBy(int by) {
+    if (_settling || _progress != 0) return;
+    if (by > 0 ? _canForward : _canBack) unawaited(_settle(by.toDouble()));
   }
 
   void _tap(TapUpDetails details, double width) {
