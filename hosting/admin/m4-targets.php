@@ -55,6 +55,8 @@ function m4PreviewTargets(): array
             'proof' => ['data' => ['hosting/tests/m1_publish_gate_test.php']]],
         'academy-catalog/1' => ['surface' => 'Levels, subjects, units, lessons and exams made in the dashboard (new readers only)', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/academy_catalog_test.php', 'hosting/tests/academy_catalog_http_test.php']]],
+        'media-workspace/1' => ['surface' => 'Media centre: another file in the drafts that name one, and holding unused files', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
+            'proof' => ['data' => ['hosting/tests/media_workspace_test.php']]],
         'content-news/1' => ['surface' => 'Content notification text, destination and audience', 'claims' => ['data' => 'proven', 'wording' => $none, 'behaviour' => $none, 'layout' => $none],
             'proof' => ['data' => ['hosting/tests/m1_publish_gate_test.php']]],
     ];
@@ -128,6 +130,9 @@ function m4PreviewPolicy(): array
             'المستويات والمواد والامتحانات الجديدة وأسماء وقواعد المسار الأساسي تحتاج إصدار تطبيق يقرؤها؛ التطبيق الحالي لا يراها'),
         'academy.catalog|withdraw' => $row('academy-catalog/1', $simulation, 'اختفاء المنهج الجديد من التغذية مع بقاء نسخته ونتائج من بدأ', ['data'], 'never', true, $layout),
         'academy.catalog|rollback' => $row('academy-catalog/1', $simulation, 'العودة إلى نسخة منشورة سابقًا كما كانت', ['data'], 'never', true, $layout),
+        // M5-02: a replacement writes drafts only; what readers see still goes through the preview of its own domain. Holding needs no layout: nothing uses the file.
+        'media.workspace|publish' => $row('media-workspace/1', 'فحص مباشر لكل أماكن الاستخدام لحظة المعاينة ولحظة التنفيذ (لا شاشة Flutter)', 'المسودات التي ستتغير، وما يبقى على الملف القديم', ['data'], 'never', false, $layout . '؛ وما يراه المستخدم يتغيّر بعد معاينة ونشر القسم نفسه'),
+        'media.workspace|withdraw' => $row('media-workspace/1', 'فحص مباشر لكل أماكن الاستخدام لحظة المعاينة ولحظة التنفيذ (لا شاشة Flutter)', 'أن الملف المحجوز لا يستخدمه شيء، وأن نسخته المحجوزة مطابقة له', ['data'], 'never', true, 'رابط مباشر للملف محفوظ خارج مشروعنا لا يمكن معرفته'),
         'content.news|publish' => $row('content-news/1', $simulation, 'نص الإشعار ووجهته وجمهوره كما سيُرسل', ['data'], 'never', false, 'شكل الإشعار على الجهاز؛ والإشعار المرسل لا يمكن سحبه'),
     ];
 }

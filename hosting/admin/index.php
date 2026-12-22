@@ -993,11 +993,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ($m1PublishPreview !== null) unset($_SESSION['notice']);
         }
-        if ($confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
+        if (!isset($mediaResult['view']) && $confirming === null && $libraryPublishPreview === null && $action !== 'setup') {
             $who = $signedIn['username'] ?? $user['username'] ?? '?';
             audit($db, $who, $action, $section, m1Enabled() ? '' : auditDetail($action));
         }
-        if ($confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if (!isset($mediaResult['view']) && $confirming === null && $libraryPublishPreview === null && $m1PublishPreview === null && wantsJson() && $m2ViewData === null && $fiqhImportPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             header('Content-Type: application/json; charset=utf-8');
             $response = ['ok' => true, 'message' => $_SESSION['notice'] ?? ''];
             if ($action === 'save' && $section === 'library_sections') {
@@ -1007,7 +1007,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['notice']);
             exit;
         }
-        if ($confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
+        if (!isset($mediaResult['view']) && $confirming === null && $libraryPublishPreview === null && $libResult === null && $m1PublishPreview === null && $m2ViewData === null && $qtjPreview === null && $jrnPreview === null && $fiqhImportPreview === null && $hadithImportPreview === null && $hadithEditorialPreview === null && $hadithReviewBatchPreview === null && $hadithWorkspacePreview === null && $hadithRelease === null && $academyPreview === null && $reviewQueuePreview === null && ($articleImportPreview===null||$articleImportPreview['saved'])) {
             $keepDua = $section === 'daily_duas' && $action !== 'delete' && ($_GET['edit'] ?? '') !== 'new';
             $keep = ($section === 'library_sections' || $keepDua) && is_string($_GET['edit'] ?? null)
                 ? $_GET['edit'] : '';
@@ -1087,7 +1087,7 @@ if ($active) {
     }
     $rows = in_array($section, BOOK_SECTIONS, true)
         ? ($draft['library'][$section] ?? [])
-        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
+        : (in_array($section, ['home', 'review', 'import_wizard', 'stories', 'history', 'reciters', 'releases', 'appearance', 'library_sections', 'account', 'app_settings', 'widget_content', 'library_promo', 'story_titles', 'episode_texts', 'adhkar_groups', 'users', 'audit', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)
             ? [] : contentRows($draft, $section, $topic));
     $current = null;
     foreach ($rows as $index => $row) {
@@ -1244,14 +1244,14 @@ $adminText = static fn (string $label): string => adminTranslateLabel($label, $a
   <main id="admin-content" tabindex="-1">
     <header class="section-head">
       <div><h1><?= e($adminText($sections[$section])) ?></h1>
-        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+        <?php if (!in_array($section, ['review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
           <div class="section-meta">
             <span class="badge <?= $dirty ? 'warn' : 'published' ?>"><?= $dirty ? 'مسودة غير منشورة' : 'المكتبة محدثة' ?></span>
             <span>حجم المسودة <?= e(feedSizeLabel(strlen($state['draft']))) ?></span>
           </div>
         <?php endif; ?>
       </div>
-      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'library_catalog', 'media_center', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
+      <?php if ($dirty && !in_array($section, ['home', 'review', 'import_wizard', 'stories', 'releases', 'reports', 'chatgpt', 'cloud', 'fiqh_editor', 'hadith_editor', 'academy', 'catalog', 'relationships', 'topics', 'graph', 'import_center', 'tafsir_journey', 'journeys', 'design_studio', 'workspace', 'bulk_center', 'recycle_bin', 'cms_registry', 'm3_release', 'pilot', 'media_center', 'library_catalog', 'quran_catalog', 'defaults_catalog', 'worship_catalog'], true)): ?>
         <?php if (allowedAction($user, 'publish', $section)): ?>
         <form method="post" action="<?= e(route($section, $topic, $edit)) ?>#confirm-action">
           <?php if (m1Enabled()): ?>

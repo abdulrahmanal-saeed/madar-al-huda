@@ -27,6 +27,20 @@
 .media-queue { list-style: none; padding: 0; margin: 0; }
 .media-queue li { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding-block: .5rem; border-block-end: 1px solid var(--line); }
 .media-queue progress { flex: 1 1 8rem; }
+.media-queue li[data-state=failed] span:last-of-type { color: var(--red); }
+.media-tool { border: 1px solid var(--line); border-radius: 12px; padding: .25rem .9rem; margin-block: .75rem; }
+.media-tool summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+.media-tool summary::before { content: "+"; inline-size: 1.4rem; color: var(--muted); }
+.media-tool[open] summary::before { content: "−"; }
+.media-tool[open] { padding-block-end: .9rem; }
+.media-tool fieldset { border: 0; padding: 0; margin-block: .5rem; }
+.media-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem; }
+.media-pick label { display: flex; align-items: center; gap: .6rem; min-block-size: 2.75rem; padding: .4rem; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.media-pick label:has(:checked) { border-color: var(--accent-ink); background: var(--accent-soft); }
+.media-pick input, .check input { inline-size: 1.3rem; block-size: 1.3rem; flex: none; }
+.check { display: flex; align-items: center; gap: .6rem; min-block-size: 2.75rem; }
+.media-compare figure { margin: 0; overflow-wrap: anywhere; }
+.media-bulk { margin-block-start: .75rem; }
 .badge.danger { background: var(--red-soft); color: var(--red); }
 @media (max-width: 88rem) {
   .media-layout { grid-template-columns: minmax(0, 1fr); }

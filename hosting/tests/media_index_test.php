@@ -165,7 +165,7 @@ mcheck($partial['status'] === 'partial' && !str_contains($partial['steps']['refs
 
 // 10. A scan that stops is continued, and until it ends the last answer stands.
 $first = mediaScanStart($db, 'test');
-mediaScanStep($db, $first);
+while (mediaScan($db, $first)['steps']['store:academy']['state'] === 'pending') mediaScanStep($db, $first);
 mcheck(mediaScanStart($db, 'other window') === $first, 'the open scan is continued, not doubled');
 mcheck((int) mediaLatestScan($db)['id'] < $first && mediaOpenScan($db)['id'] == $first, 'an unfinished scan answers nothing');
 $dies = mediaStoreReaders();

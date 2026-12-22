@@ -2,10 +2,6 @@
 /* Uploads a lesson file (academy-admin-builder-view.php) or an original file of a mushaf (quran-m4-admin.php) in chunks, with its SHA-256 worked out first so the
    server can tell a damaged file from a good one. A chunk that fails is sent again from where the server stopped. */
 (function () {
-  const form = document.querySelector('[data-builder-upload]');
-  if (!form) return;
-  form.hidden = false;
-  const mushaf = form.dataset.start === 'qr_upload_start';
   const K = new Uint32Array(64);
   const start = new Uint32Array(8);
   (function () {   // the constants of SHA-256: fractions of the roots of the first primes
@@ -50,7 +46,12 @@
     for (let i = 0; i < tail.length; i += 64) block(h, w, tail, i);
     return Array.from(h, (x) => x.toString(16).padStart(8, '0')).join('');
   };
-  window.madarBuilderSha256 = sha256;   // checked by hosting/tests/academy_builder_js_test.php
+  window.madarBuilderSha256 = sha256;   // also used by media.js; checked by hosting/tests/academy_builder_js_test.php
+  const form = document.querySelector('[data-builder-upload]');
+  if (!form) return;
+  form.hidden = false;
+  const mushaf = form.dataset.start === 'qr_upload_start';
+  const target = form.getAttribute('action');   // not form.action: the form has a field of that name, which hides it
   const status = form.querySelector('[role=status]');
   const bar = form.querySelector('progress');
   const post = async (fields, tries) => {
@@ -58,7 +59,7 @@
     body.append('csrf', form.elements.csrf.value);
     for (const [name, value] of Object.entries(fields)) body.append(name, value);
     try {
-      const answer = await fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+      const answer = await fetch(target, { method: 'POST', body, headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
       const json = await answer.json();
       if (!answer.ok || json.ok === false) throw Object.assign(new Error(json.message || 'رفض الخادم الطلب.'), { final: true });
       return json;
@@ -103,7 +104,7 @@
         bar.value = (at / file.size) * 100;
       }
       await post(mushaf ? { action: form.dataset.finish, uploadId: open.uploadId } : { action: 'academy_cat_media_finish', uploadId: open.uploadId, duration: await seconds(file) }, 0);
-      location.assign(form.action);
+      location.assign(target);
     } catch (failure) {
       status.textContent = 'لم يُرفع الملف: ' + failure.message;
       button.disabled = false;

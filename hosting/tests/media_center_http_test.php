@@ -30,7 +30,7 @@ do {
 ma($answer['status'] === 'complete', 'the scan of the assembled dashboard completes: ' . json_encode($answer, JSON_UNESCAPED_UNICODE));
 
 $page = $site->get('section=media_center');
-preg_match('#href="([^"]*)">(?:cover\.png|journey-media/ramadan-v2/cover\.png)#', $page, $m);
+preg_match('#href="([^"]*)">(?:<bdi>)?(?:cover\.png|journey-media/ramadan-v2/cover\.png)#', $page, $m);
 ma($m !== [], 'the cover is listed');
 $link = html_entity_decode(substr($m[1], 3));
 $asset = $site->get($link);

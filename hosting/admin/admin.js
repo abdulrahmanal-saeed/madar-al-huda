@@ -668,7 +668,7 @@ for (const fields of document.querySelectorAll('.content-news-fields')) {
     blockReview();
     status.textContent = 'جارٍ حفظ المسودة…';
     try {
-      const response = await fetch(form.action, {method:'POST', body, credentials:'same-origin', headers:{Accept:'application/json'}});
+      const response = await fetch(form.getAttribute('action'), {method:'POST', body, credentials:'same-origin', headers:{Accept:'application/json'}});
       const result = await response.json();
       if (!response.ok || result.ok !== true || result.id !== form.elements.namedItem('id').value
           || !Number.isSafeInteger(result.revision) || ![lease,lease+1].includes(result.revision)) {

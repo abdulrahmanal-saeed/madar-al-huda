@@ -2,21 +2,22 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/media-index.php';
+require_once __DIR__ . '/media-workspace-view.php';
 
 /*
  * M5-01/02: «مركز الوسائط» (section media_center) and its actions (media_*). Owner only.
  * The page reads the index; a scan and a proof of bytes change nothing outside the index's own tables.
  */
 
-const MEDIA_ADMIN_ACTIONS = ['media_scan', 'media_verify', 'media_folder'];
+const MEDIA_ADMIN_ACTIONS = ['media_scan', 'media_verify', 'media_folder', ...MEDIA_WORKSPACE_ACTIONS];
 /** Actions the page's script calls step by step; they answer in JSON when asked to. */
-const MEDIA_ADMIN_JSON = ['media_scan', 'media_verify'];
+const MEDIA_ADMIN_JSON = ['media_scan', 'media_verify', ...MEDIA_WORKSPACE_JSON];
 const MEDIA_TABS = ['all' => ['كل الملفات', 'All files'], 'unused' => ['غير مستخدم', 'Unused'], 'duplicate' => ['مكرر', 'Duplicates'], 'damaged' => ['تالف', 'Damaged'], 'missing' => ['مفقود', 'Missing'],
-    'links' => ['روابط خارجية', 'Outside links'], 'quarantine' => ['الحجر', 'Quarantine']];
+    'links' => ['روابط خارجية', 'Outside links'], 'broken' => ['رابط معطل', 'Broken links'], 'quarantine' => ['الحجر', 'Quarantine']];
 const MEDIA_FOLDERS_EN = ['app-images' => 'App images', 'logos' => 'Logos', 'banners' => 'Banners', 'covers' => 'Covers', 'academy' => 'Academy', 'stories' => 'Prophet stories', 'seerah' => 'Seerah', 'series' => 'Library series',
     'journeys' => 'Journeys', 'quran' => 'Quran', 'audio' => 'Audio', 'video' => 'Video', 'documents' => 'Documents', 'quarantine' => 'Held for recovery'];
 const MEDIA_STATES_EN = ['verified' => 'Sound (digest proven)', 'unchecked' => 'Present, digest not checked', 'damaged' => 'Damaged', 'missing' => 'Missing', 'unknown' => 'Not checked (store unavailable)', 'remote' => 'In Drive, not downloaded',
-    'external' => 'On another site', 'bundled' => 'Inside the app', 'quarantined' => 'Held for recovery', 'replaced' => 'Earlier version'];
+    'external' => 'On another site', 'bundled' => 'Inside the app', 'quarantined' => 'Held for recovery', 'held' => 'Moved to quarantine', 'broken' => 'Broken link', 'works' => 'Link works', 'unsure' => 'Link state unknown', 'replaced' => 'Earlier version'];
 const MEDIA_REF_STATES_EN = ['published' => 'Live', 'draft' => 'Draft', 'scheduled' => 'Scheduled', 'retained' => 'Kept for going back'];
 const MEDIA_ROLES = ['original' => ['الأصل', 'Original'], 'served' => ['النسخة المعروضة', 'Served copy'], 'hidden' => ['مخفي', 'Hidden'], 'derivative' => ['مشتق محسَّن', 'Optimised copy'], 'quarantine' => ['محجوز', 'Held']];
 
@@ -40,6 +41,7 @@ function mediaAdminAction(PDO $db, array $user, string $action): array
     if (!mediaAdminHandles($action)) throw new InvalidArgumentException('Unknown media action');
     if (($user['role'] ?? null) !== 'owner') throw new InvalidArgumentException('مركز الوسائط للمالك فقط.');
     $actor = 'user:' . (int) ($user['id'] ?? 0);
+    if (in_array($action, MEDIA_WORKSPACE_ACTIONS, true)) return mediaWorkspaceAction($db, $user, $action);
     switch ($action) {
         case 'media_scan':
             $scan = mediaScanRun($db, $actor, wantsJson() ? 4.0 : 20.0);
@@ -130,7 +132,7 @@ function mediaFolderName(string $folder): string { return m2L(MEDIA_FOLDERS[$fol
 function mediaStateName(string $state): string { return m2L(MEDIA_STATE_LABELS[$state] ?? $state, MEDIA_STATES_EN[$state] ?? $state); }
 function mediaStateBadge(string $state): string
 {
-    $tone = ['verified' => 'published', 'damaged' => 'danger', 'missing' => 'danger', 'unknown' => 'warn', 'unchecked' => 'warn'][$state] ?? '';
+    $tone = ['verified' => 'published', 'damaged' => 'danger', 'missing' => 'danger', 'broken' => 'danger', 'works' => 'published', 'unknown' => 'warn', 'unchecked' => 'warn'][$state] ?? '';
     return '<span class="badge ' . $tone . '">' . e(mediaStateName($state)) . '</span>';
 }
 
@@ -200,7 +202,7 @@ function mediaAssetView(PDO $db, string $id): void
     <p><a href="<?= e(mediaLink([])) ?>"><?= e(m2L('كل الوسائط', 'All media')) ?></a></p>
     <section class="panel media-asset">
       <div class="media-asset-head"><?= mediaThumb($asset, $first) ?>
-        <div><h2><?= e($asset['title'] !== '' ? $asset['title'] : $asset['asset_key']) ?></h2>
+        <div><h2><bdi><?= e($asset['title'] !== '' ? $asset['title'] : $asset['asset_key']) ?></bdi></h2>
           <p><bdi class="media-key"><?= e($asset['asset_key']) ?></bdi></p>
           <p><?= $first === null ? '' : mediaStateBadge(mediaStateOf($first, $scan, $asset['store'])) ?> <span class="badge"><?= e(m2L(MEDIA_STORES[$asset['store']] ?? $asset['store'], ucfirst($asset['store']))) ?></span>
             <?php foreach (mediaFoldersOf($asset) as $folder): ?><span class="badge"><?= e(mediaFolderName($folder)) ?></span> <?php endforeach; ?></p>
@@ -210,7 +212,7 @@ function mediaAssetView(PDO $db, string $id): void
       <h3><?= e(m2L('هل يمكن إزالته بأمان؟', 'Can it leave safely?')) ?></h3>
       <?php if ($verdict['allowed']): ?><p class="alert" role="status"><?= e(m2L('نعم: لا يستخدمه شيء في آخر فحص كامل.', 'Yes: nothing uses it in the last complete scan.')) ?></p>
       <?php else: ?><div class="alert warn" role="status"><?= e(m2L('لا، للأسباب التالية:', 'No, because:')) ?><ul><?php foreach ($verdict['reasons'] as $reason): ?><li><?= e($reason) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
-      <?php if (function_exists('mediaWorkspaceActions')) mediaWorkspaceActions($db, $asset, $verdict); ?>
+      <?php mediaWorkspaceActions($db, $asset, $verdict); ?>
       <h3><?= e(m2L('النسخ والأماكن', 'Versions and places')) ?></h3>
       <div class="media-scroll"><table class="data-table"><thead><tr><th><?= e(m2L('النسخة', 'Version')) ?></th><th><?= e(m2L('الدور', 'Role')) ?></th><th><?= e(m2L('الحالة', 'State')) ?></th><th><?= e(m2L('الحجم', 'Size')) ?></th><th><?= e(m2L('المكان والبصمة', 'Place and digest')) ?></th><th></th></tr></thead><tbody>
         <?php foreach ($asset['versions'] as $v): $state = mediaStateOf($v, $scan, $asset['store']); ?><tr>
@@ -233,13 +235,13 @@ function mediaAdminView(PDO $db, array $user, ?array $result = null): void
 {
     $get = static fn (string $name): string => is_string($_GET[$name] ?? null) ? $_GET[$name] : '';
     mediaMigrate($db);
-    if (function_exists('mediaWorkspaceResult')) mediaWorkspaceResult($db, $result);
+    if (mediaWorkspaceResult($db, $result)) return;
     if ($get('id') !== '') { mediaAssetView($db, $get('id')); return; }
     $filter = ['tab' => isset(MEDIA_TABS[$get('tab')]) ? $get('tab') : 'all', 'folder' => isset(MEDIA_FOLDERS[$get('folder')]) ? $get('folder') : '', 'q' => mb_substr($get('q'), 0, 100), 'sort' => $get('sort') === 'size' ? 'size' : '', 'page' => $get('page')];
     $counts = mediaCounts($db);
     $list = mediaList($db, $filter);
     mediaScanPanel($db);
-    if (function_exists('mediaWorkspaceUpload')) mediaWorkspaceUpload($db, $filter['folder']);
+    mediaWorkspaceUpload($db, $filter['folder']);
     ?>
     <div class="media-layout">
       <nav class="panel media-tree" aria-label="<?= e(m2L('مجلدات مركز الوسائط', 'Media folders')) ?>">
@@ -256,16 +258,16 @@ function mediaAdminView(PDO $db, array $user, ?array $result = null): void
           <button><?= e(m2L('ابحث', 'Search')) ?></button></form>
         <?php if ($list['rows'] === []): ?><p class="muted"><?= e($filter['tab'] === 'unused' && (mediaLatestScan($db)['status'] ?? '') !== 'complete' ? m2L('لا يُعرف غير المستخدم قبل فحص كامل.', 'Unused files are only known after a complete scan.') : m2L('لا توجد ملفات هنا.', 'No files here.')) ?></p>
         <?php else: ?>
-        <?php if (function_exists('mediaWorkspaceBulkOpen')) mediaWorkspaceBulkOpen($filter); ?>
+        <?php mediaWorkspaceBulkOpen($filter); ?>
         <ul class="media-list">
           <?php foreach ($list['rows'] as $row): $v = $row['current']; ?><li>
-            <?php if (function_exists('mediaWorkspaceBulkBox')) mediaWorkspaceBulkBox($row); ?>
+            <?php mediaWorkspaceBulkBox($row); ?>
             <?= mediaThumb($row, $v) ?>
-            <div class="media-name"><a href="<?= e(mediaLink(['id' => $row['id']])) ?>"><?= e($row['title'] !== '' ? $row['title'] : $row['asset_key']) ?></a>
+            <div class="media-name"><a href="<?= e(mediaLink(['id' => $row['id']])) ?>"><bdi><?= e($row['title'] !== '' ? $row['title'] : $row['asset_key']) ?></bdi></a>
               <small><?= e(m2L(MEDIA_STORES[$row['store']], ucfirst($row['store']))) ?><?php if ($v !== null && (int) $v['bytes'] > 0): ?> · <?= e(mediaSize((int) $v['bytes'])) ?><?php endif; ?><?php if ($row['physical'] > 1): ?> · <?= e($row['physical'] . ' ' . m2L('نسخ على القرص', 'copies on disk')) ?><?php endif; ?></small></div>
             <div class="media-facts-line"><?= mediaStateBadge($row['shown']) ?> <span class="badge"><?= e((int) $row['places'] === 0 ? m2L('بلا استخدام', 'No use') : m2L('مستخدم في ' . mediaPlaces((int) $row['places']), 'Used in ' . $row['places'])) ?></span></div>
           </li><?php endforeach; ?></ul>
-        <?php if (function_exists('mediaWorkspaceBulkClose')) mediaWorkspaceBulkClose($filter); ?>
+        <?php mediaWorkspaceBulkClose($filter); ?>
         <?php if ($list['pages'] > 1): ?><nav class="row" aria-label="<?= e(m2L('الصفحات', 'Pages')) ?>">
           <?php if ($list['page'] > 1): ?><a class="button quiet" href="<?= e(mediaLink(['page' => $list['page'] - 1] + $filter)) ?>"><?= e(m2L('السابق', 'Previous')) ?></a><?php endif; ?>
           <span><?= e($list['page'] . ' / ' . $list['pages']) ?></span>

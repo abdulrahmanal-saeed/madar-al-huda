@@ -26,7 +26,7 @@ require_once __DIR__ . '/quran-editions.php';
 const MEDIA_SCAN_FRESH = 86400;
 const MEDIA_WALK_LIMIT = 200000;
 const MEDIA_STORES = [
-    'academy' => 'الأكاديمية', 'library' => 'المكتبة (سلاسل وأدعية)', 'stories' => 'قصص الأنبياء', 'site' => 'ملفات الموقع والتصميم',
+    'files' => 'ملفات مركز الوسائط', 'academy' => 'الأكاديمية', 'library' => 'المكتبة (سلاسل وأدعية)', 'stories' => 'قصص الأنبياء', 'site' => 'ملفات الموقع والتصميم',
     'quran' => 'مصاحف مضافة', 'pilot' => 'مراجعات صوتية خاصة', 'quarantine' => 'الحجر', 'bundled' => 'مدمج داخل التطبيق', 'external' => 'روابط خارجية',
 ];
 /** The logical folders of the media centre. Folders are labels: no file moves when its folder changes. */
@@ -72,6 +72,14 @@ function mediaMigrate(PDO $db): void
     $db->exec("CREATE TABLE IF NOT EXISTS media_scans(
         id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL, steps TEXT NOT NULL, actor TEXT NOT NULL,
         started_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, finished_at INTEGER)");
+    // M5-02: files uploaded to the centre itself, what the owner wrote about any file, and what the last look at an outside link said.
+    $db->exec("CREATE TABLE IF NOT EXISTS media_files(
+        file_key TEXT PRIMARY KEY, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, kind TEXT NOT NULL, width INTEGER, height INTEGER,
+        name TEXT NOT NULL, parent TEXT NOT NULL DEFAULT '', recipe TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL, created_at INTEGER NOT NULL)");
+    $db->exec("CREATE TABLE IF NOT EXISTS media_meta(
+        asset_id TEXT PRIMARY KEY, title_ar TEXT NOT NULL DEFAULT '', title_en TEXT NOT NULL DEFAULT '', alt_ar TEXT NOT NULL DEFAULT '', alt_en TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '', credit TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL, updated_at INTEGER NOT NULL)");
+    $db->exec("CREATE TABLE IF NOT EXISTS media_links(asset_id TEXT PRIMARY KEY, status TEXT NOT NULL, code INTEGER NOT NULL, checked_at INTEGER NOT NULL)");
     $done[$db] = true;
 }
 
@@ -94,6 +102,7 @@ function mediaRoot(string $place): string
 {
     $private = static fn (string $name): string => storage() . '/' . $name;
     return match ($place) {
+        'files' => $private('media-files'),
         'academy' => defined('ACADEMY_MEDIA_DIR') ? ACADEMY_MEDIA_DIR : $private('academy-media'),
         'catalog' => defined('ACADEMY_CATALOG_MEDIA_DIR') ? ACADEMY_CATALOG_MEDIA_DIR : dirname(mediaRoot('academy')) . '/academy-catalog-media',
         'library' => $private('library-media'),
@@ -293,6 +302,27 @@ function mediaStoreAcademy(PDO $db): array
     return ['files' => $files, 'refs' => $refs, 'notes' => $notes];
 }
 
+/** Where an uploaded file is shown until the owner chooses a folder; sound and films have a folder of their own by type. */
+function mediaFilesPlace(string $kind): string
+{
+    return $kind === 'image' ? 'app-images' : '';
+}
+
+/** Files uploaded to the media centre. They are private: a file is only public where a copy of it was put. */
+function mediaStoreFiles(PDO $db): array
+{
+    $files = [];
+    $rows = $db->query('SELECT * FROM media_files ORDER BY file_key')->fetchAll(PDO::FETCH_ASSOC);
+    $disk = mediaWalkPlace($db, 'files', $rows !== []);
+    foreach ($rows as $row) {
+        $files[] = mediaFile($row['file_key'], $row['parent'] === '' ? 'original' : 'derivative', 'files:' . $row['file_key'], $disk[$row['file_key']] ?? null,
+            ['title' => $row['name'], 'place' => mediaFilesPlace($row['kind']), 'sha256' => $row['sha256'], 'expect' => (int) $row['bytes']]);
+        unset($disk[$row['file_key']]);
+    }
+    foreach ($disk as $rel => $facts) $files[] = mediaFile($rel, 'original', 'files:' . $rel, $facts, ['title' => basename($rel), 'place' => mediaFilesPlace(mediaKind($rel))]);
+    return ['files' => $files, 'refs' => [], 'notes' => []];
+}
+
 function mediaStoreLibrary(PDO $db): array
 {
     $files = [];
@@ -382,9 +412,10 @@ function mediaStorePilot(PDO $db): array
 function mediaStoreQuarantine(PDO $db): array
 {
     $files = [];
+    $titles = mediaTableExists($db, 'media_quarantine') ? $db->query('SELECT held, title FROM media_quarantine')->fetchAll(PDO::FETCH_KEY_PAIR) : [];
     foreach (['gc-quarantine', 'quarantine'] as $place) {
         foreach (mediaWalkPlace($db, $place) as $rel => $facts) {
-            $files[] = mediaFile($place . '/' . $rel, 'quarantine', $place . ':' . $rel, $facts, ['title' => basename($rel), 'place' => 'quarantine', 'state' => 'quarantined']);
+            $files[] = mediaFile($place . '/' . $rel, 'quarantine', $place . ':' . $rel, $facts, ['title' => ($place === 'quarantine' ? $titles[$rel] ?? '' : '') ?: basename($rel), 'place' => 'quarantine', 'state' => 'quarantined']);
         }
     }
     return ['files' => $files, 'refs' => [], 'notes' => []];
@@ -518,11 +549,13 @@ function mediaUniqueRefs(array $refs): array
     return array_values($out);
 }
 
+const MEDIA_ARTWORK_SLOTS = ['logoLight' => 'الشعار (فاتح)', 'logoDark' => 'الشعار (داكن)', 'wordmarkLight' => 'اسم التطبيق (فاتح)', 'wordmarkDark' => 'اسم التطبيق (داكن)', 'splashLight' => 'شاشة البداية (فاتح)',
+    'splashDark' => 'شاشة البداية (داكن)', 'ayahLight' => 'آية البداية (فاتح)', 'ayahDark' => 'آية البداية (داكن)', 'emblem' => 'رمز التحميل', 'orbit' => 'حلقة التحميل'];
+
 function mediaRefsDesign(PDO $db): array
 {
     $refs = [];
-    $slots = ['logoLight' => 'الشعار (فاتح)', 'logoDark' => 'الشعار (داكن)', 'wordmarkLight' => 'اسم التطبيق (فاتح)', 'wordmarkDark' => 'اسم التطبيق (داكن)', 'splashLight' => 'شاشة البداية (فاتح)',
-        'splashDark' => 'شاشة البداية (داكن)', 'ayahLight' => 'آية البداية (فاتح)', 'ayahDark' => 'آية البداية (داكن)', 'emblem' => 'رمز التحميل', 'orbit' => 'حلقة التحميل'];
+    $slots = MEDIA_ARTWORK_SLOTS;
     $describe = static function (array $path) use ($slots): array {
         foreach ($path as $key) {
             if (is_string($key) && isset($slots[$key])) return ['design', 'تصميم التطبيق: ' . $slots[$key], 'section=m3_release'];
@@ -614,7 +647,7 @@ function mediaReferenceSources(): array
 
 function mediaStoreReaders(): array
 {
-    return ['academy' => mediaStoreAcademy(...), 'library' => mediaStoreLibrary(...), 'stories' => mediaStoreStories(...), 'site' => mediaStoreSite(...),
+    return ['files' => mediaStoreFiles(...), 'academy' => mediaStoreAcademy(...), 'library' => mediaStoreLibrary(...), 'stories' => mediaStoreStories(...), 'site' => mediaStoreSite(...),
         'quran' => mediaStoreQuran(...), 'pilot' => mediaStorePilot(...), 'quarantine' => mediaStoreQuarantine(...)];
 }
 
@@ -689,7 +722,7 @@ function mediaApplyFiles(PDO $db, int $scan, string $store, array $files, int $n
     }
     // The store was read to the end, so what it no longer holds is really gone. (A store that could not be read never gets here.)
     $gone = $db->prepare("UPDATE media_versions SET state = 'missing', disk = 0, inode = '', detail = 'كان موجودًا في فحص سابق ولم يعد على القرص.', last_scan = ?
-        WHERE last_scan < ? AND state <> 'missing' AND state <> 'replaced' AND asset_id IN (SELECT id FROM media_assets WHERE store = ?)");
+        WHERE last_scan < ? AND state NOT IN ('missing', 'replaced', 'held') AND asset_id IN (SELECT id FROM media_assets WHERE store = ?)");
     $gone->execute([$scan, $scan, $store]);
     return $count + ['gone' => $gone->rowCount()];
 }
@@ -941,17 +974,28 @@ function mediaRemovalVerdict(PDO $db, string $id, ?int $now = null): array
     $copies = count($usage) - count($places);
     $reasons = [];
     $scan = mediaLatestScan($db);
-    if ($scan === null) $reasons[] = 'لم يُفحص شيء بعد. شغّل الفحص أولًا.';
+    if ($scan === null) $reasons[] = mediaL('لم يُفحص شيء بعد. شغّل الفحص أولًا.', 'Nothing has been scanned yet. Run the scan first.');
     else {
-        foreach ($scan['steps'] as $name => $step) if ($step['state'] !== 'ok') $reasons[] = 'الفحص ناقص: تعذّرت قراءة «' . mediaStepLabel($name) . '». لا يُحكم على أي ملف قبل اكتمال الفحص.';
-        if ((int) $scan['finished_at'] < $now - MEDIA_SCAN_FRESH) $reasons[] = 'آخر فحص أقدم من يوم. أعد الفحص أولًا.';
+        foreach ($scan['steps'] as $name => $step) if ($step['state'] !== 'ok') $reasons[] = mediaL('الفحص ناقص: تعذّرت قراءة «' . mediaStepLabel($name) . '». لا يُحكم على أي ملف قبل اكتمال الفحص.', 'The scan is incomplete: «' . mediaStepLabel($name) . '» could not be read. No file is judged before the scan completes.');
+        if ((int) $scan['finished_at'] < $now - MEDIA_SCAN_FRESH) $reasons[] = mediaL('آخر فحص أقدم من يوم. أعد الفحص أولًا.', 'The last scan is over a day old. Scan again first.');
     }
-    if ($active > 0) $reasons[] = 'مستخدم في ' . mediaPlaces($active) . ($copies > 0 ? '، ونسخة مطابقة منه في ' . mediaPlaces($copies) : '') . '. عالج الارتباطات أولًا.';
-    if (count($places) > $active) $reasons[] = 'تحتاجه نسخة محفوظة للرجوع.';
-    if ((int) $asset['protected'] === 1) $reasons[] = $asset['note'] !== '' ? 'ملف محمي: ' . $asset['note'] . '.' : 'ملف محمي لا يُدار من هنا.';
-    if ($asset['store'] === 'quarantine') $reasons[] = 'الملف محجوز بالفعل.';
-    elseif (array_filter($asset['versions'], static fn (array $v): bool => in_array($v['state'], ['present', 'damaged'], true)) === []) $reasons[] = 'لا يوجد ملف على القرص لإزالته.';
+    if ($active > 0) $reasons[] = mediaL('مستخدم في ' . mediaPlaces($active) . ($copies > 0 ? '، ونسخة مطابقة منه في ' . mediaPlaces($copies) : '') . '. عالج الارتباطات أولًا.', 'Used in ' . mediaPlacesEn($active) . ($copies > 0 ? ', and an identical copy in ' . mediaPlacesEn($copies) : '') . '. Change those places first.');
+    if (count($places) > $active) $reasons[] = mediaL('تحتاجه نسخة محفوظة للرجوع.', 'A copy kept for going back needs it.');
+    if ((int) $asset['protected'] === 1) $reasons[] = $asset['note'] !== '' ? mediaL('ملف محمي: ', 'Protected file: ') . $asset['note'] . '.' : mediaL('ملف محمي لا يُدار من هنا.', 'A protected file, not managed from here.');
+    if ($asset['store'] === 'quarantine') $reasons[] = mediaL('الملف محجوز بالفعل.', 'It is already held.');
+    elseif (array_filter($asset['versions'], static fn (array $v): bool => in_array($v['state'], ['present', 'damaged'], true)) === []) $reasons[] = mediaL('لا يوجد ملف على القرص لإزالته.', 'There is no file on the disk to remove.');
     return ['allowed' => $reasons === [], 'reasons' => array_values(array_unique($reasons)), 'places' => $places];
+}
+
+function mediaPlacesEn(int $n): string
+{
+    return $n === 1 ? 'one place' : $n . ' places';
+}
+
+/** The dashboard's language; the index also runs where the dashboard's own helpers are not loaded. */
+function mediaL(string $ar, string $en): string
+{
+    return function_exists('m2L') ? m2L($ar, $en) : $ar;
 }
 
 function mediaPlaces(int $n): string
@@ -975,7 +1019,7 @@ function mediaStateOf(array $version, ?array $scan = null, string $store = ''): 
 }
 
 const MEDIA_STATE_LABELS = ['verified' => 'سليم (بصمته مطابقة)', 'unchecked' => 'موجود ولم تُفحص بصمته', 'damaged' => 'تالف', 'missing' => 'مفقود', 'unknown' => 'لم يُفحص (المخزن غير متاح)',
-    'remote' => 'في Drive ولم يُنزَّل', 'external' => 'على موقع آخر', 'bundled' => 'داخل التطبيق', 'quarantined' => 'محجوز للاستعادة', 'replaced' => 'نسخة سابقة'];
+    'remote' => 'في Drive ولم يُنزَّل', 'external' => 'على موقع آخر', 'bundled' => 'داخل التطبيق', 'quarantined' => 'محجوز للاستعادة', 'held' => 'نُقل إلى الحجر', 'broken' => 'رابط معطل', 'works' => 'رابط يعمل', 'unsure' => 'لم يُعرف حال الرابط', 'replaced' => 'نسخة سابقة'];
 
 /**
  * The list behind every tab. [$filter]: folder, store, kind, state, tab (all|unused|duplicate|damaged|missing|links|quarantine), q, page.
@@ -999,8 +1043,8 @@ function mediaList(PDO $db, array $filter = [], int $size = 50): array
     foreach (['store', 'kind'] as $field) if (($filter[$field] ?? '') !== '') { $where[] = "a.$field = ?"; $args[] = $filter[$field]; }
     if (($filter['q'] ?? '') !== '') {
         $like = '%' . addcslashes((string) $filter['q'], '%_\\') . '%';
-        $where[] = "(a.title LIKE ? ESCAPE '\\' OR a.asset_key LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM media_references r WHERE r.scan_id = $id AND r.asset_id = a.id AND r.label LIKE ? ESCAPE '\\'))";
-        array_push($args, $like, $like, $like);
+        $where[] = "(a.title LIKE ? ESCAPE '\\' OR a.asset_key LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM media_meta m WHERE m.asset_id = a.id AND m.title_ar || ' ' || m.title_en || ' ' || m.tags LIKE ? ESCAPE '\\') OR EXISTS(SELECT 1 FROM media_references r WHERE r.scan_id = $id AND r.asset_id = a.id AND r.label LIKE ? ESCAPE '\\'))";
+        array_push($args, $like, $like, $like, $like);
     }
     $used = "EXISTS(SELECT 1 FROM media_references r WHERE r.scan_id = $id AND r.asset_id = a.id)";
     $has = static fn (string $states): string => "EXISTS(SELECT 1 FROM media_versions v WHERE v.asset_id = a.id AND v.state IN $states)";
@@ -1014,6 +1058,7 @@ function mediaList(PDO $db, array $filter = [], int $size = 50): array
         // An old version that is gone is history; a file is missing when nothing of it is left, or when something still needs it.
         'missing' => "a.store NOT IN ('external', 'bundled') AND " . $has("('missing')") . " AND NOT " . $has("('present', 'damaged', 'quarantined', 'remote')"),
         'links' => "a.store = 'external'",
+        'broken' => "a.store = 'external' AND EXISTS(SELECT 1 FROM media_links l WHERE l.asset_id = a.id AND l.status = 'broken')",
         'quarantine' => "a.store = 'quarantine'",
         default => throw new InvalidArgumentException('تبويب غير معروف.'),
     };
@@ -1028,12 +1073,14 @@ function mediaList(PDO $db, array $filter = [], int $size = 50): array
     $q->execute($args);
     $rows = $q->fetchAll(PDO::FETCH_ASSOC);
     $versions = $db->prepare("SELECT * FROM media_versions WHERE asset_id = ? ORDER BY CASE state WHEN 'missing' THEN 1 WHEN 'replaced' THEN 1 ELSE 0 END, version DESC, id DESC");
+    $links = $db->query('SELECT asset_id, status FROM media_links')->fetchAll(PDO::FETCH_KEY_PAIR);
     foreach ($rows as &$row) {
         $versions->execute([$row['id']]);
         $all = $versions->fetchAll(PDO::FETCH_ASSOC);
         $row['current'] = $all[0] ?? null;
         $row['physical'] = count(array_filter($all, static fn (array $v): bool => in_array($v['state'], ['present', 'damaged'], true)));
         $row['shown'] = $all === [] ? 'unknown' : mediaStateOf($all[0], $scan, $row['store']);
+        if ($row['store'] === 'external') $row['shown'] = $links[$row['id']] ?? $row['shown'];
         $row['folders'] = mediaFoldersOf($row);
     }
     unset($row);
@@ -1067,7 +1114,7 @@ function mediaCounts(PDO $db): array
     foreach ($db->query('SELECT store, folder, place, kind, COUNT(*) AS n FROM media_assets GROUP BY store, folder, place, kind')->fetchAll(PDO::FETCH_ASSOC) as $row) {
         foreach (mediaFoldersOf($row) as $folder) if (isset($out['folders'][$folder])) $out['folders'][$folder] += (int) $row['n'];
     }
-    foreach (['all', 'unused', 'duplicate', 'damaged', 'missing', 'links', 'quarantine'] as $tab) $out['tabs'][$tab] = mediaList($db, ['tab' => $tab], 1)['total'];
+    foreach (['all', 'unused', 'duplicate', 'damaged', 'missing', 'links', 'broken', 'quarantine'] as $tab) $out['tabs'][$tab] = mediaList($db, ['tab' => $tab], 1)['total'];
     return $out;
 }
 
